@@ -220,8 +220,8 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
 
 Rewritten by #334 (spec #308, the component kit). `notebook-notes-sidebar`'s `notes_sidebar(props)` is a function
 that returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope,
-between the wrapped screens of the notebook view and the sidebars under it and the toolbar, the keyboard's focus,
-the menus and the dialogs over it. The sections below say what each part shows; this one says how it is built.
+between the wrapped screen of the notebook view and the sidebars under it and the toolbar, the keyboard's focus
+ring, the menus and the dialogs over it. The sections below say what each part shows; this one says how it is built.
 
 - **What it holds**, in the order it draws: the note list, which is the kit's list of rows by key with four lists
   of which one shows, the notebook's notes or the notes found, each for a mouse or a finger; the notebook switcher;

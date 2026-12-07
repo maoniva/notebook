@@ -137,9 +137,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             set_current_frame_time(frame_time, HostTime::default());
             let values = make_values(&model);
             let scale = Reactive::new_for_kit("device pixel scale", 1.0_f32);
-            let tree = Node::mount(root(&values).layer(LayerKind::Root), frame_time, ROOT_PATH);
-            (values, frame_time, scale, tree)
+            let mut root_view = root(&values);
+            let every_pointer = root_view.on_any_pointer.take();
+            let tree = Node::mount(root_view.layer(LayerKind::Root), frame_time, ROOT_PATH);
+            (values, frame_time, scale, (tree, every_pointer))
         });
+        let (tree, every_pointer) = tree;
         let mut layouts = TaffyTree::new();
         layouts.disable_rounding();
         let mut focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
@@ -170,7 +173,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             dragging: None,
             row_hold: None,
             views_pointer: None,
-            following: following::PointerFollowing::default(),
+            following: following::PointerFollowing::new(every_pointer),
             root_scope,
             actions_pending: None,
             actions_applied: Vec::new(),

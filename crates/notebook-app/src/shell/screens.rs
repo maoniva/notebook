@@ -10,61 +10,35 @@ use super::NotebookShell;
 use super::describing::Described;
 use super::screen_events::is_app_event;
 
-/// One of today's screens, each wrapped as one control of the view tree while the interface moves onto it, in the
-/// order the root holds them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Screen {
-    /// The notebook view's input and its description, with the new note control's and the pull's, while its leaf
-    /// draws it, holds its text input document and says what lies under a point of it; the shell's moving on before
-    /// each frame and its requests, which every wrapped screen shares; and over them the sidebars, or the strip: their
-    /// panels, buttons and edges, and the strip's pan, offered each event before the notebook view.
-    NotebookViewAndSidebars,
-    /// The ring around the control with the keyboard's focus.
-    KeyboardFocus,
-}
-
-impl Screen {
-    /// The name of the view that wraps it, which a script and a failing check name it by.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::NotebookViewAndSidebars => "notebook view and sidebars screen",
-            Self::KeyboardFocus => "keyboard focus screen",
-        }
-    }
-}
-
-/// One screen of Notebook wrapped as a control of the view tree, over the shell every screen shares
-/// (`docs/design/components.md`, "The kit's views").
+/// The last of today's screens, wrapped as one control of the view tree over the shell while the interface moves
+/// onto views (`docs/design/components.md`, "The kit's views").
 ///
-/// It takes its own part of each input the kit offers it, the topmost screen first, draws its own part of the frame,
-/// says what lies under a point of it and describes what it shows. The notebook view's input with the sidebars', the lowest, moves the shell on before each frame and drains its
-/// requests: the shell's parts move together while they are wrapped, each reading another's.
+/// It is the notebook view's input and its description, with the new note control's and the pull's, while its leaf
+/// draws it, holds its text input document and says what lies under a point of it; and over them the sidebars, or
+/// the strip: their panels, buttons and edges, and the strip's pan, offered each event before the notebook view. It
+/// moves the shell on before each frame, drains its requests, and keeps the shell's keyboard's focus and the kit's
+/// together.
 #[derive(Debug)]
 pub struct WrappedScreen {
-    screen: Screen,
     shell: Rc<RefCell<NotebookShell>>,
 }
 
 impl WrappedScreen {
-    /// `screen` of `shell`.
-    pub const fn new(screen: Screen, shell: Rc<RefCell<NotebookShell>>) -> Self {
-        Self { screen, shell }
+    /// The name of the view that wraps it, which a script and a failing check name it by.
+    pub const NAME: &str = "notebook view and sidebars screen";
+
+    /// The screen of `shell`.
+    pub const fn new(shell: Rc<RefCell<NotebookShell>>) -> Self {
+        Self { shell }
     }
 
     fn take_input(&self, event: &HostEvent) -> Option<EventOutcome> {
         let mut shell = self.shell.borrow_mut();
         shell.last_event_time = event.time;
-        let settled = match self.screen {
-            Screen::NotebookViewAndSidebars => shell.sidebars_screen_takes(event).or_else(|| {
-                Some(shell.notebook_view_screen_takes(event))
-                    .filter(|outcome| *outcome == EventOutcome::Handled)
-            }),
-            Screen::KeyboardFocus => {
-                shell.keyboard_focus_screen_follows(event);
-                None
-            }
-        };
+        let settled = shell.sidebars_screen_takes(event).or_else(|| {
+            Some(shell.notebook_view_screen_takes(event))
+                .filter(|outcome| *outcome == EventOutcome::Handled)
+        });
         if settled.is_some() {
             shell.remember_selection_head_note();
         }
@@ -81,54 +55,46 @@ impl WrappedControl for WrappedScreen {
     }
 
     fn advance(&mut self, time: HostTime) {
-        if self.screen == Screen::NotebookViewAndSidebars {
-            self.shell.borrow_mut().advance_frame(time);
-        }
+        self.shell.borrow_mut().advance_frame(time);
     }
 
     fn draw(&mut self, display_list: &mut DisplayList) {
-        self.shell.borrow().draw_screen(self.screen, display_list);
+        self.shell.borrow().draw_screen(display_list);
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        if self.screen == Screen::NotebookViewAndSidebars
-            && self.shell.borrow().sidebars_hold(point)
-        {
+        if self.shell.borrow().sidebars_hold(point) {
             return HitKind::Control;
         }
         HitKind::Background
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        if self.screen == Screen::NotebookViewAndSidebars {
-            self.shell.borrow_mut().drain_requests(requests);
-        }
+        self.shell.borrow_mut().drain_requests(requests);
     }
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
         self.shell
             .borrow()
-            .describe_screen(self.screen, Described::OwnOnly, descriptions);
+            .describe_screen(Described::OwnOnly, descriptions);
     }
 
     fn follow_views(&mut self, views: &ViewsSeen) {
-        if self.screen == Screen::KeyboardFocus {
-            let mut shell = self.shell.borrow_mut();
-            shell.views_described = views.descriptions.clone();
-            let described = |focused: &ControlId| {
-                views
-                    .descriptions
-                    .as_slice()
-                    .iter()
-                    .any(|description| description.id == *focused)
-            };
-            if let Some(focused) = views.focused_by_views.filter(described) {
-                shell.follow_focus_of_views(focused);
-            }
+        let mut shell = self.shell.borrow_mut();
+        shell.views_described = views.descriptions.clone();
+        let described = |focused: &ControlId| {
+            views
+                .descriptions
+                .as_slice()
+                .iter()
+                .any(|description| description.id == *focused)
+        };
+        if let Some(focused) = views.focused_by_views.filter(described) {
+            shell.follow_focus_of_views(focused);
         }
     }
 
     fn keyboard_focus(&self) -> Option<ControlId> {
-        (self.screen == Screen::KeyboardFocus).then(|| self.shell.borrow().focus_given_to_views())
+        Some(self.shell.borrow().focus_given_to_views())
     }
 }

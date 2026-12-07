@@ -8,8 +8,8 @@ use notebook_editor::InterfaceModel;
 use notebook_model::BlockId;
 use notebook_view::{NotebookView, PlacedBlock};
 
+use super::NotebookShell;
 use super::list_dragging::block_moves;
-use super::{NotebookShell, Screen};
 use crate::caret_placing::NotesShift;
 
 #[derive(Clone, Debug, Default)]
@@ -170,21 +170,24 @@ impl NotebookShell {
         self.host_state.map(|state| self.picture(state).theme.paper)
     }
 
-    pub(super) fn draw_screen(&self, screen: Screen, display_list: &mut DisplayList) {
-        let state = self.started_state();
-        match screen {
-            Screen::NotebookViewAndSidebars => {
-                let paper = self.bounced_picture(state).theme.paper;
-                self.draw_sidebars(paper, display_list);
-            }
-            Screen::KeyboardFocus => {
-                if self.keyboard_focus.shows() && !self.dialog_shows() {
-                    let theme = super::toolbar::theme_for(state);
-                    let controls = interface_kit::DescribesControls::control_descriptions(self);
-                    self.keyboard_focus.draw(&controls, &theme, display_list);
-                }
-            }
+    pub(super) fn draw_screen(&self, display_list: &mut DisplayList) {
+        let paper = self.bounced_picture(self.started_state()).theme.paper;
+        self.draw_sidebars(paper, display_list);
+    }
+
+    /// The ring around the control with the keyboard's focus, while it shows.
+    #[must_use]
+    pub fn focus_ring(&self) -> DisplayList {
+        let mut ring = DisplayList::new();
+        if let Some(state) = self.host_state
+            && self.keyboard_focus.shows()
+            && !self.dialog_shows()
+        {
+            let theme = super::toolbar::theme_for(state);
+            let controls = interface_kit::DescribesControls::control_descriptions(self);
+            self.keyboard_focus.draw(&controls, &theme, &mut ring);
         }
+        ring
     }
 
     fn draw_notebook_view(&mut self, state: HostState, display_list: &mut DisplayList) {

@@ -407,6 +407,10 @@ app area's size.
   it; a press of the primary button that no wrapped control takes and that lands on it, as the topmost view under the
   point that takes the pointer, makes every later event of that pointer its own until the pointer lifts or is
   cancelled, and each such event counts as taken. The toolbar's input views follow the pointer this way.
+- As built (#342): `.on_any_pointer(action)` on the root sends an action for every pointer event that no open menu or
+  dialog takes, before any view or wrapped control takes it, and takes nothing. The notebook's shell follows presses
+  with its keyboard's focus and the pointer with its chrome's fading this way, and draws the focus ring in a view of
+  its own, `keyboard focus ring`, in place of a wrapped screen.
 
 ## The kit's app
 

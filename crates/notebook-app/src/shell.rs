@@ -80,7 +80,7 @@ use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
 use notebook_view_scrolling::NotebookViewScrolling;
 pub use screen_events::is_app_event;
-pub use screens::{Screen, WrappedScreen};
+pub use screens::WrappedScreen;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};

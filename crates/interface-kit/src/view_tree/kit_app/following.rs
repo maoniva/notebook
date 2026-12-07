@@ -1,31 +1,43 @@
-use host_contract::{HostTime, PointerButton, PointerEvent, PointerId, PointerPhase};
+use host_contract::{
+    HostEvent, HostEventKind, HostTime, PointerButton, PointerEvent, PointerId, PointerPhase,
+};
 
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::sent::Sent;
 use crate::view_tree::view::OnPointer;
 
 /// The views following the pointer that the mouse is over, by their paths, and the one a press went to, with the
-/// pointer that pressed.
+/// pointer that pressed; and what the root sends for every pointer event.
 pub struct PointerFollowing<A> {
     over: Vec<(u64, OnPointer<A>)>,
     pressed: Option<(PointerId, OnPointer<A>)>,
-}
-
-impl<A> Default for PointerFollowing<A> {
-    fn default() -> Self {
-        Self {
-            over: Vec::new(),
-            pressed: None,
-        }
-    }
+    every_event: Option<fn(PointerEvent, HostTime) -> A>,
 }
 
 impl<A> PointerFollowing<A> {
+    pub const fn new(every_event: Option<fn(PointerEvent, HostTime) -> A>) -> Self {
+        Self {
+            over: Vec::new(),
+            pressed: None,
+            every_event,
+        }
+    }
+
     pub fn holds(&self, pointer: PointerId) -> bool {
         matches!(self.pressed, Some((pressed, _)) if pressed == pointer)
     }
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
+    pub(super) fn send_any_pointer(&mut self, event: &HostEvent) {
+        if let (HostEventKind::Pointer(pointer), Some(every_event)) =
+            (&event.kind, self.following.every_event)
+        {
+            self.requests
+                .send(Sent::Action(every_event(*pointer, event.time)));
+        }
+    }
+
     pub(super) fn follow_pointer(
         &mut self,
         pointer: &PointerEvent,

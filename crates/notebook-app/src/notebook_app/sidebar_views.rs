@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use reactive_values::{Reactive, Readable, Worker, worker_on};
 
-use super::fades::FadeValues;
+use super::chrome_values::ChromeValues;
 use super::notebook_view_leaf::NotebookViewValues;
 use super::{AppNews, RootValues, WHOLE_AREA};
 use crate::interface_values::InterfaceValues;
@@ -109,7 +109,7 @@ pub(super) struct StripProps {
     sidebars: SidebarValues,
     place: PanesPlace,
     notebook_view: NotebookViewValues,
-    fades: FadeValues,
+    chrome: ChromeValues,
 }
 
 #[derive(Clone, Copy)]
@@ -123,7 +123,7 @@ pub(super) const fn strip_props(values: &RootValues) -> StripProps {
         sidebars: SidebarValues::of(values),
         place: values.strip_place,
         notebook_view: values.notebook_view,
-        fades: values.fades,
+        chrome: values.chrome,
     }
 }
 
@@ -149,7 +149,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
                 share: notebook_share,
                 view: column(vec![
                     props.notebook_view.view_in_pane(),
-                    props.fades.strip_bottom_view(),
+                    props.chrome.strip_bottom_view(),
                 ])
                 .style(WHOLE_AREA),
             },

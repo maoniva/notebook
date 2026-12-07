@@ -24,10 +24,10 @@ use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
-use crate::shell::{NotebookShell, Screen, SearchRequestWaiting, WrappedScreen, is_app_event};
+use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event};
 use toolbar_values::ToolbarValues;
 
-mod fades;
+mod chrome_values;
 mod notebook_view_leaf;
 mod readers;
 mod sidebar_views;
@@ -57,7 +57,7 @@ struct RootValues {
     side_panels_place: Reactive<SidePanelsPlace>,
     toolbar: ToolbarValues,
     notebook_view: notebook_view_leaf::NotebookViewValues,
-    fades: fades::FadeValues,
+    chrome: chrome_values::ChromeValues,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -81,6 +81,7 @@ enum AppNews {
     WrittenDaySet(CalendarDay),
     NoteActionsDialogAnswered(DialogAnswer),
     ToolbarPointer(PointerEvent, HostTime),
+    AnyPointer(PointerEvent, HostTime),
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
@@ -124,7 +125,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         toolbar,
         notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
-        fades: fades::FadeValues::of(&shell.borrow()),
+        chrome: chrome_values::ChromeValues::of(&shell.borrow()),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -157,7 +158,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.side_panels_place.set(shell.side_panels_place());
     values.toolbar.stamp(shell);
     values.notebook_view.stamp(shell);
-    values.fades.stamp(shell);
+    values.chrome.stamp(shell);
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -191,6 +192,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::ToolbarPointer(pointer, time) => {
             shell.borrow_mut().take_toolbar_pointer(&pointer, time);
         }
+        AppNews::AnyPointer(pointer, time) => shell.borrow_mut().follow_any_pointer(&pointer, time),
     }
     shell
 }
@@ -210,27 +212,15 @@ const WHOLE_AREA: Style = Style {
     ..Style::COLUMN
 };
 
-#[derive(Clone, Copy)]
-struct ScreenProps {
-    screen: Screen,
-    shell: WrappedShared<NotebookShell>,
-}
-
-fn wrapped_screen(props: ScreenProps) -> View<AppNews> {
-    let ScreenProps { screen, shell } = props;
-    wrapped(screen.name(), WrappedScreen::new(screen, shell.get())).style(WHOLE_AREA)
-}
-
-fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> {
-    let props = ScreenProps { screen, shell };
-    component(screen.name(), props, wrapped_screen)
+fn wrapped_screen(shell: WrappedShared<NotebookShell>) -> View<AppNews> {
+    wrapped(WrappedScreen::NAME, WrappedScreen::new(shell.get())).style(WHOLE_AREA)
 }
 
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         values.notebook_view.paper_view(),
         values.notebook_view.view_at_root(),
-        screen(Screen::NotebookViewAndSidebars, values.shell),
+        component(WrappedScreen::NAME, values.shell, wrapped_screen),
         shown_when(
             values.sidebars_on_strip,
             "strip",
@@ -246,10 +236,11 @@ fn root(values: &RootValues) -> View<AppNews> {
         )
         .style(WHOLE_AREA),
         component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
-        screen(Screen::KeyboardFocus, values.shell),
-        values.fades.covered_top_view(),
+        values.chrome.focus_ring_view(),
+        values.chrome.covered_top_view(),
     ])
     .named("notebook")
+    .on_any_pointer(AppNews::AnyPointer)
     .style(Style {
         width: Length::Fill,
         height: Length::Fill,

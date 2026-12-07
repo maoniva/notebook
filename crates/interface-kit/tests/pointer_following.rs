@@ -16,6 +16,7 @@ use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum FollowAction {
     Pointer(PointerPhase, Point),
+    AnyPointer(PointerPhase, Point),
     Pressed,
 }
 
@@ -61,6 +62,20 @@ fn pad_under_button(values: &FollowValues) -> View<FollowAction> {
     ])
 }
 
+const fn seen(pointer: PointerEvent, _: HostTime) -> FollowAction {
+    FollowAction::AnyPointer(pointer.phase, pointer.position)
+}
+
+fn button_seeing_every_pointer(_: &FollowValues) -> View<FollowAction> {
+    column(vec![
+        button("Over")
+            .named("over")
+            .style(BUTTON_OVER_PAD)
+            .on_press(FollowAction::Pressed),
+    ])
+    .on_any_pointer(seen)
+}
+
 fn pad_control() -> ControlDescription {
     ControlDescription {
         id: ControlId::new("pad control", 1),
@@ -76,6 +91,12 @@ fn pad_control() -> ControlDescription {
 }
 
 fn following_app() -> KitApp<(), FollowValues, FollowAction> {
+    app_with_root(pad_under_button)
+}
+
+fn app_with_root(
+    root: fn(&FollowValues) -> View<FollowAction>,
+) -> KitApp<(), FollowValues, FollowAction> {
     set_time_limit_clock(stopped_clock);
     SENT.with_borrow_mut(Vec::clear);
     let mut app = KitApp::new(KitParts {
@@ -88,7 +109,7 @@ fn following_app() -> KitApp<(), FollowValues, FollowAction> {
             }),
         },
         stamp_values: |(), _| {},
-        root: pad_under_button,
+        root,
         apply: |(), action| SENT.with_borrow_mut(|sent| sent.push(action)),
         other_events: |(), _: &HostEvent| None,
         keeps_last_frame: never_kept,
@@ -184,5 +205,32 @@ fn a_view_describes_the_controls_a_property_gives_in_its_own_coordinates() {
             rect: Rect::new(Point::new(60.0, 60.0), Size::new(10.0, 10.0)),
             ..pad_control()
         }]
+    );
+}
+
+#[test]
+fn the_root_is_sent_every_pointer_event_before_a_view_takes_it_taking_none_itself() {
+    let mut app = app_with_root(button_seeing_every_pointer);
+
+    let down = mouse_at(&mut app, 10, PointerPhase::Down, 140.0, 60.0);
+    let up = mouse_at(&mut app, 20, PointerPhase::Up, 140.0, 60.0);
+    let beside = mouse_at(&mut app, 30, PointerPhase::Move, 10.0, 10.0);
+
+    assert_eq!(
+        sent(),
+        vec![
+            FollowAction::AnyPointer(PointerPhase::Down, Point::new(140.0, 60.0)),
+            FollowAction::Pressed,
+            FollowAction::AnyPointer(PointerPhase::Up, Point::new(140.0, 60.0)),
+            FollowAction::AnyPointer(PointerPhase::Move, Point::new(10.0, 10.0)),
+        ]
+    );
+    assert_eq!(
+        (down, up, beside),
+        (
+            EventOutcome::Handled,
+            EventOutcome::Ignored,
+            EventOutcome::Ignored
+        )
     );
 }

@@ -174,6 +174,7 @@ impl<B: 'static> View<B> {
                     Rc::new(move |pointer, time| map.sent(on_pointer(pointer, time)));
                 across
             }),
+            on_any_pointer: None,
             described_from: self.described_from,
             on_secondary_press: self.on_secondary_press.map(|on_press| {
                 let map = map.clone();
