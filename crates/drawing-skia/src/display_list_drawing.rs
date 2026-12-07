@@ -11,6 +11,12 @@ use skia_safe::{
 use crate::typefaces::Typefaces;
 
 /// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
+///
+/// A clip with square corners lets through whole device pixels, those whose centres it holds, and covers none part
+/// way: its edges are moved to the nearest edges between device pixels before Ganesh sees it. So Ganesh cuts with the
+/// graphics card's scissor wherever its edges fall, a clip narrower than half a device pixel among them, and compiles
+/// no program for them, which a sidebar sliding shut would otherwise ask for at a new place on most frames, and Metal
+/// compiled on the main thread on the Mac (#497).
 pub fn draw_display_list(
     canvas: &Canvas,
     typefaces: &mut Typefaces,
@@ -55,7 +61,7 @@ fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &Display
                 items,
             } => {
                 canvas.save();
-                canvas.clip_rrect(rounded_rect(*rect, *corner_radius), ClipOp::Intersect, true);
+                clip_to(canvas, *rect, *corner_radius);
                 draw_items(canvas, typefaces, items);
                 canvas.restore();
             }
@@ -140,6 +146,29 @@ fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
     );
     canvas.draw_rrect(rounded_rect(dropped, shadow.corner_radius), &paint);
     canvas.restore();
+}
+
+fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
+    if corner_radius > 0.0 {
+        canvas.clip_rrect(rounded_rect(rect, corner_radius), ClipOp::Intersect, true);
+    } else {
+        canvas.clip_rect(
+            on_whole_device_pixels(canvas, skia_rect(rect)),
+            ClipOp::Intersect,
+            false,
+        );
+    }
+}
+
+fn on_whole_device_pixels(canvas: &Canvas, rect: skia_safe::Rect) -> skia_safe::Rect {
+    let to_device = canvas.local_to_device_as_3x3();
+    match to_device.invert() {
+        Some(to_local) if to_device.is_scale_translate() => {
+            let whole_pixels = skia_safe::Rect::from(to_device.map_rect(rect).0.round());
+            to_local.map_rect(whole_pixels).0
+        }
+        _ => rect,
+    }
 }
 
 fn rounded_rect(rect: Rect, corner_radius: f32) -> RRect {

@@ -14,6 +14,8 @@ use notebook_notes_sidebar::{NoteDialog, NoteDialogAsks};
 use notebook_store::NoteSummary;
 use notebook_toolbar::{SelectionHolds, Toolbar, ToolbarState};
 
+mod toolbar_row_and_written_day;
+
 use super::sides_of;
 use crate::notebook_app::NotebookApp;
 use crate::notebook_app::dialogs::OpenDialog;
@@ -35,9 +37,11 @@ const fn millis(milliseconds: u64) -> Duration {
 enum Opened {
     NoteOrderMenu,
     NoteDialog,
+    WrittenDayCalendar,
 }
 
 const OPENED_OVER_THE_OPEN_NOTES_SIDEBAR: [Opened; 2] = [Opened::NoteOrderMenu, Opened::NoteDialog];
+const OPENED_LAST_OVER_THE_OPEN_NOTES_SIDEBAR: [Opened; 1] = [Opened::WrittenDayCalendar];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pointed {
@@ -68,6 +72,7 @@ enum ControlLook {
         width: ToolbarWidth,
         pointed: Option<PointedToolbarControl>,
     },
+    ToolbarRowScrolledByAControlAndByPartOfOne,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +105,7 @@ enum ToolbarWidth {
 }
 
 const NEW_NOTE_CONTROL_FADING: u8 = 128;
+const PART_OF_A_LINE: f32 = 4.0;
 
 const NEW_NOTE_ROW_PULLED_ARMED: ControlLook = ControlLook::NewNoteControl {
     opacity: NEW_NOTE_PULL.opacity_when_armed,
@@ -131,7 +137,7 @@ const fn pointed_toolbar_control(how: Pointed, control: ToolbarControl) -> Point
     PointedToolbarControl { how, control }
 }
 
-const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 9] = [
+const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 10] = [
     (
         new_note_control(u8::MAX, Switched::Off, None),
         ShownWith::APointerNotAFinger,
@@ -174,6 +180,10 @@ const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 9] = [
         ),
         ShownWith::AnyPointer,
     ),
+    (
+        ControlLook::ToolbarRowScrolledByAControlAndByPartOfOne,
+        ShownWith::AnyPointer,
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,7 +200,10 @@ fn shown_over_the_open_notes_sidebar(primary_pointer: PointerKind) -> impl Itera
         .into_iter()
         .filter(move |(_, shown_with)| shown_with.holds_for(primary_pointer))
         .map(|(look, _)| Shown::ControlLook(look));
-    opened.chain(looks)
+    let opened_last = OPENED_LAST_OVER_THE_OPEN_NOTES_SIDEBAR
+        .into_iter()
+        .map(Shown::Opened);
+    opened.chain(looks).chain(opened_last)
 }
 
 const WHOLE_TOOLBAR: BarLook = BarLook {
@@ -317,6 +330,7 @@ impl NotebookApp {
                     Some(OpenDialog::Note(NoteDialog::show(asks, theme, time)));
                 self.place_dialog();
             }
+            Opened::WrittenDayCalendar => self.open_written_day_calendar_for_warm_up(time),
         }
     }
 }
@@ -366,6 +380,9 @@ impl NotebookApp {
                     );
                 }
                 toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
+            }
+            ControlLook::ToolbarRowScrolledByAControlAndByPartOfOne => {
+                self.draw_toolbar_row_scrolled(state, time, display_list);
             }
         }
     }

@@ -1,8 +1,22 @@
+use geometry::Scale;
 use host_contract::{HostRequest, WindowGrowth, WindowGrowthMotion};
 
 use super::{AwaitedRoom, PIXEL_SLACK, SidebarSide, Sidebars};
 
 impl Sidebars {
+    pub(super) fn shown_width(&self, side: SidebarSide) -> f32 {
+        let progress = self.progress_of(side);
+        if progress >= 1.0 {
+            return self.width_of(side);
+        }
+        let part_way = geometry::pixels_from_f64(f64::from(self.width_of(side)) * progress);
+        geometry::pixels_on_whole_device_pixels(part_way, self.scale())
+    }
+
+    fn scale(&self) -> Scale {
+        self.room.map_or(Scale(1.0), |room| room.scale)
+    }
+
     pub(super) const fn open_width(&self, side: SidebarSide) -> f32 {
         let open = match side {
             SidebarSide::Left => self.open.left,

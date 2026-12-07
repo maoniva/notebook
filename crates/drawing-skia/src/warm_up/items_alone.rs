@@ -4,11 +4,13 @@ use std::mem::{Discriminant, discriminant};
 use drawing::{DisplayItem, DisplayList, PathStep};
 use geometry::{Point, Rect, Scale, Size};
 
-/// Two display lists for each kind of item `display_list` draws, each holding the first item of that kind alone
-/// inside the clips, fades and scalings around it, for drawing apart from the rest: one with the item whole, and one
-/// with it cut through its middle by a clip on whole device pixels at `scale`. Ganesh compiles a draw it batches with
-/// others of its kind apart from the same draw alone, and a draw a clip cuts apart from the same draw whole. An item's
-/// kind is its variant, those of the items around it, and for a rectangle whether it lies on whole device pixels.
+/// The display lists for each kind of item `display_list` draws, each holding the first item of that kind alone
+/// inside the clips, fades and scalings around it, for drawing apart from the rest: one with the item whole, one with
+/// it cut through its middle by a clip on whole device pixels at `scale`, and, inside a clip with rounded corners, one
+/// with that clip moved so that a rounded corner crosses the item. Ganesh compiles a draw it batches with others of
+/// its kind apart from the same draw alone, a draw a clip cuts apart from the same draw whole, and a draw a rounded
+/// corner crosses apart from the same draw inside the clip's straight edges. An item's kind is its variant, those of
+/// the items around it, and for a rectangle whether it lies on whole device pixels.
 pub fn one_of_each_kind_alone(display_list: &DisplayList, scale: Scale) -> Vec<DisplayList> {
     let mut walk = Walk {
         scale,
@@ -61,21 +63,37 @@ impl<'list> Walk<'list> {
         }
         let mut alone = DisplayList::new();
         alone.push(drawn.clone());
+        let bounds = rough_bounds(drawn);
         let mut cut = DisplayList::new();
-        if let Some(bounds) = rough_bounds(drawn) {
+        if let Some(bounds) = bounds {
             cut.push(DisplayItem::Clip {
                 rect: left_half_on_whole_pixels(bounds, self.scale),
                 corner_radius: 0.0,
                 items: alone.clone(),
             });
         }
-        for around in self.around.iter().rev() {
+        let innermost_rounded_clip = self.around.iter().rposition(|around| {
+            matches!(around, DisplayItem::Clip { corner_radius, .. } if *corner_radius > 0.0)
+        });
+        let mut crossed_by_a_corner = match (bounds, innermost_rounded_clip) {
+            (Some(_), Some(_)) => alone.clone(),
+            _ => DisplayList::new(),
+        };
+        for (index, around) in self.around.iter().enumerate().rev() {
             alone = put_inside(around, alone);
             cut = put_inside(around, cut);
+            crossed_by_a_corner = match bounds {
+                Some(bounds) if Some(index) == innermost_rounded_clip => put_inside(
+                    &with_a_corner_on(around, middle_of(bounds)),
+                    crossed_by_a_corner,
+                ),
+                _ => put_inside(around, crossed_by_a_corner),
+            };
         }
-        self.alone.push(alone);
-        if !cut.items().is_empty() {
-            self.alone.push(cut);
+        for drawn_apart in [alone, cut, crossed_by_a_corner] {
+            if drawn_apart.items().iter().any(holds_a_draw) {
+                self.alone.push(drawn_apart);
+            }
         }
     }
 }
@@ -151,6 +169,37 @@ fn on_whole_pixels(rect: Rect, scale: Scale) -> bool {
     ]
     .into_iter()
     .all(|length| (length * scale.0).fract() == 0.0)
+}
+
+fn middle_of(bounds: Rect) -> Point {
+    Point::new(
+        bounds.origin.x + bounds.size.width / 2.0,
+        bounds.origin.y + bounds.size.height / 2.0,
+    )
+}
+
+fn with_a_corner_on(clip: &DisplayItem, corner: Point) -> DisplayItem {
+    match clip {
+        DisplayItem::Clip {
+            rect,
+            corner_radius,
+            ..
+        } => DisplayItem::Clip {
+            rect: Rect::new(corner, rect.size),
+            corner_radius: *corner_radius,
+            items: DisplayList::new(),
+        },
+        other => other.clone(),
+    }
+}
+
+fn holds_a_draw(item: &DisplayItem) -> bool {
+    match item {
+        DisplayItem::Clip { items, .. }
+        | DisplayItem::Faded { items, .. }
+        | DisplayItem::Scaled { items, .. } => items.items().iter().any(holds_a_draw),
+        _ => true,
+    }
 }
 
 fn put_inside(around: &DisplayItem, items: DisplayList) -> DisplayList {
