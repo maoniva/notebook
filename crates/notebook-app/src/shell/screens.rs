@@ -20,14 +20,10 @@ pub enum Screen {
     NotebookViewInput,
     /// The sidebars, or the strip: the notes sidebar with its search field and note list, and the info sidebar.
     Sidebars,
-    /// The paper's fade over the notebook view's pane of the strip, above the bottom's covered part.
-    StripFade,
     /// The toolbar's input: its controls' presses, hovering and scrolling, while its views draw it.
     Toolbar,
     /// The ring around the control with the keyboard's focus.
     KeyboardFocus,
-    /// The fade under a covered top.
-    CoveredTop,
 }
 
 impl Screen {
@@ -37,10 +33,8 @@ impl Screen {
         match self {
             Self::NotebookViewInput => "notebook view input screen",
             Self::Sidebars => "sidebars screen",
-            Self::StripFade => "strip fade screen",
             Self::Toolbar => "toolbar screen",
             Self::KeyboardFocus => "keyboard focus screen",
-            Self::CoveredTop => "covered top screen",
         }
     }
 }
@@ -75,7 +69,6 @@ impl WrappedScreen {
                 shell.keyboard_focus_screen_follows(event);
                 None
             }
-            Screen::StripFade | Screen::CoveredTop => None,
         };
         if settled.is_some() {
             shell.remember_selection_head_note();

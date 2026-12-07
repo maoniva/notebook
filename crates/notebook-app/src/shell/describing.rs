@@ -52,7 +52,7 @@ impl NotebookShell {
                     toolbar.describe(&mut own);
                 }
             }
-            Screen::StripFade | Screen::KeyboardFocus | Screen::CoveredTop => {}
+            Screen::KeyboardFocus => {}
         }
         let focused = self.keyboard_focus.focused();
         if focused != self.keyboard_focus.main() {

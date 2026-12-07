@@ -72,6 +72,7 @@ mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
+pub use drawing::CoveredTopFade;
 use drawing::{LastFrame, NotebookViewDrawing};
 use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
@@ -82,7 +83,7 @@ pub use screen_events::is_app_event;
 pub use screens::{Screen, WrappedScreen};
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
-pub use sidebar_strip::STRIP_SHARES;
+pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
 use text_input::InputStretch;
 use text_size::text_size_steps;

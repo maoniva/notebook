@@ -24,7 +24,10 @@ use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
-use crate::shell::{NotebookShell, Screen, SearchRequestWaiting, WrappedScreen, is_app_event};
+use crate::shell::{
+    CoveredTopFade, NotebookShell, Screen, SearchRequestWaiting, StripBottomFade, WrappedScreen,
+    is_app_event,
+};
 use toolbar_values::ToolbarValues;
 
 mod notebook_view_leaf;
@@ -56,6 +59,8 @@ struct RootValues {
     side_panels_place: Reactive<SidePanelsPlace>,
     toolbar: ToolbarValues,
     notebook_view: notebook_view_leaf::NotebookViewValues,
+    strip_bottom_fade: Reactive<Option<StripBottomFade>>,
+    covered_top_fade: Reactive<Option<CoveredTopFade>>,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -121,6 +126,8 @@ fn make_values(shell: &SharedShell) -> RootValues {
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         toolbar,
         notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
+        strip_bottom_fade: Reactive::new("strip bottom fade", shell.borrow().strip_bottom_fade()),
+        covered_top_fade: Reactive::new("covered top fade", shell.borrow().covered_top_fade()),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -153,6 +160,8 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.side_panels_place.set(shell.side_panels_place());
     values.toolbar.stamp(shell);
     values.notebook_view.stamp(shell);
+    values.strip_bottom_fade.set(shell.strip_bottom_fade());
+    values.covered_top_fade.set(shell.covered_top_fade());
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -218,6 +227,17 @@ fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> 
     component(screen.name(), props, wrapped_screen)
 }
 
+fn covered_top_fade(fade: Reactive<Option<CoveredTopFade>>) -> View<AppNews> {
+    column(Vec::new())
+        .named("covered top fade")
+        .draw_from(fade, |fade, context, display_list| {
+            if let Some(fade) = fade {
+                fade.draw(context.size(), display_list);
+            }
+        })
+        .style(WHOLE_AREA)
+}
+
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         values.notebook_view.paper_view(),
@@ -231,7 +251,6 @@ fn root(values: &RootValues) -> View<AppNews> {
             |props| sidebar_views::strip_panes(&props),
         )
         .style(WHOLE_AREA),
-        screen(Screen::StripFade, values.shell),
         shown_when(
             values.sidebars_beside,
             "side panels",
@@ -242,7 +261,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         screen(Screen::Toolbar, values.shell),
         component("toolbar", values.toolbar.props(), toolbar_views),
         screen(Screen::KeyboardFocus, values.shell),
-        screen(Screen::CoveredTop, values.shell),
+        covered_top_fade(values.covered_top_fade),
     ])
     .named("notebook")
     .style(Style {
