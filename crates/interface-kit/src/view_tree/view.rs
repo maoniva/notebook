@@ -39,13 +39,13 @@ pub enum Clipping {
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 
-/// What a view sends for a key that reaches it, if anything.
 /// What a view following the pointer sends for each of the pointer's events it is given.
 pub type OnPointer<A> = Rc<dyn Fn(PointerEvent, HostTime) -> Sent<A>>;
 
 /// The controls a view describes from a property.
 pub type DescribedFrom = Box<dyn Fn() -> ControlDescriptions>;
 
+/// What a view sends for a key that reaches it, if anything.
 pub type OnKey<A> = Rc<dyn Fn(&KeyEvent) -> Option<Sent<A>>>;
 
 /// Where a view's descriptions go: in the group it is described in, if not the nearest described view around it, and

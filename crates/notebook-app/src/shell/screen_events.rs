@@ -19,7 +19,7 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
 
 impl NotebookShell {
     /// Follows each of the pointer's events that no open menu or dialog takes, with the chrome's fading and the
-    /// keyboard's focus, before any view takes it.
+    /// keyboard's focus, after the wrapped screen and the views have taken it.
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
         self.follow_pointer_with_chrome(pointer, time);
