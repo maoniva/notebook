@@ -126,21 +126,81 @@ fn a_wrapped_control_that_asks_for_the_focus_on_a_view_by_a_press_hides_the_ring
     assert_eq!(rings_drawn(&frame.display_list), 0);
 }
 
+fn two_buttons_over_wrapped(_: &Values) -> View<&'static str> {
+    column((
+        wrapped(
+            "ground",
+            Taker {
+                name: "ground",
+                size: Size::new(300.0, 200.0),
+                hit: HitKind::Control,
+            },
+        )
+        .style(placed(0.0, 0.0, 300.0, 200.0)),
+        column((
+            button("Press")
+                .named("the button")
+                .style(BUTTON_STYLE)
+                .describe(Role::Button, "Press")
+                .on_press("button"),
+            button("Other")
+                .named("other button")
+                .style(BUTTON_STYLE)
+                .describe(Role::Button, "Other")
+                .on_press("other"),
+        ))
+        .style(placed(20.0, 20.0, 100.0, 100.0)),
+    ))
+    .named("root")
+}
+
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_for_the_app_leaves_the_ring_as_it_was() {
-    let mut app = started();
+fn a_wrapped_control_that_asks_for_the_focus_for_the_app_after_a_tab_keeps_the_ring_showing() {
+    let mut app = started_with(two_buttons_over_wrapped);
     key(&mut app, 10, NamedKey::Tab);
 
     ask_for_focus(
         &mut app,
         20,
         FocusRequest::MoveTo {
-            control: ControlId::new("the button", 0),
+            control: ControlId::new("other button", 0),
             cause: FocusCause::App,
         },
     );
+    let frame = app.draw_frame(frame_at(30));
 
-    assert!(last_focus_seen().ring_shows);
+    assert_eq!(
+        last_focus_seen(),
+        FocusSeen {
+            focused: ControlId::new("other button", 0),
+            ring_shows: true,
+        }
+    );
+    assert_eq!(rings_drawn(&frame.display_list), 1);
+}
+
+#[test]
+fn a_wrapped_control_that_asks_for_the_focus_for_the_app_after_no_key_keeps_the_ring_hidden() {
+    let mut app = started_with(two_buttons_over_wrapped);
+
+    ask_for_focus(
+        &mut app,
+        10,
+        FocusRequest::MoveTo {
+            control: ControlId::new("other button", 0),
+            cause: FocusCause::App,
+        },
+    );
+    let frame = app.draw_frame(frame_at(20));
+
+    assert_eq!(
+        last_focus_seen(),
+        FocusSeen {
+            focused: ControlId::new("other button", 0),
+            ring_shows: false,
+        }
+    );
+    assert_eq!(rings_drawn(&frame.display_list), 0);
 }
 
 #[test]

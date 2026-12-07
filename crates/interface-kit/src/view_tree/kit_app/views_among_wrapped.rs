@@ -213,15 +213,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return;
         }
         let focused = self.focus.focused();
-        let focused_by_views = if self.move_focus_as_wrapped_ask() {
-            None
-        } else {
-            focused_before
-                .filter(|before| *before != focused)
-                .map(|_| focused)
-        };
+        self.apply_wrapped_focus_requests();
+        let focused_by_views = focused_before
+            .filter(|before| *before != focused && self.focus.focused() == focused)
+            .map(|_| focused);
         self.tree.tell_wrapped(&self.views_seen(focused_by_views));
-        if self.move_focus_as_wrapped_ask() {
+        if self.apply_wrapped_focus_requests() {
             self.tree.tell_wrapped(&self.views_seen(None));
         }
         self.follow_wrapped_focus();
@@ -238,7 +235,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    fn move_focus_as_wrapped_ask(&mut self) -> bool {
+    fn apply_wrapped_focus_requests(&mut self) -> bool {
         let mut requests = Vec::new();
         self.tree.take_wrapped_focus_requests(&mut requests);
         if requests.is_empty() {

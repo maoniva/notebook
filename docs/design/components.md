@@ -477,11 +477,13 @@ root that holds no wrapped control lies among the wrapped screens. So:
   frame, the control the kit's focus is on and whether the kit draws its ring, every time and not only when a view
   moved it. A wrapped control asks to move the focus through `WrappedControl::take_focus_request`, which the kit
   takes each time it tells the wrapped controls of the views, once before telling them and once after, so a request
-  made while told the second time waits for the next event or frame: a `FocusRequest::MoveTo { control, cause }` to a
+  made while told the second time, or while the event's actions are applied, waits for the next event or frame. A
+  request is checked against the views described when it is taken and is not kept, so one for a view that the same
+  event's actions show is dropped, and of several in one take the last usable one wins: a `FocusRequest::MoveTo { control, cause }` to a
   control a view describes, or `FocusRequest::BackToStart { cause }` to the view marked focused at start, or else the
   main control. The `FocusCause` says whether the ring shows (`FocusSeen::ring_shows`): a `Key` shows it, a `Pointer`
   hides it and the `App` leaves it as it was. The kit moves the focus, follows the host's text input to it as a move by
-  a view does, and tells the wrapped controls the new focus in the same event, with `focused_by_views` left `None`. A
+  a view does, and tells the wrapped controls the new focus in the same event, with `focused_by_views` left `None` when a request moved it. A
   request for a control that no view describes, or that is disabled, is ignored, as
   `KeyboardFocus::keep_among` would drop it. `WrappedControl::keyboard_focus` and `ViewsSeen::focused_by_views` stay
   until the notebook's shell follows the kit's focus (#526); while a wrapped control still names a `keyboard_focus`, the
