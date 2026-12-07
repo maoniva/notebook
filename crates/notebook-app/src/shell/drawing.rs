@@ -116,10 +116,15 @@ impl NotebookShell {
             };
         }
         let place = self.notebook_view_place();
-        let mut own = DisplayList::new();
-        for item in drawn.into_items() {
-            own.push(item.moved_by(Vector::new(-place.x, -place.y)));
-        }
+        let own = if place == Vector::new(0.0, 0.0) {
+            drawn
+        } else {
+            let mut moved = DisplayList::new();
+            for item in drawn.into_items() {
+                moved.push(item.moved_by(Vector::new(-place.x, -place.y)));
+            }
+            moved
+        };
         if own != self.own_drawing.items {
             self.own_drawing.items = own;
             self.own_drawing.number += 1;
