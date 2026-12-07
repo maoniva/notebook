@@ -74,25 +74,37 @@ impl AxisSlices {
         self.margin_before + self.image_span + self.margin_after
     }
 
-    fn pieces(self) -> Vec<(i32, i32, i32, i32)> {
+    fn pieces(self) -> Vec<ImagePiece> {
+        let length = self.image_length();
         if self.image_span == self.drawn_span {
-            let length = self.image_length();
-            return vec![(0, length, 0, length)];
+            return vec![ImagePiece {
+                in_image: (0, length),
+                drawn: (0, length),
+            }];
         }
         let middle = self.margin_before + self.image_span / 2;
         let stretched = self.drawn_span - self.image_span + 1;
-        let length = self.image_length();
         vec![
-            (0, middle, 0, middle),
-            (middle, middle + 1, middle, middle + stretched),
-            (
-                middle + 1,
-                length,
-                middle + stretched,
-                length + stretched - 1,
-            ),
+            ImagePiece {
+                in_image: (0, middle),
+                drawn: (0, middle),
+            },
+            ImagePiece {
+                in_image: (middle, middle + 1),
+                drawn: (middle, middle + stretched),
+            },
+            ImagePiece {
+                in_image: (middle + 1, length),
+                drawn: (middle + stretched, length + stretched - 1),
+            },
         ]
     }
+}
+
+#[derive(Clone, Copy)]
+struct ImagePiece {
+    in_image: (i32, i32),
+    drawn: (i32, i32),
 }
 
 impl ShadowImages {
@@ -118,10 +130,20 @@ impl ShadowImages {
         let sampling = SamplingOptions::from(FilterMode::Nearest);
         canvas.save();
         canvas.reset_matrix();
-        for (from_top, to_top_from, to_top, bottom) in key.vertical.pieces() {
-            for (from_left, from_right, to_left, right) in key.horizontal.pieces() {
-                let from = IRect::new(from_left, from_top, from_right, to_top_from);
-                let to = IRect::new(left + to_left, top + to_top, left + right, top + bottom);
+        for row in key.vertical.pieces() {
+            for column in key.horizontal.pieces() {
+                let from = IRect::new(
+                    column.in_image.0,
+                    row.in_image.0,
+                    column.in_image.1,
+                    row.in_image.1,
+                );
+                let to = IRect::new(
+                    left + column.drawn.0,
+                    top + row.drawn.0,
+                    left + column.drawn.1,
+                    top + row.drawn.1,
+                );
                 canvas.draw_image_rect_with_sampling_options(
                     &image,
                     Some((&skia_safe::Rect::from(from), SrcRectConstraint::Fast)),
