@@ -11,7 +11,7 @@ use interface_kit::{
     KitApp, KitParts, Placing, Style, View, WrappedControl, WrappedShared, column,
     paste_control_place, wrapped,
 };
-use reactive_values::{Reactive, set_time_limit_clock};
+use reactive_values::{CheckSwitch, Reactive, set_check_switch, set_time_limit_clock};
 
 use crate::support::mouse;
 use crate::view_tree::{at, frame_at, rect, sized, state, stopped_clock};
@@ -396,4 +396,47 @@ fn marks_over_a_counter(values: &ScreenValues) -> View<NoAction> {
         )
         .style(whole_area()),
     ))
+}
+
+fn marks_over_the_selection(values: &ScreenValues) -> View<NoAction> {
+    column((
+        wrapped(
+            "under",
+            PressCounter {
+                screens: values.screens.get(),
+                colour: UNDER_COLOUR,
+            },
+        )
+        .style(whole_area()),
+        column(())
+            .style(whole_area())
+            .draw_from(values.presses, draw_press_marks)
+            .draws_over_selection(),
+    ))
+}
+
+#[test]
+fn the_item_check_leaves_out_a_view_over_the_selection_whose_value_changed_while_the_root_s_number_stayed()
+ {
+    set_time_limit_clock(stopped_clock);
+    set_check_switch(CheckSwitch::On);
+    let mut app = KitApp::new(KitParts {
+        model: Rc::new(RefCell::new(Screens::default())),
+        make_values,
+        stamp_values,
+        root: marks_over_the_selection,
+        apply,
+        other_events: no_other_events,
+        keeps_last_frame,
+    });
+    let mut host_state = state(Size::new(100.0, 100.0), 1.0);
+    host_state.abilities.draws_selection = true;
+    app.handle_event(at(0, HostEventKind::Started(host_state)));
+    app.draw_frame(frame_at(0));
+
+    press(&mut app, 10);
+    let frame = app.draw_frame(frame_at(20));
+
+    assert_eq!(fills(&frame.display_list), vec![UNDER_COLOUR]);
+    assert_eq!(fills(&frame.over_selection), vec![PRESS_MARK]);
 }

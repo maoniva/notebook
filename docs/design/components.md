@@ -486,8 +486,10 @@ phone's strip, and come before the list in the focus order.
   `Root` layer. The key is an FNV-1a hash of the view's places from the root, so it holds across frames and when a
   view is made again in the same place. The content number is the newest stamp among every view's size in the layer,
   the group numbers of each view inside it but the layer's own, and the values read by the drawing of each view that
-  shows; a layer that holds a wrapped control takes a number above its last in every frame, since the control draws
-  again in every frame. Its covered rectangle is the union of the rectangles of the views in it that drew any item,
+  shows. No stamp tracks what a wrapped control draws, so a layer that holds one, held one in the last frame, or has
+  a number that ran ahead of its stamps keeps its last number while the stamps and what its wrapped controls drew are
+  unchanged, and otherwise takes the newest stamp or one above its last, whichever is higher, so its number never
+  falls (#338). Its covered rectangle is the union of the rectangles of the views in it that drew any item,
   in the layer's own coordinates. A layer inside a layer is its own: the outer layer's number and check stop at it.
 - **Group numbers.** `View::group_numbers_from(property, fn)` gives a view's offset, scaling, turn and opacity
   (`GroupNumbers`) as a derived value of their own, read when the tree is laid out. The offset moves the view, its

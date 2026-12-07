@@ -84,13 +84,27 @@ pub struct FrameDrawing {
     pub shown_area: Rect,
 }
 
-/// What one layer's views add up to while the frame is drawn: the newest stamp they read and what their items cover,
-/// in the layer's own coordinates.
+/// What one layer's views add up to while the frame is drawn: the newest stamp they read, what their items cover, in
+/// the layer's own coordinates, and what the wrapped controls in it drew, in tree order.
 pub struct LayerContent {
     pub place: Point,
     pub newest_stamp: u64,
     pub covered: Option<Rect>,
-    pub holds_wrapped: bool,
+    pub wrapped_drawn: Option<Vec<DisplayList>>,
+}
+
+/// A layer's content number in the last frame, the newest stamp its views read then and what the wrapped controls in
+/// it drew.
+pub struct LastDrawn {
+    content_number: u64,
+    newest_stamp: u64,
+    wrapped_drawn: Option<Vec<DisplayList>>,
+}
+
+impl LastDrawn {
+    pub const fn content_number(&self) -> u64 {
+        self.content_number
+    }
 }
 
 impl LayerContent {
@@ -99,7 +113,7 @@ impl LayerContent {
             place,
             newest_stamp: 0,
             covered: None,
-            holds_wrapped: false,
+            wrapped_drawn: None,
         }
     }
 
@@ -111,12 +125,42 @@ impl LayerContent {
         self.covered = Some(self.covered.map_or(rect, |covered| covered.union(rect)));
     }
 
-    /// The content number after `last`: the newest stamp read, or, for a layer holding a wrapped control, which draws
-    /// again in every frame, a number above the last.
-    pub fn content_number(&self, last: Option<u64>) -> u64 {
+    /// Notes what a wrapped control in the layer drew, which no stamp tracks.
+    pub fn note_wrapped_drawn(&mut self, drawn: &DisplayList) {
+        self.wrapped_drawn
+            .get_or_insert_with(Vec::new)
+            .push(drawn.clone());
+    }
+
+    /// The content number after the last frame's, `last`: the newest stamp read; or, while the layer holds a wrapped
+    /// control, held one in the last frame, or has a number that ran ahead of its stamps, since no stamp tracks what
+    /// such a control draws, the last number again, or one above it once a newer stamp is read or the wrapped
+    /// controls draw other items, so that the number never falls.
+    pub fn content_number(&self, last: Option<&LastDrawn>) -> u64 {
         match last {
-            Some(last) if self.holds_wrapped => self.newest_stamp.max(last + 1),
+            Some(last)
+                if self.wrapped_drawn.is_some()
+                    || last.wrapped_drawn.is_some()
+                    || last.content_number > last.newest_stamp =>
+            {
+                if last.newest_stamp == self.newest_stamp
+                    && last.wrapped_drawn == self.wrapped_drawn
+                {
+                    last.content_number
+                } else {
+                    self.newest_stamp.max(last.content_number + 1)
+                }
+            }
             _ => self.newest_stamp,
+        }
+    }
+
+    /// What the layer drew this frame, under the number `content_number`, for the next frame's number.
+    pub fn into_last_drawn(self, content_number: u64) -> LastDrawn {
+        LastDrawn {
+            content_number,
+            newest_stamp: self.newest_stamp,
+            wrapped_drawn: self.wrapped_drawn,
         }
     }
 

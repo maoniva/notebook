@@ -423,7 +423,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         display_list.push(DisplayItem::Group(root_group));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
-        self.check_frame(&display_list);
+        self.check_frame(&display_list, over_selection_from);
         if !self.tree.is_still() {
             self.want_frame();
         }

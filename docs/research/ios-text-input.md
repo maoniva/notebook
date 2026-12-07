@@ -124,6 +124,29 @@ What the run before it found, and what changed:
   differs only in that letter's case says nothing of the app. `line-end` was the same in this run; `down` and
   `shift-down` still differ as difference 2 says.
 
+## After the sidebars, the strip and the toolbar moved to the component kit, 7 December 2026
+
+#338 ran the scenarios at `f9d23e8a` of `phase-3.2-component-kit`, with a bundle made from `notebook-ios-scenarios`,
+each on the library its header names, and again with its fix of a tap on the caret (below) for those it touches and
+those a lease that ran out cut off. s24, typing into the notes sidebar's search field, is new with it.
+
+| Scenario | Result |
+|---|---|
+| s1 | 5 of 9 the same; difference 1, as before |
+| s2 to s6, s8 and s9 | all the same |
+| s7 | the app typed "Hello", `UITextView` "hello", in both runs, so every step after `typed` differs in that letter; the driver's lost Shift, as above |
+| s10 | its checks of the pans passed in every run, with the fix and without it; in 4 runs of 5, with and without the fix alike, the dump after them, the scenario's last step, found no state, so the scenario reported a failure; the same steps without the reading in the background left every dump whole, which points at the scenario's timing, not the app |
+| s11 and s18 | a second tap on the caret in place left the toolbar shown; as expected with the fix |
+| s12, s16, s17, s22 and s23 | as expected |
+| s13 to s15 and s19 to s21 | not run: measurements of edge scrolling, momentum and the caret's drags against `UITextView`, which no screen that moved draws |
+| s24 | as expected in 4 runs of 5: the field takes the letters uncapitalised, as iOS's own search field does, and a Delete; in the fifth the tap on the field raised no keyboard; nothing says yet whether the tap came before the sidebar settled or missed the field, so a run that fails there is run again before it is read as the app's fault (#525) |
+
+- **A finger on the text hid the toolbar as it touched down.** Since #140 the host passes the app a touch on the text,
+  as a finger going down, and a finger going down hid the toolbar; the platform's ask for its edit menu after a
+  second tap on the caret in place then found it hidden and showed it. The app now leaves the toolbar to what the
+  platform says the touch did (`finger-on-the-text-leaves-the-toolbar-to-the-platform`, `docs/design/toolbar.md`).
+  The scenarios last checked it on 21 November, before #140.
+
 ## Versions
 
 | Part | Version |

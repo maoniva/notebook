@@ -37,10 +37,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         (root_group, over_selection)
     }
 
-    pub(super) fn check_frame(&mut self, display_list: &DisplayList) {
+    pub(super) fn check_frame(
+        &mut self,
+        display_list: &DisplayList,
+        over_selection_from: Option<usize>,
+    ) {
         if check_switch() == CheckSwitch::On
             && let Err(failure) = check_layer_keys(display_list)
-                .and_then(|()| self.tree.check_layer_items(None))
+                .and_then(|()| self.tree.check_root_layer_items(over_selection_from))
                 .and_then(|()| {
                     self.tree
                         .overlays_mut()
