@@ -29,7 +29,7 @@ expect list row 3 is marked
 press keys for show or hide notes sidebar
 wait 100 ms
 refresh
-expect button "New Note" at 53.41501 12, 28 by 26
+expect button "New Note" at 53 12, 28 by 26
 wait 500 ms
 refresh
 expect no button "New Note"

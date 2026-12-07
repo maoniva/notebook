@@ -14,7 +14,7 @@ expect least window size 690 by 360
 expect text column 144 0 688 by 600
 wait 100 ms
 refresh
-expect text column 160.58 0 688 by 600
+expect text column 161 0 688 by 600
 wait 500 ms
 refresh
 expect notes sidebar shown 0 0 250 by 600 progress 1

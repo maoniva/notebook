@@ -356,7 +356,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
   alone; the app's list is in one module of `notebook-app`, the scheduling in `host-shared`'s `warm_up`, and the
   drawing behind `FrameRenderer::warm_up`. Removing the warm-up removes the two methods and every place that serves
   them:
-  - `notebook-app`: `sidebars/warm_up.rs`, the forwarders to it in `notebook_app.rs` and `drift_log.rs`, and
+  - `notebook-app`: `sidebars/warm_up.rs` with `sidebars/warm_up/`, the forwarders to it in `notebook_app.rs` and `drift_log.rs`, and
     `keep_note_list_in_place_showing`'s sample notes in `note_list.rs`, and `toolbar_width`'s widening to
     `pub(super)` in `toolbar.rs`; `notebook-test-support`'s forwarder in
     `watched_app.rs`; and `TestHost::warm_up` in `host-test`.
@@ -372,7 +372,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
   - `drawing-skia`: the `warm_up` module; on Metal, `GraphicsCardRenderer::warm_up_like`, `TextureLike`, `MetalTexture::like`
     and `GraphicsCardRenderer::off_screen_texture_like`; the
     programs kept in memory for the session,
-    `vulkan/kept_pipelines/in_memory.rs` with `KeptPipelines::keeping_in_memory`, `RendererPreparation::for_warm_up`
+    `vulkan/kept_pipelines/in_memory.rs` (`ProgramsKeptInMemory`) with `KeptPipelines::keeping_in_memory`,
+    `RendererPreparation::for_warm_up`
     and `keeping_programs_in_memory_within`, `GraphicsCardRenderer::programs_in_memory` and
     `take_programs_built_from_memory`, which build a program Ganesh builds again for another clip, batch or render
     pass without compiling it; and the naming of compiled programs for the check: `KeptPipelines::nowhere` and

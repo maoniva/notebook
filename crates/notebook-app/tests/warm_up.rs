@@ -49,7 +49,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         text_starts(&host.force_frame().display_list.clone()),
         notebook_view
     );
-    assert_eq!(views.len(), 30);
+    assert_eq!(views.len(), 32);
     let [notes_opening, notes_open, notes_closing, info_open] =
         [0, 3, 4, 13].map(|number| text_starts(&views[number]));
     assert_eq!(notes_opening, notebook_view);
@@ -60,7 +60,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
             18.537_11, 24.679_688, 165.152_34, 38.736_33
         ]
     );
-    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 76.0479]);
+    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 76.152_34]);
     assert_eq!(
         (
             narrowest_fill_at_the_left_edge(&views[9]),
@@ -76,12 +76,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
     );
     assert_eq!(
         [5, 6, 7, 8].map(|number| narrowest_fill_at_the_left_edge(&views[number])),
-        [
-            Some(8.345_92),
-            Some(4.658_181),
-            Some(1.460_796),
-            Some(0.418_563_84)
-        ]
+        [Some(8.0), Some(5.0), Some(1.0), Some(480.0)]
     );
     assert_eq!(info_open[..9], notebook_view);
     assert_eq!(info_open[9..], [266.5957, 320.5371, 266.8789, 320.5371]);
@@ -107,7 +102,7 @@ fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_ope
         drop: 6.0,
         blur_deviation: 16.0,
     };
-    assert_eq!(views.len(), 30);
+    assert_eq!(views.len(), 32);
     assert_eq!(shadows(&views[3]), [sidebar_shadow.clone(), sidebar_shadow]);
     assert_eq!(
         [20, 21].map(|number| shadows(&views[number])[2..].to_vec()),
@@ -138,7 +133,7 @@ fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_then_fading() {
         drop: 6.0,
         blur_deviation: 16.0,
     };
-    assert_eq!(views.len(), 30);
+    assert_eq!(views.len(), 32);
     assert_eq!(
         [22, 23].map(|number| shadows(&views[number])[2..].to_vec()),
         [
@@ -198,7 +193,7 @@ const HOVERED: (u8, u8, u8) = (241, 240, 237);
 const SEGMENTS_TRACK_IN_THE_HOVERED_COLOUR: (u8, u8, u8) = HOVERED;
 
 #[test]
-fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costlier_toolbar_a_step_each_last()
+fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costlier_toolbar_a_step_each()
  {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
@@ -206,9 +201,9 @@ fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costl
     let views = host.warm_up();
 
     let track = (90.0, 24.0, SEGMENTS_TRACK_IN_THE_HOVERED_COLOUR);
-    assert_eq!(views.len(), 30);
+    assert_eq!(views.len(), 32);
     assert_eq!(
-        bars_and_control_fills(&views[22..]),
+        bars_and_control_fills(&views[22..30]),
         [
             (Some(36.0), vec![]),
             (Some(36.0), vec![]),
@@ -236,9 +231,9 @@ fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_contr
 
     let views = host.warm_up();
 
-    assert_eq!(views.len(), 26);
+    assert_eq!(views.len(), 28);
     assert_eq!(
-        bars_and_control_fills(&views[22..]),
+        bars_and_control_fills(&views[22..26]),
         [
             (Some(36.0), vec![]),
             (Some(36.0), vec![(26.0, 26.0, ON)]),
@@ -260,4 +255,35 @@ fn warming_up_leaves_the_app_as_it_was() {
     assert_eq!(host.take_requests(), Vec::new());
     assert_eq!(host.app().notes_sidebar_place(), notes_sidebar_before);
     assert_eq!(*host.force_frame(), before);
+}
+
+fn text_count(display_list: &DisplayList) -> usize {
+    drawn_items(&frame_of(display_list))
+        .iter()
+        .filter(|item| matches!(item.shape, DrawnShape::Text(_)))
+        .count()
+}
+
+#[test]
+fn the_app_warms_up_with_the_toolbars_row_scrolled_by_a_control_and_by_part_of_one_and_then_the_written_days_calendar_last()
+ {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    host.refresh();
+
+    let views = host.warm_up();
+
+    let behind = text_starts(&views[3]);
+    let toolbar_labels: Vec<f32> = text_starts(&views[30])
+        .into_iter()
+        .filter(|start| !behind.contains(start))
+        .collect();
+    assert_eq!(views.len(), 32);
+    assert_eq!(
+        toolbar_labels,
+        [
+            90.230_47, 120.594_73, 146.230_47, 173.792_97, 214.526_37, 112.230_47, 142.594_73,
+            168.230_47, 195.792_97
+        ]
+    );
+    assert_eq!(text_count(&views[31]) - text_count(&views[3]), 40);
 }

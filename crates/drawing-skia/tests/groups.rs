@@ -1,7 +1,7 @@
 use drawing::{Colour, DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Scaling, Size};
 
-use crate::drawn::{drawn, pixel};
+use crate::drawn::{drawn, drawn_at_scale, pixel};
 
 const RED: Colour = Colour::opaque(200, 0, 0);
 const BLUE: Colour = Colour::opaque(0, 0, 200);
@@ -58,6 +58,37 @@ fn a_clip_inside_a_faded_group_fades_only_what_it_lets_through() {
     assert_eq!(pixel(&image, 30, 20), [0, 0, 100, 128]);
     assert_eq!(pixel(&image, 10, 10), CLEAR);
     assert_eq!(pixel(&image, 5, 20), CLEAR);
+}
+
+#[test]
+fn a_clip_with_square_corners_lets_through_whole_device_pixels_where_its_edges_fall_between_them() {
+    let display_list = list([DisplayItem::Clip {
+        rect: rect(5.15, 2.0, 10.2, 3.0),
+        corner_radius: 0.0,
+        items: list([DisplayItem::FillRect {
+            rect: rect(0.0, 0.0, 20.0, 10.0),
+            colour: RED,
+        }]),
+    }]);
+    let image = drawn_at_scale(&display_list, 40, 20, 2.0);
+    assert_eq!(pixel(&image, 9, 6), CLEAR);
+    assert_eq!(pixel(&image, 10, 6), [200, 0, 0, 255]);
+    assert_eq!(pixel(&image, 30, 6), [200, 0, 0, 255]);
+    assert_eq!(pixel(&image, 31, 6), CLEAR);
+}
+
+#[test]
+fn a_clip_with_square_corners_narrower_than_half_a_device_pixel_lets_nothing_through() {
+    let display_list = list([DisplayItem::Clip {
+        rect: rect(5.0, 2.0, 0.2, 3.0),
+        corner_radius: 0.0,
+        items: list([DisplayItem::FillRect {
+            rect: rect(0.0, 0.0, 20.0, 10.0),
+            colour: RED,
+        }]),
+    }]);
+    let image = drawn_at_scale(&display_list, 40, 20, 2.0);
+    assert_eq!(pixel(&image, 10, 6), CLEAR);
 }
 
 #[test]

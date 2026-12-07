@@ -82,7 +82,7 @@ const NOT_A_PROGRAM: &str = "VkPipelineCache";
 /// A program Ganesh compiled.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompiledProgram {
-    /// The parts its description lists, such as `BitmapText + Blend + Rect + Porter Duff`.
+    /// The parts its description lists, such as `QuadPerEdgeAAGeometryProcessor + CircularRRect + Porter Duff`.
     pub name: String,
     /// A hash of the key Ganesh stores it under, which it gives every program built from the same shaders, whatever
     /// the clip, batch or render pass it is built for, so that a program built again for another of these keeps it.

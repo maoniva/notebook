@@ -1,7 +1,7 @@
 use geometry::{
-    pixels_from_f64, pixels_from_whole, pixels_from_whole_u32, whole_pixels_at_least,
-    whole_pixels_at_most, whole_pixels_covering, whole_pixels_nearest, whole_pixels_toward_zero,
-    whole_pixels_u16,
+    Scale, pixels_from_f64, pixels_from_whole, pixels_from_whole_u32,
+    pixels_on_whole_device_pixels, whole_pixels_at_least, whole_pixels_at_most,
+    whole_pixels_covering, whole_pixels_nearest, whole_pixels_toward_zero, whole_pixels_u16,
 };
 
 #[test]
@@ -59,4 +59,14 @@ fn whole_pixels_count_from_zero_and_round_to_the_nearest() {
     assert_eq!(whole_pixels_nearest(2.49), 2);
     assert_eq!(whole_pixels_nearest(-2.5), -3);
     assert_eq!(whole_pixels_nearest(f64::NAN), 0);
+}
+
+#[test]
+fn a_length_rounds_to_the_nearest_whole_device_pixel_at_its_scale() {
+    assert_eq!(pixels_on_whole_device_pixels(89.42, Scale(2.0)), 89.5);
+    assert_eq!(pixels_on_whole_device_pixels(89.2, Scale(2.0)), 89.0);
+    assert_eq!(pixels_on_whole_device_pixels(0.3, Scale(2.0)), 0.5);
+    assert_eq!(pixels_on_whole_device_pixels(0.2, Scale(2.0)), 0.0);
+    assert_eq!(pixels_on_whole_device_pixels(10.25, Scale(1.0)), 10.0);
+    assert_eq!(pixels_on_whole_device_pixels(10.25, Scale(0.0)), 10.25);
 }

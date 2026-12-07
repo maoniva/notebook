@@ -6,8 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 mod in_memory;
 
-use in_memory::KeptInMemory;
-pub use in_memory::{ProgramsBuiltFromMemory, ProgramsInMemory, ProgramsInMemoryBound};
+pub use in_memory::{
+    ProgramsBuiltFromMemory, ProgramsInMemory, ProgramsInMemoryBound, ProgramsKeptInMemory,
+};
 use skia_bindings::{GrContextOptions, GrContextOptions_PersistentCache, SkData, SkString};
 use skia_safe::gpu::ContextOptions;
 
@@ -33,15 +34,6 @@ static VIRTUAL_METHODS: VirtualMethods = VirtualMethods {
     store,
 };
 
-/// The pipelines Ganesh compiles, kept in a folder between launches: each in a file named after its key, which holds
-/// the key and then the pipeline. Ganesh reads one when it would otherwise compile it, and writes each it compiles,
-/// and Vulkan's own pipeline cache when asked to.
-///
-/// It is handed to Ganesh as its `GrContextOptions::PersistentCache`, a C++ class with virtual methods that skia-safe
-/// 0.157 leaves unwrapped (rust-skia/rust-skia#1400). The object is laid out as the Itanium C++ ABI lays out such a
-/// class on x86-64: a pointer to a table of the class's virtual methods in the order the header declares them, the
-/// two destructors first, with `load`'s `sk_sp<SkData>` returned through a pointer passed before `this`. Other
-/// targets pass that pointer elsewhere, so pipelines are kept on x86-64 only (`docs/not-yet.md`).
 /// A program Ganesh compiled and stored: its description, and a hash of the key it is stored under, which Ganesh
 /// gives every program built from the same shaders, whatever the clip, batch or render pass it is built for.
 #[derive(Debug)]
@@ -52,6 +44,15 @@ pub struct StoredProgram {
     pub key: u64,
 }
 
+/// The pipelines Ganesh compiles, kept in a folder between launches: each in a file named after its key, which holds
+/// the key and then the pipeline. Ganesh reads one when it would otherwise compile it, and writes each it compiles,
+/// and Vulkan's own pipeline cache when asked to.
+///
+/// It is handed to Ganesh as its `GrContextOptions::PersistentCache`, a C++ class with virtual methods that skia-safe
+/// 0.157 leaves unwrapped (rust-skia/rust-skia#1400). The object is laid out as the Itanium C++ ABI lays out such a
+/// class on x86-64: a pointer to a table of the class's virtual methods in the order the header declares them, the
+/// two destructors first, with `load`'s `sk_sp<SkData>` returned through a pointer passed before `this`. Other
+/// targets pass that pointer elsewhere, so pipelines are kept on x86-64 only (`docs/not-yet.md`).
 #[repr(C)]
 pub struct KeptPipelines {
     virtual_methods: *const VirtualMethods,
@@ -61,7 +62,7 @@ pub struct KeptPipelines {
     compiled: Mutex<Vec<StoredProgram>>,
     not_written: Mutex<Vec<String>>,
     names: bool,
-    in_memory: Option<Mutex<KeptInMemory>>,
+    in_memory: Option<Mutex<ProgramsKeptInMemory>>,
 }
 
 impl std::fmt::Debug for KeptPipelines {
@@ -74,8 +75,8 @@ impl std::fmt::Debug for KeptPipelines {
 }
 
 impl KeptPipelines {
-    /// Pipelines kept in `folder`, which is made when the first is written, and named ([`Self::naming`]), on x86-64, where the object is laid out
-    /// as Ganesh reads it, and none elsewhere.
+    /// Pipelines kept in `folder`, which is made when the first is written, and named ([`Self::naming`]), on x86-64,
+    /// where the object is laid out as Ganesh reads it, and none elsewhere.
     #[must_use]
     pub fn in_folder(folder: PathBuf) -> Option<Box<Self>> {
         Self::kept_in(Some(folder)).map(Self::naming)
@@ -121,11 +122,11 @@ impl KeptPipelines {
     /// compiled shaders in place of compiling them again. Ganesh still makes the pipeline.
     #[must_use]
     pub fn keeping_in_memory(mut self: Box<Self>, bound: ProgramsInMemoryBound) -> Box<Self> {
-        self.in_memory = Some(Mutex::new(KeptInMemory::within(bound)));
+        self.in_memory = Some(Mutex::new(ProgramsKeptInMemory::within(bound)));
         self
     }
 
-    fn kept_in_memory(&self) -> Option<std::sync::MutexGuard<'_, KeptInMemory>> {
+    fn kept_in_memory(&self) -> Option<std::sync::MutexGuard<'_, ProgramsKeptInMemory>> {
         self.in_memory.as_ref()?.lock().ok()
     }
 
@@ -138,7 +139,7 @@ impl KeptPipelines {
     /// The programs Ganesh built from memory since this was last asked, when it built any or kept another since,
     /// and none otherwise or when they are not kept there.
     pub fn take_built_from_memory(&self) -> Option<ProgramsBuiltFromMemory> {
-        self.kept_in_memory()?.take_built()
+        self.kept_in_memory()?.take_built_since_last_taken()
     }
 
     /// How many kept pipelines Ganesh has read from the folder.

@@ -125,7 +125,9 @@ impl Sidebars {
             SidebarSide::Right => area_width - (pointer_x - drag.grab),
         };
         let range = self.range_of(drag.side);
-        let wanted = from_outer_edge.clamp(range.least, range.most);
+        let to_whole_pixels =
+            geometry::pixels_from_whole(geometry::whole_pixels_nearest(f64::from(from_outer_edge)));
+        let wanted = to_whole_pixels.clamp(range.least, range.most);
         let beside = area_width - self.open_width(drag.side.other());
         let lacking = self.middle_width - (beside - wanted);
         if lacking > 0.0 {

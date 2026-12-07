@@ -465,10 +465,61 @@ later, alike in both arrangements.
 - Later, four launches with nothing and one with the warm-up drew one frame of 40 to 174 ms, each the frame in which the
   notes sidebar vanishes as it slides shut, the main thread drawing it while the graphics card took about 4 ms of it.
   In the launch with the warm-up every warm-up step took 0.6 to 4.5 ms, so Metal held all 20 views' pipelines, and yet
-  that frame took 79.4 ms; why is not found (`docs/not-yet.md`). The other two later frames over were 35.9 ms of the
+  that frame took 79.4 ms; why is in the next section. The other two later frames over were 35.9 ms of the
   app's own part, and 36.0 ms of drawing late in the trace.
 - Before the point at 350 ms joined the slivers, a build of 18 views drew that vanishing frame in 41 to 58 ms in all 15
   launches after an install of three runs; the build of 14 views, without the slivers, in 1 of 5 (78.0 ms).
+
+### The frame in which the notes sidebar vanishes, on the Mac
+
+Measured on 6 December 2026 by #497 with `tools/first-use-mac.sh nothing warm-up`, on the same Mac, display, library
+and launches as above, at a load average of 3.5 to 11 while the owner used the Mac. That frame's time was Metal
+compiling a program on the main thread inside Skia's flush: timed inside the frame, the flush took 107 ms of a 107 ms
+frame, and `sample` of later launches found `MTLCompilerScheduler::buildRequest` in 72 to 99 samples of each launch
+that stuttered and in none of the others. Each frame of the sidebar sliding shut cut its content with an antialiased
+clip at a new fractional edge, so Ganesh drew the edge with a coverage program for each kind of draw it crossed
+(`... + Blend + Rect`), which a launch needed or not by where its frames fell, so Metal's shader cache, filled by the
+launch before, often lacked one. A clip with square corners is now drawn without antialiasing, on whole device pixels,
+which Ganesh cuts with the scissor (0196f068 and the commit before it). Each cell lists each launch's slowest frame after
+the first, the app's part and the drawing on the main thread, in milliseconds.
+
+| Build | Run | Arrangement | After an install | Later |
+|---|---|---|---|---|
+| Before, 047ca2c7 | 1 | Nothing | 109.9, 106.6, 119.0, 118.1, 105.7 | 12.2, 12.1, 14.7, 40.6, 10.6 |
+| Before, 047ca2c7 | 1 | The warm-up | 9.4, 7.8, 7.4, 7.2, 8.7 | 6.3, 80.9, 7.2, 6.4, 8.2 |
+| Square clips without antialiasing | 1 | Nothing | 61.0, 111.2, 61.1, 85.9, 64.6 | 9.0, 123.4, 8.6, 8.2, 8.2 |
+| Square clips without antialiasing | 1 | The warm-up | 7.9, 10.7, 11.3, 11.8, 11.8 | 13.3, 6.8, 10.3, 13.7, 6.2 |
+| Square clips without antialiasing | 2 | Nothing | 73.3, 62.5, 63.3, 67.7, 62.1 | 6.5, 9.6, 14.6, 8.1, 8.1 |
+| Square clips without antialiasing | 2 | The warm-up | 10.2, 6.8, 8.1, 9.1, 10.5 | 10.3, 5.8, 13.0, 14.9, 12.2 |
+| Square clips without antialiasing | 3 | Nothing | 60.1, 59.8, 70.8, 59.7, 59.9 | 11.3, 12.6, 46.3, 7.0, 6.9 |
+| Square clips without antialiasing | 3 | The warm-up | 37.6, 13.6, 6.4, 6.6, 8.7 | 8.5, 10.2, 11.0, 7.5, 6.2 |
+| With the warm-up's new views, 44826f8d | 1 | Nothing | 69.9, 60.3, 59.8, 69.7, 60.9 | 7.3, 8.9, 7.7, 9.9, 11.4 |
+| With the warm-up's new views, 44826f8d | 1 | The warm-up | 8.0, 9.6, 6.5, 9.0, 10.1 | 10.3, 12.9, 82.2, 6.6, 10.3 |
+| With the warm-up's new views, 44826f8d | 2 | Nothing | 72.8, 127.0, 74.2, 93.8, 66.2 | 6.8, 6.7, 49.1, 10.4, 13.3 |
+| With the warm-up's new views, 44826f8d | 2 | The warm-up | 7.9, 9.6, 8.5, 6.6, 8.7 | 142.8, 8.1, 12.8, 6.1, 10.8 |
+| With the warm-up's new views, 44826f8d | 3 | Nothing | 69.6, 60.5, 61.4, 71.7, 61.7 | 13.4, 7.4, 10.7, 7.6, 7.9 |
+| With the warm-up's new views, 44826f8d | 3 | The warm-up | 6.1, 6.5, 10.6, 16.2, 14.8 | 6.8, 8.3, 9.6, 8.8, 9.4 |
+| Clips on whole device pixels, 0196f068 | 1 | Nothing | 95.7, 74.0, 89.3, 86.0, 84.5 | 12.7, 10.6, 9.8, 11.7, 13.5 |
+| Clips on whole device pixels, 0196f068 | 1 | The warm-up | 10.8, 8.9, 31.3, 8.2, 31.3 | 27.4, 10.3, 13.6, 20.7, 28.8 |
+| Clips on whole device pixels, 0196f068 | 2 | Nothing | 98.8, 86.0, 98.9, 80.2, 65.6 | 17.3, 11.2, 9.6, 25.3, 6.7 |
+| Clips on whole device pixels, 0196f068 | 2 | The warm-up | 9.8, 8.4, 8.4, 7.1, 14.9 | 9.6, 27.6, 38.4, 23.8, 16.5 |
+| Clips on whole device pixels, 0196f068 | 3 | Nothing | 61.6, 72.1, 60.7, 63.6, 66.8 | 6.1, 11.7, 46.8, 16.6, 13.9 |
+| Clips on whole device pixels, 0196f068 | 3 | The warm-up | 5.9, 13.6, 6.3, 6.6, 46.5 | 5.5, 79.5, 6.2, 13.4, 5.9 |
+
+- With nothing, the slowest frame after an install fell from 106 to 136 ms to 60 to 127 ms, the sidebar's first
+  opening asking for fewer programs.
+- Later launches over two refreshes: before, 4 of 15 with nothing and 1 of 15 with the warm-up in the runs above it and
+  1 and 1 of 5 here; in a loop of later launches with nothing, 1 of 8, 2 of 6, 1 of 6, 3 of 10 and 5 of 10, against
+  1 of 10 with square clips snapped to whole pixels. Since: 4 of 45 with nothing and 4 of 45 with the warm-up.
+- The frame still stalls on about one later launch in ten to fifteen. In a loop of 12 later launches of 0196f068 with
+  the warm-up under `sample`, the one launch with that frame over, 67.6 ms, spent 42 samples in
+  `MTLCompilerScheduler::buildRequest` under a `FillRectOp`'s pipeline and `newLibraryWithSource`; the other, 37.2 ms
+  in the sidebar's opening, compiled nothing. Which program it is is not known: Ganesh names its programs only on
+  Vulkan, where `livetree task warm-up-check` finds none compiled after the warm-up in the sidebar closing, at scale 1
+  or 2 (`docs/not-yet.md`).
+- On Linux, `livetree task speed-first-use` with 0196f068 held every budget: the cold open after an install 179.7 ms
+  (158.3 to 201.7), the slowest frame after the first 21.9 ms (21.7 to 24.0) after an install and 19.9 ms (18.3 to 21.2)
+  later, with no program compiled after the warm-up seen.
 
 ## In the iOS simulator
 
