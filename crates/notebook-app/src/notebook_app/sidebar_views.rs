@@ -12,7 +12,6 @@ use std::rc::Rc;
 
 use reactive_values::{Reactive, Readable, Worker, worker_on};
 
-use super::notebook_view_leaf::{NotebookViewProps, notebook_view};
 use super::{AppNews, RootValues};
 use crate::interface_values::InterfaceValues;
 use crate::shell::{SearchAsked, SearchRequestWaiting, ask_for_search};
@@ -107,7 +106,6 @@ impl SidebarValues {
 pub(super) struct StripProps {
     sidebars: SidebarValues,
     place: PanesPlace,
-    notebook_view: NotebookViewProps,
 }
 
 #[derive(Clone, Copy)]
@@ -120,7 +118,6 @@ pub(super) const fn strip_props(values: &RootValues) -> StripProps {
     StripProps {
         sidebars: SidebarValues::of(values),
         place: values.strip_place,
-        notebook_view: values.notebook_view,
     }
 }
 
@@ -144,7 +141,7 @@ pub(super) fn strip_panes(props: StripProps) -> View<AppNews> {
             Pane {
                 name: "strip notebook view",
                 share: notebook_share,
-                view: notebook_view(props.notebook_view),
+                view: column(Vec::new()),
             },
             Pane {
                 name: "strip info sidebar",

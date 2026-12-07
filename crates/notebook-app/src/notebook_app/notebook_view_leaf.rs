@@ -13,13 +13,13 @@ use reactive_values::{Reactive, Readable};
 use super::AppNews;
 use crate::shell::NotebookShell;
 
-/// What the notebook view's leaf reads: the shell that draws it, the number that changes with its drawing, and the
-/// scroller's fraction of a pixel, which moves its group.
+/// What the notebook view's leaf reads: the shell that draws it, the number that changes with its drawing, and how far
+/// its own coordinates lie from the app area's, which moves its group.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct NotebookViewProps {
     pub(super) shell: WrappedShared<NotebookShell>,
     pub(super) drawing_number: Reactive<u64>,
-    pub(super) scroller_fraction: Reactive<f32>,
+    pub(super) place: Reactive<Vector>,
 }
 
 /// The notebook view as a leaf of the view tree: it draws the shell's drawing of it in its own coordinates, its
@@ -49,18 +49,11 @@ impl Leaf<AppNews> for NotebookViewLeaf {
     }
 }
 
-fn moved_up_by_fraction(fraction: &f32) -> GroupNumbers {
-    GroupNumbers {
-        offset: Vector::new(0.0, -fraction),
-        ..GroupNumbers::NONE
-    }
-}
-
 fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
     let NotebookViewProps {
         shell,
         drawing_number,
-        scroller_fraction,
+        place,
     } = props;
     leaf(
         "notebook view",
@@ -70,7 +63,10 @@ fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
         },
     )
     .layer(LayerKind::LeafContent)
-    .group_numbers_from(scroller_fraction, moved_up_by_fraction)
+    .group_numbers_from(place, |place| GroupNumbers {
+        offset: *place,
+        ..GroupNumbers::NONE
+    })
     .style(Style {
         width: Length::Fill,
         height: Length::Fill,

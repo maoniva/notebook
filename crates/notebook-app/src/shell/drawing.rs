@@ -147,8 +147,8 @@ impl NotebookShell {
         self.own_drawing.number
     }
 
-    /// How far the notebook view's own coordinates lie from the app area's, as its shell places it: right by where
-    /// the strip puts its text, and up by the scroller's fraction of a pixel, which its group's offset carries.
+    /// How far the notebook view's own coordinates lie from the app area's, which its group's offset carries: right by
+    /// how far the strip moves its text, and up by the scroller's fraction of a pixel.
     pub(crate) fn notebook_view_place(&self) -> Vector {
         let Some(state) = self.host_state else {
             return Vector::new(0.0, 0.0);
@@ -167,28 +167,19 @@ impl NotebookShell {
         )
     }
 
-    /// How far a host's scroller lies past the whole pixel under it, which the notebook view's group is moved up by.
-    pub(crate) fn notebook_scroller_fraction(&self) -> f32 {
-        self.host_state
-            .map_or(0.0, |state| self.bounced_picture(state).scroller_fraction)
-    }
-
     /// The paper under everything, once the host has started the app.
     pub(crate) fn paper(&self) -> Option<Colour> {
         self.host_state
             .map(|state| self.picture(state).theme.paper)
     }
 
-    pub(super) fn draw_screen(&mut self, screen: Screen, display_list: &mut DisplayList) {
+    pub(super) fn draw_screen(&self, screen: Screen, display_list: &mut DisplayList) {
         let state = self.started_state();
         match screen {
             Screen::NotebookViewInput | Screen::Toolbar => {}
-            Screen::StripFade => {
-                let paper = self.bounced_picture(state).theme.paper;
-                self.draw_strip_bottom_fade(paper, display_list);
-            }
             Screen::Sidebars => {
                 let paper = self.bounced_picture(state).theme.paper;
+                self.draw_strip_bottom_fade(paper, display_list);
                 self.draw_sidebars(paper, display_list);
             }
             Screen::KeyboardFocus => {

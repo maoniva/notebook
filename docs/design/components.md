@@ -284,8 +284,7 @@ the focus, its text input document and its description. Its trait is given a way
 the host for something, such as a haptic, the clipboard or a scroller; the kit drains every request and gives a reply
 back to the leaf that asked. The kit's text, text field, list and the rest are leaves, and so is the notebook view, in
 `notebook-app`. No screen implements the trait: rule 27 fails a type in a screen crate that does, and since
-`notebook-app` is a screen crate, the ticket that makes the notebook view a leaf adds one line to `exceptions.txt`
-for it.
+`notebook-app` is a screen crate, the notebook view's leaf is one line in `exceptions.txt`.
 
 The trait as built, `Leaf<A>` (#327, #328), has measuring, drawing, whether the leaf is still, a key that reaches it, a
 scroll whose point lies in it, given in its own coordinates, whether a press gives it the keyboard's focus, the reply
@@ -308,6 +307,24 @@ document through a `RefMut` (`text_input`), and is told through `text_input_writ
 wrote to it or the kit ended its composition. A leaf's `ScrollerMoved` still comes with the first leaf that sets a
 scroller (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through `text-layout` (ADR 0005) as a
 derived value, so a change of its words lays it out and measures it again.
+
+### The notebook view's leaf
+
+The notebook view is a leaf in `notebook-app` (#340), set up as a component of the root, under every other screen,
+with its content declared a layer of the kind `LeafContent`. It draws in its own coordinates: the strip's offset, in
+whole pixels as the notes' text has always moved, and the host scroller's fraction of a pixel are its group's offset,
+a value of their own, so a pan of the strip or a scroll that moves by less than a pixel draws it again no more. The
+paper is an item of its own, a view under it that fills the app area, and the strip's fade at the bottom stays with
+the wrapped sidebars screen, over the platform's selection.
+
+The shell still keeps the open library's blocks, applies the patches and draws the leaf's items once a frame has moved
+it on, in the app area as before, and moves them into the leaf's coordinates; a number it raises only when those
+items change is a reactive value the leaf's drawing reads, so typing a letter draws the notebook view again and
+nothing else. While the strip holds the notebook view wholly out of the app area, where the kit draws none of it,
+the shell records no block, caret or selection as drawn. Asked what lies under a point, the leaf moves the point back
+into the app area and asks the shell. Its input, its text input document and its description stay with the wrapped
+screen `notebook view input screen` (`docs/not-yet.md`). The leaf lies at the root and not in the strip's middle pane
+while the root's split over the platform's selection falls between the root's children (#341).
 
 ## The node
 
@@ -408,9 +425,9 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
 - `Frame::paste_control` is the first that a view places, in tree order, through the leaf trait's `paste_control`.
 - An event `other_events` turns into an action is reported `Handled`, whatever applying it does
   (`docs/not-yet.md`).
-- Drawing a wrapped screen takes the shared state mutably, since the notebook view keeps the last frame's record and
-  decides whether to keep the frame while a far place is read; that drawing changes neither the interface model nor
-  the library is held by a test (`notebook-app`'s `tests/drawing.rs`), no longer by the drawing's type (ADR 0014).
+- Stamping the values draws the notebook view once a frame has moved the shell on, which keeps the last frame's
+  record and decides whether to keep the frame while a far place is read; that drawing changes neither the interface
+  model nor the library is held by a test (`notebook-app`'s `tests/drawing.rs`), not by the drawing's type (ADR 0014).
 
 **Views among wrapped screens (#334).** While a screen moves onto views and the others stay wrapped, a child of the
 root that holds no wrapped control lies among the wrapped screens. So:

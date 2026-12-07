@@ -10,7 +10,7 @@ use host_contract::{
 };
 use drawing::Colour;
 use interface_kit::{
-    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, DrawContext, FieldEnd,
+    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd,
     KitApp, KitParts,
     Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared,
     column, component, current_event_time, panes_place, shown_when, wrapped,
@@ -59,7 +59,6 @@ struct RootValues {
     side_panels_place: Reactive<SidePanelsPlace>,
     toolbar: ToolbarValues,
     paper: Reactive<Option<Colour>>,
-    notebook_view_at_root: Reactive<bool>,
     notebook_view: NotebookViewProps,
     shell: WrappedShared<NotebookShell>,
 }
@@ -103,10 +102,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "notebook view drawing number",
             shell.borrow().notebook_view_drawing_number(),
         ),
-        scroller_fraction: Reactive::new(
-            "notebook scroller fraction",
-            shell.borrow().notebook_scroller_fraction(),
-        ),
+        place: Reactive::new("notebook view place", shell.borrow().notebook_view_place()),
     };
     RootValues {
         interface,
@@ -138,10 +134,6 @@ fn make_values(shell: &SharedShell) -> RootValues {
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         toolbar,
         paper: Reactive::new("paper", shell.borrow().paper()),
-        notebook_view_at_root: Reactive::new(
-            "notebook view at root",
-            !shell.borrow().sidebars_on_strip(),
-        ),
         notebook_view,
         shell: wrapped_shell,
     }
@@ -175,15 +167,11 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.side_panels_place.set(shell.side_panels_place());
     values.toolbar.stamp(shell);
     values.paper.set(shell.paper());
-    values.notebook_view_at_root.set(!shell.sidebars_on_strip());
     values
         .notebook_view
         .drawing_number
         .set(shell.notebook_view_drawing_number());
-    values
-        .notebook_view
-        .scroller_fraction
-        .set(shell.notebook_scroller_fraction());
+    values.notebook_view.place.set(shell.notebook_view_place());
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -249,25 +237,15 @@ fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> 
     component(screen.name(), props, wrapped_screen)
 }
 
-fn paper_colour(paper: &Option<Colour>, _: &DrawContext) -> Option<Colour> {
-    *paper
-}
-
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         column(Vec::new())
             .named("paper")
-            .fill_from(values.paper, paper_colour)
+            .fill_from(values.paper, |paper, _| *paper)
             .style(WHOLE_AREA),
-        shown_when(
-            values.notebook_view_at_root,
-            "notebook view at root",
-            values.notebook_view,
-            notebook_view,
-        )
-        .style(WHOLE_AREA),
+        notebook_view(values.notebook_view).style(WHOLE_AREA),
         screen(Screen::NotebookViewInput, values.shell),
-        screen(Screen::Sidebars, values.shell),
+        screen(Screen::Sidebars, values.shell).draws_over_selection(),
         shown_when(
             values.sidebars_on_strip,
             "strip",
@@ -275,7 +253,6 @@ fn root(values: &RootValues) -> View<AppNews> {
             sidebar_views::strip_panes,
         )
         .style(WHOLE_AREA),
-        screen(Screen::StripFade, values.shell).draws_over_selection(),
         shown_when(
             values.sidebars_beside,
             "side panels",
