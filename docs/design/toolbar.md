@@ -66,8 +66,9 @@ A host whose `edit_menu` is `OnRequest` never shows the platform's edit menu by 
 short tap that left the selection as it was came just before (`after_tap_in_place`). Applying it shows the toolbar,
 except that it hides the toolbar when it came after a tap in place, the selection is a caret and the toolbar shows.
 The platform moving the selection somewhere new hides the toolbar, and a finger touching down anywhere but the
-toolbar does too; the platform asks for its edit menu after it selects, so selecting a word hides the toolbar and
-shows it again.
+toolbar and the text does too; the platform asks for its edit menu after it selects, so selecting a word hides the
+toolbar and shows it again. A finger on the text leaves the toolbar to what the platform says the touch did: hidden
+as the finger touched down, it came back at a second tap on the caret in place, which hides it (#338).
 
 **While a finger drags the selection** by a gesture of the platform's, the toolbar hides and shows again when the
 drag ends, as the owner asked on 22 November 2026 ("when the selection is being dragged, can we have the toolbar

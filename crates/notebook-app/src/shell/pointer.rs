@@ -34,7 +34,10 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         let toolbar_shown_at_down = self.model.toolbar() == ToolbarShowing::Shown;
-        if pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down {
+        if pointer.kind == PointerKind::Finger
+            && pointer.phase == PointerPhase::Down
+            && !self.platform_takes_finger_on_text(pointer.position)
+        {
             self.hide_toolbar();
         }
         if let Some(outcome) = self.new_note_control_takes_pointer(&pointer, time) {
@@ -235,6 +238,13 @@ impl NotebookShell {
     pub(super) fn platform_runs_selection_gestures(&self) -> bool {
         self.host_state
             .is_some_and(|state| state.abilities.handles_selection_gestures)
+    }
+
+    /// Whether a finger at `point` is on the text, where the platform runs its own gestures and says what the touch
+    /// did: moved the selection, tapped the caret in place or dragged the scroller, each of which shows or hides the
+    /// toolbar itself.
+    fn platform_takes_finger_on_text(&self, point: Point) -> bool {
+        self.platform_runs_selection_gestures() && self.kind_of_hit(point) == HitKind::Text
     }
 
     fn show_pointer_shape(&mut self, point: Point) {
