@@ -129,9 +129,7 @@ impl ProgramsKeptInMemory {
         }
     }
 
-    /// The programs read since this was last asked, with how many are kept and their bytes, when one was read or
-    /// kept since, and `None` otherwise.
-    pub fn take_built(&mut self) -> Option<ProgramsBuiltFromMemory> {
+    pub(crate) fn take_built_since_last_taken(&mut self) -> Option<ProgramsBuiltFromMemory> {
         if !std::mem::take(&mut self.changed_since_taken) {
             return None;
         }

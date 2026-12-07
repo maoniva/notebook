@@ -228,7 +228,8 @@ fn dragging_the_inner_edge_sets_the_width_within_its_range_and_pushes_the_middle
 }
 
 #[test]
-fn a_drag_ending_between_pixels_as_a_trackpad_s_can_sets_the_nearest_whole_width_the_sidebar_rests_at() {
+fn a_drag_ending_between_pixels_as_a_trackpad_s_can_sets_the_nearest_whole_width_the_sidebar_rests_at()
+ {
     let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT).opened(
         LEFT_OPEN,
         room(1200.0, WindowGrowth::EitherSide),

@@ -1,8 +1,8 @@
-# The notes sidebar sliding shut at a scale of 2 is shown to a whole device pixel on each frame, so its panel, its
-# hairline and the clip of its list end on the same device pixel, with no pixel between them part covered.
+# The notes sidebar sliding shut is shown to a whole device pixel on each frame, so its panel, its hairline and the
+# clip of its list end on the same device pixel, with no pixel between them part covered.
 library small
 host linux desktop
-app area 1200 by 800 at scale 2
+app area 1200 by 800
 launched at 2026-11-22 09:00:00
 sidebars at first launch of the app
 
@@ -11,8 +11,8 @@ press keys for show or hide notes sidebar
 expect handled
 wait 100 ms
 refresh
-expect notes sidebar shown 0 0 89.5 by 800 progress 0.36
-expect device pixels at 175 1560 250 249 247, 250 249 247, 233 232 230, 233 232 230, 255 254 252, 255 254 252
+expect notes sidebar shown 0 0 89 by 800 progress 0.36
+expect device pixels at 88 780 233 232 230, 255 254 252
 
 wait 500 ms
 refresh

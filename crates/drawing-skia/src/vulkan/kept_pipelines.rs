@@ -139,7 +139,7 @@ impl KeptPipelines {
     /// The programs Ganesh built from memory since this was last asked, when it built any or kept another since,
     /// and none otherwise or when they are not kept there.
     pub fn take_built_from_memory(&self) -> Option<ProgramsBuiltFromMemory> {
-        self.kept_in_memory()?.take_built()
+        self.kept_in_memory()?.take_built_since_last_taken()
     }
 
     /// How many kept pipelines Ganesh has read from the folder.

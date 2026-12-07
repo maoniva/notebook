@@ -668,12 +668,16 @@ fn a_renderer_started_on_the_software_driver_from_anothers_settings_names_and_ke
     );
 }
 
+fn kept_apart_from_a_renderer_as_ganesh_never_stores_a_key_it_reads(
+    programs: usize,
+    bytes: usize,
+) -> ProgramsKeptInMemory {
+    ProgramsKeptInMemory::within(ProgramsInMemoryBound { programs, bytes })
+}
+
 #[test]
 fn a_program_over_the_bytes_of_its_bound_is_not_kept_and_leaves_those_kept_before_it() {
-    let mut kept = ProgramsKeptInMemory::within(ProgramsInMemoryBound {
-        programs: 8,
-        bytes: 100,
-    });
+    let mut kept = kept_apart_from_a_renderer_as_ganesh_never_stores_a_key_it_reads(8, 100);
 
     kept.keep(b"first", &[1; 20]);
     kept.keep(b"second", &[2; 30]);
@@ -693,10 +697,7 @@ fn a_program_over_the_bytes_of_its_bound_is_not_kept_and_leaves_those_kept_befor
 
 #[test]
 fn a_key_kept_again_in_memory_replaces_its_program_and_counts_its_bytes_once() {
-    let mut kept = ProgramsKeptInMemory::within(ProgramsInMemoryBound {
-        programs: 2,
-        bytes: 1_000,
-    });
+    let mut kept = kept_apart_from_a_renderer_as_ganesh_never_stores_a_key_it_reads(2, 1_000);
 
     kept.keep(b"first", &[1; 20]);
     kept.keep(b"second", &[2; 30]);
