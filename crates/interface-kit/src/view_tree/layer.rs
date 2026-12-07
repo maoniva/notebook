@@ -91,10 +91,18 @@ pub struct LayerContent {
     pub wrapped_drawn: Option<Vec<DisplayList>>,
 }
 
-/// The newest stamp a layer's views read in the last frame and what the wrapped controls in it drew then.
+/// A layer's content number in the last frame, the newest stamp its views read then and what the wrapped controls in
+/// it drew.
 pub struct LastDrawn {
+    content_number: u64,
     newest_stamp: u64,
     wrapped_drawn: Option<Vec<DisplayList>>,
+}
+
+impl LastDrawn {
+    pub const fn content_number(&self) -> u64 {
+        self.content_number
+    }
 }
 
 impl LayerContent {
@@ -122,28 +130,33 @@ impl LayerContent {
             .push(drawn.clone());
     }
 
-    /// The content number after `last`, the layer's number in the last frame, which `last_drawn` drew: the newest
-    /// stamp read; or, for a layer holding a wrapped control, whose number runs ahead of the stamps since no stamp
-    /// tracks what such a control draws, the last number again, or one above it once a newer stamp is read or a
-    /// wrapped control draws other items.
-    pub fn content_number(&self, last: Option<u64>, last_drawn: Option<&LastDrawn>) -> u64 {
-        match (last, last_drawn) {
-            (Some(last), Some(last_drawn)) if self.wrapped_drawn.is_some() => {
-                if last_drawn.newest_stamp == self.newest_stamp
-                    && last_drawn.wrapped_drawn == self.wrapped_drawn
+    /// The content number after the last frame's, `last`: the newest stamp read; or, while the layer holds a wrapped
+    /// control, held one in the last frame, or has a number that ran ahead of its stamps, since no stamp tracks what
+    /// such a control draws, the last number again, or one above it once a newer stamp is read or the wrapped
+    /// controls draw other items, so that the number never falls.
+    pub fn content_number(&self, last: Option<&LastDrawn>) -> u64 {
+        match last {
+            Some(last)
+                if self.wrapped_drawn.is_some()
+                    || last.wrapped_drawn.is_some()
+                    || last.content_number > last.newest_stamp =>
+            {
+                if last.newest_stamp == self.newest_stamp
+                    && last.wrapped_drawn == self.wrapped_drawn
                 {
-                    last
+                    last.content_number
                 } else {
-                    self.newest_stamp.max(last + 1)
+                    self.newest_stamp.max(last.content_number + 1)
                 }
             }
             _ => self.newest_stamp,
         }
     }
 
-    /// What the layer drew this frame, for the next frame's content number.
-    pub fn into_last_drawn(self) -> LastDrawn {
+    /// What the layer drew this frame, under the number `content_number`, for the next frame's number.
+    pub fn into_last_drawn(self, content_number: u64) -> LastDrawn {
         LastDrawn {
+            content_number,
             newest_stamp: self.newest_stamp,
             wrapped_drawn: self.wrapped_drawn,
         }

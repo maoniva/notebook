@@ -27,7 +27,6 @@ pub struct NodeLayering {
     moved_at: u64,
     in_shown_area: bool,
     content_number_before: Option<u64>,
-    content_number: Option<u64>,
     last_drawn: Option<LastDrawn>,
     checked: Option<CheckedItems>,
 }
@@ -56,7 +55,6 @@ impl NodeLayering {
             moved_at: 0,
             in_shown_area: false,
             content_number_before: None,
-            content_number: None,
             last_drawn: None,
             checked: None,
         }
@@ -85,7 +83,6 @@ impl NodeLayering {
             self.kind.is_some() && self.layer_while.is_none_or(|layer_while| layer_while.get());
         if declared != self.declared {
             self.declared = declared;
-            self.content_number = None;
             self.last_drawn = None;
             self.checked = None;
         }
@@ -101,7 +98,8 @@ impl NodeLayering {
     }
 
     fn content_number_unchanged(&self) -> bool {
-        self.content_number_before.is_some() && self.content_number_before == self.content_number
+        self.content_number_before.is_some()
+            && self.content_number_before == self.last_drawn.as_ref().map(LastDrawn::content_number)
     }
 }
 
@@ -154,14 +152,14 @@ impl<A: Clone + 'static> Node<A> {
         let mut own = LayerContent::new(self.drawn_place);
         own.note_stamp(frame.scale_stamp);
         let group = self.group_in_content(frame, &mut own).moved(offset);
-        let content_number = own.content_number(
-            self.layering.content_number,
-            self.layering.last_drawn.as_ref(),
-        );
-        self.layering.content_number_before = self.layering.content_number;
-        self.layering.content_number = Some(content_number);
+        let content_number = own.content_number(self.layering.last_drawn.as_ref());
+        self.layering.content_number_before = self
+            .layering
+            .last_drawn
+            .as_ref()
+            .map(LastDrawn::content_number);
         let covered = own.covered_rect();
-        self.layering.last_drawn = Some(own.into_last_drawn());
+        self.layering.last_drawn = Some(own.into_last_drawn(content_number));
         group.layered(Layer {
             key: self.path,
             content_number,
@@ -177,21 +175,34 @@ impl<A: Clone + 'static> Node<A> {
         over_selection_from: Option<usize>,
     ) -> (Group, DisplayList) {
         let origin = Point::new(0.0, 0.0);
+        self.with_over_selection_aside(over_selection_from, |root, over_children| {
+            let root_group = root.group(frame, origin, &mut LayerContent::new(origin));
+            let mut over_selection = DisplayList::new();
+            let mut over_content = LayerContent::new(origin);
+            for child in over_children {
+                over_selection.push(DisplayItem::Group(child.group(
+                    frame,
+                    origin,
+                    &mut over_content,
+                )));
+            }
+            (root_group, over_selection)
+        })
+    }
+
+    /// Runs `run` on the root with its children from `over_selection_from` on, which draw over the selection, set
+    /// aside, and puts them back after.
+    fn with_over_selection_aside<R>(
+        &mut self,
+        over_selection_from: Option<usize>,
+        run: impl FnOnce(&mut Self, &mut Vec<Self>) -> R,
+    ) -> R {
         let mut over_children = over_selection_from
             .map(|from| self.children.split_off(from))
             .unwrap_or_default();
-        let root_group = self.group(frame, origin, &mut LayerContent::new(origin));
-        let mut over_selection = DisplayList::new();
-        let mut over_content = LayerContent::new(origin);
-        for child in &mut over_children {
-            over_selection.push(DisplayItem::Group(child.group(
-                frame,
-                origin,
-                &mut over_content,
-            )));
-        }
+        let result = run(self, &mut over_children);
         self.children.append(&mut over_children);
-        (root_group, over_selection)
+        result
     }
 
     fn group_in_content(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {
@@ -267,16 +278,13 @@ impl<A: Clone + 'static> Node<A> {
         &mut self,
         over_selection_from: Option<usize>,
     ) -> Result<(), String> {
-        let mut over_children = over_selection_from
-            .map(|from| self.children.split_off(from))
-            .unwrap_or_default();
-        let checked = self.check_layer_items(None).and_then(|()| {
-            over_children
-                .iter_mut()
-                .try_for_each(|child| child.check_layer_items(None))
-        });
-        self.children.append(&mut over_children);
-        checked
+        self.with_over_selection_aside(over_selection_from, |root, over_children| {
+            root.check_layer_items(None).and_then(|()| {
+                over_children
+                    .iter_mut()
+                    .try_for_each(|child| child.check_layer_items(None))
+            })
+        })
     }
 
     /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,

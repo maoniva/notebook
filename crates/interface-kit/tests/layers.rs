@@ -295,9 +295,51 @@ fn a_layer_holding_a_wrapped_control_raises_its_content_number_only_when_the_con
     let shaded = content_numbers(&app.draw_frame(frame_at(20)));
     let shaded_again = content_numbers(&app.draw_frame(frame_at(30)));
 
-    assert_eq!(same, first);
-    assert_eq!(shaded, vec![first[0] + 1]);
-    assert_eq!(shaded_again, shaded);
+    assert_eq!(
+        (first, same, shaded, shaded_again),
+        (vec![3], vec![3], vec![4], vec![4])
+    );
+}
+
+fn wrapped_in_a_moved_layer(values: &Values) -> View<Action> {
+    column((
+        presses(),
+        column((wrapped("shaded wrapped", ShadedWrapped).style(sized(20.0, 20.0)),))
+            .style(placed_at(20.0, 20.0, sized(40.0, 40.0)))
+            .layer(LayerKind::Pane)
+            .group_numbers_from(values.offset, |offset| GroupNumbers {
+                offset: Vector::new(*offset, 0.0),
+                ..GroupNumbers::NONE
+            }),
+    ))
+}
+
+#[test]
+fn a_layer_whose_wrapped_control_leaves_sight_never_lowers_its_content_number() {
+    WRAPPED_SHADE.set(10);
+    let mut app = started_app(wrapped_in_a_moved_layer, Size::new(100.0, 100.0));
+    let mut numbers = vec![
+        the_declared_layer(&app.draw_frame(frame_at(0)))
+            .1
+            .content_number,
+    ];
+    for (millis, shade) in [(10, 20), (20, 30)] {
+        WRAPPED_SHADE.set(shade);
+        numbers.push(
+            the_declared_layer(&app.draw_frame(frame_at(millis)))
+                .1
+                .content_number,
+        );
+    }
+    for millis in [30, 50, 70, 90] {
+        press_at(&mut app, millis, MOVE_AT);
+        numbers.push(
+            the_declared_layer(&app.draw_frame(frame_at(millis + 10)))
+                .1
+                .content_number,
+        );
+    }
+    assert_eq!(numbers, vec![9, 10, 11, 11, 11, 12, 12]);
 }
 
 fn moved_layer(values: &Values) -> View<Action> {

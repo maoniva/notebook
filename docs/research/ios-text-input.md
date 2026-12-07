@@ -139,7 +139,7 @@ those a lease that ran out cut off. s24, typing into the notes sidebar's search 
 | s11 and s18 | a second tap on the caret in place left the toolbar shown; as expected with the fix |
 | s12, s16, s17, s22 and s23 | as expected |
 | s13 to s15 and s19 to s21 | not run: measurements of edge scrolling, momentum and the caret's drags against `UITextView`, which no screen that moved draws |
-| s24 | as expected in 4 runs of 5: the field takes the letters uncapitalised, as iOS's own search field does, and a Delete; in the fifth the tap on the field raised no keyboard; nothing says yet whether the tap came before the sidebar settled or missed the field, so a run that fails there is run again before it is read as the app's fault |
+| s24 | as expected in 4 runs of 5: the field takes the letters uncapitalised, as iOS's own search field does, and a Delete; in the fifth the tap on the field raised no keyboard; nothing says yet whether the tap came before the sidebar settled or missed the field, so a run that fails there is run again before it is read as the app's fault (#525) |
 
 - **A finger on the text hid the toolbar as it touched down.** Since #140 the host passes the app a touch on the text,
   as a finger going down, and a finger going down hid the toolbar; the platform's ask for its edit menu after a
