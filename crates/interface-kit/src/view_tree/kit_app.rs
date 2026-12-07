@@ -74,7 +74,7 @@ pub struct KitParts<M, V, A> {
 /// The model's values are stamped after each action, and after each event and each frame's advance, since a wrapped
 /// control changes a model it shares with the app by itself. On a host that draws the selection, the root's child
 /// marked with [`View::draws_over_selection`] and every child after it are drawn into the frame's `over_selection`.
-/// The frame's platform paste control is the first a wrapped control gives, in tree order.
+/// The frame's platform paste control is the first a view places, in tree order.
 pub struct KitApp<M, V, A> {
     model: Option<M>,
     values: V,

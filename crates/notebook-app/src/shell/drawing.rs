@@ -85,7 +85,7 @@ impl NotebookShell {
                 self.draw_strip_bottom_fade(paper, display_list);
                 self.draw_sidebars(paper, display_list);
             }
-            Screen::Toolbar => self.draw_toolbar(display_list),
+            Screen::Toolbar => {}
             Screen::KeyboardFocus => {
                 if self.keyboard_focus.shows() && !self.dialog_shows() {
                     let theme = super::toolbar::theme_for(state);

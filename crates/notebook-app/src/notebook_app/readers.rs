@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Scaling};
+use geometry::{Point, Rect};
 use host_contract::InputSelection;
 use notebook_editor::{ChromeRegion, InterfaceModel, OpenSidebars};
 use notebook_model::{BlockId, Selection};
@@ -107,21 +107,14 @@ impl NotebookApp {
         self.shell().drawn_chosen_heading()
     }
 
-    /// How opaque the last frame drew the toolbar, from 0 for not drawn to 255 for drawn whole, as it fades in and out.
+    /// How opaque the app put the toolbar in the last frame, from 0 for not drawn to 255 for drawn whole, as it fades
+    /// in and out.
     ///
-    /// A frame holds the fading toolbar as one faded picture, so this is how a script sees how far it has faded.
+    /// A toolbar placed but faded to nothing is not in the display list, so this tells a script's checks that one is
+    /// placed though none is drawn.
     #[must_use]
     pub fn drawn_toolbar_opacity(&self) -> u8 {
         self.shell().drawn_toolbar_opacity()
-    }
-
-    /// How the last frame scaled the toolbar as it grew in or shrank away: about which point, and by how much, 1
-    /// when it drew it at its whole size.
-    ///
-    /// A frame holds the growing toolbar as one scaled picture, so this is how a script sees how far it has grown.
-    #[must_use]
-    pub fn drawn_toolbar_scaling(&self) -> Scaling {
-        self.shell().drawn_toolbar_scaling()
     }
 
     /// The controls the last frame drew, the toolbar's and the new note control, each by the name of its action,

@@ -226,19 +226,7 @@ impl ControlsRun {
     }
 
     fn check_layer_groups(&self, expected: &[Rect]) -> Result<(), String> {
-        let covering = self
-            .host
-            .last_frame()
-            .map(layer_groups_covering)
-            .unwrap_or_default();
-        if covering == expected {
-            return Ok(());
-        }
-        let written: Vec<String> = covering.iter().map(|rect| written_rect(*rect)).collect();
-        Err(format!(
-            "expected other layer groups, but the last frame's say: expect layer groups covering {}",
-            written.join(", ")
-        ))
+        check_layer_groups_covering(self.host.last_frame(), expected)
     }
 
     fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
@@ -456,4 +444,19 @@ impl RepeatedSteps for ControlsRun {
     fn last_refresh_drew(&self) -> Option<bool> {
         self.last_refresh_drew
     }
+}
+
+pub(in crate::script) fn check_layer_groups_covering(
+    frame: Option<&host_contract::Frame>,
+    expected: &[Rect],
+) -> Result<(), String> {
+    let covering = frame.map(layer_groups_covering).unwrap_or_default();
+    if covering == expected {
+        return Ok(());
+    }
+    let written: Vec<String> = covering.iter().map(|rect| written_rect(*rect)).collect();
+    Err(format!(
+        "expected other layer groups, but the last frame's say: expect layer groups covering {}",
+        written.join(", ")
+    ))
 }

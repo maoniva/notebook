@@ -5,8 +5,7 @@ use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{
     Composition, EventOutcome, HitKind, HostEvent, HostRequest, HostTime, InputOffset, InputRange,
-    InputSelection, PlatformPasteControl, RangeRect, TextDirection, TextInputDocument, TextUnit,
-    WritingDirection,
+    InputSelection, RangeRect, TextDirection, TextInputDocument, TextUnit, WritingDirection,
 };
 use interface_kit::{ControlDescriptions, ControlId, ViewsSeen, WrappedControl};
 
@@ -22,7 +21,7 @@ pub enum Screen {
     NotebookView,
     /// The sidebars, or the strip: the notes sidebar with its search field and note list, and the info sidebar.
     Sidebars,
-    /// The toolbar.
+    /// The toolbar's input: its controls' presses, hovering and scrolling, while its views draw it.
     Toolbar,
     /// The ring around the control with the keyboard's focus.
     KeyboardFocus,
@@ -161,12 +160,6 @@ impl WrappedControl for WrappedScreen {
 
     fn keyboard_focus(&self) -> Option<ControlId> {
         (self.screen == Screen::KeyboardFocus).then(|| self.shell.borrow().focus_given_to_views())
-    }
-
-    fn paste_control(&self) -> Option<PlatformPasteControl> {
-        (self.screen == Screen::Toolbar)
-            .then(|| self.shell.borrow().paste_control_drawn())
-            .flatten()
     }
 }
 

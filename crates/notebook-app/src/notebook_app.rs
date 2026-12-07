@@ -19,6 +19,7 @@ use notebook_notes_sidebar::{
     NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, SwitcherLook,
 };
 use notebook_store::Storage;
+use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Readable, Worker, worker_on};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
@@ -26,9 +27,11 @@ use crate::shell::{
     NotebookShell, Screen, SearchAsked, SearchRequestWaiting, WrappedScreen, ask_for_search,
     is_app_event,
 };
+use toolbar_values::ToolbarValues;
 
 mod readers;
 mod sidebar_views;
+mod toolbar_values;
 
 type SharedShell = Rc<RefCell<NotebookShell>>;
 
@@ -52,6 +55,7 @@ struct RootValues {
     sidebars_on_strip: Reactive<bool>,
     sidebars_beside: Reactive<bool>,
     side_panels_place: Reactive<SidePanelsPlace>,
+    toolbar: ToolbarValues,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -101,6 +105,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
     shell.borrow_mut().keep_search(notes_found, waiting);
     let strip_place = panes_place("strip shift");
     shell.borrow_mut().keep_strip_place(strip_place);
+    let toolbar = ToolbarValues::of(shell);
     RootValues {
         interface,
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
@@ -129,6 +134,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         sidebars_on_strip: Reactive::new("sidebars on strip", shell.borrow().sidebars_on_strip()),
         sidebars_beside: Reactive::new("sidebars beside", shell.borrow().sidebars_beside()),
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
+        toolbar,
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -157,6 +163,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.sidebars_on_strip.set(shell.sidebars_on_strip());
     values.sidebars_beside.set(shell.sidebars_beside());
     values.side_panels_place.set(shell.side_panels_place());
+    values.toolbar.stamp(shell);
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -226,6 +233,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         )
         .style(WHOLE_AREA),
         screen(Screen::Toolbar, values.shell),
+        component("toolbar", values.toolbar.props(), toolbar_views),
         screen(Screen::KeyboardFocus, values.shell),
         screen(Screen::Menus, values.shell),
         screen(Screen::Dialogs, values.shell),

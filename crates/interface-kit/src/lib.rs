@@ -23,6 +23,7 @@
 //! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
 mod animation;
+mod bar_coming;
 mod bar_motion;
 mod button;
 mod calendar;
@@ -53,6 +54,7 @@ mod view_tree;
 pub use animation::{
     Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleTimes, animated,
 };
+pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use button::{Button, ButtonShape, Letters};
 pub use calendar::{
@@ -84,7 +86,7 @@ pub use menu::{
 pub use outline::rounded_path;
 pub use panes::{Pane, PanePlace, Panes, PanesPlace, PanesResponse, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
-pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};
+pub use row::{ControlLook, PlacedRow, PointerLook, Row, RowItem, RowResponse, bar_row};
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};
 pub use side_panels::{SidePanelsPlace, side_panels};
 pub use sidebars::{
@@ -101,6 +103,7 @@ pub use view_tree::{
     Alignment, Children, Direction, DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
     LeafContext, Length, ListLook, ListRooms, ListRows, Placing, Property, RowGlide, RowReveal,
     RowSwipe, ScrollViewOptions, Store, StoreParts, Style, TextLook, View, ViewsSeen,
-    WrappedControl, WrappedShared, animation, button, column, component, cut_text, leaf, list, row,
-    scroll_view, shown_when, store, text, views_by_key, with_kit_fonts, wrapped,
+    WrappedControl, WrappedShared, animation, animation_with, button, column, component, cut_text,
+    leaf, list, paste_control_place, row, scroll_view, shown_when, store, text, views_by_key,
+    with_kit_fonts, wrapped,
 };

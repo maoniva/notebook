@@ -1,11 +1,44 @@
 use drawing::Colour;
 use geometry::{Rect, Scaling};
 use host_contract::PlatformPasteControl;
+use interface_kit::PlacedRow;
+use notebook_toolbar::{Toolbar, ToolbarComingAndGoing};
 
 use super::NotebookShell;
 use super::toolbar::DrawnToolbarControl;
 
 impl NotebookShell {
+    /// The toolbar's bar as its view draws it, while the toolbar is drawn.
+    #[must_use]
+    pub fn toolbar_placed_bar(&self) -> PlacedRow {
+        self.drawn_toolbar_parts()
+            .map_or_else(PlacedRow::hidden, Toolbar::placed_bar)
+    }
+
+    /// The toolbar's open menu as its view draws it, while the toolbar is drawn.
+    #[must_use]
+    pub fn toolbar_placed_menu(&self) -> PlacedRow {
+        self.drawn_toolbar_parts()
+            .map_or_else(PlacedRow::hidden, Toolbar::placed_menu)
+    }
+
+    /// How the toolbar comes and goes, and the point it grows from.
+    #[must_use]
+    pub const fn toolbar_coming_and_going(&self) -> ToolbarComingAndGoing {
+        let coming = &self.toolbar.coming_and_going;
+        ToolbarComingAndGoing {
+            motion: coming.motion,
+            grows_from: coming.grows_from,
+        }
+    }
+
+    fn drawn_toolbar_parts(&self) -> Option<&Toolbar> {
+        self.toolbar
+            .toolbar
+            .as_ref()
+            .filter(|_| self.toolbar.coming_and_going.look.opacity > 0)
+    }
+
     /// The toolbar the last frame drew shown, taking presses, with where it was and each control of its row, from the
     /// leading end, or `None` when it drew none or drew it fading out.
     ///
@@ -43,24 +76,14 @@ impl NotebookShell {
             .chosen_heading_rect()
     }
 
-    /// How opaque the last frame drew the toolbar, from 0 for not drawn to 255 for drawn whole, as it fades in and out.
+    /// How opaque the app put the toolbar in the last frame, from 0 for not drawn to 255 for drawn whole, as it fades
+    /// in and out.
     ///
-    /// A frame holds the fading toolbar as one faded picture, so this is how a script sees how far it has faded.
+    /// A toolbar placed but faded to nothing is not in the display list, so this tells a script's checks that one is
+    /// placed though none is drawn.
     #[must_use]
     pub const fn drawn_toolbar_opacity(&self) -> u8 {
         self.toolbar.coming_and_going.look.opacity
-    }
-
-    /// How the last frame scaled the toolbar as it grew in or shrank away: about which point, and by how much, 1
-    /// when it drew it at its whole size.
-    ///
-    /// A frame holds the growing toolbar as one scaled picture, so this is how a script sees how far it has grown.
-    #[must_use]
-    pub const fn drawn_toolbar_scaling(&self) -> Scaling {
-        Scaling::new(
-            self.toolbar.coming_and_going.grows_from,
-            self.toolbar.coming_and_going.look.scale,
-        )
     }
 
     /// The controls the last frame drew, the toolbar's and the new note control, each by the name of its action,
@@ -77,7 +100,10 @@ impl NotebookShell {
         controls
     }
 
-    pub(super) fn paste_control_drawn(&self) -> Option<PlatformPasteControl> {
+    /// Where the platform's paste control goes over the toolbar's Paste control, as the frame being drawn lays it, while
+    /// the platform draws it and the toolbar is drawn.
+    #[must_use]
+    pub fn paste_control_drawn(&self) -> Option<PlatformPasteControl> {
         let paper = self.bounced_picture(self.host_state?).theme.paper;
         self.drawn_paste_control(paper)
     }
@@ -87,7 +113,10 @@ impl NotebookShell {
         let control = toolbar.platform_paste_control(paper)?;
         (self.toolbar.coming_and_going.look.opacity > 0).then_some(PlatformPasteControl {
             opacity: self.toolbar.coming_and_going.look.opacity,
-            scaling: self.drawn_toolbar_scaling(),
+            scaling: Scaling::new(
+                self.toolbar.coming_and_going.grows_from,
+                self.toolbar.coming_and_going.look.scale,
+            ),
             takes_presses: self.toolbar.placed && self.toolbar.coming_and_going.come_wholly,
             ..control
         })

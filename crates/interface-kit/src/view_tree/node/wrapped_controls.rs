@@ -117,11 +117,11 @@ impl<A: Clone + 'static> Node<A> {
             .position(|child| child.selection_side == SelectionSide::Over)
     }
 
-    /// The platform paste control of the first wrapped control, in tree order, that gives one.
+    /// The platform paste control of the first view, in tree order, that places one.
     pub fn paste_control(&self) -> Option<PlatformPasteControl> {
-        self.wrapped
+        self.leaf
             .as_ref()
-            .and_then(|wrapped| wrapped.paste_control())
+            .and_then(|leaf| leaf.paste_control())
             .or_else(|| self.children.iter().find_map(Self::paste_control))
     }
 

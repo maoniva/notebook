@@ -171,7 +171,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect frame` | The last `refresh` drew a frame |
 | `expect drawn again <view>, <view> ...` | The views whose drawing ran for the last frame, in tree order, each named as its screen named it with `.named(...)`, or after its builder, such as `column`, when it has no name, and a list's row as its list's name, `row` and its key, such as `note list row 1310953775213783673`; a wrapped control is never named, since it draws in every frame. |
 | `expect nothing drawn again` | No view's drawing ran for the last frame, as after `force frame` with nothing changed |
-| `expect layer groups covering <x> <y> <w> by <h>, ...` | The layer groups of the last frame's display list, in drawing order, each written as the rectangle its layer covers, placed in the app area: the root's first, then each other, such as an animation view's while it runs. Only a page of controls takes it. |
+| `expect layer groups covering <x> <y> <w> by <h>, ...` | The layer groups of the last frame's display list, in drawing order, each written as the rectangle its layer covers, placed in the app area: the root's first, then each other, such as an animation view's while it runs, as the toolbar's while it fades (#337). |
 | `expect actions applied "<action>", "<action>" ...` | The actions applied for the last frame, since the frame before it, in the order they were applied, each in quotes as the kit records it: the store it went to, or `app` for the app's own, a colon, and the action as Rust writes it for debugging, with each `"` in it written `\"`, such as `"form: Done", "app: FormDone { name: \"Ann\", step: 2 }"` (`docs/design/components.md`, "Stores"). A store's action changes nothing a frame shows when no view reads what it changed, so this record, which `KitApp::actions_applied` keeps only for a page of controls, is how a script sees the order of the actions; a renamed variant of an action type changes what it reads. Only a page of controls takes it. |
 | `expect no actions applied` | No action was applied for the last frame. Only a page of controls takes it. |
 | `expect no frame` | The last `refresh` drew none, because the app asked for none |
@@ -221,7 +221,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect viewport anchor at note <n> block <n>, <d> pixels below the viewport top` | The viewport anchor now: its block, and how far its top sits below the top of the viewport, negative when above it |
 | `expect toolbar at <x> <y> <width> by <height>` | The last frame drew the toolbar with its top left corner at that point of the app area and that size; `expect no toolbar` when it drew none |
 | `expect toolbar opacity <n>` | How opaque the last frame drew the toolbar as it comes and goes, from 0 for not drawn to 255 for drawn whole |
-| `expect toolbar scale <f> about <x> <y>` | How the last frame scaled the toolbar as it grows in or shrinks away with a finger: by `f`, to four decimal places, 1 at its whole size, about that point of the app area |
+| `expect toolbar scale <f> about <x> <y>` | How the last frame scaled the toolbar as it grows in or shrinks away with a finger: by `f`, to four decimal places, 1 at its whole size, about that point of the app area; it fails on a frame that draws no toolbar |
 | `expect toolbar controls <action>, <action> ...` | The controls in the row of the toolbar the last frame drew, scrolled into the bar or not, from the leading end, each by its name (the name of its action, `list next <kind>` for the list control with the kind a press gives next, or `more`), with `on` after it when it was shown on and `disabled` when it could not be pressed, as in `cut, bold on, list next numbered, undo disabled` |
 | `expect paste control at <x> <y> <w> by <h> clipped to <x> <y> <w> by <h> rounded <r>`, `expect no paste control` | Where the last frame named the platform's paste control (`Frame::paste_control`): its whole rectangle, and the rectangle that clips it with the radius of its corners; or that it named none |
 | `expect paste control opacity <n> taking presses`, `... taking no presses` | How opaque the last frame named the platform's paste control, from 0 to 255, as the toolbar comes and goes, and whether it takes presses |
@@ -253,7 +253,7 @@ and `expect toolbar at`. `expect frame like`, `expect over the selection like` a
 it into pixels. `expect blocks drawn` passes when the frame drew a glyph run labelled with a block.
 `expect paper in place of blocks` and `expect chosen heading at` still read the app's records (`docs/not-yet.md`), and those
 that say a state rather than a drawing stay on the app: `expect viewport offset`, `expect bounce`, `expect no toolbar` (the toolbar is not shown
-taking presses, though it may still be drawn fading out), `expect toolbar opacity`, `expect toolbar scale`, `expect
+taking presses, though it may still be drawn fading out), `expect
 toolbar controls` and the sidebars' places. `expect control for`, its `ink at` form, and `press control for` and
 `click control for` find the control through the app's control descriptions (below).
 
@@ -285,9 +285,11 @@ drawn at` passes when one lies at that point, and `expect no caret drawn` when n
 **The selection and the found word** are the fills in the theme's colour for them, at any opacity.
 
 **The toolbar** is a rounded rectangle in the kit's row fill drawn just after the shadow it casts in the row shadow,
-read where the display list lays them out before the fade and the scaling the toolbar comes and goes with, which
-`expect toolbar opacity` and `expect toolbar scale` check. A toolbar placed but faded to nothing is not in the display
-list, so while the toolbar's opacity is 0 `expect toolbar at` reads the app's record.
+read where the display list lays them out before the fade and the scaling the toolbar comes and goes with.
+`expect toolbar opacity` reads the opacity the fades of the groups around that rectangle leave it at, 0 when the
+frame draws no toolbar, and `expect toolbar scale` the innermost scaling around it, with its fixed point placed in the
+app area; a frame that draws no toolbar has no scale to check. A toolbar placed but faded to nothing is not in the
+display list, so while the toolbar's opacity is 0 `expect toolbar at` reads the app's record.
 
 **Controls** are found by their descriptions (`DescribesControls`): the new note control by its name, the more menu's
 item that opens the edit menu as the more menu's part, and a control of the toolbar's row as the toolbar's part with
@@ -297,8 +299,8 @@ app records it drew it.
 
 **The check after every frame.** After each `refresh` and `force frame` that drew, the runner checks the app's records
 of that frame against the display list and fails the step that drew when they disagree, naming both, whatever the
-script expects after it. The state expectations (`expect viewport offset`, `expect toolbar opacity`, `expect strip
-offset`, the sidebars' places) stay on the app, tied to the list by this check. It reads the items where the list lays
+script expects after it. The state expectations (`expect viewport offset`, `expect strip offset`, the sidebars'
+places) stay on the app, tied to the list by this check. It reads the items where the list lays
 them out, before clips, fades and scalings, and checks:
 
 - each block the app records it drew (`NotebookApp::drawn_blocks`) against its glyph runs, read as `expect block tops`

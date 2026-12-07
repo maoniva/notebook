@@ -15,6 +15,7 @@ mod row_scrolling;
 mod toolbar;
 mod toolbar_describing;
 mod toolbar_drawing;
+mod toolbar_views;
 
 pub use controls::{
     ControlFace, ControlGroup, FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, OWN_CONTROL_NAMES,
@@ -27,3 +28,4 @@ pub use placement::{
 };
 pub use row_scrolling::TOOLBAR_ROW_SCROLLER;
 pub use toolbar::{SelectionHolds, Toolbar, ToolbarResponse, ToolbarState};
+pub use toolbar_views::{ToolbarComingAndGoing, ToolbarProps, toolbar_views};

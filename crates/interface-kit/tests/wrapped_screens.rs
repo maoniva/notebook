@@ -8,7 +8,8 @@ use host_contract::{
     PlatformPasteControl, PointerPhase,
 };
 use interface_kit::{
-    KitApp, KitParts, Placing, Style, View, WrappedControl, WrappedShared, column, wrapped,
+    KitApp, KitParts, Placing, Style, View, WrappedControl, WrappedShared, column,
+    paste_control_place, wrapped,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -27,6 +28,7 @@ type ScreensApp = KitApp<Rc<RefCell<Screens>>, ScreenValues, NoAction>;
 struct ScreenValues {
     presses: Reactive<Vec<u32>>,
     screens: WrappedShared<Screens>,
+    paste_control: Reactive<Option<PlatformPasteControl>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -79,8 +81,6 @@ impl WrappedControl for PressCounter {
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
 }
 
-struct PasteControlHolder;
-
 const PASTE_CONTROL: PlatformPasteControl = PlatformPasteControl {
     place: ClippedPlace {
         rect: rect(10.0, 10.0, 60.0, 30.0),
@@ -94,24 +94,6 @@ const PASTE_CONTROL: PlatformPasteControl = PlatformPasteControl {
     takes_presses: true,
 };
 
-impl WrappedControl for PasteControlHolder {
-    fn handle_event(&mut self, _: &HostEvent) -> Option<EventOutcome> {
-        None
-    }
-
-    fn draw(&mut self, _: &mut DisplayList) {}
-
-    fn hit_kind(&self, _: Point) -> HitKind {
-        HitKind::Background
-    }
-
-    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
-
-    fn paste_control(&self) -> Option<PlatformPasteControl> {
-        Some(PASTE_CONTROL)
-    }
-}
-
 fn press_numbers(screens: &Rc<RefCell<Screens>>) -> Vec<u32> {
     (0..screens.borrow().presses).collect()
 }
@@ -120,6 +102,7 @@ fn make_values(screens: &Rc<RefCell<Screens>>) -> ScreenValues {
     ScreenValues {
         presses: Reactive::new("presses", press_numbers(screens)),
         screens: WrappedShared::new("screens", Rc::clone(screens)),
+        paste_control: Reactive::new("paste control", Some(PASTE_CONTROL)),
     }
 }
 
@@ -168,7 +151,7 @@ fn screens_under_and_over(values: &ScreenValues) -> View<NoAction> {
         )
         .style(whole_area())
         .draws_over_selection(),
-        wrapped("paste control", PasteControlHolder).style(whole_area()),
+        paste_control_place(values.paste_control),
     ))
 }
 
@@ -266,7 +249,7 @@ fn on_a_host_that_leaves_the_selection_to_the_app_every_view_draws_in_one_list()
 }
 
 #[test]
-fn the_platform_s_paste_control_is_the_one_a_wrapped_control_gives() {
+fn the_platform_s_paste_control_is_the_one_its_place_in_the_views_gives() {
     let (mut app, _) = started_screens(false);
 
     let frame = app.draw_frame(frame_at(0));

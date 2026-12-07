@@ -63,7 +63,6 @@ refresh
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 14
 expect toolbar at 16 299 358 by 50
 expect toolbar opacity 0
-expect toolbar scale 0.2 about 88 349
 wait 30 ms
 refresh
 expect toolbar opacity 70

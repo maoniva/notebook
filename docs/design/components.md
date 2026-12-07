@@ -377,7 +377,7 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
 - `View::draws_over_selection` marks the child of the root from which the views draw over the selection: on a host
   that draws the selection, the root's group holds the children before it, and `Frame::over_selection` holds the
   groups of it and those after it.
-- `Frame::paste_control` is the first that a wrapped control gives through `WrappedControl::paste_control`.
+- `Frame::paste_control` is the first that a view places, in tree order, through the leaf trait's `paste_control`.
 - An event `other_events` turns into an action is reported `Handled`, whatever applying it does
   (`docs/not-yet.md`).
 - Drawing a wrapped screen takes the shared state mutably, since the notebook view keeps the last frame's record and
@@ -580,6 +580,14 @@ by the ticket that builds it.
   place draws nothing again when the item only moves. The keys are a derived value of the items, read so that a change
   of the items lays the views out again on an event, not only for a frame. A press sends `on_press(key)` unless a view
   inside takes it; `on_menu` is a list's alone.
+- **A row of controls** (#337): `bar_row(name, placed)` shows today's `Row`, its buttons, dividers and segmented
+  controls with their sliding raised fill, on its bar, from a property of a `PlacedRow`: the row placed at its own
+  origin and where its top left corner goes, laid there at the row's size, or at no size drawing nothing for `None`.
+  Its drawing reads only the row, compared by how each control looks. It draws; the row's input stays with its user
+  while the old controls stay (`docs/not-yet.md`).
+- **The paste control's place** (#337): `paste_control_place(place)`, a leaf of no size that puts the platform's paste
+  control where a property says into `Frame::paste_control`, through the leaf trait's `paste_control`, the first such
+  view in tree order that gives one, until the platform views are slots (#341).
 - **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
   takes every host event before the views, moves its animations on before each frame, draws in its view's
   coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's
@@ -625,6 +633,12 @@ a running animation declares a layer.
   - `Motion::Settle(SettleTimes)` (#336), a critically damped spring of a frequency a second, quickened to `-v / d`
     when the value heads for its goal faster than that spring would carry it, so a let-go keeps the finger's speed
     and never passes its goal: the strip's settle (`docs/design/sidebars.md`, "The iPhone: a strip of three");
+  - `Motion::Paced(Ease)` (#337), an eased move at a set pace: a move of a whole unit takes the ease's time, and a
+    shorter one the share of it that its distance is of a unit, so a fade turned back goes back from where it was over
+    its share of the time; and `Motion::SpringFromRest(Spring)` (#337), a spring that starts still from where the
+    value is and is cut off at its goal at the spring's settle time, as Core Animation's springs are given. Both start
+    still whatever speed the value had, the one exception to "Interrupting" below, since the bar they move follows
+    the platforms' menus, which start so (`docs/design/toolbar.md`, "How it comes and goes");
 - **Interrupting.** A new goal, given while the value moves, starts a new move from where the value is at that
   frame's time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring takes the
   speed as its own. A coast is the one exception: its speed is the one that brings it to its goal, so it keeps the
@@ -657,7 +671,17 @@ a running animation declares a layer.
   and at rest it declares none, so its content draws
   into its parent's layer again. The layer's coming and going is a derived value whose stamp the layer around it notes,
   so the layer around it takes a new content number when it does, and the item check does not compare views that
-  moved between layers. The toolbar's fade and grow (#337) will use it.
+  moved between layers. `animation_with(value, with, numbers, content)` (#337) is the same view whose numbers a plain
+  function gives of the value and of a property's value, such as the point a bar grows from.
+- **A bar's coming and going** (#337), `bar_coming(name)`, is a `BarComing`: an animated value of how far a bar of
+  controls has come, from 0 for gone to 1 for come wholly, with its goal, which its user moves with `show(shown,
+  BarMotion)` and puts back to gone at once with `start_afresh`. A fade moves it by `Motion::Paced`, which runs its
+  whole time out, its last few milliseconds drawn at no opacity, as `BarAppearance`'s fade does; a grow moves it by
+  `Motion::SpringFromRest`, its shrink cut off at the first millisecond from which it draws at no opacity. Either way
+  a gone bar at rest is still and asks for no frames. A move keeps the motion it started with until it rests, while
+  its look takes the motion of the frame, which differ only when the pointer changes kind mid move, from a fade to a
+  grow, and then for that one move. `bar_group_numbers` turns it into an animation view's opacity and scaling. The
+  toolbar's fade and grow use it (`docs/design/toolbar.md`, "The toolbar's views").
 - **A change of size or layout** is laid out at its end state at once. A view that grows or shrinks is drawn again
   once, at its new size, as any change of size draws it, and its size is not animated: a scale of its group would
   stretch its content, and laying it out at each size on the way is the case put off below, so the views after it
@@ -668,7 +692,10 @@ a running animation declares a layer.
   `Animation` layer while it glides. A view whose content truly must be laid out at each size on the way, such as a
   panel whose words wrap again as it widens, would need a style length read from an animated value, laid out and
   drawn again with everything after it in each frame; no view of this phase needs one, so it is not built
-  (`docs/not-yet.md`), and a view built so says so in its own description.
+  (`docs/not-yet.md`), and a view built so says so in its own description. A bar of controls growing in or
+  shrinking away with a finger is the one scale of a group: it copies iOS's edit menu, which grows as one picture,
+  its words stretched with it, from a fifth of its size about the point it grows from, and its layout does not
+  change as it grows.
 - **One view becoming another**, such as a row opening into a screen: the row and the screen are two views, each its
   own layer, and the change is two animation views on one value from 0 to 1, the row's group scaled and moved from its
   own rectangle to the screen's and faded out, the screen's from the row's rectangle to its own and faded in, with

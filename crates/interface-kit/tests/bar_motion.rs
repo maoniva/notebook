@@ -1,7 +1,9 @@
 use std::time::Duration;
 
 use host_contract::{HostTime, PointerKind};
-use interface_kit::{BarAppearance, BarLook, BarMotion, Easing, FadeTimes, Theme};
+use interface_kit::{
+    BarAppearance, BarLook, BarMotion, Easing, FadeTimes, Theme, bar_group_numbers, bar_look,
+};
 
 const fn at(millis: u64) -> HostTime {
     HostTime(Duration::from_millis(millis))
@@ -100,4 +102,16 @@ fn a_bar_shown_again_once_it_has_shrunk_to_nothing_grows_from_nothing() {
     appearance.show(false, at(300), motion);
     appearance.show(true, at(600), motion);
     assert_eq!(rounded(appearance.look(at(630), motion)), look(70, 0.4211));
+}
+
+#[test]
+fn a_bar_coming_by_a_finger_starts_at_no_opacity_and_a_fifth_of_its_size_about_the_point_it_grows_from()
+ {
+    let grows_from = geometry::Point::new(48.5, 349.0);
+
+    assert_eq!(bar_look(0.0, finger()), look(0, 0.2));
+    assert_eq!(
+        bar_group_numbers(0.0, finger(), grows_from).scaling,
+        geometry::Scaling::new(grows_from, 0.2)
+    );
 }

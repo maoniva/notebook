@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use host_contract::HostTime;
 
+use crate::bar_motion::Spring;
 use crate::eased::Ease;
 use crate::spring_value::{
     SpringTimes, just_damped_bound_and_rate, just_damped_motion, spring_bound_and_rate,
@@ -61,6 +62,18 @@ pub enum Motion {
     /// On a spring damped just enough not to overshoot, keeping the speed it has, and quickened to that speed when it
     /// heads for its goal faster than the spring would carry it, so that it never passes its goal.
     Settle(SettleTimes),
+    /// Eased from rest at a set pace: a move of a whole unit takes the ease's time, and a shorter one the share of it
+    /// that its distance is of a unit, so a fade turned back goes back from where it was over its share of the time.
+    Paced(Ease),
+    /// On a spring that starts still from where the value is, as Core Animation's do, and is cut off at its goal at
+    /// the spring's settle time.
+    SpringFromRest(Spring),
+}
+
+impl Motion {
+    const fn keeps_speed(self) -> bool {
+        !matches!(self, Self::Paced(_) | Self::SpringFromRest(_))
+    }
 }
 
 /// Where an animated value goes, and how it gets there.
@@ -103,7 +116,11 @@ impl AnimatedMove {
     pub fn start(from: f64, speed: f64, goal: Goal, time: HostTime, rests_within: f64) -> Self {
         let mut animated_move = Self {
             from,
-            speed,
+            speed: if goal.motion.keeps_speed() {
+                speed
+            } else {
+                0.0
+            },
             goal: goal.place,
             motion: goal.motion,
             started_at: time,
@@ -146,7 +163,29 @@ impl AnimatedMove {
                 let (away, speed) = just_damped_motion(away, self.speed, seconds, decay);
                 (self.goal + away, speed)
             }
+            Motion::Paced(ease) => self.paced(ease, seconds),
+            Motion::SpringFromRest(spring) => {
+                let (moved, pace) = spring.share_and_pace_after(seconds);
+                (away.mul_add(1.0 - moved, self.goal), -away * pace)
+            }
         }
+    }
+
+    fn paced_length(&self, ease: Ease) -> f64 {
+        f64::from(ease.millis) / 1000.0 * (self.goal - self.from).abs()
+    }
+
+    fn paced(&self, ease: Ease, seconds: f64) -> (f64, f64) {
+        let length = self.paced_length(ease);
+        let distance = self.goal - self.from;
+        if length <= 0.0 {
+            return (self.goal, 0.0);
+        }
+        let share = (seconds / length).min(1.0);
+        (
+            distance.mul_add(ease.easing.at(share), self.from),
+            distance * ease.easing.slope_at(share) / length,
+        )
     }
 
     fn eased(&self, ease: Ease, seconds: f64) -> (f64, f64) {
@@ -182,6 +221,10 @@ impl AnimatedMove {
         }
         let (bound, rate) = match self.motion {
             Motion::Eased(ease) => return Duration::from_millis(u64::from(ease.millis)),
+            Motion::Paced(ease) => return Duration::from_secs_f64(self.paced_length(ease)),
+            Motion::SpringFromRest(spring) => {
+                return Duration::from_millis(u64::from(spring.settle_millis));
+            }
             Motion::Spring(times) => {
                 spring_bound_and_rate(self.from - self.goal, self.speed, times)
             }
@@ -203,7 +246,11 @@ impl AnimatedMove {
         );
         match self.motion {
             Motion::Settle(_) => self.first_millisecond_at_rest(at_the_latest, rests_within),
-            Motion::Eased(_) | Motion::Spring(_) | Motion::Coast(_) => at_the_latest,
+            Motion::Eased(_)
+            | Motion::Spring(_)
+            | Motion::Coast(_)
+            | Motion::Paced(_)
+            | Motion::SpringFromRest(_) => at_the_latest,
         }
     }
 
