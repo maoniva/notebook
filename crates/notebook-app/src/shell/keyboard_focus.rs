@@ -120,9 +120,12 @@ impl NotebookShell {
     }
 
     pub(super) fn focus_given_to_views(&self) -> ControlId {
-        Some(self.keyboard_focus.focused())
-            .filter(|focused| *focused != NOTEBOOK_VIEW)
-            .unwrap_or(NOTEBOOK_ROOT)
+        let focused = self.keyboard_focus.focused();
+        if focused == NOTEBOOK_VIEW {
+            NOTEBOOK_ROOT
+        } else {
+            focused
+        }
     }
 
     pub(super) fn follow_focus_of_views(&mut self, focused: ControlId) {

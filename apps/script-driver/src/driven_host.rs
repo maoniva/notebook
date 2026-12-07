@@ -421,6 +421,11 @@ impl ScriptHost for DrivenHost {
         self.window.app().watch().last_frame()
     }
 
+    fn slots_laid(&self) -> Result<notebook_test_support::LaidSlots, String> {
+        let frame = self.last_frame().ok_or("no frame has been drawn")?;
+        Ok(crate::presented_frames::slots_laid_in(frame))
+    }
+
     fn last_frame_image(&self) -> Result<Option<Image>, String> {
         let scale = self.scale();
         if (scale - 1.0).abs() > f32::EPSILON {

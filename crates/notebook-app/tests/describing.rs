@@ -1,10 +1,12 @@
 use geometry::Size;
+use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers};
 use interface_kit::DescribesControls;
 use notebook_editor::OpenSidebars;
 
-use crate::support::open_small_library_with;
+use crate::support::{open_small_library_on, open_small_library_with};
 
 const WIDE_WINDOW: Size = Size::new(1200.0, 700.0);
+const PHONE_SCREEN: Size = Size::new(390.0, 844.0);
 
 fn described_controls_in_order(descriptions: &interface_kit::ControlDescriptions) -> Vec<String> {
     let mut controls: Vec<String> = Vec::new();
@@ -18,7 +20,7 @@ fn described_controls_in_order(descriptions: &interface_kit::ControlDescriptions
 }
 
 #[test]
-fn the_screen_is_described_in_the_order_the_focus_moves_in_with_each_control_once() {
+fn the_screen_beside_the_sidebars_is_described_in_tree_order_with_each_control_once() {
     let (mut host, _library_folder) = open_small_library_with(WIDE_WINDOW, |app| {
         app.with_sidebars_at_first_launch(OpenSidebars {
             notes: true,
@@ -29,19 +31,7 @@ fn the_screen_is_described_in_the_order_the_focus_moves_in_with_each_control_onc
     host.refresh();
 
     let descriptions = host.app().control_descriptions();
-    let ids: Vec<_> = descriptions
-        .as_slice()
-        .iter()
-        .map(|description| description.id)
-        .collect();
-    for (place, id) in ids.iter().enumerate() {
-        assert!(
-            !ids[..place].contains(id),
-            "the control `{}` part {} is described twice",
-            id.control,
-            id.part
-        );
-    }
+    assert_each_control_once(&descriptions);
     assert_eq!(
         described_controls_in_order(&descriptions),
         vec![
@@ -58,4 +48,59 @@ fn the_screen_is_described_in_the_order_the_focus_moves_in_with_each_control_onc
             "note header",
         ]
     );
+}
+
+fn assert_each_control_once(descriptions: &interface_kit::ControlDescriptions) {
+    let ids: Vec<_> = descriptions
+        .as_slice()
+        .iter()
+        .map(|description| description.id)
+        .collect();
+    for (place, id) in ids.iter().enumerate() {
+        assert!(
+            !ids[..place].contains(id),
+            "the control `{}` part {} is described twice",
+            id.control,
+            id.part
+        );
+    }
+}
+
+#[test]
+fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook_view_plain() {
+    let (mut host, _library_folder) =
+        open_small_library_on(host_test::ios_state(PHONE_SCREEN), |app| app);
+    host.refresh();
+    for state in [KeyState::Pressed, KeyState::Released] {
+        host.send_key(KeyEvent {
+            key: Key::Character("1".to_owned()),
+            state,
+            repeat: false,
+            modifiers: Modifiers::NONE.with(ModifierKey::Command),
+            text: None,
+        });
+    }
+    host.advance_time(std::time::Duration::from_secs(2));
+    host.refresh();
+
+    let descriptions = host.app().control_descriptions();
+    assert_each_control_once(&descriptions);
+    assert_eq!(
+        described_controls_in_order(&descriptions),
+        vec![
+            "notebook view",
+            "notes sidebar",
+            "notes sidebar note order",
+            "notes sidebar new note",
+            "search field",
+            "note list",
+            "notebook switcher",
+        ]
+    );
+    let notebook_view = descriptions
+        .as_slice()
+        .iter()
+        .find(|description| description.id.control == "notebook view")
+        .expect("the notebook view is described");
+    assert_eq!(notebook_view.states, interface_kit::ControlStates::NONE);
 }

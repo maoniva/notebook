@@ -77,8 +77,8 @@ pub use saving_times::time_saves;
 pub use scratch_folder::{ScratchFolder, worktree_scratch_folder};
 pub use script::{
     GeneratedRun, GeneratedRunFailure, GeneratedUndoRun, GeneratedUndoRunFailure, InputMethodInput,
-    MousePhase, OpenScriptHost, PassedOver, ScriptFailure, ScriptHost, assert_script_file_passes,
-    run_script, run_script_file, run_script_file_on, run_script_on,
+    LaidSlots, MousePhase, OpenScriptHost, PassedOver, ScriptFailure, ScriptHost,
+    assert_script_file_passes, run_script, run_script_file, run_script_file_on, run_script_on,
     run_script_with_stored_image_update, save_note_order, save_viewport_anchor, shortest_failing,
     start_storage_that_answers_at_once,
 };

@@ -337,8 +337,11 @@ block, caret or selection as drawn, since the frame shows none of them, and the 
 holds the blocks recorded to the glyphs the frame drew. Asked what lies under a point, the leaf moves the point back into the app area and
 asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through the
 leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests in
-the app area (#342). Its pointer, scroll, keys and description stay with the wrapped screen
-`notebook view and sidebars screen` (`docs/not-yet.md`).
+the app area (#342). Its pointer, scroll and keys stay with the wrapped screen `notebook view and sidebars screen`,
+which describes nothing; its description, the new note control's, the sidebars' and the info sidebar's are the
+shell's, stamped into values that views of the root describe from, at the places in the tree that keep the order the
+keyboard's focus moves in (#529, `docs/not-yet.md`). While the shell's focus is on the notebook view the kit's focus
+is on the root, its main control, so a key the shell does not take is offered to the root as the focused view.
 
 ## The node
 

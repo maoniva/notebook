@@ -61,7 +61,7 @@ struct RootValues {
     toolbar: ToolbarValues,
     notebook_view: notebook_view_leaf::NotebookViewValues,
     chrome: chrome_values::ChromeValues,
-    described: described_values::DescribedValues,
+    described: described_values::ShellDescriptionValues,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -130,7 +130,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         toolbar,
         notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
         chrome: chrome_values::ChromeValues::of(&shell.borrow()),
-        described: described_values::DescribedValues::of(&shell.borrow()),
+        described: described_values::ShellDescriptionValues::of(&shell.borrow()),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -226,10 +226,10 @@ fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         values.notebook_view.paper_view(),
         values.notebook_view.view_at_root(),
-        values.described.notebook_view_view(),
-        values.described.new_note_control_view(),
+        values.described.notebook_view(),
+        values.described.new_note_control(),
         component(WrappedScreen::NAME, values.shell, wrapped_screen),
-        values.described.sidebars_view(),
+        values.described.sidebars(),
         shown_when(
             values.sidebars_on_strip,
             "strip",
@@ -244,7 +244,7 @@ fn root(values: &RootValues) -> View<AppNews> {
             sidebar_views::beside_panels,
         )
         .style(WHOLE_AREA),
-        values.described.info_sidebar_view(),
+        values.described.info_sidebar(),
         component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
         values.chrome.focus_ring_view(),
         values.chrome.covered_top_view(),

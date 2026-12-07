@@ -28,28 +28,4 @@ impl NotebookShell {
         }
         descriptions
     }
-
-    /// The new note control, while it is drawn.
-    #[must_use]
-    pub fn new_note_control_described(&self) -> ControlDescriptions {
-        let mut descriptions = ControlDescriptions::default();
-        self.describe_new_note_control(&mut descriptions);
-        descriptions
-    }
-
-    /// The strip's two groups, or the desktop sidebars' panels and buttons.
-    #[must_use]
-    pub fn sidebars_described(&self) -> ControlDescriptions {
-        let mut descriptions = ControlDescriptions::default();
-        self.describe_sidebars(&mut descriptions);
-        descriptions
-    }
-
-    /// The info sidebar's note headers, their lines and their Note Actions buttons.
-    #[must_use]
-    pub fn info_sidebar_described(&self) -> ControlDescriptions {
-        let mut descriptions = ControlDescriptions::default();
-        self.describe_info_sidebar(&mut descriptions);
-        descriptions
-    }
 }

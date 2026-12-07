@@ -291,10 +291,13 @@ impl NotebookShell {
         response.taken
     }
 
-    pub(super) fn describe_sidebars(&self, descriptions: &mut interface_kit::ControlDescriptions) {
-        self.describe_strip(descriptions);
+    /// The strip's two groups, or the desktop sidebars' panels and buttons.
+    #[must_use]
+    pub fn sidebars_described(&self) -> interface_kit::ControlDescriptions {
+        let mut descriptions = interface_kit::ControlDescriptions::default();
+        self.describe_strip(&mut descriptions);
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
-            return;
+            return descriptions;
         };
         for (side, sidebar, button) in [
             (
@@ -317,6 +320,7 @@ impl NotebookShell {
                 descriptions.push(description);
             }
         }
+        descriptions
     }
 
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {

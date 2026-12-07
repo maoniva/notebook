@@ -5,14 +5,14 @@ use super::{AppNews, WHOLE_AREA};
 use crate::shell::NotebookShell;
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct DescribedValues {
+pub(super) struct ShellDescriptionValues {
     notebook_view: Reactive<ControlDescriptions>,
     new_note_control: Reactive<ControlDescriptions>,
     sidebars: Reactive<ControlDescriptions>,
     info_sidebar: Reactive<ControlDescriptions>,
 }
 
-impl DescribedValues {
+impl ShellDescriptionValues {
     pub(super) fn of(shell: &NotebookShell) -> Self {
         Self {
             notebook_view: Reactive::new(
@@ -36,19 +36,19 @@ impl DescribedValues {
         self.info_sidebar.set(shell.info_sidebar_described());
     }
 
-    pub(super) fn notebook_view_view(self) -> View<AppNews> {
+    pub(super) fn notebook_view(self) -> View<AppNews> {
         described_view("notebook view described", self.notebook_view)
     }
 
-    pub(super) fn new_note_control_view(self) -> View<AppNews> {
+    pub(super) fn new_note_control(self) -> View<AppNews> {
         described_view("new note control described", self.new_note_control)
     }
 
-    pub(super) fn sidebars_view(self) -> View<AppNews> {
+    pub(super) fn sidebars(self) -> View<AppNews> {
         described_view("sidebars described", self.sidebars)
     }
 
-    pub(super) fn info_sidebar_view(self) -> View<AppNews> {
+    pub(super) fn info_sidebar(self) -> View<AppNews> {
         described_view("info sidebar described", self.info_sidebar)
     }
 }
