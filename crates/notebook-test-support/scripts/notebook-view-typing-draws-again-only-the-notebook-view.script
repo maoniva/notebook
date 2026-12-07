@@ -16,3 +16,7 @@ expect drawn again notebook view
 wait 10 ms
 refresh
 expect nothing drawn again
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
