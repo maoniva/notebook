@@ -25,11 +25,11 @@ use crate::view_tree::node::{
 };
 use crate::view_tree::sent::{ActionRecord, Sent};
 use crate::view_tree::view::View;
-use crate::view_tree::wrapped::WrappedControl;
 
 mod applying;
 mod drag_events;
 mod event_kinds;
+mod following;
 mod frame_parts;
 mod leaf_events;
 mod overlay_events;
@@ -103,6 +103,7 @@ pub struct KitApp<M, V, A> {
     dragging: Option<Dragging<A>>,
     row_hold: Option<row_holds::RowHold>,
     views_pointer: Option<views_among_wrapped::PointerOfViews>,
+    following: following::PointerFollowing<A>,
     root_scope: ScopeOwner,
     actions_pending: ActionRecord,
     actions_applied: Vec<String>,
@@ -169,6 +170,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             dragging: None,
             row_hold: None,
             views_pointer: None,
+            following: following::PointerFollowing::default(),
             root_scope,
             actions_pending: None,
             actions_applied: Vec::new(),
@@ -185,15 +187,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     #[must_use]
     pub fn drawn_again(&self) -> &[String] {
         &self.drawn_again
-    }
-
-    /// Every wrapped control in the tree, in tree order, for an app that reads a control's own state, such as a test
-    /// app's field selection, while its controls are wrapped; each can be downcast through `Any`.
-    #[must_use]
-    pub fn wrapped_controls(&self) -> Vec<&dyn WrappedControl> {
-        let mut wrapped = Vec::new();
-        self.tree.gather_wrapped(&mut wrapped);
-        wrapped
     }
 
     fn views_descriptions(&self) -> ControlDescriptions {

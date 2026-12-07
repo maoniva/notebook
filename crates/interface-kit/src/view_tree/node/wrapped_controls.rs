@@ -7,7 +7,7 @@ use host_contract::{
 use crate::describing::ControlId;
 use crate::describing::moved_to_place;
 use crate::view_tree::node::Node;
-use crate::view_tree::wrapped::{ViewsSeen, WrappedControl};
+use crate::view_tree::wrapped::ViewsSeen;
 
 impl<A: Clone + 'static> Node<A> {
     /// Offers `event` to the wrapped controls, the topmost first, in each one's own coordinates: an event about the
@@ -139,15 +139,6 @@ impl<A: Clone + 'static> Node<A> {
         }
         for child in &mut self.children {
             child.drain_wrapped(requests);
-        }
-    }
-
-    pub fn gather_wrapped<'node>(&'node self, wrapped: &mut Vec<&'node dyn WrappedControl>) {
-        if let Some(control) = &self.wrapped {
-            wrapped.push(control.as_ref());
-        }
-        for child in &self.children {
-            child.gather_wrapped(wrapped);
         }
     }
 

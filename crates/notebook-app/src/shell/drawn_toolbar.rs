@@ -1,7 +1,7 @@
 use drawing::Colour;
 use geometry::{Rect, Scaling};
 use host_contract::PlatformPasteControl;
-use interface_kit::PlacedRow;
+use interface_kit::{ControlDescriptions, PlacedRow};
 use notebook_toolbar::{Toolbar, ToolbarComingAndGoing};
 
 use super::NotebookShell;
@@ -30,6 +30,43 @@ impl NotebookShell {
             motion: coming.motion,
             grows_from: coming.grows_from,
         }
+    }
+
+    /// The toolbar's bar where it takes the pointer, while it is placed, drawn or not.
+    #[must_use]
+    pub fn toolbar_input_bar(&self) -> PlacedRow {
+        self.placed_toolbar_parts()
+            .map_or_else(PlacedRow::hidden, Toolbar::placed_bar)
+    }
+
+    /// The toolbar's open menu where it takes the pointer, while it is placed, drawn or not.
+    #[must_use]
+    pub fn toolbar_input_menu(&self) -> PlacedRow {
+        self.placed_toolbar_parts()
+            .map_or_else(PlacedRow::hidden, Toolbar::placed_menu)
+    }
+
+    /// Whether the toolbar is placed beside the selection, when it takes the pointer over its bar and its open menu.
+    #[must_use]
+    pub const fn toolbar_placed(&self) -> bool {
+        self.toolbar.placed
+    }
+
+    /// The toolbar's controls and its open menu's, while it is placed.
+    #[must_use]
+    pub fn toolbar_descriptions(&self) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
+        if let Some(toolbar) = self.placed_toolbar_parts() {
+            toolbar.describe(&mut descriptions);
+        }
+        descriptions
+    }
+
+    fn placed_toolbar_parts(&self) -> Option<&Toolbar> {
+        self.toolbar
+            .toolbar
+            .as_ref()
+            .filter(|_| self.toolbar.placed)
     }
 
     fn drawn_toolbar_parts(&self) -> Option<&Toolbar> {

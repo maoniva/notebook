@@ -203,6 +203,15 @@ impl NotebookShell {
         response.taken.then_some(EventOutcome::Handled)
     }
 
+    /// Takes a pointer's event that the toolbar's views followed, as the toolbar's bar and menu take it.
+    pub fn take_toolbar_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
+        self.last_event_time = time;
+        self.follow_pointer_with_chrome(pointer, time);
+        if self.toolbar_takes_pointer(pointer, time).is_some() {
+            self.remember_selection_head_note();
+        }
+    }
+
     pub(super) fn toolbar_contains(&self, point: Point) -> bool {
         self.toolbar.placed
             && self

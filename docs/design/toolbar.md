@@ -12,8 +12,8 @@ Whether the toolbar shows is a field of the interface model, which only applying
 ## The toolbar's views
 
 The toolbar is drawn by views of the kit's view tree (#337), set up by `notebook_toolbar::toolbar_views`, a plain
-function of `ToolbarProps`, as a component named `toolbar` among the root's children, right after the screen that
-takes the toolbar's input:
+function of `ToolbarProps`, as a component named `toolbar` among the root's children, over the notebook view and the
+sidebars:
 
 - **The bar and its open menu** are each the kit's row of controls as a view, `interface_kit::bar_row`: one named
   `toolbar bar` and one named `toolbar menu`, each laid at its place in the app area and as large as its row, drawing
@@ -30,10 +30,13 @@ takes the toolbar's input:
 - **The paste control's slot** is a view of no size the toolbar holds, the kit's `paste_control_slot`, which emits the
   slot of the platform's paste control at the end of the root's list, with the toolbar's opacity, scaling and colours,
   on a host whose paste control is the platform's (#341).
-- **What stays in the shell.** The toolbar's input, its hovering, holding and pressing, its row's scrolling and its
-  more menu, its placement, its state and its descriptions stay with `notebook_toolbar::Toolbar`, a plain type the
-  shell keeps and the wrapped screen named `toolbar screen` offers input to, as the strip's `Panes` takes a finger's
-  events in the shell (`docs/not-yet.md`). The shell stamps the bar, the menu, the toolbar's growth and the paste
+- **Its input** is a view over the bar, `toolbar bar input`, and one over the open menu, `toolbar menu input`, inside
+  `toolbar input`, shown while the toolbar is placed beside the selection, drawn or not. Each follows the pointer
+  (`View::on_pointer`, `docs/design/components.md`, "Events and the focus") and says the toolbar lies under it, and
+  `toolbar input` describes the toolbar's controls (`View::describe_from`). The pointer's events over them come to the
+  shell as `AppNews::ToolbarPointer`, which hands them to `notebook_toolbar::Toolbar`, a plain type the shell keeps
+  that holds the hovering, holding and pressing, the row's scrolling, the more menu, the placement and the state. A
+  scroll over the toolbar still comes through the notebook view's input (`docs/not-yet.md`). The shell stamps the bar, the menu, the toolbar's growth and the paste
   control's place into the root's values after each event and each frame's advance, and moves `BarComing` as the
   toolbar shows and hides.
 

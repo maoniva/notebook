@@ -20,17 +20,9 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
 impl NotebookShell {
     pub(super) fn keyboard_focus_screen_follows(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind {
+            self.follow_pointer_with_chrome(pointer, event.time);
             self.focus_follows_pointer(pointer, event.time);
         }
-    }
-
-    pub(super) fn toolbar_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        if let HostEventKind::Pointer(pointer) = &event.kind {
-            self.follow_pointer_with_chrome(pointer, event.time);
-            return self.toolbar_takes_pointer(pointer, event.time);
-        }
-        self.toolbar_takes_scroll(event)
-            .then_some(EventOutcome::Handled)
     }
 
     pub(super) fn sidebars_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
@@ -43,6 +35,9 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_view_screen_takes(&mut self, event: &HostEvent) -> EventOutcome {
+        if self.toolbar_takes_scroll(event) {
+            return EventOutcome::Handled;
+        }
         let time = event.time;
         match &event.kind {
             HostEventKind::Pointer(pointer) => {

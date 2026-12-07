@@ -74,6 +74,9 @@ impl<A: Clone + 'static> Node<A> {
         if let Some(leaf) = &self.leaf {
             leaf.describe(&mut own);
         }
+        if let Some(described_from) = &self.described_from {
+            own.append(described_from());
+        }
         own
     }
 

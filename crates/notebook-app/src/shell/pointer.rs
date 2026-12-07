@@ -179,7 +179,10 @@ impl NotebookShell {
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
-        [Screen::Toolbar, Screen::Sidebars, Screen::NotebookViewInput]
+        if self.toolbar_contains(point) {
+            return HitKind::Toolbar;
+        }
+        [Screen::Sidebars, Screen::NotebookViewInput]
             .into_iter()
             .map(|screen| self.kind_of_hit_on(screen, point))
             .find(|kind| *kind != HitKind::Background)
@@ -188,7 +191,6 @@ impl NotebookShell {
 
     pub(super) fn kind_of_hit_on(&self, screen: Screen, point: Point) -> HitKind {
         match screen {
-            Screen::Toolbar if self.toolbar_contains(point) => HitKind::Toolbar,
             Screen::Sidebars if self.sidebars_hold(point) => HitKind::Control,
             Screen::NotebookViewInput => self.kind_of_hit_on_notebook_view(point),
             _ => HitKind::Background,

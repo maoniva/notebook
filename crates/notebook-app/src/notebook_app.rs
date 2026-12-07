@@ -5,8 +5,8 @@ use std::rc::Rc;
 use geometry::{Point, Rect};
 use host_contract::{
     App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
-    InputOffset, InputRange, InputSelection, RangeRect, TextDirection, TextInputDocument, TextUnit,
-    ThreadWaker, WindowPlace, WritingDirection,
+    InputOffset, InputRange, InputSelection, PointerEvent, RangeRect, TextDirection,
+    TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
@@ -80,6 +80,7 @@ enum AppNews {
     WrittenDateCancelled,
     WrittenDaySet(CalendarDay),
     NoteActionsDialogAnswered(DialogAnswer),
+    ToolbarPointer(PointerEvent, HostTime),
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
@@ -187,6 +188,9 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteActionsDialogAnswered(answer) => {
             shell.borrow_mut().answer_note_actions_dialog(&answer);
         }
+        AppNews::ToolbarPointer(pointer, time) => {
+            shell.borrow_mut().take_toolbar_pointer(&pointer, time);
+        }
     }
     shell
 }
@@ -242,8 +246,7 @@ fn root(values: &RootValues) -> View<AppNews> {
             sidebar_views::beside_panels,
         )
         .style(WHOLE_AREA),
-        screen(Screen::Toolbar, values.shell),
-        component("toolbar", values.toolbar.props(), toolbar_views),
+        component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
         screen(Screen::KeyboardFocus, values.shell),
         values.fades.covered_top_view(),
     ])
@@ -257,14 +260,9 @@ fn root(values: &RootValues) -> View<AppNews> {
 
 /// Notebook, as an app any host can run.
 ///
-/// It is given the storage thread and the path of the library file when it is made, the time it launched and a random
-/// seed, since it reads no clock and makes no random numbers of its own: a block an edit makes takes its id from the
-/// launch time plus the host's time since it started, and from numbers made from the seed. It reads at launch once the host has started and reported the app area's
-/// size, and from then on reads blocks ahead of the scroll, further ahead the faster it goes. It never waits for a
-/// read while it scrolls or draws a frame: the storage thread wakes it through the host when a reply is ready, it
-/// lays out at most a frame's amount of the blocks that came in each frame, nearest the viewport first, and where
-/// blocks are not in yet a frame draws the paper of their notes. It waits for storage only at launch, for a save, at
-/// close, and when a key needs blocks that are not loaded.
+/// It is given the storage thread, the library file's path, its launch time and a random seed, as it reads no clock
+/// and makes no random numbers. It reads blocks ahead of the scroll and never waits for a read while it scrolls or
+/// draws, but at launch, for a save, at close and when a key needs blocks that are not loaded.
 ///
 /// The selection, the typing format, whether the toolbar shows, the text size and window focus are its interface
 /// model, which changes only by applying an action: keys, text commands, the toolbar's controls, the new note control,

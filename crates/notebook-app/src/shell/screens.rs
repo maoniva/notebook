@@ -20,8 +20,6 @@ pub enum Screen {
     NotebookViewInput,
     /// The sidebars, or the strip: the notes sidebar with its search field and note list, and the info sidebar.
     Sidebars,
-    /// The toolbar's input: its controls' presses, hovering and scrolling, while its views draw it.
-    Toolbar,
     /// The ring around the control with the keyboard's focus.
     KeyboardFocus,
 }
@@ -33,7 +31,6 @@ impl Screen {
         match self {
             Self::NotebookViewInput => "notebook view input screen",
             Self::Sidebars => "sidebars screen",
-            Self::Toolbar => "toolbar screen",
             Self::KeyboardFocus => "keyboard focus screen",
         }
     }
@@ -64,7 +61,6 @@ impl WrappedScreen {
             Screen::NotebookViewInput => Some(shell.notebook_view_screen_takes(event))
                 .filter(|outcome| *outcome == EventOutcome::Handled),
             Screen::Sidebars => shell.sidebars_screen_takes(event),
-            Screen::Toolbar => shell.toolbar_screen_takes(event),
             Screen::KeyboardFocus => {
                 shell.keyboard_focus_screen_follows(event);
                 None

@@ -402,6 +402,11 @@ app area's size.
   every other view not hovered; a press of the primary button that no wrapped control takes sends the action of the
   topmost view under it that has one, and the hit kind is the topmost one given, a wrapped control's background
   counting as none. A wrapped control is never marked hovered: it follows the pointer itself.
+- As built (#342): `.on_pointer(action)` makes a view follow the pointer, each event sent as an action made from the
+  event, in the app area, and the time. A view under the pointer gets its moves, and a leave once the pointer is off
+  it; a press of the primary button that no wrapped control takes and that lands on it, as the topmost view under the
+  point that takes the pointer, makes every later event of that pointer its own until the pointer lifts or is
+  cancelled, and each such event counts as taken. The toolbar's input views follow the pointer this way.
 
 ## The kit's app
 
@@ -503,6 +508,9 @@ such as by a wrapped control, in place of the nearest described view around it. 
 gathers a view's descriptions, and so its stops of the focus, before its siblings', while it still draws over the
 siblings before it in the tree: the notes sidebar's header and search field draw over the note list's rows on a
 phone's strip, and come before the list in the focus order.
+
+As built (#342): `.describe_from(descriptions)` adds a property's `ControlDescriptions` as a leaf adds its own, in the
+view's coordinates, for a view whose controls a plain model describes, such as the toolbar's.
 
 ## The frame
 

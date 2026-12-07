@@ -16,12 +16,13 @@ use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedPlace, Drag, Look, OnKey, OnSecondaryPress, ShownWhen, View,
-    ViewDescription, ViewMotion,
+    Clipping, DescribedFrom, DescribedPlace, Drag, Look, OnKey, OnPointer, OnSecondaryPress,
+    ShownWhen, View, ViewDescription, ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
 mod focus_and_keys;
+mod following;
 mod keyed_views;
 mod layering;
 mod laying_out;
@@ -43,8 +44,7 @@ use scrolling::NodeScroller;
 
 pub type Layouts = TaffyTree<Size>;
 
-/// What a view set up after the app started is given when the kit mounts it: the frame's time, and the host's state,
-/// which its leaves follow from the start.
+/// What a view set up after the app started is given when the kit mounts it: the frame's time, and the host's state.
 #[derive(Clone, Copy, Debug)]
 pub struct Mounting {
     pub frame_time: Reactive<HostTime>,
@@ -75,6 +75,8 @@ pub struct Node<A> {
     press: Option<Sent<A>>,
     haptic_on_press: Option<Haptic>,
     on_key: Option<OnKey<A>>,
+    on_pointer: Option<OnPointer<A>>,
+    described_from: Option<DescribedFrom>,
     on_secondary_press: Option<OnSecondaryPress<A>>,
     description: Option<ViewDescription>,
     described_place: DescribedPlace,
@@ -123,6 +125,27 @@ struct ValuesOf<'view, A> {
     shown_while_row_hovered: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
     group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+}
+
+impl<'view, A> ValuesOf<'view, A> {
+    fn of(
+        view: &'view mut View<A>,
+        frame_time: Reactive<HostTime>,
+        rows: Option<&'view NodeRows<A>>,
+        looks: &Rc<Vec<Look>>,
+    ) -> Self {
+        Self {
+            scope: view.scope,
+            frame_time,
+            name: view.name,
+            drawn_looks: view.wrapped.is_none().then(|| Rc::clone(looks)),
+            shown_while_row_hovered: view.shown_while_row_hovered,
+            style_from: view.style_from.take(),
+            group_numbers: with_glide(view.group_numbers.take(), view.motion.glide),
+            leaf: view.leaf.as_ref(),
+            rows,
+        }
+    }
 }
 
 impl NodeValues {
@@ -186,19 +209,13 @@ impl NodeValues {
 
 impl<A: Clone + 'static> Node<A> {
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
-    pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
-        let (rows, looks) = (view.rows.map(NodeRows::new), Rc::new(view.looks));
-        let values = NodeValues::in_scope(ValuesOf {
-            scope: view.scope,
-            frame_time,
-            name: view.name,
-            leaf: view.leaf.as_ref(),
-            rows: rows.as_ref(),
-            drawn_looks: view.wrapped.is_none().then(|| Rc::clone(&looks)),
-            shown_while_row_hovered: view.shown_while_row_hovered,
-            style_from: view.style_from,
-            group_numbers: with_glide(view.group_numbers, view.motion.glide),
-        });
+    pub fn mount(mut view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
+        let (rows, looks) = (
+            view.rows.take().map(NodeRows::new),
+            Rc::new(std::mem::take(&mut view.looks)),
+        );
+        let values =
+            NodeValues::in_scope(ValuesOf::of(&mut view, frame_time, rows.as_ref(), &looks));
         Self {
             name: view.name,
             style: view.style,
@@ -221,6 +238,8 @@ impl<A: Clone + 'static> Node<A> {
             press: view.press,
             haptic_on_press: view.haptic_on_press,
             on_key: view.on_key,
+            on_pointer: view.on_pointer,
+            described_from: view.described_from,
             on_secondary_press: view.on_secondary_press,
             description: view.description,
             described_place: view.described_place,
@@ -331,6 +350,7 @@ impl<A: Clone + 'static> Node<A> {
             return Some(taken);
         }
         (self.press.is_some()
+            || self.on_pointer.is_some()
             || self.hit_kind.is_some()
             || self.wrapped.as_ref().is_some_and(|wrapped| {
                 wrapped.hit_kind(self.in_own_coordinates(point)) != HitKind::Background

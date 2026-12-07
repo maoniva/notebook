@@ -18,6 +18,7 @@ mod overlays;
 mod own_text_input;
 mod panes;
 mod platform_view_slots;
+mod pointer_following;
 mod pressing;
 mod row_layout;
 mod scroll_view;

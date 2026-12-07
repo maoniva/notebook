@@ -173,7 +173,7 @@ impl NotebookShell {
     pub(super) fn draw_screen(&self, screen: Screen, display_list: &mut DisplayList) {
         let state = self.started_state();
         match screen {
-            Screen::NotebookViewInput | Screen::Toolbar => {}
+            Screen::NotebookViewInput => {}
             Screen::Sidebars => {
                 let paper = self.bounced_picture(state).theme.paper;
                 self.draw_sidebars(paper, display_list);
