@@ -19,6 +19,9 @@ use crate::view_tree::wrapped::WrappedControl;
 
 mod describing_views;
 mod motion_views;
+mod overlay_views;
+
+pub use overlay_views::{OnSecondaryPress, ShownWhen};
 mod paste_control_views;
 
 pub use motion_views::{Drag, ViewMotion, animation, animation_with};
@@ -37,6 +40,7 @@ pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 
 /// What a view sends for a key that reaches it, if anything.
 pub type OnKey<A> = Rc<dyn Fn(&KeyEvent) -> Option<Sent<A>>>;
+
 
 /// Where a view's descriptions go: in the group it is described in, if not the nearest described view around it, and
 /// whether before its siblings' or in tree order.
@@ -60,12 +64,6 @@ pub struct ViewDescription {
     pub value: Option<Box<dyn Fn() -> String>>,
     pub states: ControlStates,
     pub states_from: Option<Box<dyn Fn() -> ControlStates>>,
-}
-
-/// What a view that shows a component while a value is true keeps, to set the component up again later.
-pub struct ShownWhen<A> {
-    pub shown: Derived<bool>,
-    pub set_up: Box<dyn Fn() -> View<A>>,
 }
 
 /// Which side of the selection a view draws on, where the host draws the selection.
@@ -94,6 +92,7 @@ pub struct View<A> {
     pub(crate) press: Option<Sent<A>>,
     pub(crate) haptic_on_press: Option<Haptic>,
     pub(crate) on_key: Option<OnKey<A>>,
+    pub(crate) on_secondary_press: Option<OnSecondaryPress<A>>,
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
@@ -139,6 +138,7 @@ impl<A> View<A> {
             press: None,
             haptic_on_press: None,
             on_key: None,
+            on_secondary_press: None,
             description: None,
             hit_kind: None,
             shown_when: None,
@@ -314,33 +314,6 @@ impl<A> View<A> {
     #[must_use]
     pub const fn clips(mut self) -> Self {
         self.clipping = Clipping::ToOwnRect;
-        self
-    }
-
-    /// The view opening the component `set_up`, as [`component`] sets it up, while a property's value is true: an
-    /// overlay, such as a menu, a dialog or a calendar.
-    ///
-    /// The component is set up in a scope inside the one this view was built in, the opener's, so it reads the
-    /// opener's handles, and it goes with the opener's scope. The kit lays it out over the whole app area, on top of
-    /// everything, as a [`LayerKind::Overlay`] layer, and offers it every event first. When the value turns false each
-    /// of its leaves is told to [`Leaf::close`], and it is dropped once it is still; when the opener goes it is dropped
-    /// at once. A view opens one overlay.
-    #[must_use]
-    pub fn overlay<P: Copy + 'static>(
-        mut self,
-        shown: impl Property<bool>,
-        name: &'static str,
-        props: P,
-        set_up: fn(P) -> View<A>,
-    ) -> Self
-    where
-        A: 'static,
-    {
-        assert!(self.overlay.is_none(), "a view opens one overlay");
-        self.overlay = Some(ShownWhen {
-            shown: derived_for_kit("overlay shown", move || shown.read_with(|shown| *shown)),
-            set_up: Box::new(move || component(name, props, set_up)),
-        });
         self
     }
 

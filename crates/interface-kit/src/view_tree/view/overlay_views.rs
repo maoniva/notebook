@@ -1,0 +1,58 @@
+use std::rc::Rc;
+
+use geometry::Point;
+use reactive_values::derived_for_kit;
+
+use reactive_values::Derived;
+use crate::view_tree::property::Property;
+use crate::view_tree::sent::Sent;
+use crate::view_tree::view::{View, component};
+
+/// What a view sends for a secondary press on it, given the point in the app area.
+pub type OnSecondaryPress<A> = Rc<dyn Fn(Point) -> Sent<A>>;
+
+/// What a view that shows a component while a value is true keeps, to set the component up again later.
+pub struct ShownWhen<A> {
+    pub shown: Derived<bool>,
+    pub set_up: Box<dyn Fn() -> View<A>>,
+}
+
+impl<A> View<A> {
+    /// The view opening the component `set_up`, as [`component`] sets it up, while a property's value is true: an
+    /// overlay, such as a menu, a dialog or a calendar.
+    ///
+    /// The component is set up in a scope inside the one this view was built in, the opener's, so it reads the
+    /// opener's handles, and it goes with the opener's scope. The kit lays it out over the whole app area, on top of
+    /// everything, as a [`crate::LayerKind::Overlay`] layer, and offers it every event first. When the value turns false each
+    /// of its leaves is told to [`crate::Leaf::close`], and it is dropped once it is still; when the opener goes it is dropped
+    /// at once. A view opens one overlay.
+    #[must_use]
+    pub fn overlay<P: Copy + 'static>(
+        mut self,
+        shown: impl Property<bool>,
+        name: &'static str,
+        props: P,
+        set_up: fn(P) -> View<A>,
+    ) -> Self
+    where
+        A: 'static,
+    {
+        assert!(self.overlay.is_none(), "a view opens one overlay");
+        self.overlay = Some(ShownWhen {
+            shown: derived_for_kit("overlay shown", move || shown.read_with(|shown| *shown)),
+            set_up: Box::new(move || component(name, props, set_up)),
+        });
+        self
+    }
+
+    /// The view sending the action a plain function gives of the point, in the app area, of a secondary press on it, as
+    /// a context menu asks, unless a view over it takes the secondary press first.
+    #[must_use]
+    pub fn on_secondary_press(mut self, on_press: fn(Point) -> A) -> Self
+    where
+        A: 'static,
+    {
+        self.on_secondary_press = Some(Rc::new(move |point| Sent::Action(on_press(point))));
+        self
+    }
+}

@@ -14,7 +14,7 @@ use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::list::{ListParts, RowSource, RowSwipeParts, RowsParts};
 use crate::view_tree::sent::{Sent, SentMap};
-use crate::view_tree::view::{Drag, OnKey, ShownWhen, View, ViewMotion};
+use crate::view_tree::view::{Drag, OnKey, OnSecondaryPress, ShownWhen, View, ViewMotion};
 
 struct BoundaryLeaf<B, A> {
     inner: Rc<dyn Leaf<B>>,
@@ -167,6 +167,11 @@ impl<B: 'static> View<B> {
             press: self.press.map(|sent| map.sent(sent)),
             haptic_on_press: self.haptic_on_press,
             on_key: self.on_key.map(|on_key| on_key_across(on_key, map)),
+            on_secondary_press: self.on_secondary_press.map(|on_press| {
+                let map = map.clone();
+                let across: OnSecondaryPress<A> = Rc::new(move |point| map.sent(on_press(point)));
+                across
+            }),
             description: self.description,
             hit_kind: self.hit_kind,
             shown_when: self

@@ -8,17 +8,15 @@ use reactive_values::{
 };
 use taffy::{NodeId, TaffyTree};
 
-use crate::animation::{Animated, AnimatedState, Glide};
+use crate::animation::{Animated, AnimatedState};
 use crate::describing::moved_from_place;
-use crate::keyboard_focus::draw_focus_ring;
-use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedPlace, Drag, Look, OnKey, SelectionSide, ShownWhen, View, ViewDescription,
+    Clipping, DescribedPlace, Drag, Look, OnKey, OnSecondaryPress, SelectionSide, ShownWhen, View, ViewDescription,
     ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
@@ -35,9 +33,10 @@ mod scrolling;
 mod wrapped_controls;
 
 pub use focus_and_keys::{Described, KeyTaken};
-use layering::NodeLayering;
+use layering::{NodeLayering, draw_view};
 use overlays::NodeOverlay;
 pub use laying_out::{ParentPlace, compute_layout};
+use laying_out::with_glide;
 pub use rows::NodeList;
 use rows::NodeRows;
 use scrolling::NodeScroller;
@@ -77,6 +76,7 @@ pub struct Node<A> {
     press: Option<Sent<A>>,
     haptic_on_press: Option<Haptic>,
     on_key: Option<OnKey<A>>,
+    on_secondary_press: Option<OnSecondaryPress<A>>,
     description: Option<ViewDescription>,
     described_place: DescribedPlace,
     hit_kind: Option<HitKind>,
@@ -100,29 +100,6 @@ pub struct Node<A> {
     rect: Rect,
     drawn_place: Point,
     _scope_owners: Vec<ScopeOwner>,
-}
-
-fn draw_view<A: 'static>(
-    looks: &[Look],
-    leaf: Option<&Rc<dyn Leaf<A>>>,
-    context: &DrawContext,
-    focus_ring_shown: Reactive<bool>,
-) -> DisplayList {
-    let mut display_list = DisplayList::new();
-    for look in looks {
-        look(context, &mut display_list);
-    }
-    if let Some(leaf) = leaf {
-        leaf.draw(context, &mut display_list);
-    }
-    if focus_ring_shown.get() {
-        draw_focus_ring(
-            Rect::new(Point::new(0.0, 0.0), context.size()),
-            &Theme::LIGHT,
-            &mut display_list,
-        );
-    }
-    display_list
 }
 
 struct NodeValues {
@@ -202,24 +179,6 @@ impl NodeValues {
     }
 }
 
-fn with_glide(
-    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
-    glide: Option<Glide>,
-) -> Option<Box<dyn Fn() -> GroupNumbers>> {
-    let Some(glide) = glide else {
-        return group_numbers;
-    };
-    Some(Box::new(move || {
-        let mut numbers = group_numbers
-            .as_ref()
-            .map_or(GroupNumbers::NONE, |numbers| numbers());
-        let offset = glide.group_offset();
-        numbers.offset =
-            geometry::Vector::new(numbers.offset.x + offset.x, numbers.offset.y + offset.y);
-        numbers
-    }))
-}
-
 impl<A: Clone + 'static> Node<A> {
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
@@ -260,6 +219,7 @@ impl<A: Clone + 'static> Node<A> {
             press: view.press,
             haptic_on_press: view.haptic_on_press,
             on_key: view.on_key,
+            on_secondary_press: view.on_secondary_press,
             description: view.description,
             described_place: view.described_place,
             hit_kind: view.hit_kind,

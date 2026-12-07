@@ -60,13 +60,17 @@ pub use button::{Button, ButtonShape, Letters};
 pub use calendar::{
     Calendar, CalendarContent, CalendarDay, CalendarResponse, CalendarWords, Weekday,
 };
-pub use calendar_panel::{CalendarPanel, CalendarPanelOpening, CalendarPanelResponse};
+pub use calendar_panel::{
+    CalendarEvents, CalendarPanel, CalendarPanelOpening, CalendarPanelResponse, CalendarShown,
+    calendar,
+};
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
     ControlStates, DescribesControls, PlaceInSet, Role,
 };
 pub use dialog::{
-    Dialog, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogResponse,
+    Dialog, DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents,
+    DialogResponse, DialogShown, dialog, dialog_checking,
 };
 pub use eased::{Ease, Eased};
 pub use easing::Easing;

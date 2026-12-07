@@ -432,9 +432,14 @@ impl<A: Clone + 'static> Node<A> {
         {
             return Some(action);
         }
-        let list = self.list.as_ref()?;
-        let key = self.row_at(point)?;
-        list.menu(key, point)
+        if let Some(list) = self.list.as_ref()
+            && let Some(action) = self.row_at(point).and_then(|key| list.menu(key, point))
+        {
+            return Some(action);
+        }
+        self.on_secondary_press
+            .as_ref()
+            .map(|on_press| on_press(point))
     }
 
     /// Lets each list take the reveal its app asked for since it last took one, at `time`, and says whether any

@@ -3,6 +3,9 @@ use host_contract::{HostRequest, HostState};
 use reactive_values::{Readable, set_up_in_scope_for_kit};
 use taffy::NodeId;
 
+use crate::animation::Glide;
+use crate::view_tree::layer::GroupNumbers;
+
 use crate::view_tree::layer::child_path;
 use crate::view_tree::node::{Layouts, Mounting, Node};
 
@@ -212,4 +215,22 @@ pub fn compute_layout(layouts: &mut Layouts, root: NodeId, size: Size) {
             )
         })
         .expect("the layout tree lays out");
+}
+
+pub(super) fn with_glide(
+    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    glide: Option<Glide>,
+) -> Option<Box<dyn Fn() -> GroupNumbers>> {
+    let Some(glide) = glide else {
+        return group_numbers;
+    };
+    Some(Box::new(move || {
+        let mut numbers = group_numbers
+            .as_ref()
+            .map_or(GroupNumbers::NONE, |numbers| numbers());
+        let offset = glide.group_offset();
+        numbers.offset =
+            geometry::Vector::new(numbers.offset.x + offset.x, numbers.offset.y + offset.y);
+        numbers
+    }))
 }
