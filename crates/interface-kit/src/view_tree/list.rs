@@ -195,11 +195,11 @@ pub trait RowSource<A> {
     fn menu(&self, key: u64, at: Point) -> Option<Sent<A>>;
 }
 
-struct KeyedRows<A, D, P, S> {
-    name: &'static str,
-    rows: S,
-    row: ListRows<A, D, P>,
-    data: RefCell<HashMap<u64, Reactive<D>>>,
+pub(super) struct KeyedRows<A, D, P, S> {
+    pub(super) name: &'static str,
+    pub(super) rows: S,
+    pub(super) row: ListRows<A, D, P>,
+    pub(super) data: RefCell<HashMap<u64, Reactive<D>>>,
 }
 
 impl<A, D, P, S> RowSource<A> for KeyedRows<A, D, P, S>

@@ -1,0 +1,75 @@
+# The info sidebar's headers follow the notebook view's scrolling without drawing again: a scroll that brings a
+# note's text into view draws only its header's views, and a scroll that only moves the headers, or slides the
+# header being read under the header band or out of view, draws nothing again; a press that switches how dates read
+# draws again only the date lines of the header that shows.
+note
+  body "Monday line 1"
+  body "Monday line 2"
+  body "Monday line 3"
+  body "Monday line 4"
+  body "Monday line 5"
+  body "Monday line 6"
+  body "Monday line 7"
+  body "Monday line 8"
+  body "Monday line 9"
+  body "Monday line 10"
+  body "Monday line 11"
+  body "Monday line 12"
+note
+  body "Tuesday line 1"
+  body "Tuesday line 2"
+  body "Tuesday line 3"
+  body "Tuesday line 4"
+  body "Tuesday line 5"
+  body "Tuesday line 6"
+  body "Tuesday line 7"
+  body "Tuesday line 8"
+  body "Tuesday line 9"
+  body "Tuesday line 10"
+  body "Tuesday line 11"
+  body "Tuesday line 12"
+note
+  body "Wednesday line 1"
+  body "Wednesday line 2"
+  body "Wednesday line 3"
+  body "Wednesday line 4"
+  body "Wednesday line 5"
+  body "Wednesday line 6"
+  body "Wednesday line 7"
+  body "Wednesday line 8"
+  body "Wednesday line 9"
+  body "Wednesday line 10"
+  body "Wednesday line 11"
+  body "Wednesday line 12"
+host linux desktop
+app area 900 by 600
+launched at 2026-11-22 09:00:00
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect group 3 "Note Dates" at 670 54, 230 by 44
+expect no group 2 "Note Dates"
+
+scroll 600 pixels up at 400 300
+refresh
+expect group 2 "Note Dates" at 670 54, 230 by 44
+expect group 3 "Note Dates" at 670 548, 230 by 44
+expect drawn again note header row 15652027771632326465, note header first line, note header second line, note actions button
+
+scroll 120 pixels down at 400 300
+refresh
+expect group 2 "Note Dates" at 670 54, 230 by 17
+expect group 3 "Note Dates" at 670 428, 230 by 44
+expect nothing drawn again
+
+scroll 30 pixels down at 400 300
+refresh
+expect no group 2 "Note Dates"
+expect group 3 "Note Dates" at 670 398, 230 by 44
+expect nothing drawn again
+
+click button "Edited" in group 3 "Note Dates"
+refresh
+expect button "Edited" in group 3 "Note Dates" reads "10 months ago"
+expect drawn again note header first line, note header second line

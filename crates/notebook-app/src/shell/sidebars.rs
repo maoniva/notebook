@@ -38,8 +38,9 @@ pub struct ShownSidebars {
     laid_out_column: Option<TextColumn>,
     over_edge: bool,
     pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
+    pub(super) info_sidebar_notes: Vec<notebook_info_sidebar::HeaderNote>,
+    pub(super) info_sidebar_look: notebook_info_sidebar::InfoSidebarLook,
     pub(super) note_actions: notebook_info_sidebar::NoteActions,
-    pub(super) date_pressed: bool,
     pub(super) chrome: super::chrome_fading::ChromeFading,
     pub(super) open_dialog: Option<super::dialogs::OpenDialog>,
     pub(super) note_row_menu: Option<notebook_notes_sidebar::NoteRowMenu>,
@@ -229,9 +230,6 @@ impl NotebookShell {
         pointer: &PointerEvent,
         time: HostTime,
     ) -> Option<EventOutcome> {
-        if self.info_sidebar_takes_pointer(pointer, time) {
-            return Some(EventOutcome::Handled);
-        }
         let sidebars = self.sidebars.sidebars.as_mut()?;
         let widths = sidebars.widths();
         let response = sidebars.handle_pointer(pointer, time);
@@ -339,7 +337,6 @@ impl NotebookShell {
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
             self.draw_strip(paper, display_list);
-            self.draw_info_sidebar(display_list);
             return;
         };
         let mut notes = DisplayList::new();
@@ -347,7 +344,6 @@ impl NotebookShell {
         self.draw_faded_chrome(ChromeRegion::Sidebar(Sidebar::Notes), notes, display_list);
         let mut info = DisplayList::new();
         sidebars.draw_panel(SidebarSide::Right, paper, &mut info);
-        self.draw_info_sidebar(&mut info);
         self.draw_faded_chrome(ChromeRegion::Sidebar(Sidebar::Info), info, display_list);
         for (side, sidebar) in [
             (SidebarSide::Left, Sidebar::Notes),

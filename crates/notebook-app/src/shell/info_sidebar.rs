@@ -1,13 +1,13 @@
 use std::time::Duration;
 
-use host_contract::{HostRequest, HostState, HostTime, PointerButton, PointerEvent, PointerPhase};
-use interface_kit::{ControlDescriptions, ControlId};
+use host_contract::{HostRequest, HostState, HostTime};
+use interface_kit::{ControlDescriptions, ControlId, MenuOpened};
 use notebook_drawing::screen_y_anywhere;
 use notebook_editor::{Action, DatesRead, NamedAction};
 use notebook_info_sidebar::{
-    HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarScene, NoteTextOnScreen,
-    PIN_TOP_WITH_A_MOUSE,
+    HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteTextOnScreen, PIN_TOP_WITH_A_MOUSE,
 };
+use notebook_model::NoteId;
 
 use super::NotebookShell;
 use super::toolbar::theme_for;
@@ -21,6 +21,8 @@ impl NotebookShell {
             .filter(|place| place.shown.size.width > 0.0);
         let (Some(place), Some(view)) = (place, self.view.as_ref()) else {
             self.sidebars.info = None;
+            self.sidebars.info_sidebar_notes = Vec::new();
+            self.sidebars.info_sidebar_look = InfoSidebarLook::HIDDEN;
             self.wakes.relative_dates = None;
             return;
         };
@@ -52,20 +54,18 @@ impl NotebookShell {
                 })
             })
             .collect();
-        let scene = InfoSidebarScene {
-            notes: &notes,
-            note_count: summaries.len(),
+        let look = InfoSidebarLook {
             content: place.content,
             shown: place.shown,
             pin_top: PIN_TOP_WITH_A_MOUSE,
             now: self.wall_time(time),
             dates_read: self.model.dates_read(),
             theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
+            opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
         };
-        self.sidebars
-            .info
-            .get_or_insert_with(InfoSidebar::default)
-            .build(&mut self.fonts, scene);
+        self.sidebars.info = Some(InfoSidebar::new(&notes, &look, summaries.len()));
+        self.sidebars.info_sidebar_notes = notes;
+        self.sidebars.info_sidebar_look = look;
         self.wakes.relative_dates = (self.model.dates_read() == DatesRead::Relative).then(|| {
             self.wakes
                 .relative_dates
@@ -74,33 +74,34 @@ impl NotebookShell {
         });
     }
 
-    pub(super) fn info_sidebar_takes_pointer(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-    ) -> bool {
-        if self.note_actions_button_takes_pointer(pointer, time) {
-            return true;
-        }
-        let on_date = self
-            .sidebars
-            .info
-            .as_ref()
-            .is_some_and(|info| info.date_holds(pointer.position));
-        match pointer.phase {
-            PointerPhase::Down if on_date && pointer.button == Some(PointerButton::Primary) => {
-                self.sidebars.date_pressed = true;
-                true
-            }
-            PointerPhase::Up | PointerPhase::Cancel if self.sidebars.date_pressed => {
-                self.sidebars.date_pressed = false;
-                if on_date && pointer.phase == PointerPhase::Up {
-                    self.apply_action(Action::Named(NamedAction::ToggleRelativeDates), time);
-                }
-                true
-            }
-            _ => false,
-        }
+    /// How the info sidebar shows, as its views draw it, as last placed for a frame.
+    #[must_use]
+    pub const fn info_sidebar_look(&self) -> InfoSidebarLook {
+        self.sidebars.info_sidebar_look
+    }
+
+    /// The notes whose headers the info sidebar may show, where their text lies on screen, as last placed for a frame.
+    #[must_use]
+    pub fn info_sidebar_notes(&self) -> Vec<HeaderNote> {
+        self.sidebars.info_sidebar_notes.clone()
+    }
+
+    /// Takes a press on a header's date line, which switches how every date reads.
+    pub fn press_dates(&mut self) {
+        let time = self.last_event_time;
+        self.apply_action(Action::Named(NamedAction::ToggleRelativeDates), time);
+    }
+
+    /// Takes a press on the Note Actions button of `note`'s header, which opens the note's actions menu.
+    pub fn press_note_actions(&mut self, note: NoteId) {
+        let time = self.last_event_time;
+        self.open_note_actions_menu(
+            note,
+            MenuOpened {
+                by_key: false,
+                time,
+            },
+        );
     }
 
     pub(super) fn follow_dates_read(&mut self, before: DatesRead) {
@@ -141,12 +142,6 @@ impl NotebookShell {
             self.sidebars
                 .note_actions
                 .describe(|note| info.note_actions_button_id(note), descriptions);
-        }
-    }
-
-    pub(super) fn draw_info_sidebar(&self, display_list: &mut drawing::DisplayList) {
-        if let (Some(info), Some(state)) = (self.sidebars.info.as_ref(), self.host_state) {
-            info.draw(&theme_for(state), display_list);
         }
     }
 }

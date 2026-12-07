@@ -12,6 +12,7 @@ use crate::animation::{Animated, AnimatedState, Glide};
 use crate::describing::moved_from_place;
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
+use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::sent::Sent;
@@ -23,6 +24,7 @@ use crate::view_tree::view::{
 use crate::view_tree::wrapped::WrappedControl;
 
 mod focus_and_keys;
+mod keyed_views;
 mod layering;
 mod laying_out;
 mod leaf_input;
@@ -80,6 +82,7 @@ pub struct Node<A> {
     scroller: Option<NodeScroller>,
     list: Option<NodeList<A>>,
     rows: Option<NodeRows<A>>,
+    keyed: Option<KeyedParts<A>>,
     row_key: Option<u64>,
     part: u64,
     hover_shown: Option<Reactive<bool>>,
@@ -216,8 +219,7 @@ fn with_glide(
 impl<A: Clone + 'static> Node<A> {
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
-        let rows = view.rows.map(NodeRows::new);
-        let looks = Rc::new(view.looks);
+        let (rows, looks) = (view.rows.map(NodeRows::new), Rc::new(view.looks));
         let group_numbers = with_glide(view.group_numbers, view.motion.glide);
         let (name, leaf, style_from) = (view.name, view.leaf, view.style_from);
         let values = set_up_in_scope_for_kit(view.scope, || {
@@ -261,6 +263,7 @@ impl<A: Clone + 'static> Node<A> {
             scroller: view.scroller.map(NodeScroller::new),
             list: view.list.map(NodeList::new),
             rows,
+            keyed: view.keyed,
             row_key: None,
             part: 0,
             hover_shown: values.hover_shown,
@@ -458,6 +461,10 @@ impl<A: Clone + 'static> Node<A> {
                 .as_ref()
                 .is_some_and(|shown_when| changed(shown_when.shown.newest_read_stamp()))
             || self.layering.group_numbers_changed_after(stamp)
+            || self
+                .keyed
+                .as_ref()
+                .is_some_and(|keyed| keyed.changed_after(stamp))
             || self
                 .children
                 .iter()

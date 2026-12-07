@@ -560,6 +560,15 @@ by the ticket that builds it.
     app starts.
   - **Layout after an event.** The kit lays the tree out again after an event that changed a value, so the rows in
     view and the descriptions follow a key's move before the next frame.
+- **Views by key** (#335): `views_by_key(name, items, ListRows { key_of, props, set_up, .. })` holds a view for each
+  item of a property's `Vec`, in its order, by key, each set up as a list's row is: by the plain `fn` `set_up`, given
+  its key, a `Reactive` of its item that the view writes, and `props`, in a scope named `"{name} row {key}"` that is
+  dropped when its key leaves the items. Unlike a list's rows, every item's view is set up, and each is laid out by
+  its own style among the others, as a view the app's model places is, so an item's view places itself from its
+  item, as the info sidebar's headers do from where their notes lie. A view drawing what its item holds apart from its
+  place draws nothing again when the item only moves. The keys are a derived value of the items, read so that a change
+  of the items lays the views out again on an event, not only for a frame. A press sends `on_press(key)` unless a view
+  inside takes it; `on_menu` is a list's alone.
 - **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
   takes every host event before the views, moves its animations on before each frame, draws in its view's
   coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's

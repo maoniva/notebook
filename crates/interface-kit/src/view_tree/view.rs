@@ -7,6 +7,7 @@ use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_fo
 
 use crate::describing::{ControlId, ControlStates, Role};
 use crate::theme::Theme;
+use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::leaf::{CutTextLeaf, DrawContext, Leaf, TextLeaf, TextLook};
 use crate::view_tree::list::{ListParts, RowsParts};
@@ -101,6 +102,7 @@ pub struct View<A> {
     pub(crate) scroller: Option<ScrollerParts>,
     pub(crate) list: Option<ListParts<A>>,
     pub(crate) rows: Option<RowsParts<A>>,
+    pub(crate) keyed: Option<KeyedParts<A>>,
     pub(crate) shown_while_row_hovered: bool,
     pub(crate) focused_at_start: bool,
     pub(crate) clipping: Clipping,
@@ -148,6 +150,7 @@ impl<A> View<A> {
             scroller: None,
             list: None,
             rows: None,
+            keyed: None,
             shown_while_row_hovered: false,
             focused_at_start: false,
             clipping: Clipping::Free,

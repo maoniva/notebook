@@ -9,6 +9,7 @@ use host_contract::{
 };
 
 use crate::describing::ControlDescriptions;
+use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::list::{ListParts, RowSource, RowSwipeParts, RowsParts};
@@ -181,6 +182,10 @@ impl<B: 'static> View<B> {
                 source: rows_across(rows.source, map),
                 sizes: rows.sizes,
                 swiping: rows.swiping,
+            }),
+            keyed: self.keyed.map(|keyed| KeyedParts {
+                source: rows_across(keyed.source, map),
+                keys: keyed.keys,
             }),
             shown_while_row_hovered: self.shown_while_row_hovered,
             focused_at_start: self.focused_at_start,
