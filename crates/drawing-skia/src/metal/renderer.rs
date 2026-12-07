@@ -15,7 +15,7 @@ use skia_safe::{Color, ColorType, Surface};
 use super::device::MetalDevice;
 use super::texture::{DrawnFrame, MetalTexture, TextureLike};
 use crate::display_list_drawing::draw_display_list;
-use crate::typefaces::Typefaces;
+use crate::display_list_drawing::KeptForDrawing;
 use crate::{Image, ImageSize};
 
 /// The longest side of a texture [`GraphicsCardRenderer::off_screen_texture`] makes, in device pixels.
@@ -83,7 +83,7 @@ pub struct Adapter {
 }
 
 /// Draws display lists onto Metal textures with Skia's Ganesh engine, keeping one Skia context, made from a Metal
-/// device and a command queue, and the typefaces it made, between frames.
+/// device and a command queue, and the typefaces and shadow images it made, between frames.
 ///
 /// Glyphs are drawn by the platform's own font machinery, Core Text on Apple's platforms, and a font mapped from a
 /// file is opened from its file. Each frame is drawn onto its texture, read back when the texture is kept readable,
@@ -91,7 +91,7 @@ pub struct Adapter {
 /// the frame's commands on [`Self::command_queue`].
 pub struct GraphicsCardRenderer {
     context: DirectContext,
-    typefaces: Typefaces,
+    kept_for_drawing: KeptForDrawing,
     metal: MetalDevice,
     preparation_times: PreparationTimes,
 }
@@ -100,7 +100,7 @@ impl std::fmt::Debug for GraphicsCardRenderer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GraphicsCardRenderer")
             .field("device", &self.metal.name())
-            .field("typefaces", &self.typefaces)
+            .field("kept_for_drawing", &self.kept_for_drawing)
             .finish_non_exhaustive()
     }
 }
@@ -202,7 +202,7 @@ impl FrameRenderer for GraphicsCardRenderer {
         let mut surface = self.wrapped(target)?;
         let canvas = surface.canvas();
         canvas.clear(Color::TRANSPARENT);
-        draw_display_list(canvas, &mut self.typefaces, display_list, scale);
+        draw_display_list(canvas, &mut self.kept_for_drawing, display_list, scale);
         let drawn_frame = target.readable().then(|| DrawnFrame {
             copy: surface.image_snapshot(),
             size,
@@ -306,7 +306,7 @@ impl RendererPreparation {
         let context = metal.ganesh_context().map_err(unavailable)?;
         Ok(GraphicsCardRenderer {
             context,
-            typefaces: Typefaces::of_the_platform(),
+            kept_for_drawing: KeptForDrawing::of_the_platform(),
             metal,
             preparation_times: PreparationTimes {
                 device: made_in,

@@ -4,7 +4,7 @@ use skia_safe::gpu::{self, Budgeted, DirectContext, SurfaceOrigin};
 use skia_safe::{AlphaType, Color, ImageInfo};
 
 use crate::display_list_drawing::draw_display_list;
-use crate::typefaces::Typefaces;
+use crate::display_list_drawing::KeptForDrawing;
 use crate::vulkan::{StoredProgram, color_type_of};
 
 /// A display list to warm up with, and the swapchain whose frames it warms up for.
@@ -33,7 +33,7 @@ pub struct SwapchainFrame<'a> {
 /// flush it.
 pub fn warm_up_like_swapchain(
     context: &mut DirectContext,
-    typefaces: &mut Typefaces,
+    kept_for_drawing: &mut KeptForDrawing,
     frame: &SwapchainFrame<'_>,
 ) -> Result<(), String> {
     let (format, size) = (frame.format, frame.size);
@@ -60,10 +60,10 @@ pub fn warm_up_like_swapchain(
     canvas.clear(Color::TRANSPARENT);
     let drawn_whole_and_cut =
         super::drawn_whole_and_cut_by_a_scissor(frame.display_list, size, frame.scale);
-    draw_display_list(canvas, typefaces, &drawn_whole_and_cut, frame.scale);
+    draw_display_list(canvas, kept_for_drawing, &drawn_whole_and_cut, frame.scale);
     flush(context, &mut surface)?;
     for alone in super::one_of_each_kind_alone(frame.display_list, frame.scale) {
-        draw_display_list(surface.canvas(), typefaces, &alone, frame.scale);
+        draw_display_list(surface.canvas(), kept_for_drawing, &alone, frame.scale);
         flush(context, &mut surface)?;
     }
     Ok(())

@@ -8,22 +8,23 @@ use skia_safe::{
     RRect, TileMode,
 };
 
+use crate::shadow_images::ShadowImages;
 use crate::typefaces::Typefaces;
 
 /// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
 pub fn draw_display_list(
     canvas: &Canvas,
-    typefaces: &mut Typefaces,
+    kept: &mut KeptForDrawing,
     display_list: &DisplayList,
     scale: Scale,
 ) {
     canvas.save();
     canvas.scale((scale.0, scale.0));
-    draw_items(canvas, typefaces, display_list);
+    draw_items(canvas, kept, display_list);
     canvas.restore();
 }
 
-fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &DisplayList) {
+fn draw_items(canvas: &Canvas, kept: &mut KeptForDrawing, display_list: &DisplayList) {
     for item in display_list.items() {
         match item {
             DisplayItem::FillRect { rect, colour } => {
@@ -56,12 +57,12 @@ fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &Display
             } => {
                 canvas.save();
                 canvas.clip_rrect(rounded_rect(*rect, *corner_radius), ClipOp::Intersect, true);
-                draw_items(canvas, typefaces, items);
+                draw_items(canvas, kept, items);
                 canvas.restore();
             }
             DisplayItem::Faded { opacity, items } => {
                 canvas.save_layer_alpha(None, (*opacity).into());
-                draw_items(canvas, typefaces, items);
+                draw_items(canvas, kept, items);
                 canvas.restore();
             }
             DisplayItem::Scaled { scaling, items } => {
@@ -69,11 +70,37 @@ fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &Display
                 canvas.translate((scaling.about.x, scaling.about.y));
                 canvas.scale((scaling.factor, scaling.factor));
                 canvas.translate((-scaling.about.x, -scaling.about.y));
-                draw_items(canvas, typefaces, items);
+                draw_items(canvas, kept, items);
                 canvas.restore();
             }
-            DisplayItem::RoundedRectShadow(shadow) => fill_shadow(canvas, shadow),
-            DisplayItem::GlyphRun(glyph_run) => fill_glyph_run(canvas, typefaces, glyph_run),
+            DisplayItem::RoundedRectShadow(shadow) => {
+                if !kept.shadow_images.draw(canvas, shadow) {
+                    fill_shadow(canvas, shadow);
+                }
+            }
+            DisplayItem::GlyphRun(glyph_run) => {
+                fill_glyph_run(canvas, &mut kept.typefaces, glyph_run);
+            }
+        }
+    }
+}
+
+/// What drawing keeps between frames: the typefaces made for glyph runs, and the images of shadows.
+#[derive(Debug, Default)]
+pub struct KeptForDrawing {
+    /// The typefaces made for the glyph runs drawn so far.
+    pub typefaces: Typefaces,
+    /// The images of the shadows drawn so far.
+    pub shadow_images: ShadowImages,
+}
+
+impl KeptForDrawing {
+    /// Keeps typefaces made by the platform's own font machinery, and no shadow image yet.
+    #[cfg(feature = "metal-device")]
+    pub fn of_the_platform() -> Self {
+        Self {
+            typefaces: Typefaces::of_the_platform(),
+            shadow_images: ShadowImages::default(),
         }
     }
 }

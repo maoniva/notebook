@@ -9,7 +9,7 @@ use skia_safe::gpu::{self, Budgeted, SurfaceOrigin};
 use skia_safe::{Color, Surface};
 
 use crate::display_list_drawing::draw_display_list;
-use crate::typefaces::Typefaces;
+use crate::display_list_drawing::KeptForDrawing;
 use crate::vulkan::{
     AcquiredImage, GaneshContext, ProgramsBuiltFromMemory, ProgramsInMemory, Swapchain,
     SwapchainFailure, SwapchainSettings, VulkanDevice, flush_for_presenting,
@@ -54,7 +54,7 @@ const fn unavailable(reason: String) -> GraphicsCardUnavailable {
 /// Each frame is drawn at the surface's size, and on a window presented when drawn.
 pub struct GraphicsCardRenderer {
     context: GaneshContext,
-    typefaces: Typefaces,
+    kept_for_drawing: KeptForDrawing,
     preparation_times: PreparationTimes,
     device: Arc<VulkanDevice>,
     settings: RendererSettings,
@@ -183,7 +183,7 @@ impl GraphicsCardRenderer {
     fn draw_onto(&mut self, skia_surface: &mut Surface, display_list: &DisplayList, scale: Scale) {
         let canvas = skia_surface.canvas();
         canvas.clear(Color::TRANSPARENT);
-        draw_display_list(canvas, &mut self.typefaces, display_list, scale);
+        draw_display_list(canvas, &mut self.kept_for_drawing, display_list, scale);
     }
 
     fn draw_off_screen(
@@ -338,7 +338,7 @@ impl FrameRenderer for GraphicsCardRenderer {
         };
         crate::warm_up::warm_up_like_swapchain(
             self.context.context(),
-            &mut self.typefaces,
+            &mut self.kept_for_drawing,
             &crate::warm_up::SwapchainFrame {
                 display_list,
                 scale,

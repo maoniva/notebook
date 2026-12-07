@@ -537,3 +537,38 @@ fn programs_in_memory_beyond_their_bytes_drop_the_oldest_first() {
         }
     );
 }
+
+fn toolbar_shadow() -> DisplayList {
+    let mut shadow = DisplayList::new();
+    shadow.push(DisplayItem::RoundedRectShadow(drawing::RoundedRectShadow {
+        rect: rect(12.0, 40.0, 280.0, 44.0),
+        corner_radius: 22.0,
+        drop: 4.0,
+        blur_deviation: 8.0,
+        colour: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 40,
+        },
+    }));
+    shadow
+}
+
+#[test]
+fn a_shadow_on_the_graphics_card_compiles_one_program_drawing_quads_and_no_blur() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+
+    renderer
+        .draw_frame(&toolbar_shadow(), Scale(3.0), &mut surface)
+        .unwrap();
+
+    assert_eq!(
+        names_of(&renderer.take_compiled_programs()),
+        ["QuadPerEdgeAAGeometryProcessor + Porter Duff"]
+    );
+}

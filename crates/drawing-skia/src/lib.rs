@@ -30,6 +30,7 @@ mod not_presented;
 ))]
 mod off_screen;
 mod processor;
+mod shadow_images;
 mod typefaces;
 #[cfg(feature = "vulkan-device")]
 mod vulkan;
