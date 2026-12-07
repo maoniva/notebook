@@ -240,9 +240,6 @@ impl NotebookShell {
             .is_some_and(|state| state.abilities.handles_selection_gestures)
     }
 
-    /// Whether a finger at `point` is on the text, where the platform runs its own gestures and says what the touch
-    /// did: moved the selection, tapped the caret in place or dragged the scroller, each of which shows or hides the
-    /// toolbar itself.
     fn platform_takes_finger_on_text(&self, point: Point) -> bool {
         self.platform_runs_selection_gestures() && self.kind_of_hit(point) == HitKind::Text
     }
