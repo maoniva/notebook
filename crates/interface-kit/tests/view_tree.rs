@@ -16,6 +16,8 @@ use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch, set_tim
 
 use crate::support::mouse;
 
+pub mod logged_app;
+
 pub fn state(size: Size, scale: f32) -> HostState {
     HostState {
         area: AppArea {

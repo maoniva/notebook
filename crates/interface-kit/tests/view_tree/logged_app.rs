@@ -1,0 +1,131 @@
+use geometry::Size;
+use host_contract::{
+    App, EventOutcome, Haptics, HostEvent, HostEventKind, Key, KeyEvent, KeyState, Modifiers,
+    NamedKey,
+};
+use interface_kit::{ControlId, DescribesControls, KitApp, KitParts, Role, Style, View, column};
+use reactive_values::{Reactive, set_time_limit_clock};
+
+use super::{at, frame_at, never_kept, sized, state, stopped_clock};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Logged {
+    Pressed(&'static str),
+    Key(&'static str),
+    App,
+    Pasted(String),
+    Scrolled(&'static str),
+    Reply,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Log(Vec<Logged>);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Model {
+    log: Log,
+}
+
+#[derive(Clone, Copy)]
+pub struct Values {
+    pub log: Reactive<Log>,
+}
+
+fn make_values(model: &Model) -> Values {
+    Values {
+        log: Reactive::new("log", model.log.clone()),
+    }
+}
+
+fn stamp_values(model: &Model, values: &Values) {
+    values.log.set(model.log.clone());
+}
+
+fn apply(mut model: Model, action: Logged) -> Model {
+    model.log.0.push(action);
+    model
+}
+
+fn app_keys(_: &Model, event: &HostEvent) -> Option<Logged> {
+    match &event.kind {
+        HostEventKind::Key(key) if key.key == Key::Character("n".to_owned()) => Some(Logged::App),
+        HostEventKind::ServiceReply { .. } => Some(Logged::Reply),
+        _ => None,
+    }
+}
+
+pub fn started(
+    root: fn(&Values) -> View<Logged>,
+    haptics: Haptics,
+) -> KitApp<Model, Values, Logged> {
+    set_time_limit_clock(stopped_clock);
+    let mut app = KitApp::new(KitParts {
+        model: Model::default(),
+        make_values,
+        stamp_values,
+        root,
+        apply,
+        other_events: app_keys,
+        keeps_last_frame: never_kept,
+    });
+    let mut host_state = state(Size::new(400.0, 300.0), 1.0);
+    host_state.abilities.haptics = haptics;
+    app.handle_event(at(0, HostEventKind::Started(host_state)));
+    app.draw_frame(frame_at(0));
+    app
+}
+
+const fn key_event(key: Key, modifiers: Modifiers) -> KeyEvent {
+    KeyEvent {
+        key,
+        state: KeyState::Pressed,
+        repeat: false,
+        modifiers,
+        text: None,
+    }
+}
+
+pub fn press_key(app: &mut KitApp<Model, Values, Logged>, millis: u64, key: Key) -> EventOutcome {
+    app.handle_event(at(
+        millis,
+        HostEventKind::Key(key_event(key, Modifiers::NONE)),
+    ))
+}
+
+pub fn letter(letter: &str) -> Key {
+    Key::Character(letter.to_owned())
+}
+
+pub const fn tab() -> Key {
+    Key::Named(NamedKey::Tab)
+}
+
+fn log_words(log: &Log) -> String {
+    if log.0.is_empty() {
+        return "nothing".to_owned();
+    }
+    log.0
+        .iter()
+        .map(|logged| format!("{logged:?}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub fn log_view(values: &Values) -> View<Logged> {
+    column(())
+        .named("log")
+        .style(sized(10.0, 10.0))
+        .describe(Role::Text, values.log.map(log_words))
+}
+
+pub fn logged(app: &KitApp<Model, Values, Logged>) -> String {
+    app.control_descriptions()
+        .as_slice()
+        .iter()
+        .find(|description| description.id == ControlId::new("log", 0))
+        .expect("the log is described")
+        .label
+        .clone()
+}
+
+pub const BUTTON: Style = sized(60.0, 20.0);

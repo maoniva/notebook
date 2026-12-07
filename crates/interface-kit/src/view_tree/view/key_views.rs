@@ -21,7 +21,7 @@ impl<A: 'static> View<A> {
     #[must_use]
     pub fn on_keys(mut self, keys: fn(&KeyEvent) -> bool, action: A) -> Self
     where
-        A: Clone + 'static,
+        A: Clone,
     {
         self.on_key = Some(Rc::new(move |key| {
             keys(key).then(|| Sent::Action(action.clone()))
