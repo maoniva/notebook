@@ -27,6 +27,7 @@ mod support;
 mod text_field_views;
 mod view_tree;
 mod view_tree_keys;
+mod views_by_key;
 mod views_among_wrapped;
 mod worker_wakes;
 mod wrapped_screens;

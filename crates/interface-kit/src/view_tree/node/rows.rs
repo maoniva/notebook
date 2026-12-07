@@ -298,7 +298,7 @@ impl<A> NodeList<A> {
     }
 }
 
-fn check_row_key<A>(list_name: &str, key: u64, placed: &[(usize, Node<A>)]) {
+pub(super) fn check_row_key<A>(list_name: &str, key: u64, placed: &[(usize, Node<A>)]) {
     assert_ne!(
         key, 0,
         "the list `{list_name}` has a row of the key 0, which is the list's own part"
@@ -361,7 +361,7 @@ impl<A: Clone + 'static> Node<A> {
         self.children = placed.into_iter().map(|(_, row)| row).collect();
     }
 
-    fn mount_row(
+    pub(super) fn mount_row(
         &self,
         source: &Rc<dyn RowSource<A>>,
         index: usize,

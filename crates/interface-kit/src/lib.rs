@@ -96,5 +96,5 @@ pub use view_tree::{
     LeafContext, Length, ListLook, ListRooms, ListRows, Placing, Property, RowGlide, RowReveal,
     RowSwipe, ScrollViewOptions, Style, TextLook, View, ViewsSeen, WrappedControl, WrappedShared,
     animation, button, column, component, cut_text, leaf, list, row, scroll_view, shown_when, text,
-    with_kit_fonts, wrapped,
+    views_by_key, with_kit_fonts, wrapped,
 };

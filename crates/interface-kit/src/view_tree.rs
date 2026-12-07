@@ -1,4 +1,5 @@
 mod dragging;
+mod keyed;
 mod kit_app;
 mod layer;
 mod leaf;
@@ -13,6 +14,7 @@ mod style;
 mod view;
 mod wrapped;
 
+pub use keyed::views_by_key;
 pub use kit_app::{KitApp, KitParts};
 pub use layer::{GroupNumbers, LayerKind};
 pub use leaf::with_kit_fonts;

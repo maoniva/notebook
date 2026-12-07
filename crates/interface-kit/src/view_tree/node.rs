@@ -22,6 +22,7 @@ use crate::view_tree::view::{
 use crate::view_tree::wrapped::WrappedControl;
 
 mod focus_and_keys;
+mod keyed_views;
 mod layering;
 mod laying_out;
 mod leaf_input;
@@ -31,6 +32,7 @@ mod scrolling;
 mod wrapped_controls;
 
 pub use focus_and_keys::{Described, KeyTaken};
+use keyed_views::NodeKeyed;
 use layering::NodeLayering;
 pub use laying_out::{ParentPlace, compute_layout};
 pub use rows::NodeList;
@@ -79,6 +81,7 @@ pub struct Node<A> {
     scroller: Option<NodeScroller>,
     list: Option<NodeList<A>>,
     rows: Option<NodeRows<A>>,
+    keyed: Option<NodeKeyed<A>>,
     row_key: Option<u64>,
     part: u64,
     hover_shown: Option<Reactive<bool>>,
@@ -260,6 +263,7 @@ impl<A: Clone + 'static> Node<A> {
             scroller: view.scroller.map(NodeScroller::new),
             list: view.list.map(NodeList::new),
             rows,
+            keyed: view.keyed.map(NodeKeyed::new),
             row_key: None,
             part: 0,
             hover_shown: values.hover_shown,
@@ -457,6 +461,10 @@ impl<A: Clone + 'static> Node<A> {
                 .as_ref()
                 .is_some_and(|shown_when| changed(shown_when.shown.newest_read_stamp()))
             || self.layering.group_numbers_changed_after(stamp)
+            || self
+                .keyed
+                .as_ref()
+                .is_some_and(|keyed| keyed.changed_after(stamp))
             || self
                 .children
                 .iter()
