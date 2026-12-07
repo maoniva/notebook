@@ -119,6 +119,10 @@ fn bumper(_: ()) -> View<FormAction> {
 
 struct HoldingLeaf;
 
+thread_local! {
+    static RELEASES_HELD: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 impl Leaf<FormAction> for HoldingLeaf {
     fn measure(&self) -> Size {
         Size::new(40.0, 20.0)
@@ -133,6 +137,7 @@ impl Leaf<FormAction> for HoldingLeaf {
         context: &mut LeafContext<'_, FormAction>,
     ) -> EventOutcome {
         if pointer.phase == PointerPhase::Up {
+            RELEASES_HELD.set(RELEASES_HELD.get() + 1);
             context.send(FormAction::Add);
         }
         EventOutcome::Handled
@@ -330,6 +335,7 @@ fn an_action_for_a_store_gone_since_its_view_took_the_pointer_falls_away() {
     app.handle_event(at(40, HostEventKind::Pointer(pointer(PointerPhase::Up))));
     app.draw_frame(frame_at(48));
 
+    assert_eq!(RELEASES_HELD.get(), 1);
     assert_eq!(app.actions_applied(), [] as [&str; 0]);
 }
 

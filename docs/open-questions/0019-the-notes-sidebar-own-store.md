@@ -13,7 +13,7 @@ and says nothing outside a store changes it but its own actions.
 **Why the search text stays in the interface model:**
 
 - New Note empties it, and New Note is the root's action, sent by the notebook view's new note control, its key and
-  the pull past the end as well as by the sidebar's button; a switch of notebooks empties it too. A store would have
+  the pull past the end as well as by the sidebar's button; Show Recently Deleted empties it too. A store would have
   to be changed from outside, which a store never is.
 - The notebook view reads its changes: the found word's mark goes when the search text changes, and the shell moves
   the keyboard's focus off the search field when the text changes outside it.

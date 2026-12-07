@@ -210,8 +210,8 @@ and no effect or observer is introduced.
   the next sent action and before the frame. `store-done-sends-one-action-up-after-its-own` shows it.
 - **The rules already in force hold.** A store is made only during set-up: making one anywhere else panics naming it
   and the line, as any value does, since its model is a value of its scope. Its model holds only data, never a
-  handle: the model's type is a value's (`Send` and `PartialEq`), and its action type is `Send`, so the compiler
-  refuses a handle in either with "a value holds data, not a handle". `handle-escapes` counts a `Store` as a handle,
+  handle: the model's type is a value's (`Send` and `PartialEq`), and its action type is a value's too (`ValueData`),
+  so the compiler refuses a handle in either with "a value holds data, not a handle". `handle-escapes` counts a `Store` as a handle,
   and a store's model and action are named with `Model` and `Action` at the end, so a handle written into either, or a
   store kept outside its scope, fails the check. A store's function reaches storage, files and the network only as
   the root's does: through a worker value its component is given, or by sending up an action the root answers.
@@ -226,7 +226,13 @@ and no effect or observer is introduced.
   their own where a script must tell them apart, and none is named `app`. The record is the action as Rust writes it
   for debugging, so a renamed variant changes the scripts that name it.
 - **Its model is one reactive value of its scope**, which no view reads: it is held there so that it goes with the
-  scope, and is written after each of its actions with no reader to run again.
+  scope, and is written after each of its actions with no reader to run again. Each action clones the model and
+  compares the new one whole, which suits a model of a few fields, such as a draft and a step; a store that would hold
+  a long list is weighed again when one is written.
+- **An action for a store that has gone falls away**, with whatever it would have sent up and with no line in the
+  record: a view that took the pointer before its component went may still send on the release
+  (`an_action_for_a_store_gone_since_its_view_took_the_pointer_falls_away`). The same late release through a boundary
+  of `map_actions` alone, with no store, still reaches the root.
 
 As built (#346): `store(name, StoreParts { model, make_values, stamp_values, apply })` makes a `Store`, a `Copy`
 handle whose `values()` are its fields' values; `View::sending_to(store)` makes a view whose actions go to the store,
@@ -238,8 +244,8 @@ has a form whose draft and step are a store in its scope, with a stepper of its 
 one action up.
 
 **The notes sidebar** keeps no store yet. Its search text, the one value of the interface model that only it edits, is
-shared by the rule above: New Note, from the notebook view's control and its key as well as the sidebar's button, and a
-switch of notebooks empty it, the found word's mark in the notebook view goes when it changes, and the root's search
+shared by the rule above: New Note, from the notebook view's control and its key as well as the sidebar's button, and Show
+Recently Deleted empty it, the found word's mark in the notebook view goes when it changes, and the root's search
 reads it. Nothing else in the interface model belongs to the sidebar alone today
 (`docs/open-questions/0019-the-notes-sidebar-own-store.md`).
 
