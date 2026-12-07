@@ -529,6 +529,11 @@ end of each run, falling from 10 over the sitting (1 and 15 minutes). Every run 
   model's values.
 - The notebook view's refreshes without a frame, at most 16.0 in 100 against #502's 13.8, follow where the wheel
   clicks fall on the 75 Hz display's beat (#501, above).
+- One more run after #338's fix, in which a layer holding wrapped controls keeps its content number while they draw
+  the same items, so that the host skips presenting again a frame equal to the last, held every budget: the work for
+  one keystroke 95 in 100 within 2.63 ms, a key press to its frame 99 in 100 within 8.06 ms, saving within 1.54 ms,
+  a frame's drawing within 6.29 to 6.73 ms, 48, 29 and 34 refreshes without a frame of 328 to 347 scrolling the
+  notebook view, and cold opens of 620.9 and 189.0 ms.
 
 ## In the iOS simulator
 
