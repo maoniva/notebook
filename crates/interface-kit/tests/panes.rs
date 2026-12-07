@@ -191,6 +191,43 @@ impl Run {
     }
 }
 
+#[derive(Clone, Copy)]
+struct FingerAt {
+    x: f32,
+    millis: u64,
+}
+
+const fn finger_at(x: f32, millis: u64) -> FingerAt {
+    FingerAt { x, millis }
+}
+
+impl Run {
+    fn drag(&mut self, from: FingerAt, to: FingerAt, step_millis: u64) {
+        let steps = u16::try_from((to.millis - from.millis) / step_millis)
+            .expect("a drag takes fewer steps than a u16 counts");
+        let step_x = (to.x - from.x) / f32::from(steps);
+        for step in 0..=steps {
+            let x = step_x.mul_add(f32::from(step), from.x);
+            self.finger(
+                PointerPhase::Move,
+                x,
+                from.millis + u64::from(step) * step_millis,
+            );
+        }
+    }
+}
+
+#[test]
+fn a_moderate_swipe_of_240_a_second_to_120_changes_pane_as_its_momentum_would_carry_the_panes_past_halfway()
+ {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 100.0, 0);
+    run.drag(finger_at(120.0, 10), finger_at(240.0, 510), 25);
+    let up = run.finger(PointerPhase::Up, 240.0, 510);
+    assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(run.middle_at(5000), 400.0);
+}
+
 const fn rect(x: f32, width: f32) -> Rect {
     Rect::new(Point::new(x, 0.0), Size::new(width, 800.0))
 }
@@ -472,43 +509,6 @@ fn the_panes_ask_for_frames_only_while_they_move() {
     assert_eq!((moving, resting), (true, false));
 }
 
-#[derive(Clone, Copy)]
-struct FingerAt {
-    x: f32,
-    millis: u64,
-}
-
-const fn finger_at(x: f32, millis: u64) -> FingerAt {
-    FingerAt { x, millis }
-}
-
-impl Run {
-    fn drag(&mut self, from: FingerAt, to: FingerAt, step_millis: u64) {
-        let steps = u16::try_from((to.millis - from.millis) / step_millis)
-            .expect("a drag takes fewer steps than a u16 counts");
-        let step_x = (to.x - from.x) / f32::from(steps);
-        for step in 0..=steps {
-            let x = step_x.mul_add(f32::from(step), from.x);
-            self.finger(
-                PointerPhase::Move,
-                x,
-                from.millis + u64::from(step) * step_millis,
-            );
-        }
-    }
-}
-
-#[test]
-fn a_moderate_swipe_of_240_a_second_to_120_changes_pane_as_its_momentum_would_carry_the_panes_past_halfway()
- {
-    let mut run = started();
-    run.finger(PointerPhase::Down, 100.0, 0);
-    run.drag(finger_at(120.0, 10), finger_at(240.0, 510), 25);
-    let up = run.finger(PointerPhase::Up, 240.0, 510);
-    assert_eq!(up.settled, Some(FIRST));
-    assert_eq!(run.middle_at(5000), 400.0);
-}
-
 #[test]
 fn a_swipe_lifted_where_its_last_move_left_the_finger_keeps_the_swipes_speed() {
     let mut run = started();
@@ -618,4 +618,15 @@ fn a_finger_resting_50_ms_before_it_lifts_keeps_its_speed() {
     let up = run.finger(PointerPhase::Up, 200.0, 140);
     assert_eq!(up.settled, Some(FIRST));
     assert_eq!(run.middle_at(3000), 400.0);
+}
+
+#[test]
+fn one_large_move_after_a_long_hold_is_measured_from_the_held_place() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 100.0, 0);
+    run.finger(PointerPhase::Move, 120.0, 10);
+    run.finger(PointerPhase::Move, 200.0, 1000);
+    let up = run.finger(PointerPhase::Up, 200.0, 1000);
+    assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(run.middle_at(5000), 0.0);
 }

@@ -82,16 +82,89 @@ wait 1000 ms
 refresh
 expect strip offset 400
 
-# A hard flick of 8000 a second would come to rest far beyond the info sidebar, but the pan began on the notes
-# sidebar, so it goes no further than the notebook view.
+# A slow drag of 10 every 100 ms to 180, past halfway, is let go at rest after 300 ms, so it goes on to the
+# notebook view.
+finger down at 300 300
+wait 10 ms
+finger moves to 288 300
+wait 100 ms
+finger moves to 278 300
+wait 100 ms
+finger moves to 268 300
+wait 100 ms
+finger moves to 258 300
+wait 100 ms
+finger moves to 248 300
+wait 100 ms
+finger moves to 238 300
+wait 100 ms
+finger moves to 228 300
+wait 100 ms
+finger moves to 218 300
+wait 100 ms
+finger moves to 208 300
+wait 100 ms
+finger moves to 198 300
+wait 100 ms
+finger moves to 188 300
+wait 100 ms
+finger moves to 178 300
+wait 100 ms
+finger moves to 168 300
+wait 100 ms
+finger moves to 158 300
+wait 100 ms
+finger moves to 148 300
+wait 100 ms
+finger moves to 138 300
+wait 100 ms
+finger moves to 128 300
+wait 100 ms
+finger moves to 118 300
+wait 100 ms
+finger moves to 108 300
+wait 100 ms
+finger moves to 98 300
+wait 100 ms
+finger moves to 88 300
+wait 100 ms
+finger moves to 78 300
+wait 100 ms
+finger moves to 68 300
+wait 300 ms
+finger up at 68 300
+expect strip offset 180
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# A flick to the right goes back to the notes sidebar.
+finger down at 100 300
+wait 10 ms
+finger moves to 120 300
+wait 10 ms
+finger moves to 200 300
+finger up at 200 300
+wait 1000 ms
+refresh
+expect strip offset 400
+
+# A flick to the left heads for the notebook view, and 10 ms into its settle a hard flick of 8000 a second to the left
+# begins nearer the notes sidebar. It would come to rest far beyond the info sidebar, but goes no further than the
+# notebook view, the pane next to where the pan began.
 finger down at 300 300
 wait 10 ms
 finger moves to 280 300
 wait 10 ms
 finger moves to 200 300
+finger up at 200 300
 wait 10 ms
-finger moves to 120 300
-finger up at 120 300
+finger down at 300 300
+wait 10 ms
+finger moves to 280 300
+wait 10 ms
+finger moves to 200 300
+finger up at 200 300
 wait 1000 ms
 refresh
 expect strip offset 0

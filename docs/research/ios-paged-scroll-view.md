@@ -34,7 +34,7 @@ measured the scroll view; it was not measured in the simulator, which is left in
   rest, as the kit's scroll view already does (`FINGERS_STILL_BEFORE_LIFT`).
 - On letting go, the strip would come to rest where the kit's own scroll momentum would carry it,
   `momentum_distance`: it keeps 0.998 of its speed each millisecond, so it goes `speed / (-ln 0.998 × 1000)`, about
-  0.4995 s times the speed, further. Apple's formula above is the same to three places. The strip heads for the
+  0.4995 s times the speed, further. Apple's formula above, 0.4990 s, is within 0.1% of it. The strip heads for the
   resting place nearest there among the panes next to the one the pan began on, and within the pan's reach.
 - The projection is in proportion to the speed, so it is the same in pixels as in points: the 250 a second of the old
   threshold, in pixels, has no successor that depends on the screen's scale.

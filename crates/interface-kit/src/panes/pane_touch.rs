@@ -7,7 +7,7 @@ use host_contract::{HostTime, PointerId};
 use crate::scroll_view::momentum::FINGERS_STILL_BEFORE_LIFT;
 
 const PAN_STARTS_AFTER: f32 = 12.0;
-const SPEED_MEASURED_OVER: Duration = Duration::from_millis(50);
+const SPEED_MEASURED_OVER: Duration = FINGERS_STILL_BEFORE_LIFT;
 
 /// The finger on the panes: where it went down, whether it may still become a pan, and the pan once it is one.
 #[derive(Clone, Debug, PartialEq)]
@@ -23,7 +23,7 @@ pub struct PaneTouch {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PanesPan {
     finger_from: f32,
-    shift_from: f64,
+    pub shift_from: f64,
     pub reach: Reach,
     finger_samples: VecDeque<FingerSample>,
     pub against_an_end: bool,
@@ -102,19 +102,18 @@ impl PanesPan {
         {
             self.finger_samples.pop_front();
         }
-        let wanted = self.shift_from + f64::from(x - self.finger_from);
+        let wanted = self.wanted_shift(x);
         self.against_an_end = wanted < self.reach.least || wanted > self.reach.most;
         self.shift_at(x)
     }
 
-    /// Where the panes lay as the pan began.
-    pub const fn shift_from(&self) -> f64 {
-        self.shift_from
+    fn wanted_shift(&self, x: f32) -> f64 {
+        self.shift_from + f64::from(x - self.finger_from)
     }
 
     fn shift_at(&self, x: f32) -> f64 {
-        let wanted = self.shift_from + f64::from(x - self.finger_from);
-        wanted.clamp(self.reach.least, self.reach.most)
+        self.wanted_shift(x)
+            .clamp(self.reach.least, self.reach.most)
     }
 
     /// The panes' shift as the finger lifts at `x` and `time`. A lift where the finger's last move left it adds no

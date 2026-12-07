@@ -339,7 +339,7 @@ fn goal_after_pan(shift: f64, speed: f64, pan: &PanesPan, resting: &[f64]) -> f6
         .iter()
         .copied()
         .enumerate()
-        .min_by(nearest_to(pan.shift_from()))
+        .min_by(nearest_to(pan.shift_from))
         .map_or(0, |(pane, _)| pane);
     resting
         .iter()
