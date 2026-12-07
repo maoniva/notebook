@@ -25,10 +25,9 @@ impl NotebookShell {
         if !self.keyboard_focus.may_move_on(key) || self.search_field_keeps(key) {
             return None;
         }
-        let controls = self.views_described.clone();
         let before = self.keyboard_focus.focused();
-        self.keyboard_focus.keep_among(&controls);
-        if self.keyboard_focus.handle_key(key, &controls) {
+        self.keyboard_focus.keep_among(&self.views_described);
+        if self.keyboard_focus.handle_key(key, &self.views_described) {
             self.follow_keyboard_focus(before, time);
             return Some(EventOutcome::Handled);
         }
