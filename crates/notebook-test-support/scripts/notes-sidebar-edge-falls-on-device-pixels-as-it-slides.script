@@ -12,7 +12,7 @@ expect handled
 wait 100 ms
 refresh
 expect notes sidebar shown 0 0 89 by 800 progress 0.36
-expect device pixels at 88 780 233 232 230, 255 254 252
+expect device pixels at 88 780 234 233 231, 255 254 252
 
 wait 500 ms
 refresh

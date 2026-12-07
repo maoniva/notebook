@@ -69,26 +69,32 @@ impl HostScrollView {
             return;
         };
         let frame_log = timing.frame_log.as_ref();
-        match host.warm_up_display_list(warm_up) {
-            Some((number, display_list)) => {
-                let drawn =
-                    drawing.warm_up(&display_list, host.state().area.scale, host.frame_size());
-                if let Some(frame_log) = frame_log {
-                    let drawn = drawn.map_or_else(
-                        || Err("reason=no_renderer".to_owned()),
-                        |drawn| drawn.map_err(|not_presented| not_presented.reason()),
-                    );
-                    frame_log.warm_up_drawn(number, drawn, None);
+        let (scale, size) = (host.state().area.scale, host.frame_size());
+        let wake = self.ivars().warm_up_step.get().copied();
+        let readied = move || {
+            if let Some(wake) = wake {
+                wake.wake();
+            }
+        };
+        let Some(step) =
+            drawing.warm_up_step(|| host.warm_up_display_list(warm_up), scale, size, readied)
+        else {
+            let next_view = host.warm_up_display_list(warm_up);
+            if let Some(frame_log) = frame_log {
+                match next_view {
+                    Some((number, _)) => {
+                        frame_log.warm_up_drawn(number, Err("reason=no_renderer".to_owned()), None);
+                    }
+                    None => frame_log.happening("warm-up ended", ""),
                 }
             }
-            None => {
-                if let Some(frame_log) = frame_log {
-                    frame_log.happening("warm-up ended", "");
-                }
+            if warm_up.has_step_waiting() {
+                self.wake_warm_up_step();
             }
-        }
-        if warm_up.has_step_waiting() {
-            self.wake_warm_up_step();
+            return;
+        };
+        if let Some(frame_log) = frame_log {
+            step.write_to(frame_log);
         }
     }
 }

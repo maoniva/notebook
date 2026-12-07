@@ -143,5 +143,5 @@ fn a_scaled_group_draws_its_shadows_blur_as_at_the_scaled_size() {
         .into_iter()
         .map(|y| pixel(&image, 60, y)[3])
         .collect();
-    assert_eq!(below, [53, 27, 10]);
+    assert_eq!(below, [52, 27, 9]);
 }

@@ -4,8 +4,9 @@ use std::time::{Duration, Instant};
 use drawing::{Colour, DisplayItem, DisplayList, FrameSize};
 use drawing_skia::{Image, RendererPreparation, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
-use host_apple::{FinishedFrames, LayerDrawing};
+use host_apple::{FinishedFrames, LayerDrawing, NotPresented, WarmUpStep, WarmUpViewDrawn};
 use host_contract::Frame;
+use host_shared::FrameLog;
 use objc2_metal::MTLPixelFormat;
 use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, TextColours};
 
@@ -274,4 +275,135 @@ fn an_off_screen_texture_made_like_a_layer_s_drawable_takes_its_size_and_pixel_f
     let made = renderer.off_screen_texture_like(like);
 
     assert_eq!(made.map(|texture| texture.like()), Some(like));
+}
+
+fn filled_in(colour: Colour, number: usize) -> (usize, DisplayList) {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
+        colour,
+    });
+    (number, display_list)
+}
+
+fn drawn_number(step: &WarmUpStep) -> Option<usize> {
+    step.drawn.as_ref().map(|drawn| drawn.number)
+}
+
+#[test]
+fn a_warm_up_step_draws_on_the_calling_thread_only_a_view_another_thread_readied_first() {
+    let mut drawing = layer_drawing();
+    let (readied, each_readied) = std::sync::mpsc::channel();
+    let wake = move || {
+        let _ = readied.send(());
+    };
+    let mut views = [
+        filled_in(Colour::opaque(200, 0, 0), 0),
+        filled_in(Colour::opaque(0, 0, 200), 1),
+    ]
+    .into_iter();
+    let mut step = |drawing: &mut LayerDrawing| {
+        drawing.warm_up_step(|| views.next(), Scale(2.0), SIZE, wake.clone())
+    };
+
+    let first = step(&mut drawing);
+    each_readied
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the other thread readies view 0");
+    let second = step(&mut drawing);
+    each_readied
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the other thread readies view 1");
+    let third = step(&mut drawing);
+
+    assert_eq!(drawn_number(&first), None);
+    assert!(!first.ended);
+    assert_eq!(drawn_number(&second), Some(0));
+    assert!(
+        second
+            .drawn
+            .as_ref()
+            .is_some_and(|drawn| drawn.drawn_on_its_own_thread)
+    );
+    assert!(!second.ended);
+    assert_eq!(drawn_number(&third), Some(1));
+    assert!(third.ended);
+    assert!(drawing.last_frame().is_none());
+}
+
+#[derive(Clone, Default)]
+struct WrittenLines(std::rc::Rc<std::cell::RefCell<Vec<u8>>>);
+
+impl std::io::Write for WrittenLines {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.borrow_mut().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn written_without_times(step: &WarmUpStep) -> Vec<String> {
+    let written = WrittenLines::default();
+    step.write_to(&FrameLog::writing_to(
+        Instant::now(),
+        Box::new(written.clone()),
+    ));
+    let text = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
+    text.lines()
+        .map(|line| {
+            let (happening, rest) = line
+                .split_once(": since_start_ms=")
+                .expect("the line has its times");
+            let after_times = rest
+                .split_once(" unix_ms=")
+                .and_then(|(_, after)| after.split_once(' '));
+            format!(
+                "{happening}: {}",
+                after_times.map_or("", |(_, details)| details)
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_warm_up_step_writes_a_view_its_own_thread_did_not_draw_first_as_not_readied() {
+    let step = WarmUpStep {
+        drawn: Some(WarmUpViewDrawn {
+            number: 24,
+            took: Ok(Duration::from_micros(310_250)),
+            drawn_on_its_own_thread: false,
+        }),
+        ended: false,
+    };
+
+    assert_eq!(
+        written_without_times(&step),
+        [
+            "warm-up not readied: number=24",
+            "warm-up drawn: number=24 ms=310.250"
+        ]
+    );
+}
+
+#[test]
+fn a_warm_up_step_writes_a_view_readied_first_and_the_end_of_the_warm_up() {
+    let step = WarmUpStep {
+        drawn: Some(WarmUpViewDrawn {
+            number: 25,
+            took: Err(NotPresented::NoDrawable),
+            drawn_on_its_own_thread: true,
+        }),
+        ended: true,
+    };
+
+    assert_eq!(
+        written_without_times(&step),
+        [
+            "warm-up drawn: number=25 reason=no_drawable",
+            "warm-up ended: "
+        ]
+    );
 }

@@ -3,15 +3,15 @@ use geometry::Scale;
 use skia_safe::{Canvas, Color};
 
 use crate::Image;
+use crate::display_list_drawing::KeptForDrawing;
 use crate::display_list_drawing::draw_display_list;
-use crate::typefaces::Typefaces;
 
 /// Draws display lists onto images on the processor, on the calling thread, with Skia's processor target.
 ///
 /// Behind [`FrameRenderer`], it draws onto the image's own pixels, at the image's size.
 #[derive(Debug, Default)]
 pub struct ProcessorRenderer {
-    typefaces: Typefaces,
+    kept_for_drawing: KeptForDrawing,
 }
 
 /// Why Skia's processor target could not draw onto an image.
@@ -48,7 +48,7 @@ impl FrameRenderer for ProcessorRenderer {
         let canvas = Canvas::from_raster_direct(&info, target.premultiplied_rgba_mut(), None, None)
             .ok_or(ImageNotDrawable)?;
         canvas.clear(Color::TRANSPARENT);
-        draw_display_list(&canvas, &mut self.typefaces, display_list, scale);
+        draw_display_list(&canvas, &mut self.kept_for_drawing, display_list, scale);
         Ok(())
     }
 }
