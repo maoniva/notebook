@@ -14,17 +14,17 @@ use crate::typefaces::Typefaces;
 /// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
 pub fn draw_display_list(
     canvas: &Canvas,
-    kept: &mut KeptForDrawing,
+    kept_for_drawing: &mut KeptForDrawing,
     display_list: &DisplayList,
     scale: Scale,
 ) {
     canvas.save();
     canvas.scale((scale.0, scale.0));
-    draw_items(canvas, kept, display_list);
+    draw_items(canvas, kept_for_drawing, display_list);
     canvas.restore();
 }
 
-fn draw_items(canvas: &Canvas, kept: &mut KeptForDrawing, display_list: &DisplayList) {
+fn draw_items(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, display_list: &DisplayList) {
     for item in display_list.items() {
         match item {
             DisplayItem::FillRect { rect, colour } => {
@@ -57,12 +57,12 @@ fn draw_items(canvas: &Canvas, kept: &mut KeptForDrawing, display_list: &Display
             } => {
                 canvas.save();
                 canvas.clip_rrect(rounded_rect(*rect, *corner_radius), ClipOp::Intersect, true);
-                draw_items(canvas, kept, items);
+                draw_items(canvas, kept_for_drawing, items);
                 canvas.restore();
             }
             DisplayItem::Faded { opacity, items } => {
                 canvas.save_layer_alpha(None, (*opacity).into());
-                draw_items(canvas, kept, items);
+                draw_items(canvas, kept_for_drawing, items);
                 canvas.restore();
             }
             DisplayItem::Scaled { scaling, items } => {
@@ -70,16 +70,16 @@ fn draw_items(canvas: &Canvas, kept: &mut KeptForDrawing, display_list: &Display
                 canvas.translate((scaling.about.x, scaling.about.y));
                 canvas.scale((scaling.factor, scaling.factor));
                 canvas.translate((-scaling.about.x, -scaling.about.y));
-                draw_items(canvas, kept, items);
+                draw_items(canvas, kept_for_drawing, items);
                 canvas.restore();
             }
             DisplayItem::RoundedRectShadow(shadow) => {
-                if !kept.shadow_images.draw(canvas, shadow) {
+                if !kept_for_drawing.shadow_images.draw(canvas, shadow) {
                     fill_shadow(canvas, shadow);
                 }
             }
             DisplayItem::GlyphRun(glyph_run) => {
-                fill_glyph_run(canvas, &mut kept.typefaces, glyph_run);
+                fill_glyph_run(canvas, &mut kept_for_drawing.typefaces, glyph_run);
             }
         }
     }
@@ -150,7 +150,8 @@ fn fill_glyph_run(canvas: &Canvas, typefaces: &mut Typefaces, glyph_run: &GlyphR
     );
 }
 
-fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
+/// Blurs `shadow` onto `canvas` as Skia's mask filter does, on whichever engine draws the canvas.
+pub fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
     let mut dropped = shadow.rect;
     dropped.origin.y += shadow.drop;
     let mut paint = fill_paint(shadow.colour);
@@ -205,11 +206,11 @@ fn colour4f(colour: Colour) -> Color4f {
     Color4f::from(skia_colour(colour))
 }
 
-const fn skia_colour(colour: Colour) -> Color {
+pub const fn skia_colour(colour: Colour) -> Color {
     Color::from_argb(colour.alpha, colour.red, colour.green, colour.blue)
 }
 
-fn skia_rect(rect: Rect) -> skia_safe::Rect {
+pub fn skia_rect(rect: Rect) -> skia_safe::Rect {
     skia_safe::Rect::from_xywh(
         rect.origin.x,
         rect.origin.y,

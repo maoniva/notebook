@@ -1,9 +1,11 @@
-use drawing::RoundedRectShadow;
-use geometry::{pixels_from_whole, whole_pixels_at_most};
+use drawing::{Colour, RoundedRectShadow};
+use geometry::{Point, Rect, Size, pixels_from_whole, whole_pixels_at_least, whole_pixels_at_most};
 use skia_safe::{
-    AlphaType, BlurStyle, Canvas, ClipOp, Color, FilterMode, IRect, ISize, Image, ImageInfo,
-    MaskFilter, Matrix, Paint, RRect, SamplingOptions, canvas::SrcRectConstraint,
+    AlphaType, Canvas, Color, FilterMode, IRect, ISize, Image, ImageInfo, Matrix, Paint,
+    SamplingOptions, canvas::SrcRectConstraint,
 };
+
+use crate::display_list_drawing::{fill_shadow, skia_rect};
 
 const SHADOW_IMAGES_KEPT: usize = 16;
 const BLUR_DEVIATIONS_TO_CLEAR: f32 = 3.0;
@@ -11,9 +13,10 @@ const BLUR_DEVIATIONS_TO_CLEAR: f32 = 3.0;
 /// The images of rounded rectangles' shadows drawn so far, kept between frames, each blurred on the processor in
 /// device pixels and cut into up to nine pieces, whose edges and middle are stretched to the shadow's size.
 ///
-/// A blur on the graphics card compiles several programs, a mask, two passes of a Gaussian and a clip, which on
-/// Metal hold the main thread for about 0.3 s the first time after an install; drawing an image compiles one
-/// program. Only the most recent few images are kept.
+/// A blur on the graphics card compiles several programs, a mask, two passes of a Gaussian and a clip; drawing an
+/// image compiles one. An image is kept for a shadow's colour, corner radius, drop and blur at the device scale, the
+/// fractions of a device pixel its rectangle's edges lie at, and its length along an axis too short to stretch.
+/// Only the most recent few images are kept.
 #[derive(Default)]
 pub struct ShadowImages {
     kept: Vec<(ShadowImageKey, Image)>,
@@ -32,79 +35,112 @@ struct ShadowImageKey {
     corner_radius: f32,
     drop: f32,
     blur_deviation: f32,
-    colour: Color,
-    horizontal: AxisSlices,
-    vertical: AxisSlices,
+    colour: Colour,
+    horizontal: AxisInImage,
+    vertical: AxisInImage,
 }
 
 #[derive(Clone, Copy, PartialEq)]
-struct AxisSlices {
+struct AxisInImage {
     margin_before: i32,
     margin_after: i32,
-    image_span: i32,
-    drawn_span: i32,
+    rect_pixels: i32,
     rect_start_inside: f32,
     rect_end_inside: f32,
 }
 
-impl AxisSlices {
-    fn new(start: f32, end: f32, margin_before: i32, margin_after: i32, cap: i32) -> Self {
+#[derive(Clone, Copy)]
+struct AxisPlacement {
+    in_image: AxisInImage,
+    rect_pixels_drawn: i32,
+}
+
+#[derive(Clone, Copy)]
+struct PixelRun {
+    start: i32,
+    end: i32,
+}
+
+#[derive(Clone, Copy)]
+struct ImagePiece {
+    in_image: PixelRun,
+    drawn: PixelRun,
+}
+
+struct AxisRoom {
+    margin_before: i32,
+    margin_after: i32,
+    unstretched_either_side: i32,
+}
+
+struct RectInImage {
+    start: f32,
+    end: f32,
+}
+
+struct ShadowPlacement {
+    key: ShadowImageKey,
+    horizontal: AxisPlacement,
+    vertical: AxisPlacement,
+}
+
+impl AxisPlacement {
+    fn new(start: f32, end: f32, room: &AxisRoom) -> Self {
         let whole_start = whole_pixels_at_most(start);
         let whole_end = whole_pixels_at_least(end);
-        let drawn_span = whole_end - whole_start;
-        let image_span = drawn_span.min(2 * cap + 1);
+        let rect_pixels_drawn = whole_end - whole_start;
         Self {
-            margin_before,
-            margin_after,
-            image_span,
-            drawn_span,
-            rect_start_inside: start - pixels_from_whole(whole_start),
-            rect_end_inside: pixels_from_whole(whole_end) - end,
+            in_image: AxisInImage {
+                margin_before: room.margin_before,
+                margin_after: room.margin_after,
+                rect_pixels: rect_pixels_drawn.min(2 * room.unstretched_either_side + 1),
+                rect_start_inside: start - pixels_from_whole(whole_start),
+                rect_end_inside: pixels_from_whole(whole_end) - end,
+            },
+            rect_pixels_drawn,
         }
-    }
-
-    fn rect_in_image(self) -> (f32, f32) {
-        (
-            pixels_from_whole(self.margin_before) + self.rect_start_inside,
-            pixels_from_whole(self.margin_before + self.image_span) - self.rect_end_inside,
-        )
-    }
-
-    const fn image_length(self) -> i32 {
-        self.margin_before + self.image_span + self.margin_after
     }
 
     fn pieces(self) -> Vec<ImagePiece> {
-        let length = self.image_length();
-        if self.image_span == self.drawn_span {
+        let axis = self.in_image;
+        let length = axis.image_length();
+        let run = |start, end| PixelRun { start, end };
+        if axis.rect_pixels == self.rect_pixels_drawn {
             return vec![ImagePiece {
-                in_image: (0, length),
-                drawn: (0, length),
+                in_image: run(0, length),
+                drawn: run(0, length),
             }];
         }
-        let middle = self.margin_before + self.image_span / 2;
-        let stretched = self.drawn_span - self.image_span + 1;
+        let middle = axis.margin_before + axis.rect_pixels / 2;
+        let stretched = self.rect_pixels_drawn - axis.rect_pixels + 1;
         vec![
             ImagePiece {
-                in_image: (0, middle),
-                drawn: (0, middle),
+                in_image: run(0, middle),
+                drawn: run(0, middle),
             },
             ImagePiece {
-                in_image: (middle, middle + 1),
-                drawn: (middle, middle + stretched),
+                in_image: run(middle, middle + 1),
+                drawn: run(middle, middle + stretched),
             },
             ImagePiece {
-                in_image: (middle + 1, length),
-                drawn: (middle + stretched, length + stretched - 1),
+                in_image: run(middle + 1, length),
+                drawn: run(middle + stretched, length + stretched - 1),
             },
         ]
     }
 }
 
-#[derive(Clone, Copy)]
-struct ImagePiece {
-    in_image: (i32, i32),
-    drawn: (i32, i32),
+impl AxisInImage {
+    fn rect_in_image(self) -> RectInImage {
+        RectInImage {
+            start: pixels_from_whole(self.margin_before) + self.rect_start_inside,
+            end: pixels_from_whole(self.margin_before + self.rect_pixels) - self.rect_end_inside,
+        }
+    }
+
+    const fn image_length(self) -> i32 {
+        self.margin_before + self.rect_pixels + self.margin_after
+    }
 }
 
 impl ShadowImages {
@@ -119,30 +155,30 @@ impl ShadowImages {
         {
             return false;
         }
-        let key = shadow_image_key(&matrix, scale, shadow);
-        let Some(image) = self.image(key) else {
+        let placement = shadow_placement(&matrix, scale, shadow);
+        let Some(image) = self.image(placement.key) else {
             return false;
         };
-        let device_rect = matrix.map_rect(shadow_rect(shadow)).0;
-        let left = whole_pixels_at_most(device_rect.left) - key.horizontal.margin_before;
-        let top = whole_pixels_at_most(device_rect.top) - key.vertical.margin_before;
+        let device_rect = matrix.map_rect(skia_rect(shadow.rect)).0;
+        let left = whole_pixels_at_most(device_rect.left) - placement.key.horizontal.margin_before;
+        let top = whole_pixels_at_most(device_rect.top) - placement.key.vertical.margin_before;
         let paint = Paint::default();
         let sampling = SamplingOptions::from(FilterMode::Nearest);
         canvas.save();
         canvas.reset_matrix();
-        for row in key.vertical.pieces() {
-            for column in key.horizontal.pieces() {
+        for row in placement.vertical.pieces() {
+            for column in placement.horizontal.pieces() {
                 let from = IRect::new(
-                    column.in_image.0,
-                    row.in_image.0,
-                    column.in_image.1,
-                    row.in_image.1,
+                    column.in_image.start,
+                    row.in_image.start,
+                    column.in_image.end,
+                    row.in_image.end,
                 );
                 let to = IRect::new(
-                    left + column.drawn.0,
-                    top + row.drawn.0,
-                    left + column.drawn.1,
-                    top + row.drawn.1,
+                    left + column.drawn.start,
+                    top + row.drawn.start,
+                    left + column.drawn.end,
+                    top + row.drawn.end,
                 );
                 canvas.draw_image_rect_with_sampling_options(
                     &image,
@@ -173,51 +209,48 @@ impl ShadowImages {
     }
 }
 
-fn shadow_rect(shadow: &RoundedRectShadow) -> skia_safe::Rect {
-    skia_safe::Rect::from_xywh(
-        shadow.rect.origin.x,
-        shadow.rect.origin.y,
-        shadow.rect.size.width,
-        shadow.rect.size.height,
-    )
-}
-
-fn whole_pixels_at_least(length: f32) -> i32 {
-    -whole_pixels_at_most(-length)
-}
-
-fn shadow_image_key(matrix: &Matrix, scale: f32, shadow: &RoundedRectShadow) -> ShadowImageKey {
-    let device_rect = matrix.map_rect(shadow_rect(shadow)).0;
+fn shadow_placement(matrix: &Matrix, scale: f32, shadow: &RoundedRectShadow) -> ShadowPlacement {
+    let device_rect = matrix.map_rect(skia_rect(shadow.rect)).0;
     let corner_radius = shadow.corner_radius * scale;
     let drop = shadow.drop * scale;
     let blur_deviation = shadow.blur_deviation * scale;
-    let spread = whole_pixels_at_least(blur_deviation * BLUR_DEVIATIONS_TO_CLEAR) + 1;
-    let corner = whole_pixels_at_least(corner_radius);
-    let drop_pixels = whole_pixels_at_least(drop).max(0);
-    ShadowImageKey {
-        corner_radius,
-        drop,
-        blur_deviation,
-        colour: Color::from_argb(
-            shadow.colour.alpha,
-            shadow.colour.red,
-            shadow.colour.green,
-            shadow.colour.blue,
-        ),
-        horizontal: AxisSlices::new(
-            device_rect.left,
-            device_rect.right,
-            spread,
-            spread,
-            corner + spread,
-        ),
-        vertical: AxisSlices::new(
-            device_rect.top,
-            device_rect.bottom,
-            spread,
-            spread + drop_pixels,
-            corner + spread + drop_pixels,
-        ),
+    let blur_reach = whole_pixels_at_least(blur_deviation * BLUR_DEVIATIONS_TO_CLEAR) + 1;
+    let corner_pixels = whole_pixels_at_least(corner_radius);
+    let drop_pixels = whole_pixels_at_least(drop.abs());
+    let (drop_above, drop_below) = if drop < 0.0 {
+        (drop_pixels, 0)
+    } else {
+        (0, drop_pixels)
+    };
+    let horizontal = AxisPlacement::new(
+        device_rect.left,
+        device_rect.right,
+        &AxisRoom {
+            margin_before: blur_reach,
+            margin_after: blur_reach,
+            unstretched_either_side: corner_pixels + blur_reach,
+        },
+    );
+    let vertical = AxisPlacement::new(
+        device_rect.top,
+        device_rect.bottom,
+        &AxisRoom {
+            margin_before: blur_reach + drop_above,
+            margin_after: blur_reach + drop_below,
+            unstretched_either_side: corner_pixels + blur_reach + drop_pixels,
+        },
+    );
+    ShadowPlacement {
+        key: ShadowImageKey {
+            corner_radius,
+            drop,
+            blur_deviation,
+            colour: shadow.colour,
+            horizontal: horizontal.in_image,
+            vertical: vertical.in_image,
+        },
+        horizontal,
+        vertical,
     }
 }
 
@@ -227,26 +260,23 @@ fn shadow_image(key: ShadowImageKey) -> Option<Image> {
     let mut surface = skia_safe::surfaces::raster(&info, None, None)?;
     let canvas = surface.canvas();
     canvas.clear(Color::TRANSPARENT);
-    let (left, right) = key.horizontal.rect_in_image();
-    let (top, bottom) = key.vertical.rect_in_image();
-    let rect = skia_safe::Rect::new(left, top, right, bottom);
-    let dropped = rect.with_offset((0.0, key.drop));
-    let mut paint = Paint::default();
-    paint.set_color(key.colour);
-    paint.set_anti_alias(true);
-    paint.set_mask_filter(MaskFilter::blur(
-        BlurStyle::Normal,
-        key.blur_deviation,
-        true,
-    ));
-    canvas.clip_rrect(
-        RRect::new_rect_xy(rect, key.corner_radius, key.corner_radius),
-        ClipOp::Difference,
-        true,
-    );
-    canvas.draw_rrect(
-        RRect::new_rect_xy(dropped, key.corner_radius, key.corner_radius),
-        &paint,
+    let horizontal = key.horizontal.rect_in_image();
+    let vertical = key.vertical.rect_in_image();
+    fill_shadow(
+        canvas,
+        &RoundedRectShadow {
+            rect: Rect::new(
+                Point::new(horizontal.start, vertical.start),
+                Size::new(
+                    horizontal.end - horizontal.start,
+                    vertical.end - vertical.start,
+                ),
+            ),
+            corner_radius: key.corner_radius,
+            drop: key.drop,
+            blur_deviation: key.blur_deviation,
+            colour: key.colour,
+        },
     );
     Some(surface.image_snapshot())
 }

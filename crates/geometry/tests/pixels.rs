@@ -1,6 +1,7 @@
 use geometry::{
-    pixels_from_f64, pixels_from_whole, pixels_from_whole_u32, whole_pixels_at_most,
-    whole_pixels_covering, whole_pixels_nearest, whole_pixels_toward_zero, whole_pixels_u16,
+    pixels_from_f64, pixels_from_whole, pixels_from_whole_u32, whole_pixels_at_least,
+    whole_pixels_at_most, whole_pixels_covering, whole_pixels_nearest, whole_pixels_toward_zero,
+    whole_pixels_u16,
 };
 
 #[test]
@@ -19,6 +20,15 @@ fn a_length_rounds_down_to_whole_pixels_within_the_exact_range() {
     assert_eq!(whole_pixels_at_most(1.0e30), 16_777_216);
     assert_eq!(whole_pixels_at_most(-1.0e30), -16_777_216);
     assert_eq!(whole_pixels_at_most(f32::NAN), 0);
+}
+
+#[test]
+fn a_length_rounds_up_to_whole_pixels_either_side_of_zero() {
+    assert_eq!(whole_pixels_at_least(899.1), 900);
+    assert_eq!(whole_pixels_at_least(900.0), 900);
+    assert_eq!(whole_pixels_at_least(-0.5), 0);
+    assert_eq!(whole_pixels_at_least(-1.5), -1);
+    assert_eq!(whole_pixels_at_least(f32::NAN), 0);
 }
 
 #[test]

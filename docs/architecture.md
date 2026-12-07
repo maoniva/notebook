@@ -351,7 +351,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
   so it can be tested on Linux.
 - **The app names the views to warm up with.** `App::warm_up_display_list` gives display lists of the app's own
   views, one by number, which a host draws off the screen after its first frame so that the graphics card's
-  pipelines are compiled before a frame needs them (#497). It is the contract's one part that serves the renderer
+  pipelines are compiled before a frame needs them (#497); the macOS and iOS hosts draw each first on a renderer of its
+  own thread, so that Metal compiles there and not on the main thread (#521). It is the contract's one part that serves the renderer
   alone; the app's list is in one module of `notebook-app`, the scheduling in `host-shared`'s `warm_up`, and the
   drawing behind `FrameRenderer::warm_up`. Removing the warm-up removes the two methods and every place that serves
   them:
@@ -362,9 +363,9 @@ Time and randomness are passed in from outside, so a test can run the whole path
   - `host-shared`: `warm_up.rs` (`WarmUp`) and `FrameLog::warm_up_drawn`.
   - The hosts: `host-linux`'s `event_loop/warming_up.rs`, `WindowHost::warm_up_display_list`,
     `WindowDrawing::warm_up`, the call to `RendererPreparation::for_warm_up` in `WindowDrawingPreparation::start`
-    and the `programs built from memory` line of `log_compiled_programs`; `host-apple`'s `warm_up_steps.rs` and
-    `LayerDrawing::warm_up`; `host-macos`'s `host_view/warming_up.rs`; `host-ios`'s `scroll_view/warming_up.rs`,
-    `scroll_view_activity.rs` (`ScrollViewActivity`, `ScrollViewMotion`), `FrameDrawing::warm_up` and
+    and the `programs built from memory` line of `log_compiled_programs`; `host-apple`'s `warm_up_steps.rs`, `warm_up_thread.rs`,
+    `LayerDrawing::warm_up`, `LayerDrawing::warm_up_step` and `WarmUpStep`; `host-macos`'s `host_view/warming_up.rs`; `host-ios`'s `scroll_view/warming_up.rs`,
+    `scroll_view_activity.rs` (`ScrollViewActivity`, `ScrollViewMotion`), `FrameDrawing::warm_up_step` and
     `has_app_frame_on_screen`, `Running::warm_up`, `ScrollViewIvars::warm_up_step`, `Launch::first_use`,
     `IosOptions::first_use` and `tests/warm_up.rs`; and `host-driving`'s `linux/driven_window/warming_up.rs` with
     its `checks_the_warm_up` option, which the script driver sets from `NOTEBOOK_WARM_UP_CHECK`.

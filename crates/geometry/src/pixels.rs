@@ -36,6 +36,13 @@ pub fn whole_pixels_at_most(length: f32) -> i32 {
     whole_at_most(f64::from(length))
 }
 
+/// The smallest whole number of pixels no shorter than `length`, either side of zero, kept within
+/// [`LARGEST_EXACT_WHOLE_PIXELS`] either side of zero. A length that is not a number gives 0.
+#[must_use]
+pub fn whole_pixels_at_least(length: f32) -> i32 {
+    -whole_pixels_at_most(-length)
+}
+
 /// The whole number of pixels in `length`, dropping any fraction towards zero.
 #[must_use]
 pub fn whole_pixels_toward_zero(length: f32) -> i32 {

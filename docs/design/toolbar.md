@@ -216,9 +216,10 @@ appearance and at 36% in the dark one, whose darker paper shows less of it. Thes
 menu on white paper, read from a screenshot: its paper is dimmed by about 6% just below the menu, 3% just above and
 4% at its ends, and still by 2% 20 below; a single Gaussian matches that to within about 1% everywhere. It is drawn only
 outside the bar (`DisplayItem::RoundedRectShadow`), so the bar's see-through fill shows the paper with no shadow in
-it, and the hairline, not the shadow, draws the bar's outline. `drawing-skia` blurs the shadow on the processor once
-for its size and colour and draws it from that image, its middle stretched, since a blur on the graphics card
-compiled programs that held the main thread for about 0.3 s after an install on Metal
+it, and the hairline, not the shadow, draws the bar's outline. `drawing-skia` blurs the shadow on the processor and draws
+it from that image, its middle stretched, keeping the image for as long as the shadow's colour, corner radius, drop,
+blur, scale and the fractions of a device pixel its edges lie at stay the same, so a bar that scales or moves by a
+fraction of a pixel blurs again; a blur on the graphics card compiled seven programs
 (`docs/open-questions/0015-ios-warm-up-views.md`). A blur of what is behind it is not drawn
 (`docs/not-yet.md`, "A blur behind the toolbar").
 

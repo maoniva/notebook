@@ -8,9 +8,11 @@ use crate::FirstUse;
 /// Once the first frame is presented, it takes one display list a step, in order, each step while the app is idle,
 /// until the app has none left. Without this module a host warms up with nothing.
 ///
-/// A step blocks the main thread while the renderer draws its view and the graphics card's driver compiles what it
-/// needs, for as long as `docs/speed-measurements.md` measures on each host. Input that arrives during a step waits
-/// for it to end, though not for the steps after it, since the host takes each in a pass of its event loop of its own.
+/// A step blocks the main thread while the renderer draws its view, and on Linux while the graphics card's driver
+/// compiles what it needs; the macOS and iOS hosts draw each view first on a renderer of a thread of their own, so
+/// that Metal compiles there. `docs/speed-measurements.md` measures the steps on each host. Input that arrives during
+/// a step waits for it to end, though not for the steps after it, since the host takes each in a pass of its event
+/// loop of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WarmUp {
     next: Option<usize>,

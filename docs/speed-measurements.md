@@ -635,8 +635,12 @@ Measured on 6 December 2026 by #521 on the same simulator, with `NOTEBOOK_FIRST_
 after an install of this ticket's build at `498184d1`, whose shadows are drawn from an image blurred on the processor
 and kept (`drawing-skia`, `ShadowImages`). On Ganesh a rounded rectangle's blurred shadow compiled seven programs: a
 mask of the rectangle (`CircleGeometryProcessor + Coverage Set Op`), two passes of a Gaussian
-(`GaussianBlur1D`), two texture draws and the clip that keeps it outside its rectangle (`CircularRRect`), named on
-Linux's software driver; drawn from an image it compiles one, `QuadPerEdgeAAGeometryProcessor + Porter Duff`.
+(`GaussianBlur1D`), two texture draws (`QuadPerEdgeAAGeometryProcessor + Blend + MatrixEffect + TextureEffect`,
+and the same without `Blend`) and the clip that keeps it outside its rectangle (`CircularRRect`). They were named on
+Linux's software driver, through Vulkan, and are taken to be the same on Metal, which draws the same Skia; no time was
+taken for each program. Drawn from an image the shadow compiles one, `QuadPerEdgeAAGeometryProcessor + Porter Duff`.
+The figures here and on the Mac below are of the first build of the image, before its later commits, which name its
+parts and leave its pixels as they were; the next section is of the build at the end of the ticket.
 
 | Step after an install | #517, three runs | #521, three runs |
 |---|---|---|
@@ -679,6 +683,38 @@ the spread between launches; which of the four draw a shadow first was not probe
   and 14.9 ms. The cold opens after an install had medians of 794.2 and 576.4 ms, each with one launch over 1.2 s.
 - The toolbar's steps took the same with both builds, 24 to 31 ms: on the Mac the new note control's steps draw a
   shadow before the toolbar's, so the toolbar compiled nothing for its shadow on `main` either.
+
+### Each view readied on a thread of its own
+
+Measured on 7 December 2026 by #521 at `b2ef6627`, with the shadow drawn from its image and each warm-up view drawn
+first on a renderer of its own thread (`host-apple`, `LayerDrawing::warm_up_step`): each step gives the app's next
+view to that thread, and draws on the main thread only a view the thread has drawn, which Metal then finds compiled.
+A probe on the Mac beforehand drew a toolbar-like view, its shadow, edge and a picture in a round clip, on a fresh
+renderer in 654.2, 282.4 and 294.4 ms with Metal's caches emptied, and in 6.5, 7.2 and 6.4 ms when another thread's
+renderer had drawn it first.
+
+In the simulator, as above, three runs after an install:
+
+| Step after an install | The image alone, three runs | Readied on another thread, three runs |
+|---|---|---|
+| The 22 views before | 0.8 to 4.4 ms each | 0.8 to 5.6 ms each |
+| The new note row fading | 361.3, 142.3, 138.8 ms | 6.7, 8.1, 6.2 ms |
+| The new note row pulled on | 29.6, 38.4, 42.9 ms | 4.4, 4.6, 4.5 ms |
+| The toolbar with its controls on | 118.4, 122.5, 145.7 ms | 7.8, 7.8, 7.0 ms |
+| The toolbar with a control held | 5.1, 3.9, 4.0 ms | 3.6, 3.4, 3.2 ms |
+| The steps in all | 554.9, 344.2, 363.5 ms | 53.4, 55.2, 52.6 ms |
+
+- Every step on the main thread took under a refresh, 16.7 ms, the slowest 7.8, 8.1 and 7.0 ms. The warm-up ended
+  1.93, 1.77 and 1.62 s after the program started.
+- The notes sidebar's first opening took 38.3, 38.7 and 37.3 ms, against 41.4 to 49.4 ms with the image alone, still
+  over two refreshes. The cold opens took 1278.7, 1105.5 and 981.4 ms. Every run held both of the simulator's frame
+  budgets: 95 in 100 frames drew within 4.620 to 4.793 ms, and at most 17 of 2234 refreshes that wanted a frame got
+  none.
+
+On the Mac, `FIRST_USE_LAUNCHES=3 tools/first-use-mac.sh warm-up` as above: the 30 steps after an install took 97.0,
+124.6 and 125.5 ms in all, none over 9.7 ms, against 405 to 464 ms with the image alone and 663 to 804 ms on `main`.
+No launch drew a frame after the first over two refreshes: after an install the slowest were 9.1, 17.8 and 10.8 ms,
+and later 6.2, 8.0 and 12.7 ms. The cold opens after an install had a median of 425.7 ms, from 410.6 to 1478.0 ms.
 
 ## Scrolling on the Mac
 
