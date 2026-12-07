@@ -1,6 +1,6 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use drawing::FrameSize;
+use drawing::{DisplayList, FrameSize};
 use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, Frame, HostTime};
 use objc2::rc::Retained;
@@ -11,7 +11,8 @@ use objc2_ui_kit::UIView;
 use super::frame_watcher::{FrameCause, FrameTimes, frames_watched, tell_frame_watcher};
 use super::layout_pass_work::LayoutPassWork;
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
-use host_apple::{LayerDrawing, ScrollerHost, note_graphics_card_ready};
+use geometry::Scale;
+use host_apple::{LayerDrawing, NotPresented, ScrollerHost, note_graphics_card_ready};
 use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
@@ -85,6 +86,24 @@ impl FrameDrawing {
     /// Whether a frame drawn in this commit waits for the next refresh to be presented.
     pub const fn holds_frame_for_next_refresh(&self) -> bool {
         self.presents.holds_frame_for_next_refresh()
+    }
+
+    /// Whether the layer shows a frame of the app's that was presented, which it does from the first frame
+    /// presented until a present fails, a frame is drawn in place of the app's or the scene is seen again.
+    pub const fn has_app_frame_on_screen(&self) -> bool {
+        self.last_presented.is_some()
+    }
+
+    /// Warms the renderer up with `display_list` at `scale`, off the screen, as the layer's drawable of `size` device
+    /// pixels would show it, and gives how long it took on the main thread, or `None` with no renderer.
+    pub fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        size: FrameSize,
+    ) -> Option<Result<Duration, NotPresented>> {
+        let layer_drawing = self.layer_drawing.as_mut()?;
+        Some(layer_drawing.warm_up(display_list, scale, size))
     }
 
     /// Whether the frame on screen is behind the app's: one is owed, so what the app last laid out is not yet shown.

@@ -68,6 +68,9 @@ impl PlacingCaret<'_> {
 
     pub fn caret_at_launch(&self) -> Option<TextPosition> {
         let viewport_anchor = self.library.notebook()?.viewport_anchor?;
+        if let Some(blank_note_start) = self.start_of_blank_last_note_in_viewport() {
+            return Some(blank_note_start);
+        }
         if viewport_anchor.distance_below_viewport_top.is_none() {
             return self.end_of(viewport_anchor.block);
         }
@@ -79,6 +82,23 @@ impl PlacingCaret<'_> {
             .find(|placed| viewport.contains(&placed.block_top))
             .map_or(viewport_anchor.block, |placed| placed.block);
         Some(TextPosition::start_of(first_in_viewport))
+    }
+
+    fn start_of_blank_last_note_in_viewport(&self) -> Option<TextPosition> {
+        let loaded = self.library.loaded_blocks();
+        let last_note = loaded.last().filter(|_| self.library.reaches_end())?.note;
+        let first = loaded
+            .iter()
+            .position(|note_block| note_block.note == last_note)?;
+        let blank = loaded[first..]
+            .iter()
+            .all(|note_block| note_block.block.is_blank());
+        let viewport = self.view.viewport_offset()..self.view.viewport_bottom();
+        let first_block_shown = self.placed(loaded[first].block.id()).is_some_and(|placed| {
+            placed.block_top >= viewport.start && placed.bottom() <= viewport.end
+        });
+        (blank && first_block_shown && self.starts_note(first, last_note))
+            .then(|| TextPosition::start_of(loaded[first].block.id()))
     }
 
     pub fn point_in_block(&self, placed: &PlacedBlock, point: Point) -> Point {
