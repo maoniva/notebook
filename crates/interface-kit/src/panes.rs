@@ -3,7 +3,7 @@ use host_contract::{HostTime, PointerEvent, PointerPhase};
 use reactive_values::{Reactive, Readable, derived_for_kit};
 
 use crate::animation::{Animated, AnimatedState, Goal, Motion, SettleTimes, animated};
-use crate::scroll_view::momentum::MOMENTUM_KEPT_PER_MILLISECOND;
+use crate::scroll_view::momentum::momentum_distance;
 use crate::view_tree::{GroupNumbers, LayerKind, Length, Placing, Style, View, column};
 
 mod pane_touch;
@@ -100,9 +100,10 @@ impl PanesPlace {
 /// view's left edge, or with the last pane's right edge at the view's right edge where the panes after it are too
 /// narrow to fill the view. A finger's sideways pan moves them, one pane either way from the one they rested on, and on
 /// letting go they head, as a paged scroll view does, for the resting place nearest where a scroll's momentum would
-/// bring them to rest at the finger's speed over at least its last 50 ms, on a spring of frequency 18 damped just
-/// enough not to overshoot, which carries on at the finger's speed ([`Motion::Settle`]). A touch while they settle holds them where they show. The panes keep their widths, so nothing
-/// is laid out again as they move, and their view moves them by their groups' offsets alone.
+/// bring them at the finger's speed over its last 50 ms, at most one pane from where the pan began, on a spring of
+/// frequency 18 damped just enough not to overshoot, which carries on at the finger's speed ([`Motion::Settle`]). A
+/// touch while they settle holds them where they show. The panes keep their widths, so nothing is laid out again as
+/// they move, and their view moves them by their groups' offsets alone.
 ///
 /// Its user makes the panes' [`PanesPlace`] in a set-up and hands it to the [`panes`] view, tells it the room and
 /// which pane to show, passes it a finger's events, saying of each touch as it goes down whether it may pan, and reads
@@ -268,12 +269,12 @@ impl Panes {
             self.place.shift()
         };
         let speed = if pointer.phase == PointerPhase::Up && !pan.against_an_end {
-            pan.speed_at_lift(time)
+            pan.windowed_speed_at_lift(time)
         } else {
             0.0
         };
         let resting = self.resting_shifts();
-        let goal = goal_after_pan(shift, speed, pan.reach, &resting);
+        let goal = goal_after_pan(shift, speed, &pan, &resting);
         self.shown = resting
             .iter()
             .position(|place| same_place(*place, goal))
@@ -327,20 +328,28 @@ fn pane_lefts(shares: &[f64], width: f32) -> Vec<(f64, f64)> {
         .collect()
 }
 
-fn goal_after_pan(shift: f64, speed: f64, reach: Reach, resting: &[f64]) -> f64 {
-    let momentum_carries_for_seconds =
-        MOMENTUM_KEPT_PER_MILLISECOND / (1.0 - MOMENTUM_KEPT_PER_MILLISECOND) / 1000.0;
-    let coming_to_rest = speed.mul_add(momentum_carries_for_seconds, shift);
+fn goal_after_pan(shift: f64, speed: f64, pan: &PanesPan, resting: &[f64]) -> f64 {
+    let projected_rest = shift + momentum_distance(speed);
+    let nearest_to = |target: f64| {
+        move |one: &(usize, f64), other: &(usize, f64)| {
+            (one.1 - target).abs().total_cmp(&(other.1 - target).abs())
+        }
+    };
+    let began_on = resting
+        .iter()
+        .copied()
+        .enumerate()
+        .min_by(nearest_to(pan.shift_from()))
+        .map_or(0, |(pane, _)| pane);
     resting
         .iter()
         .copied()
-        .filter(|place| (reach.least..=reach.most).contains(place))
-        .min_by(|one, other| {
-            (one - coming_to_rest)
-                .abs()
-                .total_cmp(&(other - coming_to_rest).abs())
+        .enumerate()
+        .filter(|(pane, place)| {
+            pane.abs_diff(began_on) <= 1 && (pan.reach.least..=pan.reach.most).contains(place)
         })
-        .unwrap_or(shift)
+        .min_by(nearest_to(projected_rest))
+        .map_or(shift, |(_, place)| place)
 }
 
 fn same_place(one: f64, other: f64) -> bool {

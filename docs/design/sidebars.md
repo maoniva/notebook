@@ -520,12 +520,13 @@ moved sideways, and so are the rectangles the text input document gives the plat
   0 and w, from the info sidebar between -0.6 × w and 0, and from the notebook view anywhere; a pan that begins
   while the strip is still settling may also go back to where the strip then is.
 - **Letting go** is a paged scroll view's (`docs/research/ios-paged-scroll-view.md`, #513). The finger's sideways
-  speed is measured over at least its last 50 ms, or since the pan started; a lift where its last move left it
-  keeps that speed, and a finger that rested over 50 ms before lifting is let go at rest. The strip goes to the
-  resting place it may reach nearest where a scroll's momentum would bring it to rest, which keeps 0.998 of its
-  speed each millisecond and so carries it 0.998 / 0.002 / 1000 = 0.499 s times the speed further. So a slow drag
-  changes pane only past halfway, a moderate swipe changes it from well short of halfway, and a flick never goes
-  past the next pane. It sets off at the finger's speed, or still when it was let go against an end. `Panes` gives the
+  speed is measured over its places in the last 50 ms, or its last two when it had fewer; a lift where its last
+  move left it keeps that speed, and a finger that rested over 50 ms before lifting is let go at rest. The strip
+  goes to the resting place nearest where a scroll's momentum would bring it to rest, which keeps 0.998 of its
+  speed each millisecond and so carries it about 0.4995 s times the speed further, among the panes next to the one
+  the pan began on and within its reach. So a slow drag changes pane only past halfway, a moderate swipe changes it
+  from well short of halfway, and a flick never goes past the next pane, even one that begins while the strip
+  settles. It sets off at the finger's speed, or still when it was let go against an end. `Panes` gives the
   pane it settles on as `settled`, which the shell applies as `SettleSidebars`.
 - **A pan may not start**:
   - while the notebook's scroll view is dragged or decelerating;

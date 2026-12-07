@@ -506,6 +506,7 @@ fn a_moderate_swipe_of_240_a_second_to_120_changes_pane_as_its_momentum_would_ca
     run.drag(finger_at(120.0, 10), finger_at(240.0, 510), 25);
     let up = run.finger(PointerPhase::Up, 240.0, 510);
     assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(run.middle_at(5000), 400.0);
 }
 
 #[test]
@@ -515,6 +516,7 @@ fn a_swipe_lifted_where_its_last_move_left_the_finger_keeps_the_swipes_speed() {
     run.drag(finger_at(120.0, 10), finger_at(200.0, 90), 10);
     let up = run.finger(PointerPhase::Up, 200.0, 98);
     assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(run.middle_at(5000), 400.0);
 }
 
 #[test]
@@ -524,6 +526,7 @@ fn a_finger_resting_more_than_50_ms_before_it_lifts_lets_go_at_rest() {
     run.drag(finger_at(120.0, 10), finger_at(200.0, 90), 10);
     let up = run.finger(PointerPhase::Up, 200.0, 141);
     assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(run.middle_at(5000), 0.0);
 }
 
 #[test]
@@ -533,6 +536,7 @@ fn a_slow_drag_of_100_a_second_short_of_halfway_springs_back() {
     run.drag(finger_at(120.0, 10), finger_at(220.0, 1010), 50);
     let up = run.finger(PointerPhase::Up, 220.0, 1010);
     assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(run.middle_at(5000), 0.0);
 }
 
 #[test]
@@ -542,6 +546,7 @@ fn a_slow_drag_past_halfway_let_go_at_rest_changes_pane() {
     run.drag(finger_at(120.0, 10), finger_at(330.0, 2110), 50);
     let up = run.finger(PointerPhase::Up, 330.0, 2400);
     assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(run.middle_at(5000), 400.0);
 }
 
 #[test]
@@ -549,9 +554,10 @@ fn a_slow_drag_past_halfway_flicked_back_returns_to_the_pane_it_began_on() {
     let mut run = started();
     run.finger(PointerPhase::Down, 100.0, 0);
     run.drag(finger_at(120.0, 10), finger_at(330.0, 2110), 50);
-    run.drag(finger_at(330.0, 2110), finger_at(300.0, 2140), 10);
-    let up = run.finger(PointerPhase::Up, 300.0, 2140);
+    run.drag(finger_at(330.0, 2110), finger_at(300.0, 2170), 10);
+    let up = run.finger(PointerPhase::Up, 300.0, 2170);
     assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(run.middle_at(5000), 0.0);
 }
 
 #[test]
@@ -563,4 +569,53 @@ fn a_fast_flick_from_the_left_pane_never_skips_the_middle_one() {
     let up = run.finger(PointerPhase::Up, 40.0, 50);
     assert_eq!(up.settled, Some(MIDDLE));
     assert_eq!(run.middle_at(2000), 0.0);
+}
+
+#[test]
+fn a_flick_that_begins_while_the_panes_settle_goes_no_further_than_the_pane_next_to_where_it_began()
+{
+    let mut run = started();
+    run.ask(Asked::JumpTo(FIRST), 0);
+    run.finger(PointerPhase::Down, 100.0, 0);
+    run.drag(finger_at(80.0, 10), finger_at(40.0, 30), 10);
+    let first_flick = run.finger(PointerPhase::Up, 40.0, 30);
+    assert_eq!(first_flick.settled, Some(MIDDLE));
+    assert_eq!(run.middle_at(40), 338.12);
+    run.finger(PointerPhase::Down, 200.0, 40);
+    run.drag(finger_at(180.0, 50), finger_at(100.0, 90), 10);
+    let second_flick = run.finger(PointerPhase::Up, 100.0, 90);
+    assert_eq!(second_flick.settled, Some(MIDDLE));
+    assert_eq!(run.middle_at(3000), 0.0);
+}
+
+#[test]
+fn a_quick_flick_after_the_finger_held_still_mid_pan_is_measured_at_its_own_speed() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 100.0, 0);
+    run.finger(PointerPhase::Move, 120.0, 10);
+    run.drag(finger_at(130.0, 1000), finger_at(190.0, 1020), 10);
+    let up = run.finger(PointerPhase::Up, 190.0, 1020);
+    assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(run.middle_at(3000), 400.0);
+}
+
+#[test]
+fn a_fast_flick_from_the_narrower_pane_never_skips_the_middle_one() {
+    let mut run = started();
+    run.ask(Asked::JumpTo(LAST), 0);
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.drag(finger_at(220.0, 10), finger_at(560.0, 50), 10);
+    let up = run.finger(PointerPhase::Up, 560.0, 50);
+    assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(run.middle_at(3000), 0.0);
+}
+
+#[test]
+fn a_finger_resting_50_ms_before_it_lifts_keeps_its_speed() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 100.0, 0);
+    run.drag(finger_at(120.0, 10), finger_at(200.0, 90), 10);
+    let up = run.finger(PointerPhase::Up, 200.0, 140);
+    assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(run.middle_at(3000), 400.0);
 }

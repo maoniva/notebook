@@ -112,6 +112,12 @@ impl Momentum {
     }
 }
 
+/// How far momentum that sets off at `speed`, in pixels a second, carries before it would come to rest, in pixels,
+/// were it to slow for ever.
+pub fn momentum_distance(speed: f64) -> f64 {
+    speed / slowing_per_second()
+}
+
 fn slowing_per_second() -> f64 {
     -MOMENTUM_KEPT_PER_MILLISECOND.ln() * 1000.0
 }

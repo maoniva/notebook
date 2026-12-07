@@ -19,13 +19,13 @@ pub struct PaneTouch {
 }
 
 /// A pan under way: where the finger and the panes were as it started, how far they may go, and the finger's
-/// places over the last 50 ms and the one before them, for its speed.
+/// places over the last 50 ms, or its last two, for its speed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PanesPan {
     finger_from: f32,
     shift_from: f64,
     pub reach: Reach,
-    recent: VecDeque<FingerSample>,
+    finger_samples: VecDeque<FingerSample>,
     pub against_an_end: bool,
 }
 
@@ -74,7 +74,7 @@ impl PanesPan {
             finger_from,
             shift_from,
             reach,
-            recent: VecDeque::from([FingerSample {
+            finger_samples: VecDeque::from([FingerSample {
                 x: finger_from,
                 time,
             }]),
@@ -85,20 +85,35 @@ impl PanesPan {
     /// The panes' shift with the finger at `x`, kept within the pan's reach.
     pub fn follow(&mut self, x: f32, time: HostTime) -> f64 {
         let sample = FingerSample { x, time };
-        if self.recent.back().is_some_and(|last| last.time == time) {
-            self.recent.pop_back();
-        }
-        self.recent.push_back(sample);
-        let window_start = time.0.saturating_sub(SPEED_MEASURED_OVER);
-        while self
-            .recent
-            .get(1)
-            .is_some_and(|second| second.time.0 <= window_start)
+        if self
+            .finger_samples
+            .back()
+            .is_some_and(|last| last.time == time)
         {
-            self.recent.pop_front();
+            self.finger_samples.pop_back();
+        }
+        self.finger_samples.push_back(sample);
+        let window_start = time.0.saturating_sub(SPEED_MEASURED_OVER);
+        while self.finger_samples.len() > 2
+            && self
+                .finger_samples
+                .front()
+                .is_some_and(|first| first.time.0 < window_start)
+        {
+            self.finger_samples.pop_front();
         }
         let wanted = self.shift_from + f64::from(x - self.finger_from);
         self.against_an_end = wanted < self.reach.least || wanted > self.reach.most;
+        self.shift_at(x)
+    }
+
+    /// Where the panes lay as the pan began.
+    pub const fn shift_from(&self) -> f64 {
+        self.shift_from
+    }
+
+    fn shift_at(&self, x: f32) -> f64 {
+        let wanted = self.shift_from + f64::from(x - self.finger_from);
         wanted.clamp(self.reach.least, self.reach.most)
     }
 
@@ -106,20 +121,21 @@ impl PanesPan {
     /// place, so that it keeps the finger's speed.
     pub fn lift(&mut self, x: f32, time: HostTime) -> f64 {
         let still = self
-            .recent
+            .finger_samples
             .back()
             .is_some_and(|last| last.x.total_cmp(&x).is_eq());
         if still {
-            let wanted = self.shift_from + f64::from(x - self.finger_from);
-            return wanted.clamp(self.reach.least, self.reach.most);
+            return self.shift_at(x);
         }
         self.follow(x, time)
     }
 
     /// How fast the finger moved sideways as it lifted at `time`, in pixels a second, to the right when positive: over
-    /// at least its last 50 ms, or since the pan started, and at rest if it last moved over 50 ms before.
-    pub fn speed_at_lift(&self, time: HostTime) -> f64 {
-        let (Some(first), Some(last)) = (self.recent.front(), self.recent.back()) else {
+    /// its places in the last 50 ms, or its last two places when it had fewer, and at rest if it last moved over 50 ms
+    /// before.
+    pub fn windowed_speed_at_lift(&self, time: HostTime) -> f64 {
+        let (Some(first), Some(last)) = (self.finger_samples.front(), self.finger_samples.back())
+        else {
             return 0.0;
         };
         let seconds = last.time.0.saturating_sub(first.time.0).as_secs_f64();

@@ -1,0 +1,98 @@
+# On the iPhone a swipe between the panes chooses the pane as a paged scroll view does
+# (docs/research/ios-paged-scroll-view.md): the strip heads for the resting place nearest where a scroll's momentum
+# would bring it to rest, 0.4995 s times the finger's speed over its last 50 ms past where it was let go, and no
+# further than the pane next to the one the pan began on. The strip's offset is 400 with the notes sidebar filling
+# the screen, 0 on the notebook view and -240 with the info sidebar open, so halfway to the notes sidebar is 200.
+
+note
+  body "The only note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect strip offset 0
+
+# A moderate swipe of 12 every 50 ms, 240 a second, to 120 is let go where it would come to rest at 120 + 119.88,
+# past halfway, so it goes on to the notes sidebar.
+finger down at 100 300
+wait 10 ms
+finger moves to 120 300
+wait 50 ms
+finger moves to 132 300
+wait 50 ms
+finger moves to 144 300
+wait 50 ms
+finger moves to 156 300
+wait 50 ms
+finger moves to 168 300
+wait 50 ms
+finger moves to 180 300
+wait 50 ms
+finger moves to 192 300
+wait 50 ms
+finger moves to 204 300
+wait 50 ms
+finger moves to 216 300
+wait 50 ms
+finger moves to 228 300
+wait 50 ms
+finger moves to 240 300
+finger up at 240 300
+expect strip offset 120
+wait 1000 ms
+refresh
+expect strip offset 400
+expect notes sidebar shown 0 0 400 by 800 progress 1
+
+# A slow drag back of 10 every 100 ms, 100 a second, to 270 is let go where it would come to rest at 270 - 49.95,
+# nearer the notes sidebar than the notebook view, so it springs back.
+finger down at 300 300
+wait 10 ms
+finger moves to 288 300
+wait 100 ms
+finger moves to 278 300
+wait 100 ms
+finger moves to 268 300
+wait 100 ms
+finger moves to 258 300
+wait 100 ms
+finger moves to 248 300
+wait 100 ms
+finger moves to 238 300
+wait 100 ms
+finger moves to 228 300
+wait 100 ms
+finger moves to 218 300
+wait 100 ms
+finger moves to 208 300
+wait 100 ms
+finger moves to 198 300
+wait 100 ms
+finger moves to 188 300
+wait 100 ms
+finger moves to 178 300
+wait 100 ms
+finger moves to 168 300
+wait 100 ms
+finger moves to 158 300
+finger up at 158 300
+expect strip offset 270
+wait 1000 ms
+refresh
+expect strip offset 400
+
+# A hard flick of 8000 a second would come to rest far beyond the info sidebar, but the pan began on the notes
+# sidebar, so it goes no further than the notebook view.
+finger down at 300 300
+wait 10 ms
+finger moves to 280 300
+wait 10 ms
+finger moves to 200 300
+wait 10 ms
+finger moves to 120 300
+finger up at 120 300
+wait 1000 ms
+refresh
+expect strip offset 0
+expect notes sidebar shown 0 0 0 by 800 progress 0
