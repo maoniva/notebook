@@ -256,7 +256,13 @@ fn an_item_changed_draws_only_its_own_view_again() {
         app.drawn_again(),
         ["button".to_owned(), "item row 1".to_owned()]
     );
-    assert_eq!(items_described(&app)[0].0, "First renamed");
+    assert_eq!(
+        items_described(&app),
+        [
+            ("First renamed".to_owned(), item_rect(50.0)),
+            ("Second".to_owned(), item_rect(100.0))
+        ]
+    );
 }
 
 #[test]

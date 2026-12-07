@@ -12,8 +12,15 @@ use crate::view_tree::view::View;
 /// What the kit keeps of a view that holds a view for each item by key: where the items come from, and their keys,
 /// a derived value read so that a change of the items lays the views out again.
 pub struct KeyedParts<A> {
-    pub source: Rc<dyn RowSource<A>>,
-    pub keys: Derived<Vec<u64>>,
+    pub(crate) source: Rc<dyn RowSource<A>>,
+    pub(crate) keys: Derived<Vec<u64>>,
+}
+
+impl<A> KeyedParts<A> {
+    /// Whether the items changed after the stamp `stamp`.
+    pub fn changed_after(&self, stamp: u64) -> bool {
+        self.keys.newest_read_stamp() > stamp
+    }
 }
 
 /// A view holding a view for each item of a property's list, by key, in the list's order, each laid out by its own

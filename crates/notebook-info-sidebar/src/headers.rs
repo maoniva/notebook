@@ -186,9 +186,7 @@ fn line_top(header_top: f32, index: usize) -> f32 {
     }
 }
 
-/// The key a note's header is kept by: a hash of the note's id, never 0.
-#[must_use]
-pub fn header_key(note: NoteId) -> u64 {
+fn header_key(note: NoteId) -> u64 {
     let hash = note
         .id()
         .to_bytes()

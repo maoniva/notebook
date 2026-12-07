@@ -7,13 +7,6 @@ use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::node::rows::check_row_key;
 use crate::view_tree::node::{Layouts, Mounting, Node};
 
-impl<A> KeyedParts<A> {
-    /// Whether the items changed after the stamp `stamp`.
-    pub fn changed_after(&self, stamp: u64) -> bool {
-        self.keys.newest_read_stamp() > stamp
-    }
-}
-
 impl<A: Clone + 'static> Node<A> {
     pub(super) fn update_keyed_views(&mut self, layouts: &mut Layouts, mounting: Mounting) {
         let Some(keyed) = &self.keyed else {

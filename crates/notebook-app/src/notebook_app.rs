@@ -45,7 +45,7 @@ struct RootValues {
     note_list_offset: Reactive<f64>,
     search_asked_again: Reactive<u64>,
     notes_found: Worker<NotesFound>,
-    info_sidebar: Reactive<InfoSidebarLook>,
+    info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
     shell: WrappedShared<NotebookShell>,
 }
@@ -113,7 +113,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         note_list_offset,
         search_asked_again,
         notes_found,
-        info_sidebar: Reactive::new("info sidebar look", shell.borrow().info_sidebar_look()),
+        info_sidebar_look: Reactive::new("info sidebar look", shell.borrow().info_sidebar_look()),
         info_sidebar_notes: Reactive::new(
             "info sidebar notes",
             shell.borrow().info_sidebar_notes(),
@@ -141,7 +141,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.marked_note_row.set(shell.marked_note_row());
     values.revealed_note_row.set(shell.revealed_note_row());
     values.glided_note_row.set(shell.glided_note_row());
-    values.info_sidebar.set(shell.info_sidebar_look());
+    values.info_sidebar_look.set(shell.info_sidebar_look());
     values.info_sidebar_notes.set(shell.info_sidebar_notes());
 }
 
@@ -157,7 +157,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::SearchEdited(text) => shell.borrow_mut().edit_search(text),
         AppNews::SearchFinished(end) => shell.borrow_mut().finish_search(end),
         AppNews::DatesPressed => shell.borrow_mut().press_dates(),
-        AppNews::NoteActionsPressed(key) => shell.borrow_mut().press_note_actions(key),
+        AppNews::NoteActionsPressed(note) => shell.borrow_mut().press_note_actions(note),
     }
     shell
 }
@@ -230,7 +230,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         component(
             "info sidebar",
             InfoSidebarProps {
-                look: values.info_sidebar,
+                look: values.info_sidebar_look,
                 notes: values.info_sidebar_notes,
                 dates_pressed: || AppNews::DatesPressed,
                 note_actions_pressed: AppNews::NoteActionsPressed,
