@@ -96,9 +96,12 @@ impl ScriptRun {
                 }
             }
             ToolbarStep::ExpectToolbarScaling(expected) => {
-                let drawn = self
-                    .drawn_toolbar_row()
-                    .map_or(Scaling::NONE, |row| row.scaling);
+                let Some(drawn) = self.drawn_toolbar_row().map(|row| row.scaling) else {
+                    return Err(format!(
+                        "expected the toolbar drawn at {}, but the last frame drew no toolbar",
+                        said_scaling(expected)
+                    ));
+                };
                 if scalings_match(drawn, expected) {
                     Ok(())
                 } else {

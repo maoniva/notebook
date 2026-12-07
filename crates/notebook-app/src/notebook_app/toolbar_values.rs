@@ -10,8 +10,8 @@ use crate::shell::NotebookShell;
 pub(super) struct ToolbarValues {
     bar: Reactive<PlacedRow>,
     menu: Reactive<PlacedRow>,
-    coming: BarComing,
-    coming_and_going: Reactive<ToolbarComingAndGoing>,
+    coming_progress: BarComing,
+    coming_motion: Reactive<ToolbarComingAndGoing>,
     paste_control: Reactive<Option<PlatformPasteControl>>,
 }
 
@@ -23,8 +23,8 @@ impl ToolbarValues {
         Self {
             bar: Reactive::new("toolbar placed bar", shell.toolbar_placed_bar()),
             menu: Reactive::new("toolbar placed menu", shell.toolbar_placed_menu()),
-            coming,
-            coming_and_going: Reactive::new(
+            coming_progress: coming,
+            coming_motion: Reactive::new(
                 "toolbar coming and going",
                 shell.toolbar_coming_and_going(),
             ),
@@ -35,7 +35,7 @@ impl ToolbarValues {
     pub(super) fn stamp(self, shell: &NotebookShell) {
         self.bar.set(shell.toolbar_placed_bar());
         self.menu.set(shell.toolbar_placed_menu());
-        self.coming_and_going.set(shell.toolbar_coming_and_going());
+        self.coming_motion.set(shell.toolbar_coming_and_going());
         self.paste_control.set(shell.paste_control_drawn());
     }
 
@@ -43,8 +43,8 @@ impl ToolbarValues {
         ToolbarProps {
             bar: self.bar,
             menu: self.menu,
-            coming: self.coming,
-            coming_and_going: self.coming_and_going,
+            coming_progress: self.coming_progress,
+            coming_motion: self.coming_motion,
             paste_control: self.paste_control,
         }
     }

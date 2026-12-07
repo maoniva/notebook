@@ -299,8 +299,8 @@ app records it drew it.
 
 **The check after every frame.** After each `refresh` and `force frame` that drew, the runner checks the app's records
 of that frame against the display list and fails the step that drew when they disagree, naming both, whatever the
-script expects after it. The state expectations (`expect viewport offset`, `expect toolbar opacity`, `expect strip
-offset`, the sidebars' places) stay on the app, tied to the list by this check. It reads the items where the list lays
+script expects after it. The state expectations (`expect viewport offset`, `expect strip offset`, the sidebars'
+places) stay on the app, tied to the list by this check. It reads the items where the list lays
 them out, before clips, fades and scalings, and checks:
 
 - each block the app records it drew (`NotebookApp::drawn_blocks`) against its glyph runs, read as `expect block tops`

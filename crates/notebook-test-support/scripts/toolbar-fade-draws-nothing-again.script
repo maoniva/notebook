@@ -25,6 +25,7 @@ press keys for cancel
 refresh
 expect toolbar opacity 255
 expect nothing drawn again
+expect layer groups covering 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 241 222 326 by 36
 wait 60 ms
 refresh
 expect toolbar opacity 108

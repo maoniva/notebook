@@ -367,3 +367,13 @@ fn notes_drawn_where_they_were_in_both_frames_show_no_drift() {
         Ok(None)
     );
 }
+
+#[test]
+fn the_toolbar_scale_fails_on_a_frame_that_draws_no_toolbar() {
+    let text = format!("{SCENE}refresh\nexpect toolbar scale 1 about 0 0\n");
+
+    assert_eq!(
+        failure_of("toolbar-scale-none", &text),
+        "6: expected the toolbar drawn at a scale of 1.0000 about 0 0, but the last frame drew no toolbar"
+    );
+}

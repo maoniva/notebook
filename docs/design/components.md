@@ -377,7 +377,7 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
 - `View::draws_over_selection` marks the child of the root from which the views draw over the selection: on a host
   that draws the selection, the root's group holds the children before it, and `Frame::over_selection` holds the
   groups of it and those after it.
-- `Frame::paste_control` is the first that a wrapped control gives through `WrappedControl::paste_control`.
+- `Frame::paste_control` is the first that a view places, in tree order, through the leaf trait's `paste_control`.
 - An event `other_events` turns into an action is reported `Handled`, whatever applying it does
   (`docs/not-yet.md`).
 - Drawing a wrapped screen takes the shared state mutably, since the notebook view keeps the last frame's record and
@@ -586,8 +586,8 @@ by the ticket that builds it.
   Its drawing reads only the row, compared by how each control looks. It draws; the row's input stays with its user
   while the old controls stay (`docs/not-yet.md`).
 - **The paste control's place** (#337): `paste_control_place(place)`, a leaf of no size that puts the platform's paste
-  control where a property says into `Frame::paste_control`, through the leaf trait's `paste_control`, after any
-  wrapped control that gives one, until the platform views are slots (#341).
+  control where a property says into `Frame::paste_control`, through the leaf trait's `paste_control`, the first such
+  view in tree order that gives one, until the platform views are slots (#341).
 - **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
   takes every host event before the views, moves its animations on before each frame, draws in its view's
   coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's

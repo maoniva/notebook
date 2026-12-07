@@ -24,9 +24,8 @@ impl<A, P: Property<Option<PlatformPasteControl>>> Leaf<A> for PasteControlPlace
 
 /// A view of no size that puts the platform's paste control into the frame's `paste_control` where a property says.
 ///
-/// It puts it nowhere for `None`. The first such view in tree order whose property gives one places it, after any
-/// wrapped control that gives one. It stands for the paste control's slot until the frame holds platform views as
-/// slots.
+/// It puts it nowhere for `None`. The first such view in tree order whose property gives one places it. It stands for
+/// the paste control's slot until the frame holds platform views as slots.
 #[must_use]
 pub fn paste_control_place<A>(place: impl Property<Option<PlatformPasteControl>>) -> View<A> {
     let mut view = leaf("paste control place", PasteControlPlace { place });
