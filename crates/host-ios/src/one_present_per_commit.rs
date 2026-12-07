@@ -61,6 +61,14 @@ impl OnePresentPerCommit {
         self.presented_in_commit = true;
     }
 
+    /// Notes that the frame a layout pass drew in this commit is the one the layer already shows. It stands for the
+    /// commit's frame as a presented one does: the app, still wanting a frame, is drawn again at the next refresh,
+    /// where another pass within this commit would only lay out again at once, as many times as UIKit allows before
+    /// the commit, and keep the main thread from the refresh's display links.
+    pub const fn note_already_on_screen(&mut self) {
+        self.presented_in_commit = true;
+    }
+
     /// Starts afresh for the next commit, and says whether a frame was held for it.
     pub const fn end_commit(&mut self) -> AfterCommit {
         let held = self.frame_held;

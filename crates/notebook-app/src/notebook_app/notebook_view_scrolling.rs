@@ -122,6 +122,10 @@ impl NotebookApp {
         self.notebook_view_scrolling.scroll_view.motion() != ScrollerMotion::Settled
     }
 
+    pub(super) fn notebook_is_dragged(&self) -> bool {
+        self.notebook_view_scrolling.scroll_view.motion() == ScrollerMotion::Dragging
+    }
+
     fn notebook_is_in_momentum(&self) -> bool {
         self.notebook_view_scrolling.scroll_view.motion() == ScrollerMotion::Decelerating
     }

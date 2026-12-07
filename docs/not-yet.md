@@ -18,6 +18,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Composing text that holds a line break. Applying `Compose` leaves line breaks out. | `notebook-editor` (`interface_model/composing.rs`) |
 | Keeping a composition while an input method replaces text in another block. The composition ends first. | `notebook-app` |
 | Hiding the caret while composing, which winit's `Preedit` with no selection asks for. The Linux host puts the caret at the end of the composing text. | `host-linux`, `notebook-app` |
+| The end of an announced keyboard move in a window that does not fill the screen. `KeyboardFollowing::announced_move` converts the screen's rectangle from the window's coordinates, which agree only while the window fills the screen, as on the iPhone; an iPad in split view or Stage Manager would want the screen's coordinate space. | `host-ios` (`keyboard_following.rs`) |
 | Clauses of composing text on iOS. The host takes `setMarkedText:selectedRange:` alone, so the app draws one underline. | `host-ios` (`text_input_view.rs`), with `setAttributedMarkedText:selectedRange:` |
 | Input methods on X11 beyond plain composing: surrounding text, the selection, deleting around the caret, the caret's size, the content type and resetting a composition, which winit's XIM drops (`docs/research/linux-text-input.md`). | `host-linux`, talking to IBus beside winit |
 | Stating the cause of a change on Wayland (`set_text_change_cause`), which winit never sends. | `host-linux` |
