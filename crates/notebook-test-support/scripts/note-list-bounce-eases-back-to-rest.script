@@ -1,7 +1,9 @@
-# On the iPhone the note list bounces in the host's scroller: pulled past either end and let go, it eases back to its
-# resting place on the scroller's own path, and every frame draws the rows where the scroller is, to the device pixel,
-# with no step bigger than the scroller's own. The app asks no move of the scroller through the bounce, so nothing
-# stops it short or moves it further than UIKit does (#512).
+# On the iPhone the note list bounces in the host's scroller. This guards the app's side of the bounce: pulled past
+# either end and let go, every frame draws the rows where the scroller is, to the device pixel, and the app asks no
+# move of the scroller while it eases back to the end it rests at. A scroller that settles past an end is moved back
+# to that end in one jump. That is the jump of #512, whose cause was the iOS host's, which let UIKit rest the scroll
+# view the safe area's inset past each end: the test host plays no inset, so `tools/ios-scenarios/s23-note-list-bounce.sh`
+# shows the host's side, in the simulator.
 
 notebook "Journal"
 note
@@ -103,3 +105,18 @@ refresh
 expect no frame
 expect scroller "note list" at 0 of 1097
 expect scroller moves "note list" none
+
+# Settled past an end, as UIKit rested it with the inset of the home indicator or the status bar, the scroller is
+# jumped back to the end at the next frame laid out.
+move scroller "note list" to 331 decelerating
+refresh
+move scroller "note list" to 331 settled
+refresh
+force frame
+expect scroller moves "note list" 297 of 1097 for jump
+move scroller "note list" to -47 decelerating
+refresh
+move scroller "note list" to -47 settled
+refresh
+force frame
+expect scroller moves "note list" 0 of 1097 for jump

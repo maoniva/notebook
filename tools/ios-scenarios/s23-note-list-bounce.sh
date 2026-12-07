@@ -1,14 +1,16 @@
 #!/bin/bash
 # The note list pulled past its start and let go, then past its end and let go, bounces back in its own scroll view
-# and eases into its resting place there, at the app's ends, with no jump at the end of the bounce (#512). The notes
-# sidebar is opened with a pan from the left edge, with the keyboard down. Where the note list's scroll view is
-# scrolled to is recorded at each refresh of the screen from just before the first pull, after the reading's "|" as
-# "note list=<offset>", into app-scrolled-recording.txt. Only the app runs it, on a library made by
-# `generate-library --text note.txt`, whose one note is shorter than the list, so both pulls rest at its start, 0.
-# For each pull the last lines give where the scroll view went once let go, refresh by refresh, and its last step into
-# its rest; the last line says whether both came back to 0 without once moving away from it, the last step no larger
-# than a point. Before #512's fix each eased to the safe area's inset past the start, 62.667 on an iPhone 17 Pro, and
-# then jumped the whole inset back to 0 in one step.
+# and eases into its resting place at each of the app's ends, with no jump at the end of the bounce (#512). The notes
+# sidebar is opened with a pan from the left edge, with the keyboard down; two flicks down take the list to its start
+# before the first pull, and two flicks up take it to its end before the second. Where the note list's scroll view is
+# scrolled to is recorded at each refresh of the screen through all of it, after the reading's "|" as
+# "note list=<offset>", into app-scrolled-recording.txt. Only the app runs it, on a library longer than the list:
+# one made by `generate-library` with `--text note.txt` given 16 times, 16 notes.
+#
+# The list is at rest where its offset holds for 6 refreshes. For each move between two rests the last lines give
+# where it came to rest, how far past that rest it went, and its last step into the rest. The last line says whether
+# the list rested at its start, 0, after going past it, and at an end beyond 0 after going past that, and whether
+# every move's last step into its rest was a point or less.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -17,39 +19,46 @@ out="$SCENARIO_RESULTS/$name"
 rm -rf "$out"
 mkdir -p "$out"
 SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$out" app sleep:1 \
-  "drag:0.05,0.4,0.2,10,450,330,450" sleep:2 shot:opened \
-  record:8 "drag:0.05,0.3,0,200,350,200,550" sleep:4 shot:after-pull-down \
-  "drag:0.05,0.3,0,200,550,200,350" sleep:4.5 shot:after-pull-up >/dev/null
+  "drag:0.05,0.4,0.2,10,450,330,450" sleep:2 shot:opened record:24 \
+  "drag:0.02,0.1,0,200,300,200,700" sleep:2.5 "drag:0.02,0.1,0,200,300,200,700" sleep:3 \
+  "drag:0.05,0.3,0,200,350,200,550" sleep:3 shot:after-pull-down \
+  "drag:0.02,0.1,0,200,700,200,300" sleep:2.5 "drag:0.02,0.1,0,200,700,200,300" sleep:3 \
+  "drag:0.05,0.3,0,200,550,200,350" sleep:4 shot:after-pull-up >/dev/null
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import os, re, sys
+REST_REFRESHES = 6
 out = sys.argv[1]
-frames = []
+offsets = []
 for line in open(os.path.join(out, "app-scrolled-recording.txt")).read().splitlines():
     found = re.search(r"note list=(-?[0-9.]+)", line.rpartition("|")[2])
     if found:
-        frames.append((float(line.split()[0]), float(found.group(1))))
-if not frames:
+        offsets.append(float(found.group(1)))
+if not offsets:
     raise SystemExit("no offset of the note list was recorded: was the notes sidebar open?")
-pulls = []
-start = 0
-while start < len(frames):
-    moving = next((index for index in range(start, len(frames)) if frames[index][1] != 0.0), None)
-    if moving is None:
-        break
-    rest = next((index for index in range(moving, len(frames)) if frames[index][1] == 0.0), len(frames) - 1)
-    pulls.append(frames[moving - 1 : rest + 1])
-    start = rest + 1
-results = []
-for number, pull in enumerate(pulls, 1):
-    offsets = [offset for _, offset in pull]
-    farthest = max(offsets, key=abs)
-    let_go = offsets.index(farthest)
-    way_back = offsets[let_go:]
-    toward_rest = all(abs(after) <= abs(before) for before, after in zip(way_back, way_back[1:]))
-    last_step = abs(way_back[-1] - way_back[-2]) if len(way_back) > 1 else 0.0
-    results.append(way_back[-1] == 0.0 and toward_rest and last_step <= 1.0)
-    print(f"pull {number}: farthest {farthest:.3f}; way back "
-          + " ".join(f"{offset:.3f}" for offset in way_back)
-          + f"; last step {last_step:.3f}; rests at {way_back[-1]:.3f}")
-print("as expected" if len(results) == 2 and all(results) else "NOT as expected")
+at_rest = [
+    index >= REST_REFRESHES - 1 and len(set(offsets[index - REST_REFRESHES + 1 : index + 1])) == 1
+    for index in range(len(offsets))
+]
+moves = []
+moving_from = None
+for index, rested in enumerate(at_rest):
+    if not rested and moving_from is None and index > 0 and at_rest[index - 1]:
+        moving_from = index
+    if rested and moving_from is not None:
+        start_of_rest = index - REST_REFRESHES + 1
+        moves.append(offsets[moving_from - 1 : start_of_rest + 1])
+        moving_from = None
+bounced_at_start = bounced_at_end = False
+small_last_steps = True
+for move in moves:
+    rest = move[-1]
+    came_back_down = max(move) > move[0]
+    past = min(move) - rest if rest == 0.0 else (max(move) - rest if came_back_down else 0.0)
+    last_step = abs(move[-1] - move[-2])
+    small_last_steps &= last_step <= 1.0
+    bounced_at_start |= rest == 0.0 and past < 0.0
+    bounced_at_end |= rest > 0.0 and past > 0.0
+    print(f"rests at {rest:.3f}, {past:+.3f} past it; last step {last_step:.3f}")
+expected = bounced_at_start and bounced_at_end and small_last_steps
+print("ALL AS EXPECTED" if expected else "NOT AS EXPECTED")
 PY

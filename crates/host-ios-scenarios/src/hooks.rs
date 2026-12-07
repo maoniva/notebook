@@ -219,10 +219,12 @@ fn act_on_app_scrolling(scene: &AppScene, scroll_view: &UIScrollView, verb: &str
             let _ = std::fs::write(documents().join("kinds.txt"), kinds);
         }
         "scrolled" => {
-            let mut children = String::new();
-            for (name, offset) in scene.child_offsets() {
-                let _ = write!(children, ",{}={offset:.1}", name.0);
-            }
+            let children = child_readings(scene, 1);
+            let children = if children.is_empty() {
+                children
+            } else {
+                format!(",{children}")
+            };
             write_scrolled(scroll_view, argument, &children);
         }
         "record" => record_app(scene, scroll_view, argument),
@@ -289,6 +291,17 @@ fn write_scrolled(scroll_view: &UIScrollView, name: &str, children: &str) {
     let _ = std::fs::write(documents().join(format!("scrolled-{name}.txt")), scrolled);
 }
 
+/// Each child scroll view's offset as `<name>=<offset>`, to `decimals` places, joined by `,`. A name may hold a space,
+/// as "note list" does, so a reading that holds them puts them last, after a mark of its own.
+fn child_readings(scene: &AppScene, decimals: usize) -> String {
+    scene
+        .child_offsets()
+        .iter()
+        .map(|(name, offset)| format!("{}={offset:.decimals$}", name.0))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
 fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
     let scene = scene.clone();
     let reading = move || {
@@ -302,12 +315,7 @@ fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
             .scroll_view()
             .and_then(|scroll_view| scroll_view.window())
             .map_or_else(|| "-".to_owned(), |window| caret_views_on_screen(&window));
-        let children = scene
-            .child_offsets()
-            .iter()
-            .map(|(name, offset)| format!("{}={offset:.3}", name.0))
-            .collect::<Vec<_>>()
-            .join(",");
+        let children = child_readings(&scene, 3);
         format!("{} {carets} |{children}", text_reading(selection, shown))
     };
     record(scroll_view, argument, Box::new(reading));
