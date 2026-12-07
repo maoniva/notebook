@@ -222,7 +222,11 @@ and no effect or observer is introduced.
   store offers no undo, and a draft lost when its component goes is lost as a closed dialog's is.
 - **Scripts see every action of every store**, named by its store, through the kit's record of the actions applied for
   the last frame, the root's named `app`: `expect actions applied "form: Draft(\"A\")"`. A test reads the same as one
-  of the root's actions.
+  of the root's actions. A store's name is what the record names it by, so two stores alive at once are given names of
+  their own where a script must tell them apart, and none is named `app`. The record is the action as Rust writes it
+  for debugging, so a renamed variant changes the scripts that name it.
+- **Its model is one reactive value of its scope**, which no view reads: it is held there so that it goes with the
+  scope, and is written after each of its actions with no reader to run again.
 
 As built (#346): `store(name, StoreParts { model, make_values, stamp_values, apply })` makes a `Store`, a `Copy`
 handle whose `values()` are its fields' values; `View::sending_to(store)` makes a view whose actions go to the store,

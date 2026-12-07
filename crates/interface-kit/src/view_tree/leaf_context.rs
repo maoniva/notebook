@@ -10,7 +10,7 @@ use crate::view_tree::sent::{Sent, SentMap};
 
 const FIRST_KIT_REQUEST_ID: u64 = 1 << 32;
 
-/// What the views asked for while the kit handled an event: actions for the app, and requests for the host, each
+/// What the views asked for while the kit handled an event: actions for the app or a store between a view and the root, and requests for the host, each
 /// service's reply owed to the leaf that asked.
 pub struct KitRequests<A> {
     actions: Vec<Sent<A>>,
@@ -178,7 +178,8 @@ impl<'kit, A> LeafContext<'kit, A> {
         }
     }
 
-    /// Sends `action` to the app, which applies it once the event is handled.
+    /// Sends `action` up from the leaf: to the store or the mapping at the nearest boundary around it, or to the app,
+    /// which applies it once the event is handled.
     pub fn send(&mut self, action: A) {
         self.send_sent(Sent::Action(action));
     }

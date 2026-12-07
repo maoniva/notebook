@@ -1,6 +1,6 @@
 # The form's store lives in the form's scope: closing the form drops it with its draft and its step, and the form
 # opened again starts from the store's first model, with no draft and at the first step. The page's own words, in the
-# page's model, stay.
+# page's model, stay. That the store's values leave the arena is counted in the kit's test of stores.
 controls store
 host linux desktop
 app area 400 by 400

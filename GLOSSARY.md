@@ -17,7 +17,7 @@ a function named `offset` or `offsets` that gives a `TextOffset`.
 **Library**:
 Everything a person keeps in Notebook: all their notebooks and the notes in them. Each device holds a copy, and sync
 keeps the copies the same.
-_Avoid_: Database, store, vault
+_Avoid_: Database, store, vault (the interface kit's store, a model beside one screen, is another thing: `docs/architecture.md`)
 _Not in code_: vault
 
 **Notebook**:

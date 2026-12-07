@@ -1,7 +1,11 @@
+use drawing::DisplayList;
 use geometry::Size;
-use host_contract::{App, HostEvent, HostEventKind, PointerPhase};
+use host_contract::{
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, PointerEvent, PointerPhase,
+};
 use interface_kit::{
-    KitApp, KitParts, Store, StoreParts, TextLook, View, column, component, shown_when, store, text,
+    DrawContext, KitApp, KitParts, Leaf, LeafContext, Store, StoreParts, TextLook, View, column,
+    component, leaf, shown_when, store, text,
 };
 use reactive_values::{Reactive, Readable, live_values, scope};
 
@@ -113,6 +117,28 @@ fn bumper(_: ()) -> View<FormAction> {
         .sending_to(bumper)
 }
 
+struct HoldingLeaf;
+
+impl Leaf<FormAction> for HoldingLeaf {
+    fn measure(&self) -> Size {
+        Size::new(40.0, 20.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn pointer(
+        &self,
+        pointer: &PointerEvent,
+        _: HostTime,
+        context: &mut LeafContext<'_, FormAction>,
+    ) -> EventOutcome {
+        if pointer.phase == PointerPhase::Up {
+            context.send(FormAction::Add);
+        }
+        EventOutcome::Handled
+    }
+}
+
 fn form(_: ()) -> View<AppAction> {
     let form: Store<FormModel, FormValues, FormAction, AppAction> = store("form", FORM);
     let values = form.values();
@@ -126,7 +152,10 @@ fn form(_: ()) -> View<AppAction> {
             .style(sized(40.0, 20.0))
             .on_press(FormAction::Done),
         component("stepper", (), stepper).map_actions(FormAction::Step),
-        component("bumper", (), bumper),
+        column((
+            component("bumper", (), bumper),
+            leaf("holder", HoldingLeaf).hit_kind(HitKind::Control),
+        )),
         text(
             TextLook::WORDS,
             values.count.map(|count| format!("{count}")),
@@ -266,22 +295,42 @@ fn a_store_goes_with_its_component_and_a_new_one_starts_from_its_model() {
     let mut app = started();
     press(&mut app, 10, 10.0, 10.0);
     app.draw_frame(frame_at(16));
-    let with_form = live_values();
+    assert_eq!(live_values(), 77);
 
     app.handle_event(at(20, HostEventKind::WindowFocus(false)));
     app.draw_frame(frame_at(32));
-    let without_form = live_values();
+    assert_eq!(live_values(), 22);
     app.handle_event(at(40, HostEventKind::WindowFocus(true)));
     app.draw_frame(frame_at(48));
 
-    assert!(
-        without_form + 3 <= with_form,
-        "the form's store and its two fields are dropped: {with_form} live values with it, {without_form} without"
-    );
-    assert_eq!(live_values(), with_form);
+    assert_eq!(live_values(), 77);
     press(&mut app, 50, 10.0, 30.0);
     app.draw_frame(frame_at(64));
     assert_eq!(app.actions_applied(), ["form: Done", "app: FormDone(0)"]);
+}
+
+#[test]
+fn a_leaf_holding_the_pointer_sends_its_store_an_action_on_the_release() {
+    let mut app = started();
+
+    press(&mut app, 10, 10.0, 90.0);
+    app.draw_frame(frame_at(16));
+
+    assert_eq!(app.actions_applied(), ["form: Add"]);
+}
+
+#[test]
+fn an_action_for_a_store_gone_since_its_view_took_the_pointer_falls_away() {
+    let mut app = started();
+    let pointer = |phase| crate::support::mouse(phase, 10.0, 90.0);
+    app.handle_event(at(10, HostEventKind::Pointer(pointer(PointerPhase::Down))));
+    app.handle_event(at(20, HostEventKind::WindowFocus(false)));
+    app.draw_frame(frame_at(32));
+
+    app.handle_event(at(40, HostEventKind::Pointer(pointer(PointerPhase::Up))));
+    app.draw_frame(frame_at(48));
+
+    assert_eq!(app.actions_applied(), [] as [&str; 0]);
 }
 
 #[test]
@@ -306,11 +355,11 @@ fn a_store_made_outside_a_set_up_panics_naming_it() {
 
 #[test]
 fn a_store_made_in_a_set_up_lives_in_its_scope() {
-    let before = live_values();
     let (form, owner) = scope("form scope", || store("scoped form", FORM));
     assert_eq!(form.values().count.get(), 0);
+    assert_eq!(live_values(), 3);
 
     drop(owner);
 
-    assert_eq!(live_values(), before);
+    assert_eq!(live_values(), 0);
 }

@@ -57,7 +57,7 @@ pub fn store<M, V, B, U>(name: &'static str, parts: StoreParts<M, V, B, U>) -> S
 where
     M: Clone + PartialEq + ValueData + 'static,
     V: Copy + 'static,
-    B: Clone + Send + Debug + 'static,
+    B: Clone + ValueData + Debug + 'static,
     U: 'static,
 {
     let StoreParts {
@@ -80,7 +80,7 @@ impl<M, V, B, U> Store<M, V, B, U>
 where
     M: Clone + PartialEq + ValueData + 'static,
     V: Copy + 'static,
-    B: Clone + Send + Debug + 'static,
+    B: Clone + ValueData + Debug + 'static,
     U: 'static,
 {
     /// The reactive values of its model's fields, which its component and their children read through their props.
@@ -90,6 +90,9 @@ where
     }
 
     fn apply_action(self, action: B, record: &mut ActionRecord) -> Option<U> {
+        if !self.model.is_live() {
+            return None;
+        }
         if let Some(record) = record {
             record.push(format!("{}: {action:?}", self.name));
         }
@@ -101,7 +104,7 @@ where
     }
 }
 
-impl<B: Clone + Send + Debug + 'static> View<B> {
+impl<B: Clone + ValueData + Debug + 'static> View<B> {
     /// The view, whose actions of type `B`, sent by any view inside it, go to `store`; what the store's function sends
     /// up goes on to the parent, of type `U`, in the same event, after the store's own action.
     #[must_use]

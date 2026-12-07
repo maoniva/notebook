@@ -124,6 +124,12 @@ impl<T: PartialEq + 'static> Reactive<T> {
         reactive.changed_at.set(next_stamp());
     }
 
+    /// Whether the value is still held, its scope not dropped; a read of a value that is not panics.
+    #[must_use]
+    pub fn is_live(self) -> bool {
+        arena::is_live(self.id)
+    }
+
     /// The stamp of the value's last change.
     #[track_caller]
     #[must_use]
