@@ -335,6 +335,16 @@ pub trait ScriptHost {
         Err("this host's keyboard floats no caret".to_owned())
     }
 
+    /// The platform view slots of the last frame, each in the app area, and how many stretches between them draw
+    /// something, as the host recorded them.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot tell.
+    fn slots_laid(&self) -> Result<(Vec<host_contract::PlatformViewSlot>, usize), String> {
+        Err("this host cannot tell where the last frame's platform view slots sit".to_owned())
+    }
+
     /// Where the last frame named the platform's paste control, or an error for a host that cannot tell.
     ///
     /// # Errors

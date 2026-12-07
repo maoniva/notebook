@@ -92,7 +92,9 @@ fn drawn_items(items: &[DisplayItem], controls: &[Rect]) -> Vec<Drawn> {
                 assert_eq!(group.layer, None);
                 Drawn::Group(group.opacity, drawn_items(group.items.items(), controls))
             }
-            DisplayItem::FillRectFadingDown { .. } | DisplayItem::FillRectFadingUp { .. } => {
+            DisplayItem::FillRectFadingDown { .. }
+            | DisplayItem::FillRectFadingUp { .. }
+            | DisplayItem::PlatformViewSlot(_) => {
                 panic!("a row of controls draws no fade into the paper")
             }
         })

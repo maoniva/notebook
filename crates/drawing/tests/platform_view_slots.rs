@@ -1,0 +1,190 @@
+use drawing::{
+    ClippedPlace, Colour, DisplayItem, DisplayList, Group, Layer, PlatformPasteControl,
+    PlatformViewSlot,
+};
+use geometry::{Point, Rect, Scaling, Size, Vector};
+
+const INK: Colour = Colour::opaque(28, 27, 24);
+
+const fn fill(x: f32, y: f32) -> DisplayItem {
+    DisplayItem::FillRect {
+        rect: Rect::new(Point::new(x, y), Size::new(4.0, 2.0)),
+        colour: INK,
+    }
+}
+
+const fn place(x: f32, y: f32) -> ClippedPlace {
+    let rect = Rect::new(Point::new(x, y), Size::new(100.0, 40.0));
+    ClippedPlace {
+        rect,
+        clip: rect,
+        clip_corner_radius: 0.0,
+    }
+}
+
+const fn selection_views(x: f32, y: f32) -> DisplayItem {
+    DisplayItem::PlatformViewSlot(PlatformViewSlot::SelectionViews(place(x, y)))
+}
+
+fn paste_control(x: f32, y: f32) -> PlatformPasteControl {
+    PlatformPasteControl {
+        place: place(x, y),
+        ink: INK,
+        fill: Colour::opaque(255, 254, 252),
+        opacity: 200,
+        scaling: Scaling::new(Point::new(x + 50.0, y + 20.0), 0.5),
+        takes_presses: false,
+    }
+}
+
+fn list(items: Vec<DisplayItem>) -> DisplayList {
+    let mut list = DisplayList::new();
+    for item in items {
+        list.push(item);
+    }
+    list
+}
+
+const fn layer(key: u64) -> Layer {
+    Layer {
+        key,
+        content_number: 1,
+        covered: Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 600.0)),
+    }
+}
+
+#[test]
+#[should_panic(expected = "a platform view slot inside a group that is scaled, turned or faded")]
+fn a_slot_inside_a_fading_group_is_refused() {
+    let faded = Group::new(list(vec![fill(0.0, 0.0), selection_views(0.0, 0.0)])).faded(128);
+    let mut frame = DisplayList::new();
+    frame.push(DisplayItem::Group(faded));
+}
+
+#[test]
+#[should_panic(expected = "a platform view slot inside a group that is scaled, turned or faded")]
+fn a_slot_deep_inside_a_scaled_group_is_refused() {
+    let plain = Group::new(list(vec![selection_views(0.0, 0.0)]));
+    let scaled = Group::new(list(vec![DisplayItem::Group(plain)]))
+        .scaled(Scaling::new(Point::new(0.0, 0.0), 0.5));
+    let mut frame = DisplayList::new();
+    frame.push(DisplayItem::Group(scaled));
+}
+
+#[test]
+#[should_panic(expected = "a platform view slot inside a layer group other than the root")]
+fn a_slot_inside_a_layer_group_other_than_the_root_is_refused() {
+    let pane = Group::new(list(vec![selection_views(0.0, 0.0)])).layered(layer(2));
+    let root = Group::new(list(vec![DisplayItem::Group(pane)])).layered(layer(1));
+    let mut frame = DisplayList::new();
+    frame.push(DisplayItem::Group(root));
+}
+
+#[test]
+#[should_panic(expected = "a platform view slot inside a layer group other than the root")]
+fn a_slot_inside_a_clipped_layer_group_is_refused() {
+    let content = Group::new(list(vec![selection_views(0.0, 0.0)])).layered(layer(2));
+    let mut frame = DisplayList::new();
+    frame.push(DisplayItem::Clip {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 600.0)),
+        corner_radius: 0.0,
+        items: list(vec![DisplayItem::Group(content)]),
+    });
+}
+
+#[test]
+fn a_list_without_slots_is_one_stretch_of_itself() {
+    let frame = list(vec![
+        fill(0.0, 0.0),
+        DisplayItem::Group(Group::new(list(vec![fill(1.0, 1.0)])).faded(100)),
+    ]);
+
+    let split = frame.split_at_slots();
+
+    assert_eq!(split.slots, Vec::new());
+    assert_eq!(frame.slots(), Vec::new());
+    assert_eq!(split.stretches, vec![frame]);
+}
+
+#[test]
+fn slots_split_the_list_into_the_stretches_between_them_each_slot_in_the_app_area() {
+    let pane = Group::new(list(vec![
+        fill(1.0, 1.0),
+        selection_views(5.0, 6.0),
+        fill(2.0, 2.0),
+    ]))
+    .moved(Vector::new(10.0, 20.0));
+    let root = Group::new(list(vec![
+        fill(0.0, 0.0),
+        DisplayItem::Group(pane),
+        fill(3.0, 3.0),
+        DisplayItem::PlatformViewSlot(PlatformViewSlot::PasteControl(paste_control(30.0, 40.0))),
+    ]))
+    .layered(layer(1));
+    let frame = list(vec![DisplayItem::Group(root)]);
+
+    let split = frame.split_at_slots();
+
+    assert_eq!(frame.slots(), split.slots);
+    assert_eq!(
+        split.slots,
+        vec![
+            PlatformViewSlot::SelectionViews(place(15.0, 26.0)),
+            PlatformViewSlot::PasteControl(paste_control(30.0, 40.0)),
+        ]
+    );
+    let first_pane = Group::new(list(vec![fill(1.0, 1.0)])).moved(Vector::new(10.0, 20.0));
+    let second_pane = Group::new(list(vec![fill(2.0, 2.0)])).moved(Vector::new(10.0, 20.0));
+    assert_eq!(
+        split.stretches,
+        vec![
+            list(vec![DisplayItem::Group(
+                Group::new(list(vec![fill(0.0, 0.0), DisplayItem::Group(first_pane)]))
+                    .layered(layer(1))
+            )]),
+            list(vec![DisplayItem::Group(
+                Group::new(list(vec![DisplayItem::Group(second_pane), fill(3.0, 3.0)]))
+                    .layered(layer(1))
+            )]),
+            DisplayList::new(),
+        ]
+    );
+}
+
+#[test]
+fn a_slot_moved_by_a_vector_moves_its_place_and_the_point_it_is_scaled_about() {
+    let moved =
+        DisplayItem::PlatformViewSlot(PlatformViewSlot::PasteControl(paste_control(30.0, 40.0)))
+            .moved_by(Vector::new(-20.0, 5.0));
+
+    assert_eq!(
+        moved,
+        DisplayItem::PlatformViewSlot(PlatformViewSlot::PasteControl(paste_control(10.0, 45.0)))
+    );
+}
+
+#[test]
+fn stretches_joined_draw_one_over_another_as_one_list() {
+    let frame = list(vec![
+        fill(0.0, 0.0),
+        selection_views(0.0, 0.0),
+        fill(1.0, 1.0),
+        DisplayItem::PlatformViewSlot(PlatformViewSlot::PasteControl(paste_control(30.0, 40.0))),
+        fill(2.0, 2.0),
+    ]);
+
+    let split = frame.split_at_slots();
+
+    assert_eq!(split.selection_views_slot(), Some(0));
+    assert_eq!(split.joined(0..1), list(vec![fill(0.0, 0.0)]));
+    assert_eq!(
+        split.joined(1..3),
+        list(vec![fill(1.0, 1.0), fill(2.0, 2.0)])
+    );
+    assert_eq!(
+        list(vec![fill(0.0, 0.0)])
+            .split_at_slots()
+            .selection_views_slot(),
+        None
+    );
+}

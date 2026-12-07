@@ -77,37 +77,39 @@ pub struct DrawnFont {
     pub axes: Vec<(String, f32)>,
 }
 
-/// Every item `frame` draws, in drawing order: its display list, then what it gives to go over the selection.
+/// Every item `frame` draws, in drawing order.
 #[must_use]
 pub fn drawn_items(frame: &Frame) -> Vec<DrawnItem> {
+    list_drawn_items(&frame.display_list, frame.size)
+}
+
+fn list_drawn_items(list: &DisplayList, size: Size) -> Vec<DrawnItem> {
     let mut items = Vec::new();
-    let whole_area = Rect::new(Point::new(0.0, 0.0), frame.size);
-    for list in [&frame.display_list, &frame.over_selection] {
-        read_list(list, Placing::app_area(whole_area), &mut items);
-    }
+    let whole_area = Rect::new(Point::new(0.0, 0.0), size);
+    read_list(list, Placing::app_area(whole_area), &mut items);
     items
 }
 
 /// Whether two frames show the same, as a host presents them.
 ///
-/// They show the same with the same size, scale and platform paste control, and the same items drawn under the
-/// selection and over it, whatever key or content number their layer groups carry.
+/// They show the same with the same size and scale, the same platform view slots and the same items drawn in each
+/// stretch between them, whatever key or content number their layer groups carry.
 #[must_use]
 pub fn frames_show_the_same(first: &Frame, second: &Frame) -> bool {
-    let under_selection = |frame: &Frame| Frame {
-        over_selection: DisplayList::new(),
-        ..frame.clone()
-    };
-    let over_selection = |frame: &Frame| Frame {
-        display_list: frame.over_selection.clone(),
-        over_selection: DisplayList::new(),
-        ..frame.clone()
-    };
+    let first_split = first.display_list.split_at_slots();
+    let second_split = second.display_list.split_at_slots();
     first.size == second.size
         && first.scale == second.scale
-        && first.paste_control == second.paste_control
-        && drawn_items(&under_selection(first)) == drawn_items(&under_selection(second))
-        && drawn_items(&over_selection(first)) == drawn_items(&over_selection(second))
+        && first_split.slots == second_split.slots
+        && first_split.stretches.len() == second_split.stretches.len()
+        && first_split
+            .stretches
+            .iter()
+            .zip(&second_split.stretches)
+            .all(|(first_stretch, second_stretch)| {
+                list_drawn_items(first_stretch, first.size)
+                    == list_drawn_items(second_stretch, second.size)
+            })
 }
 
 /// The rectangle each layer group of `frame`'s display list covers, placed in the app area, in drawing order.
@@ -173,9 +175,11 @@ impl PlacedGlyphRun<'_> {
 pub fn placed_glyph_runs(frame: &Frame) -> Vec<PlacedGlyphRun<'_>> {
     let mut runs = Vec::new();
     let whole_area = Rect::new(Point::new(0.0, 0.0), frame.size);
-    for list in [&frame.display_list, &frame.over_selection] {
-        place_runs(list, Placing::app_area(whole_area), &mut runs);
-    }
+    place_runs(
+        &frame.display_list,
+        Placing::app_area(whole_area),
+        &mut runs,
+    );
     runs
 }
 
@@ -204,9 +208,11 @@ pub fn laid_out_items(frame: &Frame) -> Vec<DrawnItem> {
         Point::new(f32::MIN / 2.0, f32::MIN / 2.0),
         Size::new(f32::MAX, f32::MAX),
     );
-    for list in [&frame.display_list, &frame.over_selection] {
-        read_laid_out(list, Placing::app_area(everywhere), &mut items);
-    }
+    read_laid_out(
+        &frame.display_list,
+        Placing::app_area(everywhere),
+        &mut items,
+    );
     items
 }
 
@@ -414,7 +420,7 @@ fn read_item(item: &DisplayItem, placing: &Placing) -> Option<DrawnItem> {
             placing.rect(stroke_bounds(path, *width)?),
         ),
         DisplayItem::GlyphRun(run) => read_glyph_run(run, placing)?,
-        DisplayItem::Clip { .. } | DisplayItem::Group(_) => {
+        DisplayItem::Clip { .. } | DisplayItem::Group(_) | DisplayItem::PlatformViewSlot(_) => {
             return None;
         }
     };

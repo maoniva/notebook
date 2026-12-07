@@ -75,13 +75,15 @@ pub fn row_path(parent_path: u64, key: u64) -> u64 {
         })
 }
 
-/// What every view's group is drawn with in one frame: the device pixels' scale, the stamp of its last change, and
-/// the part of the app area that shows, which a scroll view narrows to its own rectangle for its content.
+/// What every view's group is drawn with in one frame: the device pixels' scale, the stamp of its last change, the
+/// part of the app area that shows, which a scroll view narrows to its own rectangle for its content, and the address
+/// of the leaf whose view the slot of the platform's selection views follows, on a host that draws the selection.
 #[derive(Clone, Copy)]
 pub struct FrameDrawing {
     pub scale: f32,
     pub scale_stamp: u64,
     pub shown_area: Rect,
+    pub selection_views_leaf: Option<*const ()>,
 }
 
 /// What one layer's views add up to while the frame is drawn: the newest stamp they read, what their items cover, in
@@ -161,6 +163,21 @@ impl LayerContent {
             content_number,
             newest_stamp: self.newest_stamp,
             wrapped_drawn: self.wrapped_drawn,
+        }
+    }
+
+    /// Adds what a layer declared inside this one added up to, which is drawn as part of this one since it holds a
+    /// platform view slot: its stamps, what its wrapped controls drew, and what it covers, from `place` in this one.
+    pub fn take_in(&mut self, inner: &Self, place: Point) {
+        self.note_stamp(inner.newest_stamp);
+        if let Some(covered) = inner.covered {
+            self.cover(Rect::new(
+                Point::new(place.x + covered.origin.x, place.y + covered.origin.y),
+                covered.size,
+            ));
+        }
+        for drawn in inner.wrapped_drawn.iter().flatten() {
+            self.note_wrapped_drawn(drawn);
         }
     }
 

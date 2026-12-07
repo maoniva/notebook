@@ -10,8 +10,6 @@ fn frame_of(display_list: &DisplayList) -> Frame {
         size: WINDOW,
         scale: Scale(1.0),
         display_list: display_list.clone(),
-        paste_control: None,
-        over_selection: DisplayList::new(),
     }
 }
 

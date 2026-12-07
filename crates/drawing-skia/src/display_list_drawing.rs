@@ -64,6 +64,7 @@ fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &Display
             DisplayItem::Group(group) => draw_group(canvas, typefaces, group),
             DisplayItem::RoundedRectShadow(shadow) => fill_shadow(canvas, shadow),
             DisplayItem::GlyphRun(glyph_run) => fill_glyph_run(canvas, typefaces, glyph_run),
+            DisplayItem::PlatformViewSlot(_) => {}
         }
     }
 }

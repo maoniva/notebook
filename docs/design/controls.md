@@ -450,8 +450,9 @@ the app draws.
   both lie. On iOS and macOS that is the order the hosts add their scroll views in.
 - The app answers `HitKind::Toolbar` over an open menu, as it does over the toolbar's menu now: no gesture of the
   platform's begins there, and a finger's pan that starts there scrolls nothing under it. (Built by #129.)
-- On a host that draws the selection, an open menu, a dialog and its scrim are drawn into `Frame::over_selection`,
-  as the toolbar is, so that the platform's selection lies beneath them. (Built by #129 for the menu.)
+- On a host that draws the selection, an open menu, a dialog and its scrim are drawn after the slot of the platform's
+  selection views, as the toolbar is, so that the platform's selection lies beneath them. (Built by #129 for the menu;
+  a slot since #341.)
 
 The toolbar's more menu becomes this menu: #129 left that for later, and rewrote the row of `docs/not-yet.md` as
 "The more menu on the kit's menu".

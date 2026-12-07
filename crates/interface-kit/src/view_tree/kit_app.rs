@@ -73,9 +73,12 @@ pub struct KitParts<M, V, A> {
 /// lends the host that document, and stops the text input when the focus leaves it.
 ///
 /// The model's values are stamped after each action, and after each event and each frame's advance, since a wrapped
-/// control changes a model it shares with the app by itself. On a host that draws the selection, the root's child
-/// marked with [`View::draws_over_selection`] and every child after it are drawn into the frame's `over_selection`.
-/// The frame's platform paste control is the first a view places, in tree order.
+/// control changes a model it shares with the app by itself.
+///
+/// On a host that draws the selection, the view of the leaf whose text input document the kit lends the host is
+/// followed by the slot of the platform's selection views, at the view's place. On a host whose paste control is the
+/// platform's, the slot of the paste control the first view in tree order places ends the root's list. A view whose
+/// group holds a slot gets no layer group, but for the root.
 pub struct KitApp<M, V, A> {
     model: Option<M>,
     values: V,
@@ -411,19 +414,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             scale: state.area.scale.0,
             scale_stamp: self.scale.changed_at(),
             shown_area: Rect::new(origin, state.area.size),
+            selection_views_leaf: state
+                .abilities
+                .draws_selection
+                .then(|| self.text_input_holder())
+                .flatten(),
         };
         self.show_focus();
-        let over_selection_from = state
-            .abilities
-            .draws_selection
-            .then(|| self.tree.first_child_over_selection())
-            .flatten();
-        let (root_group, over_selection) = self.groups_with_overlays(&frame, over_selection_from);
+        let root_group = self.root_group_with_overlays(&frame, state.abilities.paste_control);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
-        self.check_frame(&display_list, over_selection_from);
+        self.check_frame(&display_list);
         if !self.tree.is_still() {
             self.want_frame();
         }
@@ -431,8 +434,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             size: state.area.size,
             scale: state.area.scale,
             display_list,
-            paste_control: self.tree.paste_control(),
-            over_selection,
         };
         self.last_frame = Some(frame.clone());
         frame

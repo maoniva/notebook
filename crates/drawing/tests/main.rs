@@ -1,5 +1,7 @@
 //! Tests of `drawing` through its public interface.
 
+mod platform_view_slots;
+
 use drawing::Colour;
 
 #[test]

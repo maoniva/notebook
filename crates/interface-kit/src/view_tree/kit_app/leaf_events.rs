@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use host_contract::{
     EventOutcome, HostRequest, HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase,
     TextCommand, TextInputDocument, TextInputRequest,
@@ -185,6 +187,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.requests
                 .request(HostRequest::TextInput(TextInputRequest::Changed(changes)));
         }
+    }
+
+    pub(super) fn text_input_holder(&self) -> Option<*const ()> {
+        self.text_input_leaf()
+            .filter(|(_, leaf, _)| leaf.text_input_content_type().is_some())
+            .map(|(_, leaf, _)| leaf)
+            .or_else(|| {
+                self.tree
+                    .leaf_holding_own_text_input()
+                    .map(|(leaf, _)| leaf)
+            })
+            .map(|leaf| Rc::as_ptr(&leaf).cast::<()>())
     }
 
     pub(super) fn lend_text_input(&mut self) -> Option<&mut dyn TextInputDocument> {

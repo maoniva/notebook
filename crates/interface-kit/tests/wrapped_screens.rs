@@ -2,16 +2,14 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Scaling, Size};
+use geometry::{Point, Size};
 use host_contract::{
-    App, ClippedPlace, EventOutcome, Frame, HitKind, HostEvent, HostEventKind, HostRequest,
-    PlatformPasteControl, PointerPhase,
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, PointerPhase,
 };
 use interface_kit::{
-    KitApp, KitParts, Placing, Style, View, WrappedControl, WrappedShared, column,
-    paste_control_place, wrapped,
+    KitApp, KitParts, Placing, Style, View, WrappedControl, WrappedShared, column, wrapped,
 };
-use reactive_values::{CheckSwitch, Reactive, set_check_switch, set_time_limit_clock};
+use reactive_values::{Reactive, set_time_limit_clock};
 
 use crate::support::mouse;
 use crate::view_tree::{at, frame_at, rect, sized, state, stopped_clock};
@@ -28,7 +26,6 @@ type ScreensApp = KitApp<Rc<RefCell<Screens>>, ScreenValues, NoAction>;
 struct ScreenValues {
     presses: Reactive<Vec<u32>>,
     screens: WrappedShared<Screens>,
-    paste_control: Reactive<Option<PlatformPasteControl>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -81,19 +78,6 @@ impl WrappedControl for PressCounter {
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
 }
 
-const PASTE_CONTROL: PlatformPasteControl = PlatformPasteControl {
-    place: ClippedPlace {
-        rect: rect(10.0, 10.0, 60.0, 30.0),
-        clip: rect(10.0, 10.0, 60.0, 30.0),
-        clip_corner_radius: 8.0,
-    },
-    ink: Colour::opaque(0, 0, 0),
-    fill: Colour::opaque(255, 255, 255),
-    opacity: 255,
-    scaling: Scaling::NONE,
-    takes_presses: true,
-};
-
 fn press_numbers(screens: &Rc<RefCell<Screens>>) -> Vec<u32> {
     (0..screens.borrow().presses).collect()
 }
@@ -102,7 +86,6 @@ fn make_values(screens: &Rc<RefCell<Screens>>) -> ScreenValues {
     ScreenValues {
         presses: Reactive::new("presses", press_numbers(screens)),
         screens: WrappedShared::new("screens", Rc::clone(screens)),
-        paste_control: Reactive::new("paste control", Some(PASTE_CONTROL)),
     }
 }
 
@@ -149,9 +132,7 @@ fn screens_under_and_over(values: &ScreenValues) -> View<NoAction> {
                 colour: OVER_COLOUR,
             },
         )
-        .style(whole_area())
-        .draws_over_selection(),
-        paste_control_place(values.paste_control),
+        .style(whole_area()),
     ))
 }
 
@@ -226,35 +207,6 @@ fn the_last_frame_is_handed_out_again_while_the_app_keeps_it() {
         fills(&drawn.display_list),
         vec![PRESS_MARK, UNDER_COLOUR, OVER_COLOUR]
     );
-}
-
-#[test]
-fn on_a_host_that_draws_the_selection_the_marked_view_and_those_after_it_draw_over_the_selection() {
-    let (mut app, _) = started_screens(true);
-
-    let frame: Frame = app.draw_frame(frame_at(0));
-
-    assert_eq!(fills(&frame.display_list), vec![UNDER_COLOUR]);
-    assert_eq!(fills(&frame.over_selection), vec![OVER_COLOUR]);
-}
-
-#[test]
-fn on_a_host_that_leaves_the_selection_to_the_app_every_view_draws_in_one_list() {
-    let (mut app, _) = started_screens(false);
-
-    let frame = app.draw_frame(frame_at(0));
-
-    assert_eq!(fills(&frame.display_list), vec![UNDER_COLOUR, OVER_COLOUR]);
-    assert_eq!(frame.over_selection, DisplayList::new());
-}
-
-#[test]
-fn the_platform_s_paste_control_is_the_one_its_place_in_the_views_gives() {
-    let (mut app, _) = started_screens(false);
-
-    let frame = app.draw_frame(frame_at(0));
-
-    assert_eq!(frame.paste_control, Some(PASTE_CONTROL));
 }
 
 #[test]
@@ -396,47 +348,4 @@ fn marks_over_a_counter(values: &ScreenValues) -> View<NoAction> {
         )
         .style(whole_area()),
     ))
-}
-
-fn marks_over_the_selection(values: &ScreenValues) -> View<NoAction> {
-    column((
-        wrapped(
-            "under",
-            PressCounter {
-                screens: values.screens.get(),
-                colour: UNDER_COLOUR,
-            },
-        )
-        .style(whole_area()),
-        column(())
-            .style(whole_area())
-            .draw_from(values.presses, draw_press_marks)
-            .draws_over_selection(),
-    ))
-}
-
-#[test]
-fn the_item_check_leaves_out_a_view_over_the_selection_whose_value_changed_while_the_root_s_number_stayed()
- {
-    set_time_limit_clock(stopped_clock);
-    set_check_switch(CheckSwitch::On);
-    let mut app = KitApp::new(KitParts {
-        model: Rc::new(RefCell::new(Screens::default())),
-        make_values,
-        stamp_values,
-        root: marks_over_the_selection,
-        apply,
-        other_events: no_other_events,
-        keeps_last_frame,
-    });
-    let mut host_state = state(Size::new(100.0, 100.0), 1.0);
-    host_state.abilities.draws_selection = true;
-    app.handle_event(at(0, HostEventKind::Started(host_state)));
-    app.draw_frame(frame_at(0));
-
-    press(&mut app, 10);
-    let frame = app.draw_frame(frame_at(20));
-
-    assert_eq!(fills(&frame.display_list), vec![UNDER_COLOUR]);
-    assert_eq!(fills(&frame.over_selection), vec![PRESS_MARK]);
 }

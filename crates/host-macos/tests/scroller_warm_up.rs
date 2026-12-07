@@ -31,8 +31,6 @@ impl App for ViewsApp {
             size: Size::new(10.0, 10.0),
             scale: Scale(1.0),
             display_list: DisplayList::new(),
-            paste_control: None,
-            over_selection: DisplayList::new(),
         }
     }
 

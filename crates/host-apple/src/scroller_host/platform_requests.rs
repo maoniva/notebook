@@ -158,3 +158,17 @@ impl<A: App> ScrollerHost<A> {
         }
     }
 }
+
+/// The platform's paste control as `frame`'s slot for it lays it, if it has one.
+pub fn paste_control_slot(
+    frame: &host_contract::Frame,
+) -> Option<host_contract::PlatformPasteControl> {
+    frame
+        .display_list
+        .slots()
+        .into_iter()
+        .find_map(|slot| match slot {
+            host_contract::PlatformViewSlot::PasteControl(control) => Some(control),
+            host_contract::PlatformViewSlot::SelectionViews(_) => None,
+        })
+}

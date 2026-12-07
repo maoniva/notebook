@@ -28,8 +28,6 @@ const fn frame(display_list: DisplayList) -> Frame {
         size: Size::new(20.0, 10.0),
         scale: Scale(2.0),
         display_list,
-        paste_control: None,
-        over_selection: DisplayList::new(),
     }
 }
 

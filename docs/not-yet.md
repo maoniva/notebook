@@ -42,6 +42,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| Drawing each stretch of a frame straight from its display list on iOS. The host splits each frame's list at its slots into copies of its two stretches (`DisplayList::split_at_slots`), which copies every item, until the simulator's measurements say whether a renderer that draws only the items between two slots is worth it (#344). | `host-apple` (`layer_drawing.rs`), `drawing-skia` |
+| A slot for the selection views of a wrapped control that lends the host its text input. Only a kit leaf that holds a text input document emits one, and a wrapped control's selection lies under every stretch. | `interface-kit` (`node/layering.rs`), until the deletion of the wrapped controls |
 | The iOS host's layout pass before Core Animation's commit for input other than typing. A tap that places the caret and a storage reply wait a refresh for UIKit's next update (`docs/research/key-to-glass.md`). | `host-ios` (`HostScrollView::note_typing`) |
 | The pointer shape, closing, and `Lifecycle::CloseRequested` in the iOS host, which ignores the two requests and never sends the event. | `host-ios` |
 | Reading the platform's settings. Linux reports fixed fallbacks for the double click time, the caret blink, dark mode and reduced motion; iOS for reduced motion and the double tap interval; macOS for the caret blink, which `AppKit` has no API for. | each host |

@@ -7,6 +7,7 @@ use crate::script::drawn_in_steps::DrawnIn;
 use crate::script::haptic_steps::PlayedHaptic;
 use crate::script::list_drag_steps::ListDragExpectation;
 use crate::script::recorded_storage::{SaveAnswer, SentBlockRead};
+use crate::script::slot_steps::ExpectedSlot;
 use crate::script::steps::{BlockName, PositionName, SavedAnchor};
 
 /// A rectangle of an image drawn at one image pixel per device pixel, from its top left corner, in whole device
@@ -32,6 +33,8 @@ pub enum Expectation {
     FrameLike(String),
     SameFrameDrawnAgain,
     OverSelectionLike(String),
+    Slots(Vec<ExpectedSlot>),
+    Stretches(usize),
     Bounce(i32),
     NoDrift,
     Caret(PositionName),

@@ -1,5 +1,5 @@
-use drawing::{DisplayItem, DisplayList, Group};
-use host_contract::HostTime;
+use drawing::{DisplayItem, DisplayList, Group, PlatformViewSlot};
+use host_contract::{HostTime, PasteControl};
 use reactive_values::{CheckSwitch, check_derived_values, check_switch};
 
 use crate::animation::set_current_frame_time;
@@ -19,32 +19,31 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.stamp();
     }
 
-    pub(super) fn groups_with_overlays(
+    pub(super) fn root_group_with_overlays(
         &mut self,
         frame: &FrameDrawing,
-        over_selection_from: Option<usize>,
-    ) -> (Group, DisplayList) {
-        let (mut root_group, mut over_selection) =
-            self.tree.root_groups(frame, over_selection_from);
+        paste_control: PasteControl,
+    ) -> Group {
+        let mut root_group = self.tree.root_group(frame);
         for overlay in self.tree.overlays_mut() {
-            let group = DisplayItem::Group(overlay.overlay_group(frame));
-            if over_selection_from.is_some() {
-                over_selection.push(group);
-            } else {
-                root_group.items.push(group);
-            }
+            root_group
+                .items
+                .push(DisplayItem::Group(overlay.overlay_group(frame)));
         }
-        (root_group, over_selection)
+        if paste_control == PasteControl::Platform
+            && let Some(control) = self.tree.paste_control()
+        {
+            root_group.items.push(DisplayItem::PlatformViewSlot(
+                PlatformViewSlot::PasteControl(control),
+            ));
+        }
+        root_group
     }
 
-    pub(super) fn check_frame(
-        &mut self,
-        display_list: &DisplayList,
-        over_selection_from: Option<usize>,
-    ) {
+    pub(super) fn check_frame(&mut self, display_list: &DisplayList) {
         if check_switch() == CheckSwitch::On
             && let Err(failure) = check_layer_keys(display_list)
-                .and_then(|()| self.tree.check_root_layer_items(over_selection_from))
+                .and_then(|()| self.tree.check_layer_items(None))
                 .and_then(|()| {
                     self.tree
                         .overlays_mut()

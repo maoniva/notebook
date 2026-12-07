@@ -1,0 +1,18 @@
+# On the Mac and on Linux the app draws the selection, the caret and its own Paste, and the host lays no view of the
+# platform's over the frame, so each frame's display list holds no slot and the host draws it as one stretch
+# (`docs/design/host-contract.md`, "The frame"), with the toolbar showing as it does on the iPhone.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect no slot
+expect stretches 1
+
+press keys for select all
+refresh
+expect no slot
+expect stretches 1

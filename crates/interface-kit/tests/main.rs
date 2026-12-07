@@ -17,6 +17,7 @@ mod menu;
 mod overlays;
 mod own_text_input;
 mod panes;
+mod platform_view_slots;
 mod pressing;
 mod row_layout;
 mod scroll_view;

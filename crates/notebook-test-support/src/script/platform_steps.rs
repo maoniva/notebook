@@ -2,7 +2,7 @@ use host_contract::{Appearance, EventOutcome, PasteControl};
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 
-/// Presses the platform's paste control the last frame named, whole or partly clipped, which comes to the app as the
+/// Presses the platform's paste control the last frame's slot for it laid, whole or partly clipped, which comes to the app as the
 /// platform's paste command, as on the iOS host.
 ///
 /// # Errors
@@ -14,16 +14,16 @@ pub fn press_platform_paste_control(
     if host.state().abilities.paste_control != PasteControl::Platform {
         return Err("this host lays no paste control of the platform's".to_owned());
     }
-    match host.last_frame().and_then(|frame| frame.paste_control) {
+    match host.last_paste_control_slot() {
         None => {
             return Err(
-                "expected the last frame to name the platform's paste control, but it names none"
+                "expected the last frame to hold a slot for the platform's paste control, but it holds none"
                     .to_owned(),
             );
         }
         Some(control) if !control.takes_presses => {
             return Err(
-                "the last frame names the platform's paste control taking no presses, as while the toolbar fades out"
+                "the last frame's slot for the platform's paste control takes no presses, as while the toolbar fades out"
                     .to_owned(),
             );
         }

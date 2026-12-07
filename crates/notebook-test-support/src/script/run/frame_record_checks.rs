@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Rect};
-use host_contract::{Appearance, Frame};
+use host_contract::{Appearance, Frame, PlatformViewSlot};
 use interface_kit::SidebarPlace;
 use notebook_app::NotebookApp;
 use notebook_drawing::Typography;
@@ -135,9 +135,13 @@ fn check_toolbar_against_frame(
         ));
     }
     let host_draws = frame
-        .paste_control
-        .as_ref()
-        .map(|control| control.place.rect);
+        .display_list
+        .slots()
+        .into_iter()
+        .find_map(|slot| match slot {
+            PlatformViewSlot::PasteControl(control) => Some(control.place.rect),
+            PlatformViewSlot::SelectionViews(_) => None,
+        });
     let toolbar_items: Vec<&DrawnItem> = laid_out
         .iter()
         .filter(|item| !is_toolbar_background(item, toolbar, colours))

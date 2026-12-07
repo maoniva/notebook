@@ -1,6 +1,6 @@
 [package]
 name = "drawing"
-description = "The display list, as plain data, and the seam every renderer stands behind to draw one, with where a variable font's axes are set by the normalized coordinates a glyph run carries."
+description = "The display list, as plain data, with the platform view slots a host lays its own views at, and the seam every renderer stands behind to draw one, with where a variable font's axes are set by the normalized coordinates a glyph run carries."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -337,7 +337,7 @@ impl<A: App> ScrollerHost<A> {
     pub fn frame(&mut self, now: HostTime) -> Frame {
         self.frame_wanted = false;
         let frame = self.app.draw_frame(FrameRequest { time: now });
-        self.platform.paste_control = frame.paste_control;
+        self.platform.paste_control = platform_requests::paste_control_slot(&frame);
         self.take_app_requests();
         self.pass_thread_wakes(now);
         frame
