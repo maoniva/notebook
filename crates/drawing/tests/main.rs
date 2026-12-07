@@ -135,4 +135,11 @@ fn an_item_moved_by_a_vector_is_drawn_that_far_away_with_whatever_it_holds() {
         DisplayItem::Group(Group::new(grouped.clone()).moved(Vector::new(31.0, 1.0))).moved_by(by),
         DisplayItem::Group(Group::new(grouped).moved(Vector::new(1.0, 1.5)))
     );
+    let mut two = DisplayList::new();
+    two.push(fill(40.0, 10.0));
+    two.push(fill(30.0, 0.0));
+    let mut two_moved = DisplayList::new();
+    two_moved.push(fill(10.0, 10.5));
+    two_moved.push(fill(0.0, 0.5));
+    assert_eq!(two.moved_by(by), two_moved);
 }

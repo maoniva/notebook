@@ -2,11 +2,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use drawing::DisplayList;
-use geometry::{Point, Rect};
-use host_contract::{
-    Composition, EventOutcome, HitKind, HostEvent, HostRequest, HostTime, InputOffset, InputRange,
-    InputSelection, RangeRect, TextDirection, TextInputDocument, TextUnit, WritingDirection,
-};
+use geometry::Point;
+use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest, HostTime};
 use interface_kit::{ControlDescriptions, ControlId, ViewsSeen, WrappedControl};
 
 use super::NotebookShell;
@@ -23,6 +20,8 @@ pub enum Screen {
     NotebookViewInput,
     /// The sidebars, or the strip: the notes sidebar with its search field and note list, and the info sidebar.
     Sidebars,
+    /// The paper's fade over the notebook view's pane of the strip, above the bottom's covered part.
+    StripFade,
     /// The toolbar's input: its controls' presses, hovering and scrolling, while its views draw it.
     Toolbar,
     /// The ring around the control with the keyboard's focus.
@@ -38,6 +37,7 @@ impl Screen {
         match self {
             Self::NotebookViewInput => "notebook view input screen",
             Self::Sidebars => "sidebars screen",
+            Self::StripFade => "strip fade screen",
             Self::Toolbar => "toolbar screen",
             Self::KeyboardFocus => "keyboard focus screen",
             Self::CoveredTop => "covered top screen",
@@ -76,19 +76,12 @@ impl WrappedScreen {
                 shell.keyboard_focus_screen_follows(event);
                 None
             }
-            Screen::CoveredTop => None,
+            Screen::StripFade | Screen::CoveredTop => None,
         };
         if settled.is_some() {
             shell.remember_selection_head_note();
         }
         settled
-    }
-
-    fn with_document<R>(&self, use_document: impl FnOnce(&mut dyn TextInputDocument) -> R) -> R {
-        self.shell
-            .borrow_mut()
-            .with_text_input_of(self.screen, use_document)
-            .expect("a screen offers the text input document only while it holds it")
     }
 }
 
@@ -115,13 +108,6 @@ impl WrappedControl for WrappedScreen {
             return HitKind::Background;
         }
         self.shell.borrow().kind_of_hit_on(self.screen, point)
-    }
-
-    fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        self.shell
-            .borrow_mut()
-            .with_text_input_of(self.screen, |_| ())?;
-        Some(self)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
@@ -155,68 +141,5 @@ impl WrappedControl for WrappedScreen {
 
     fn keyboard_focus(&self) -> Option<ControlId> {
         (self.screen == Screen::KeyboardFocus).then(|| self.shell.borrow().focus_given_to_views())
-    }
-}
-
-impl TextInputDocument for WrappedScreen {
-    fn text_len(&self) -> InputOffset {
-        self.with_document(|document| document.text_len())
-    }
-
-    fn text_in_range(&self, range: InputRange) -> String {
-        self.with_document(|document| document.text_in_range(range))
-    }
-
-    fn selection(&self) -> InputSelection {
-        self.with_document(|document| document.selection())
-    }
-
-    fn composing_range(&self) -> Option<InputRange> {
-        self.with_document(|document| document.composing_range())
-    }
-
-    fn line_rects(&self, range: InputRange) -> Vec<RangeRect> {
-        self.with_document(|document| document.line_rects(range))
-    }
-
-    fn character_rects(&self, range: InputRange) -> Vec<RangeRect> {
-        self.with_document(|document| document.character_rects(range))
-    }
-
-    fn caret_rect(&self, offset: InputOffset) -> Rect {
-        self.with_document(|document| document.caret_rect(offset))
-    }
-
-    fn offset_at_point(&self, point: Point) -> InputOffset {
-        self.with_document(|document| document.offset_at_point(point))
-    }
-
-    fn unit_boundary(
-        &self,
-        offset: InputOffset,
-        unit: TextUnit,
-        direction: TextDirection,
-    ) -> Option<InputOffset> {
-        self.with_document(|document| document.unit_boundary(offset, unit, direction))
-    }
-
-    fn writing_direction(&self, offset: InputOffset) -> WritingDirection {
-        self.with_document(|document| document.writing_direction(offset))
-    }
-
-    fn replace_range(&mut self, range: InputRange, text: &str) {
-        self.with_document(|document| document.replace_range(range, text));
-    }
-
-    fn set_composing(&mut self, composition: Composition) {
-        self.with_document(|document| document.set_composing(composition));
-    }
-
-    fn end_composing(&mut self) {
-        self.with_document(|document| document.end_composing());
-    }
-
-    fn set_selection(&mut self, selection: InputSelection) {
-        self.with_document(|document| document.set_selection(selection));
     }
 }

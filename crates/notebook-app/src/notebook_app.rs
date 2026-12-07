@@ -25,7 +25,6 @@ use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
 use crate::shell::{NotebookShell, Screen, SearchRequestWaiting, WrappedScreen, is_app_event};
-use notebook_view_leaf::NotebookViewValues;
 use toolbar_values::ToolbarValues;
 
 mod notebook_view_leaf;
@@ -56,7 +55,7 @@ struct RootValues {
     sidebars_beside: Reactive<bool>,
     side_panels_place: Reactive<SidePanelsPlace>,
     toolbar: ToolbarValues,
-    notebook_view: NotebookViewValues,
+    notebook_view: notebook_view_leaf::NotebookViewValues,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -121,7 +120,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         sidebars_beside: Reactive::new("sidebars beside", shell.borrow().sidebars_beside()),
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         toolbar,
-        notebook_view: NotebookViewValues::of(shell),
+        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -222,16 +221,17 @@ fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> 
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         values.notebook_view.paper_view(),
-        values.notebook_view.notebook_view(),
+        values.notebook_view.at_root(),
         screen(Screen::NotebookViewInput, values.shell),
-        screen(Screen::Sidebars, values.shell).draws_over_selection(),
+        screen(Screen::Sidebars, values.shell),
         shown_when(
             values.sidebars_on_strip,
             "strip",
             sidebar_views::strip_props(values),
-            sidebar_views::strip_panes,
+            |props| sidebar_views::strip_panes(&props),
         )
         .style(WHOLE_AREA),
+        screen(Screen::StripFade, values.shell).draws_over_selection(),
         shown_when(
             values.sidebars_beside,
             "side panels",

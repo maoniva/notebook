@@ -15,6 +15,18 @@ impl DisplayList {
         Self { items: Vec::new() }
     }
 
+    /// The same items, each drawn `by` away from where it was.
+    #[must_use]
+    pub fn moved_by(self, by: Vector) -> Self {
+        Self {
+            items: self
+                .items
+                .into_iter()
+                .map(|item| item.moved_by(by))
+                .collect(),
+        }
+    }
+
     /// Adds an item in front of everything already in the list.
     pub fn push(&mut self, item: DisplayItem) {
         self.items.push(item);
@@ -101,7 +113,7 @@ impl DisplayItem {
     /// offset, so its items stay as they are.
     #[must_use]
     pub fn moved_by(self, by: Vector) -> Self {
-        let rect_moved = |rect: Rect| Rect::new(point_moved(rect.origin, by), rect.size);
+        let rect_moved = |rect: Rect| Rect::new(rect.origin.moved_by(by), rect.size);
         match self {
             Self::FillRect { rect, colour } => Self::FillRect {
                 rect: rect_moved(rect),
@@ -129,7 +141,7 @@ impl DisplayItem {
                 ..shadow
             }),
             Self::GlyphRun(run) => Self::GlyphRun(GlyphRun {
-                origin: point_moved(run.origin, by),
+                origin: run.origin.moved_by(by),
                 ..run
             }),
             Self::StrokePath {
@@ -148,24 +160,14 @@ impl DisplayItem {
             } => Self::Clip {
                 rect: rect_moved(rect),
                 corner_radius,
-                items: DisplayList {
-                    items: items
-                        .into_items()
-                        .into_iter()
-                        .map(|item| item.moved_by(by))
-                        .collect(),
-                },
+                items: items.moved_by(by),
             },
             Self::Group(group) => Self::Group(Group {
-                offset: Vector::new(group.offset.x + by.x, group.offset.y + by.y),
+                offset: group.offset.plus(by),
                 ..group
             }),
         }
     }
-}
-
-const fn point_moved(point: Point, by: Vector) -> Point {
-    Point::new(point.x + by.x, point.y + by.y)
 }
 
 /// Items in coordinates of their own, drawn moved, scaled, turned and faded together. Groups nest.
@@ -280,13 +282,11 @@ impl Path {
             .steps
             .into_iter()
             .map(|step| match step {
-                PathStep::MoveTo(to) => PathStep::MoveTo(point_moved(to, by)),
-                PathStep::LineTo(to) => PathStep::LineTo(point_moved(to, by)),
-                PathStep::CubicTo(first, second, to) => PathStep::CubicTo(
-                    point_moved(first, by),
-                    point_moved(second, by),
-                    point_moved(to, by),
-                ),
+                PathStep::MoveTo(to) => PathStep::MoveTo(to.moved_by(by)),
+                PathStep::LineTo(to) => PathStep::LineTo(to.moved_by(by)),
+                PathStep::CubicTo(first, second, to) => {
+                    PathStep::CubicTo(first.moved_by(by), second.moved_by(by), to.moved_by(by))
+                }
             })
             .collect();
         Self { steps }

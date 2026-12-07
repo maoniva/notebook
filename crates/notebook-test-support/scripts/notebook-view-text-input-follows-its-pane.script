@@ -1,0 +1,31 @@
+# The notebook view's leaf holds the notebook's text input document, in its own coordinates in the strip's middle
+# pane: while a finger pans the strip, the caret the document answers and what lies under a point move with the pane.
+
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect strip offset 0
+expect caret rect at 4 answered at 56 346 2 by 26
+expect hit kind at 40 359 text
+
+finger down at 100 400
+wait 10 ms
+finger moves to 120 400
+wait 20 ms
+finger moves to 180 400
+refresh
+expect strip offset 60
+expect caret rect at 4 answered at 116 346 2 by 26
+expect hit kind at 100 359 text
+
+# Let go moving right, and the strip settles on the notes sidebar, so that the script ends with the app at rest.
+wait 20 ms
+finger up at 180 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect caret rect at 4 answered at 456 346 2 by 26

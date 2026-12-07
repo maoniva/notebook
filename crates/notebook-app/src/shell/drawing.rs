@@ -14,24 +14,27 @@ use super::{NotebookShell, Screen};
 use crate::caret_placing::NotesShift;
 
 #[derive(Clone, Debug, Default)]
-pub(super) struct OwnDrawing {
+pub(super) struct NotebookViewDrawing {
     items: DisplayList,
     number: u64,
     due: bool,
 }
 
-impl OwnDrawing {
+impl NotebookViewDrawing {
     pub(super) const fn draw_for_warm_up(&mut self) {
         self.due = true;
     }
 
     pub(super) fn put_back_after_warm_up(&mut self, kept: Self) {
-        let number = if kept.items == self.items {
-            self.number
-        } else {
-            self.number + 1
-        };
-        *self = Self { number, ..kept };
+        self.due = kept.due;
+        self.take(kept.items);
+    }
+
+    fn take(&mut self, items: DisplayList) {
+        if items != self.items {
+            self.items = items;
+            self.number += 1;
+        }
     }
 }
 
@@ -95,11 +98,11 @@ impl NotebookShell {
         self.remember_selection_head_note();
         self.frame_time = time;
         self.advance_to(time);
-        self.own_drawing.due = true;
+        self.notebook_view_drawing.due = true;
     }
 
     pub(crate) fn draw_notebook_view_when_due(&mut self) {
-        if !std::mem::take(&mut self.own_drawing.due) || self.drawn_frame_kept() {
+        if !std::mem::take(&mut self.notebook_view_drawing.due) || self.drawn_frame_kept() {
             return;
         }
         let Some(state) = self.host_state else {
@@ -115,20 +118,15 @@ impl NotebookShell {
                 ..LastFrame::default()
             };
         }
-        let place = self.notebook_view_place();
-        let own = if place == Vector::new(0.0, 0.0) {
+        let fraction = self.notebook_scroller_fraction();
+        let origin = self.notebook_view_origin();
+        let by = Vector::new(-origin.x, fraction);
+        let own = if by == Vector::new(0.0, 0.0) {
             drawn
         } else {
-            let mut moved = DisplayList::new();
-            for item in drawn.into_items() {
-                moved.push(item.moved_by(Vector::new(-place.x, -place.y)));
-            }
-            moved
+            drawn.moved_by(by)
         };
-        if own != self.own_drawing.items {
-            self.own_drawing.items = own;
-            self.own_drawing.number += 1;
-        }
+        self.notebook_view_drawing.take(own);
     }
 
     fn notebook_view_out_of_sight(&self, state: HostState) -> bool {
@@ -139,29 +137,31 @@ impl NotebookShell {
     }
 
     pub(crate) const fn notebook_view_items(&self) -> &DisplayList {
-        &self.own_drawing.items
+        &self.notebook_view_drawing.items
     }
 
     pub(crate) const fn notebook_view_drawing_number(&self) -> u64 {
-        self.own_drawing.number
+        self.notebook_view_drawing.number
     }
 
-    pub(crate) fn notebook_view_place(&self) -> Vector {
+    pub(crate) fn notebook_view_origin(&self) -> Vector {
         let Some(state) = self.host_state else {
             return Vector::new(0.0, 0.0);
         };
-        let picture = self.bounced_picture(state);
         let strip_shift = self.strip_places().map_or(0, |_| {
             let own_column = crate::environment::TextColumn {
                 left: 0.0,
                 ..self.text_column(state)
             };
-            picture.text_left - crate::environment::picture(state, own_column).text_left
+            self.bounced_picture(state).text_left
+                - crate::environment::picture(state, own_column).text_left
         });
-        Vector::new(
-            geometry::pixels_from_whole(strip_shift),
-            -picture.scroller_fraction,
-        )
+        Vector::new(geometry::pixels_from_whole(strip_shift), 0.0)
+    }
+
+    pub(crate) fn notebook_scroller_fraction(&self) -> f32 {
+        self.host_state
+            .map_or(0.0, |state| self.bounced_picture(state).scroller_fraction)
     }
 
     pub(crate) fn paper(&self) -> Option<Colour> {
@@ -174,8 +174,11 @@ impl NotebookShell {
             Screen::NotebookViewInput | Screen::Toolbar => {}
             Screen::Sidebars => {
                 let paper = self.bounced_picture(state).theme.paper;
-                self.draw_strip_bottom_fade(paper, display_list);
                 self.draw_sidebars(paper, display_list);
+            }
+            Screen::StripFade => {
+                let paper = self.bounced_picture(state).theme.paper;
+                self.draw_strip_bottom_fade(paper, display_list);
             }
             Screen::KeyboardFocus => {
                 if self.keyboard_focus.shows() && !self.dialog_shows() {

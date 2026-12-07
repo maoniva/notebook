@@ -27,6 +27,12 @@ impl Point {
         Self { x, y }
     }
 
+    /// The point `by` away from this one.
+    #[must_use]
+    pub const fn moved_by(self, by: Vector) -> Self {
+        Self::new(self.x + by.x, self.y + by.y)
+    }
+
     /// The point rounded to the nearest whole device pixel, of which a pixel holds `scale`, halves away from zero.
     #[must_use]
     pub fn rounded_to_device_pixels(self, scale: f32) -> Self {
@@ -146,6 +152,18 @@ impl Vector {
     #[must_use]
     pub const fn new(x: f32, y: f32) -> Self {
         Self { x, y }
+    }
+
+    /// This vector followed by `other`.
+    #[must_use]
+    pub const fn plus(self, other: Self) -> Self {
+        Self::new(self.x + other.x, self.y + other.y)
+    }
+
+    /// The vector of the same length the opposite way.
+    #[must_use]
+    pub const fn reversed(self) -> Self {
+        Self::new(-self.x, -self.y)
     }
 }
 

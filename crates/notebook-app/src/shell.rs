@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use geometry::whole_pixels_covering;
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerShape,
-    ScrollerMove, TextInputDocument, ThreadWaker, WindowPlace,
+    ScrollerMove, ThreadWaker, WindowPlace,
 };
 use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
 use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting};
@@ -72,7 +72,7 @@ mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
-use drawing::{LastFrame, OwnDrawing};
+use drawing::{LastFrame, NotebookViewDrawing};
 use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
@@ -115,7 +115,7 @@ pub struct NotebookShell {
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
     last_frame: LastFrame,
-    own_drawing: OwnDrawing,
+    notebook_view_drawing: NotebookViewDrawing,
     frame_time: HostTime,
     selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: PointerSelecting,
@@ -180,7 +180,7 @@ impl NotebookShell {
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,
             last_frame: LastFrame::default(),
-            own_drawing: OwnDrawing::default(),
+            notebook_view_drawing: NotebookViewDrawing::default(),
             frame_time: HostTime::default(),
             selection_head_note: None,
             pointer_selecting: PointerSelecting::default(),
@@ -337,22 +337,8 @@ impl NotebookShell {
         self.take_scroller_move(event)
     }
 
-    pub(crate) fn with_text_input_of<R>(
-        &mut self,
-        screen: Screen,
-        use_document: impl FnOnce(&mut dyn TextInputDocument) -> R,
-    ) -> Option<R> {
-        let document: Option<&mut dyn TextInputDocument> = match screen {
-            Screen::NotebookViewInput
-                if !self.dialog_shows()
-                    && !self.search_field_has_focus()
-                    && self.text_input_started =>
-            {
-                Some(self as &mut dyn TextInputDocument)
-            }
-            _ => None,
-        };
-        document.map(use_document)
+    pub(crate) fn notebook_view_holds_text_input(&self) -> bool {
+        !self.dialog_shows() && !self.search_field_has_focus() && self.text_input_started
     }
 
     pub(crate) fn note_event_time(&mut self, now: HostTime) {

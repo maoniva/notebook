@@ -24,6 +24,20 @@ impl<A: Clone + 'static> Node<A> {
             .find_map(|child| child.focused_leaf(focused))
     }
 
+    /// The leaf that holds its own text input, and its place in the app area.
+    pub fn leaf_holding_own_text_input(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        if let Some(leaf) = self
+            .leaf
+            .as_ref()
+            .filter(|leaf| leaf.holds_own_text_input())
+        {
+            return Some((Rc::clone(leaf), self.drawn_place));
+        }
+        self.children
+            .iter()
+            .find_map(Self::leaf_holding_own_text_input)
+    }
+
     /// The leaf of the topmost view under `point` that takes the pointer there, and its place in the app area.
     pub fn leaf_at(&self, point: Point) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         if !self.rect.contains(point) {

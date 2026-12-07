@@ -15,6 +15,7 @@ mod layers;
 mod list_rooms;
 mod menu;
 mod overlays;
+mod own_text_input;
 mod panes;
 mod pressing;
 mod row_layout;

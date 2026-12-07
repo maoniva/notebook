@@ -1,33 +1,37 @@
-use std::cell::RefCell;
+use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, Vector};
-use host_contract::HitKind;
+use host_contract::{HitKind, TextInputDocument};
 use interface_kit::{
     DrawContext, GroupNumbers, LayerKind, Leaf, Length, Style, View, WrappedShared, column,
-    component, leaf,
+    component, leaf, shown_when,
 };
 use reactive_values::{Reactive, Readable};
 
-use super::{AppNews, WHOLE_AREA};
+use super::{AppNews, SharedShell, WHOLE_AREA};
 use crate::shell::NotebookShell;
+use document::NotebookViewDocument;
+
+mod document;
 
 #[derive(Clone, Copy, Debug)]
 struct NotebookViewProps {
     shell: WrappedShared<NotebookShell>,
     drawing_number: Reactive<u64>,
-    place_in_area: Reactive<Vector>,
+    scroller_fraction: Reactive<f32>,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct NotebookViewValues {
     leaf_props: NotebookViewProps,
     paper: Reactive<Option<Colour>>,
+    at_root: Reactive<bool>,
 }
 
 impl NotebookViewValues {
-    pub(super) fn of(shared: &Rc<RefCell<NotebookShell>>) -> Self {
+    pub(super) fn of(shared: &SharedShell) -> Self {
         let shell = shared.borrow();
         Self {
             leaf_props: NotebookViewProps {
@@ -36,20 +40,25 @@ impl NotebookViewValues {
                     "notebook view drawing number",
                     shell.notebook_view_drawing_number(),
                 ),
-                place_in_area: Reactive::new("notebook view place", shell.notebook_view_place()),
+                scroller_fraction: Reactive::new(
+                    "notebook scroller fraction",
+                    shell.notebook_scroller_fraction(),
+                ),
             },
             paper: Reactive::new("paper", shell.paper()),
+            at_root: Reactive::new("notebook view at root", !shell.sidebars_on_strip()),
         }
     }
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
         self.paper.set(shell.paper());
+        self.at_root.set(!shell.sidebars_on_strip());
         self.leaf_props
             .drawing_number
             .set(shell.notebook_view_drawing_number());
         self.leaf_props
-            .place_in_area
-            .set(shell.notebook_view_place());
+            .scroller_fraction
+            .set(shell.notebook_scroller_fraction());
     }
 
     pub(super) fn paper_view(self) -> View<AppNews> {
@@ -59,14 +68,31 @@ impl NotebookViewValues {
             .style(WHOLE_AREA)
     }
 
-    pub(super) fn notebook_view(self) -> View<AppNews> {
-        component("notebook view", self.leaf_props, notebook_view_leaf).style(WHOLE_AREA)
+    pub(super) fn at_root(self) -> View<AppNews> {
+        shown_when(
+            self.at_root,
+            "notebook view at root",
+            self.leaf_props,
+            notebook_view,
+        )
+        .style(WHOLE_AREA)
+    }
+
+    pub(super) fn in_pane(self) -> View<AppNews> {
+        notebook_view(self.leaf_props)
     }
 }
 
 struct NotebookViewLeaf {
     shell: Rc<RefCell<NotebookShell>>,
     drawing_number: Reactive<u64>,
+    document: RefCell<NotebookViewDocument>,
+}
+
+impl NotebookViewLeaf {
+    fn follow_drawing(&self) {
+        self.drawing_number.with(|_| ());
+    }
 }
 
 impl Leaf<AppNews> for NotebookViewLeaf {
@@ -75,7 +101,7 @@ impl Leaf<AppNews> for NotebookViewLeaf {
     }
 
     fn draw(&self, _: &DrawContext, display_list: &mut DisplayList) {
-        let _ = self.drawing_number.get();
+        self.follow_drawing();
         for item in self.shell.borrow().notebook_view_items().items() {
             display_list.push(item.clone());
         }
@@ -83,27 +109,47 @@ impl Leaf<AppNews> for NotebookViewLeaf {
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
         let shell = self.shell.borrow();
-        let place = shell.notebook_view_place();
-        Some(shell.kind_of_hit_on_notebook_view(Point::new(point.x + place.x, point.y + place.y)))
+        let in_area = point.moved_by(shell.notebook_view_origin());
+        Some(shell.kind_of_hit_on_notebook_view(in_area))
     }
+
+    fn holds_own_text_input(&self) -> bool {
+        self.shell.borrow().notebook_view_holds_text_input()
+    }
+
+    fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
+        Some(RefMut::map(self.document.borrow_mut(), |document| {
+            document as &mut dyn TextInputDocument
+        }))
+    }
+}
+
+fn notebook_view(props: NotebookViewProps) -> View<AppNews> {
+    component("notebook view", props, notebook_view_leaf).style(Style {
+        width: Length::Fill,
+        height: Length::Fill,
+        ..Style::COLUMN
+    })
 }
 
 fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
     let NotebookViewProps {
         shell,
         drawing_number,
-        place_in_area,
+        scroller_fraction,
     } = props;
+    let shell = shell.get();
     leaf(
         "notebook view",
         NotebookViewLeaf {
-            shell: shell.get(),
+            document: RefCell::new(NotebookViewDocument::of(Rc::clone(&shell))),
+            shell,
             drawing_number,
         },
     )
     .layer(LayerKind::LeafContent)
-    .group_numbers_from(place_in_area, |place| GroupNumbers {
-        offset: *place,
+    .group_numbers_from(scroller_fraction, |fraction| GroupNumbers {
+        offset: Vector::new(0.0, -fraction),
         ..GroupNumbers::NONE
     })
     .style(Style {

@@ -141,8 +141,14 @@ pub trait Leaf<A>: 'static {
         None
     }
 
+    /// Whether it holds the host's text input without the keyboard's focus, starting and stopping the host's text
+    /// input itself, as the notebook view does: the kit lends its text input document while no focused leaf holds one.
+    fn holds_own_text_input(&self) -> bool {
+        false
+    }
+
     /// Its text input document, in its own coordinates, which the kit lends the host while the leaf has the
-    /// keyboard's focus.
+    /// keyboard's focus, or while it holds its own text input.
     fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
         None
     }
