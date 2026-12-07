@@ -515,6 +515,16 @@ by the ticket that builds it.
   elsewhere.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
   scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
+- **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane {
+  name, share, view }` as wide as its share of the width, holding a component of the app's in a layer of the kind
+  `Pane`, and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
+  `panes_place(name)` while the app sets up its values. `Panes`, a plain type the app keeps, takes the finger's events
+  and moves that value: set directly while the finger pans, let go at the finger's speed on `Motion::Settle`, and
+  settled on the nearest pane or the next one a flick reaches. A pan and a settle draw nothing again
+  (`docs/design/sidebars.md`, "The two views").
+- **The side panels** (#336): `side_panels(place, left, middle, right)` lays out a left and a right panel and a middle
+  part each at its size and moves each to where a property of `SidePanelsPlace` says it lies by its group's offset, in a
+  layer of the kind `Pane`. It knows nothing of what the panels hold nor what moves them.
 - **The list** (#332): `list(name, rows, ListRows { key_of, props, set_up, on_press, on_menu }, ListLook { scroller,
   room_above, room_below })` is a scroll view, up and down with the platform's bar, whose wheel line is one row and
   its gap, holding rows of one height by key, from a property of a `Vec` of the rows' data.
@@ -598,7 +608,7 @@ a running animation declares a layer.
   new goal is seen when the value is next read, when the kit lays the tree out after the event that set it or at the
   next frame, and the move starts at the time of that event or frame. The frame's time changes only with a frame, so
   the kit notes each event's time beside it, untracked, for a move to start at.
-- **How it moves**, `Motion`, is one of three:
+- **How it moves**, `Motion`, is one of four:
   - `Motion::Eased(Ease)`, an eased move over a set time by an `Easing`, as today's `Eased`;
   - `Motion::Spring(SpringTimes)`, a damped spring of mass 1 given by the time one swing takes undamped and how
     damped it is, as today's `SpringValue`: below critical damping it swings past its goal, at it and above it it
@@ -611,6 +621,9 @@ a running animation declares a layer.
     to rest, so a screen that sets that as the goal gets a coast that keeps the finger's speed, and any other goal
     starts the coast at the speed that brings it there. The kit's coast is the theme's `coast`, a time constant of
     325 ms, between the platforms' scrollers' normal and fast slowing down;
+  - `Motion::Settle(SettleTimes)` (#336), a critically damped spring of a frequency a second, quickened to `-v / d`
+    when the value heads for its goal faster than that spring would carry it, so a let-go keeps the finger's speed
+    and never passes its goal: the strip's settle (`docs/design/sidebars.md`, "The iPhone: a strip of three");
 - **Interrupting.** A new goal, given while the value moves, starts a new move from where the value is at that
   frame's time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring takes the
   speed as its own. A coast is the one exception: its speed is the one that brings it to its goal, so it keeps the
