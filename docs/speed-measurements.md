@@ -181,8 +181,11 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   100 over 16.7 ms within 5, the app's part at most 25.5, 22.1 and 21.2 ms against 24; in the created order 2.01,
   2.04 and 2.51 in 100, at most 22.7, 19.4 and 19.5 ms; in the edited order 2.76, 2.64 and 2.89 in 100, at most 23.9,
   21.1 and 22.5 ms. The first run, at a load average of 4 to 6, had one frame whose app part took 25.5 ms, over the
-  budget; the two after it, at a load average under 3, held it. Drift was 0 pixels and paper in place of blocks 0
-  frames in every run. The budget for the work of a keystroke is not raised; it goes to the owner with the phase.
+  budget; the two after it, at a load average under 3, held it, and a fourth, on the head that moves the leaf's
+  document by the scroller's fraction too, took 2.21, 2.46 and 2.46 frames in 100, the app's part at most 22.0, 21.1
+  and 22.2 ms, holding it in every order. Drift was 0 pixels and paper in place of blocks 0 frames in every run. The
+  budget for the work of a keystroke is not raised: it goes to the owner with the phase, since Linux's budgets are
+  set again with frame layers (#319) and a keystroke's cost is #413's.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
   libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
