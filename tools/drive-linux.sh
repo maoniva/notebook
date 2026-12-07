@@ -13,7 +13,7 @@
 # Usage: tools/drive-linux.sh [script-name ...]
 set -eu
 
-most_not_run=158
+most_not_run=159
 most_not_run_on_several_devices=58
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)

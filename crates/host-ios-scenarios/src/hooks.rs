@@ -220,8 +220,8 @@ fn act_on_app_scrolling(scene: &AppScene, scroll_view: &UIScrollView, verb: &str
         }
         "scrolled" => {
             let mut children = String::new();
-            for (name, offset) in scene.child_offsets() {
-                let _ = write!(children, ",{}={offset:.1}", name.0);
+            for reading in child_readings(scene, 1) {
+                let _ = write!(children, ",{reading}");
             }
             write_scrolled(scroll_view, argument, &children);
         }
@@ -289,6 +289,14 @@ fn write_scrolled(scroll_view: &UIScrollView, name: &str, children: &str) {
     let _ = std::fs::write(documents().join(format!("scrolled-{name}.txt")), scrolled);
 }
 
+fn child_readings(scene: &AppScene, decimals: usize) -> Vec<String> {
+    scene
+        .child_offsets()
+        .iter()
+        .map(|(name, offset)| format!("{}={offset:.decimals$}", name.0))
+        .collect()
+}
+
 fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
     let scene = scene.clone();
     let reading = move || {
@@ -302,7 +310,8 @@ fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
             .scroll_view()
             .and_then(|scroll_view| scroll_view.window())
             .map_or_else(|| "-".to_owned(), |window| caret_views_on_screen(&window));
-        format!("{} {carets}", text_reading(selection, shown))
+        let children = child_readings(&scene, 3).join(",");
+        format!("{} {carets} |{children}", text_reading(selection, shown))
     };
     record(scroll_view, argument, Box::new(reading));
 }
