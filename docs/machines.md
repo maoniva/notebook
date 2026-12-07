@@ -270,7 +270,11 @@ none of which is on an `ssh` command's `PATH`.
 - `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
   Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
 - `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
-- `idb ui tap` starts a process for each tap, so two taps come too far apart for a double tap, and no word can be
-  selected that way.
+- `idb ui tap` starts a process for each tap, so two taps run one after the other come too far apart for a double
+  tap. Two started in the background 0.12 s apart land as one, and select a word with the platform's highlight and
+  handles (6 December 2026):
+  `idb ui tap --udid "$udid" <x> <y> & sleep 0.12; idb ui tap --udid "$udid" <x> <y> & wait`.
+- `xcrun simctl pbcopy <udid>` puts text on the simulator's clipboard, and a second tap on the caret shows the app's
+  toolbar with Paste: the way to put colour emoji in, which `idb ui text` does not type.
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.

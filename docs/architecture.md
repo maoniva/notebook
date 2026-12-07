@@ -355,7 +355,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
   alone; the app's list is in one module of `notebook-app`, the scheduling in `host-shared`'s `warm_up`, and the
   drawing behind `FrameRenderer::warm_up`. Removing the warm-up removes the two methods and every place that serves
   them:
-  - `notebook-app`: `sidebars/warm_up.rs`, the forwarders to it in `notebook_app.rs` and `drift_log.rs`, and
+  - `notebook-app`: `sidebars/warm_up.rs` with `sidebars/warm_up/`, the forwarders to it in `notebook_app.rs` and `drift_log.rs`, and
     `keep_note_list_in_place_showing`'s sample notes in `note_list.rs`, and `toolbar_width`'s widening to
     `pub(super)` in `toolbar.rs`; `notebook-test-support`'s forwarder in
     `watched_app.rs`; and `TestHost::warm_up` in `host-test`.
@@ -363,9 +363,11 @@ Time and randomness are passed in from outside, so a test can run the whole path
   - The hosts: `host-linux`'s `event_loop/warming_up.rs`, `WindowHost::warm_up_display_list`,
     `WindowDrawing::warm_up`, the call to `RendererPreparation::for_warm_up` in `WindowDrawingPreparation::start`
     and the `programs built from memory` line of `log_compiled_programs`; `host-apple`'s `warm_up_steps.rs` and
-    `LayerDrawing::warm_up`; `host-macos`'s `host_view/warming_up.rs`; and `host-driving`'s
-    `linux/driven_window/warming_up.rs` with its `checks_the_warm_up` option, which the script driver sets from
-    `NOTEBOOK_WARM_UP_CHECK`.
+    `LayerDrawing::warm_up`; `host-macos`'s `host_view/warming_up.rs`; `host-ios`'s `scroll_view/warming_up.rs`,
+    `scroll_view_activity.rs` (`ScrollViewActivity`, `ScrollViewMotion`), `FrameDrawing::warm_up` and
+    `has_app_frame_on_screen`, `Running::warm_up`, `ScrollViewIvars::warm_up_step`, `Launch::first_use`,
+    `IosOptions::first_use` and `tests/warm_up.rs`; and `host-driving`'s `linux/driven_window/warming_up.rs` with
+    its `checks_the_warm_up` option, which the script driver sets from `NOTEBOOK_WARM_UP_CHECK`.
   - `drawing-skia`: the `warm_up` module; on Metal, `GraphicsCardRenderer::warm_up_like`, `TextureLike`, `MetalTexture::like`
     and `GraphicsCardRenderer::off_screen_texture_like`; the
     programs kept in memory for the session,

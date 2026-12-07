@@ -1,19 +1,20 @@
 use std::time::Duration;
 
 use drawing::DisplayList;
-use geometry::{Point, Rect, Size, Vector};
+use geometry::{Point, Rect};
 use host_contract::{
-    FrameRequest, HostAbilities, HostEvent, HostEventKind, HostState, HostTime, Modifiers,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
-    ScrollPhase, Scrolling,
+    FrameRequest, HostState, HostTime, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase,
 };
 use interface_kit::BarLook;
+use notebook_drawing::NEW_NOTE_PULL;
 use notebook_editor::{OpenSidebars, Sidebar};
-use notebook_info_sidebar::{NoteActionsOpening, NoteDates};
 use notebook_model::{Formats, Id, NoteId, Time};
 use notebook_notes_sidebar::{NoteDialog, NoteDialogAsks};
 use notebook_store::NoteSummary;
 use notebook_toolbar::{SelectionHolds, Toolbar, ToolbarState};
+
+mod toolbar_row_and_written_day;
 
 use super::sides_of;
 use crate::notebook_app::NotebookApp;
@@ -33,25 +34,178 @@ const fn millis(milliseconds: u64) -> Duration {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shown {
+enum Opened {
     NoteOrderMenu,
     NoteDialog,
-    NewNoteControl,
-    ControlsHoveredHeldAndOn,
-    ToolbarRowScrolled,
     WrittenDayCalendar,
 }
 
-const SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR: [Shown; 6] = [
-    Shown::NoteOrderMenu,
-    Shown::NoteDialog,
-    Shown::NewNoteControl,
-    Shown::ControlsHoveredHeldAndOn,
-    Shown::ToolbarRowScrolled,
-    Shown::WrittenDayCalendar,
-];
+const OPENED_OVER_THE_OPEN_NOTES_SIDEBAR: [Opened; 2] = [Opened::NoteOrderMenu, Opened::NoteDialog];
+const OPENED_LAST_OVER_THE_OPEN_NOTES_SIDEBAR: [Opened; 1] = [Opened::WrittenDayCalendar];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pointed {
+    Hovered,
+    Held,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ToolbarControl {
+    FirstShownOn,
+    SecondShownOffOrTheFirstWhenTheBarShowsOne,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PointedToolbarControl {
+    how: Pointed,
+    control: ToolbarControl,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ControlLook {
+    NewNoteControl {
+        opacity: u8,
+        switched: Switched,
+        pointed: Option<Pointed>,
+    },
+    Toolbar {
+        width: ToolbarWidth,
+        pointed: Option<PointedToolbarControl>,
+    },
+    ToolbarRowScrolledByAControlAndByPartOfOne,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ShownWith {
+    AnyPointer,
+    APointerNotAFinger,
+    AFinger,
+}
+
+impl ShownWith {
+    fn holds_for(self, primary_pointer: PointerKind) -> bool {
+        match self {
+            Self::AnyPointer => true,
+            Self::APointerNotAFinger => primary_pointer != PointerKind::Finger,
+            Self::AFinger => primary_pointer == PointerKind::Finger,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Switched {
+    On,
+    Off,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ToolbarWidth {
+    Whole,
+    Half,
+}
+
 const NEW_NOTE_CONTROL_FADING: u8 = 128;
 const PART_OF_A_LINE: f32 = 4.0;
+
+const NEW_NOTE_ROW_PULLED_ARMED: ControlLook = ControlLook::NewNoteControl {
+    opacity: NEW_NOTE_PULL.opacity_when_armed,
+    switched: if NEW_NOTE_PULL.on_when_armed {
+        Switched::On
+    } else {
+        Switched::Off
+    },
+    pointed: None,
+};
+
+const fn new_note_control(
+    opacity: u8,
+    switched: Switched,
+    pointed: Option<Pointed>,
+) -> ControlLook {
+    ControlLook::NewNoteControl {
+        opacity,
+        switched,
+        pointed,
+    }
+}
+
+const fn toolbar(width: ToolbarWidth, pointed: Option<PointedToolbarControl>) -> ControlLook {
+    ControlLook::Toolbar { width, pointed }
+}
+
+const fn pointed_toolbar_control(how: Pointed, control: ToolbarControl) -> PointedToolbarControl {
+    PointedToolbarControl { how, control }
+}
+
+const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 10] = [
+    (
+        new_note_control(u8::MAX, Switched::Off, None),
+        ShownWith::APointerNotAFinger,
+    ),
+    (
+        new_note_control(NEW_NOTE_CONTROL_FADING, Switched::Off, None),
+        ShownWith::AnyPointer,
+    ),
+    (
+        new_note_control(u8::MAX, Switched::Off, Some(Pointed::Hovered)),
+        ShownWith::APointerNotAFinger,
+    ),
+    (
+        new_note_control(u8::MAX, Switched::Off, Some(Pointed::Held)),
+        ShownWith::APointerNotAFinger,
+    ),
+    (NEW_NOTE_ROW_PULLED_ARMED, ShownWith::AFinger),
+    (toolbar(ToolbarWidth::Whole, None), ShownWith::AnyPointer),
+    (
+        toolbar(ToolbarWidth::Half, None),
+        ShownWith::APointerNotAFinger,
+    ),
+    (
+        toolbar(
+            ToolbarWidth::Whole,
+            Some(pointed_toolbar_control(
+                Pointed::Hovered,
+                ToolbarControl::FirstShownOn,
+            )),
+        ),
+        ShownWith::APointerNotAFinger,
+    ),
+    (
+        toolbar(
+            ToolbarWidth::Whole,
+            Some(pointed_toolbar_control(
+                Pointed::Held,
+                ToolbarControl::SecondShownOffOrTheFirstWhenTheBarShowsOne,
+            )),
+        ),
+        ShownWith::AnyPointer,
+    ),
+    (
+        ControlLook::ToolbarRowScrolledByAControlAndByPartOfOne,
+        ShownWith::AnyPointer,
+    ),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shown {
+    Opened(Opened),
+    ControlLook(ControlLook),
+}
+
+fn shown_over_the_open_notes_sidebar(primary_pointer: PointerKind) -> impl Iterator<Item = Shown> {
+    let opened = OPENED_OVER_THE_OPEN_NOTES_SIDEBAR
+        .into_iter()
+        .map(Shown::Opened);
+    let looks = CONTROL_LOOKS_CHEAPEST_FIRST
+        .into_iter()
+        .filter(move |(_, shown_with)| shown_with.holds_for(primary_pointer))
+        .map(|(look, _)| Shown::ControlLook(look));
+    let opened_last = OPENED_LAST_OVER_THE_OPEN_NOTES_SIDEBAR
+        .into_iter()
+        .map(Shown::Opened);
+    opened.chain(looks).chain(opened_last)
+}
+
 const WHOLE_TOOLBAR: BarLook = BarLook {
     opacity: u8::MAX,
     scale: 1.0,
@@ -88,14 +242,15 @@ const SAMPLE_PREVIEWS: [&str; 4] = [
 
 impl NotebookApp {
     pub(in crate::notebook_app) fn warm_up_view(&mut self, number: usize) -> Option<DisplayList> {
+        let state = self.host_state?;
         let (sidebar, slide, into_the_slide, shown) =
             if let Some(&(sidebar, slide, into_the_slide)) = VIEWS.get(number) {
                 (sidebar, slide, into_the_slide, None)
             } else {
-                let shown = *SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR.get(number - VIEWS.len())?;
+                let shown = shown_over_the_open_notes_sidebar(state.abilities.primary_pointer)
+                    .nth(number - VIEWS.len())?;
                 (Sidebar::Notes, Slide::Opening, WHOLE_SLIDE, Some(shown))
             };
-        let state = self.host_state?;
         let kept_sidebars = self.sidebars.clone();
         let kept_model = self.model.clone();
         let kept_wakes = self.wakes;
@@ -109,21 +264,14 @@ impl NotebookApp {
         self.keep_note_list_in_place_showing(time, sample_notes.as_deref());
         self.place_info_sidebar_for_frame(state, time);
         let time = shown.map_or(time, |shown| {
-            self.show_for_warm_up(shown, time);
+            if let Shown::Opened(opened) = shown {
+                self.open_for_warm_up(opened, time);
+            }
             HostTime(time.0 + WHOLE_SLIDE)
         });
         let mut frame = self.draw(FrameRequest { time });
-        if shown == Some(Shown::NewNoteControl) {
-            let mut row = Self::new_note_row(state);
-            row.place_at(Point::new(0.0, 0.0));
-            row.draw_faded(u8::MAX, &mut frame.display_list);
-            row.draw_faded(NEW_NOTE_CONTROL_FADING, &mut frame.display_list);
-        }
-        if shown == Some(Shown::ControlsHoveredHeldAndOn) {
-            self.draw_controls_hovered_held_and_on(state, time, &mut frame.display_list);
-        }
-        if shown == Some(Shown::ToolbarRowScrolled) {
-            self.draw_toolbar_row_scrolled(state, time, &mut frame.display_list);
+        if let Some(Shown::ControlLook(look)) = shown {
+            self.draw_control_look(look, state, time, &mut frame.display_list);
         }
         self.sidebars = kept_sidebars;
         self.model = kept_model;
@@ -166,13 +314,10 @@ impl NotebookApp {
         drawn_at
     }
 
-    fn show_for_warm_up(&mut self, shown: Shown, time: HostTime) {
-        match shown {
-            Shown::NoteOrderMenu => self.open_note_order_menu(false, time),
-            Shown::NewNoteControl | Shown::ControlsHoveredHeldAndOn | Shown::ToolbarRowScrolled => {
-            }
-            Shown::WrittenDayCalendar => self.open_written_day_calendar_for_warm_up(time),
-            Shown::NoteDialog => {
+    fn open_for_warm_up(&mut self, opened: Opened, time: HostTime) {
+        match opened {
+            Opened::NoteOrderMenu => self.open_note_order_menu(false, time),
+            Opened::NoteDialog => {
                 let Some(state) = self.host_state else {
                     return;
                 };
@@ -185,25 +330,64 @@ impl NotebookApp {
                     Some(OpenDialog::Note(NoteDialog::show(asks, theme, time)));
                 self.place_dialog();
             }
+            Opened::WrittenDayCalendar => self.open_written_day_calendar_for_warm_up(time),
         }
     }
 }
 
 impl NotebookApp {
-    fn draw_controls_hovered_held_and_on(
+    fn draw_control_look(
         &mut self,
+        look: ControlLook,
         state: HostState,
         time: HostTime,
         display_list: &mut DisplayList,
     ) {
-        let mut row = Self::new_note_row(state);
-        row.place_at(Point::new(0.0, 0.0));
-        if let Some(control) = row.control_rect(0) {
-            for phase in [PointerPhase::Move, PointerPhase::Down] {
-                row.handle_pointer(&pointed_at_middle_of(control, phase));
-                row.draw(display_list);
+        let primary_pointer = state.abilities.primary_pointer;
+        match look {
+            ControlLook::NewNoteControl {
+                opacity,
+                switched,
+                pointed,
+            } => {
+                let mut row = Self::new_note_row(state);
+                row.place_at(Point::new(0.0, 0.0));
+                row.set_on(0, switched == Switched::On);
+                if let Some(how) = pointed
+                    && let Some(control) = row.control_rect(0)
+                {
+                    row.handle_pointer(&pointed_at_middle_of(control, how, primary_pointer));
+                }
+                row.draw_faded(opacity, display_list);
+            }
+            ControlLook::Toolbar { width, pointed } => {
+                let mut toolbar = self.toolbar_on_for_warm_up(state);
+                let whole_width = toolbar_width(state);
+                toolbar.arrange_within(match width {
+                    ToolbarWidth::Whole => whole_width,
+                    ToolbarWidth::Half => whole_width / 2.0,
+                });
+                toolbar.place_at(
+                    Point::new(0.0, 0.0),
+                    Rect::new(Point::new(0.0, 0.0), state.area.size),
+                );
+                if let Some(pointed) = pointed
+                    && let Some(control) = toolbar_control_rect(&toolbar, pointed.control)
+                {
+                    toolbar.handle_pointer(
+                        &pointed_at_middle_of(control, pointed.how, primary_pointer),
+                        time,
+                    );
+                }
+                toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
+            }
+            ControlLook::ToolbarRowScrolledByAControlAndByPartOfOne => {
+                self.draw_toolbar_row_scrolled(state, time, display_list);
             }
         }
+    }
+
+    fn toolbar_on_for_warm_up(&mut self, state: HostState) -> Toolbar {
         let mut toolbar = Toolbar::new(&mut self.fonts, theme_for(state), state.abilities);
         toolbar.show_state(
             &mut self.fonts,
@@ -214,99 +398,29 @@ impl NotebookApp {
                 ..ToolbarState::default()
             },
         );
-        let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
-        let width = toolbar_width(state);
-        for room_width in [width, width / 2.0] {
-            toolbar.arrange_within(room_width);
-            toolbar.place_at(Point::new(0.0, 0.0), area);
-            toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
-        }
-        toolbar.arrange_within(width);
-        toolbar.place_at(Point::new(0.0, 0.0), area);
-        let controls = toolbar.control_rects();
-        for (phase, (_, control)) in [PointerPhase::Move, PointerPhase::Down]
-            .into_iter()
-            .zip(controls)
-        {
-            toolbar.handle_pointer(&pointed_at_middle_of(control, phase), time);
-            toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
+        toolbar
+    }
+}
+
+fn toolbar_control_rect(toolbar: &Toolbar, control: ToolbarControl) -> Option<Rect> {
+    let in_the_bar = toolbar.control_rects();
+    let first = in_the_bar.first().map(|&(_, rect)| rect);
+    match control {
+        ToolbarControl::FirstShownOn => first,
+        ToolbarControl::SecondShownOffOrTheFirstWhenTheBarShowsOne => {
+            in_the_bar.get(1).map(|&(_, rect)| rect).or(first)
         }
     }
 }
 
-impl NotebookApp {
-    fn draw_toolbar_row_scrolled(
-        &mut self,
-        state: HostState,
-        time: HostTime,
-        display_list: &mut DisplayList,
-    ) {
-        let theme = theme_for(state);
-        let line = f32::from(theme.sizes.control_size);
-        let row_scrolled_by_scroll_events = HostAbilities {
-            scrolling: Scrolling::AppMomentum,
-            ..state.abilities
-        };
-        let mut toolbar = Toolbar::new(&mut self.fonts, theme, row_scrolled_by_scroll_events);
-        let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
-        toolbar.arrange_within(toolbar_width(state) / 2.0);
-        toolbar.place_at(Point::new(0.0, 0.0), area);
-        let bar = toolbar.rect();
-        let over_the_bar = Point::new(
-            bar.origin.x + bar.size.width / 2.0,
-            bar.origin.y + bar.size.height / 2.0,
-        );
-        for delta in [
-            ScrollDelta::Lines(Vector::new(1.0, 0.0)),
-            ScrollDelta::Pixels(Vector::new(PART_OF_A_LINE - line, 0.0)),
-        ] {
-            let scroll = HostEventKind::Scroll(ScrollEvent {
-                delta,
-                phase: ScrollPhase::Wheel,
-                position: over_the_bar,
-                modifiers: Modifiers::default(),
-            });
-            let _ = toolbar.handle_scroll_event(&HostEvent { time, kind: scroll });
-            toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
-        }
-    }
-
-    fn open_written_day_calendar_for_warm_up(&mut self, time: HostTime) {
-        let Some(state) = self.host_state else {
-            return;
-        };
-        let now = self.wall_time(time);
-        let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
-        let control_size = f32::from(theme.sizes.control_size);
-        let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
-        let control = Rect::new(
-            Point::new(state.area.size.width / 2.0, 0.0),
-            Size::new(control_size, control_size),
-        );
-        self.sidebars.note_actions.open_calendar(
-            NoteActionsOpening {
-                note: sample_notes(now)[0].id,
-                from: control,
-                within: area,
-                by_key: true,
-                time,
-                now,
-                theme,
-            },
-            NoteDates {
-                created: now,
-                modified: now,
-                written: None,
-            },
-            &mut self.fonts,
-        );
-    }
-}
-
-fn pointed_at_middle_of(control: Rect, phase: PointerPhase) -> PointerEvent {
+fn pointed_at_middle_of(control: Rect, how: Pointed, primary_pointer: PointerKind) -> PointerEvent {
+    let (kind, phase) = match how {
+        Pointed::Hovered => (PointerKind::Mouse, PointerPhase::Move),
+        Pointed::Held => (primary_pointer, PointerPhase::Down),
+    };
     PointerEvent {
         pointer: PointerId(0),
-        kind: PointerKind::Mouse,
+        kind,
         phase,
         position: Point::new(
             control.origin.x + control.size.width / 2.0,

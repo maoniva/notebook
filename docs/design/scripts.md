@@ -539,7 +539,9 @@ Every step means what it means on the test host, with these differences:
 - Which renderer drew a frame: on Linux, `drawing-skia`'s graphics card target, Skia's Ganesh on Vulkan, under Xvfb
   on the software driver; on the Mac, Skia's Ganesh on Metal, on its graphics card,
   with glyphs by Core Text, so its frames are compared with no stored image ("Skipped on the Mac", below).
-  The driven window reads each frame back from the graphics card after drawing it and before presenting it. The stored images and the test host are drawn by
+  The driven window on Linux reads each frame back from the graphics card after drawing it and before presenting
+  it. On the Mac it keeps a copy of each frame on the graphics card after drawing it and before presenting it, and
+  reads that copy back after presenting, when the driver asks for the image. The stored images and the test host are drawn by
   Skia's processor target (`drawing-skia`), with no graphics card and no driver. A frame from the graphics card is
   compared with its stored image by the counted pixel rule, under "Stored images", and one drawn on the processor
   exactly. `livetree task graphics-card-pixels` holds `drawing-skia`'s own drawing to the same rule,

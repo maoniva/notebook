@@ -263,6 +263,12 @@ impl Block {
         &self.0.text
     }
 
+    /// Whether its text holds nothing but whitespace, as every block of a blank note does.
+    #[must_use]
+    pub fn is_blank(&self) -> bool {
+        self.0.text.chars().all(char::is_whitespace)
+    }
+
     /// The stretches of its text that carry formats, in order.
     #[must_use]
     pub fn spans(&self) -> &[Span] {

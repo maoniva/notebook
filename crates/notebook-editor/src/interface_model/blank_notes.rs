@@ -51,5 +51,5 @@ fn is_whole_and_blank(
     loaded == held.block_count
         && run
             .blocks_of(note)
-            .all(|note_block| note_block.block.text().chars().all(char::is_whitespace))
+            .all(|note_block| note_block.block.is_blank())
 }

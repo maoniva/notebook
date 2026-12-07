@@ -9,9 +9,8 @@ use crate::FirstUse;
 /// until the app has none left. Without this module a host warms up with nothing.
 ///
 /// A step blocks the main thread while the renderer draws its view and the graphics card's driver compiles what it
-/// needs: up to 124 ms for the first view on the Mac after an install, and up to 25 ms on Linux. Input that arrives
-/// during a step waits for it to end, though not for the steps after it, since the host takes each in a pass of
-/// its event loop of its own.
+/// needs, for as long as `docs/speed-measurements.md` measures on each host. Input that arrives during a step waits
+/// for it to end, though not for the steps after it, since the host takes each in a pass of its event loop of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WarmUp {
     next: Option<usize>,
