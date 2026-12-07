@@ -239,7 +239,7 @@ pub fn pointer(
     app.handle_event(at(millis, HostEventKind::Pointer(mouse(phase, x, y))));
 }
 
-pub fn key(app: &mut KitApp<Model, Values, &'static str>, millis: u64, named: NamedKey) {
+pub fn key(app: &mut impl App, millis: u64, named: NamedKey) {
     app.handle_event(at(
         millis,
         HostEventKind::Key(KeyEvent {

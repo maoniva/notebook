@@ -101,8 +101,8 @@ pub trait WrappedControl: Any {
     /// an event's actions are applied. The kit moves the focus, follows the text input to it and tells the controls the
     /// new focus. `None` asks nothing. Requests from several wrapped controls are applied in tree order, so the last
     /// usable one wins. A `MoveTo` whose control no view describes yet is kept and applied once a view describes it,
-    /// within the same event when an action of that event shows it; while it waits the kit asks for a frame, and it
-    /// ends when a newer request replaces it or when the first frame drawn after the one it was taken in still shows
+    /// within the same event when an action of that event shows it; when it starts to wait the kit asks for a frame, and
+    /// it ends when a newer request replaces it or when the first frame drawn after the one it was taken in still shows
     /// no such view. A wrapped control whose [`Self::keyboard_focus`] names a control overrides its own request: the
     /// kit's focus follows that control once the wrapped controls are told.
     fn take_focus_request(&mut self) -> Option<FocusRequest> {

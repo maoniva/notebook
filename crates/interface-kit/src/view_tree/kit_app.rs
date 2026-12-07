@@ -408,7 +408,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         }
         self.lay_out(state.area.size, state.area.scale.0);
         self.follow_text_input();
-        self.tell_wrapped_of_views_in_frame();
+        self.tell_wrapped_of_views_and_end_stale_focus_wait();
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {

@@ -2,7 +2,7 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, Capitalize, HitKind, HostEvent, HostEventKind, HostRequest, InputContentType, Key,
-    KeyEvent, KeyState, Modifiers, NamedKey, PointerPhase, ReturnKey, TextInputRequest,
+    KeyEvent, NamedKey, PointerPhase, ReturnKey, TextInputRequest,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, FocusCause,
@@ -383,7 +383,7 @@ fn field_over_wrapped(_: &Values) -> View<&'static str> {
     .named("root")
 }
 
-fn text_input_drained(app: &mut KitApp<Model, Values, &'static str>) -> Vec<TextInputRequest> {
+fn text_input_drained(app: &mut impl App) -> Vec<TextInputRequest> {
     let mut requests = Vec::new();
     app.drain_requests(&mut requests);
     requests
@@ -393,6 +393,19 @@ fn text_input_drained(app: &mut KitApp<Model, Values, &'static str>) -> Vec<Text
             _ => None,
         })
         .collect()
+}
+
+const fn field_text_input_started() -> TextInputRequest {
+    TextInputRequest::Start {
+        content_type: InputContentType {
+            multiline: false,
+            autocorrect: false,
+            spellcheck: false,
+            capitalize: Capitalize::None,
+            return_key: ReturnKey::Done,
+        },
+        scroller: None,
+    }
 }
 
 #[test]
@@ -423,29 +436,18 @@ fn a_wrapped_control_that_asks_for_the_focus_on_a_text_field_and_off_it_starts_a
     assert_eq!(told, ControlId::new("search field", 0));
     assert_eq!(
         onto_field,
-        vec![
-            TextInputRequest::Start {
-                content_type: InputContentType {
-                    multiline: false,
-                    autocorrect: false,
-                    spellcheck: false,
-                    capitalize: Capitalize::None,
-                    return_key: ReturnKey::Done,
-                },
-                scroller: None,
-            },
-            TextInputRequest::RaiseKeyboard,
-        ]
+        vec![field_text_input_started(), TextInputRequest::RaiseKeyboard,]
     );
     assert_eq!(off_field, vec![TextInputRequest::Stop]);
 }
 
 thread_local! {
-    static APPLIED: std::cell::RefCell<Vec<Opening>> = const { std::cell::RefCell::new(Vec::new()) };
+    static APPLIED: std::cell::RefCell<Vec<SearchAction>> = const { std::cell::RefCell::new(Vec::new()) };
+    static ASKED_ON_OPENING: std::cell::RefCell<Option<FocusRequest>> = const { std::cell::RefCell::new(None) };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Opening {
+enum SearchAction {
     OpenSearch,
     AskForOther,
     Pressed,
@@ -466,7 +468,7 @@ struct SearchValues {
 #[derive(Clone, Copy, Debug)]
 struct NoProps;
 
-fn search_field_view(_: u64, _: Reactive<u64>, _: NoProps) -> View<Opening> {
+fn search_field_view(_: u64, _: Reactive<u64>, _: NoProps) -> View<SearchAction> {
     text_field(
         "search field",
         "Search",
@@ -476,14 +478,14 @@ fn search_field_view(_: u64, _: Reactive<u64>, _: NoProps) -> View<Opening> {
             placeholder: "Search".to_owned(),
         },
         TextFieldEvents {
-            edited: |_| Opening::Edited,
-            finished: |_| Opening::Finished,
+            edited: |_| SearchAction::Edited,
+            finished: |_| SearchAction::Finished,
         },
     )
     .style(placed(0.0, 0.0, 120.0, 28.0))
 }
 
-fn search_over_wrapped(values: &SearchValues) -> View<Opening> {
+fn search_over_wrapped(values: &SearchValues) -> View<SearchAction> {
     column((
         wrapped(
             "ground",
@@ -499,12 +501,12 @@ fn search_over_wrapped(values: &SearchValues) -> View<Opening> {
                 .named("the button")
                 .style(BUTTON_STYLE)
                 .describe(Role::Button, "Press")
-                .on_press(Opening::Pressed),
+                .on_press(SearchAction::Pressed),
             button("Other")
                 .named("other button")
                 .style(BUTTON_STYLE)
                 .describe(Role::Button, "Other")
-                .on_press(Opening::Pressed),
+                .on_press(SearchAction::Pressed),
         ))
         .style(placed(20.0, 100.0, 100.0, 80.0)),
         views_by_key(
@@ -523,11 +525,16 @@ fn search_over_wrapped(values: &SearchValues) -> View<Opening> {
     .named("root")
 }
 
-fn apply_opening(model: SearchModel, action: Opening) -> SearchModel {
+fn apply_search_action(model: SearchModel, action: SearchAction) -> SearchModel {
     APPLIED.with_borrow_mut(|applied| applied.push(action));
     match action {
-        Opening::OpenSearch => SearchModel { search_open: true },
-        Opening::AskForOther => {
+        SearchAction::OpenSearch => {
+            if let Some(asked) = ASKED_ON_OPENING.with_borrow_mut(Option::take) {
+                FOCUS_ASKED.with_borrow_mut(|request| *request = Some(asked));
+            }
+            SearchModel { search_open: true }
+        }
+        SearchAction::AskForOther => {
             FOCUS_ASKED.with_borrow_mut(|request| {
                 *request = Some(FocusRequest::MoveTo {
                     control: ControlId::new("other button", 0),
@@ -536,25 +543,25 @@ fn apply_opening(model: SearchModel, action: Opening) -> SearchModel {
             });
             model
         }
-        Opening::Pressed | Opening::Edited | Opening::Finished => model,
+        SearchAction::Pressed | SearchAction::Edited | SearchAction::Finished => model,
     }
 }
 
 const fn wake_opens_search_and_home_asks_for_the_other_button(
     _: &SearchModel,
     event: &HostEvent,
-) -> Option<Opening> {
+) -> Option<SearchAction> {
     match &event.kind {
-        HostEventKind::Wake => Some(Opening::OpenSearch),
+        HostEventKind::Wake => Some(SearchAction::OpenSearch),
         HostEventKind::Key(KeyEvent {
             key: Key::Named(NamedKey::Home),
             ..
-        }) => Some(Opening::AskForOther),
+        }) => Some(SearchAction::AskForOther),
         _ => None,
     }
 }
 
-fn search_started() -> KitApp<SearchModel, SearchValues, Opening> {
+fn search_started() -> KitApp<SearchModel, SearchValues, SearchAction> {
     set_time_limit_clock(stopped_clock);
     let mut app = KitApp::new(KitParts {
         model: SearchModel { search_open: false },
@@ -570,7 +577,7 @@ fn search_started() -> KitApp<SearchModel, SearchValues, Opening> {
             values.search_fields.set(fields);
         },
         root: search_over_wrapped,
-        apply: apply_opening,
+        apply: apply_search_action,
         other_events: wake_opens_search_and_home_asks_for_the_other_button,
         keeps_last_frame: never_kept,
     });
@@ -590,7 +597,7 @@ const fn search_field_asked() -> FocusRequest {
 }
 
 fn open_search(
-    app: &mut KitApp<SearchModel, SearchValues, Opening>,
+    app: &mut KitApp<SearchModel, SearchValues, SearchAction>,
     millis: u64,
     asked: Option<FocusRequest>,
 ) {
@@ -598,65 +605,26 @@ fn open_search(
     app.handle_event(at(millis, HostEventKind::Wake));
 }
 
-fn search_key(app: &mut KitApp<SearchModel, SearchValues, Opening>, millis: u64, named: NamedKey) {
-    app.handle_event(at(
-        millis,
-        HostEventKind::Key(KeyEvent {
-            key: Key::Named(named),
-            state: KeyState::Pressed,
-            repeat: false,
-            modifiers: Modifiers::NONE,
-            text: None,
-        }),
-    ));
-}
-
-fn search_text_input_drained(
-    app: &mut KitApp<SearchModel, SearchValues, Opening>,
-) -> Vec<TextInputRequest> {
-    let mut requests = Vec::new();
-    app.drain_requests(&mut requests);
-    requests
-        .into_iter()
-        .filter_map(|request| match request {
-            HostRequest::TextInput(text_input) => Some(text_input),
-            _ => None,
-        })
-        .collect()
-}
-
 #[test]
 fn a_wrapped_control_that_asks_for_the_focus_on_a_field_the_same_event_shows_gives_it_the_focus_text_input_and_the_next_key()
  {
     let mut app = search_started();
-    search_text_input_drained(&mut app);
+    text_input_drained(&mut app);
 
     open_search(&mut app, 10, Some(search_field_asked()));
     let told = last_focus_seen().focused;
-    let text_input = search_text_input_drained(&mut app);
-    search_key(&mut app, 20, NamedKey::Enter);
+    let text_input = text_input_drained(&mut app);
+    key(&mut app, 20, NamedKey::Enter);
 
     assert_eq!(told, ControlId::new("search field", 0));
-    assert_eq!(
-        text_input.first(),
-        Some(&TextInputRequest::Start {
-            content_type: InputContentType {
-                multiline: false,
-                autocorrect: false,
-                spellcheck: false,
-                capitalize: Capitalize::None,
-                return_key: ReturnKey::Done,
-            },
-            scroller: None,
-        })
-    );
+    assert_eq!(text_input.first(), Some(&field_text_input_started()));
     assert_eq!(
         APPLIED.with_borrow(Clone::clone),
-        vec![Opening::OpenSearch, Opening::Finished]
+        vec![SearchAction::OpenSearch, SearchAction::Finished]
     );
 }
 
-fn requests_drained(app: &mut KitApp<SearchModel, SearchValues, Opening>) -> Vec<HostRequest> {
+fn requests_drained(app: &mut impl App) -> Vec<HostRequest> {
     let mut requests = Vec::new();
     app.drain_requests(&mut requests);
     requests
@@ -668,58 +636,77 @@ fn a_wrapped_control_that_asks_for_the_focus_while_actions_are_applied_asks_for_
     let mut app = search_started();
     requests_drained(&mut app);
 
-    search_key(&mut app, 10, NamedKey::Home);
+    key(&mut app, 10, NamedKey::Home);
     let focused_after_key = last_focus_seen().focused;
     let requests = requests_drained(&mut app);
     app.draw_frame(frame_at(30));
 
     assert_eq!(
         APPLIED.with_borrow(Clone::clone),
-        vec![Opening::AskForOther]
+        vec![SearchAction::AskForOther]
     );
     assert_eq!(focused_after_key, ControlId::new("root", 0));
     assert!(requests.contains(&HostRequest::Frame));
     assert_eq!(last_focus_seen().focused, ControlId::new("other button", 0));
 }
 
+fn ask_while_nothing_moves(
+    app: &mut KitApp<SearchModel, SearchValues, SearchAction>,
+    millis: u64,
+    asked: FocusRequest,
+) {
+    FOCUS_ASKED.with_borrow_mut(|request| *request = Some(asked));
+    app.handle_event(at(
+        millis,
+        HostEventKind::Pointer(mouse(PointerPhase::Move, 290.0, 190.0)),
+    ));
+}
+
 #[test]
 fn a_waiting_focus_request_is_replaced_by_a_newer_one() {
     let mut app = search_started();
-    FOCUS_ASKED.with_borrow_mut(|request| *request = Some(search_field_asked()));
-    app.handle_event(at(
-        10,
-        HostEventKind::Pointer(mouse(PointerPhase::Move, 290.0, 190.0)),
-    ));
+    ask_while_nothing_moves(&mut app, 10, search_field_asked());
 
-    open_search(
+    ask_while_nothing_moves(
         &mut app,
         20,
-        Some(FocusRequest::MoveTo {
+        FocusRequest::MoveTo {
             control: ControlId::new("the button", 0),
             cause: FocusCause::App,
-        }),
+        },
     );
-    let told = last_focus_seen().focused;
-    app.draw_frame(frame_at(30));
+    open_search(&mut app, 30, None);
 
-    assert_eq!(told, ControlId::new("the button", 0));
     assert_eq!(last_focus_seen().focused, ControlId::new("the button", 0));
+}
+
+#[test]
+fn a_waiting_focus_request_is_replaced_by_a_newer_one_taken_as_its_control_is_shown() {
+    let mut app = search_started();
+    ask_while_nothing_moves(&mut app, 10, search_field_asked());
+
+    ASKED_ON_OPENING.with_borrow_mut(|request| {
+        *request = Some(FocusRequest::MoveTo {
+            control: ControlId::new("nowhere", 0),
+            cause: FocusCause::App,
+        });
+    });
+    open_search(&mut app, 20, None);
+
+    assert_eq!(last_focus_seen().focused, ControlId::new("root", 0));
 }
 
 #[test]
 fn a_waiting_focus_request_ends_with_the_next_frame_that_does_not_show_its_control() {
     let mut app = search_started();
-    FOCUS_ASKED.with_borrow_mut(|request| *request = Some(search_field_asked()));
-    app.handle_event(at(
-        10,
-        HostEventKind::Pointer(mouse(PointerPhase::Move, 290.0, 190.0)),
-    ));
+    requests_drained(&mut app);
+    ask_while_nothing_moves(&mut app, 10, search_field_asked());
     let requests = requests_drained(&mut app);
     app.draw_frame(frame_at(20));
 
     open_search(&mut app, 30, None);
     app.draw_frame(frame_at(40));
 
-    assert!(requests.contains(&HostRequest::Frame));
+    assert_eq!(requests, vec![HostRequest::Frame]);
     assert_eq!(last_focus_seen().focused, ControlId::new("root", 0));
 }
