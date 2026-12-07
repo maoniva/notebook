@@ -59,6 +59,11 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
     None
 }
 
+const MOVE: f32 = 20.0;
+const ADD: f32 = 130.0;
+const RENAME: f32 = 240.0;
+const REMOVE: f32 = 350.0;
+
 const WHOLE_AREA: Style = Style {
     width: Length::Fill,
     height: Length::Fill,
@@ -77,12 +82,18 @@ const fn placed(item: &Item) -> Style {
 
 fn draw_words(words: &&'static str, _: &DrawContext, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), Size::new(words.len() as f32, 1.0)),
+        rect: Rect::new(
+            Point::new(0.0, 0.0),
+            Size::new(f32::from(u8::try_from(words.len()).unwrap_or(u8::MAX)), 1.0),
+        ),
         colour: Colour::opaque(0, 0, 0),
     });
 }
 
-fn item_view(_: u64, data: Reactive<Item>, (): ()) -> View<Action> {
+#[derive(Clone, Copy)]
+struct ItemProps;
+
+fn item_view(_: u64, data: Reactive<Item>, _: ItemProps) -> View<Action> {
     let words = derived("item words", move || data.with(|item| item.words));
     column(())
         .style_from(data, placed)
@@ -92,18 +103,17 @@ fn item_view(_: u64, data: Reactive<Item>, (): ()) -> View<Action> {
 
 fn buttons_and_items(values: &Values) -> View<Action> {
     let buttons = [
-        ("Move", Action::Move),
-        ("Add", Action::Add),
-        ("Rename", Action::Rename),
-        ("Remove", Action::Remove),
+        ("Move", Action::Move, MOVE),
+        ("Add", Action::Add, ADD),
+        ("Rename", Action::Rename, RENAME),
+        ("Remove", Action::Remove, REMOVE),
     ]
     .into_iter()
-    .enumerate()
-    .map(|(index, (label, action))| {
+    .map(|(label, action, left)| {
         button(label)
             .named("button")
             .style(Style {
-                placing: Placing::At(Point::new(20.0 + 110.0 * index as f32, 0.0)),
+                placing: Placing::At(Point::new(left, 0.0)),
                 ..BUTTON_STYLE
             })
             .on_press(action)
@@ -116,7 +126,7 @@ fn buttons_and_items(values: &Values) -> View<Action> {
             values.items,
             ListRows {
                 key_of: |item: &Item| item.key,
-                props: (),
+                props: ItemProps,
                 set_up: item_view,
                 on_press: None,
                 on_menu: None,
@@ -161,8 +171,8 @@ fn started() -> KitApp<Model, Values, Action> {
     app
 }
 
-fn press(app: &mut KitApp<Model, Values, Action>, button: usize, time: u64) {
-    let x = 30.0 + 110.0 * button as f32;
+fn press(app: &mut KitApp<Model, Values, Action>, button_left: f32, time: u64) {
+    let x = button_left + 10.0;
     app.handle_event(at(
         time,
         HostEventKind::Pointer(mouse(PointerPhase::Down, x, 10.0)),
@@ -183,7 +193,7 @@ fn items_described(app: &KitApp<Model, Values, Action>) -> Vec<(String, Rect)> {
         .collect()
 }
 
-fn item_rect(top: f32) -> Rect {
+const fn item_rect(top: f32) -> Rect {
     Rect::new(Point::new(20.0, top), Size::new(100.0, 20.0))
 }
 
@@ -204,7 +214,7 @@ fn a_view_by_key_is_set_up_for_each_item_and_placed_by_its_own_style() {
 fn views_by_key_moved_by_their_items_draw_nothing_again() {
     let mut app = started();
 
-    press(&mut app, 0, 10);
+    press(&mut app, MOVE, 10);
 
     assert_eq!(app.drawn_again(), ["button".to_owned()]);
     assert_eq!(
@@ -220,7 +230,7 @@ fn views_by_key_moved_by_their_items_draw_nothing_again() {
 fn an_item_added_sets_up_and_draws_only_its_own_view() {
     let mut app = started();
 
-    press(&mut app, 1, 10);
+    press(&mut app, ADD, 10);
 
     assert_eq!(
         app.drawn_again(),
@@ -233,7 +243,7 @@ fn an_item_added_sets_up_and_draws_only_its_own_view() {
 fn an_item_changed_draws_only_its_own_view_again() {
     let mut app = started();
 
-    press(&mut app, 2, 10);
+    press(&mut app, RENAME, 10);
 
     assert_eq!(
         app.drawn_again(),
@@ -246,7 +256,7 @@ fn an_item_changed_draws_only_its_own_view_again() {
 fn an_item_removed_drops_its_view_and_draws_nothing_else_again() {
     let mut app = started();
 
-    press(&mut app, 3, 10);
+    press(&mut app, REMOVE, 10);
 
     assert_eq!(app.drawn_again(), ["button".to_owned()]);
     assert_eq!(

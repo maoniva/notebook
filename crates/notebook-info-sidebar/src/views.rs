@@ -9,7 +9,9 @@ use reactive_values::{Reactive, Readable, derived};
 use text_layout::{Paragraph, ParagraphStyle, TextColours};
 
 use crate::headers::{HeaderLine, HeaderNote, InfoSidebarLook, ShownHeader, shown_headers};
-use crate::theme::{DATE_INK_PERCENT, DATE_STYLE, LABEL_GAP, LABEL_INK_PERCENT, LABEL_STYLE, LABEL_WIDTH};
+use crate::theme::{
+    DATE_INK_PERCENT, DATE_STYLE, LABEL_GAP, LABEL_INK_PERCENT, LABEL_STYLE, LABEL_WIDTH,
+};
 
 const THREE_DOTS: Picture = Picture {
     steps: &[
@@ -89,7 +91,10 @@ fn headers_in_clip(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownHea
         .into_iter()
         .map(|header| ShownHeader {
             place: Rect::new(
-                Point::new(header.place.origin.x - clip.x, header.place.origin.y - clip.y),
+                Point::new(
+                    header.place.origin.x - clip.x,
+                    header.place.origin.y - clip.y,
+                ),
                 header.place.size,
             ),
             ..header
@@ -124,7 +129,11 @@ fn note_header<A: Clone + 'static>(
             data.with(|header| within_header(header, header.line_rect(index)))
         });
         column(())
-            .named(if index == 0 { "note header first line" } else { "note header second line" })
+            .named(if index == 0 {
+                "note header first line"
+            } else {
+                "note header second line"
+            })
             .style_from(place, |rect| placed_at(*rect))
             .draw_from(shown, draw_line)
             .hit_kind(HitKind::Control)
@@ -166,7 +175,12 @@ fn draw_line(shown: &LineShown, _: &DrawContext, display_list: &mut DisplayList)
     let date_ink = share_of(shown.theme.ink, DATE_INK_PERCENT);
     let words = [
         (shown.line.label.to_uppercase(), LABEL_STYLE, 0.0, label_ink),
-        (shown.line.date.clone(), DATE_STYLE, LABEL_WIDTH + LABEL_GAP, date_ink),
+        (
+            shown.line.date.clone(),
+            DATE_STYLE,
+            LABEL_WIDTH + LABEL_GAP,
+            date_ink,
+        ),
     ];
     for (text, style, left, ink) in words {
         lay_out(&text, style).draw(

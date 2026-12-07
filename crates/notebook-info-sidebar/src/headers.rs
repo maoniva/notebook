@@ -111,7 +111,6 @@ impl ShownHeader {
         header_key(self.note)
     }
 
-    /// Where its date line at `index` lies in the app area: 16 in from its left, 8 in from its right.
     pub(crate) fn line_rect(&self, index: usize) -> Rect {
         let left = self.place.origin.x + HEADER_LEFT_PADDING;
         let right = self.place.origin.x + self.place.size.width - HEADER_RIGHT_PADDING;
@@ -121,7 +120,6 @@ impl ShownHeader {
         )
     }
 
-    /// Where its Note Actions button lies in the app area: 8 in from the sidebar's edge, centred in its height.
     pub(crate) fn note_actions_rect(&self, size: Size) -> Rect {
         Rect::new(
             Point::new(
@@ -133,9 +131,11 @@ impl ShownHeader {
     }
 }
 
-/// The headers that show for `notes`, in notebook order with the one after the last in view when there is one, as
-/// `look` lays them out: a header beside each note whose text is in view, holding the note's Created line, or Written
-/// when a written day is set, and its Edited line, its dates in words at the look's time now.
+/// The headers that show for `notes` as `look` lays them out.
+///
+/// `notes` are in notebook order, with the one after the last in view when there is one. A header shows beside each
+/// note whose text is in view, holding the note's Created line, or Written when a written day is set, and its Edited
+/// line, its dates in words at the look's time now.
 #[must_use]
 pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownHeader> {
     let texts: Vec<NoteTextOnScreen> = notes.iter().map(|note| note.text).collect();
@@ -176,7 +176,7 @@ pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownH
         .collect()
 }
 
-pub(crate) fn line_top(header_top: f32, index: usize) -> f32 {
+fn line_top(header_top: f32, index: usize) -> f32 {
     let lines_height = LINE_HEIGHT.mul_add(2.0, LINE_GAP);
     let first = header_top + ((HEADER_HEIGHT - lines_height) / 2.0).round();
     if index == 0 {

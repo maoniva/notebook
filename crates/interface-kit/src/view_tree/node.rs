@@ -218,8 +218,7 @@ fn with_glide(
 impl<A: Clone + 'static> Node<A> {
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
-        let rows = view.rows.map(NodeRows::new);
-        let looks = Rc::new(view.looks);
+        let (rows, looks) = (view.rows.map(NodeRows::new), Rc::new(view.looks));
         let group_numbers = with_glide(view.group_numbers, view.motion.glide);
         let (name, leaf, style_from) = (view.name, view.leaf, view.style_from);
         let values = set_up_in_scope_for_kit(view.scope, || {

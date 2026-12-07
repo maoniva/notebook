@@ -28,8 +28,6 @@ impl<A> NodeKeyed<A> {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// Keeps a view for each item by key: the views of keys still there, with their items written, a view set up
-    /// for each new key, and the views of keys gone dropped.
     pub(super) fn update_keyed_views(&mut self, layouts: &mut Layouts, mounting: Mounting) {
         let Some(keyed) = &self.keyed else {
             return;

@@ -5,8 +5,7 @@ use interface_kit::{ControlDescriptions, ControlId, MenuOpened};
 use notebook_drawing::screen_y_anywhere;
 use notebook_editor::{Action, DatesRead, NamedAction};
 use notebook_info_sidebar::{
-    HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteTextOnScreen,
-    PIN_TOP_WITH_A_MOUSE,
+    HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteTextOnScreen, PIN_TOP_WITH_A_MOUSE,
 };
 
 use super::NotebookShell;

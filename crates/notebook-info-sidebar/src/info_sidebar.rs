@@ -12,8 +12,10 @@ const NOTE_ACTIONS: &str = "Note Actions";
 const HEADER_LABEL: &str = "Note Dates";
 const PARTS_OF_A_HEADER: u64 = 4;
 
-/// The info sidebar's headers as they show at a moment, which the app describes, opens a note's actions from, and
-/// moves the keyboard's focus among, while the sidebar's views draw them and take their presses.
+/// The info sidebar's headers as they show at a moment, as the app keeps them.
+///
+/// The app describes them, opens a note's actions from them and moves the keyboard's focus among them, while the
+/// sidebar's views draw them and take their presses.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct InfoSidebar {
     headers: Vec<ShownHeader>,
