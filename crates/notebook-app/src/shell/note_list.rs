@@ -219,7 +219,9 @@ impl NotebookShell {
         }
         let swipes = state.abilities.primary_pointer == host_contract::PointerKind::Finger;
         let found_gone = self.search_found().map_or_else(Vec::new, |(_, gone)| gone);
-        note_list.look(paper, swipes, over_list, found_gone)
+        note_list
+            .look(paper, swipes, over_list, found_gone)
+            .with_row_menu(self.sidebars.note_row_menu.clone())
     }
 
     /// Runs the press of New Note in the notes sidebar's header, which its views sent.

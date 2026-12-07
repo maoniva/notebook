@@ -51,8 +51,10 @@ struct CalendarLeaf<A> {
     events: CalendarEvents<A>,
 }
 
-/// A calendar: a kit view over the whole app area that shows a month to choose a day from in a panel beside the
-/// control it opened from, with Cancel and Set, as a mouse shows it (`docs/design/components.md`, "The calendar").
+/// A calendar: a month to choose a day from, in a panel beside the control it opened from.
+///
+/// It lies over the whole app area, with Cancel and Set, as a mouse shows it (`docs/design/components.md`, "The
+/// calendar").
 ///
 /// It is meant as an overlay, which [`View::overlay`] opens in its opener's scope on top of everything: it takes every
 /// pointer while it is open, since a press outside it cancels it, and its keys, and dims nothing. It sends

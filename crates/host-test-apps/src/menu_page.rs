@@ -55,7 +55,6 @@ pub fn chosen_words(chosen: Option<&str>) -> String {
     )
 }
 
-/// Where the low menu button lies in an app area `area_height` tall.
 fn low_menu_button(area_height: f32) -> Rect {
     Rect::new(
         Point::new(
@@ -212,11 +211,11 @@ fn expanded_while(place: MenuPlace) -> fn(&Option<OpenMenu>) -> ControlStates {
 fn menu_button(
     values: MenuPageValues,
     place: MenuPlace,
-    (name, label): (&'static str, &'static str),
-    rect: Rect,
+    name: &'static str,
+    label: &'static str,
 ) -> View<ControlsAction> {
     let open = values.open;
-    page_button(name, label, rect)
+    page_button(name, label, MENU_BUTTON)
         .describe(Role::MenuButton, label)
         .describe_states_from(open, expanded_while(place))
         .on_press(ControlsAction::MenuOpened(OpenMenu {
@@ -238,8 +237,8 @@ fn key_opens_menu(key: &KeyEvent) -> Option<ControlsAction> {
     }))
 }
 
-fn low_place(height: &f32) -> Style {
-    let rect = low_menu_button(*height);
+fn low_place(height: f32) -> Style {
+    let rect = low_menu_button(height);
     Style {
         placing: Placing::At(rect.origin),
         width: Length::Fixed(rect.size.width),
@@ -255,19 +254,9 @@ fn low_place(height: &f32) -> Style {
 pub fn menu_page(values: MenuPageValues) -> View<ControlsAction> {
     let context_place = MenuPlace::Point(Point::new(0.0, 0.0));
     column((
-        menu_button(
-            values,
-            MenuPlace::Fruit,
-            ("fruit button", "Fruit"),
-            MENU_BUTTON,
-        ),
-        menu_button(
-            values,
-            MenuPlace::LowFruit,
-            ("low fruit button", "Low Fruit"),
-            MENU_BUTTON,
-        )
-        .style_from(values.area_height, low_place),
+        menu_button(values, MenuPlace::Fruit, "fruit button", "Fruit"),
+        menu_button(values, MenuPlace::LowFruit, "low fruit button", "Low Fruit")
+            .style_from(values.area_height, |height| low_place(*height)),
         page_line("chosen", values.chosen, CHOSEN_LINE, 200.0),
     ))
     .named("menu page")

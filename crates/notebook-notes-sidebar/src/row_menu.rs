@@ -5,7 +5,7 @@ use interface_kit::{
 use notebook_model::{NoteId, NotebookId, NotebookSummary};
 use reactive_values::{Reactive, Readable, derived};
 
-use crate::note_list::NoteListAsk;
+use crate::note_list::{NoteListAsk, NoteListLook};
 
 const ROW_MENU: ControlId = ControlId::new("note row menu", 0);
 
@@ -107,11 +107,12 @@ impl NoteRowMenu {
     }
 }
 
-/// What a note list row's menu is given: the menu open in the note list, if any, and the actions it sends.
+/// What a note list row's menu is given: how the note list shows, which holds the menu open on one of its rows, and
+/// the actions the menu sends.
 #[derive(Debug)]
 pub struct NoteRowMenuProps<A> {
-    /// The menu open on a row of the note list.
-    pub menu: Reactive<Option<NoteRowMenu>>,
+    /// How the note list shows.
+    pub look: Reactive<NoteListLook>,
     /// The action of an item chosen.
     pub chosen: fn(NoteRowMenuItem) -> A,
     /// The action of the menu closing.
@@ -127,10 +128,11 @@ impl<A> Clone for NoteRowMenuProps<A> {
 impl<A> Copy for NoteRowMenuProps<A> {}
 
 /// A note list row's menu, as the kit's menu view, an overlay of its row.
+#[must_use]
 pub fn note_row_menu<A: 'static>(props: NoteRowMenuProps<A>) -> View<A> {
-    let open = props.menu;
+    let look = props.look;
     let shown = derived("note row menu shown", move || {
-        open.with(|open| open.as_ref().map(NoteRowMenu::shown))
+        look.with(|look| look.row_menu.as_ref().map(NoteRowMenu::shown))
             .unwrap_or_else(|| MenuShown {
                 content: MenuContent {
                     id: ROW_MENU,

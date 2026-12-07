@@ -64,21 +64,27 @@ struct DialogLeaf<A> {
     events: DialogEvents<A>,
 }
 
-/// A dialog: a kit view over the whole app area that asks one thing in a panel centred over a scrim, with a title, a
-/// message, a text field, a calendar or nothing, and buttons (`docs/design/components.md`, "The dialog").
+/// A dialog: a panel centred over a scrim that asks one thing.
+///
+/// It lies over the whole app area, with a title, a message, a text field, a calendar or nothing, and buttons
+/// (`docs/design/components.md`, "The dialog").
 ///
 /// It is meant as an overlay, which [`View::overlay`] opens in its opener's scope on top of everything. It takes
 /// every key and press while it is open, and its field is the kit's text field, which holds the host's text input
 /// while it has the dialog's focus. It sends `events.answered` when a button is pressed, and goes once its opener's
 /// value turns false.
 #[must_use]
-pub fn dialog<A: 'static>(content: impl Property<DialogContent>, events: DialogEvents<A>) -> View<A> {
+pub fn dialog<A: 'static>(
+    content: impl Property<DialogContent>,
+    events: DialogEvents<A>,
+) -> View<A> {
     dialog_view(content, None, events)
 }
 
-/// A dialog, as [`dialog`] makes one, whose field's text `problem` checks against a property's value, such as the
-/// names already taken: the problem shows once the text changed or Return was pressed, and its `Default` button is
-/// disabled while there is one.
+/// A dialog, as [`dialog`] makes one, whose field's text `problem` checks against a property's value.
+///
+/// The value is such as the names already taken: the problem shows once the text changed or Return was pressed, and
+/// its `Default` button is disabled while there is one.
 #[must_use]
 pub fn dialog_checking<A: 'static, C: 'static>(
     content: impl Property<DialogContent>,
@@ -86,7 +92,8 @@ pub fn dialog_checking<A: 'static, C: 'static>(
     problem: fn(&C, &str) -> Option<String>,
     events: DialogEvents<A>,
 ) -> View<A> {
-    let check: NameCheck = Box::new(move |text| checked.read_with(|checked| problem(checked, text)));
+    let check: NameCheck =
+        Box::new(move |text| checked.read_with(|checked| problem(checked, text)));
     dialog_view(content, Some(check), events)
 }
 
@@ -284,7 +291,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
             .borrow()
             .as_ref()
             .filter(|dialog| dialog.is_open())
-            .and_then(|dialog| dialog.content_type())
+            .and_then(super::Dialog::content_type)
     }
 
     fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {

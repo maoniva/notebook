@@ -51,7 +51,7 @@ pub struct CalendarPageValues {
     pub open: Reactive<Option<bool>>,
 }
 
-fn day_words(day: &CalendarDay) -> String {
+fn day_words(day: CalendarDay) -> String {
     let month = WORDS.months[usize::from(day.month - 1)];
     format!("Day {} {month} {}", day.day, day.year)
 }
@@ -91,7 +91,7 @@ fn opens_panel(key: &KeyEvent) -> Option<ControlsAction> {
 /// The calendar page: a button labelled "Choose Day" whose press, Return or Space opens a calendar labelled "Day"
 /// beside it, an overlay of the button, and a line that says which day was set last.
 pub fn calendar_page(values: CalendarPageValues) -> View<ControlsAction> {
-    let line = derived("day words", move || values.day.with(day_words));
+    let line = derived("day words", move || values.day.with(|day| day_words(*day)));
     column((
         page_button("choose day button", BUTTON_LABEL, CALENDAR_BUTTON)
             .describe(Role::Button, BUTTON_LABEL)

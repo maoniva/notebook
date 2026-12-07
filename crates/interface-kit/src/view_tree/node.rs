@@ -16,8 +16,8 @@ use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedPlace, Drag, Look, OnKey, OnSecondaryPress, SelectionSide, ShownWhen, View, ViewDescription,
-    ViewMotion,
+    Clipping, DescribedPlace, Drag, Look, OnKey, OnSecondaryPress, SelectionSide, ShownWhen, View,
+    ViewDescription, ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -34,9 +34,9 @@ mod wrapped_controls;
 
 pub use focus_and_keys::{Described, KeyTaken};
 use layering::{NodeLayering, draw_view};
-use overlays::NodeOverlay;
-pub use laying_out::{ParentPlace, compute_layout};
 use laying_out::with_glide;
+pub use laying_out::{ParentPlace, compute_layout};
+use overlays::NodeOverlay;
 pub use rows::NodeList;
 use rows::NodeRows;
 use scrolling::NodeScroller;
@@ -115,27 +115,33 @@ struct NodeValues {
 }
 
 struct ValuesOf<'view, A> {
+    scope: ScopeId,
+    frame_time: Reactive<HostTime>,
     name: &'static str,
     leaf: Option<&'view Rc<dyn Leaf<A>>>,
     rows: Option<&'view NodeRows<A>>,
     drawn_looks: Option<Rc<Vec<Look>>>,
     shown_while_row_hovered: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
+    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
 }
 
 impl NodeValues {
-    fn new<A: 'static>(
-        view: ValuesOf<'_, A>,
-        frame_time: Reactive<HostTime>,
-        group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
-    ) -> Self {
+    fn in_scope<A: 'static>(view: ValuesOf<'_, A>) -> Self {
+        set_up_in_scope_for_kit(view.scope, || Self::new(view))
+    }
+
+    fn new<A: 'static>(view: ValuesOf<'_, A>) -> Self {
         let ValuesOf {
+            frame_time,
             name,
             leaf,
             rows,
             drawn_looks,
             shown_while_row_hovered,
             style_from,
+            group_numbers,
+            ..
         } = view;
         let hover_shown = shown_while_row_hovered
             .then(|| Reactive::new_for_kit("view shown on its row's hover", false));
@@ -183,27 +189,25 @@ impl<A: Clone + 'static> Node<A> {
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
         let (rows, looks) = (view.rows.map(NodeRows::new), Rc::new(view.looks));
-        let group_numbers = with_glide(view.group_numbers, view.motion.glide);
-        let (name, leaf, style_from) = (view.name, view.leaf, view.style_from);
-        let values = set_up_in_scope_for_kit(view.scope, || {
-            let of = ValuesOf {
-                name,
-                leaf: leaf.as_ref(),
-                rows: rows.as_ref(),
-                drawn_looks: view.wrapped.is_none().then(|| Rc::clone(&looks)),
-                shown_while_row_hovered: view.shown_while_row_hovered,
-                style_from,
-            };
-            NodeValues::new(of, frame_time, group_numbers)
+        let values = NodeValues::in_scope(ValuesOf {
+            scope: view.scope,
+            frame_time,
+            name: view.name,
+            leaf: view.leaf.as_ref(),
+            rows: rows.as_ref(),
+            drawn_looks: view.wrapped.is_none().then(|| Rc::clone(&looks)),
+            shown_while_row_hovered: view.shown_while_row_hovered,
+            style_from: view.style_from,
+            group_numbers: with_glide(view.group_numbers, view.motion.glide),
         });
         Self {
-            name,
+            name: view.name,
             style: view.style,
             styled: values.styled,
             children: Self::mount_children(view.children, frame_time, path),
             measured: values.measured,
             measured_size: None,
-            leaf,
+            leaf: view.leaf,
             wrapped: view.wrapped,
             selection_side: view.selection_side,
             looks,
@@ -240,8 +244,8 @@ impl<A: Clone + 'static> Node<A> {
             scope: view.scope,
             layout_id: None,
             layout_children: Vec::new(),
-            rect: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
-            drawn_place: Point::new(0.0, 0.0),
+            rect: Rect::default(),
+            drawn_place: Point::default(),
             _scope_owners: view.scope_owners,
         }
     }

@@ -7,8 +7,7 @@ use host_contract::{
     HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, TextInputDocument, ThreadWaker,
 };
 use reactive_values::{
-    CheckSwitch, Reactive, ScopeOwner, check_derived_values, check_switch, revision, scope,
-    set_interface_thread_wake, take_in_answers,
+    Reactive, ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers,
 };
 use taffy::TaffyTree;
 use taffy::prelude::length;
@@ -17,7 +16,7 @@ use crate::animation::set_current_frame_time;
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::dragging::Dragging;
-use crate::view_tree::layer::{FrameDrawing, LayerKind, ROOT_PATH, check_layer_keys};
+use crate::view_tree::layer::{FrameDrawing, LayerKind, ROOT_PATH};
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::leaf_document::LeafDocument;
@@ -31,6 +30,7 @@ use crate::view_tree::wrapped::WrappedControl;
 mod applying;
 mod drag_events;
 mod event_kinds;
+mod frame_parts;
 mod leaf_events;
 mod overlay_events;
 mod row_holds;
@@ -392,15 +392,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
-        set_current_frame_time(self.frame_time, request.time);
-        self.frame_time.set(request.time);
-        self.now = request.time;
-        if let Some(pending) = &mut self.actions_pending {
-            self.actions_applied = std::mem::take(pending);
-        }
-        self.tree.advance_wrapped(request.time);
-        self.tree.advance_scrollers(request.time);
-        self.stamp();
+        self.move_on_to_frame(request.time);
         let state = self
             .state
             .expect("the host starts the app before asking for a frame");
@@ -426,36 +418,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             .draws_selection
             .then(|| self.tree.first_child_over_selection())
             .flatten();
-        let (mut root_group, mut over_selection) =
-            self.tree.root_groups(&frame, over_selection_from);
-        for overlay in self.tree.overlays_mut() {
-            let group = DisplayItem::Group(overlay.overlay_group(&frame));
-            if over_selection_from.is_some() {
-                over_selection.push(group);
-            } else {
-                root_group.items.push(group);
-            }
-        }
+        let (root_group, over_selection) = self.groups_with_overlays(&frame, over_selection_from);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
-        if check_switch() == CheckSwitch::On
-            && let Err(failure) =
-                check_layer_keys(&display_list)
-                .and_then(|()| self.tree.check_layer_items(None))
-                .and_then(|()| {
-                    self.tree
-                        .overlays_mut()
-                        .into_iter()
-                        .try_for_each(|overlay| overlay.check_layer_items(None))
-                })
-        {
-            panic!("{failure}");
-        }
-        if let Err(missed) = check_derived_values() {
-            panic!("{missed}");
-        }
+        self.check_frame(&display_list);
         if !self.tree.is_still() {
             self.want_frame();
         }

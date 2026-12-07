@@ -9,8 +9,6 @@ use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::LeafContext;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    /// Offers the topmost open overlay an event of input before anything else, and says whether it took it. An
-    /// overlay that took a pointer leaves no view of the tree holding it.
     pub(super) fn offer_to_overlay(&mut self, event: &HostEvent) -> bool {
         let Some((leaf, place)) = self.tree.open_overlay_leaf() else {
             return false;
@@ -43,8 +41,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         taken
     }
 
-    /// The leaf that takes the host's text input, with the control the kit follows it by: the topmost open overlay's,
-    /// if it holds a text input document, or else the focused view's.
     pub(super) fn text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {
         if let Some(overlay) = self.tree.overlay_text_input_leaf() {
             return Some(overlay);
@@ -55,7 +51,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .map(|(leaf, place)| (focused, leaf, place))
     }
 
-    /// The leaf of `control`, which held the host's text input: an overlay's, or a focused view's.
     pub(super) fn leaf_of_input_control(
         &self,
         control: ControlId,

@@ -77,9 +77,8 @@ fn button(key: u32, label: &str, kind: DialogButtonKind) -> DialogButton {
     }
 }
 
-fn name_words(name: &Option<String>) -> String {
-    name.as_ref()
-        .map_or_else(|| "No Fruit".to_owned(), |name| format!("Fruit: {name}"))
+fn name_words(name: Option<&String>) -> String {
+    name.map_or_else(|| "No Fruit".to_owned(), |name| format!("Fruit: {name}"))
 }
 
 fn rename_dialog(name: Reactive<Option<String>>) -> View<ControlsAction> {
@@ -130,7 +129,9 @@ fn throw_away_dialog(name: Reactive<Option<String>>) -> View<ControlsAction> {
 /// and "Throw Away…", which asks before the fruit goes. Each dialog is an overlay of the button it opens from.
 pub fn dialog_page(values: DialogPageValues) -> View<ControlsAction> {
     let DialogPageValues { name, asking } = values;
-    let line = derived("fruit name words", move || name.with(name_words));
+    let line = derived("fruit name words", move || {
+        name.with(|name| name_words(name.as_ref()))
+    });
     column((
         page_button("rename button", "Rename…", RENAME_BUTTON)
             .describe(Role::Button, "Rename…")

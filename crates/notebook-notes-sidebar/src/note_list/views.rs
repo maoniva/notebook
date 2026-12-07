@@ -13,7 +13,7 @@ use text_layout::TextColours;
 use super::NoteRow;
 use super::row_lists::row_lists;
 use crate::note_list_rows::NotesFound;
-use crate::row_menu::{NoteRowMenuProps, note_row_menu};
+use crate::row_menu::{NoteRowMenu, NoteRowMenuItem, NoteRowMenuProps, note_row_menu};
 use crate::sidebar_views::NOTES_SIDEBAR;
 use crate::sidebar_words::SidebarWords;
 
@@ -31,6 +31,7 @@ pub struct NoteListLook {
     pub(super) found_gone: Vec<NoteId>,
     pub(super) empty_words: Vec<(SidebarWords, Rect)>,
     pub(super) over_list: DisplayList,
+    pub(crate) row_menu: Option<NoteRowMenu>,
 }
 
 impl NoteListLook {
@@ -49,7 +50,14 @@ impl NoteListLook {
             found_gone: Vec::new(),
             empty_words: Vec::new(),
             over_list,
+            row_menu: None,
         }
+    }
+
+    /// The note list with `row_menu` open on one of its rows.
+    #[must_use]
+    pub fn with_row_menu(self, row_menu: Option<NoteRowMenu>) -> Self {
+        Self { row_menu, ..self }
     }
 
     /// A note list that shows nothing, before the app has started.
@@ -85,8 +93,10 @@ pub struct NoteListProps<A> {
     pub row_pressed: fn(u64) -> A,
     /// The action of a secondary press on a row, at a point of the app area.
     pub row_menu_wanted: fn(u64, Point) -> A,
-    /// The menu open on a row, and the actions it sends.
-    pub row_menu: NoteRowMenuProps<A>,
+    /// The action of an item chosen in the menu open on a row.
+    pub row_menu_chosen: fn(NoteRowMenuItem) -> A,
+    /// The action of the menu open on a row closing.
+    pub row_menu_closed: fn() -> A,
     /// The action of a finger's swipe of a row.
     pub row_swiped: fn(u64) -> A,
     /// The action of a press on one of a row's actions, by its place among them.
@@ -173,13 +183,14 @@ pub(super) fn note_row<A: Clone + 'static>(
     .describe_value(data.map(|row| row.row.second_line.clone().unwrap_or_default()))
     .overlay(
         derived("note row menu open", move || {
-            props
-                .row_menu
-                .menu
-                .with(|menu| menu.as_ref().is_some_and(|menu| menu.row == key))
+            look.with(|look| look.row_menu.as_ref().is_some_and(|menu| menu.row == key))
         }),
         "note row menu",
-        props.row_menu,
+        NoteRowMenuProps {
+            look,
+            chosen: props.row_menu_chosen,
+            closed: props.row_menu_closed,
+        },
         note_row_menu,
     )
 }

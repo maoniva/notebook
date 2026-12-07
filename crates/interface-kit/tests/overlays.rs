@@ -111,7 +111,12 @@ fn item_view(key: u64, data: Reactive<Item>, props: ItemProps) -> View<Action> {
         .style_from(data, placed)
         .describe(Role::Button, data.map(|item| item.words.to_owned()))
         .on_press(Action::OpenMenu(key))
-        .overlay(menu_shown, "item menu", ItemMenuProps { item: data }, item_menu)
+        .overlay(
+            menu_shown,
+            "item menu",
+            ItemMenuProps { item: data },
+            item_menu,
+        )
 }
 
 fn button_and_items(values: &Values) -> View<Action> {
@@ -123,9 +128,10 @@ fn button_and_items(values: &Values) -> View<Action> {
                 ..BUTTON_STYLE
             })
             .on_press(Action::RemoveFirst),
-        column(())
-            .named("chosen")
-            .describe(Role::Text, values.chosen.map(|chosen| format!("Chose {chosen:?}"))),
+        column(()).named("chosen").describe(
+            Role::Text,
+            values.chosen.map(|chosen| format!("Chose {chosen:?}")),
+        ),
         views_by_key(
             "item",
             values.items,
@@ -232,10 +238,7 @@ fn a_menu_opened_from_a_row_reads_the_row_s_handles_inside_the_row() {
 
     assert_eq!(
         menus_described(&app),
-        vec![(
-            "Second".to_owned(),
-            Some(ControlId::new("item", 2))
-        )]
+        vec![("Second".to_owned(), Some(ControlId::new("item", 2)))]
     );
     assert_eq!(menu_rect(&app).origin.x, 130.0);
 }
@@ -280,8 +283,5 @@ fn dropping_the_row_drops_the_menu_opened_from_it_with_no_dead_read() {
     app.draw_frame(frame_at(800));
 
     assert_eq!(menus_described(&app), Vec::new());
-    assert_eq!(
-        described(&app, Role::Button),
-        vec!["Second".to_owned()]
-    );
+    assert_eq!(described(&app, Role::Button), vec!["Second".to_owned()]);
 }

@@ -16,18 +16,15 @@ use interface_kit::{
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
-    NoteListLook, NoteRow, NoteRowMenu, NoteRowMenuItem, NoteRowPress, NotesFound,
-    NotesSidebarLook, SwitcherLook,
+    NoteListLook, NoteRow, NoteRowMenuItem, NoteRowPress, NotesFound, NotesSidebarLook,
+    SwitcherLook,
 };
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
-use reactive_values::{Reactive, Readable, Worker, worker_on};
+use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
-use crate::shell::{
-    NotebookShell, Screen, SearchAsked, SearchRequestWaiting, WrappedScreen, ask_for_search,
-    is_app_event,
-};
+use crate::shell::{NotebookShell, Screen, SearchRequestWaiting, WrappedScreen, is_app_event};
 use toolbar_values::ToolbarValues;
 
 mod readers;
@@ -47,7 +44,6 @@ struct RootValues {
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<RowReveal>>,
     glided_note_row: Reactive<Option<RowGlide>>,
-    note_row_menu: Reactive<Option<NoteRowMenu>>,
     note_list_offset: Reactive<f64>,
     search_asked_again: Reactive<u64>,
     notes_found: Worker<NotesFound>,
@@ -76,36 +72,13 @@ enum AppNews {
     NoteActionsPressed(NoteId),
 }
 
-fn make_search(
-    interface: &InterfaceValues,
-    asked_again: Reactive<u64>,
-    waiting: &SearchRequestWaiting,
-) -> Worker<NotesFound> {
-    let (text, notebook, note_order) = (
-        interface.search_text,
-        interface.current_notebook,
-        interface.note_order,
-    );
-    let waiting = Rc::clone(waiting);
-    worker_on(
-        "note list search",
-        move || SearchAsked {
-            text: text.get(),
-            notebook: notebook.get(),
-            note_order: note_order.get(),
-            asked_again: asked_again.get(),
-        },
-        move |request| ask_for_search(&waiting, request),
-    )
-}
-
 fn make_values(shell: &SharedShell) -> RootValues {
     let note_list_offset = shell.borrow_mut().keep_note_list_offset();
     let interface = make_interface_values(shell.borrow().interface_model());
     let search_asked_again =
         Reactive::new("search asked again", shell.borrow().search_asked_again());
     let waiting = SearchRequestWaiting::default();
-    let notes_found = make_search(&interface, search_asked_again, &waiting);
+    let notes_found = sidebar_views::make_search(&interface, search_asked_again, &waiting);
     shell.borrow_mut().keep_search(notes_found, waiting);
     let strip_place = panes_place("strip shift");
     shell.borrow_mut().keep_strip_place(strip_place);
@@ -126,7 +99,6 @@ fn make_values(shell: &SharedShell) -> RootValues {
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
         glided_note_row: Reactive::new("glided note row", shell.borrow().glided_note_row()),
-        note_row_menu: Reactive::new("note row menu", shell.borrow().note_row_menu()),
         note_list_offset,
         search_asked_again,
         notes_found,
@@ -164,7 +136,6 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.marked_note_row.set(shell.marked_note_row());
     values.revealed_note_row.set(shell.revealed_note_row());
     values.glided_note_row.set(shell.glided_note_row());
-    values.note_row_menu.set(shell.note_row_menu());
     values.info_sidebar_look.set(shell.info_sidebar_look());
     values.info_sidebar_notes.set(shell.info_sidebar_notes());
     values.sidebars_on_strip.set(shell.sidebars_on_strip());

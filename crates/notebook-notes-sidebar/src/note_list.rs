@@ -464,6 +464,7 @@ impl NoteList {
             searched: self.searched,
             found_gone,
             over_list,
+            row_menu: None,
         }
     }
 }

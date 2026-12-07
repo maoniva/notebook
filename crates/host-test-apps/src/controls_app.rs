@@ -325,7 +325,7 @@ fn apply_to_overlay_pages(mut model: ControlsModel, action: ControlsAction) -> C
 fn area_sized(model: &ControlsModel, event: &HostEvent) -> Option<ControlsAction> {
     match &event.kind {
         HostEventKind::Started(state) | HostEventKind::StateChanged(state)
-            if model.page == ControlsPage::Menu && state.area.size.height != model.area_height =>
+            if model.page == ControlsPage::Menu =>
         {
             Some(ControlsAction::AreaSized(state.area.size.height))
         }

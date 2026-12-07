@@ -3,10 +3,10 @@ use std::rc::Rc;
 use geometry::Point;
 use reactive_values::derived_for_kit;
 
-use reactive_values::Derived;
 use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::{View, component};
+use reactive_values::Derived;
 
 /// What a view sends for a secondary press on it, given the point in the app area.
 pub type OnSecondaryPress<A> = Rc<dyn Fn(Point) -> Sent<A>>;
@@ -25,14 +25,18 @@ impl<A> View<A> {
     /// opener's handles, and it goes with the opener's scope. The kit lays it out over the whole app area, on top of
     /// everything, as a [`crate::LayerKind::Overlay`] layer, and offers it every event first. When the value turns false each
     /// of its leaves is told to [`crate::Leaf::close`], and it is dropped once it is still; when the opener goes it is dropped
-    /// at once. A view opens one overlay.
+    /// at once.
+    ///
+    /// # Panics
+    ///
+    /// When the view already opens an overlay, since a view opens one.
     #[must_use]
     pub fn overlay<P: Copy + 'static>(
         mut self,
         shown: impl Property<bool>,
         name: &'static str,
         props: P,
-        set_up: fn(P) -> View<A>,
+        set_up: fn(P) -> Self,
     ) -> Self
     where
         A: 'static,

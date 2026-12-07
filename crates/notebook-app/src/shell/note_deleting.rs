@@ -241,12 +241,6 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
-    /// The menu open on a row of the note list, for its views.
-    #[must_use]
-    pub fn note_row_menu(&self) -> Option<NoteRowMenu> {
-        self.sidebars.note_row_menu.clone()
-    }
-
     /// Carries out the item chosen in the menu open on a row of the note list.
     pub fn choose_in_note_row_menu(&mut self, item: NoteRowMenuItem) {
         let ask = self

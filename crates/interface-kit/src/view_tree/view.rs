@@ -41,7 +41,6 @@ pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 /// What a view sends for a key that reaches it, if anything.
 pub type OnKey<A> = Rc<dyn Fn(&KeyEvent) -> Option<Sent<A>>>;
 
-
 /// Where a view's descriptions go: in the group it is described in, if not the nearest described view around it, and
 /// whether before its siblings' or in tree order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -14,7 +14,6 @@ use crate::view_tree::view::ShownWhen;
 
 const OVERLAY_STEP: usize = usize::MAX;
 
-/// The part of a control id that names an overlay's leaf while it holds the host's text input.
 const OVERLAY_INPUT_PART: u64 = u64::MAX;
 
 /// What a view that opens an overlay keeps: how to set it up, and the overlay while it is mounted, going once the
@@ -59,8 +58,6 @@ impl<A> NodeOverlay<A> {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// Mounts the overlay the view opens while its value is true, tells its leaves to close once the value turns
-    /// false, drops it once it went and is still, and brings its own layout tree up to date.
     pub(super) fn update_overlay(&mut self, layouts: &mut Layouts, mounting: Mounting) {
         let Some(overlay) = &mut self.overlay else {
             return;
@@ -89,7 +86,12 @@ impl<A: Clone + 'static> Node<A> {
             mounted.close_leaves(mounting.time);
             overlay.going = true;
         }
-        if overlay.going && overlay.mounted.as_ref().is_some_and(|mounted| mounted.is_still()) {
+        if overlay.going
+            && overlay
+                .mounted
+                .as_ref()
+                .is_some_and(|mounted| mounted.is_still())
+        {
             if let Some(gone) = overlay.mounted.take() {
                 gone.forget_layout(layouts, &mut self.removed_scroller_requests);
             }
@@ -109,8 +111,16 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    pub(super) fn forget_overlay(&mut self, layouts: &mut Layouts, requests: &mut Vec<HostRequest>) {
-        if let Some(mounted) = self.overlay.as_mut().and_then(|overlay| overlay.mounted.take()) {
+    pub(super) fn forget_overlay(
+        &mut self,
+        layouts: &mut Layouts,
+        requests: &mut Vec<HostRequest>,
+    ) {
+        if let Some(mounted) = self
+            .overlay
+            .as_mut()
+            .and_then(|overlay| overlay.mounted.take())
+        {
             mounted.forget_layout(layouts, requests);
         }
     }
@@ -166,7 +176,12 @@ impl<A: Clone + 'static> Node<A> {
         if let Some(overlay) = &self.overlay
             && let Some(open) = overlay.open()
         {
-            open.describe(overlay.described_parent.get(), focused, described, descriptions);
+            open.describe(
+                overlay.described_parent.get(),
+                focused,
+                described,
+                descriptions,
+            );
         }
     }
 
@@ -188,7 +203,11 @@ impl<A: Clone + 'static> Node<A> {
         let overlay = self.topmost_open_overlay()?;
         let (leaf, place) = overlay.first_leaf()?;
         leaf.text_input_content_type()?;
-        Some((ControlId::new(overlay.name, OVERLAY_INPUT_PART), leaf, place))
+        Some((
+            ControlId::new(overlay.name, OVERLAY_INPUT_PART),
+            leaf,
+            place,
+        ))
     }
 
     /// Lays out this overlay over the whole app area, `area`, as a tree of its own.

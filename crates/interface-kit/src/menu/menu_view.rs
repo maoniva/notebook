@@ -50,8 +50,9 @@ struct MenuLeaf<K, A> {
     events: MenuEvents<K, A>,
 }
 
-/// A menu: a kit view over the whole app area that shows a column of items in a panel, opened from a control or at a
-/// point inside the app area, with one level of submenu (`docs/design/components.md`, "The menu").
+/// A menu: a column of items in a panel, opened from a control or at a point inside the app area.
+///
+/// It lies over the whole app area, with one level of submenu (`docs/design/components.md`, "The menu").
 ///
 /// It is meant as an overlay, which [`View::overlay`] opens in its opener's scope on top of everything: it takes every
 /// pointer while it is open, since a press outside it closes it, and its keys, and it takes no keyboard's focus. It

@@ -4,13 +4,13 @@ use reactive_values::{Readable, revision};
 
 use reactive_values::{Derived, Reactive};
 
-use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LayerContent, LayerKind};
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
+use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LayerContent, LayerKind};
 use crate::view_tree::leaf::{DrawContext, Leaf};
+use crate::view_tree::node::Node;
 use crate::view_tree::view::Look;
 use std::rc::Rc;
-use crate::view_tree::node::Node;
 
 /// The layer a view is checked in: its name, and whether its content number is the last frame's.
 pub struct CheckedLayer {
