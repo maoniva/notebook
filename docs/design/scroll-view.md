@@ -81,9 +81,14 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
   view's layout pass this way with no turn of the run loop ending on a frame drawn for an older place, over 65 to
   485 layout passes a run, and with no such mark 81 turns ended late in one fling.
 - **A scroller is a transparent `UIScrollView`**, with the platform's bounce on its axis only, `contentSize` from
-  the extent, and its scroll indicator from `ScrollBar`. A child is a subview of its parent, put at its region
-  plus the parent's offset in each layout pass. Then UIKit itself passes an up-and-down pan that starts on a
-  sideways child to the parent: in the prototype, pans straight up and slanted up that started on the row scrolled
+  the extent, its scroll indicator from `ScrollBar`, and no content inset for the safe area
+  (`contentInsetAdjustmentBehavior` `.never`), so that it rests where the app's ends are: a child whose region
+  reaches under the status bar or the home indicator, as the note list's does on the iPhone, otherwise rests the
+  inset past each end, and the app moves it back to its end in one jump at the next frame it lays out (#512;
+  `s23-note-list-bounce` in `tools/ios-scenarios/` shows it). The app's covered insets are then the only inset a
+  scroller keeps, sideways ones too, such as the toolbar's row in landscape. A child is a subview of its parent, put
+  at its region plus the parent's offset in each layout pass. Then UIKit itself passes an up-and-down pan that starts
+  on a sideways child to the parent: in the prototype, pans straight up and slanted up that started on the row scrolled
   the notebook, with no code of ours, and sideways pans scrolled the row. A scroller laid beside the notebook's,
   not inside it, swallowed every up-and-down pan that started on it.
 - **The notebook's pan never begins on the toolbar.** The notebook's scroll view's `gestureRecognizerShouldBegin:`
