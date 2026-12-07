@@ -20,7 +20,7 @@ use super::keyboard_focus::NOTEBOOK_VIEW;
 
 /// The one dialog that shows, over everything: one that makes, renames or deletes a notebook, the calendar that sets
 /// a note's written day as a finger shows it, or one that asks before a note is deleted.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum OpenDialog {
     /// A dialog of the notebook switcher's.
     Notebook(NotebookDialog),
@@ -127,12 +127,7 @@ impl NotebookShell {
     }
 
     pub(super) fn show_dialog(&mut self, dialog: OpenDialog) {
-        if self.text_input_started {
-            self.end_composition_for_own_change();
-            self.text_input_started = false;
-            self.requests
-                .push(HostRequest::TextInput(TextInputRequest::Stop));
-        }
+        self.end_composition_and_stop_text_input();
         if let Some(content_type) = dialog.dialog().content_type() {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Start {

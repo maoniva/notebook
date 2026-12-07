@@ -26,7 +26,11 @@ use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
 use super::{RunError, WindowOptions};
-use host_shared::FrameLog;
+use host_shared::{AppActivity, FrameLog, WarmUp};
+
+mod warming_up;
+
+use warming_up::warm_up_step;
 
 /// Opens one window and runs `app` in it until the app closes it.
 ///
@@ -43,7 +47,7 @@ use host_shared::FrameLog;
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunError> {
     let app_made = Instant::now();
     let preparation =
-        WindowDrawingPreparation::start(options.first_use.clone(), options.cache_folder.as_deref());
+        WindowDrawingPreparation::start(options.first_use, options.cache_folder.as_deref());
     let event_loop = EventLoop::new().map_err(RunError::from_platform)?;
     let started = Instant::now();
     let frame_log = options.frame_log.map(FrameLog::new);
@@ -55,6 +59,7 @@ pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunEr
     let error = Rc::new(RefCell::new(None));
     let desktop = DesktopLoop {
         started,
+        warm_up: WarmUp::new(&options.first_use),
         options,
         waiting_app: Some(app),
         preparation: Some(preparation),
@@ -73,6 +78,7 @@ struct DesktopLoop<A: App> {
     options: WindowOptions,
     waiting_app: Option<A>,
     preparation: Option<WindowDrawingPreparation>,
+    warm_up: WarmUp,
     open_window: Option<OpenWindow<A>>,
     error: Rc<RefCell<Option<RunError>>>,
     frame_log: Option<FrameLog>,
@@ -189,11 +195,14 @@ impl<A: App> DesktopLoop<A> {
                 }
             }
             WindowEvent::Ime(ref ime) => host.pass_input_method_event(input_method_event(ime), now),
-            WindowEvent::RedrawRequested => {
-                if let Err(error) = present_frame(open, self.frame_log.as_mut(), now) {
+            WindowEvent::RedrawRequested => match present_frame(open, self.frame_log.as_mut(), now)
+            {
+                Ok(true) => self.warm_up.frame_presented(),
+                Ok(false) => {}
+                Err(error) => {
                     self.error.replace(Some(error));
                 }
-            }
+            },
             _ => {}
         }
     }
@@ -216,12 +225,15 @@ impl<A: App> DesktopLoop<A> {
         if open.host.wants_frame() {
             open.window.request_redraw();
         }
-        event_loop.set_control_flow(
+        let control_flow = if self.warm_up.has_step_waiting() && !open.host.wants_frame() {
+            ControlFlow::Poll
+        } else {
             open.host
                 .wake_at()
                 .and_then(|wake_at| self.started.checked_add(wake_at.0))
-                .map_or(ControlFlow::Wait, ControlFlow::WaitUntil),
-        );
+                .map_or(ControlFlow::Wait, ControlFlow::WaitUntil)
+        };
+        event_loop.set_control_flow(control_flow);
     }
 
     fn stop(&self, event_loop: &dyn ActiveEventLoop, error: RunError) {
@@ -233,7 +245,7 @@ impl<A: App> DesktopLoop<A> {
 impl<A: App> ApplicationHandler for DesktopLoop<A> {
     fn new_events(&mut self, _event_loop: &dyn ActiveEventLoop, cause: StartCause) {
         let now = self.now();
-        if let (StartCause::ResumeTimeReached { .. }, Some(open)) =
+        if let (StartCause::ResumeTimeReached { .. } | StartCause::Poll, Some(open)) =
             (cause, self.open_window.as_mut())
         {
             open.host.wake_if_due(now);
@@ -278,6 +290,13 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
         let now = self.now();
         if let Some(open) = self.open_window.as_mut() {
             open.host.end_turn(now);
+            let app = AppActivity {
+                frame_or_layout_wanted: open.host.wants_frame(),
+                wake_due: open.host.wake_is_due(now),
+            };
+            if self.warm_up.steps_now(app) {
+                warm_up_step(open, &mut self.warm_up, self.frame_log.as_ref());
+            }
         }
         self.after_events(event_loop);
     }
@@ -343,7 +362,7 @@ fn present_frame<A: App>(
     open: &mut OpenWindow<A>,
     mut frame_log: Option<&mut FrameLog>,
     now: HostTime,
-) -> Result<(), RunError> {
+) -> Result<bool, RunError> {
     let frame_started = Instant::now();
     let frame = open.host.frame(now);
     let frame_drawn = Instant::now();
@@ -356,6 +375,7 @@ fn present_frame<A: App>(
     if let Err(not_written) = &processor_frame {
         eprintln!("notebook: the processor frame: {not_written}");
     }
+    open.drawing.log_compiled_programs(frame_log.as_deref());
     let pipelines_not_kept = open.drawing.take_pipelines_not_kept();
     if let Some(frame_log) = frame_log.as_deref_mut() {
         for why in pipelines_not_kept {
@@ -372,7 +392,7 @@ fn present_frame<A: App>(
         }
     }
     let Err(not_presented) = presented else {
-        return Ok(());
+        return Ok(true);
     };
     if not_presented.needs_another_renderer() {
         open.drawing
@@ -381,7 +401,7 @@ fn present_frame<A: App>(
     } else if not_presented.is_worth_drawing_again_at_once() {
         open.window.request_redraw();
     }
-    Ok(())
+    Ok(false)
 }
 
 const fn is_key_press(event: &WindowEvent) -> bool {

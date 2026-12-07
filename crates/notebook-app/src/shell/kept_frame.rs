@@ -3,7 +3,7 @@ use host_contract::{AppArea, HostState};
 
 use super::NotebookShell;
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct KeptFrame {
     last_drawn: Option<(Size, Scale)>,
     pub(super) bringing_in_far_place: bool,

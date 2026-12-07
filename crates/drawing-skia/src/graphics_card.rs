@@ -1,7 +1,7 @@
-use std::path::PathBuf;
+mod preparation;
+mod swapchain_failures;
+
 use std::sync::Arc;
-use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use geometry::{Scale, whole_pixels_u16};
@@ -11,10 +11,15 @@ use skia_safe::{Color, Surface};
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::vulkan::{
-    AcquiredImage, GaneshContext, NotMadeAgain, Swapchain, SwapchainFailure, SwapchainSettings,
-    VulkanDevice, flush_for_presenting, graphics_card_context, surface_of_swapchain_image,
+    AcquiredImage, GaneshContext, ProgramsBuiltFromMemory, ProgramsInMemory, Swapchain,
+    SwapchainFailure, SwapchainSettings, VulkanDevice, flush_for_presenting,
+    surface_of_swapchain_image,
 };
+use crate::warm_up::CompiledProgram;
 use crate::{Image, ImageSize};
+use swapchain_failures::{make_again, not_presented_after};
+
+pub use preparation::{PreparationTimes, RendererPreparation, RendererSettings};
 
 pub use crate::not_presented::{
     FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP, NotPresented,
@@ -43,63 +48,6 @@ const fn unavailable(reason: String) -> GraphicsCardUnavailable {
     GraphicsCardUnavailable { reason }
 }
 
-/// How long making the graphics card ready took.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PreparationTimes {
-    /// Loading Vulkan and making the instance and the device, on a thread of their own.
-    pub device: Duration,
-    /// Making Skia's context on the device, which compiles no pipeline yet.
-    pub context: Duration,
-}
-
-/// The graphics card being made ready on a thread of its own: Vulkan's instance and device, which Skia's context is
-/// made on once [`RendererPreparation::finish`] is called.
-#[derive(Debug)]
-pub struct RendererPreparation {
-    thread: JoinHandle<Result<(VulkanDevice, Duration), String>>,
-    pipeline_folder: Option<PathBuf>,
-}
-
-impl RendererPreparation {
-    /// Starts making the device that `choice` picks ready. Pipelines are kept between launches in `pipeline_folder`
-    /// when it is given: read from it when Skia would compile them, and written to it as Skia compiles them and
-    /// with [`GraphicsCardRenderer::keep_pipelines`].
-    #[must_use]
-    pub fn start(choice: CardChoice, pipeline_folder: Option<PathBuf>) -> Self {
-        Self {
-            thread: std::thread::spawn(move || {
-                let started = Instant::now();
-                VulkanDevice::new(choice).map(|device| (device, started.elapsed()))
-            }),
-            pipeline_folder,
-        }
-    }
-
-    /// Waits for the device, and makes Skia's context on it.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GraphicsCardUnavailable`] when Vulkan offers no device of the choice, or Vulkan or Skia refused it.
-    pub fn finish(self) -> Result<GraphicsCardRenderer, GraphicsCardUnavailable> {
-        let (device, device_time) = self
-            .thread
-            .join()
-            .unwrap_or_else(|_| Err("making the graphics card ready panicked".to_owned()))
-            .map_err(unavailable)?;
-        let started = Instant::now();
-        let context = graphics_card_context(&device, self.pipeline_folder).map_err(unavailable)?;
-        Ok(GraphicsCardRenderer {
-            context,
-            typefaces: Typefaces::default(),
-            preparation_times: PreparationTimes {
-                device: device_time,
-                context: started.elapsed(),
-            },
-            device: Arc::new(device),
-        })
-    }
-}
-
 /// Draws display lists with Skia's Ganesh engine on Vulkan, onto a swapchain of our own on a window or onto a surface
 /// off the screen, on a graphics card or on the software driver with the same code.
 ///
@@ -109,6 +57,7 @@ pub struct GraphicsCardRenderer {
     typefaces: Typefaces,
     preparation_times: PreparationTimes,
     device: Arc<VulkanDevice>,
+    settings: RendererSettings,
 }
 
 impl std::fmt::Debug for GraphicsCardRenderer {
@@ -144,6 +93,40 @@ impl GraphicsCardRenderer {
     #[must_use]
     pub fn kept_pipelines_read(&self) -> usize {
         self.context.kept_pipelines_read()
+    }
+
+    /// Whether [`Self::take_compiled_programs`] names the programs Ganesh compiles: when pipelines are kept or the
+    /// preparation asked it to name them ([`RendererPreparation::naming_compiled_programs`]), on x86-64.
+    #[must_use]
+    pub fn names_compiled_programs(&self) -> bool {
+        self.context.names_programs()
+    }
+
+    /// The programs Ganesh compiled since this was last asked, each named by its parts, for a check that a warm-up
+    /// left none for a later frame to compile, while [`Self::names_compiled_programs`], and none otherwise.
+    #[must_use]
+    pub fn take_compiled_programs(&self) -> Vec<CompiledProgram> {
+        crate::warm_up::compiled_programs(self.context.take_compiled_programs())
+    }
+
+    /// The programs kept in memory for the session, while the preparation asked to keep them
+    /// ([`RendererPreparation::for_warm_up`]), and none otherwise.
+    #[must_use]
+    pub fn programs_in_memory(&self) -> ProgramsInMemory {
+        self.context.programs_in_memory()
+    }
+
+    /// The programs built from memory since this was last asked, with how many are kept and their bytes, for the
+    /// frame log, when any were built or kept since, and none otherwise or when they are not kept in memory.
+    #[must_use]
+    pub fn take_programs_built_from_memory(&self) -> Option<ProgramsBuiltFromMemory> {
+        self.context.take_programs_built_from_memory()
+    }
+
+    /// What the renderer was prepared with besides its device and its pipeline folder, to prepare another alike.
+    #[must_use]
+    pub const fn settings(&self) -> RendererSettings {
+        self.settings
     }
 
     /// How long making the graphics card ready took.
@@ -316,43 +299,6 @@ impl GraphicsCardRenderer {
     }
 }
 
-fn make_again(
-    swapchain: &mut Swapchain,
-    failure: SwapchainFailure,
-    settings: SwapchainSettings,
-    to_make_again: &mut Option<SwapchainFailure>,
-) -> Result<(), NotPresented> {
-    swapchain
-        .make_again_after(failure, settings)
-        .map_err(|not_made| match not_made {
-            NotMadeAgain::WindowHasNoArea => {
-                *to_make_again = Some(SwapchainFailure::OutOfDate);
-                NotPresented::WindowHasNoArea
-            }
-            NotMadeAgain::Refused { failure, reason } => {
-                *to_make_again = Some(failure);
-                if failure == SwapchainFailure::DeviceLost {
-                    NotPresented::DeviceLost(reason)
-                } else {
-                    NotPresented::Refused(reason)
-                }
-            }
-        })
-}
-
-fn not_presented_after(failure: SwapchainFailure) -> NotPresented {
-    match failure {
-        SwapchainFailure::DeviceLost => NotPresented::DeviceLost(failure.name()),
-        SwapchainFailure::OutOfDate => NotPresented::NoSwapchainImage(SwapchainStatus::OutOfDate),
-        SwapchainFailure::SurfaceLost => {
-            NotPresented::NoSwapchainImage(SwapchainStatus::SurfaceLost)
-        }
-        SwapchainFailure::Failed(_) => {
-            NotPresented::NoSwapchainImage(SwapchainStatus::Failed(failure.name()))
-        }
-    }
-}
-
 impl FrameRenderer for GraphicsCardRenderer {
     type Target = GraphicsCardSurface;
     type NotDrawn = NotPresented;
@@ -378,6 +324,29 @@ impl FrameRenderer for GraphicsCardRenderer {
                 Err(not_presented.counted(target.not_presented_in_a_row))
             }
         }
+    }
+
+    fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        target: &GraphicsCardSurface,
+    ) -> Result<(), NotPresented> {
+        let format = match &target.kind {
+            SurfaceKind::Window { swapchain, .. } => swapchain.format(),
+            SurfaceKind::OffScreen => ash::vk::Format::R8G8B8A8_UNORM,
+        };
+        crate::warm_up::warm_up_like_swapchain(
+            self.context.context(),
+            &mut self.typefaces,
+            &crate::warm_up::SwapchainFrame {
+                display_list,
+                scale,
+                format,
+                size: target.size(),
+            },
+        )
+        .map_err(NotPresented::Refused)
     }
 }
 

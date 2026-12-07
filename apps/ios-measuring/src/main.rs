@@ -89,7 +89,7 @@ fn open_measured_notebook() -> Result<NotIos, Box<dyn Error>> {
             .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?,
         Err(_) => FirstUseArrangement::KEPT,
     };
-    let first_use = FirstUse::arranged(first_use_arrangement, opened.app.font_data());
+    let first_use = FirstUse::arranged(first_use_arrangement);
     let scene_watcher = measuring_scene_watcher(MeasuringOptions {
         listener: std::env::var(LISTENER_VARIABLE).unwrap_or_else(|_| {
             option_env!("NOTEBOOK_MEASURING_LISTENER")

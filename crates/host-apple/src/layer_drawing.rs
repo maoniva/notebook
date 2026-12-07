@@ -1,10 +1,8 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use drawing::{DisplayList, FontData, FrameRenderer, FrameSize};
-use drawing_skia::{
-    GraphicsCardRenderer, Image, MetalTexture, NotDrawn, WARM_UP_FRAME_SIZE, warm_up_frame,
-};
+use drawing::{DisplayList, FrameRenderer, FrameSize};
+use drawing_skia::{DrawnFrame, GraphicsCardRenderer, Image, MetalTexture, NotDrawn, TextureLike};
 use geometry::Scale;
 use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
@@ -55,7 +53,7 @@ pub struct LayerDrawing {
     layer: Retained<CAMetalLayer>,
     over_selection: Option<Retained<CAMetalLayer>>,
     frames_readable: bool,
-    last_frame: Option<Image>,
+    last_frame: Option<LastFrame>,
     awaiting_the_graphics_card: VecDeque<(f64, CommandBuffer)>,
     frames_lost: u32,
 }
@@ -63,7 +61,8 @@ pub struct LayerDrawing {
 /// Why a frame did not reach a layer, which keeps the last frame presented there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotPresented {
-    /// The layer gave no drawable, as when its size is zero or none came within its timeout.
+    /// The layer gave no drawable within its timeout. Its drawable size is never zero, since it is fitted to at least
+    /// one pixel each way.
     NoDrawable,
     /// Skia did not draw the frame.
     NotDrawn(NotDrawn),
@@ -197,21 +196,26 @@ impl LayerDrawing {
         self.finished_frames()
     }
 
-    /// Draws the warm-up frame of `fonts` onto a texture off the screen, so that the graphics card's pipelines for
-    /// every kind of display item are compiled before the first frame, and gives how long it took on the main
-    /// thread.
+    /// Warms the renderer up with `display_list` at `scale`, as the layer's drawable of `size` device pixels would
+    /// show it, off the screen, so that the graphics card's pipelines a frame showing it needs are compiled before
+    /// it, and gives how long it took on the main thread.
     ///
     /// # Errors
     ///
-    /// Returns [`NotPresented::NotDrawn`] when the device made no texture or Skia did not draw the frame.
-    pub fn draw_warm_up_frame(&mut self, fonts: &[FontData]) -> Result<Duration, NotPresented> {
+    /// Returns [`NotPresented::NotDrawn`] when the device made no texture or Skia did not draw it.
+    pub fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        size: FrameSize,
+    ) -> Result<Duration, NotPresented> {
         let started = Instant::now();
-        let mut texture = self
-            .renderer
-            .off_screen_texture(WARM_UP_FRAME_SIZE)
-            .ok_or(NotPresented::NotDrawn(NotDrawn::TextureNotDrawable))?;
+        let like_the_layer = TextureLike {
+            size,
+            pixel_format: self.layer.pixelFormat(),
+        };
         self.renderer
-            .draw_frame(&warm_up_frame(fonts), Scale(1.0), &mut texture)
+            .warm_up_like(display_list, scale, like_the_layer)
             .map_err(NotPresented::NotDrawn)?;
         Ok(started.elapsed())
     }
@@ -241,7 +245,7 @@ impl LayerDrawing {
             over.setHidden(nothing_over);
         }
         if self.frames_readable {
-            self.last_frame = texture.drawn_image().cloned();
+            self.last_frame = texture.take_drawn_frame().map(LastFrame::Unread);
         }
         Ok(command_buffer)
     }
@@ -271,16 +275,34 @@ impl LayerDrawing {
         Ok(command_buffer)
     }
 
-    /// Keeps a copy of each frame presented from now on, for [`Self::last_frame`], as a driven window does.
+    /// Keeps a copy of each frame presented from now on on the graphics card, for [`Self::last_frame`], as a driven
+    /// window does. Drawing and presenting a frame does not wait for the graphics card to finish it.
     pub const fn keep_frames_readable(&mut self) {
         self.frames_readable = true;
     }
 
-    /// The pixels of the last frame presented, read back from the graphics card, once frames are kept readable.
-    #[must_use]
-    pub fn last_frame(&self) -> Option<Image> {
-        self.last_frame.clone()
+    /// The pixels of the last frame presented, once frames are kept readable: read back from the graphics card the
+    /// first time they are asked for, waiting for it to finish drawing the frame. A frame that cannot be read is kept,
+    /// to be read when next asked for.
+    pub fn last_frame(&mut self) -> Option<Image> {
+        let image = match self.last_frame.take()? {
+            LastFrame::Unread(drawn_frame) => {
+                let Some(image) = self.renderer.read_back(&drawn_frame) else {
+                    self.last_frame = Some(LastFrame::Unread(drawn_frame));
+                    return None;
+                };
+                image
+            }
+            LastFrame::Read(image) => image,
+        };
+        self.last_frame = Some(LastFrame::Read(image.clone()));
+        Some(image)
     }
+}
+
+enum LastFrame {
+    Unread(DrawnFrame),
+    Read(Image),
 }
 
 fn next_texture(layer: &CAMetalLayer) -> Result<(Drawable, MetalTexture), NotPresented> {

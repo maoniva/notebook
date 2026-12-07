@@ -1,6 +1,6 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use drawing::{FontData, FrameSize};
+use drawing::{DisplayList, FrameSize};
 use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, Frame, HostTime};
 use objc2::rc::Retained;
@@ -11,7 +11,8 @@ use objc2_ui_kit::UIView;
 use super::frame_watcher::{FrameCause, FrameTimes, frames_watched, tell_frame_watcher};
 use super::layout_pass_work::LayoutPassWork;
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
-use host_apple::{LayerDrawing, ScrollerHost, note_graphics_card_ready};
+use geometry::Scale;
+use host_apple::{LayerDrawing, NotPresented, ScrollerHost, note_graphics_card_ready};
 use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
@@ -53,27 +54,12 @@ impl FrameDrawing {
     }
 
     /// Draws with `renderer` from now on, onto a layer added over the drawing view, and what goes over the selection
-    /// onto a second layer added over the view above the platform's selection views. With `warm_up_fonts`, it first
-    /// draws the warm-up frame of those fonts off the screen, so that the pipelines its frames need are compiled.
-    pub fn use_renderer(
-        &mut self,
-        renderer: GraphicsCardRenderer,
-        frame_log: Option<&FrameLog>,
-        warm_up_fonts: Option<&[FontData]>,
-    ) {
+    /// onto a second layer added over the view above the platform's selection views.
+    pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
         if let Some(frame_log) = frame_log {
             note_graphics_card_ready(frame_log, &renderer);
         }
         let mut layer_drawing = LayerDrawing::new(renderer);
-        if let Some(fonts) = warm_up_fonts {
-            let drawn = layer_drawing.draw_warm_up_frame(fonts);
-            if let Some(frame_log) = frame_log {
-                frame_log.warm_up_frame_drawn(
-                    drawn.map_err(|not_presented| not_presented.reason()),
-                    None,
-                );
-            }
-        }
         let over_selection = layer_drawing.add_layer_over_selection();
         self.over_selection_view.layer().addSublayer(over_selection);
         self.drawing_view.layer().addSublayer(layer_drawing.layer());
@@ -100,6 +86,24 @@ impl FrameDrawing {
     /// Whether a frame drawn in this commit waits for the next refresh to be presented.
     pub const fn holds_frame_for_next_refresh(&self) -> bool {
         self.presents.holds_frame_for_next_refresh()
+    }
+
+    /// Whether the layer shows a frame of the app's that was presented, which it does from the first frame
+    /// presented until a present fails, a frame is drawn in place of the app's or the scene is seen again.
+    pub const fn has_app_frame_on_screen(&self) -> bool {
+        self.last_presented.is_some()
+    }
+
+    /// Warms the renderer up with `display_list` at `scale`, off the screen, as the layer's drawable of `size` device
+    /// pixels would show it, and gives how long it took on the main thread, or `None` with no renderer.
+    pub fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        size: FrameSize,
+    ) -> Option<Result<Duration, NotPresented>> {
+        let layer_drawing = self.layer_drawing.as_mut()?;
+        Some(layer_drawing.warm_up(display_list, scale, size))
     }
 
     /// Whether the frame on screen is behind the app's: one is owed, so what the app last laid out is not yet shown.

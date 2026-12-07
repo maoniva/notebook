@@ -55,6 +55,7 @@ fn typing(library_file: &Path, log_file: &Path) -> Result<(), String> {
             appearance: Appearance::Light,
             scale: None,
             frame_log: Box::new(log),
+            checks_the_warm_up: false,
         },
     )
     .map_err(|error| error.to_string())?;

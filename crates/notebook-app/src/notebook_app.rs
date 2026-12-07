@@ -364,6 +364,16 @@ impl App for NotebookApp {
         self.kit.handle_event(event)
     }
 
+    fn warm_up_display_list(&mut self, number: usize) -> Option<::drawing::DisplayList> {
+        self.kit.warm_up_display_list(
+            |shell| {
+                let view = shell.borrow_mut().set_up_warm_up_view(number)?;
+                Some((view.time, view))
+            },
+            |shell, view, display_list| shell.borrow_mut().finish_warm_up_view(view, display_list),
+        )
+    }
+
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.kit.draw_frame(request)
     }

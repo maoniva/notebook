@@ -4,7 +4,8 @@
 # keys then move the focus among, from the marked row of the note being read, without marking another or moving the
 # caret, and the notebook switcher. While the focus is off the notebook
 # view, it is not focused and draws no caret, and text input stops. Return on the notebook switcher opens its menu
-# with its first item highlighted, and choosing in it leaves the focus on the switcher. A key the focused control
+# with its first item highlighted, and choosing in it a notebook whose last note has text leaves the focus on the
+# switcher. A key the focused control
 # does not take, such as Delete, does nothing to the notes. Escape gives the focus back to the notebook view, and
 # text input starts again. The focus ring is drawn around each control the focus is on.
 notebook "Journal"

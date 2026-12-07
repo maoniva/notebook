@@ -33,6 +33,8 @@ pub enum Ask {
     RaiseKeyboard,
     /// Give the keyboard's focus to the notes sidebar's search field.
     FocusSearchField,
+    /// Give the keyboard's focus to the notebook view.
+    FocusNotebookView,
     /// Jump the viewport so that the block's top sits a third of the way down it, and mark the found word there until
     /// the search text changes.
     ShowSearchHit {

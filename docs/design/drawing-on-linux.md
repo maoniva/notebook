@@ -64,7 +64,7 @@ and is ticket #300's for Skia (Phase 3.1); it applies ADR 0020 to the Linux host
   There is no second way to present. It is slow, and it is what the app runs on in a virtual X screen: Xvfb has no
   DRI3, and Mesa's Intel driver needs it to present ("No DRI3 support detected").
 - **A pipeline that cannot be kept** in the cache folder, as when the disk is full, has its half-written file
-  removed and writes `pipeline not kept: <file> is not written: <why>` to the frame log, after the warm-up frame or
+  removed and writes `pipeline not kept: <file> is not written: <why>` to the frame log, after the warm-up step or
   the frame that compiled it; the program draws on.
 - **The frame log says which card drew.** `graphics card ready: <times> software_driver=true|false card="..."
   driver="..." device_ms= renderer_ms=`, with the field `software_driver` written by `FrameLog` right after the
@@ -85,16 +85,17 @@ and is ticket #300's for Skia (Phase 3.1); it applies ADR 0020 to the Linux host
   `<cache folder>/pipelines/graphics-card/` and, on the software driver, `<cache folder>/pipelines/software-driver/`.
   skia-safe leaves the cache unwrapped, so the object is laid out by hand as the C++ ABI of x86-64 lays it out, and
   pipelines are kept on x86-64 only (rust-skia/rust-skia#1400, `docs/not-yet.md`).
-- **A warm-up frame, when asked.** Before its first frame the host draws `drawing_skia::warm_up_frame` off the screen,
-  with a glyph run of each of the app's fonts (`NotebookApp::font_data`), and writes how long it took and how many
-  kept pipelines were read to the frame log.
+- **A warm-up with the app's views, when asked.** Once the first frame is presented, the host asks the app for its
+  views to warm up with (`App::warm_up_display_list`), one a step while the app is idle (`host_shared::WarmUp`),
+  and draws each with `FrameRenderer::warm_up`: off the screen, into a texture of the swapchain's colour type at the
+  window's size, flushed without waiting for the graphics card. It writes how long each took, how many kept
+  pipelines were read and each program Ganesh compiled to the frame log.
 - **Which the program does** is `host_shared::FirstUse`, which `notebook-desktop` takes from `NOTEBOOK_FIRST_USE`
-  (`nothing`, `warm-up-frame`, `kept-pipelines` or `both`) and otherwise sets to `nothing`. Measured by
-  `livetree task speed -- first-use-arrangements`, neither the kept pipelines nor the warm-up frame beat doing
-  nothing by more than the spread between runs (`docs/speed-measurements.md`, "A first use on Linux"): Mesa keeps
-  the machine code it compiled in its own cache, `~/.cache/mesa_shader_cache` (or `MESA_SHADER_CACHE_DIR`), so a
-  later launch is already quick, and after an install the kept pipelines are gone too. No arrangement keeps the notes
-  sidebar's first opening after an install within two refreshes (#497).
+  (`nothing`, `warm-up`, `kept-pipelines` or `both`) and otherwise sets to `warm-up`. Measured by
+  `livetree task speed -- first-use-arrangements`, the warm-up alone keeps every frame after the first within two
+  refreshes after an install, and the kept pipelines add nothing to it (`docs/speed-measurements.md`, "A first use
+  on Linux"): Mesa keeps the machine code it compiled in its own cache, `~/.cache/mesa_shader_cache` (or
+  `MESA_SHADER_CACHE_DIR`), so a later launch is already quick, and after an install the kept pipelines are gone too.
 
 ## How each task runs
 

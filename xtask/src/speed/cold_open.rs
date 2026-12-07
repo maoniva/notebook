@@ -65,10 +65,12 @@ struct Launch {
 
 fn read_launch(log: &Log) -> Result<Launch, String> {
     let launch_started = log.value(LAUNCH_STARTED, "unix_ms")?;
-    let program_started = log.value("program started", "unix_ms")?;
-    let app_made = log.value("app made", "unix_ms")?;
-    let event_loop_made = log.value("event loop made", "unix_ms")?;
-    let window_opened = log.value("window opened", "unix_ms")?;
+    let program_started_unix = log.value("program started", "unix_ms")?;
+    let since_start = |moment: &str| log.value(moment, "since_start_ms");
+    let program_started = since_start("program started")?;
+    let app_made = since_start("app made")?;
+    let event_loop_made = since_start("event loop made")?;
+    let window_opened = since_start("window opened")?;
     let first_frame = log
         .presented_frames()?
         .first()
@@ -76,11 +78,11 @@ fn read_launch(log: &Log) -> Result<Launch, String> {
         .ok_or_else(|| format!("{LAUNCH_STARTED} is followed by no frame presented"))?;
     Ok(Launch {
         steps: [
-            program_started - launch_started,
+            program_started_unix - launch_started,
             app_made - program_started,
             event_loop_made - app_made,
             window_opened - event_loop_made,
-            first_frame.started_at() - window_opened,
+            first_frame.started_since_start() - window_opened,
             first_frame.app,
             first_frame.drawing,
         ],

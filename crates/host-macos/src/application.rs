@@ -1,7 +1,6 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing::FontData;
 use drawing_skia::RendererPreparation;
 use host_contract::{App, ScreenPosition};
 use objc2::rc::Retained;
@@ -22,7 +21,7 @@ use super::window_placing::frame_top_left;
 use super::window_watcher::tell_watcher;
 use super::{RunError, ScreenRegion, WINDOW_REGION_VARIABLE, WindowOptions};
 use host_apple::note_graphics_card_ready;
-use host_shared::FrameLog;
+use host_shared::{FirstUse, FrameLog};
 
 struct Launch {
     app: Box<dyn App>,
@@ -30,7 +29,7 @@ struct Launch {
     title: String,
     size: NSSize,
     renderer_preparation: RendererPreparation,
-    warm_up_fonts: Option<Vec<FontData>>,
+    first_use: FirstUse,
 }
 
 pub struct AppDelegateIvars {
@@ -119,7 +118,7 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
             f64::from(options.surface_size.height),
         ),
         renderer_preparation,
-        warm_up_fonts: options.first_use.warm_up_fonts,
+        first_use: options.first_use,
     };
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -264,7 +263,7 @@ impl AppDelegate {
                 app,
                 timing: launch.timing,
                 renderer,
-                warm_up_fonts: launch.warm_up_fonts,
+                first_use: launch.first_use,
             };
             HostContentView::new(mtm, frame, starting)
         }) {

@@ -32,6 +32,7 @@ mod event_kinds;
 mod leaf_events;
 mod row_holds;
 mod views_among_wrapped;
+mod warming_up;
 
 use event_kinds::is_about_the_host;
 

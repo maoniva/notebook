@@ -180,7 +180,7 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Unt
                 "{FIRST_USE_VARIABLE} names no arrangement for a first use"
             ))
         })?;
-        window.first_use = FirstUse::arranged(arrangement, app.font_data());
+        window.first_use = FirstUse::arranged(arrangement);
     }
     let traced = if window.frame_log.is_some() {
         WatchedNotebook::Logged(DriftLog::new(app, Box::new(std::io::stderr())))

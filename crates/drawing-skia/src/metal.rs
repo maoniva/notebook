@@ -1,5 +1,5 @@
 mod device;
-mod foundation;
+mod linked_frameworks;
 #[cfg(feature = "metal")]
 mod renderer;
 #[cfg(feature = "metal")]
@@ -12,4 +12,4 @@ pub use renderer::{
     PreparationTimes, RendererPreparation,
 };
 #[cfg(feature = "metal")]
-pub use texture::MetalTexture;
+pub use texture::{DrawnFrame, MetalTexture, TextureLike};

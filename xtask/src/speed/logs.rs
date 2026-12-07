@@ -6,8 +6,11 @@ pub const LAUNCH_STARTED: &str = "launch started";
 /// One frame the program presented, from its frame log, in milliseconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PresentedFrame {
-    /// The wall clock when it was presented.
+    /// The wall clock when it was presented, to compare with a line another program wrote.
     pub presented_at: f64,
+    /// The time since the program started when it was presented, on the program's monotonic clock, to compare with
+    /// another moment of the same program.
+    pub presented_since_start: f64,
     /// The app's part: handling the frame, with any wait for storage, layout and the display list.
     pub app: f64,
     /// Drawing the display list on the graphics card and presenting it to the window.
@@ -23,6 +26,11 @@ impl PresentedFrame {
     /// The wall clock when the frame started.
     pub fn started_at(&self) -> f64 {
         self.presented_at - self.whole_frame()
+    }
+
+    /// The time since the program started when the frame started.
+    pub fn started_since_start(&self) -> f64 {
+        self.presented_since_start - self.whole_frame()
     }
 }
 
@@ -69,6 +77,32 @@ impl Log {
             .collect()
     }
 
+    /// Whether a line is for `moment`.
+    pub fn has(&self, moment: &str) -> bool {
+        let prefix = format!("{moment}: ");
+        self.text.lines().any(|line| line.starts_with(&prefix))
+    }
+
+    /// The quoted text named `name` on every line for `moment` that follows the first line for `after`, in order,
+    /// or none when no line is for `after`.
+    pub fn quoted_after(&self, after: &str, moment: &str, name: &str) -> Vec<String> {
+        let (after, prefix, quoted) = (
+            format!("{after}: "),
+            format!("{moment}: "),
+            format!("{name}=\""),
+        );
+        self.text
+            .lines()
+            .skip_while(|line| !line.starts_with(&after))
+            .filter_map(|line| line.strip_prefix(&prefix))
+            .filter_map(|line| {
+                let start = line.find(&quoted)? + quoted.len();
+                let length = line[start..].find('"')?;
+                Some(line[start..start + length].to_owned())
+            })
+            .collect()
+    }
+
     /// Every frame presented, in order.
     pub fn presented_frames(&self) -> Result<Vec<PresentedFrame>, String> {
         self.text
@@ -81,6 +115,7 @@ impl Log {
             .map(|values| {
                 Ok(PresentedFrame {
                     presented_at: self.value_in(values, "unix_ms")?,
+                    presented_since_start: self.value_in(values, "since_start_ms")?,
                     app: self.value_in(values, "app_ms")?,
                     drawing: self.value_in(values, "draw_ms")?,
                 })

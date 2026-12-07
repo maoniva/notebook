@@ -1,6 +1,6 @@
 use host_contract::{
     EventOutcome, HitKind, HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent,
-    PointerPhase, TextInputRequest,
+    PointerPhase,
 };
 use interface_kit::{ControlId, DescribesControls, FocusCause, opens_menu, presses_button};
 use notebook_editor::{Action, NamedAction, Sidebar};
@@ -92,6 +92,12 @@ impl NotebookShell {
         self.follow_keyboard_focus(before, time);
     }
 
+    pub(super) fn focus_notebook_view(&mut self, time: HostTime) {
+        let before = self.keyboard_focus.focused();
+        self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::App);
+        self.follow_keyboard_focus(before, time);
+    }
+
     pub(super) fn follow_keyboard_focus(&mut self, before: ControlId, time: HostTime) {
         let focused = self.keyboard_focus.focused();
         if focused == before {
@@ -103,13 +109,10 @@ impl NotebookShell {
             self.apply_action(Action::FocusNotebookView(on_notebook_view), time);
             if on_notebook_view {
                 self.start_text_input();
-            } else if self.text_input_started {
-                self.end_composition_for_own_change();
-                self.text_input_started = false;
-                if focused != SEARCH_FIELD {
-                    self.requests
-                        .push(HostRequest::TextInput(TextInputRequest::Stop));
-                }
+            } else if focused == SEARCH_FIELD {
+                self.end_composition_and_hand_text_input_to_the_search_field();
+            } else {
+                self.end_composition_and_stop_text_input();
             }
         }
     }

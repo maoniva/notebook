@@ -1,3 +1,4 @@
+use crate::git_environment::in_folder_repository;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -33,7 +34,7 @@ impl Ticket {
     }
 
     fn git(&self, arguments: &[&str]) {
-        let output = Command::new("git")
+        let output = in_folder_repository(&mut Command::new("git"))
             .args(arguments)
             .current_dir(&self.root)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -59,7 +60,7 @@ impl Ticket {
     }
 
     fn check(&self, extra: &[&str]) -> Outcome {
-        let output = Command::new("python3")
+        let output = in_folder_repository(&mut Command::new("python3"))
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../tools/check-finding-commits.py"))
             .args(["487", "crate-review-fixes", "--body-file", "ticket-body.md"])
             .args(extra)

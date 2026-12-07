@@ -1,5 +1,5 @@
 use notebook_editing::{Edit, LoadedRun};
-use notebook_model::{NoteId, Selection, TextOffset, TextPosition};
+use notebook_model::{Block, NoteId, Selection, TextOffset, TextPosition};
 
 use super::TextInputChange;
 use super::applying::Applying;
@@ -18,7 +18,7 @@ impl InterfaceModel {
                 applying.read(ReadFirst::NotebookEnd)?;
             }
             let run = applying.run();
-            if !holds_whole(run, newest) && loaded_in(run, newest.note).all(is_blank_text) {
+            if !holds_whole(run, newest) && loaded_in(run, newest.note).all(Block::is_blank) {
                 applying.read(ReadFirst::WholeNote(newest.note))?;
             }
         }
@@ -64,9 +64,8 @@ impl InterfaceModel {
     }
 }
 
-fn loaded_in(run: LoadedRun<'_>, note: NoteId) -> impl Iterator<Item = &str> {
-    run.blocks_of(note)
-        .map(|note_block| note_block.block.text())
+fn loaded_in(run: LoadedRun<'_>, note: NoteId) -> impl Iterator<Item = &Block> {
+    run.blocks_of(note).map(|note_block| &note_block.block)
 }
 
 fn holds_whole(run: LoadedRun<'_>, note: NoteBlockCount) -> bool {
@@ -75,9 +74,5 @@ fn holds_whole(run: LoadedRun<'_>, note: NoteBlockCount) -> bool {
 }
 
 fn is_blank(run: LoadedRun<'_>, note: NoteBlockCount) -> bool {
-    holds_whole(run, note) && loaded_in(run, note.note).all(is_blank_text)
-}
-
-fn is_blank_text(text: &str) -> bool {
-    text.chars().all(char::is_whitespace)
+    holds_whole(run, note) && loaded_in(run, note.note).all(Block::is_blank)
 }

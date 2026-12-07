@@ -201,6 +201,10 @@ impl App for DriftLog {
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
         self.app.wake_from_threads_with(waker);
     }
+
+    fn warm_up_display_list(&mut self, number: usize) -> Option<drawing::DisplayList> {
+        self.app.warm_up_display_list(number)
+    }
 }
 
 /// The name the frame log and the scripts give `status`, such as `up to date` or `some unreadable`.

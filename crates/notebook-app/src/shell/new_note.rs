@@ -30,7 +30,6 @@ impl NotebookShell {
         });
         if holds_no_note && self.add_note().is_some() {
             self.start_text_input();
-            self.raise_keyboard();
         }
     }
 

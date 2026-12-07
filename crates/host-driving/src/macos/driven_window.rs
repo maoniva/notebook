@@ -48,6 +48,9 @@ pub struct DrivenWindowOptions {
     /// Where the frame log goes: a line when the window opens and for each frame presented, with the lines the
     /// caller writes with [`DrivenWindow::write_to_frame_log`] between them.
     pub frame_log: Box<dyn Write>,
+    /// Whether the window warms up with the app's views and names each program the graphics card compiles, for the
+    /// check that the warm-up leaves none to compile, which the Mac's driven window does not do yet: it does neither.
+    pub checks_the_warm_up: bool,
 }
 
 impl std::fmt::Debug for DrivenWindowOptions {
@@ -252,7 +255,7 @@ impl<A: App> DrivenWindow<A> {
             .ok_or_else(|| failure("no image was presented"))
     }
 
-    fn presented_image(&self) -> Option<Image> {
+    fn presented_image(&mut self) -> Option<Image> {
         self.views.drawing.last_frame()
     }
 

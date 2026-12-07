@@ -714,8 +714,8 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   composing text stays, even on a platform whose way of letting go throws the text away.
 - `Start` while text input is already started changes the content type.
 - **`RaiseKeyboard`** is for a place the person is to type in at once without having tapped the text, such as a
-  note just made, the first note an empty library gets, or the start or end of a note the person tapped the paper
-  above or below. It comes only while text input is started. A host whose
+  note just made, the first note an empty library gets, a blank note a launch opens to, or the start or end of a
+  note the person tapped the paper above or below. It comes only while text input is started. A host whose
   platform raises an on-screen keyboard only on a tap on the text raises it as that tap would; every other host
   already takes the keys once text input is started, and does nothing.
 - **`Start` names the scroller the input text scrolls with**, or none for a field of the kit that does not scroll. A
@@ -1066,7 +1066,8 @@ code units with the platforms' way of placing inserted and marked text, and the 
   type, but does not make it first responder: the keyboard rises when the person taps the text and
   `UITextInteraction` makes the view first responder, as the old app did, or when the app sends `RaiseKeyboard`,
   which makes it first responder unless it is already. The app may start text input at launch without the keyboard
-  covering the notebook. `Stop` resigns first responder, which lowers the keyboard.
+  covering the notebook, and raises it at launch only when the launch opens to a blank note. `Stop` resigns first
+  responder, which lowers the keyboard.
 - **Hardware keys.** The text input view sees each press first. While text is composed, and for a key that types or
   deletes with no ⌘ or ⌃ held, it hands the press to UIKit, so that autocorrection, capitals and the input methods
   see it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every
@@ -1098,15 +1099,15 @@ code units with the platforms' way of placing inserted and marked text, and the 
   the app with `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, not as a drag of the selection, since iOS
   leaves its edit menu as it was (`docs/design/toolbar.md`), and does not tell the keyboard's input delegate of the
   selection moves the float makes. The keyboard's points are in the text input view, which scrolls with the text, so
-  the floating caret scrolls with the text, as in `UITextView`. Brought near the top or the bottom of the text shown,
-  it scrolls the scroll view as `UITextView` does, from where and at the speeds it does
-  (`host_ios::FLOATING_CARET_EDGE_RULES`), which differ from a selection handle's; whether it is held there is
-  decided at each point the keyboard sends, so a finger that is never still stops the scroll once the text has
-  carried the floating caret back inside. Meanwhile the host puts the caret in the text on the line at that edge,
-  inside the text shown. It departs from `UITextView` in one way: after the text scrolled, a hit test the keyboard asks
-  for outside the text shown leaves the caret in the text where it is, so that lifting the finger leaves the caret on
-  screen where the person took it, where `UITextView` puts it back near where the hold began. Across notes nothing
-  changes:
+  the floating caret scrolls with the text, as in `UITextView`. Brought near the top or the bottom of the text shown, it
+  scrolls the scroll view from where `UITextView` does, which differs from a selection handle's, and at a selection
+  handle's speeds, the same up and down, in place of `UITextView`'s, which race going down
+  (`host_ios::FLOATING_CARET_EDGE_RULES`); whether it is held there is decided at each point the keyboard sends, so a
+  finger that is never still stops the scroll once the text has carried the floating caret back inside. Meanwhile the
+  host puts the caret in the text on the line at that edge, inside the text shown. It departs from `UITextView` in one
+  way: after the text scrolled, a hit test the keyboard asks for outside the text shown leaves the caret in the text
+  where it is, so that lifting the finger leaves the caret on screen where the person took it, where `UITextView` puts
+  it back near where the hold began. Across notes nothing changes:
   the input text holds every block on screen, so the keyboard's hit tests reach the notes around the selection.
 
 ### Settled by the iOS editor
@@ -1282,6 +1283,7 @@ pub trait App {
     fn hit_kind(&self, point: Point) -> HitKind;
     fn window_place_at_open(&mut self) -> Option<WindowPlace> { None }
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {}
+    fn warm_up_display_list(&mut self, number: usize) -> Option<DisplayList> { None }
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
 }
 

@@ -228,6 +228,10 @@ none of which is on an `ssh` command's `PATH`.
   clicks, drags past either end and a drag of the scroll bar's knob inside the program, with no permission, on the
   agent display, leased alone. Numbers from different displays do not compare: say which display, refresh and
   scale a number was taken on.
+- The owner's main display runs at 75 Hz and the agent display at 60 Hz (5 December 2026). A display link for a
+  window on the agent display reports its 60 Hz refreshes but calls back on the 75 Hz display's beat, and AppKit's
+  display cycle, which lays the program out and applies a wheel's scroll, follows the same beat: input a timer plays
+  between two beats waits up to 13 ms for the next (`docs/speed-measurements.md`, #501).
 - Momentum needs the owner's hand: `NSScrollView` ignores momentum it did not make. The owner runs
   `tools/compare-scrolling-mac.sh by-hand`, which opens its windows on the owner's own display with no lease,
   scrolls each of the two windows with the trackpad and closes it with its red button.
@@ -266,7 +270,11 @@ none of which is on an `ssh` command's `PATH`.
 - `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
   Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
 - `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
-- `idb ui tap` starts a process for each tap, so two taps come too far apart for a double tap, and no word can be
-  selected that way.
+- `idb ui tap` starts a process for each tap, so two taps run one after the other come too far apart for a double
+  tap. Two started in the background 0.12 s apart land as one, and select a word with the platform's highlight and
+  handles (6 December 2026):
+  `idb ui tap --udid "$udid" <x> <y> & sleep 0.12; idb ui tap --udid "$udid" <x> <y> & wait`.
+- `xcrun simctl pbcopy <udid>` puts text on the simulator's clipboard, and a second tap on the caret shows the app's
+  toolbar with Paste: the way to put colour emoji in, which `idb ui text` does not type.
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.

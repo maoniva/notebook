@@ -9,10 +9,11 @@ use objc2_metal::{
     MTLTextureUsage,
 };
 use skia_safe::gpu::{self, DirectContext, SurfaceOrigin, backend_render_targets, mtl};
+use skia_safe::image::CachingHint;
 use skia_safe::{Color, ColorType, Surface};
 
 use super::device::MetalDevice;
-use super::texture::MetalTexture;
+use super::texture::{DrawnFrame, MetalTexture, TextureLike};
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::{Image, ImageSize};
@@ -123,13 +124,23 @@ impl GraphicsCardRenderer {
         self.preparation_times
     }
 
-    /// A texture of `size` device pixels that no layer shows, to draw a frame onto off the screen, such as the
-    /// warm-up frame, or none when either side is longer than [`LONGEST_TEXTURE_SIDE`] or the device makes none.
+    /// A texture of `size` device pixels that no layer shows, made as a layer's drawable is, to draw a frame onto
+    /// off the screen, or none when either side is longer than [`LONGEST_TEXTURE_SIDE`] or the device makes none.
     #[must_use]
     pub fn off_screen_texture(&self, size: FrameSize) -> Option<MetalTexture> {
+        self.off_screen_texture_like(TextureLike {
+            size,
+            pixel_format: MTLPixelFormat::BGRA8Unorm,
+        })
+    }
+
+    /// A texture that no layer shows, made as `like` says, to draw a frame onto off the screen, such as a warm-up,
+    /// or none when either side is longer than [`LONGEST_TEXTURE_SIDE`] or the device makes none.
+    #[must_use]
+    pub fn off_screen_texture_like(&self, like: TextureLike) -> Option<MetalTexture> {
         let (width, height) = (
-            usize::from(size.width.max(1)),
-            usize::from(size.height.max(1)),
+            usize::from(like.size.width.max(1)),
+            usize::from(like.size.height.max(1)),
         );
         if width.max(height) > LONGEST_TEXTURE_SIDE {
             return None;
@@ -138,7 +149,7 @@ impl GraphicsCardRenderer {
         // side of a 2D texture on every Apple device that runs Metal.
         let descriptor = unsafe {
             MTLTextureDescriptor::texture2DDescriptorWithPixelFormat_width_height_mipmapped(
-                MTLPixelFormat::BGRA8Unorm,
+                like.pixel_format,
                 width,
                 height,
                 false,
@@ -150,6 +161,21 @@ impl GraphicsCardRenderer {
             .device()
             .newTextureWithDescriptor(&descriptor)
             .map(MetalTexture::new)
+    }
+
+    /// Warms up as [`FrameRenderer::warm_up`] does, for frames onto a texture made as `like` says, such as a layer's
+    /// drawables, without one to hand.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotDrawn`] when the device made no texture, or Skia did not draw onto it.
+    pub fn warm_up_like(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        like: TextureLike,
+    ) -> Result<(), NotDrawn> {
+        crate::warm_up::warm_up_like_texture(self, display_list, scale, like)
     }
 
     /// The device frames are drawn with.
@@ -177,11 +203,11 @@ impl FrameRenderer for GraphicsCardRenderer {
         let canvas = surface.canvas();
         canvas.clear(Color::TRANSPARENT);
         draw_display_list(canvas, &mut self.typefaces, display_list, scale);
-        let drawn_image = target
-            .readable()
-            .then(|| read_back(&mut surface, size))
-            .flatten();
-        target.set_drawn_image(drawn_image);
+        let drawn_frame = target.readable().then(|| DrawnFrame {
+            copy: surface.image_snapshot(),
+            size,
+        });
+        target.set_drawn_frame(drawn_frame);
         if self
             .context
             .flush_and_submit_surface(&mut surface, None)
@@ -191,9 +217,36 @@ impl FrameRenderer for GraphicsCardRenderer {
         }
         Ok(())
     }
+
+    fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        target: &MetalTexture,
+    ) -> Result<(), NotDrawn> {
+        crate::warm_up::warm_up_like_texture(self, display_list, scale, target.like())
+    }
 }
 
 impl GraphicsCardRenderer {
+    /// Reads `drawn_frame` back to memory, waiting for the graphics card to finish drawing it, or gives `None` when
+    /// Skia cannot read it.
+    pub fn read_back(&mut self, drawn_frame: &DrawnFrame) -> Option<Image> {
+        Image::read_back_through_engine(
+            ImageSize::from(drawn_frame.size),
+            |info, pixels, row_bytes| {
+                drawn_frame.copy.read_pixels_with_context(
+                    &mut self.context,
+                    info,
+                    pixels,
+                    row_bytes,
+                    (0, 0),
+                    CachingHint::Disallow,
+                )
+            },
+        )
+    }
+
     fn wrapped(&mut self, target: &MetalTexture) -> Result<Surface, NotDrawn> {
         let size = target.size();
         let texture = std::ptr::from_ref(target.texture());
@@ -214,12 +267,6 @@ impl GraphicsCardRenderer {
         )
         .ok_or(NotDrawn::TextureNotDrawable)
     }
-}
-
-fn read_back(surface: &mut Surface, size: FrameSize) -> Option<Image> {
-    Image::read_back_through_engine(ImageSize::from(size), |info, pixels, row_bytes| {
-        surface.read_pixels(info, pixels, row_bytes, (0, 0))
-    })
 }
 
 /// The graphics card being made ready.

@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use drawing::{FontData, FrameRenderer, FrameSize};
+use drawing::{DisplayList, FrameRenderer, FrameSize};
 use drawing_skia::{
     CardChoice, GraphicsCardRenderer, GraphicsCardSurface, Image, ImageSize, NotPresented,
-    ProcessorRenderer, RendererPreparation, WARM_UP_FRAME_SIZE, warm_up_frame,
+    ProcessorRenderer, ProgramsBuiltFromMemory, RendererPreparation,
 };
 use geometry::Scale;
 use host_contract::Frame;
@@ -43,25 +43,38 @@ impl std::fmt::Debug for WindowDrawing {
 #[derive(Debug)]
 pub struct WindowDrawingPreparation {
     preparation: RendererPreparation,
-    warm_up_fonts: Option<Vec<FontData>>,
     pipelines_cache_folder: Option<PathBuf>,
 }
 
 impl WindowDrawingPreparation {
     /// Starts making the graphics card ready, on a thread of its own, keeping its pipelines in `cache_folder` when
-    /// `first_use` says to.
+    /// `first_use` says to, and prepared for a warm-up when it warms up ([`RendererPreparation::for_warm_up`]).
     #[must_use]
     pub fn start(first_use: FirstUse, cache_folder: Option<&Path>) -> Self {
         let pipelines_cache_folder = cache_folder
             .filter(|_| first_use.keep_pipelines)
             .map(Path::to_owned);
+        let preparation = RendererPreparation::start(
+            CardChoice::GraphicsCard,
+            pipeline_folder(pipelines_cache_folder.as_deref(), CardChoice::GraphicsCard),
+        );
         Self {
-            preparation: RendererPreparation::start(
-                CardChoice::GraphicsCard,
-                pipeline_folder(pipelines_cache_folder.as_deref(), CardChoice::GraphicsCard),
-            ),
-            warm_up_fonts: first_use.warm_up_fonts,
+            preparation: if first_use.warm_up {
+                preparation.for_warm_up()
+            } else {
+                preparation
+            },
             pipelines_cache_folder,
+        }
+    }
+
+    /// The same preparation, whose renderer names in the frame log each program the graphics card compiles, for a
+    /// check of what a warm-up leaves to compile, on the software driver too.
+    #[must_use]
+    pub fn naming_compiled_programs(self) -> Self {
+        Self {
+            preparation: self.preparation.naming_compiled_programs(),
+            ..self
         }
     }
 }
@@ -87,6 +100,7 @@ impl WindowDrawing {
         size: FrameSize,
         frame_log: Option<&FrameLog>,
     ) -> Result<Self, RunError> {
+        let settings = preparation.preparation.settings();
         let on_graphics_card = preparation.preparation.finish().and_then(|renderer| {
             note_ready(frame_log, &renderer);
             let surface = renderer.surface_on_window(Arc::clone(window), size)?;
@@ -98,47 +112,48 @@ impl WindowDrawing {
                 if let Some(frame_log) = frame_log {
                     frame_log.happening("drawing with the software driver", &unavailable.reason);
                 }
-                on_software_driver(
-                    window,
-                    size,
-                    frame_log,
+                let software_driver = settings.start(
+                    CardChoice::SoftwareDriver,
                     pipeline_folder(
                         preparation.pipelines_cache_folder.as_deref(),
                         CardChoice::SoftwareDriver,
                     ),
-                )?
+                );
+                on_software_driver(window, size, frame_log, software_driver)?
             }
         };
-        let mut drawing = Self {
+        Ok(Self {
             surface,
             renderer,
             window: Arc::clone(window),
             processor_frames: None,
             frames_readable: false,
-        };
-        if let Some(fonts) = preparation.warm_up_fonts {
-            drawing.draw_warm_up_frame(&fonts, frame_log);
-        }
-        Ok(drawing)
+        })
     }
 
-    fn draw_warm_up_frame(&mut self, fonts: &[FontData], frame_log: Option<&FrameLog>) {
+    /// Warms the renderer up with `display_list` at `scale`, as it would be drawn onto the window, and writes the
+    /// pipelines it compiled to the folder they are kept in, when they are kept. Gives how long it took.
+    ///
+    /// # Errors
+    ///
+    /// Returns why it was not drawn.
+    pub fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+    ) -> Result<Duration, String> {
         let started = Instant::now();
-        let mut surface = self.renderer.off_screen_surface(WARM_UP_FRAME_SIZE);
-        let drawn = self
-            .renderer
-            .draw_frame(&warm_up_frame(fonts), Scale(1.0), &mut surface);
-        if let Some(frame_log) = frame_log {
-            frame_log.warm_up_frame_drawn(
-                drawn
-                    .map(|()| started.elapsed())
-                    .map_err(|not_drawn| not_drawn.reason()),
-                Some(self.renderer.kept_pipelines_read()),
-            );
-            for why in self.renderer.take_pipelines_not_kept() {
-                frame_log.happening("pipeline not kept", &why);
-            }
-        }
+        let warmed_up = self.renderer.warm_up(display_list, scale, &self.surface);
+        self.renderer.keep_pipelines();
+        warmed_up
+            .map(|()| started.elapsed())
+            .map_err(|not_drawn| not_drawn.reason())
+    }
+
+    /// How many kept pipelines the renderer has read from the folder they are kept in.
+    #[must_use]
+    pub fn kept_pipelines_read(&self) -> usize {
+        self.renderer.kept_pipelines_read()
     }
 
     /// Draws `frame` onto the window at `size` device pixels, and presents it, and then writes the pipelines the
@@ -155,6 +170,26 @@ impl WindowDrawing {
             .draw_frame(&frame.display_list, frame.scale, &mut self.surface)?;
         self.renderer.keep_pipelines();
         Ok(())
+    }
+
+    /// Writes to the frame log each program the graphics card compiled since this was last called, which it can tell
+    /// only while pipelines are kept or named, and forgets them otherwise; and the programs it built again from
+    /// memory since, when it keeps them there ([`drawing_skia::ProgramsBuiltFromMemory`]).
+    pub fn log_compiled_programs(&self, frame_log: Option<&FrameLog>) {
+        let compiled = self.renderer.take_compiled_programs();
+        let built_from_memory = self.renderer.take_programs_built_from_memory();
+        let Some(frame_log) = frame_log else {
+            return;
+        };
+        for program in compiled {
+            frame_log.happening(
+                "program compiled",
+                &format!("name=\"{}\" key={:016x}", program.name, program.key),
+            );
+        }
+        if let Some(built) = built_from_memory {
+            frame_log.happening(ProgramsBuiltFromMemory::FRAME_LOG_NAME, &built.to_string());
+        }
     }
 
     /// Draws `frame`, just presented, again on the processor and writes it, once [`Self::write_processor_frames_to`]
@@ -223,7 +258,12 @@ impl WindowDrawing {
         }
         let size = self.surface.size();
         self.surface = self.renderer.off_screen_surface(size);
-        let (renderer, mut surface) = on_software_driver(&self.window, size, frame_log, None)?;
+        let software_driver = self
+            .renderer
+            .settings()
+            .start(CardChoice::SoftwareDriver, None);
+        let (renderer, mut surface) =
+            on_software_driver(&self.window, size, frame_log, software_driver)?;
         if self.frames_readable {
             surface.keep_frames_readable();
         }
@@ -271,11 +311,9 @@ fn on_software_driver(
     window: &Arc<dyn Window>,
     size: FrameSize,
     frame_log: Option<&FrameLog>,
-    pipeline_folder: Option<PathBuf>,
+    preparation: RendererPreparation,
 ) -> Result<(GraphicsCardRenderer, GraphicsCardSurface), RunError> {
-    let renderer = RendererPreparation::start(CardChoice::SoftwareDriver, pipeline_folder)
-        .finish()
-        .map_err(RunError::from_platform)?;
+    let renderer = preparation.finish().map_err(RunError::from_platform)?;
     note_ready(frame_log, &renderer);
     let surface = renderer
         .surface_on_window(Arc::clone(window), size)
@@ -297,4 +335,7 @@ fn note_ready(frame_log: Option<&FrameLog>, renderer: &GraphicsCardRenderer) {
         },
         &format!("card=\"{}\" driver=\"{}\"", card.name, card.driver),
     );
+    if renderer.names_compiled_programs() {
+        frame_log.happening("compiled programs named", "");
+    }
 }

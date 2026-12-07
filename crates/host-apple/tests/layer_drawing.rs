@@ -2,10 +2,11 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use drawing::{Colour, DisplayItem, DisplayList, FrameSize};
-use drawing_skia::{Image, RendererPreparation};
+use drawing_skia::{Image, RendererPreparation, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
 use host_apple::{FinishedFrames, LayerDrawing};
 use host_contract::Frame;
+use objc2_metal::MTLPixelFormat;
 use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, TextColours};
 
 const APPLE_COLOR_EMOJI: &str = "/System/Library/Fonts/Apple Color Emoji.ttc";
@@ -65,6 +66,54 @@ fn a_frame_presented_on_the_layer_fills_its_rectangles_at_the_scale_and_leaves_t
     assert_eq!(pixel(&image, 0, 10), [0, 0, 0, 0]);
 }
 
+fn filled(colour: Colour) -> DisplayList {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(20.0, 10.0)),
+        colour,
+    });
+    display_list
+}
+
+#[test]
+fn the_last_frame_is_read_back_when_asked_for_and_is_the_last_one_presented() {
+    let mut drawing = layer_drawing();
+    drawing.keep_frames_readable();
+
+    for colour in [Colour::opaque(200, 0, 0), Colour::opaque(0, 0, 200)] {
+        drawing
+            .draw(&frame(filled(colour)), SIZE)
+            .expect("the frame is presented");
+    }
+    let first_read = drawing.last_frame().expect("the frame is read back");
+    let second_read = drawing.last_frame().expect("the frame is kept");
+    let larger = Frame {
+        size: Size::new(30.0, 15.0),
+        ..frame(filled(Colour::opaque(0, 200, 0)))
+    };
+    drawing
+        .draw(
+            &larger,
+            FrameSize {
+                width: 60,
+                height: 30,
+            },
+        )
+        .expect("the frame is presented");
+    let after_a_larger_frame = drawing.last_frame().expect("the frame is read back");
+
+    assert_eq!((first_read.width(), first_read.height()), (40, 20));
+    assert_eq!(pixel(&first_read, 39, 19), [0, 0, 200, 255]);
+    assert_eq!((second_read.width(), second_read.height()), (40, 20));
+    assert_eq!(pixel(&second_read, 39, 19), [0, 0, 200, 255]);
+    assert_eq!(
+        (after_a_larger_frame.width(), after_a_larger_frame.height()),
+        (60, 30)
+    );
+    assert_eq!(pixel(&after_a_larger_frame, 39, 19), [0, 200, 0, 255]);
+    assert_eq!(pixel(&after_a_larger_frame, 59, 29), [0, 0, 0, 0]);
+}
+
 #[test]
 fn a_layer_whose_frames_are_not_kept_readable_keeps_no_last_frame() {
     let mut drawing = layer_drawing();
@@ -112,11 +161,16 @@ fn apple_color_emoji_is_drawn_in_colour_by_core_text_from_its_file() {
 }
 
 #[test]
-fn the_warm_up_frame_is_drawn_off_the_screen_and_presents_nothing() {
+fn a_warm_up_is_drawn_off_the_screen_and_presents_nothing() {
     let mut drawing = layer_drawing();
     drawing.keep_frames_readable();
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
+        colour: Colour::opaque(200, 0, 0),
+    });
 
-    let drawn = drawing.draw_warm_up_frame(&Fonts::bundled().font_data());
+    let drawn = drawing.warm_up(&display_list, Scale(2.0), SIZE);
 
     assert!(drawn.is_ok(), "{drawn:?}");
     assert!(drawing.last_frame().is_none());
@@ -205,4 +259,19 @@ fn an_off_screen_texture_larger_than_every_apple_device_draws_is_refused() {
     });
 
     assert!(refused.is_none());
+}
+
+#[test]
+fn an_off_screen_texture_made_like_a_layer_s_drawable_takes_its_size_and_pixel_format() {
+    let renderer = RendererPreparation::start()
+        .finish()
+        .expect("the Mac's graphics card draws");
+    let like = TextureLike {
+        size: SIZE,
+        pixel_format: MTLPixelFormat::RGBA16Float,
+    };
+
+    let made = renderer.off_screen_texture_like(like);
+
+    assert_eq!(made.map(|texture| texture.like()), Some(like));
 }

@@ -9,8 +9,16 @@ that drives itself, and holds them to the two budgets `cargo xtask speed-budget`
 `simulator-frame-drawing=95/100/6` and `simulator-refreshes-without-a-frame=2/100`. It prints a line for each and
 exits with 1 when either is over.
 
+`first-use` reads a whole post and its run's frame log and prints one line of what a first use shows: the cold open,
+the slowest frame after the first on the main thread (the app's part and the drawing there) with its section, the
+slowest frame of the first pan to the notes sidebar, the notes sidebar's first opening, the warm-up views drawn with
+the slowest, each of which blocks the main thread, and the warm-up steps that drew nothing, whose frame log lines
+give a reason in place of a time. It exits with a line saying why when the post or the frame log cannot be read, or
+the post has no cold open, no frame of the app's or no pan to the notes sidebar.
+
 Usage: python3 tools/measuring-listener.py listen <address> <port> <folder>
        python3 tools/measuring-listener.py hold <whole post> <drawing budget> <refreshes budget>
+       python3 tools/measuring-listener.py first-use <whole post> <frame log>
 """
 
 import http.server
@@ -97,12 +105,68 @@ def hold(post, drawing_budget, refreshes_budget):
     return 0 if drawing_held and refreshes_held else 1
 
 
+FIRST_COLD_OPEN = "milliseconds from the program starting to its first frame presented"
+WARM_UP_STEP = re.compile(r"^warm-up drawn: ")
+WARM_UP_STEP_DRAWN = re.compile(r" ms=([0-9.]+)")
+
+
+def slowest_on_main_thread(section):
+    columns = section["frame_columns"]
+    app_part, drawing = columns.index("app_part_ms"), columns.index("drawing_on_main_thread_ms")
+    return max(frame[app_part] + frame[drawing] for frame in section["frames"])
+
+
+def read_whole_post(post):
+    try:
+        return json.loads(pathlib.Path(post).read_text())
+    except OSError as error:
+        sys.exit(f"{post}: cannot be read: {error.strerror}")
+    except json.JSONDecodeError as error:
+        sys.exit(f"{post}: is not JSON: {error}")
+
+
+def read_warm_up_steps(frame_log):
+    try:
+        lines = pathlib.Path(frame_log).read_text().splitlines()
+    except OSError as error:
+        sys.exit(f"{frame_log}: cannot be read: {error.strerror}")
+    steps = [line for line in lines if WARM_UP_STEP.match(line)]
+    drawn_ms = [float(match.group(1)) for match in map(WARM_UP_STEP_DRAWN.search, steps) if match]
+    return drawn_ms, len(steps) - len(drawn_ms)
+
+
+def first_use(post, frame_log):
+    whole = read_whole_post(post)
+    cold_open_ms = whole.get("numbers", {}).get(FIRST_COLD_OPEN)
+    if cold_open_ms is None:
+        sys.exit(f"{post}: no cold open, \"{FIRST_COLD_OPEN}\", among its numbers")
+    sections = [section for section in whole.get("sections", []) if section["kind"] == "app" and section["frames"]]
+    if not sections:
+        sys.exit(f"{post}: no section of the app's has a frame")
+    slowest_ms, slowest_label = max((slowest_on_main_thread(section), section["label"]) for section in sections)
+    first_opening = next(
+        (section for section in sections if section["label"].startswith("pan to the notes sidebar")), None
+    )
+    if first_opening is None:
+        sys.exit(f"{post}: no pan to the notes sidebar, so no first opening of it")
+    opening_ms = slowest_on_main_thread(first_opening)
+    drawn_ms, not_drawn = read_warm_up_steps(frame_log)
+    slowest_step = f", the slowest {max(drawn_ms):.1f} ms" if drawn_ms else ""
+    print(
+        f"cold open {cold_open_ms:.1f} ms; slowest frame after the first {slowest_ms:.1f} ms, "
+        f"in {slowest_label}; the notes sidebar's first opening {opening_ms:.1f} ms; "
+        f"warm-up views drawn {len(drawn_ms)}{slowest_step}, not drawn {not_drawn}"
+    )
+
+
 def main():
     arguments = sys.argv[1:]
     if len(arguments) == 4 and arguments[0] == "listen":
         listen(*arguments[1:])
     elif len(arguments) == 4 and arguments[0] == "hold":
         sys.exit(hold(*arguments[1:]))
+    elif len(arguments) == 3 and arguments[0] == "first-use":
+        first_use(*arguments[1:])
     else:
         sys.exit(__doc__.split("Usage: ")[1])
 
