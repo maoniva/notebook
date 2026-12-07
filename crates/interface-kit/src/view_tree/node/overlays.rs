@@ -57,6 +57,15 @@ impl<A> NodeOverlay<A> {
     }
 }
 
+impl<A: Clone + 'static> NodeOverlay<A> {
+    fn unmount(&mut self, layouts: &mut Layouts, requests: &mut Vec<HostRequest>) {
+        if let Some(gone) = self.mounted.take() {
+            gone.forget_layout(layouts, requests);
+        }
+        self.going = false;
+    }
+}
+
 impl<A: Clone + 'static> Node<A> {
     pub(super) fn update_overlays(&mut self, layouts: &mut Layouts, mounting: Mounting) {
         for place in 0..self.overlays.len() {
@@ -69,9 +78,7 @@ impl<A: Clone + 'static> Node<A> {
         let overlay = &mut self.overlays[place];
         let shown = overlay.opening.shown.get();
         if shown && (overlay.mounted.is_none() || overlay.going) {
-            if let Some(gone) = overlay.mounted.take() {
-                gone.forget_layout(layouts, &mut self.removed_scroller_requests);
-            }
+            overlay.unmount(layouts, &mut self.removed_scroller_requests);
             let view = set_up_in_scope_for_kit(scope, || (overlay.opening.set_up)())
                 .layer(LayerKind::Overlay);
             let mounted = Self::mount(view, mounting.frame_time, path);
@@ -93,10 +100,7 @@ impl<A: Clone + 'static> Node<A> {
                 .as_ref()
                 .is_some_and(|mounted| mounted.is_still())
         {
-            if let Some(gone) = overlay.mounted.take() {
-                gone.forget_layout(layouts, &mut self.removed_scroller_requests);
-            }
-            overlay.going = false;
+            overlay.unmount(layouts, &mut self.removed_scroller_requests);
         }
         if let Some(mounted) = &mut overlay.mounted {
             mounted.update_layout_tree(layouts, mounting);
@@ -118,22 +122,17 @@ impl<A: Clone + 'static> Node<A> {
             child.forget_going_overlays(layouts);
         }
         for overlay in self.overlays.iter_mut().filter(|overlay| overlay.going) {
-            if let Some(gone) = overlay.mounted.take() {
-                overlay.going = false;
-                gone.forget_layout(layouts, &mut self.removed_scroller_requests);
-            }
+            overlay.unmount(layouts, &mut self.removed_scroller_requests);
         }
     }
 
-    pub(super) fn forget_overlay(
+    pub(super) fn forget_overlays(
         &mut self,
         layouts: &mut Layouts,
         requests: &mut Vec<HostRequest>,
     ) {
         for overlay in &mut self.overlays {
-            if let Some(mounted) = overlay.mounted.take() {
-                mounted.forget_layout(layouts, requests);
-            }
+            overlay.unmount(layouts, requests);
         }
     }
 

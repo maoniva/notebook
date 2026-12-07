@@ -1,0 +1,113 @@
+use std::cell::RefCell;
+
+use geometry::Size;
+use host_contract::{App, EventOutcome, HostEvent, HostEventKind};
+use interface_kit::{
+    ControlId, DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent,
+    DialogEvents, KitApp, KitParts, View, column, dialog,
+};
+use reactive_values::{Reactive, derived, set_time_limit_clock};
+
+use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Action {
+    Answered(u32),
+}
+
+#[derive(Debug)]
+struct Model;
+
+#[derive(Clone, Copy, Debug)]
+struct RenameDialogProps;
+
+#[derive(Clone, Copy, Debug)]
+struct Values {
+    shown: Reactive<bool>,
+}
+
+const fn apply(model: Model, _: Action) -> Model {
+    model
+}
+
+thread_local! {
+    static LEFT_UNDER_THE_DIALOG: RefCell<Vec<HostEventKind>> = const { RefCell::new(Vec::new()) };
+}
+
+fn left_under_the_dialog(_: &Model, event: &HostEvent) -> Option<Action> {
+    LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().push(event.kind.clone()));
+    None
+}
+
+fn rename_dialog(_: RenameDialogProps) -> View<Action> {
+    let content = derived("rename dialog content", || DialogContent {
+        id: ControlId::new("rename dialog", 0),
+        title: "Rename".to_owned(),
+        message: None,
+        body: DialogBody::Nothing,
+        buttons: vec![DialogButton {
+            key: 1,
+            label: "Cancel".to_owned(),
+            kind: DialogButtonKind::Cancel,
+        }],
+    });
+    dialog(
+        content,
+        DialogEvents {
+            answered: |answer: DialogAnswer| Action::Answered(answer.button),
+        },
+    )
+}
+
+fn root(values: &Values) -> View<Action> {
+    column(()).named("root").overlay(
+        values.shown,
+        "rename dialog",
+        RenameDialogProps,
+        rename_dialog,
+    )
+}
+
+fn started() -> KitApp<Model, Values, Action> {
+    set_time_limit_clock(stopped_clock);
+    let mut app = KitApp::new(KitParts {
+        model: Model,
+        make_values: |_: &Model| Values {
+            shown: Reactive::new("dialog shown", true),
+        },
+        stamp_values: |_: &Model, _: &Values| {},
+        root,
+        apply,
+        other_events: left_under_the_dialog,
+        keeps_last_frame: never_kept,
+    });
+    app.handle_event(at(
+        0,
+        HostEventKind::Started(state(Size::new(500.0, 300.0), 1.0)),
+    ));
+    app.draw_frame(frame_at(0));
+    app
+}
+
+#[test]
+fn a_dialog_settles_the_platform_s_paste_control_and_edit_menu_and_leaves_nothing_under_it() {
+    let mut app = started();
+    LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
+
+    let pasted = app.handle_event(at(10, HostEventKind::PlatformPasteControlPressed));
+    let edit_menu = app.handle_event(at(
+        20,
+        HostEventKind::EditMenuWanted {
+            after_tap_in_place: false,
+        },
+    ));
+
+    assert_eq!(
+        (pasted, edit_menu),
+        (EventOutcome::Handled, EventOutcome::Handled)
+    );
+    assert_eq!(
+        LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),
+        Vec::new()
+    );
+}

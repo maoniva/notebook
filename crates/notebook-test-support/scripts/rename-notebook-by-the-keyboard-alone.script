@@ -46,5 +46,6 @@ press key return
 refresh
 expect no dialog "Rename Notebook"
 expect menu button "My Diary" reads "1 note"
+expect menu button "My Diary" is focused
 wait 300 ms
 refresh

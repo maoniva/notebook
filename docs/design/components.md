@@ -170,26 +170,33 @@ own result. It holds exactly what its view shows.
   views").
 - **A view mounted away from its opener**, such as a menu, a popover or a dialog, is set up in a scope inside the
   opener's, though the kit lays it out on top of everything, so it closes when its opener goes. As built (#339):
-  `view.overlay(shown, name, props, set_up)` sets up the component while `shown` is true, in the scope of the view it
-  is called on, and that view's node owns it, so dropping the opener, such as a row whose key left its list, drops the
+  `view.overlay(shown, name, props, set_up)` sets up the component while `shown` is true, in the scope of the view it is
+  called on, and that view's node owns it, so dropping the opener, such as a row whose key left its list, drops the
   overlay and its scope with it and nothing reads a dropped handle. The opener's scope is the scope of the view whose
-  event opened the overlay: a row's menu is the row's, a button's dialog the button's. The overlay is laid out as a
-  root of its own over the whole app area, drawn in a group of its own above everything (`LayerKind::Overlay`),
-  described after the tree inside the control its opener is described in, and its leaves are told to close once
-  `shown` turns false; it is dropped once they are still. A view may own several overlays, such as a button's menu
-  and the dialog one of its items opens; of those open, the last in the order the view declares them lies on top, and only its first leaf is offered events. A dialog is modal: it settles every input event, taken or not, but typed text it leaves for the host's text input, so nothing under it acts on a key, a pointer or the platform's edit menu. A view a wrapped control describes, such
-  as the info sidebar's Note Actions button, names that control with `describe_in`, and its overlays are described
-  inside it. While an overlay takes the pointer, the views under it still follow where the pointer is for hovering. An
-  overlay opened inside another overlay is not laid out (`docs/not-yet.md`).
+  event opened the overlay: a row's menu is the row's, a button's dialog the button's. The overlay is laid out as a root
+  of its own over the whole app area, drawn in a group of its own above everything (`LayerKind::Overlay`), described
+  after the tree inside the control its opener is described in, and its leaves are told to close once `shown` turns
+  false; it is dropped once they are still. A view may own several overlays, such as a button's menu and the dialog one
+  of its items opens; of those open, the last in the order the view declares them lies on top, and only its first leaf
+  is offered events. The kit offers it pointers, keys, scrolls, text commands and the platform's edit menu and paste
+  control; any other event, such as a menu bar item chosen, a drag of the platform's selection handles or the keyboard's
+  caret floating, goes past it to what is under it (`docs/not-yet.md`). A menu or a calendar passes on what it does not
+  take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is
+  modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
+  and nothing under it sees any of them. A view a wrapped control describes, such as the info sidebar's Note Actions
+  button, names that control with `describe_in`, and its overlays are described inside it. While an overlay takes the
+  pointer, the views under it still follow where the pointer is for hovering. An overlay opened inside another overlay
+  is not laid out (`docs/not-yet.md`).
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
   dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
   dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
-  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view. No script switches the notebook while a row's menu is open, as #339 asked: an open menu takes every event
-  first, and no key or menu bar item switches notebooks, so a switch cannot happen with one open. Another device
-  deleting the open notebook does not switch it either, menu or not, since the shell leaves a gone notebook from a
-  stale list of notebooks (`docs/not-yet.md`). `note-row-menu-goes-with-its-row.script`, in which another device
-  moves the row's note away, and `note-row-menu-goes-when-the-notes-list-hides.script` stand in for it.
+  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view.
+- No script switches the notebook while a row's menu is open, as #339 asked, since nothing can switch it then. A
+  press anywhere outside an open menu closes the menu and reaches nothing under it, and no key or menu bar item
+  switches notebooks. Another device deleting the open notebook does not switch it either, menu or not
+  (`docs/not-yet.md`). `note-row-menu-goes-with-its-row.script`, in which another device moves the row's note away,
+  and `note-row-menu-goes-when-the-notes-list-hides.script` stand in for it.
 
 **The handle rule**, rule 27 of `docs/architecture.md`: screen code keeps a handle only in its own scope's closures,
 its props and its children, and screen code is functions. `cargo xtask check handle-escapes` reads the written types of
@@ -419,12 +426,12 @@ root that holds no wrapped control lies among the wrapped screens. So:
   view it names. After each event and before each frame, every wrapped control is told through
   `WrappedControl::follow_views` what the views describe and the control a view took the focus to, such as by a press.
 - As built (#334): the kit's focus follows the wrapped controls' again after it applies the actions an event sent, so
-  that an action that moves the focus, such as a press on a note row, stops a view's text input in the same requests
-  as the wrapped control starts its own. A dialog the notebook opens over one of its controls holds the host's
-  text input while it has a field, so the notebook leaves its own text input started for the field, as it does for the
-  search field, and stops it for a dialog without one. Since the kit's requests go to the host before the wrapped controls', a wrapped control whose focus
-  moves onto a view's text field leaves the text input started for the field to start again, sending no stop of its
-  own after the field's start.
+  that an action that moves the focus, such as a press on a note row, stops a view's text input in the same requests as
+  the wrapped control starts its own. A dialog the notebook opens over one of its controls holds the host's text input
+  while it has a field, so the notebook leaves its own text input started for the field, as it does for the search
+  field, and stops it for a dialog without one. Since the kit's requests go to the host before the wrapped controls', a
+  wrapped control whose focus moves onto a view's text field leaves the text input started for the field to start again,
+  sending no stop of its own after the field's start.
 
 ## Text input
 

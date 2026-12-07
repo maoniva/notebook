@@ -5,6 +5,7 @@ mod animated_springs;
 mod bar_motion;
 mod cut_text;
 mod describing;
+mod dialog_overlay;
 mod drawing;
 mod easing_numbers;
 mod fading;

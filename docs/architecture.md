@@ -54,6 +54,9 @@ These are words for how the code is built. They are defined here and kept out of
   view. A screen and a row are components.
 - **Leaf**: a view with logic of its own behind the kit's one trait, which measures itself and places any children
   itself, such as a text, a list of rows or the notebook view.
+- **Overlay**: a component a view opens while a value is true, such as a menu, a dialog or a calendar, set up in the
+  view's scope but laid out and drawn over the whole app area and offered events first (`docs/design/components.md`).
+- **Opener**: the view an overlay is opened from, whose scope it is set up in, so it goes when the opener goes.
 - **Set-up**: the one run of a component's function, when its view is mounted; the only time values are made.
 - **Props**: the one `Copy` value a component's set-up is given, its only way to reach outside itself.
 - **Scope**: the owner of the values made while it is current. Each component has one, and dropping it drops them.

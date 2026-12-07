@@ -12,7 +12,7 @@ use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::LeafContext;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn offer_to_overlay(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+    pub(super) fn outcome_an_overlay_settles(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         let (leaf, place) = self.tree.open_overlay_leaf()?;
         let mut context = LeafContext::new(&mut self.requests, &leaf, place);
         let outcome = match &event.kind {

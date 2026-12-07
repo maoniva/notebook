@@ -57,7 +57,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     pub(super) fn forget_layout(mut self, layouts: &mut Layouts, requests: &mut Vec<HostRequest>) {
-        self.forget_overlay(layouts, requests);
+        self.forget_overlays(layouts, requests);
         requests.append(&mut self.removed_scroller_requests);
         for child in std::mem::take(&mut self.children) {
             child.forget_layout(layouts, requests);

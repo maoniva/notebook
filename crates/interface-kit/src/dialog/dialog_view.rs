@@ -70,10 +70,11 @@ struct DialogLeaf<A> {
 /// It lies over the whole app area, with a title, a message, a text field, a calendar or nothing, and buttons
 /// (`docs/design/components.md`, "The dialog").
 ///
-/// It is meant as an overlay, which [`View::overlay`] opens in its opener's scope on top of everything. It takes
-/// every key and press while it is open, and its field is the kit's text field, which holds the host's text input
-/// while it has the dialog's focus. It sends `events.answered` when a button is pressed, and goes once its opener's
-/// value turns false.
+/// It is meant as an overlay, which [`View::overlay`] opens in its opener's scope on top of everything. While it is
+/// open nothing under it sees a pointer, key, scroll or text command, or the platform's edit menu or paste control:
+/// it takes them, but for a key that types text, which it hands back to the host for its text input. Its field is
+/// the kit's text field, which holds the host's text input while it has the dialog's focus. It sends
+/// `events.answered` when a button is pressed, and goes once its opener's value turns false.
 #[must_use]
 pub fn dialog<A: 'static>(
     content: impl Property<DialogContent>,

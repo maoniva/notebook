@@ -78,12 +78,3 @@ impl NotebookShell {
         })
     }
 }
-
-impl NotebookShell {
-    pub(super) fn notes_sidebar_menu_open(&self, opener: NotesSidebarMenuOpener) -> bool {
-        self.sidebars
-            .notes_sidebar_menu
-            .as_ref()
-            .is_some_and(|menu| menu.opener == opener)
-    }
-}

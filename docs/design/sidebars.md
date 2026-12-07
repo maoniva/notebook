@@ -255,10 +255,10 @@ the menus and the dialogs over it. The sections below say what each part shows; 
   focus goes from the notebook view to the search field the shell sends no stop, since the field's start, which goes
   first, replaces the session. A dialog is a kit overlay: while one with a field shows, the
   shell hands the text input to the dialog's field, and while one without a field shows, it stops the text input.
-- **What stays the shell's.** Where each part lies, the note list's rows and the keys of the header's buttons, which
-  it stamps as looks, and which menu or dialog is open. The menus the header's button, a row and the notebook switcher open, and the
-  notebook and note dialogs, are kit overlays of their openers (#339), so each closes when its opener goes. The views lay out at whole pixels, so each part lies at
-  the whole pixel nearest the place the shell gives it.
+- **What stays the shell's.** Where each part lies, the note list's rows and the keys of the header's buttons, which it
+  stamps as looks, and which menu or dialog is open. The menus the header's button, a row and the notebook switcher
+  open, and the notebook and note dialogs, are kit overlays of their openers (#339), so each closes when its opener
+  goes. The views lay out at whole pixels, so each part lies at the whole pixel nearest the place the shell gives it.
 
 ### The header
 
@@ -805,10 +805,10 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
   whole fades with the info sidebar's chrome through its group numbers, as a group of its own over the panel and the
   sidebars' buttons rather than inside the panel's faded drawing. The button is filled only while the pointer is over
   it, so not while its menu or calendar, which the pointer moved onto, is open.
-- **What stays the shell's.** The shell keeps the same headers, worked out by the same function, as `InfoSidebar`:
-  it describes them, opens the Note Actions menu and calendar of a pressed header's note from the button's
-  place, and moves the keyboard's focus among them, as before. The menu, the calendar and the note
-  dialogs are kit overlays of the Note Actions button (#339), so they close when its header goes.
+- **What stays the shell's.** The shell keeps the same headers, worked out by the same function, as `InfoSidebar`: it
+  describes them, opens the Note Actions menu and calendar of a pressed header's note from the button's place, and moves
+  the keyboard's focus among them, as before. The menu, the calendar and the note dialogs are kit overlays of the Note
+  Actions button (#339), so they close when its header goes.
 
 **Placing a header.** For a note whose text, its blocks without its margins, lies from `text_top` to `text_bottom`
 on screen:
