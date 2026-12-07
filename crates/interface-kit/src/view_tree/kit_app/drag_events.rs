@@ -2,7 +2,7 @@ use host_contract::{HostTime, PointerButton, PointerEvent, PointerPhase};
 
 use crate::view_tree::kit_app::KitApp;
 
-impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_drag(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
         let Some(dragging) = &mut self.dragging else {
             return false;

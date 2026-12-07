@@ -1,3 +1,4 @@
+mod boundary;
 mod dragging;
 mod keyed;
 mod kit_app;
@@ -10,6 +11,8 @@ mod node;
 mod property;
 mod row_swipe;
 mod scrolled;
+mod sent;
+mod store;
 mod style;
 mod view;
 mod wrapped;
@@ -24,6 +27,7 @@ pub use list::{ListLook, ListRooms, ListRows, RowGlide, RowReveal, list, rows_as
 pub use property::Property;
 pub use row_swipe::RowSwipe;
 pub use scrolled::{ScrollViewOptions, scroll_view};
+pub use store::{Store, StoreParts, store};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{
     Children, View, animation, button, column, component, cut_text, leaf, row, shown_when, text,

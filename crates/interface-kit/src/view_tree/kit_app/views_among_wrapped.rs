@@ -22,7 +22,7 @@ pub struct PointerOfViews {
     shared: bool,
 }
 
-impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_among_wrapped(&mut self, event: &HostEvent) -> (EventOutcome, bool) {
         let views_first = self.views_first(event);
         let mut settled = if self.take_kit_reply(event) {

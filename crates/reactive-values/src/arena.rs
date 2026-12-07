@@ -145,6 +145,15 @@ pub fn arena_value(id: ValueId, read_at: &'static Location<'static>) -> Rc<dyn A
     })
 }
 
+/// Whether the value `id` names is still held: its scope was not dropped.
+pub fn is_live(id: ValueId) -> bool {
+    ARENA.with(|arena| {
+        let places = arena.places.borrow();
+        let slot = &places[id.index as usize];
+        slot.node.is_some() && slot.generation == id.generation
+    })
+}
+
 /// The value behind a handle, as the type of value the handle names.
 pub fn arena_value_as<N: 'static>(node: &dyn ArenaValue) -> &N {
     node.as_any()

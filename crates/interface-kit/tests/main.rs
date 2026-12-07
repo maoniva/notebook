@@ -22,6 +22,7 @@ mod scrolling;
 mod sidebar_strip;
 mod sidebar_swipe;
 mod sidebars;
+mod stores;
 mod styled_views;
 mod support;
 mod text_field_views;

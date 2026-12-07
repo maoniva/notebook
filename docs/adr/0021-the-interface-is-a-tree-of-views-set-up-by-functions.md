@@ -59,6 +59,17 @@ screen code was a compile error or a check failure:
 - **A view mounted away from the view that opened it belongs to the opener's scope**, so a menu or a dialog never
   outlives the handles it reads.
 
+## State beside the interface model: stores (#346)
+
+The owner asked on 29 November 2026 for state to live beside the screen that owns it. Beside the one interface model,
+with its one action type and `apply` (ADR 0014), a component may hold a **store** in its scope: the interface model's
+own pattern at a smaller size, with an action type of its own, a plain function that applies one, and fields stamped by
+comparing. The views inside it send its actions as plain values, a component with an action type of its own sits inside
+another through a plain mapping function at its boundary, and a store sends actions only up, one boundary at a time,
+applied in a fixed order within a frame. Nothing is added to the graph and no effect is introduced. What is saved,
+synced or undone, and what more than one screen shares, stays in the interface model; what belongs to one screen
+alone may be a store (`docs/design/components.md`, "Stores").
+
 ## Consequences
 
 - `docs/design/components.md` describes the kit, and `docs/design/controls.md` stays, marked as being replaced, until

@@ -13,6 +13,7 @@ use crate::view_tree::leaf::{CutTextLeaf, DrawContext, Leaf, TextLeaf, TextLook}
 use crate::view_tree::list::{ListParts, RowsParts};
 use crate::view_tree::property::Property;
 use crate::view_tree::scrolled::ScrollerParts;
+use crate::view_tree::sent::Sent;
 use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -31,6 +32,9 @@ pub enum Clipping {
 }
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
+
+/// What a view sends for a key that reaches it, if anything.
+pub type OnKey<A> = Rc<dyn Fn(&KeyEvent) -> Option<Sent<A>>>;
 
 /// Where a view's descriptions go: in the group it is described in, if not the nearest described view around it, and
 /// whether before its siblings' or in tree order.
@@ -85,9 +89,9 @@ pub struct View<A> {
     pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
     pub(crate) selection_side: SelectionSide,
     pub(crate) looks: Vec<Look>,
-    pub(crate) press: Option<A>,
+    pub(crate) press: Option<Sent<A>>,
     pub(crate) haptic_on_press: Option<Haptic>,
-    pub(crate) on_key: Option<fn(&KeyEvent) -> Option<A>>,
+    pub(crate) on_key: Option<OnKey<A>>,
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
@@ -274,7 +278,7 @@ impl<A> View<A> {
     /// The view sending `action` when pressed, unless a view over it takes the press first.
     #[must_use]
     pub fn on_press(mut self, action: A) -> Self {
-        self.press = Some(action);
+        self.press = Some(Sent::Action(action));
         self
     }
 
@@ -289,8 +293,11 @@ impl<A> View<A> {
     /// The view sending the action a plain function gives of a key that reaches it: a key sent to it while it has the
     /// keyboard's focus, or one that the focused view inside it and the views between did not take.
     #[must_use]
-    pub const fn on_key(mut self, on_key: fn(&KeyEvent) -> Option<A>) -> Self {
-        self.on_key = Some(on_key);
+    pub fn on_key(mut self, on_key: fn(&KeyEvent) -> Option<A>) -> Self
+    where
+        A: 'static,
+    {
+        self.on_key = Some(Rc::new(move |key| on_key(key).map(Sent::Action)));
         self
     }
 

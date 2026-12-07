@@ -95,3 +95,13 @@ fn values_made_after_a_dropped_scope_take_its_places_and_still_read_their_own() 
          after its scope was dropped, and its place in the arena was used again"
     );
 }
+
+#[test]
+fn a_value_is_live_until_its_scope_is_dropped() {
+    let (search, owner) = scope("sidebar", || Reactive::new("search text", String::new()));
+    assert!(search.is_live());
+
+    drop(owner);
+
+    assert!(!search.is_live());
+}

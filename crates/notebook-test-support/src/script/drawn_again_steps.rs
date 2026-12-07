@@ -2,8 +2,8 @@ use crate::script::drawn_in_steps::read_rect;
 use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::words::Values;
 
-/// The steps that say which views' drawing ran for the last frame, and what the layer groups of its display list
-/// cover.
+/// The steps that say which views' drawing ran for the last frame, what the layer groups of its display list cover,
+/// and which actions were applied for it.
 pub const DRAWN_AGAIN_STEPS: &[(&str, ReadStep)] = &[
     ("expect drawn again", |values| {
         read_view_names(values).map(|names| Step::Expect(Expectation::DrawnAgain(names)))
@@ -12,7 +12,29 @@ pub const DRAWN_AGAIN_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Expect(Expectation::DrawnAgain(Vec::new())))
     }),
     ("expect layer groups covering", read_layer_groups_covering),
+    ("expect actions applied", read_actions_applied),
+    ("expect no actions applied", |_| {
+        Ok(Step::Expect(Expectation::ActionsApplied(Vec::new())))
+    }),
 ];
+
+fn read_actions_applied(values: &mut Values<'_>) -> Result<Step, String> {
+    let mut actions = Vec::new();
+    loop {
+        let action = values.word("an action applied, in quotes, such as \"form: Done\"")?;
+        if !action.quoted {
+            return Err(format!(
+                "expected an action applied in quotes, such as \"form: Done\", but found {}",
+                action.text
+            ));
+        }
+        actions.push(action.text.clone());
+        if values.rest_is_empty() {
+            return Ok(Step::Expect(Expectation::ActionsApplied(actions)));
+        }
+        values.exactly(",")?;
+    }
+}
 
 fn read_layer_groups_covering(values: &mut Values<'_>) -> Result<Step, String> {
     let mut covering = vec![read_rect(values)?];

@@ -1,9 +1,11 @@
+use std::rc::Rc;
 use std::time::Duration;
 
 use geometry::Point;
 use host_contract::{HostTime, PointerId};
 
 use crate::animation::{Animated, DragAxis, DragRelease};
+use crate::view_tree::sent::Sent;
 use crate::view_tree::view::Drag;
 
 const RELEASE_SPEED_WINDOW: Duration = Duration::from_millis(100);
@@ -14,7 +16,7 @@ pub struct Dragging<A> {
     pointer: PointerId,
     value: Animated,
     axis: DragAxis,
-    release: fn(DragRelease) -> A,
+    release: Rc<dyn Fn(DragRelease) -> Sent<A>>,
     pointer_from: f64,
     place_from: f64,
     places: Vec<(HostTime, f64)>,
@@ -29,7 +31,7 @@ impl<A> Dragging<A> {
             pointer,
             value: drag.value,
             axis: drag.axis,
-            release: drag.release,
+            release: Rc::clone(&drag.release),
             pointer_from: along(drag.axis, point),
             place_from: place,
             places: vec![(time, place)],
@@ -74,7 +76,7 @@ impl<A> Dragging<A> {
 
     /// Lets the value go where the pointer at `point` leaves it at `time`, at the pointer's speed, and gives the action
     /// the release sends.
-    pub fn release(mut self, point: Point, time: HostTime) -> A {
+    pub fn release(mut self, point: Point, time: HostTime) -> Sent<A> {
         self.move_to(point, time);
         let (first_at, first_place) = self.places[0];
         let (last_at, place) = self.last_place();

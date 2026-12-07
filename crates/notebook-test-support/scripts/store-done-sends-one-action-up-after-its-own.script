@@ -1,0 +1,20 @@
+# The form's Done is the store's own action, which its function follows with one action for the page above it, applied
+# after the store's own in the same frame: the page's words say what was done, and the form, whose fields did not
+# change, is drawn again only where the pointer moved.
+controls store
+host linux desktop
+app area 400 by 400
+
+refresh
+click text field "Name"
+type "Ann"
+click button "Next"
+refresh
+expect text "Step 2 of 3" is plain
+click button "Done"
+refresh
+expect frame
+expect actions applied "form: Done", "app: FormDone { name: \"Ann\", step: 2 }"
+expect drawn again next button, done button, done words
+expect text "Done Ann at step 2" is plain
+expect text "Draft Ann" is plain
