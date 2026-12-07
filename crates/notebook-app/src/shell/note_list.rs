@@ -467,8 +467,11 @@ impl NotebookShell {
                 }
                 NotesSidebarMenuOpener::NoteOrder => self.notes_sidebar_look().note_order.is_some(),
             });
-        if !opener_shows {
+        if !opener_shows || !self.notes_sidebar_shows() {
             self.sidebars.notes_sidebar_menu = None;
+        }
+        if !self.notes_sidebar_shows() {
+            self.sidebars.note_row_menu = None;
         }
         self.forget_note_row_menu_of_row_gone();
     }

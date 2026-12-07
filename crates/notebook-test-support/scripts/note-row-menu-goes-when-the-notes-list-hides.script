@@ -1,0 +1,29 @@
+# A row's menu belongs to its row: hiding the notes list from the menu bar while the menu shows takes the menu away
+# with the list, and showing the list again brings back its rows without the menu.
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+host macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Plan the launch"
+expect handled
+refresh
+expect menu "Plan the launch" holds menu item "Duplicate", menu item "Delete" destructive
+
+choose menu bar item "Hide Notes List"
+expect handled
+wait 600 ms
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+expect no menu "Plan the launch"
+
+choose menu bar item "Show Notes List"
+wait 600 ms
+refresh
+expect list "Note List" holds list row "Groceries", list row "Plan the launch" marked
+expect no menu "Plan the launch"
