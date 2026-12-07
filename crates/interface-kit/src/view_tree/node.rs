@@ -8,7 +8,7 @@ use reactive_values::{
 };
 use taffy::{NodeId, TaffyTree};
 
-use crate::animation::{Animated, AnimatedState};
+use crate::animation::AnimatedState;
 use crate::describing::moved_from_place;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, child_path};
@@ -16,11 +16,12 @@ use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedFrom, DescribedPlace, Drag, Look, OnKey, OnPointer, OnSecondaryPress,
-    ShownWhen, View, ViewDescription, ViewMotion,
+    Clipping, DescribedFrom, DescribedPlace, Look, OnDescribedKey, OnKey, OnPointer,
+    OnSecondaryPress, ShownWhen, View, ViewDescription, ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
+mod drag_handles;
 mod focus_and_keys;
 mod following;
 mod keyed_views;
@@ -75,6 +76,7 @@ pub struct Node<A> {
     press: Option<Sent<A>>,
     haptic_on_press: Option<Haptic>,
     on_key: Option<OnKey<A>>,
+    on_described_key: Option<OnDescribedKey<A>>,
     on_pointer: Option<OnPointer<A>>,
     described_from: Option<DescribedFrom>,
     on_secondary_press: Option<OnSecondaryPress<A>>,
@@ -238,6 +240,7 @@ impl<A: Clone + 'static> Node<A> {
             press: view.press,
             haptic_on_press: view.haptic_on_press,
             on_key: view.on_key,
+            on_described_key: view.on_described_key,
             on_pointer: view.on_pointer,
             described_from: view.described_from,
             on_secondary_press: view.on_secondary_press,
@@ -474,27 +477,5 @@ impl<A: Clone + 'static> Node<A> {
                 .children
                 .iter()
                 .any(|child| child.reads_changed_after(stamp))
-    }
-
-    /// Whether a view of the tree is a handle for a drag of `value`.
-    pub fn holds_drag_of(&self, value: Animated) -> bool {
-        self.motion
-            .drag
-            .as_ref()
-            .is_some_and(|drag| drag.value.is(value))
-            || self.children.iter().any(|child| child.holds_drag_of(value))
-    }
-
-    /// The drag of the topmost view under `point` that is a handle for one: the children from the last, then this
-    /// view.
-    pub fn drag_at(&self, point: Point) -> Option<&Drag<A>> {
-        if !self.rect.contains(point) {
-            return None;
-        }
-        self.children
-            .iter()
-            .rev()
-            .find_map(|child| child.drag_at(point))
-            .or(self.motion.drag.as_ref())
     }
 }

@@ -3,7 +3,7 @@ use geometry::{Point, Rect, Size, pixels_from_whole};
 use host_contract::{
     EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
 };
-use interface_kit::{Button, ControlDescriptions, ControlId, Fade, Row};
+use interface_kit::{Button, ControlDescriptions, Fade, Row};
 use notebook_drawing::NEW_NOTE_CONTROL_HEIGHT;
 use notebook_editor::{NamedAction, action_named};
 use notebook_view::NotebookView;
@@ -14,7 +14,7 @@ use crate::caret_placing::NotesShift;
 
 const NEW_NOTE_ACTION_NAME: &str = "new note";
 
-const NEW_NOTE_CONTROL: &str = "new note";
+use super::controls_by_key::NEW_NOTE_CONTROL;
 
 #[derive(Debug, Default)]
 pub struct NewNoteControl {
@@ -144,11 +144,9 @@ impl NotebookShell {
         let mut descriptions = ControlDescriptions::default();
         let drawn =
             (self.new_note_control.shown.as_ref()).filter(|control| control.drawn.is_some());
-        if let Some(description) = drawn.and_then(|control| {
-            control
-                .row
-                .control_description(0, ControlId::new(NEW_NOTE_CONTROL, 0), None)
-        }) {
+        if let Some(description) =
+            drawn.and_then(|control| control.row.control_description(0, NEW_NOTE_CONTROL, None))
+        {
             descriptions.push(description);
         }
         descriptions

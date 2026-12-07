@@ -4,7 +4,7 @@ use host_contract::HitKind;
 use interface_kit::{
     ControlId, ControlState, ControlStates, DrawContext, DrawnHeaderButton, FieldEnd, GroupNumbers,
     HeaderButtonLook, Length, Placing, Property, Role, ShownHeaderButton, Style, TextFieldEvents,
-    View, column, shown_when, text_field_following,
+    View, column, opens_menu, presses_button, shown_when, text_field_following,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -101,6 +101,9 @@ pub struct NotesSidebarProps<A> {
     /// The action of a press on one of its buttons: New Note, the note order button or the notebook switcher, the
     /// last two of which open their menus.
     pub pressed: fn(NotesSidebarButton) -> A,
+    /// The action of a key that uses one of its buttons while it has the keyboard's focus: Return or Space on New
+    /// Note, and Return, Space, Down or Up on the two that open menus.
+    pub used_by_key: fn(NotesSidebarButton) -> A,
     /// The search text, which the search field shows and edits.
     pub search_text: Reactive<String>,
     /// The action of the search field's text after an edit.
@@ -188,6 +191,10 @@ fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         .style_from(switcher, |switcher| placed_at(switcher.described_at()))
         .hit_kind(HitKind::Control)
         .on_press((props.pressed)(NotesSidebarButton::NotebookSwitcher))
+        .on_keys(
+            opens_menu,
+            (props.used_by_key)(NotesSidebarButton::NotebookSwitcher),
+        )
         .describe(Role::MenuButton, switcher.map(SwitcherLook::name))
         .describe_value(switcher.map(SwitcherLook::counted))
         .describe_states_from(switcher, SwitcherLook::states)
@@ -200,6 +207,10 @@ fn note_order_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
     header_button(props.look.map(|look| PlacedButton(look.note_order)))
         .named(NOTE_ORDER_BUTTON.control)
         .on_press((props.pressed)(NotesSidebarButton::NoteOrder))
+        .on_keys(
+            opens_menu,
+            (props.used_by_key)(NotesSidebarButton::NoteOrder),
+        )
         .describe(Role::MenuButton, NOTE_ORDER_LABEL)
         .describe_states_from(props.look, |look| {
             ControlStates::NONE.with_if(ControlState::Expanded, look.note_order_menu_open)
@@ -213,6 +224,10 @@ fn new_note_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     header_button(props.look.map(|look| PlacedButton(look.new_note)))
         .named(NEW_NOTE_BUTTON.control)
         .on_press((props.pressed)(NotesSidebarButton::NewNote))
+        .on_keys(
+            presses_button,
+            (props.used_by_key)(NotesSidebarButton::NewNote),
+        )
         .describe(Role::Button, NEW_NOTE_LABEL)
         .describe_in(NOTES_SIDEBAR)
 }

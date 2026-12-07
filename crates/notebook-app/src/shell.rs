@@ -27,6 +27,7 @@ mod around_viewport;
 mod caret;
 mod chrome_fading;
 mod clipboard;
+mod controls_by_key;
 mod describing;
 mod drawing;
 mod drawn_toolbar;
@@ -72,6 +73,9 @@ mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
+pub use controls_by_key::{
+    ControlUsedByKey, info_sidebar_control_used, new_note_control_used, sidebars_control_used,
+};
 pub use drawing::CoveredTopFade;
 use drawing::{LastFrame, NotebookViewDrawing};
 use kept_frame::KeptFrame;

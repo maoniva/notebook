@@ -303,7 +303,10 @@ impl NotebookShell {
             (
                 SidebarSide::Left,
                 ("notes sidebar", "Notes Sidebar"),
-                ("notes sidebar button", "Show Notes Sidebar"),
+                (
+                    super::controls_by_key::NOTES_SIDEBAR_BUTTON.control,
+                    "Show Notes Sidebar",
+                ),
             ),
             (
                 SidebarSide::Right,

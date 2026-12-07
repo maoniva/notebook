@@ -2,7 +2,10 @@ use interface_kit::{ControlDescriptions, View, column};
 use reactive_values::Reactive;
 
 use super::{AppNews, WHOLE_AREA};
-use crate::shell::NotebookShell;
+use crate::shell::{
+    ControlUsedByKey, NotebookShell, info_sidebar_control_used, new_note_control_used,
+    sidebars_control_used,
+};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ShellDescriptionValues {
@@ -42,15 +45,22 @@ impl ShellDescriptionValues {
 
     pub(super) fn new_note_control(self) -> View<AppNews> {
         described_view("new note control described", self.new_note_control)
+            .on_described_key(|described, key| sent(new_note_control_used(described, key)))
     }
 
     pub(super) fn sidebars(self) -> View<AppNews> {
         described_view("sidebars described", self.sidebars)
+            .on_described_key(|described, key| sent(sidebars_control_used(described, key)))
     }
 
     pub(super) fn info_sidebar(self) -> View<AppNews> {
         described_view("info sidebar described", self.info_sidebar)
+            .on_described_key(|described, key| sent(info_sidebar_control_used(described, key)))
     }
+}
+
+fn sent(used: Option<ControlUsedByKey>) -> Option<AppNews> {
+    used.map(AppNews::UsedByKey)
 }
 
 fn described_view(name: &'static str, described: Reactive<ControlDescriptions>) -> View<AppNews> {

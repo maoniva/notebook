@@ -2,9 +2,9 @@ use host_contract::{
     EventOutcome, HitKind, HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent,
     PointerPhase,
 };
-use interface_kit::{ControlId, FocusCause, opens_menu, presses_button};
-use notebook_editor::{Action, NamedAction, Sidebar};
-use notebook_notes_sidebar::{NEW_NOTE_BUTTON, NOTE_ORDER_BUTTON, NOTEBOOK_SWITCHER, SEARCH_FIELD};
+use interface_kit::{ControlId, FocusCause};
+use notebook_editor::{Action, NamedAction};
+use notebook_notes_sidebar::SEARCH_FIELD;
 
 use super::NotebookShell;
 
@@ -13,8 +13,6 @@ pub const NOTEBOOK_VIEW: ControlId = ControlId::new("notebook view", 0);
 /// The root view's id, the main control of the kit's keyboard focus, which the kit's focus is on while the shell's is
 /// on the notebook view, so that the notebook view is described focused only while the window is too.
 pub const NOTEBOOK_ROOT: ControlId = ControlId::new("notebook", 0);
-const NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
-const NEW_NOTE: ControlId = ControlId::new("new note", 0);
 
 impl NotebookShell {
     pub(super) fn focus_takes_key(
@@ -27,48 +25,9 @@ impl NotebookShell {
         }
         let before = self.keyboard_focus.focused();
         self.keyboard_focus.keep_among(&self.views_described);
-        if self.keyboard_focus.handle_key(key, &self.views_described) {
-            self.follow_keyboard_focus(before, time);
-            return Some(EventOutcome::Handled);
-        }
+        let moved = self.keyboard_focus.handle_key(key, &self.views_described);
         self.follow_keyboard_focus(before, time);
-        self.focused_control_takes_key(key, time)
-    }
-
-    fn focused_control_takes_key(
-        &mut self,
-        key: &KeyEvent,
-        time: HostTime,
-    ) -> Option<EventOutcome> {
-        let focused = self.keyboard_focus.focused();
-        if focused == NOTEBOOK_SWITCHER && opens_menu(key) {
-            self.keyboard_focus.key_used();
-            self.open_switcher_menu(true);
-            return Some(EventOutcome::Handled);
-        }
-        if focused == NOTE_ORDER_BUTTON && opens_menu(key) {
-            self.keyboard_focus.key_used();
-            self.open_note_order_menu(true);
-            return Some(EventOutcome::Handled);
-        }
-        let actions_of = self
-            .sidebars
-            .info
-            .as_ref()
-            .and_then(|info| info.note_of_actions_button(focused));
-        if let Some(note) = actions_of.filter(|_| opens_menu(key)) {
-            self.keyboard_focus.key_used();
-            self.open_note_actions_menu(note, true);
-            return Some(EventOutcome::Handled);
-        }
-        let pressed = presses_button(key);
-        let action = match focused {
-            NOTES_SIDEBAR_BUTTON if pressed => NamedAction::ToggleSidebar(Sidebar::Notes),
-            NEW_NOTE | NEW_NOTE_BUTTON if pressed => NamedAction::NewNote,
-            _ => return None,
-        };
-        self.keyboard_focus.key_used();
-        Some(self.run_action(action, time))
+        moved.then_some(EventOutcome::Handled)
     }
 
     pub(super) const fn key_names_action_here(&self, action: NamedAction) -> bool {

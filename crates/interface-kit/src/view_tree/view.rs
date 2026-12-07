@@ -5,7 +5,7 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{Haptic, HitKind, HostTime, KeyEvent, PointerEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
-use crate::describing::{ControlDescriptions, ControlId, ControlStates, Role};
+use crate::describing::{ControlDescription, ControlDescriptions, ControlId, ControlStates, Role};
 use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
@@ -19,6 +19,7 @@ use crate::view_tree::wrapped::WrappedControl;
 
 mod describing_views;
 mod following_views;
+mod key_views;
 mod motion_views;
 mod overlay_views;
 
@@ -47,6 +48,10 @@ pub type DescribedFrom = Box<dyn Fn() -> ControlDescriptions>;
 
 /// What a view sends for a key that reaches it, if anything.
 pub type OnKey<A> = Rc<dyn Fn(&KeyEvent) -> Option<Sent<A>>>;
+
+/// What a view sends for a key sent to one of the controls it describes from a property, given that control's
+/// description, if anything.
+pub type OnDescribedKey<A> = Rc<dyn Fn(&ControlDescription, &KeyEvent) -> Option<Sent<A>>>;
 
 /// Where a view's descriptions go: in the group it is described in, if not the nearest described view around it, and
 /// whether before its siblings' or in tree order.
@@ -88,6 +93,7 @@ pub struct View<A> {
     pub(crate) press: Option<Sent<A>>,
     pub(crate) haptic_on_press: Option<Haptic>,
     pub(crate) on_key: Option<OnKey<A>>,
+    pub(crate) on_described_key: Option<OnDescribedKey<A>>,
     pub(crate) on_pointer: Option<OnPointer<A>>,
     pub(crate) on_any_pointer: Option<fn(PointerEvent, HostTime) -> A>,
     pub(crate) described_from: Option<DescribedFrom>,
@@ -136,6 +142,7 @@ impl<A> View<A> {
             press: None,
             haptic_on_press: None,
             on_key: None,
+            on_described_key: None,
             on_pointer: None,
             on_any_pointer: None,
             described_from: None,
@@ -279,17 +286,6 @@ impl<A> View<A> {
     #[must_use]
     pub const fn haptic_on_press(mut self, haptic: Haptic) -> Self {
         self.haptic_on_press = Some(haptic);
-        self
-    }
-
-    /// The view sending the action a plain function gives of a key that reaches it: a key sent to it while it has the
-    /// keyboard's focus, or one that the focused view inside it and the views between did not take.
-    #[must_use]
-    pub fn on_key(mut self, on_key: fn(&KeyEvent) -> Option<A>) -> Self
-    where
-        A: 'static,
-    {
-        self.on_key = Some(Rc::new(move |key| on_key(key).map(Sent::Action)));
         self
     }
 

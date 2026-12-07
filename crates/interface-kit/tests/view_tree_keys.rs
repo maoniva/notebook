@@ -38,7 +38,7 @@ pub struct Model {
 
 #[derive(Clone, Copy)]
 pub struct Values {
-    log: Reactive<Log>,
+    pub log: Reactive<Log>,
 }
 
 fn make_values(model: &Model) -> Values {
@@ -64,7 +64,10 @@ fn app_keys(_: &Model, event: &HostEvent) -> Option<Logged> {
     }
 }
 
-fn started(root: fn(&Values) -> View<Logged>, haptics: Haptics) -> KitApp<Model, Values, Logged> {
+pub fn started(
+    root: fn(&Values) -> View<Logged>,
+    haptics: Haptics,
+) -> KitApp<Model, Values, Logged> {
     set_time_limit_clock(stopped_clock);
     let mut app = KitApp::new(KitParts {
         model: Model::default(),
@@ -92,7 +95,7 @@ const fn key_event(key: Key, modifiers: Modifiers) -> KeyEvent {
     }
 }
 
-fn press_key(app: &mut KitApp<Model, Values, Logged>, millis: u64, key: Key) -> EventOutcome {
+pub fn press_key(app: &mut KitApp<Model, Values, Logged>, millis: u64, key: Key) -> EventOutcome {
     app.handle_event(at(
         millis,
         HostEventKind::Key(key_event(key, Modifiers::NONE)),
@@ -106,11 +109,11 @@ fn press_pointer(app: &mut KitApp<Model, Values, Logged>, millis: u64, x: f32, y
     ));
 }
 
-fn letter(letter: &str) -> Key {
+pub fn letter(letter: &str) -> Key {
     Key::Character(letter.to_owned())
 }
 
-const fn tab() -> Key {
+pub const fn tab() -> Key {
     Key::Named(NamedKey::Tab)
 }
 
@@ -125,14 +128,14 @@ fn log_words(log: &Log) -> String {
         .join(", ")
 }
 
-fn log_view(values: &Values) -> View<Logged> {
+pub fn log_view(values: &Values) -> View<Logged> {
     column(())
         .named("log")
         .style(sized(10.0, 10.0))
         .describe(Role::Text, values.log.map(log_words))
 }
 
-fn logged(app: &KitApp<Model, Values, Logged>) -> String {
+pub fn logged(app: &KitApp<Model, Values, Logged>) -> String {
     app.control_descriptions()
         .as_slice()
         .iter()
@@ -151,7 +154,7 @@ fn focused(descriptions: &ControlDescriptions) -> Vec<&'static str> {
         .collect()
 }
 
-const BUTTON: Style = sized(60.0, 20.0);
+pub const BUTTON: Style = sized(60.0, 20.0);
 
 fn three_buttons(values: &Values) -> View<Logged> {
     column((
