@@ -16,8 +16,8 @@
 //! narrower by their inner edges, and ask the host for a wider window when there is no room; the views those sidebars
 //! hold lie in [`side_panels`], moved by their groups' offsets. [`panes`] lays panes side by side that [`Panes`] pans
 //! between with a finger and settles, moving only their group offset. A [`List`] shows rows of one
-//! height in a column that scrolls, builds only the rows on screen, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButton`] is a
-//! button with a picture and no bar, as a sidebar's header holds. A [`Calendar`] shows a month to choose a day from, and a
+//! height in a column that scrolls, builds only the rows on screen, marks one and reveals a row over an [`Eased`] scroll. A [`DrawnHeaderButton`] is
+//! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`Calendar`] shows a month to choose a day from, and a
 //! [`CalendarPanel`] holds one with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose
 //! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
 //! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
@@ -76,10 +76,7 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use header_button::{
-    DrawnHeaderButton, HeaderButton, HeaderButtonLook, HeaderButtonPlace, HeaderButtonResponse,
-    ShownHeaderButton,
-};
+pub use header_button::{DrawnHeaderButton, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
 pub use list::{
     List, ListActivation, ListPlace, ListResponse, ListRow, ListRowLines, ListRowLook, RowAction,

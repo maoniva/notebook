@@ -268,7 +268,7 @@ that draws the kit's header button, takes its press and describes it:
 
 - **A New Note button** at its trailing end, 8 in from the sidebar's inner edge, at the same height as the button
   that opens the sidebar, so 12 from the top, or level with the window's own buttons where the platform draws
-  them. It is the kit's `HeaderButton` (`docs/design/controls.md`, "A header button"), 28 by 26, showing a square
+  them. It is drawn as the kit's header button (`DrawnHeaderButton`, `docs/design/controls.md`, "A header button"), 28 by 26, showing a square
   with a pencil, labelled "New Note", a part of the group "Notes Sidebar". It is part of the sidebar's content, so
   it slides in and out with it and takes presses only where it shows. A press sends `NewNote`, as Cmd+N / Ctrl+N
   does. The Swift app put Settings and Sort beside it; Settings is out of this phase.
