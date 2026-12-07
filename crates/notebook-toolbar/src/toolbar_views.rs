@@ -21,9 +21,9 @@ pub struct ToolbarGrowth {
 #[derive(Clone, Copy, Debug)]
 pub struct ToolbarProps {
     /// The bar, while the toolbar is drawn.
-    pub bar: Reactive<Option<PlacedRow>>,
+    pub bar: Reactive<PlacedRow>,
     /// The more control's menu, while it is open and the toolbar is drawn.
-    pub menu: Reactive<Option<PlacedRow>>,
+    pub menu: Reactive<PlacedRow>,
     /// How far the toolbar has come.
     pub coming: BarComing,
     /// How it comes and goes, and the point it grows from.
@@ -39,10 +39,11 @@ const AT_THE_APP_AREA_ORIGIN: Style = Style {
     ..Style::COLUMN
 };
 
-/// The toolbar as views (`docs/design/toolbar.md`, "The toolbar's views"): its bar, named `toolbar bar`, and its open
-/// menu, named `toolbar menu`, each the kit's row of controls at its place in the app area, inside an animation view
-/// that fades and grows them as one by its group's opacity and scaling, with a layer of the kind "animation" while it
-/// runs; and beside them the paste control's place.
+/// The toolbar as views (`docs/design/toolbar.md`, "The toolbar's views").
+///
+/// Its bar, named `toolbar bar`, and its open menu, named `toolbar menu`, are each the kit's row of controls at its
+/// place in the app area, inside an animation view that fades and grows them as one by its group's opacity and
+/// scaling, with a layer of the kind "animation" while it runs; beside them is the paste control's place.
 #[must_use]
 pub fn toolbar_views<A: 'static>(props: ToolbarProps) -> View<A> {
     let bars = column((

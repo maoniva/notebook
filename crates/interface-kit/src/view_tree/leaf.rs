@@ -4,7 +4,8 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, pixels_from_whole_u32};
 use host_contract::{
     EventOutcome, HitKind, HostState, HostTime, InputChanges, InputContentType, KeyEvent,
-    PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
+    PlatformPasteControl, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand,
+    TextInputDocument,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -144,6 +145,11 @@ pub trait Leaf<A>: 'static {
     /// Takes the host's reply to a service it asked for with [`LeafContext::ask`].
     fn reply(&self, id: RequestId, result: &ServiceResult, context: &mut LeafContext<'_, A>) {
         let _ = (id, result, context);
+    }
+
+    /// Where the platform's paste control goes, for a leaf that places it, in the app area.
+    fn paste_control(&self) -> Option<PlatformPasteControl> {
+        None
     }
 
     /// Adds what it shows to `descriptions`, in its own coordinates; the kit moves them into the app area and makes

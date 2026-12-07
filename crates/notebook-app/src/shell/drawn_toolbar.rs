@@ -1,11 +1,44 @@
 use drawing::Colour;
 use geometry::{Rect, Scaling};
 use host_contract::PlatformPasteControl;
+use interface_kit::{PlacedRow, Theme};
+use notebook_toolbar::{Toolbar, ToolbarGrowth};
 
 use super::NotebookShell;
 use super::toolbar::DrawnToolbarControl;
 
 impl NotebookShell {
+    /// The toolbar's bar as its view draws it, while the toolbar is drawn.
+    #[must_use]
+    pub fn toolbar_bar_look(&self) -> PlacedRow {
+        self.drawn_toolbar_parts()
+            .map_or_else(PlacedRow::hidden, Toolbar::placed_bar)
+    }
+
+    /// The toolbar's open menu as its view draws it, while the toolbar is drawn.
+    #[must_use]
+    pub fn toolbar_menu_look(&self) -> PlacedRow {
+        self.drawn_toolbar_parts()
+            .map_or_else(PlacedRow::hidden, Toolbar::placed_menu)
+    }
+
+    /// How the toolbar comes and goes, and the point it grows from.
+    #[must_use]
+    pub fn toolbar_growth(&self) -> ToolbarGrowth {
+        let coming = &self.toolbar.coming_and_going;
+        ToolbarGrowth {
+            motion: coming.motion.unwrap_or(Theme::LIGHT.bar_motion),
+            grows_from: coming.grows_from,
+        }
+    }
+
+    fn drawn_toolbar_parts(&self) -> Option<&Toolbar> {
+        self.toolbar
+            .toolbar
+            .as_ref()
+            .filter(|_| self.toolbar.coming_and_going.look.opacity > 0)
+    }
+
     /// The toolbar the last frame drew shown, taking presses, with where it was and each control of its row, from the
     /// leading end, or `None` when it drew none or drew it fading out.
     ///

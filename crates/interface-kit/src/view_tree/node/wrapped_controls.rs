@@ -7,7 +7,7 @@ use host_contract::{
 use crate::describing::ControlId;
 use crate::describing::moved_to_place;
 use crate::view_tree::node::Node;
-use crate::view_tree::view::{PasteControlPlace, SelectionSide};
+use crate::view_tree::view::SelectionSide;
 use crate::view_tree::wrapped::{ViewsSeen, WrappedControl};
 
 impl<A: Clone + 'static> Node<A> {
@@ -132,9 +132,9 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn placed_paste_control(&self) -> Option<PlatformPasteControl> {
-        self.paste_control
+        self.leaf
             .as_ref()
-            .and_then(PasteControlPlace::now)
+            .and_then(|leaf| leaf.paste_control())
             .or_else(|| self.children.iter().find_map(Self::placed_paste_control))
     }
 

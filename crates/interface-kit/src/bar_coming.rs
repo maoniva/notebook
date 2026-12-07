@@ -17,9 +17,10 @@ const GONE: Goal = Goal {
 
 const RESTS_WITHIN: f64 = 1e-6;
 
-/// How a bar of controls floating over the content, such as a toolbar, comes and goes, as an animated value: how much
-/// of the way it has come, from 0 for gone to 1 for come wholly, which an animation view turns into its group's
-/// opacity and scaling.
+/// How a bar of controls floating over the content, such as a toolbar, comes and goes, as an animated value.
+///
+/// The value is how much of the way it has come, from 0 for gone to 1 for come wholly, which an animation view turns
+/// into its group's opacity and scaling.
 ///
 /// It is made in a set-up, and its user shows and hides it by a [`BarMotion`]: a fade moves it at the fade's pace from
 /// where it is, and a grow on a spring that starts still from where it is, as [`crate::BarAppearance`] does.
@@ -41,18 +42,16 @@ pub fn bar_coming(name: &'static str) -> BarComing {
 }
 
 impl BarComing {
-    /// Starts it coming when `shown`, and going when not, by `motion`, from where it is, and says whether that
-    /// changed anything.
-    pub fn show(self, shown: bool, motion: BarMotion) -> bool {
+    /// Starts it coming when `shown`, and going when not, by `motion`, from where it is, unless it is already.
+    pub fn show(self, shown: bool, motion: BarMotion) {
         if self.is_shown() == shown {
-            return false;
+            return;
         }
         let place = if shown { 1.0 } else { 0.0 };
         self.goal.set(Goal {
             place,
             motion: motion_for(shown, motion),
         });
-        true
     }
 
     /// Puts it where a gone bar is at once, hidden and still, so that it comes afresh when next shown.
@@ -108,9 +107,6 @@ fn motion_for(shown: bool, motion: BarMotion) -> Motion {
     }
 }
 
-/// The spring `shrink` cut off at the first millisecond from which a bar shrinking away on it from its whole size
-/// draws at no opacity, which is when a gone bar is still: past it the spring swings past nothing by less than a 255th
-/// and back, which never shows.
 fn cut_once_drawn_at_no_opacity(shrink: Spring) -> Spring {
     let drawn_at = |millis: u16| {
         let (moved, _) = shrink.share_and_pace_after(f64::from(millis) / 1000.0);

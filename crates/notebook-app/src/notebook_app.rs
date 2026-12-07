@@ -5,13 +5,13 @@ use std::rc::Rc;
 use geometry::{Point, Rect};
 use host_contract::{
     App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
-    InputOffset, InputRange, InputSelection, PlatformPasteControl, RangeRect, TextDirection,
-    TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
+    InputOffset, InputRange, InputSelection, RangeRect, TextDirection, TextInputDocument, TextUnit,
+    ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
-    BarComing, ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length,
-    PanesPlace, PlacedRow, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View,
-    WrappedShared, bar_coming, column, component, panes_place, shown_when, wrapped,
+    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length, PanesPlace,
+    Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared, column, component,
+    panes_place, shown_when, wrapped,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
 use notebook_model::{NoteId, Time};
@@ -19,7 +19,7 @@ use notebook_notes_sidebar::{
     NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, SwitcherLook,
 };
 use notebook_store::Storage;
-use notebook_toolbar::{ToolbarGrowth, ToolbarProps, toolbar_views};
+use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Readable, Worker, worker_on};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
@@ -27,9 +27,11 @@ use crate::shell::{
     NotebookShell, Screen, SearchAsked, SearchRequestWaiting, WrappedScreen, ask_for_search,
     is_app_event,
 };
+use toolbar_values::ToolbarValues;
 
 mod readers;
 mod sidebar_views;
+mod toolbar_values;
 
 type SharedShell = Rc<RefCell<NotebookShell>>;
 
@@ -55,47 +57,6 @@ struct RootValues {
     side_panels_place: Reactive<SidePanelsPlace>,
     toolbar: ToolbarValues,
     shell: WrappedShared<NotebookShell>,
-}
-
-#[derive(Clone, Copy, Debug)]
-struct ToolbarValues {
-    bar: Reactive<Option<PlacedRow>>,
-    menu: Reactive<Option<PlacedRow>>,
-    coming: BarComing,
-    growth: Reactive<ToolbarGrowth>,
-    paste_control: Reactive<Option<PlatformPasteControl>>,
-}
-
-impl ToolbarValues {
-    fn of(shell: &SharedShell) -> Self {
-        let coming = bar_coming("toolbar coming");
-        shell.borrow_mut().keep_toolbar_coming(coming);
-        let shell = shell.borrow();
-        Self {
-            bar: Reactive::new("toolbar bar look", shell.toolbar_bar_look()),
-            menu: Reactive::new("toolbar menu look", shell.toolbar_menu_look()),
-            coming,
-            growth: Reactive::new("toolbar growth", shell.toolbar_growth()),
-            paste_control: Reactive::new("toolbar paste control", shell.paste_control_drawn()),
-        }
-    }
-
-    fn stamp(self, shell: &NotebookShell) {
-        self.bar.set(shell.toolbar_bar_look());
-        self.menu.set(shell.toolbar_menu_look());
-        self.growth.set(shell.toolbar_growth());
-        self.paste_control.set(shell.paste_control_drawn());
-    }
-
-    const fn props(self) -> ToolbarProps {
-        ToolbarProps {
-            bar: self.bar,
-            menu: self.menu,
-            coming: self.coming,
-            growth: self.growth,
-            paste_control: self.paste_control,
-        }
-    }
 }
 
 #[derive(Clone, Debug)]

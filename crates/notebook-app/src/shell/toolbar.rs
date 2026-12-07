@@ -4,14 +4,13 @@ use host_contract::{
     PLAIN_TEXT_FORMAT, PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest,
     ServiceResult,
 };
-use interface_kit::{BarComing, BarLook, BarMotion, PlacedRow, Theme};
+use interface_kit::{BarComing, BarLook, BarMotion, Theme};
 use notebook_editing::FRAGMENT_FORMAT;
 use notebook_editor::{Action, NamedAction, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
-    SelectionHolds, SelectionOnScreen, Toolbar, ToolbarGrowth, ToolbarPlacement, ToolbarRoom,
-    ToolbarState, placement_input, toolbar_grows_from, toolbar_reach_below_caret,
-    width_for_toolbar,
+    SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
+    placement_input, toolbar_grows_from, toolbar_reach_below_caret, width_for_toolbar,
 };
 
 use super::NotebookShell;
@@ -36,7 +35,7 @@ pub struct ShownToolbar {
 #[derive(Debug, Default)]
 pub struct ComingAndGoing {
     coming: Option<BarComing>,
-    motion: Option<BarMotion>,
+    pub(super) motion: Option<BarMotion>,
     pub(super) look: BarLook,
     pub(super) come_wholly: bool,
     pub(super) grows_from: Point,
@@ -58,35 +57,6 @@ impl NotebookShell {
     /// Keeps `coming`, the toolbar's coming and going, made with the root's values, which the toolbar's views read.
     pub const fn keep_toolbar_coming(&mut self, coming: BarComing) {
         self.toolbar.coming_and_going.coming = Some(coming);
-    }
-
-    /// The toolbar's bar as its view draws it, while the toolbar is drawn.
-    #[must_use]
-    pub fn toolbar_bar_look(&self) -> Option<PlacedRow> {
-        self.drawn_toolbar_parts().map(Toolbar::placed_bar)
-    }
-
-    /// The toolbar's open menu as its view draws it, while the toolbar is drawn.
-    #[must_use]
-    pub fn toolbar_menu_look(&self) -> Option<PlacedRow> {
-        self.drawn_toolbar_parts().and_then(Toolbar::placed_menu)
-    }
-
-    /// How the toolbar comes and goes, and the point it grows from.
-    #[must_use]
-    pub fn toolbar_growth(&self) -> ToolbarGrowth {
-        let coming = &self.toolbar.coming_and_going;
-        ToolbarGrowth {
-            motion: coming.motion.unwrap_or(Theme::LIGHT.bar_motion),
-            grows_from: coming.grows_from,
-        }
-    }
-
-    fn drawn_toolbar_parts(&self) -> Option<&Toolbar> {
-        self.toolbar
-            .toolbar
-            .as_ref()
-            .filter(|_| self.toolbar.coming_and_going.look.opacity > 0)
     }
 
     pub(super) fn open_toolbar(&mut self, state: HostState) {

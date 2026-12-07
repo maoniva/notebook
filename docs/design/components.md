@@ -584,9 +584,9 @@ by the ticket that builds it.
   origin and where its top left corner goes, laid there at the row's size, or at no size drawing nothing for `None`.
   Its drawing reads only the row, compared by how each control looks. It draws; the row's input stays with its user
   while the old controls stay (`docs/not-yet.md`).
-- **The paste control's place** (#337): `paste_control_place(place)`, a view of no size that puts the platform's paste
-  control where a property says into `Frame::paste_control`, after any wrapped control that gives one, until the
-  platform views are slots (#341).
+- **The paste control's place** (#337): `paste_control_place(place)`, a leaf of no size that puts the platform's paste
+  control where a property says into `Frame::paste_control`, through the leaf trait's `paste_control`, after any
+  wrapped control that gives one, until the platform views are slots (#341).
 - **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
   takes every host event before the views, moves its animations on before each frame, draws in its view's
   coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's

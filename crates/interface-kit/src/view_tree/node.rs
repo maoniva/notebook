@@ -18,8 +18,8 @@ use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedPlace, Drag, Look, OnKey, PasteControlPlace, SelectionSide, ShownWhen, View,
-    ViewDescription, ViewMotion,
+    Clipping, DescribedPlace, Drag, Look, OnKey, SelectionSide, ShownWhen, View, ViewDescription,
+    ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -79,7 +79,6 @@ pub struct Node<A> {
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
     motion: ViewMotion<A>,
-    paste_control: Option<PasteControlPlace>,
     scroller: Option<NodeScroller>,
     list: Option<NodeList<A>>,
     rows: Option<NodeRows<A>>,
@@ -272,7 +271,6 @@ impl<A: Clone + 'static> Node<A> {
             focused_at_start: view.focused_at_start,
             clipping: view.clipping,
             motion: view.motion,
-            paste_control: view.paste_control,
             removed_scroller_requests: Vec::new(),
             scope: view.scope,
             layout_id: None,

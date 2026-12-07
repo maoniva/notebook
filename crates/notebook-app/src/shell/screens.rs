@@ -5,8 +5,7 @@ use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{
     Composition, EventOutcome, HitKind, HostEvent, HostRequest, HostTime, InputOffset, InputRange,
-    InputSelection, RangeRect, TextDirection, TextInputDocument, TextUnit,
-    WritingDirection,
+    InputSelection, RangeRect, TextDirection, TextInputDocument, TextUnit, WritingDirection,
 };
 use interface_kit::{ControlDescriptions, ControlId, ViewsSeen, WrappedControl};
 

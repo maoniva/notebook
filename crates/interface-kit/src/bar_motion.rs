@@ -36,7 +36,6 @@ pub struct Spring {
 }
 
 impl Spring {
-    /// How much of the way it has gone `seconds` after it started, and how fast that share grows then, a second.
     pub(crate) fn share_and_pace_after(self, seconds: f64) -> (f64, f64) {
         let millis = seconds * 1000.0;
         let share = self.share_of_the_way_after(millis);
@@ -47,7 +46,9 @@ impl Spring {
         let damping = f64::from(self.damping_percent) / 100.0;
         let decay = damping * natural;
         let swing = natural * damping.mul_add(-damping, 1.0).sqrt();
-        let pace = (-decay * seconds).exp() * (swing * seconds).sin() * (decay.mul_add(decay / swing, swing));
+        let pace = (-decay * seconds).exp()
+            * (swing * seconds).sin()
+            * (decay.mul_add(decay / swing, swing));
         (share, pace)
     }
 

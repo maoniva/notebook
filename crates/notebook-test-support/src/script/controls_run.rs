@@ -446,7 +446,6 @@ impl RepeatedSteps for ControlsRun {
     }
 }
 
-/// Checks that the layer groups of `frame`'s display list cover `expected`, in drawing order.
 pub(in crate::script) fn check_layer_groups_covering(
     frame: Option<&host_contract::Frame>,
     expected: &[Rect],

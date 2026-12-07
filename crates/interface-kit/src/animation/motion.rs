@@ -116,7 +116,11 @@ impl AnimatedMove {
     pub fn start(from: f64, speed: f64, goal: Goal, time: HostTime, rests_within: f64) -> Self {
         let mut animated_move = Self {
             from,
-            speed: if goal.motion.keeps_speed() { speed } else { 0.0 },
+            speed: if goal.motion.keeps_speed() {
+                speed
+            } else {
+                0.0
+            },
             goal: goal.place,
             motion: goal.motion,
             started_at: time,

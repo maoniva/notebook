@@ -103,6 +103,7 @@ pub use view_tree::{
     Alignment, Children, Direction, DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
     LeafContext, Length, ListLook, ListRooms, ListRows, Placing, Property, RowGlide, RowReveal,
     RowSwipe, ScrollViewOptions, Store, StoreParts, Style, TextLook, View, ViewsSeen,
-    WrappedControl, WrappedShared, animation, animation_with, button, column, component, cut_text, leaf, list, paste_control_place,
-    row, scroll_view, shown_when, store, text, views_by_key, with_kit_fonts, wrapped,
+    WrappedControl, WrappedShared, animation, animation_with, button, column, component, cut_text,
+    leaf, list, paste_control_place, row, scroll_view, shown_when, store, text, views_by_key,
+    with_kit_fonts, wrapped,
 };

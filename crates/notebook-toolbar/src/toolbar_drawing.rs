@@ -24,9 +24,10 @@ impl Toolbar {
         self.row.placed_for_view()
     }
 
-    /// The more control's menu as its view draws it, while it is open.
+    /// The more control's menu as its view draws it, with no row while it is closed.
     #[must_use]
-    pub fn placed_menu(&self) -> Option<PlacedRow> {
-        self.open_menu().map(interface_kit::Row::placed_for_view)
+    pub fn placed_menu(&self) -> PlacedRow {
+        self.open_menu()
+            .map_or_else(PlacedRow::hidden, interface_kit::Row::placed_for_view)
     }
 }
