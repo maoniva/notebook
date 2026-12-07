@@ -230,8 +230,7 @@ fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         values.notebook_view.paper_view(),
         values.notebook_view.view_at_root(),
-        screen(Screen::NotebookViewInput, values.shell),
-        screen(Screen::Sidebars, values.shell),
+        screen(Screen::NotebookViewAndSidebars, values.shell),
         shown_when(
             values.sidebars_on_strip,
             "strip",

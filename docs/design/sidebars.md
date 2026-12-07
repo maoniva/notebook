@@ -115,7 +115,8 @@ through.
   out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the kind
   `Pane`. `place` is a property of the three rectangles, which `notebook-app` reads from `Sidebars` for each frame, so
   a panel sliding open or shut draws nothing again but what newly shows. `Sidebars` still moves the panels and draws
-  their buttons, fills, hairlines and resize handles in the wrapped sidebars screen (`docs/not-yet.md`).
+  their buttons, fills, hairlines and resize handles in the wrapped screen `notebook view and sidebars screen`, which
+  offers each event to the sidebars and the strip before the notebook view (`docs/not-yet.md`).
 - **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own

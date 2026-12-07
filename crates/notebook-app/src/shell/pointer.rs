@@ -7,7 +7,7 @@ use host_contract::{
 use notebook_editor::{Action, ToolbarShowing};
 use notebook_model::Selection;
 
-use super::{NotebookShell, Screen};
+use super::NotebookShell;
 
 /// A finger that touched down on the paper beside a note, and whether the toolbar showed as it did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,19 +182,10 @@ impl NotebookShell {
         if self.toolbar_contains(point) {
             return HitKind::Toolbar;
         }
-        [Screen::Sidebars, Screen::NotebookViewInput]
-            .into_iter()
-            .map(|screen| self.kind_of_hit_on(screen, point))
-            .find(|kind| *kind != HitKind::Background)
-            .unwrap_or(HitKind::Background)
-    }
-
-    pub(super) fn kind_of_hit_on(&self, screen: Screen, point: Point) -> HitKind {
-        match screen {
-            Screen::Sidebars if self.sidebars_hold(point) => HitKind::Control,
-            Screen::NotebookViewInput => self.kind_of_hit_on_notebook_view(point),
-            _ => HitKind::Background,
+        if self.sidebars_hold(point) {
+            return HitKind::Control;
         }
+        self.kind_of_hit_on_notebook_view(point)
     }
 
     pub(crate) fn kind_of_hit_on_notebook_view(&self, point: Point) -> HitKind {
