@@ -771,10 +771,10 @@ and later 6.2, 8.0 and 12.7 ms. The cold opens after an install had a median of 
 After `b2ef6627`, `ea12d660` changed how the shadow's image is kept and placed: the length drawn left its key where
 the rectangle stretches, a shadow dropped upward gained room above, and the image is blurred through the same code as
 the fallback. No stored image changed with it. The three runs below, at `ee6f1d3e`, record the warm-up again: its
-steps took 57.6, 79.6 and 100.5 ms in all, the toolbar with its controls on 9.7, 9.9 and 10.7 ms, and two steps went
-over a refresh: the new note row fading, 16.0 ms in the second run against 7.7 and 11.2 ms, and 27.8 ms in the third
-run for a view with no shadow that took 0.9 and 1.1 ms in the other two. These runs are of the scenarios app on a
-generated library, not of the measuring build above.
+steps took 57.6, 79.6 and 100.5 ms in all, the toolbar with its controls on 9.7, 9.9 and 10.7 ms. One step went over
+a refresh: 27.8 ms in the third run, for a view with no shadow that took 0.9 and 1.1 ms in the other two, and its cause
+is not known. The new note row fading came close, at 16.0 ms in the second run against 7.7 and 11.2 ms. These runs are
+of the scenarios app on a generated library, not of the measuring build of the Mac launches above.
 
 #### The first keyboard opening after a launch
 
