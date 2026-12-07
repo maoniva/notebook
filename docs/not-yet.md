@@ -127,7 +127,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Pictures beyond the toolbar's and the plus. The headings' segments read T1, T2 and Aa in letters. | `interface-kit`, `notebook-toolbar` |
 | Pictures and letters on whole device pixels. Only the plus is; the others are within a device pixel of their place (`docs/design/toolbar.md`). | `interface-kit`, `notebook-toolbar` |
 | A blur behind the toolbar. The bar is the paper's colour at 92 %. | `drawing`, `drawing-skia`, `interface-kit` |
-| Carrying a spring's speed when a finger's toolbar is turned back mid grow or shrink, and shrinking it away at its old place while it grows at a new one (`docs/research/ios-edit-menu-animation.md`). | `interface-kit` (`bar_motion.rs`), `notebook-app` (`toolbar.rs`) |
+| Carrying a spring's speed when a finger's toolbar is turned back mid grow or shrink, and shrinking it away at its old place while it grows at a new one (`docs/research/ios-edit-menu-animation.md`). | `interface-kit` (`bar_coming.rs`, `Motion::SpringFromRest`), `notebook-app` (`toolbar.rs`) |
+| The toolbar's input on its views. Its bar and menu are views that draw (`bar_row`), but its hovering, holding and pressing, its row's scrolling, its more menu, its placement and its descriptions stay with the plain `Toolbar` the shell keeps, offered input by the wrapped screen `toolbar screen`, so a hover or a scroll of the row draws the whole bar again. They move with the old `Row`, in the deletion of the old controls (#308's step 10). | `interface-kit` (`row/row_view.rs`), `notebook-toolbar`, `notebook-app` (`shell/toolbar.rs`) |
+| The toolbar's animation layer covering its shadow. A layer's covered rectangle is its views' rectangles, the bar's and the menu's, and the bar's shadow falls up to 54 outside it, which a renderer that keeps the layer as an image of that rectangle would cut (Phase 3.3). | `interface-kit` (`view_tree/node/layering.rs`) |
 
 ## The interface kit
 

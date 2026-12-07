@@ -165,6 +165,10 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   and 1.02 ms against its 2, the median 0.34 to 0.35 ms and the slowest 1.45 to 1.62 ms, against 0.97 to 1.47 ms for
   99 in 100 with the note list on the kit's views (#334). The budget holds. Each frame of a slide now draws none of
   the sidebar's views again; the frame that first shows it draws them all.
+- With the toolbar drawn by the kit's views in an animation view (ticket #337), on 7 December 2026, three runs of
+  `speed-toolbar` at one sitting: a key press to its frame with the toolbar shown took 99 in 100 within 14.33, 13.36
+  and 14.68 ms against its 20, and the toolbar added 0.47 to 0.53 ms at the median to the app's part of a key's frame
+  and 0.94 to 1.00 ms from the key to its frame. The budget holds.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
   libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,

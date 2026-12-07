@@ -2,11 +2,40 @@
 
 What the toolbar holds, how it looks and scrolls, and what it asks of a host. It follows the old Swift app's toolbar,
 which the owner asked to match on 20 November 2026 ("as similar to the swift version as possible ... not two
-toolbars"), as evidence of how it looked and behaved (ADR 0001). How it is built is ours: our own controls, drawn by
-our own code, the same on every platform (ADR 0009). The Swift sources are listed in issue #82.
+toolbars"), as evidence of how it looked and behaved (ADR 0001). How it is built is ours: the interface kit's views,
+drawn by our own code, the same on every platform (`docs/design/components.md`). The Swift sources are listed in issue
+#82.
 
 Whether the toolbar shows is a field of the interface model, which only applying an action changes
 (`docs/design/interface-model.md`); the rules below are written there and in the input that sends the actions.
+
+## The toolbar's views
+
+The toolbar is drawn by views of the kit's view tree (#337), set up by `notebook_toolbar::toolbar_views`, a plain
+function of `ToolbarProps`, as a component named `toolbar` among the root's children, right after the screen that
+takes the toolbar's input:
+
+- **The bar and its open menu** are each the kit's row of controls as a view, `interface_kit::bar_row`: one named
+  `toolbar bar` and one named `toolbar menu`, each laid at its place in the app area and as large as its row, drawing
+  the row in its own coordinates from a reactive value of a `PlacedRow`, the row placed at its own origin beside where
+  it floats. A row is compared by how each control looks, so a press let go away from its control, which draws nothing
+  new, changes nothing, and a still row forgets the time it was last advanced to. Each is `None` while the toolbar is
+  not drawn, so a gone toolbar's views draw nothing.
+- **Its coming and going** is an animation view around both, `toolbar animation`, which fades and scales their group
+  by the kit's animated value of how far the toolbar has come, `BarComing` (`docs/design/components.md`,
+  "Animation"), and the point it grows from: so a fade or a grow draws nothing again, and the animation declares a
+  layer of the kind `Animation`, covering the bar, only while it runs (`toolbar-fade-draws-nothing-again`). With a
+  mouse the fade is the kit's paced motion, and with a finger the grow and the shrink are its spring from rest, both
+  below, which keep the timings of "How it comes and goes" to the 255th.
+- **The paste control's place** is a view of no size the toolbar holds, the kit's `paste_control_place`, which puts
+  the platform's paste control into `Frame::paste_control` as a wrapped screen did, with the toolbar's opacity and
+  scaling, until the platform views are slots in the display list (#341).
+- **What stays in the shell.** The toolbar's input, its hovering, holding and pressing, its row's scrolling and its
+  more menu, its placement, its state and its descriptions stay with `notebook_toolbar::Toolbar`, a plain type the
+  shell keeps and the wrapped screen named `toolbar screen` offers input to, as the strip's `Panes` takes a finger's
+  events in the shell (`docs/not-yet.md`). The shell stamps the bar, the menu, the toolbar's growth and the paste
+  control's place into the root's values after each event and each frame's advance, and moves `BarComing` as the
+  toolbar shows and hides.
 
 ## When it shows with a finger
 
@@ -179,8 +208,8 @@ Either way:
 
 - All of it comes and goes as one picture: its shadow, fill and edge, its controls, its open menu, and on a host whose
   paste control is the platform's, that control, at the opacity and the scaling each frame names
-  (`PlatformPasteControl::opacity`, `PlatformPasteControl::scaling`). The picture is one `DisplayItem::Group` with the
-  toolbar's opacity and its scaling about a point, which scales what it holds, shadows and clips included, on the
+  (`PlatformPasteControl::opacity`, `PlatformPasteControl::scaling`). The picture is the animation view's group, with
+  the toolbar's opacity and its scaling about a point, which scales what it holds, shadows and clips included, on the
   processor and on the graphics card alike: the renderer draws its items with the scaling added to its transform, so no
   other display item changes. The iOS host gives the platform's paste control the same scaling as its view's transform.
 - A motion starts with the first frame after the toolbar shows or hides.
