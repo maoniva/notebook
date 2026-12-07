@@ -3,6 +3,7 @@
 //! What a person sees and does is tested by the scripts in `notebook-test-support`; these are the tests a script
 //! cannot write.
 
+mod describing;
 mod drawing;
 mod drift_log;
 mod launch_time;

@@ -1,5 +1,5 @@
 use geometry::{Point, Size, Vector};
-use host_contract::{Frame, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
+use host_contract::{Frame, HostState, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::NotebookApp;
 use notebook_model::{BlockId, Time};
@@ -33,17 +33,36 @@ pub fn open_small_library_with(
     (open_library_file(&path, size, change), test_folder)
 }
 
+/// As [`open_small_library_with`], on a host in `state` from the launch.
+pub fn open_small_library_on(
+    state: HostState,
+    change: impl FnOnce(NotebookApp) -> NotebookApp,
+) -> (TestHost<NotebookApp>, ScratchFolder) {
+    let test_folder = new_test_folder();
+    let path = test_folder.path().join("library.sqlite");
+    make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
+    (open_library_file_on(&path, state, change), test_folder)
+}
+
 /// The app on the test host, opening the library file at `path` in a window of `size`, changed by `change`.
 pub fn open_library_file(
     path: &std::path::Path,
     size: Size,
     change: impl FnOnce(NotebookApp) -> NotebookApp,
 ) -> TestHost<NotebookApp> {
+    open_library_file_on(path, linux_desktop_state(size), change)
+}
+
+fn open_library_file_on(
+    path: &std::path::Path,
+    state: HostState,
+    change: impl FnOnce(NotebookApp) -> NotebookApp,
+) -> TestHost<NotebookApp> {
     let storage = start_storage_that_answers_at_once().expect("the storage thread starts");
     let app = NotebookApp::new(storage, path.to_path_buf(), LAUNCH_TIME, 0)
         .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE)
         .with_sidebars_at_first_launch(notebook_editor::OpenSidebars::default());
-    TestHost::new(change(app), linux_desktop_state(size))
+    TestHost::new(change(app), state)
 }
 
 /// The place of a block of the small library in notebook order, counted from 0.

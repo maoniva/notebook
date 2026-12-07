@@ -138,20 +138,20 @@ impl NotebookShell {
         Some((NEW_NOTE_ACTION_NAME, rect))
     }
 
-    pub(super) fn describe_new_note_control(&self, descriptions: &mut ControlDescriptions) {
-        let Some(control) = self.new_note_control.shown.as_ref() else {
-            return;
-        };
-        if control.drawn.is_none() {
-            return;
-        }
-        if let Some(description) =
+    /// The new note control, while it is drawn.
+    #[must_use]
+    pub fn new_note_control_described(&self) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
+        let drawn =
+            (self.new_note_control.shown.as_ref()).filter(|control| control.drawn.is_some());
+        if let Some(description) = drawn.and_then(|control| {
             control
                 .row
                 .control_description(0, ControlId::new(NEW_NOTE_CONTROL, 0), None)
-        {
+        }) {
             descriptions.push(description);
         }
+        descriptions
     }
 
     fn fade_new_note_control(&mut self, time: HostTime, shift: NotesShift) -> bool {

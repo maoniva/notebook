@@ -4,20 +4,19 @@ use std::rc::Rc;
 use drawing::DisplayList;
 use geometry::Point;
 use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest};
-use interface_kit::{ControlDescriptions, ControlId, ViewsSeen, WrappedControl};
+use interface_kit::{ControlId, ViewsSeen, WrappedControl};
 
 use super::NotebookShell;
-use super::describing::Described;
 use super::screen_events::is_app_event;
 
 /// The last of today's screens, wrapped as one control of the view tree over the shell while the interface moves
 /// onto views (`docs/design/components.md`, "The kit's views").
 ///
-/// It is the notebook view's input and its description, with the new note control's and the pull's, while its leaf
-/// draws it, holds its text input document and says what lies under a point of it; and over them the sidebars, or
+/// It is the notebook view's input, with the new note control's and the pull's, while its leaf draws it, holds its
+/// text input document and says what lies under a point of it, and views describe it; and over them the sidebars, or
 /// the strip: their panels, buttons and edges, and the strip's pan, offered each event before the notebook view. It
-/// moves the shell on before each frame, drains its requests, and keeps the shell's keyboard's focus and the kit's
-/// together.
+/// describes nothing, and keeps the shell's keyboard's focus and the kit's together, finding the focus's stops in
+/// what the views describe.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,
@@ -66,12 +65,6 @@ impl WrappedControl for WrappedScreen {
     }
 
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
-
-    fn describe(&self, descriptions: &mut ControlDescriptions) {
-        self.shell
-            .borrow()
-            .describe_screen(Described::OwnOnly, descriptions);
-    }
 
     fn follow_views(&mut self, views: &ViewsSeen) {
         let mut shell = self.shell.borrow_mut();

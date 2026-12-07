@@ -24,10 +24,13 @@ use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
-use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event};
+use crate::shell::{
+    NOTEBOOK_ROOT, NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event,
+};
 use toolbar_values::ToolbarValues;
 
 mod chrome_values;
+mod described_values;
 mod notebook_view_leaf;
 mod readers;
 mod sidebar_views;
@@ -58,6 +61,7 @@ struct RootValues {
     toolbar: ToolbarValues,
     notebook_view: notebook_view_leaf::NotebookViewValues,
     chrome: chrome_values::ChromeValues,
+    described: described_values::ShellDescriptionValues,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -126,6 +130,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         toolbar,
         notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
         chrome: chrome_values::ChromeValues::of(&shell.borrow()),
+        described: described_values::ShellDescriptionValues::of(&shell.borrow()),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -159,6 +164,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.toolbar.stamp(shell);
     values.notebook_view.stamp(shell);
     values.chrome.stamp(shell);
+    values.described.stamp(shell);
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -220,7 +226,10 @@ fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         values.notebook_view.paper_view(),
         values.notebook_view.view_at_root(),
+        values.described.notebook_view(),
+        values.described.new_note_control(),
         component(WrappedScreen::NAME, values.shell, wrapped_screen),
+        values.described.sidebars(),
         shown_when(
             values.sidebars_on_strip,
             "strip",
@@ -235,11 +244,12 @@ fn root(values: &RootValues) -> View<AppNews> {
             sidebar_views::beside_panels,
         )
         .style(WHOLE_AREA),
+        values.described.info_sidebar(),
         component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
         values.chrome.focus_ring_view(),
         values.chrome.covered_top_view(),
     ])
-    .named("notebook")
+    .named(NOTEBOOK_ROOT.control)
     .on_any_pointer(AppNews::AnyPointer)
     .style(Style {
         width: Length::Fill,

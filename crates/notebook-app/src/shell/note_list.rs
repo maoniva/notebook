@@ -1,28 +1,21 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostRequest, HostTime};
-use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, Eased, RowReveal, SidebarSide,
-};
+use interface_kit::{Eased, RowReveal, SidebarSide};
 use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     FoundNote, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow,
     NoteRowPress, NotebookSwitcher, NotesSidebarHeader, NotesSidebarHeaderPlace, NotesSidebarLook,
-    NotesSidebarMenuOpener, NotesSidebarOnStrip, SEARCH_FIELD, SearchFieldPlace, SwitcherLook,
+    NotesSidebarMenuOpener, NotesSidebarOnStrip, SearchFieldPlace, SwitcherLook,
     strip_trailing_gutter,
 };
 use notebook_store::NoteSummary;
 use reactive_values::{Reactive, Readable};
 
 use super::NotebookShell;
-use super::describing::Described;
 
-const HEADER_BUTTONS: [ControlId; 2] = [
-    notebook_notes_sidebar::NOTE_ORDER_BUTTON,
-    notebook_notes_sidebar::NEW_NOTE_BUTTON,
-];
 use super::toolbar::theme_for;
 use crate::theme::{
     FOOT_FOLLOWS_KEYBOARD, STRIP_FADE_ABOVE_COVERED_BOTTOM, STRIP_FADE_BELOW_COVERED_TOP,
@@ -315,39 +308,6 @@ impl NotebookShell {
             ),
             colour: paper,
         });
-    }
-
-    pub(super) fn describe_note_list(
-        &self,
-        described: Described,
-        descriptions: &mut ControlDescriptions,
-    ) {
-        let views: Vec<&ControlDescription> = if described == Described::WithViews {
-            self.views_described
-                .as_slice()
-                .iter()
-                .filter(|description| !notebook_toolbar::is_toolbar_control(description.id))
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let in_header =
-            |description: &&&ControlDescription| HEADER_BUTTONS.contains(&description.id);
-        let in_search_field = |description: &&&ControlDescription| {
-            description.id == SEARCH_FIELD || description.parent == Some(SEARCH_FIELD)
-        };
-        for description in views.iter().filter(in_header) {
-            descriptions.push((*description).clone());
-        }
-        for description in views.iter().filter(in_search_field) {
-            descriptions.push((*description).clone());
-        }
-        for description in views
-            .iter()
-            .filter(|description| !in_header(description) && !in_search_field(description))
-        {
-            descriptions.push((*description).clone());
-        }
     }
 
     fn place_notes_header_and_search_field(

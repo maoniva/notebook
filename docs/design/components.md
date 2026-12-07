@@ -183,8 +183,8 @@ own result. It holds exactly what its view shows.
   caret floating, goes past it to what is under it (`docs/not-yet.md`). A menu or a calendar passes on what it does not
   take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is
   modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
-  and nothing under it sees any of them. A view a wrapped control describes, such as the info sidebar's Note Actions
-  button, names that control with `describe_in`, and its overlays are described inside it. While an overlay takes the
+  and nothing under it sees any of them. A view whose control another view describes through `describe_from`, such as
+  the info sidebar's Note Actions button, names that control with `describe_in`, and its overlays are described inside it. While an overlay takes the
   pointer, the views under it still follow where the pointer is for hovering. An overlay opened inside another overlay
   is not laid out (`docs/not-yet.md`).
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
@@ -337,8 +337,11 @@ block, caret or selection as drawn, since the frame shows none of them, and the 
 holds the blocks recorded to the glyphs the frame drew. Asked what lies under a point, the leaf moves the point back into the app area and
 asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through the
 leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests in
-the app area (#342). Its pointer, scroll, keys and description stay with the wrapped screen
-`notebook view and sidebars screen` (`docs/not-yet.md`).
+the app area (#342). Its pointer, scroll and keys stay with the wrapped screen `notebook view and sidebars screen`,
+which describes nothing; its description, the new note control's, the sidebars' and the info sidebar's are the
+shell's, stamped into values that views of the root describe from, at the places in the tree that keep the order the
+keyboard's focus moves in (#529, `docs/not-yet.md`). While the shell's focus is on the notebook view the kit's focus
+is on the root, its main control, so a key the shell does not take is offered to the root as the focused view.
 
 ## The node
 
@@ -513,7 +516,7 @@ app area, makes each that is a part of nothing a part of the nearest described v
 wrapped control's descriptions are gathered at its place in tree order, moved into the app area as before.
 
 As built (#334): `.describe_in(group)` makes a view's descriptions a part of `group`, a control described elsewhere,
-such as by a wrapped control, in place of the nearest described view around it. `.described_before_siblings()`
+such as through another view's `describe_from`, in place of the nearest described view around it. `.described_before_siblings()`
 gathers a view's descriptions, and so its stops of the focus, before its siblings', while it still draws over the
 siblings before it in the tree: the notes sidebar's header and search field draw over the note list's rows on a
 phone's strip, and come before the list in the focus order.

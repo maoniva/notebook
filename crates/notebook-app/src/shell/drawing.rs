@@ -184,8 +184,8 @@ impl NotebookShell {
             && !self.dialog_shows()
         {
             let theme = super::toolbar::theme_for(state);
-            let controls = interface_kit::DescribesControls::control_descriptions(self);
-            self.keyboard_focus.draw(&controls, &theme, &mut ring);
+            self.keyboard_focus
+                .draw(&self.views_described, &theme, &mut ring);
         }
         ring
     }

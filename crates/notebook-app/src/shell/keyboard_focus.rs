@@ -2,7 +2,7 @@ use host_contract::{
     EventOutcome, HitKind, HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent,
     PointerPhase,
 };
-use interface_kit::{ControlId, DescribesControls, FocusCause, opens_menu, presses_button};
+use interface_kit::{ControlId, FocusCause, opens_menu, presses_button};
 use notebook_editor::{Action, NamedAction, Sidebar};
 use notebook_notes_sidebar::{NEW_NOTE_BUTTON, NOTE_ORDER_BUTTON, NOTEBOOK_SWITCHER, SEARCH_FIELD};
 
@@ -10,6 +10,9 @@ use super::NotebookShell;
 
 /// The notebook view's id, the control the keyboard's focus starts on and returns to.
 pub const NOTEBOOK_VIEW: ControlId = ControlId::new("notebook view", 0);
+/// The root view's id, the main control of the kit's keyboard focus, which the kit's focus is on while the shell's is
+/// on the notebook view, so that the notebook view is described focused only while the window is too.
+pub const NOTEBOOK_ROOT: ControlId = ControlId::new("notebook", 0);
 const NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
 const NEW_NOTE: ControlId = ControlId::new("new note", 0);
 
@@ -22,10 +25,9 @@ impl NotebookShell {
         if !self.keyboard_focus.may_move_on(key) || self.search_field_keeps(key) {
             return None;
         }
-        let controls = self.control_descriptions();
         let before = self.keyboard_focus.focused();
-        self.keyboard_focus.keep_among(&controls);
-        if self.keyboard_focus.handle_key(key, &controls) {
+        self.keyboard_focus.keep_among(&self.views_described);
+        if self.keyboard_focus.handle_key(key, &self.views_described) {
             self.follow_keyboard_focus(before, time);
             return Some(EventOutcome::Handled);
         }
@@ -116,8 +118,13 @@ impl NotebookShell {
         }
     }
 
-    pub(super) const fn focus_given_to_views(&self) -> ControlId {
-        self.keyboard_focus.focused()
+    pub(super) fn focus_given_to_views(&self) -> ControlId {
+        let focused = self.keyboard_focus.focused();
+        if focused == NOTEBOOK_VIEW {
+            NOTEBOOK_ROOT
+        } else {
+            focused
+        }
     }
 
     pub(super) fn follow_focus_of_views(&mut self, focused: ControlId) {
