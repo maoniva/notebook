@@ -81,7 +81,7 @@ pub struct Node<A> {
     described_place: DescribedPlace,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
-    overlay: Option<NodeOverlay<A>>,
+    overlays: Vec<NodeOverlay<A>>,
     motion: ViewMotion<A>,
     scroller: Option<NodeScroller>,
     list: Option<NodeList<A>>,
@@ -228,7 +228,7 @@ impl<A: Clone + 'static> Node<A> {
             described_place: view.described_place,
             hit_kind: view.hit_kind,
             shown_when: view.shown_when,
-            overlay: view.overlay.map(NodeOverlay::new),
+            overlays: view.overlays.into_iter().map(NodeOverlay::new).collect(),
             scroller: view.scroller.map(NodeScroller::new),
             list: view.list.map(NodeList::new),
             rows,
@@ -274,10 +274,10 @@ impl<A: Clone + 'static> Node<A> {
         for child in &mut self.children {
             child.gather_drawn_again(drawn_again);
         }
-        if let Some(mounted) = self
-            .overlay
-            .as_mut()
-            .and_then(|overlay| overlay.mounted_mut())
+        for mounted in self
+            .overlays
+            .iter_mut()
+            .filter_map(NodeOverlay::mounted_mut)
         {
             mounted.gather_drawn_again(drawn_again);
         }
@@ -420,10 +420,10 @@ impl<A: Clone + 'static> Node<A> {
                 .is_none_or(|rows| !rows.glides_at(self.frame_time.get_untracked_for_kit()))
             && self.children.iter().all(Self::is_still)
             && self
-                .overlay
-                .as_ref()
-                .and_then(NodeOverlay::mounted)
-                .is_none_or(Self::is_still)
+                .overlays
+                .iter()
+                .filter_map(NodeOverlay::mounted)
+                .all(Self::is_still)
     }
 
     /// Whether a value this view or one under it lays out, draws or shows from has changed after the stamp `stamp`.
@@ -441,7 +441,7 @@ impl<A: Clone + 'static> Node<A> {
                 .shown_when
                 .as_ref()
                 .is_some_and(|shown_when| changed(shown_when.shown.newest_read_stamp()))
-            || self.overlay.as_ref().is_some_and(|overlay| {
+            || self.overlays.iter().any(|overlay| {
                 changed(overlay.shown_read_stamp())
                     || overlay
                         .mounted()

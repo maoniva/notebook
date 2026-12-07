@@ -254,7 +254,7 @@ impl<A: Clone + 'static> Node<A> {
             });
         }
         let parent_inside = own_id.or(parent);
-        if let Some(overlay) = &self.overlay {
+        for overlay in &self.overlays {
             overlay.set_described_parent(parent_inside);
         }
         descriptions.append_from_leaf(self.leaf_descriptions(), place, parent_inside, focused);

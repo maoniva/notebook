@@ -58,22 +58,23 @@ impl<A> NodeOverlay<A> {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    pub(super) fn update_overlay(&mut self, layouts: &mut Layouts, mounting: Mounting) {
-        let Some(overlay) = &mut self.overlay else {
-            return;
-        };
+    pub(super) fn update_overlays(&mut self, layouts: &mut Layouts, mounting: Mounting) {
+        for place in 0..self.overlays.len() {
+            self.update_overlay(place, layouts, mounting);
+        }
+    }
+
+    fn update_overlay(&mut self, place: usize, layouts: &mut Layouts, mounting: Mounting) {
+        let (scope, path) = (self.scope, child_path(self.path, OVERLAY_STEP - place));
+        let overlay = &mut self.overlays[place];
         let shown = overlay.opening.shown.get();
         if shown && (overlay.mounted.is_none() || overlay.going) {
             if let Some(gone) = overlay.mounted.take() {
                 gone.forget_layout(layouts, &mut self.removed_scroller_requests);
             }
-            let view = set_up_in_scope_for_kit(self.scope, || (overlay.opening.set_up)())
+            let view = set_up_in_scope_for_kit(scope, || (overlay.opening.set_up)())
                 .layer(LayerKind::Overlay);
-            let mounted = Self::mount(
-                view,
-                mounting.frame_time,
-                child_path(self.path, OVERLAY_STEP),
-            );
+            let mounted = Self::mount(view, mounting.frame_time, path);
             if let Some(state) = &mounting.host_state {
                 mounted.follow_host(state);
             }
@@ -116,11 +117,11 @@ impl<A: Clone + 'static> Node<A> {
         for child in &mut self.children {
             child.forget_going_overlays(layouts);
         }
-        if let Some(overlay) = self.overlay.as_mut().filter(|overlay| overlay.going)
-            && let Some(gone) = overlay.mounted.take()
-        {
-            overlay.going = false;
-            gone.forget_layout(layouts, &mut self.removed_scroller_requests);
+        for overlay in self.overlays.iter_mut().filter(|overlay| overlay.going) {
+            if let Some(gone) = overlay.mounted.take() {
+                overlay.going = false;
+                gone.forget_layout(layouts, &mut self.removed_scroller_requests);
+            }
         }
     }
 
@@ -129,12 +130,10 @@ impl<A: Clone + 'static> Node<A> {
         layouts: &mut Layouts,
         requests: &mut Vec<HostRequest>,
     ) {
-        if let Some(mounted) = self
-            .overlay
-            .as_mut()
-            .and_then(|overlay| overlay.mounted.take())
-        {
-            mounted.forget_layout(layouts, requests);
+        for overlay in &mut self.overlays {
+            if let Some(mounted) = overlay.mounted.take() {
+                mounted.forget_layout(layouts, requests);
+            }
         }
     }
 
@@ -150,12 +149,10 @@ impl<A: Clone + 'static> Node<A> {
         for child in &mut self.children {
             child.gather_overlays_mut(overlays);
         }
-        if let Some(mounted) = self
-            .overlay
-            .as_mut()
-            .and_then(|overlay| overlay.mounted.as_deref_mut())
-        {
-            overlays.push(mounted);
+        for overlay in &mut self.overlays {
+            if let Some(mounted) = overlay.mounted.as_deref_mut() {
+                overlays.push(mounted);
+            }
         }
     }
 
@@ -170,7 +167,7 @@ impl<A: Clone + 'static> Node<A> {
         for child in &self.children {
             child.find_open_overlay(topmost);
         }
-        if let Some(open) = self.overlay.as_ref().and_then(NodeOverlay::open) {
+        if let Some(open) = self.overlays.iter().filter_map(NodeOverlay::open).last() {
             *topmost = Some(open);
         }
     }
@@ -186,8 +183,8 @@ impl<A: Clone + 'static> Node<A> {
         for child in &self.children {
             child.describe_overlays(focused, described, descriptions);
         }
-        if let Some(overlay) = &self.overlay
-            && let Some(open) = overlay.open()
+        for (overlay, open) in
+            (self.overlays.iter()).filter_map(|overlay| overlay.open().map(|open| (overlay, open)))
         {
             open.describe(
                 overlay.described_parent.get(),

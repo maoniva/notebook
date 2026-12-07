@@ -50,7 +50,7 @@ impl<A: Clone + 'static> Node<A> {
         for child in &self.children {
             child.follow_host(state);
         }
-        if let Some(mounted) = self.overlay.as_ref().and_then(|overlay| overlay.mounted()) {
+        for mounted in self.overlays.iter().filter_map(super::NodeOverlay::mounted) {
             mounted.follow_host(state);
         }
     }

@@ -177,7 +177,9 @@ impl<B: 'static> View<B> {
             shown_when: self
                 .shown_when
                 .map(|shown_when| shown_when_across(shown_when, map)),
-            overlay: self.overlay.map(|overlay| shown_when_across(overlay, map)),
+            overlays: (self.overlays.into_iter())
+                .map(|overlay| shown_when_across(overlay, map))
+                .collect(),
             layer: self.layer,
             layer_while: self.layer_while,
             motion: motion_across(self.motion, map),
