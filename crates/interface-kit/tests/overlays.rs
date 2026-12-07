@@ -1,5 +1,5 @@
 use geometry::{Point, Rect, Size};
-use host_contract::{App, HostEvent, HostEventKind, HostTime, PointerPhase};
+use host_contract::{App, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
     ControlId, DescribesControls, KitApp, KitParts, Length, ListRows, MenuContent, MenuEvents,
     MenuFrom, MenuItem, MenuShown, Placing, Role, Style, View, button, column, menu, views_by_key,
@@ -93,7 +93,6 @@ fn item_menu(props: ItemMenuProps) -> View<Action> {
             },
             from: MenuFrom::Point(Point::new(130.0, item.top)),
             by_key: false,
-            time: HostTime::default(),
         })
     });
     menu(

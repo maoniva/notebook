@@ -15,7 +15,7 @@ use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
 
 /// What a calendar view shows and where it opens from: the month and days of its calendar, the control it opens
-/// beside, whether a key opened it, and when.
+/// beside, and whether a key opened it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CalendarShown {
     /// Its calendar's month, chosen day, today and words.
@@ -24,8 +24,6 @@ pub struct CalendarShown {
     pub from: Rect,
     /// Whether a key opened it, so that its focus shows.
     pub by_key: bool,
-    /// When it opened, which its coming starts from.
-    pub time: HostTime,
 }
 
 /// The plain functions that make a calendar view's actions: one of the day Set sets, and one of its cancelling.
@@ -81,9 +79,9 @@ pub fn calendar<A: 'static>(
 impl<A> CalendarLeaf<A> {
     fn opened_panel(&self) -> Option<RefMut<'_, CalendarPanel>> {
         let (theme, within) = self.host.get()?;
-        let shown = self.shown.get();
         let mut opened = self.opened.borrow_mut();
-        if opened.as_ref().is_none_or(|(was, _)| *was != shown) {
+        if opened.is_none() {
+            let shown = self.shown.get();
             let panel = with_kit_fonts(|fonts| {
                 CalendarPanel::open(
                     shown.content.clone(),
@@ -91,7 +89,7 @@ impl<A> CalendarLeaf<A> {
                         from: shown.from,
                         within,
                         by_key: shown.by_key,
-                        time: shown.time,
+                        time: current_event_time(),
                     },
                     theme,
                     fonts,

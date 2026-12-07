@@ -13,7 +13,7 @@ use crate::describing::ControlDescriptions;
 use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
 
-/// What a menu view shows and where it opens from: its content, where it opens, whether a key opened it, and when.
+/// What a menu view shows and where it opens from: its content, where it opens, and whether a key opened it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuShown<K> {
     /// Its items, its id and its label.
@@ -22,8 +22,6 @@ pub struct MenuShown<K> {
     pub from: MenuFrom,
     /// Whether a key opened it, so that it starts with its first item highlighted.
     pub by_key: bool,
-    /// When it opened, which its coming starts from.
-    pub time: HostTime,
 }
 
 /// The plain functions that make a menu view's actions: one of the key of the item chosen, and one for its closing,
@@ -58,7 +56,7 @@ struct MenuLeaf<K, A> {
 /// It is meant as an overlay, which [`View::overlay`] opens in its opener's scope on top of everything: it takes every
 /// pointer while it is open, since a press outside it closes it, and its keys, and it takes no keyboard's focus. It
 /// sends `events.chosen` with the key of an item chosen and `events.closed` when it closes, after which its opener's
-/// value turns false and it fades as a bar of controls does. A change of what `shown` gives opens it again.
+/// value turns false and it fades as a bar of controls does.
 #[must_use]
 pub fn menu<A: 'static, K: MenuItemKey + 'static>(
     shown: impl Property<MenuShown<K>>,
@@ -81,9 +79,9 @@ pub fn menu<A: 'static, K: MenuItemKey + 'static>(
 impl<K: MenuItemKey + 'static, A> MenuLeaf<K, A> {
     fn opened_menu(&self) -> Option<RefMut<'_, Menu<K>>> {
         let (theme, within) = self.host.get()?;
-        let shown = self.shown.get();
         let mut opened = self.opened.borrow_mut();
-        if opened.as_ref().is_none_or(|(was, _)| *was != shown) {
+        if opened.is_none() {
+            let shown = self.shown.get();
             let menu = with_kit_fonts(|fonts| {
                 Menu::open(
                     shown.content.clone(),
@@ -91,7 +89,7 @@ impl<K: MenuItemKey + 'static, A> MenuLeaf<K, A> {
                         from: shown.from,
                         within,
                         by_key: shown.by_key,
-                        time: shown.time,
+                        time: current_event_time(),
                     },
                     theme,
                     fonts,

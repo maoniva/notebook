@@ -1,13 +1,15 @@
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
-use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, PointerButton, PointerEvent, PointerPhase,
-};
+use geometry::{Insets, Point, Rect, Size};
+use host_contract::{HitKind, KeyEvent};
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu,
-    MenuContent, MenuFrom, MenuItem, MenuOpening, Role, Theme, opens_menu,
+    ControlId, ControlState, ControlStates, DrawContext, Length, MenuContent, MenuEvents, MenuFrom,
+    MenuItem, MenuShown, Placing, Property, Role, Style, TextLook, Theme, View, column, menu, opens_menu,
+    text,
 };
-use text_layout::{Fonts, Paragraph, TextColours};
+use reactive_values::{Reactive, Readable, derived};
+
+use crate::controls_app::ControlsAction;
+use crate::list_page::PAPER;
 
 /// Where the menu page's menu button lies.
 pub const MENU_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(120.0, 28.0));
@@ -16,26 +18,52 @@ pub const MENU_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(120.0,
 pub const LOW_MENU_BUTTON_ABOVE_BOTTOM: f32 = 20.0;
 
 const CHOSEN_LINE: Point = Point::new(20.0, 60.0);
-const CHOSEN_ID: ControlId = ControlId::new("chosen", 0);
-const FRUIT: MenuButton = MenuButton {
-    id: ControlId::new("fruit button", 0),
-    label: "Fruit",
-};
-const LOW_FRUIT: MenuButton = MenuButton {
-    id: ControlId::new("low fruit button", 0),
-    label: "Low Fruit",
-};
 
-#[derive(Clone, Copy, Debug)]
-enum MenuPlace {
-    Button(MenuButton),
+/// Which of the menu page's menus is open: one of its two buttons', or the context menu's at a point.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MenuPlace {
+    /// The menu of the button labelled "Fruit".
+    Fruit,
+    /// The menu of the button labelled "Low Fruit".
+    LowFruit,
+    /// The context menu at a point of the app area.
     Point(Point),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct MenuButton {
-    id: ControlId,
-    label: &'static str,
+/// The menu page's open menu, and whether a key opened it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OpenMenu {
+    /// Which menu.
+    pub place: MenuPlace,
+    /// Whether a key opened it.
+    pub by_key: bool,
+}
+
+/// The menu page's values: its open menu, the words of the item chosen last and the app area's height.
+#[derive(Clone, Copy, Debug)]
+pub struct MenuPageValues {
+    pub open: Reactive<Option<OpenMenu>>,
+    pub chosen: Reactive<String>,
+    pub area_height: Reactive<f32>,
+}
+
+/// The words of the menu page's line of the item chosen last.
+pub fn chosen_words(chosen: Option<&str>) -> String {
+    chosen.map_or_else(
+        || "Nothing Chosen".to_owned(),
+        |chosen| format!("Chose {chosen}"),
+    )
+}
+
+/// Where the low menu button lies in an app area `area_height` tall.
+fn low_menu_button(area_height: f32) -> Rect {
+    Rect::new(
+        Point::new(
+            MENU_BUTTON.origin.x,
+            area_height - LOW_MENU_BUTTON_ABOVE_BOTTOM - MENU_BUTTON.size.height,
+        ),
+        MENU_BUTTON.size,
+    )
 }
 
 fn fruit() -> Vec<MenuItem<&'static str>> {
@@ -56,208 +84,195 @@ fn fruit() -> Vec<MenuItem<&'static str>> {
     ]
 }
 
-/// The menu page: a menu button labelled "Fruit" that opens a menu of fruit, another labelled "Low Fruit" near the
-/// bottom of the page that opens the same items, a context menu of them at a secondary press anywhere else, and a
-/// line that says which item was chosen last.
-#[derive(Debug)]
-pub struct MenuPage {
-    menu: Option<Menu<&'static str>>,
-    opened_from: Option<MenuButton>,
-    chosen: Option<&'static str>,
-    theme: Theme,
-    within: Rect,
-    time: HostTime,
+pub const LABEL: TextLook = TextLook {
+    paragraph: Theme::LIGHT.sizes.menu_item,
+    ink: Theme::LIGHT.ink,
+};
+
+pub fn fill_paper(context: &DrawContext, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        colour: PAPER,
+    });
 }
 
-impl MenuPage {
-    pub const fn new() -> Self {
-        Self {
-            menu: None,
-            opened_from: None,
-            chosen: None,
-            theme: Theme::LIGHT,
-            within: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
-            time: HostTime(std::time::Duration::ZERO),
-        }
-    }
+fn fill_button(context: &DrawContext, display_list: &mut DisplayList) {
+    let theme = Theme::LIGHT;
+    display_list.push(DisplayItem::FillRoundedRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        corner_radius: f32::from(theme.sizes.menu_highlight_corner_radius),
+        colour: theme.on_fill,
+    });
+}
 
-    pub const fn place(&mut self, within: Rect, theme: &Theme) {
-        self.within = within;
-        self.theme = *theme;
-    }
+/// A button of the pages that open overlays, drawn and laid out as they were before the views: its label 10 from its
+/// leading edge and 5 from its top.
+pub fn page_button(name: &'static str, label: &'static str, rect: Rect) -> View<ControlsAction> {
+    column((text(LABEL, label),))
+        .named(name)
+        .style(Style {
+            placing: Placing::At(rect.origin),
+            width: Length::Fixed(rect.size.width),
+            height: Length::Fixed(rect.size.height),
+            padding: Insets::new(5.0, 10.0, 0.0, 10.0),
+            ..Style::COLUMN
+        })
+        .draw(fill_button)
+        .hit_kind(HitKind::Control)
+}
 
-    /// Takes an event, and says whether it was its own and whether it looks different.
-    pub fn handle_event(&mut self, event: &HostEvent, fonts: &mut Fonts) -> (bool, bool) {
-        self.time = event.time;
-        if let Some(menu) = self.menu.as_mut().filter(|menu| menu.is_open()) {
-            let response = menu.handle_event(event);
-            if let Some(chosen) = response.chosen {
-                self.chosen = Some(chosen);
-            }
-            if response.taken || response.closed {
-                return (response.taken, response.redraw);
-            }
-        }
-        match &event.kind {
-            HostEventKind::Key(key) if opens_menu(key) => {
-                self.open(MenuPlace::Button(FRUIT), true, fonts);
-                (true, true)
-            }
-            HostEventKind::Pointer(pointer) => self.take_pointer(pointer, fonts),
-            _ => (false, false),
-        }
-    }
+/// A line of words at `origin`, `width` wide, described as text.
+pub fn page_line(
+    name: &'static str,
+    words: impl Property<String> + Copy,
+    origin: Point,
+    width: f32,
+) -> View<ControlsAction> {
+    column((text(LABEL, words),))
+        .named(name)
+        .style(Style {
+            placing: Placing::At(origin),
+            width: Length::Fixed(width),
+            height: Length::Fixed(18.0),
+            ..Style::COLUMN
+        })
+        .describe(Role::Text, words)
+}
 
-    fn take_pointer(&mut self, pointer: &PointerEvent, fonts: &mut Fonts) -> (bool, bool) {
-        if pointer.phase != PointerPhase::Down {
-            return (false, false);
-        }
-        if pointer.button == Some(PointerButton::Secondary) {
-            self.open(MenuPlace::Point(pointer.position), false, fonts);
-            return (true, true);
-        }
-        let pressed = [FRUIT, LOW_FRUIT]
-            .into_iter()
-            .find(|button| self.button_rect(*button).contains(pointer.position));
-        if let Some(button) = pressed {
-            self.open(MenuPlace::Button(button), false, fonts);
-            return (true, true);
-        }
-        (false, false)
-    }
+pub const WHOLE_AREA: Style = Style {
+    width: Length::Fill,
+    height: Length::Fill,
+    ..Style::COLUMN
+};
 
-    fn low_menu_button(&self) -> Rect {
-        let bottom = self.within.origin.y + self.within.size.height;
-        Rect::new(
-            Point::new(
-                MENU_BUTTON.origin.x,
-                bottom - LOW_MENU_BUTTON_ABOVE_BOTTOM - MENU_BUTTON.size.height,
+#[derive(Clone, Copy)]
+struct MenuProps {
+    values: MenuPageValues,
+}
+
+fn fruit_menu(props: MenuProps) -> View<ControlsAction> {
+    let MenuPageValues {
+        open, area_height, ..
+    } = props.values;
+    let shown = derived("fruit menu shown", move || {
+        let open = open.get().unwrap_or(OpenMenu {
+            place: MenuPlace::Fruit,
+            by_key: false,
+        });
+        let (from, label) = match open.place {
+            MenuPlace::Fruit => (MenuFrom::Control(MENU_BUTTON), "Fruit"),
+            MenuPlace::LowFruit => (
+                MenuFrom::Control(low_menu_button(area_height.get())),
+                "Low Fruit",
             ),
-            MENU_BUTTON.size,
-        )
-    }
-
-    fn button_rect(&self, button: MenuButton) -> Rect {
-        if button == LOW_FRUIT {
-            self.low_menu_button()
-        } else {
-            MENU_BUTTON
-        }
-    }
-
-    fn open(&mut self, place: MenuPlace, by_key: bool, fonts: &mut Fonts) {
-        let (from, button) = match place {
-            MenuPlace::Button(button) => {
-                (MenuFrom::Control(self.button_rect(button)), Some(button))
-            }
-            MenuPlace::Point(point) => (MenuFrom::Point(point), None),
+            MenuPlace::Point(point) => (MenuFrom::Point(point), "Fruit"),
         };
-        self.opened_from = button;
-        self.menu = Some(Menu::open(
-            MenuContent {
+        MenuShown {
+            content: MenuContent {
                 id: ControlId::new("fruit menu", 0),
-                label: button.unwrap_or(FRUIT).label.to_owned(),
+                label: label.to_owned(),
                 items: fruit(),
             },
-            MenuOpening {
-                from,
-                within: self.within,
-                by_key,
-                time: self.time,
-            },
-            self.theme,
-            fonts,
-        ));
-    }
-
-    pub fn advance(&mut self, time: HostTime) {
-        self.time = time;
-        if let Some(menu) = self.menu.as_mut() {
-            menu.advance(time);
+            from,
+            by_key: open.by_key,
         }
-        if self.menu.as_ref().is_some_and(|menu| menu.is_gone(time)) {
-            self.menu = None;
-        }
-    }
+    });
+    menu(
+        shown,
+        MenuEvents {
+            chosen: ControlsAction::MenuChose,
+            closed: || ControlsAction::MenuClosed,
+        },
+    )
+}
 
-    pub fn contains(&self, point: Point) -> bool {
-        MENU_BUTTON.contains(point)
-            || self.low_menu_button().contains(point)
-            || self.menu.as_ref().is_some_and(|menu| menu.contains(point))
+fn opens(place: MenuPlace) -> fn(&Option<OpenMenu>) -> bool {
+    match place {
+        MenuPlace::Fruit => |open| open.is_some_and(|open| open.place == MenuPlace::Fruit),
+        MenuPlace::LowFruit => |open| open.is_some_and(|open| open.place == MenuPlace::LowFruit),
+        MenuPlace::Point(_) => |open| {
+            open.is_some_and(|open| matches!(open.place, MenuPlace::Point(_)))
+        },
     }
+}
 
-    pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        if let Some(menu) = self.menu.as_mut() {
-            menu.drain_requests(self.time, requests);
-        }
+fn expanded_while(place: MenuPlace) -> fn(&Option<OpenMenu>) -> ControlStates {
+    match place {
+        MenuPlace::LowFruit => |open| {
+            ControlStates::NONE.with_if(ControlState::Expanded, opens(MenuPlace::LowFruit)(open))
+        },
+        MenuPlace::Fruit | MenuPlace::Point(_) => |open| {
+            let fruit = opens(MenuPlace::Fruit)(open) || opens(MenuPlace::Point(Point::new(0.0, 0.0)))(open);
+            ControlStates::NONE.with_if(ControlState::Expanded, fruit)
+        },
     }
+}
 
-    fn chosen_words(&self) -> String {
-        self.chosen.map_or_else(
-            || "Nothing Chosen".to_owned(),
-            |chosen| format!("Chose {chosen}"),
+fn menu_button(
+    values: MenuPageValues,
+    place: MenuPlace,
+    (name, label): (&'static str, &'static str),
+    rect: Rect,
+) -> View<ControlsAction> {
+    let open = values.open;
+    page_button(name, label, rect)
+        .describe(Role::MenuButton, label)
+        .describe_states_from(open, expanded_while(place))
+        .on_press(ControlsAction::MenuOpened(OpenMenu {
+            place,
+            by_key: false,
+        }))
+        .overlay(open.map(opens(place)), "fruit menu", MenuProps { values }, fruit_menu)
+}
+
+fn key_opens_menu(key: &KeyEvent) -> Option<ControlsAction> {
+    opens_menu(key).then_some(ControlsAction::MenuOpened(OpenMenu {
+        place: MenuPlace::Fruit,
+        by_key: true,
+    }))
+}
+
+fn low_place(height: &f32) -> Style {
+    let rect = low_menu_button(*height);
+    Style {
+        placing: Placing::At(rect.origin),
+        width: Length::Fixed(rect.size.width),
+        height: Length::Fixed(rect.size.height),
+        padding: Insets::new(5.0, 10.0, 0.0, 10.0),
+        ..Style::COLUMN
+    }
+}
+
+/// The menu page: a menu button labelled "Fruit" that opens a menu of fruit, another labelled "Low Fruit" near the
+/// bottom of the page that opens the same items, a context menu of them at a secondary press anywhere else, and a
+/// line that says which item was chosen last. Each menu is an overlay of the view it opens from.
+pub fn menu_page(values: MenuPageValues) -> View<ControlsAction> {
+    let context_place = MenuPlace::Point(Point::new(0.0, 0.0));
+    column((
+        menu_button(values, MenuPlace::Fruit, ("fruit button", "Fruit"), MENU_BUTTON),
+        menu_button(
+            values,
+            MenuPlace::LowFruit,
+            ("low fruit button", "Low Fruit"),
+            MENU_BUTTON,
         )
-    }
-
-    pub fn draw(&self, fonts: &mut Fonts, display_list: &mut DisplayList) {
-        let theme = &self.theme;
-        let colours = TextColours {
-            ink: theme.ink,
-            highlight: theme.label_highlight,
-        };
-        let style = theme.sizes.menu_item;
-        for button in [FRUIT, LOW_FRUIT] {
-            let rect = self.button_rect(button);
-            display_list.push(DisplayItem::FillRoundedRect {
-                rect,
-                corner_radius: f32::from(theme.sizes.menu_highlight_corner_radius),
-                colour: theme.on_fill,
-            });
-            let label = fonts.lay_out_paragraph(Paragraph::plain(button.label, style), u16::MAX);
-            label.draw(
-                Point::new(rect.origin.x + 10.0, rect.origin.y + 5.0),
-                colours,
-                display_list,
-            );
-        }
-        let chosen =
-            fonts.lay_out_paragraph(Paragraph::plain(&self.chosen_words(), style), u16::MAX);
-        chosen.draw(CHOSEN_LINE, colours, display_list);
-        if let Some(menu) = self.menu.as_ref() {
-            menu.draw(self.time, display_list);
-        }
-    }
-
-    pub fn describe(&self, descriptions: &mut ControlDescriptions) {
-        let open = self.menu.as_ref().is_some_and(Menu::is_open);
-        let parent = self.opened_from.unwrap_or(FRUIT);
-        for button in [FRUIT, LOW_FRUIT] {
-            descriptions.push(ControlDescription {
-                id: button.id,
-                parent: None,
-                role: Role::MenuButton,
-                label: button.label.to_owned(),
-                value: None,
-                rect: self.button_rect(button),
-                states: ControlStates::NONE
-                    .with_if(ControlState::Expanded, open && parent == button),
-                place_in_set: None,
-                problem: None,
-            });
-        }
-        descriptions.push(ControlDescription {
-            id: CHOSEN_ID,
-            parent: None,
-            role: Role::Text,
-            label: self.chosen_words(),
-            value: None,
-            rect: Rect::new(CHOSEN_LINE, Size::new(200.0, 18.0)),
-            states: ControlStates::NONE,
-            place_in_set: None,
-            problem: None,
-        });
-        if let Some(menu) = self.menu.as_ref() {
-            menu.describe(Some(parent.id), descriptions);
-        }
-    }
+        .style_from(values.area_height, low_place),
+        page_line("chosen", values.chosen, CHOSEN_LINE, 200.0),
+    ))
+    .named("menu page")
+    .style(WHOLE_AREA)
+    .draw(fill_paper)
+    .on_key(key_opens_menu)
+    .on_secondary_press(|point| {
+        ControlsAction::MenuOpened(OpenMenu {
+            place: MenuPlace::Point(point),
+            by_key: false,
+        })
+    })
+    .overlay(
+        values.open.map(opens(context_place)),
+        "fruit context menu",
+        MenuProps { values },
+        fruit_menu,
+    )
 }

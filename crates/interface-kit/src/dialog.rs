@@ -17,7 +17,7 @@ mod drawing;
 mod keys;
 mod placing;
 
-pub use dialog_view::{DialogAnswer, DialogEvents, DialogShown, dialog, dialog_checking};
+pub use dialog_view::{DialogAnswer, DialogEvents, dialog, dialog_checking};
 
 /// What a dialog holds between its message and its buttons.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -70,7 +70,7 @@ pub use describing::{
 };
 pub use dialog::{
     Dialog, DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents,
-    DialogResponse, DialogShown, dialog, dialog_checking,
+    DialogResponse, dialog, dialog_checking,
 };
 pub use eased::{Ease, Eased};
 pub use easing::Easing;

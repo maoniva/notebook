@@ -17,15 +17,6 @@ use crate::text_field::{FieldClipboard, FieldHost};
 use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
 
-/// What a dialog view asks: its content, and when it opened, which its fading in starts from.
-#[derive(Clone, Debug, PartialEq)]
-pub struct DialogShown {
-    /// Its title, message, body and buttons.
-    pub content: DialogContent,
-    /// When it opened.
-    pub time: HostTime,
-}
-
 /// The answer of a dialog view: the key of the button pressed, with the text of its field and the day its calendar
 /// chose, for a dialog that has one.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,9 +55,9 @@ struct DialogHost {
 }
 
 struct DialogLeaf<A> {
-    shown: Derived<DialogShown>,
+    content: Derived<DialogContent>,
     check: Option<NameCheck>,
-    opened: RefCell<Option<(DialogShown, Dialog)>>,
+    opened: RefCell<Option<Dialog>>,
     host: Cell<Option<DialogHost>>,
     drawn_changes: Reactive<u64>,
     paste_request: Cell<Option<RequestId>>,
@@ -81,8 +72,8 @@ struct DialogLeaf<A> {
 /// while it has the dialog's focus. It sends `events.answered` when a button is pressed, and goes once its opener's
 /// value turns false.
 #[must_use]
-pub fn dialog<A: 'static>(shown: impl Property<DialogShown>, events: DialogEvents<A>) -> View<A> {
-    dialog_view(shown, None, events)
+pub fn dialog<A: 'static>(content: impl Property<DialogContent>, events: DialogEvents<A>) -> View<A> {
+    dialog_view(content, None, events)
 }
 
 /// A dialog, as [`dialog`] makes one, whose field's text `problem` checks against a property's value, such as the
@@ -90,24 +81,24 @@ pub fn dialog<A: 'static>(shown: impl Property<DialogShown>, events: DialogEvent
 /// disabled while there is one.
 #[must_use]
 pub fn dialog_checking<A: 'static, C: 'static>(
-    shown: impl Property<DialogShown>,
+    content: impl Property<DialogContent>,
     checked: impl Property<C>,
     problem: fn(&C, &str) -> Option<String>,
     events: DialogEvents<A>,
 ) -> View<A> {
     let check: NameCheck = Box::new(move |text| checked.read_with(|checked| problem(checked, text)));
-    dialog_view(shown, Some(check), events)
+    dialog_view(content, Some(check), events)
 }
 
 fn dialog_view<A: 'static>(
-    shown: impl Property<DialogShown>,
+    content: impl Property<DialogContent>,
     check: Option<NameCheck>,
     events: DialogEvents<A>,
 ) -> View<A> {
     let mut view = leaf(
         "dialog",
         DialogLeaf {
-            shown: derived_for_kit("dialog shown", move || shown.read_with(Clone::clone)),
+            content: derived_for_kit("dialog content", move || content.read_with(Clone::clone)),
             check,
             opened: RefCell::new(None),
             host: Cell::new(None),
@@ -140,14 +131,13 @@ fn room_of(state: &HostState) -> Rect {
 impl<A> DialogLeaf<A> {
     fn opened_dialog(&self) -> Option<(RefMut<'_, Dialog>, DialogHost)> {
         let host = self.host.get()?;
-        let shown = self.shown.get();
         let mut opened = self.opened.borrow_mut();
-        if opened.as_ref().is_none_or(|(was, _)| *was != shown) {
-            let dialog = Dialog::show(shown.content.clone(), host.theme, shown.time);
-            *opened = Some((shown, dialog));
+        if opened.is_none() {
+            let dialog = Dialog::show(self.content.get(), host.theme, current_event_time());
+            *opened = Some(dialog);
         }
         let mut dialog = RefMut::map(opened, |opened| {
-            &mut opened.as_mut().expect("the dialog was just shown").1
+            opened.as_mut().expect("the dialog was just shown")
         });
         if let Some(check) = &self.check {
             let problem = check(dialog.text().unwrap_or_default());
@@ -225,7 +215,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
         self.opened
             .borrow()
             .as_ref()
-            .is_none_or(|(_, dialog)| dialog.is_still(current_event_time()))
+            .is_none_or(|dialog| dialog.is_still(current_event_time()))
     }
 
     fn key(&self, key: &KeyEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
@@ -258,7 +248,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     }
 
     fn close(&self, time: HostTime) {
-        if let Some((_, dialog)) = self.opened.borrow_mut().as_mut()
+        if let Some(dialog) = self.opened.borrow_mut().as_mut()
             && dialog.is_open()
         {
             dialog.close(time);
@@ -281,7 +271,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
         let opened = self.opened.borrow();
-        let (_, dialog) = opened.as_ref().filter(|(_, dialog)| dialog.is_open())?;
+        let dialog = opened.as_ref().filter(|dialog| dialog.is_open())?;
         Some(if dialog.text_contains(point) {
             HitKind::Text
         } else {
@@ -293,8 +283,8 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
         self.opened
             .borrow()
             .as_ref()
-            .filter(|(_, dialog)| dialog.is_open())
-            .and_then(|(_, dialog)| dialog.content_type())
+            .filter(|dialog| dialog.is_open())
+            .and_then(|dialog| dialog.content_type())
     }
 
     fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
@@ -335,11 +325,11 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     }
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
-        if let Some((_, dialog)) = self
+        if let Some(dialog) = self
             .opened
             .borrow()
             .as_ref()
-            .filter(|(_, dialog)| dialog.is_open())
+            .filter(|dialog| dialog.is_open())
         {
             dialog.describe(None, descriptions);
         }

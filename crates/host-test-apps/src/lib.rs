@@ -15,7 +15,6 @@ mod menu_page;
 mod recording_app;
 mod store_page;
 mod views_page;
-mod wrapped_page;
 
 pub use animation_page::{AnimationAction, BOX_TRAVEL, EASED_MOVE_MILLIS, MoveKind};
 pub use calendar_page::CALENDAR_BUTTON;

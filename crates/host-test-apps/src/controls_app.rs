@@ -1,21 +1,24 @@
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest, HostTime,
     TextInputDocument,
 };
 use std::collections::BTreeMap;
 
 use geometry::Point;
 use interface_kit::{
-    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, RowReveal, View, wrapped,
+    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
+    RowReveal, View,
 };
 use reactive_values::Reactive;
 
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
+use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
+use crate::dialog_page::{Asking, DialogPageValues, answered, dialog_page};
+use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
 use crate::field_page::{field_page, finish_words_for};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
-use crate::wrapped_page::WrappedPage;
 
 /// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
 /// mouse.
@@ -134,6 +137,27 @@ pub enum ControlsAction {
     Animation(AnimationAction),
     /// The store page's form opens, or closes, dropping its store.
     ToggleForm,
+    /// A menu of the menu page opens.
+    MenuOpened(OpenMenu),
+    /// An item of the menu page's menu was chosen.
+    MenuChose(&'static str),
+    /// The menu page's menu closed.
+    MenuClosed,
+    /// A button of the dialog page asks this.
+    DialogAsked(Asking),
+    /// The dialog page's dialog answered what it asked.
+    DialogAnswered(Asking, DialogAnswer),
+    /// The calendar page's calendar opens, by a key or not.
+    CalendarOpened {
+        /// Whether a key opened it.
+        by_key: bool,
+    },
+    /// The calendar page's calendar set this day.
+    DaySet(CalendarDay),
+    /// The calendar page's calendar was cancelled.
+    CalendarClosed,
+    /// The app area is this tall.
+    AreaSized(f32),
     /// The store page's form was done with this name and step, as its store sent up.
     FormDone {
         /// The form's draft.
@@ -156,6 +180,13 @@ struct ControlsModel {
     animation: AnimationGoals,
     form_open: bool,
     form_done_words: String,
+    open_menu: Option<OpenMenu>,
+    chosen: Option<&'static str>,
+    area_height: f32,
+    fruit_name: Option<String>,
+    asking: Option<Asking>,
+    day: CalendarDay,
+    calendar_open: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -170,6 +201,9 @@ struct ControlsValues {
     animation: AnimationValues,
     form_open: Reactive<bool>,
     form_done_words: Reactive<String>,
+    menu: MenuPageValues,
+    dialog: DialogPageValues,
+    calendar: CalendarPageValues,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -188,6 +222,19 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         animation: AnimationValues::new(&model.animation),
         form_open: Reactive::new("form open", model.form_open),
         form_done_words: Reactive::new("form done words", model.form_done_words.clone()),
+        menu: MenuPageValues {
+            open: Reactive::new("open menu", model.open_menu),
+            chosen: Reactive::new("chosen words", chosen_words(model.chosen)),
+            area_height: Reactive::new("area height", model.area_height),
+        },
+        dialog: DialogPageValues {
+            name: Reactive::new("fruit name", model.fruit_name.clone()),
+            asking: Reactive::new("asking", model.asking),
+        },
+        calendar: CalendarPageValues {
+            day: Reactive::new("day", model.day),
+            open: Reactive::new("calendar open", model.calendar_open),
+        },
     }
 }
 
@@ -201,6 +248,13 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
     values.animation.stamp(&model.animation);
     values.form_open.set(model.form_open);
     values.form_done_words.set(model.form_done_words.clone());
+    values.menu.open.set(model.open_menu);
+    values.menu.chosen.set(chosen_words(model.chosen));
+    values.menu.area_height.set(model.area_height);
+    values.dialog.name.set(model.fruit_name.clone());
+    values.dialog.asking.set(model.asking);
+    values.calendar.day.set(model.day);
+    values.calendar.open.set(model.calendar_open);
 }
 
 fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
@@ -236,12 +290,45 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         ControlsAction::FormDone { name, step } => {
             model.form_done_words = format!("Done {name} at step {step}");
         }
+        action => return apply_to_overlay_pages(model, action),
     }
     model
 }
 
-const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ControlsAction> {
-    None
+fn apply_to_overlay_pages(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
+    match action {
+        ControlsAction::MenuOpened(open) => model.open_menu = Some(open),
+        ControlsAction::MenuChose(chosen) => model.chosen = Some(chosen),
+        ControlsAction::MenuClosed => model.open_menu = None,
+        ControlsAction::DialogAsked(asking) if model.fruit_name.is_some() => {
+            model.asking = Some(asking);
+        }
+        ControlsAction::DialogAnswered(asking, answer) => {
+            let (name, closes) = answered(model.fruit_name.take(), asking, &answer);
+            model.fruit_name = name;
+            if closes {
+                model.asking = None;
+            }
+        }
+        ControlsAction::CalendarOpened { by_key } => model.calendar_open = Some(by_key),
+        ControlsAction::DaySet(day) => {
+            model.day = day;
+            model.calendar_open = None;
+        }
+        ControlsAction::CalendarClosed => model.calendar_open = None,
+        ControlsAction::AreaSized(height) => model.area_height = height,
+        _ => {}
+    }
+    model
+}
+
+fn area_sized(_: &ControlsModel, event: &HostEvent) -> Option<ControlsAction> {
+    match &event.kind {
+        HostEventKind::Started(state) | HostEventKind::StateChanged(state) => {
+            Some(ControlsAction::AreaSized(state.area.size.height))
+        }
+        _ => None,
+    }
 }
 
 const fn never_kept(_: &ControlsModel) -> bool {
@@ -256,15 +343,16 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::List => list_page(values.rows, values.marked_row, values.revealed_row),
         ControlsPage::Animation => animation_page(values.animation),
         ControlsPage::Store => store_page(values.form_open, values.form_done_words),
-        page => wrapped("controls page", WrappedPage::new(page)),
+        ControlsPage::Menu => menu_page(values.menu),
+        ControlsPage::Dialog => dialog_page(values.dialog),
+        ControlsPage::Calendar => calendar_page(values.calendar),
     }
 }
 
 /// An app that shows one page of the interface kit's controls and holds no Notebook type, for each control's scripts.
 ///
-/// It runs on the kit's app: the page of views, the field page and the list page are views, and every other page is
-/// one wrapped
-/// control.
+/// It runs on the kit's app, and every page is made of views: the menu page's menus, the dialog page's dialogs and the
+/// calendar page's calendar are overlays of the views they open from.
 #[derive(Debug)]
 pub struct ControlsApp {
     page: ControlsPage,
@@ -290,12 +378,19 @@ impl ControlsApp {
                     animation: AnimationGoals::START,
                     form_open: true,
                     form_done_words: "Nothing Done".to_owned(),
+                    open_menu: None,
+                    chosen: None,
+                    area_height: 0.0,
+                    fruit_name: Some("Apples".to_owned()),
+                    asking: None,
+                    day: FIRST_CHOSEN,
+                    calendar_open: None,
                 },
                 make_values,
                 stamp_values,
                 root,
                 apply,
-                other_events: no_other_events,
+                other_events: area_sized,
                 keeps_last_frame: never_kept,
             }),
         };
