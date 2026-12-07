@@ -152,7 +152,9 @@ impl<A: Clone + 'static> Node<A> {
             }
             Some(taken) => taken,
             None if self.holds_control(focused) => {
-                if self.take_key(key, KeyReach::Focused, requests) {
+                if self.take_described_key(focused, key, requests)
+                    || self.take_key(key, KeyReach::Focused, requests)
+                {
                     KeyTaken::ByFocused
                 } else {
                     KeyTaken::Ignored
@@ -160,6 +162,30 @@ impl<A: Clone + 'static> Node<A> {
             }
             None => KeyTaken::NotHere,
         }
+    }
+
+    fn take_described_key(
+        &self,
+        focused: ControlId,
+        key: &KeyEvent,
+        requests: &mut KitRequests<A>,
+    ) -> bool {
+        let Some(on_key) = &self.on_described_key else {
+            return false;
+        };
+        let Some(described_from) = &self.described_from else {
+            return false;
+        };
+        let described = described_from();
+        let action = described
+            .as_slice()
+            .iter()
+            .find(|description| description.id == focused)
+            .and_then(|description| on_key(description, key));
+        action.is_some_and(|action| {
+            requests.send(action);
+            true
+        })
     }
 
     fn take_key(&self, key: &KeyEvent, reach: KeyReach, requests: &mut KitRequests<A>) -> bool {

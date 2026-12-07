@@ -15,7 +15,7 @@ use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::list::{ListParts, RowSource, RowSwipeParts, RowsParts};
 use crate::view_tree::sent::{Sent, SentMap};
 use crate::view_tree::view::{
-    Drag, OnKey, OnPointer, OnSecondaryPress, ShownWhen, View, ViewMotion,
+    Drag, OnDescribedKey, OnKey, OnPointer, OnSecondaryPress, ShownWhen, View, ViewMotion,
 };
 
 struct BoundaryLeaf<B, A> {
@@ -176,12 +176,12 @@ impl<B: 'static> View<B> {
             press: self.press.map(|sent| map.sent(sent)),
             haptic_on_press: self.haptic_on_press,
             on_key: self.on_key.map(|on_key| on_key_across(on_key, map)),
-            on_pointer: self.on_pointer.map(|on_pointer| {
-                let map = map.clone();
-                let across: OnPointer<A> =
-                    Rc::new(move |pointer, time| map.sent(on_pointer(pointer, time)));
-                across
-            }),
+            on_described_key: self
+                .on_described_key
+                .map(|on_key| described_key_across(on_key, map)),
+            on_pointer: self
+                .on_pointer
+                .map(|on_pointer| pointer_across(on_pointer, map)),
             on_any_pointer: None,
             described_from: self.described_from,
             on_secondary_press: self.on_secondary_press.map(|on_press| {
@@ -242,6 +242,22 @@ fn leaf_across<B: 'static, A: 'static>(
 fn on_key_across<B: 'static, A: 'static>(on_key: OnKey<B>, map: &SentMap<B, A>) -> OnKey<A> {
     let map = map.clone();
     Rc::new(move |key: &KeyEvent| on_key(key).map(|sent| map.sent(sent)))
+}
+
+fn pointer_across<B: 'static, A: 'static>(
+    on_pointer: OnPointer<B>,
+    map: &SentMap<B, A>,
+) -> OnPointer<A> {
+    let map = map.clone();
+    Rc::new(move |pointer, time| map.sent(on_pointer(pointer, time)))
+}
+
+fn described_key_across<B: 'static, A: 'static>(
+    on_key: OnDescribedKey<B>,
+    map: &SentMap<B, A>,
+) -> OnDescribedKey<A> {
+    let map = map.clone();
+    Rc::new(move |described, key| on_key(described, key).map(|sent| map.sent(sent)))
 }
 
 fn shown_when_across<B: 'static, A: 'static>(

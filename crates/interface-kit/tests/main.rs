@@ -11,6 +11,7 @@ mod easing_numbers;
 mod fading;
 mod followed_text_field;
 mod keyboard_focus;
+mod keys_of_views;
 mod layers;
 mod leaf_frames;
 mod list_rooms;

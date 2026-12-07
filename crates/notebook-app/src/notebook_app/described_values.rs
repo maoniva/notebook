@@ -1,8 +1,9 @@
-use interface_kit::{ControlDescriptions, View, column};
+use host_contract::KeyEvent;
+use interface_kit::{ControlDescription, ControlDescriptions, View, column};
 use reactive_values::Reactive;
 
 use super::{AppNews, WHOLE_AREA};
-use crate::shell::NotebookShell;
+use crate::shell::{NotebookShell, control_used_by_key};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ShellDescriptionValues {
@@ -53,9 +54,14 @@ impl ShellDescriptionValues {
     }
 }
 
+fn control_used_by_key_news(described: &ControlDescription, key: &KeyEvent) -> Option<AppNews> {
+    control_used_by_key(described, key).map(AppNews::ControlUsedByKey)
+}
+
 fn described_view(name: &'static str, described: Reactive<ControlDescriptions>) -> View<AppNews> {
     column(Vec::new())
         .named(name)
         .describe_from(described)
+        .on_described_key(control_used_by_key_news)
         .style(WHOLE_AREA)
 }

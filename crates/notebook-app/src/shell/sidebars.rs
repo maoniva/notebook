@@ -5,7 +5,7 @@ use host_contract::{
     PointerShape, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use interface_kit::{
-    OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars,
+    ControlId, OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars,
     SidebarsRoom, SidebarsSizes,
 };
 use notebook_drawing::{
@@ -21,6 +21,8 @@ mod warm_up;
 use super::NotebookShell;
 use super::toolbar::theme_for;
 use crate::environment::TextColumn;
+
+pub(super) const SHOW_NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
 
 /// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
 /// leave it, as last laid out, with the menu bar that shows or hides them, as last asked of the host.
@@ -303,7 +305,7 @@ impl NotebookShell {
             (
                 SidebarSide::Left,
                 ("notes sidebar", "Notes Sidebar"),
-                ("notes sidebar button", "Show Notes Sidebar"),
+                (SHOW_NOTES_SIDEBAR_BUTTON.control, "Show Notes Sidebar"),
             ),
             (
                 SidebarSide::Right,

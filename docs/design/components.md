@@ -184,9 +184,9 @@ own result. It holds exactly what its view shows.
   take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is
   modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
   and nothing under it sees any of them. A view whose control another view describes through `describe_from`, such as
-  the info sidebar's Note Actions button, names that control with `describe_in`, and its overlays are described inside it. While an overlay takes the
-  pointer, the views under it still follow where the pointer is for hovering. An overlay opened inside another overlay
-  is not laid out (`docs/not-yet.md`).
+  the info sidebar's Note Actions button, names that control with `describe_in`, and its overlays are described inside
+  it. While an overlay takes the pointer, the views under it still follow where the pointer is for hovering. An overlay
+  opened inside another overlay is not laid out (`docs/not-yet.md`).
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
   dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
@@ -516,13 +516,26 @@ app area, makes each that is a part of nothing a part of the nearest described v
 wrapped control's descriptions are gathered at its place in tree order, moved into the app area as before.
 
 As built (#334): `.describe_in(group)` makes a view's descriptions a part of `group`, a control described elsewhere,
-such as through another view's `describe_from`, in place of the nearest described view around it. `.described_before_siblings()`
-gathers a view's descriptions, and so its stops of the focus, before its siblings', while it still draws over the
-siblings before it in the tree: the notes sidebar's header and search field draw over the note list's rows on a
-phone's strip, and come before the list in the focus order.
+such as through another view's `describe_from`, in place of the nearest described view around it.
+`.described_before_siblings()` gathers a view's descriptions, and so its stops of the focus, before its siblings',
+while it still draws over the siblings before it in the tree: the notes sidebar's header and search field draw over
+the note list's rows on a phone's strip, and come before the list in the focus order.
 
 As built (#342): `.describe_from(descriptions)` adds a property's `ControlDescriptions` as a leaf adds its own, in the
 view's coordinates, for a view whose controls a plain model describes, such as the toolbar's.
+
+As built (#530): a key sent to a control a view describes through `describe_from` goes first to that view's
+`.on_described_key(function)`, which is given the control's description with the key, since one view may describe
+several controls; then on as a key to the view itself. `.on_keys(keys, action)` sends `action` for each key the plain
+function `keys` names, before a press by Return or Space, as a menu button's `opens_menu` does. Each of the shell's
+controls takes its own keys this way: the notebook switcher, the note order button and New Note in the notes
+sidebar's views, and the notes sidebar button, the new note control and each Note Actions button in the views that
+describe them, and each sends the control the key used as an action of the app. `on_keys` exists beside `on_key`,
+which takes a plain function, so that a component whose actions its user names, such as the notes sidebar, can send
+one of them for a key without a closure. Until the shell's own focus goes (#526), the shell still marks its focus
+used when it carries out such a key, since it draws the focus ring from its own focus; #526 removes that call.
+Return or Space on the notes sidebar's New Note now does what a press on it does, ending a composition and keeping the
+note list in place, where the shell's focus code made a new note only.
 
 ## The frame
 

@@ -14,7 +14,7 @@ use crate::caret_placing::NotesShift;
 
 const NEW_NOTE_ACTION_NAME: &str = "new note";
 
-const NEW_NOTE_CONTROL: &str = "new note";
+pub(super) const NEW_NOTE_CONTROL: ControlId = ControlId::new("new note", 0);
 
 #[derive(Debug, Default)]
 pub struct NewNoteControl {
@@ -144,11 +144,9 @@ impl NotebookShell {
         let mut descriptions = ControlDescriptions::default();
         let drawn =
             (self.new_note_control.shown.as_ref()).filter(|control| control.drawn.is_some());
-        if let Some(description) = drawn.and_then(|control| {
-            control
-                .row
-                .control_description(0, ControlId::new(NEW_NOTE_CONTROL, 0), None)
-        }) {
+        if let Some(description) =
+            drawn.and_then(|control| control.row.control_description(0, NEW_NOTE_CONTROL, None))
+        {
             descriptions.push(description);
         }
         descriptions

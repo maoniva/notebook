@@ -16,7 +16,7 @@ use super::chrome_values::ChromeValues;
 use super::notebook_view_leaf::NotebookViewValues;
 use super::{AppNews, RootValues, WHOLE_AREA};
 use crate::interface_values::InterfaceValues;
-use crate::shell::{SearchAsked, SearchRequestWaiting, ask_for_search};
+use crate::shell::{ControlUsedByKey, SearchAsked, SearchRequestWaiting, ask_for_search};
 
 #[derive(Clone, Copy)]
 struct SidebarValues {
@@ -59,6 +59,9 @@ impl SidebarValues {
                 NotesSidebarButton::NewNote => AppNews::NewNoteInHeader,
                 NotesSidebarButton::NoteOrder => AppNews::NoteOrderInHeader,
                 NotesSidebarButton::NotebookSwitcher => AppNews::NotebookSwitcherPressed,
+            },
+            used_by_key: |button| {
+                AppNews::ControlUsedByKey(ControlUsedByKey::ButtonOfNotesSidebar(button))
             },
             search_text: self.search_text,
             search_edited: AppNews::SearchEdited,

@@ -11,6 +11,7 @@ const HEADER_CONTROL: &str = "note header";
 const NOTE_ACTIONS: &str = "Note Actions";
 const HEADER_LABEL: &str = "Note Dates";
 const PARTS_OF_A_HEADER: u64 = 4;
+const NOTE_ACTIONS_PART_IN_A_HEADER: u64 = 3;
 
 /// The info sidebar's headers as they show at a moment, as the app keeps them.
 ///
@@ -136,6 +137,12 @@ pub const fn note_actions_button(number: usize) -> ControlId {
     ControlId::new(HEADER_CONTROL, note_actions_part(number))
 }
 
+/// Whether `id` is the id a note header's Note Actions button is described with, whichever header it is in.
+#[must_use]
+pub fn is_note_actions_button(id: ControlId) -> bool {
+    id.control == HEADER_CONTROL && id.part % PARTS_OF_A_HEADER == NOTE_ACTIONS_PART_IN_A_HEADER
+}
+
 const fn note_actions_part(number: usize) -> u64 {
-    (number as u64).saturating_mul(PARTS_OF_A_HEADER) + 3
+    (number as u64).saturating_mul(PARTS_OF_A_HEADER) + NOTE_ACTIONS_PART_IN_A_HEADER
 }
