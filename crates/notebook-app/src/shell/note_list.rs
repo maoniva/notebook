@@ -322,27 +322,31 @@ impl NotebookShell {
         described: Described,
         descriptions: &mut ControlDescriptions,
     ) {
-        let views = if described == Described::WithViews {
-            self.views_described.as_slice()
+        let views: Vec<&ControlDescription> = if described == Described::WithViews {
+            self.views_described
+                .as_slice()
+                .iter()
+                .filter(|description| !notebook_toolbar::is_toolbar_control(description.id))
+                .collect()
         } else {
-            &[]
+            Vec::new()
         };
         let in_header =
-            |description: &&ControlDescription| HEADER_BUTTONS.contains(&description.id);
-        let in_search_field = |description: &&ControlDescription| {
+            |description: &&&ControlDescription| HEADER_BUTTONS.contains(&description.id);
+        let in_search_field = |description: &&&ControlDescription| {
             description.id == SEARCH_FIELD || description.parent == Some(SEARCH_FIELD)
         };
         for description in views.iter().filter(in_header) {
-            descriptions.push(description.clone());
+            descriptions.push((*description).clone());
         }
         for description in views.iter().filter(in_search_field) {
-            descriptions.push(description.clone());
+            descriptions.push((*description).clone());
         }
         for description in views
             .iter()
             .filter(|description| !in_header(description) && !in_search_field(description))
         {
-            descriptions.push(description.clone());
+            descriptions.push((*description).clone());
         }
     }
 

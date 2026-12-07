@@ -49,6 +49,12 @@ impl Toolbar {
     }
 }
 
+/// Whether `id` is one the toolbar describes: itself, one of its controls, its open menu or the menu's item.
+#[must_use]
+pub fn is_toolbar_control(id: ControlId) -> bool {
+    id.control == TOOLBAR_CONTROL || id.control == MORE_MENU_CONTROL
+}
+
 const TOOLBAR_CONTROL: &str = "toolbar";
 
 const MORE_MENU_CONTROL: &str = "more menu";

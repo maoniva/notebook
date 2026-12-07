@@ -18,6 +18,34 @@ use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 /// notebook view the whole width, and the info sidebar 0.6 of it.
 pub const STRIP_SHARES: [f64; 3] = [1.0, 1.0, 0.6];
 
+/// The rows of paper over the bottom of the strip's notebook view, each more opaque than the one above it, so that
+/// the notes fade out above the part of the screen the host covers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StripBottomFade {
+    /// How many device-independent rows it fades over, up from the bottom.
+    pub depth: u32,
+    /// The paper it fades to.
+    pub paper: Colour,
+}
+
+impl StripBottomFade {
+    /// Draws it over the bottom of `size`.
+    pub fn draw(self, size: Size, display_list: &mut DisplayList) {
+        let Self { depth, paper } = self;
+        for row in 0..depth {
+            let share = f64::from(row + 1) / f64::from(depth + 1);
+            let alpha = geometry::opacity_nearest(f64::from(paper.alpha) * share);
+            display_list.push(DisplayItem::FillRect {
+                rect: Rect::new(
+                    Point::new(0.0, size.height - pixels_from_whole_u32(depth - row)),
+                    Size::new(size.width, 1.0),
+                ),
+                colour: Colour { alpha, ..paper },
+            });
+        }
+    }
+}
+
 const STRIP_NOTES_SIDEBAR: usize = 0;
 const STRIP_NOTEBOOK_VIEW: usize = 1;
 const STRIP_INFO_SIDEBAR: usize = 2;
@@ -197,24 +225,16 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn draw_strip_bottom_fade(&self, paper: Colour, display_list: &mut DisplayList) {
-        let (Some(places), Some(state)) = (self.strip_places(), self.host_state) else {
-            return;
-        };
-        let middle = places.middle;
-        let depth = whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED);
-        let bottom = state.area.size.height;
-        for row in 0..depth {
-            let share = f64::from(row + 1) / f64::from(depth + 1);
-            let alpha = geometry::opacity_nearest(f64::from(paper.alpha) * share);
-            display_list.push(DisplayItem::FillRect {
-                rect: Rect::new(
-                    Point::new(middle.origin.x, bottom - pixels_from_whole_u32(depth - row)),
-                    Size::new(middle.size.width, 1.0),
-                ),
-                colour: Colour { alpha, ..paper },
-            });
-        }
+    /// The paper fading in over the bottom of the strip's notebook view, below the part the host covers: none where
+    /// the sidebars lie beside the notebook view.
+    #[must_use]
+    pub fn strip_bottom_fade(&self) -> Option<StripBottomFade> {
+        let state = self.host_state?;
+        self.strip_places()?;
+        Some(StripBottomFade {
+            depth: whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED),
+            paper: self.bounced_picture(state).theme.paper,
+        })
     }
 
     fn pan_may_start_at(&self, point: Point) -> bool {

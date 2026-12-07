@@ -82,8 +82,9 @@ These are words for how the code is built. They are defined here and kept out of
 - **Stretch** of a display list: what the list draws between two of its platform view slots, or before the first or
   after the last, with the groups and clips around it; a list with no slot is one stretch.
 - **Style**: how a view asks to be laid out, in the kit's own type.
-- **Screen**: one of today's parts of Notebook's interface that are not views yet, such as the toolbar or the
-  sidebars, each wrapped as one control under the kit's root. The word goes once every screen is views.
+- **Screen**: a part of Notebook's interface that is not views yet, wrapped as one control under the kit's root. One
+  is left, `notebook view and sidebars screen`, which holds the sidebars and the notebook view; the word goes with it
+  (#528).
 - **Shell**: `NotebookShell` in `notebook-app`, what is left of the app from before the kit's app: the state and the
   code every screen shares, behind one shared cell. It shrinks as each screen becomes views.
 
@@ -129,7 +130,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-toolbar` | The toolbar, built from interface kit controls that name actions | Another part's state |
 | `notebook-notes-sidebar` | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from interface kit controls that name actions (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
 | `notebook-info-sidebar` | What the info sidebar shows, as views: where each note's header sits beside its note, and the header's lines (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
-| `notebook-app` | Puts the parts together as the kit's app: the root's set-up, the stamping of the interface model, the handling of news about the app, and each of today's screens as one wrapped control over the shell they share, which turns input into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
+| `notebook-app` | Puts the parts together as the kit's app: the root's set-up, the stamping of the interface model, the handling of news about the app, and the one screen left, `notebook view and sidebars screen`, as a wrapped control until #528 over the shell, which turns input into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
 | `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
 | `notebook-sync-contract` | The sync contract: the messages between the app and whatever syncs it, the sync status, the key store requests, and the app's end, `SyncEngine`, over a `SyncEngineLink` (ADR 0019). Not a crate of the engine. | Behaviour, an engine's types, the host contract |
 | `notebook-merge` | The merge rules of sync: a notebook, a note and a block merged three ways against the copy last agreed, both versions of overlapping text kept as two blocks, formats for each character, the deleted state, numbered notebook names and the order key kept by the smaller id. Pure values, used by `notebook-sync` alone (`docs/design/sync.md`, "Merge rules"). | Storage, the network, payloads |
@@ -390,7 +391,7 @@ screen:
 6. Before drawing, `notebook-app` advances what moves with time: momentum, edge scrolling, a list drag's slides,
    the reads around the viewport, the toolbar's place, and the model is stamped again. Then the kit draws the view
    tree: a view's measuring and drawing are derived values, worked out again only when a value they read changed,
-   and the kit asks the host for a frame only then. Today's screens are wrapped controls in that tree, which draw
+   and the kit asks the host for a frame only then. The one screen left is a wrapped control in that tree, which draws
    through `notebook-drawing` from the models and the view without changing them, and the host presents one frame.
 7. Later, on the storage thread, `notebook-store` writes the unsaved blocks.
 

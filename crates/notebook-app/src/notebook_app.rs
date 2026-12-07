@@ -5,8 +5,8 @@ use std::rc::Rc;
 use geometry::{Point, Rect};
 use host_contract::{
     App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
-    InputOffset, InputRange, InputSelection, RangeRect, TextDirection, TextInputDocument, TextUnit,
-    ThreadWaker, WindowPlace, WritingDirection,
+    InputOffset, InputRange, InputSelection, PointerEvent, RangeRect, TextDirection,
+    TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
@@ -24,9 +24,10 @@ use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
-use crate::shell::{NotebookShell, Screen, SearchRequestWaiting, WrappedScreen, is_app_event};
+use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event};
 use toolbar_values::ToolbarValues;
 
+mod chrome_values;
 mod notebook_view_leaf;
 mod readers;
 mod sidebar_views;
@@ -56,6 +57,7 @@ struct RootValues {
     side_panels_place: Reactive<SidePanelsPlace>,
     toolbar: ToolbarValues,
     notebook_view: notebook_view_leaf::NotebookViewValues,
+    chrome: chrome_values::ChromeValues,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -78,6 +80,8 @@ enum AppNews {
     WrittenDateCancelled,
     WrittenDaySet(CalendarDay),
     NoteActionsDialogAnswered(DialogAnswer),
+    ToolbarPointer(PointerEvent, HostTime),
+    AnyPointer(PointerEvent, HostTime),
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
@@ -121,6 +125,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         toolbar,
         notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
+        chrome: chrome_values::ChromeValues::of(&shell.borrow()),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -153,6 +158,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.side_panels_place.set(shell.side_panels_place());
     values.toolbar.stamp(shell);
     values.notebook_view.stamp(shell);
+    values.chrome.stamp(shell);
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -183,6 +189,10 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteActionsDialogAnswered(answer) => {
             shell.borrow_mut().answer_note_actions_dialog(&answer);
         }
+        AppNews::ToolbarPointer(pointer, time) => {
+            shell.borrow_mut().take_toolbar_pointer(&pointer, time);
+        }
+        AppNews::AnyPointer(pointer, time) => shell.borrow_mut().follow_any_pointer(&pointer, time),
     }
     shell
 }
@@ -202,28 +212,15 @@ const WHOLE_AREA: Style = Style {
     ..Style::COLUMN
 };
 
-#[derive(Clone, Copy)]
-struct ScreenProps {
-    screen: Screen,
-    shell: WrappedShared<NotebookShell>,
-}
-
-fn wrapped_screen(props: ScreenProps) -> View<AppNews> {
-    let ScreenProps { screen, shell } = props;
-    wrapped(screen.name(), WrappedScreen::new(screen, shell.get())).style(WHOLE_AREA)
-}
-
-fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> {
-    let props = ScreenProps { screen, shell };
-    component(screen.name(), props, wrapped_screen)
+fn wrapped_screen(shell: WrappedShared<NotebookShell>) -> View<AppNews> {
+    wrapped(WrappedScreen::NAME, WrappedScreen::new(shell.get())).style(WHOLE_AREA)
 }
 
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         values.notebook_view.paper_view(),
         values.notebook_view.view_at_root(),
-        screen(Screen::NotebookViewInput, values.shell),
-        screen(Screen::Sidebars, values.shell),
+        component(WrappedScreen::NAME, values.shell, wrapped_screen),
         shown_when(
             values.sidebars_on_strip,
             "strip",
@@ -231,7 +228,6 @@ fn root(values: &RootValues) -> View<AppNews> {
             |props| sidebar_views::strip_panes(&props),
         )
         .style(WHOLE_AREA),
-        screen(Screen::StripFade, values.shell),
         shown_when(
             values.sidebars_beside,
             "side panels",
@@ -239,12 +235,12 @@ fn root(values: &RootValues) -> View<AppNews> {
             sidebar_views::beside_panels,
         )
         .style(WHOLE_AREA),
-        screen(Screen::Toolbar, values.shell),
-        component("toolbar", values.toolbar.props(), toolbar_views),
-        screen(Screen::KeyboardFocus, values.shell),
-        screen(Screen::CoveredTop, values.shell),
+        component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
+        values.chrome.focus_ring_view(),
+        values.chrome.covered_top_view(),
     ])
     .named("notebook")
+    .on_any_pointer(AppNews::AnyPointer)
     .style(Style {
         width: Length::Fill,
         height: Length::Fill,
@@ -254,14 +250,9 @@ fn root(values: &RootValues) -> View<AppNews> {
 
 /// Notebook, as an app any host can run.
 ///
-/// It is given the storage thread and the path of the library file when it is made, the time it launched and a random
-/// seed, since it reads no clock and makes no random numbers of its own: a block an edit makes takes its id from the
-/// launch time plus the host's time since it started, and from numbers made from the seed. It reads at launch once the host has started and reported the app area's
-/// size, and from then on reads blocks ahead of the scroll, further ahead the faster it goes. It never waits for a
-/// read while it scrolls or draws a frame: the storage thread wakes it through the host when a reply is ready, it
-/// lays out at most a frame's amount of the blocks that came in each frame, nearest the viewport first, and where
-/// blocks are not in yet a frame draws the paper of their notes. It waits for storage only at launch, for a save, at
-/// close, and when a key needs blocks that are not loaded.
+/// It is given the storage thread, the library file's path, its launch time and a random seed, as it reads no clock
+/// and makes no random numbers. It reads blocks ahead of the scroll and never waits for a read while it scrolls or
+/// draws, but at launch, for a save, at close and when a key needs blocks that are not loaded.
 ///
 /// The selection, the typing format, whether the toolbar shows, the text size and window focus are its interface
 /// model, which changes only by applying an action: keys, text commands, the toolbar's controls, the new note control,
@@ -327,11 +318,8 @@ fn root(values: &RootValues) -> View<AppNews> {
 /// The host's question of where to open the window is answered with the place saved in the library file, and the place
 /// the host reports is saved with the next save.
 ///
-/// It runs on the kit's app (`docs/design/components.md`): each of today's screens is one wrapped control under the
-/// root, in the order they are drawn, each set up as a component in a scope of its own, and the kit routes their
-/// input, the topmost first, places them, draws them and gathers their descriptions. The interface model's fields are
-/// reactive values made in the root's scope and stamped after each event. News about the app that no screen takes is
-/// applied as an action.
+/// It runs on the kit's app (`docs/design/components.md`), whose root holds its views and, as wrapped controls, the
+/// screens not yet views; the model's values are stamped after each event, and news no view takes is an action.
 #[derive(Debug)]
 pub struct NotebookApp {
     shell: SharedShell,

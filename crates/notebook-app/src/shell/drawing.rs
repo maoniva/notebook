@@ -2,15 +2,14 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    ViewportContents, ViewportPicture, draw_caret, draw_composing_underlines,
-    draw_viewport_with_moved_blocks,
+    ViewportContents, draw_caret, draw_composing_underlines, draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
 use notebook_model::BlockId;
 use notebook_view::{NotebookView, PlacedBlock};
 
+use super::NotebookShell;
 use super::list_dragging::block_moves;
-use super::{NotebookShell, Screen};
 use crate::caret_placing::NotesShift;
 
 #[derive(Clone, Debug, Default)]
@@ -94,7 +93,7 @@ impl NotebookShell {
         &self.model
     }
 
-    pub(super) fn advance_frame(&mut self, time: HostTime) {
+    pub(crate) fn advance_frame(&mut self, time: HostTime) {
         self.remember_selection_head_note();
         self.frame_time = time;
         self.advance_to(time);
@@ -171,29 +170,24 @@ impl NotebookShell {
         self.host_state.map(|state| self.picture(state).theme.paper)
     }
 
-    pub(super) fn draw_screen(&self, screen: Screen, display_list: &mut DisplayList) {
-        let state = self.started_state();
-        match screen {
-            Screen::NotebookViewInput | Screen::Toolbar => {}
-            Screen::Sidebars => {
-                let paper = self.bounced_picture(state).theme.paper;
-                self.draw_sidebars(paper, display_list);
-            }
-            Screen::StripFade => {
-                let paper = self.bounced_picture(state).theme.paper;
-                self.draw_strip_bottom_fade(paper, display_list);
-            }
-            Screen::KeyboardFocus => {
-                if self.keyboard_focus.shows() && !self.dialog_shows() {
-                    let theme = super::toolbar::theme_for(state);
-                    let controls = interface_kit::DescribesControls::control_descriptions(self);
-                    self.keyboard_focus.draw(&controls, &theme, display_list);
-                }
-            }
-            Screen::CoveredTop => {
-                draw_fade_under_covered_top(state, self.bounced_picture(state), display_list);
-            }
+    pub(super) fn draw_screen(&self, display_list: &mut DisplayList) {
+        let paper = self.bounced_picture(self.started_state()).theme.paper;
+        self.draw_sidebars(paper, display_list);
+    }
+
+    /// The ring around the control with the keyboard's focus, while it shows.
+    #[must_use]
+    pub fn focus_ring(&self) -> DisplayList {
+        let mut ring = DisplayList::new();
+        if let Some(state) = self.host_state
+            && self.keyboard_focus.shows()
+            && !self.dialog_shows()
+        {
+            let theme = super::toolbar::theme_for(state);
+            let controls = interface_kit::DescribesControls::control_descriptions(self);
+            self.keyboard_focus.draw(&controls, &theme, &mut ring);
         }
+        ring
     }
 
     fn draw_notebook_view(&mut self, state: HostState, display_list: &mut DisplayList) {
@@ -288,20 +282,38 @@ fn filled_with(display_list: &DisplayList, colour: Colour) -> Vec<Rect> {
 
 const FADE_DEPTH_IN_COVERED_TOPS: f32 = 1.5;
 
-fn draw_fade_under_covered_top(
-    state: HostState,
-    picture: ViewportPicture,
-    display_list: &mut DisplayList,
-) {
-    let covered_top = state.area.covered.top;
-    if state.abilities.covered_top != CoveredTop::TextOnly || covered_top <= 0.0 {
-        return;
+/// The paper fading out down from the top of the app area where the host covers the top but for text, as an
+/// iPhone's status bar does, over one and a half times the covered part.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CoveredTopFade {
+    /// How far down it fades.
+    pub depth: f32,
+    /// The paper it fades from.
+    pub paper: Colour,
+}
+
+impl CoveredTopFade {
+    /// Draws it over the top of `size`.
+    pub fn draw(self, size: Size, display_list: &mut DisplayList) {
+        display_list.push(DisplayItem::FillRectFadingDown {
+            rect: Rect::new(Point::default(), Size::new(size.width, self.depth)),
+            colour: self.paper,
+        });
     }
-    display_list.push(DisplayItem::FillRectFadingDown {
-        rect: Rect::new(
-            Point::default(),
-            Size::new(picture.area.width, covered_top * FADE_DEPTH_IN_COVERED_TOPS),
-        ),
-        colour: picture.theme.paper,
-    });
+}
+
+impl NotebookShell {
+    /// The fade under the covered top, or `None` where the host covers no top but for text.
+    #[must_use]
+    pub fn covered_top_fade(&self) -> Option<CoveredTopFade> {
+        let state = self.host_state?;
+        let covered_top = state.area.covered.top;
+        if state.abilities.covered_top != CoveredTop::TextOnly || covered_top <= 0.0 {
+            return None;
+        }
+        Some(CoveredTopFade {
+            depth: covered_top * FADE_DEPTH_IN_COVERED_TOPS,
+            paper: self.bounced_picture(state).theme.paper,
+        })
+    }
 }

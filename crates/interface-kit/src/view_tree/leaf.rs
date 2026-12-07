@@ -3,9 +3,9 @@ use std::cell::{RefCell, RefMut};
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, pixels_from_whole_u32};
 use host_contract::{
-    EventOutcome, HitKind, HostEvent, HostState, HostTime, InputChanges, InputContentType,
-    KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent, ServiceResult,
-    TextCommand, TextInputDocument,
+    EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
+    InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
+    ServiceResult, TextCommand, TextInputDocument,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -122,6 +122,18 @@ pub trait Leaf<A>: 'static {
     /// and the kit drops it once every leaf in it is still. A leaf that goes at once does nothing.
     fn close(&self, time: HostTime) {
         let _ = time;
+    }
+
+    /// Moves on to the frame at `time`, before the kit stamps the model's values and lays out, as a leaf whose own
+    /// model moves on with time does.
+    fn advance(&self, time: HostTime) {
+        let _ = time;
+    }
+
+    /// Moves the requests it has for the host onto `requests`, which go to the host with the kit's, with any place in
+    /// them in the app area.
+    fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
+        let _ = requests;
     }
 
     /// Follows the host's state when the host starts the app and whenever its state changes.

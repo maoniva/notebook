@@ -115,7 +115,8 @@ through.
   out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the kind
   `Pane`. `place` is a property of the three rectangles, which `notebook-app` reads from `Sidebars` for each frame, so
   a panel sliding open or shut draws nothing again but what newly shows. `Sidebars` still moves the panels and draws
-  their buttons, fills, hairlines and resize handles in the wrapped sidebars screen (`docs/not-yet.md`).
+  their buttons, fills, hairlines and resize handles in the wrapped screen `notebook view and sidebars screen`, which
+  offers each event to the sidebars and the strip before the notebook view (`docs/not-yet.md`).
 - **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own
@@ -219,8 +220,8 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
 
 Rewritten by #334 (spec #308, the component kit). `notebook-notes-sidebar`'s `notes_sidebar(props)` is a function
 that returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope,
-between the wrapped screens of the notebook view and the sidebars under it and the toolbar, the keyboard's focus,
-the menus and the dialogs over it. The sections below say what each part shows; this one says how it is built.
+between the wrapped screen of the notebook view and the sidebars under it and the toolbar, the keyboard's focus
+ring, the menus and the dialogs over it. The sections below say what each part shows; this one says how it is built.
 
 - **What it holds**, in the order it draws: the note list, which is the kit's list of rows by key with four lists
   of which one shows, the notebook's notes or the notes found, each for a mouse or a finger; the notebook switcher;
@@ -268,7 +269,7 @@ that draws the kit's header button, takes its press and describes it:
 
 - **A New Note button** at its trailing end, 8 in from the sidebar's inner edge, at the same height as the button
   that opens the sidebar, so 12 from the top, or level with the window's own buttons where the platform draws
-  them. It is the kit's `HeaderButton` (`docs/design/controls.md`, "A header button"), 28 by 26, showing a square
+  them. It is drawn as the kit's header button (`DrawnHeaderButton`, `docs/design/controls.md`, "A header button"), 28 by 26, showing a square
   with a pencil, labelled "New Note", a part of the group "Notes Sidebar". It is part of the sidebar's content, so
   it slides in and out with it and takes presses only where it shows. A press sends `NewNote`, as Cmd+N / Ctrl+N
   does. The Swift app put Settings and Sort beside it; Settings is out of this phase.

@@ -4,7 +4,7 @@ use interface_kit::{
     DescribesControls, Role,
 };
 
-use super::{NotebookShell, Screen};
+use super::NotebookShell;
 
 /// Whether the shell's descriptions take in what the views beside its screens describe, as the order the keyboard's
 /// focus moves in does, or leave them to the views, as the host is told.
@@ -21,9 +21,8 @@ const NOTEBOOK_VIEW_CONTROL: &str = "notebook view";
 impl DescribesControls for NotebookShell {
     fn control_descriptions(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
-        for screen in [Screen::NotebookViewInput, Screen::Sidebars, Screen::Toolbar] {
-            self.describe_screen(screen, Described::WithViews, &mut descriptions);
-        }
+        self.describe_screen(Described::WithViews, &mut descriptions);
+        descriptions.append(self.toolbar_descriptions());
         descriptions
     }
 }
@@ -31,29 +30,13 @@ impl DescribesControls for NotebookShell {
 impl NotebookShell {
     pub(super) fn describe_screen(
         &self,
-        screen: Screen,
         described: Described,
         descriptions: &mut ControlDescriptions,
     ) {
         let mut own = ControlDescriptions::default();
-        match screen {
-            Screen::NotebookViewInput => {
-                self.describe_notebook_view(&mut own);
-                self.describe_new_note_control(&mut own);
-            }
-            Screen::Sidebars => self.describe_sidebars(described, &mut own),
-            Screen::Toolbar => {
-                if let Some(toolbar) = self
-                    .toolbar
-                    .toolbar
-                    .as_ref()
-                    .filter(|_| self.toolbar.placed)
-                {
-                    toolbar.describe(&mut own);
-                }
-            }
-            Screen::StripFade | Screen::KeyboardFocus | Screen::CoveredTop => {}
-        }
+        self.describe_notebook_view(&mut own);
+        self.describe_new_note_control(&mut own);
+        self.describe_sidebars(described, &mut own);
         let focused = self.keyboard_focus.focused();
         if focused != self.keyboard_focus.main() {
             own.edit(|description| {

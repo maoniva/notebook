@@ -2,10 +2,10 @@ use std::rc::Rc;
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect};
-use host_contract::{Haptic, HitKind, KeyEvent};
+use host_contract::{Haptic, HitKind, HostTime, KeyEvent, PointerEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
-use crate::describing::{ControlId, ControlStates, Role};
+use crate::describing::{ControlDescriptions, ControlId, ControlStates, Role};
 use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
@@ -18,6 +18,7 @@ use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::wrapped::WrappedControl;
 
 mod describing_views;
+mod following_views;
 mod motion_views;
 mod overlay_views;
 
@@ -37,6 +38,12 @@ pub enum Clipping {
 }
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
+
+/// What a view following the pointer sends for each of the pointer's events it is given.
+pub type OnPointer<A> = Rc<dyn Fn(PointerEvent, HostTime) -> Sent<A>>;
+
+/// The controls a view describes from a property.
+pub type DescribedFrom = Box<dyn Fn() -> ControlDescriptions>;
 
 /// What a view sends for a key that reaches it, if anything.
 pub type OnKey<A> = Rc<dyn Fn(&KeyEvent) -> Option<Sent<A>>>;
@@ -81,6 +88,9 @@ pub struct View<A> {
     pub(crate) press: Option<Sent<A>>,
     pub(crate) haptic_on_press: Option<Haptic>,
     pub(crate) on_key: Option<OnKey<A>>,
+    pub(crate) on_pointer: Option<OnPointer<A>>,
+    pub(crate) on_any_pointer: Option<fn(PointerEvent, HostTime) -> A>,
+    pub(crate) described_from: Option<DescribedFrom>,
     pub(crate) on_secondary_press: Option<OnSecondaryPress<A>>,
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
@@ -126,6 +136,9 @@ impl<A> View<A> {
             press: None,
             haptic_on_press: None,
             on_key: None,
+            on_pointer: None,
+            on_any_pointer: None,
+            described_from: None,
             on_secondary_press: None,
             description: None,
             hit_kind: None,

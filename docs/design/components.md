@@ -316,8 +316,10 @@ is the middle pane, so a pan moves only the panes' group offsets and draws it ag
 side panels' middle part is still empty, it is set up under every other screen at the root. It draws in its own
 coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
 by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
-fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a wrapped screen of its
-own after the strip. On a host that draws the selection, the slot of its selection views follows the leaf's content
+fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a view after the leaf in
+the middle pane, named `strip bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
+covered top is a view at the end of the root, named `covered top fade` (#342), which fills the app area, so the fade
+spans the app area's width rather than the notebook view's. On a host that draws the selection, the slot of its selection views follows the leaf's content
 layer (#341), so everything drawn after the leaf, the strip's fade, the toolbar and the pane after the middle one among
 it, lies over the platform's selection, and the pane that holds the leaf gets no layer group of its own.
 
@@ -333,8 +335,10 @@ is a reactive value the leaf's drawing reads, so typing a letter draws the noteb
 the strip holds the notebook view wholly out of the app area, where the kit draws none of it, the shell records no
 block, caret or selection as drawn, since the frame shows none of them, and the test host's check after every frame
 holds the blocks recorded to the glyphs the frame drew. Asked what lies under a point, the leaf moves the point back into the app area and
-asks the shell. Its pointer, scroll, keys and description stay with the wrapped screen `notebook view input screen`
-(`docs/not-yet.md`).
+asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through the
+leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests in
+the app area (#342). Its pointer, scroll, keys and description stay with the wrapped screen
+`notebook view and sidebars screen` (`docs/not-yet.md`).
 
 ## The node
 
@@ -401,6 +405,16 @@ app area's size.
   every other view not hovered; a press of the primary button that no wrapped control takes sends the action of the
   topmost view under it that has one, and the hit kind is the topmost one given, a wrapped control's background
   counting as none. A wrapped control is never marked hovered: it follows the pointer itself.
+- As built (#342): `.on_pointer(action)` makes a view follow the pointer, each event sent as an action made from the
+  event, in the app area, and the time. A view under the pointer gets its moves, and a leave once the pointer is off
+  it; a press of the primary button that no wrapped control takes and that lands on it, as the topmost view under the
+  point that takes the pointer, makes every later event of that pointer its own until the pointer lifts or is
+  cancelled, and each such event counts as taken. The toolbar's input views follow the pointer this way.
+- As built (#342): `.on_any_pointer(action)` on the root sends an action for every pointer event that no open menu or
+  dialog takes, and takes nothing. The action is sent before the event is routed but, like every action, applied after
+  it, so the wrapped screen and the views take the event before the action is followed. The notebook's shell follows presses
+  with its keyboard's focus and the pointer with its chrome's fading this way, and draws the focus ring in a view of
+  its own, `keyboard focus ring`, in place of a wrapped screen.
 
 ## The kit's app
 
@@ -419,6 +433,7 @@ and the wrapped controls'.
 
 **Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
 state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
+`WrappedShared`; the notebook has one left, `notebook view and sidebars screen`, until #528. A screen is held through
 `WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. So:
 
 - A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
@@ -502,6 +517,9 @@ such as by a wrapped control, in place of the nearest described view around it. 
 gathers a view's descriptions, and so its stops of the focus, before its siblings', while it still draws over the
 siblings before it in the tree: the notes sidebar's header and search field draw over the note list's rows on a
 phone's strip, and come before the list in the focus order.
+
+As built (#342): `.describe_from(descriptions)` adds a property's `ControlDescriptions` as a leaf adds its own, in the
+view's coordinates, for a view whose controls a plain model describes, such as the toolbar's.
 
 ## The frame
 

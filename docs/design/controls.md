@@ -350,13 +350,11 @@ The note list's own matters, what a row's lines say, which row is marked and wha
 
 ## A header button
 
-`HeaderButton` (#135) is a button that shows a picture with no bar under it, as a sidebar's header holds: the
-notes sidebar's New Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while
-the mouse is over it and darker while it is held, with corners of radius 6, the same as the buttons that open the
-sidebars, which draw through the same code (`DrawnHeaderButton`). Its user places it by its top left corner with
-the part of the app area that shows, which clips it and is the only part that takes presses, so a button in a
-sliding sidebar slides with it. A primary press on it holds it, and the release over it presses it. It is
-described as a `Button` with its label while any of it shows. It has no keyboard focus stop yet (#129).
+A header button (#135) shows a picture with no bar under it, as a sidebar's header holds: the notes sidebar's New
+Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while the mouse is over it
+and darker while it is held, with corners of radius 6, the same as the buttons that open the sidebars, which draw
+through the same code (`DrawnHeaderButton`). The control that once held it is gone (#342): the sidebars' views place
+it as a `ShownHeaderButton`, clipped to the part of the app area that shows, and take its presses.
 
 ## The menu
 

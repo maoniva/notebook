@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, Vector};
-use host_contract::{HitKind, TextInputDocument};
+use host_contract::{HitKind, HostRequest, HostTime, TextInputDocument};
 use interface_kit::{
     DrawContext, GroupNumbers, LayerKind, Leaf, Length, Style, View, WrappedShared, column,
     component, leaf, shown_when,
@@ -111,6 +111,14 @@ impl Leaf<AppNews> for NotebookViewLeaf {
         for item in self.shell.borrow().notebook_view_items().items() {
             display_list.push(item.clone());
         }
+    }
+
+    fn advance(&self, time: HostTime) {
+        self.shell.borrow_mut().advance_frame(time);
+    }
+
+    fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
+        self.shell.borrow_mut().drain_requests(requests);
     }
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {

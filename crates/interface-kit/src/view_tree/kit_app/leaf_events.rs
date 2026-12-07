@@ -22,7 +22,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         time: HostTime,
         taken_by_wrapped: bool,
     ) -> bool {
-        if self.route_drag(pointer, time) {
+        if self.route_drag(pointer, time) || self.follow_pointer(pointer, time, taken_by_wrapped) {
             return true;
         }
         let point = match pointer.phase {

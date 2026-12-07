@@ -31,6 +31,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mut settled = if self.take_kit_reply(event) {
             Some(EventOutcome::Handled)
         } else {
+            self.send_any_pointer(event);
             self.offer_to_wrapped_over(event, views_first)
         };
         let mut taken_by_wrapped = settled.is_some();
@@ -91,6 +92,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     .row_hold
                     .is_some_and(|hold| hold.holds(pointer.pointer))
                 || self.pointer_holder.is_some()
+                || self.following.holds(pointer.pointer)
                 || self.dragging.is_some())
     }
 

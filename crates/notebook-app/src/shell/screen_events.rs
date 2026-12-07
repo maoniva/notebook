@@ -1,4 +1,4 @@
-use host_contract::{EventOutcome, HostEvent, HostEventKind};
+use host_contract::{EventOutcome, HostEvent, HostEventKind, HostTime, PointerEvent};
 
 use super::NotebookShell;
 
@@ -18,19 +18,12 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
 }
 
 impl NotebookShell {
-    pub(super) fn keyboard_focus_screen_follows(&mut self, event: &HostEvent) {
-        if let HostEventKind::Pointer(pointer) = &event.kind {
-            self.focus_follows_pointer(pointer, event.time);
-        }
-    }
-
-    pub(super) fn toolbar_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        if let HostEventKind::Pointer(pointer) = &event.kind {
-            self.follow_pointer_with_chrome(pointer, event.time);
-            return self.toolbar_takes_pointer(pointer, event.time);
-        }
-        self.toolbar_takes_scroll(event)
-            .then_some(EventOutcome::Handled)
+    /// Follows each of the pointer's events that no open menu or dialog takes, with the chrome's fading and the
+    /// keyboard's focus, after the wrapped screen and the views have taken it.
+    pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
+        self.last_event_time = time;
+        self.follow_pointer_with_chrome(pointer, time);
+        self.focus_follows_pointer(pointer, time);
     }
 
     pub(super) fn sidebars_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
@@ -43,6 +36,9 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_view_screen_takes(&mut self, event: &HostEvent) -> EventOutcome {
+        if self.toolbar_takes_scroll(event) {
+            return EventOutcome::Handled;
+        }
         let time = event.time;
         match &event.kind {
             HostEventKind::Pointer(pointer) => {

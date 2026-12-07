@@ -4,8 +4,8 @@ use std::rc::Rc;
 use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HitKind, HostState, HostTime, InputChanges, InputContentType, KeyEvent,
-    PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
+    EventOutcome, HitKind, HostRequest, HostState, HostTime, InputChanges, InputContentType,
+    KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
 };
 
 use crate::describing::ControlDescriptions;
@@ -14,7 +14,9 @@ use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::list::{ListParts, RowSource, RowSwipeParts, RowsParts};
 use crate::view_tree::sent::{Sent, SentMap};
-use crate::view_tree::view::{Drag, OnKey, OnSecondaryPress, ShownWhen, View, ViewMotion};
+use crate::view_tree::view::{
+    Drag, OnKey, OnPointer, OnSecondaryPress, ShownWhen, View, ViewMotion,
+};
 
 struct BoundaryLeaf<B, A> {
     inner: Rc<dyn Leaf<B>>,
@@ -63,6 +65,14 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
 
     fn follow_host(&self, state: &HostState) {
         self.inner.follow_host(state);
+    }
+
+    fn advance(&self, time: HostTime) {
+        self.inner.advance(time);
+    }
+
+    fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
+        self.inner.drain_requests(requests);
     }
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
@@ -166,6 +176,14 @@ impl<B: 'static> View<B> {
             press: self.press.map(|sent| map.sent(sent)),
             haptic_on_press: self.haptic_on_press,
             on_key: self.on_key.map(|on_key| on_key_across(on_key, map)),
+            on_pointer: self.on_pointer.map(|on_pointer| {
+                let map = map.clone();
+                let across: OnPointer<A> =
+                    Rc::new(move |pointer, time| map.sent(on_pointer(pointer, time)));
+                across
+            }),
+            on_any_pointer: None,
+            described_from: self.described_from,
             on_secondary_press: self.on_secondary_press.map(|on_press| {
                 let map = map.clone();
                 let across: OnSecondaryPress<A> = Rc::new(move |point| map.sent(on_press(point)));
