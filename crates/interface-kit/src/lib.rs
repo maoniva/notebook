@@ -81,7 +81,8 @@ pub use list::{
     RowActionShows, RowSwipeAction, cut_to_width, draw_list_row_action, list_row_action_places,
 };
 pub use menu::{
-    Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening, MenuResponse,
+    Menu, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening,
+    MenuResponse, MenuShown, menu,
 };
 pub use outline::rounded_path;
 pub use panes::{Pane, PanePlace, Panes, PanesPlace, PanesResponse, PanesRoom, panes, panes_place};

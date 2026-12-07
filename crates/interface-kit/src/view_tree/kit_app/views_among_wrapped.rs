@@ -25,6 +25,9 @@ pub struct PointerOfViews {
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_among_wrapped(&mut self, event: &HostEvent) -> (EventOutcome, bool) {
         let views_first = self.views_first(event);
+        if self.offer_to_overlay(event) {
+            return (EventOutcome::Handled, false);
+        }
         let mut settled = if self.take_kit_reply(event) {
             Some(EventOutcome::Handled)
         } else {

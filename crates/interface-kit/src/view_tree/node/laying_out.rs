@@ -54,6 +54,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     pub(super) fn forget_layout(mut self, layouts: &mut Layouts, requests: &mut Vec<HostRequest>) {
+        self.forget_overlay(layouts, requests);
         requests.append(&mut self.removed_scroller_requests);
         for child in std::mem::take(&mut self.children) {
             child.forget_layout(layouts, requests);
@@ -72,6 +73,7 @@ impl<A: Clone + 'static> Node<A> {
     /// tracked read.
     pub fn update_layout_tree(&mut self, layouts: &mut Layouts, mounting: Mounting) -> NodeId {
         self.update_shown(layouts, mounting);
+        self.update_overlay(layouts, mounting);
         self.update_keyed_views(layouts, mounting);
         let id = if let Some(id) = self.layout_id {
             id

@@ -19,6 +19,12 @@ pub fn set_current_frame_time(frame_time: Reactive<HostTime>, now: HostTime) {
     EVENT_TIME.set(Some((frame_time, now)));
 }
 
+/// The time of the event or frame the kit app is handling, for a leaf that wraps one of today's controls, which
+/// takes the time of each event; before any, the start of the host's clock.
+pub fn current_event_time() -> HostTime {
+    EVENT_TIME.get().map_or_else(HostTime::default, |(_, now)| now)
+}
+
 fn current_frame_time() -> Reactive<HostTime> {
     FRAME_TIME.get().expect(
         "an animated value is made inside a kit app's set-up, which gives it the frame's time",

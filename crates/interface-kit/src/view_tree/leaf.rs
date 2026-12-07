@@ -106,6 +106,12 @@ pub trait Leaf<A>: 'static {
         false
     }
 
+    /// Starts going, as an overlay does once the property that shows it turns false: it takes no event from then on,
+    /// and the kit drops it once every leaf in it is still. A leaf that goes at once does nothing.
+    fn close(&self, time: HostTime) {
+        let _ = time;
+    }
+
     /// Follows the host's state when the host starts the app and whenever its state changes.
     fn follow_host(&self, state: &HostState) {
         let _ = state;

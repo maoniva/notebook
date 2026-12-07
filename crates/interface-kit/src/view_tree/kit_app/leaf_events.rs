@@ -106,12 +106,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn follow_text_input(&mut self) {
-        let focused = self.focus.focused();
-        let content_type = self
-            .tree
-            .focused_leaf(focused)
-            .and_then(|(leaf, _)| leaf.text_input_content_type());
-        let taking = content_type.map(|_| focused);
+        let input_leaf = self.text_input_leaf();
+        let content_type = input_leaf
+            .as_ref()
+            .and_then(|(_, leaf, _)| leaf.text_input_content_type());
+        let taking = input_leaf
+            .filter(|_| content_type.is_some())
+            .map(|(control, _, _)| control);
         if taking == self.text_input_control {
             return;
         }
@@ -135,7 +136,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn end_composition_of(&mut self, leaving: ControlId) {
-        let Some((leaf, place)) = self.tree.focused_leaf(leaving) else {
+        let Some((leaf, place)) = self.leaf_of_input_control(leaving) else {
             return;
         };
         let composing = leaf.text_input().is_some_and(|mut document| {
@@ -178,8 +179,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return;
         };
         let changes = self
-            .tree
-            .focused_leaf(control)
+            .leaf_of_input_control(control)
             .and_then(|(leaf, _)| leaf.text_input_changed());
         if let Some(changes) = changes {
             self.requests
@@ -189,10 +189,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn lend_text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
         let lent = self
-            .tree
-            .focused_leaf(self.focus.focused())
-            .filter(|(leaf, _)| leaf.text_input_content_type().is_some());
-        let Some((leaf, place)) = lent else {
+            .text_input_leaf()
+            .filter(|(_, leaf, _)| leaf.text_input_content_type().is_some());
+        let Some((_, leaf, place)) = lent else {
             return self.tree.text_input();
         };
         let written = self

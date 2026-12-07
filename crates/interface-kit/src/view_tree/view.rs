@@ -97,6 +97,7 @@ pub struct View<A> {
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
+    pub(crate) overlay: Option<ShownWhen<A>>,
     pub(crate) layer: Option<LayerKind>,
     pub(crate) layer_while: Option<Derived<bool>>,
     pub(crate) motion: ViewMotion<A>,
@@ -141,6 +142,7 @@ impl<A> View<A> {
             description: None,
             hit_kind: None,
             shown_when: None,
+            overlay: None,
             layer: None,
             layer_while: None,
             motion: ViewMotion::still(),
@@ -312,6 +314,33 @@ impl<A> View<A> {
     #[must_use]
     pub const fn clips(mut self) -> Self {
         self.clipping = Clipping::ToOwnRect;
+        self
+    }
+
+    /// The view opening the component `set_up`, as [`component`] sets it up, while a property's value is true: an
+    /// overlay, such as a menu, a dialog or a calendar.
+    ///
+    /// The component is set up in a scope inside the one this view was built in, the opener's, so it reads the
+    /// opener's handles, and it goes with the opener's scope. The kit lays it out over the whole app area, on top of
+    /// everything, as a [`LayerKind::Overlay`] layer, and offers it every event first. When the value turns false each
+    /// of its leaves is told to [`Leaf::close`], and it is dropped once it is still; when the opener goes it is dropped
+    /// at once. A view opens one overlay.
+    #[must_use]
+    pub fn overlay<P: Copy + 'static>(
+        mut self,
+        shown: impl Property<bool>,
+        name: &'static str,
+        props: P,
+        set_up: fn(P) -> View<A>,
+    ) -> Self
+    where
+        A: 'static,
+    {
+        assert!(self.overlay.is_none(), "a view opens one overlay");
+        self.overlay = Some(ShownWhen {
+            shown: derived_for_kit("overlay shown", move || shown.read_with(|shown| *shown)),
+            set_up: Box::new(move || component(name, props, set_up)),
+        });
         self
     }
 

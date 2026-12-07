@@ -321,6 +321,7 @@ impl<A: Clone + 'static> Node<A> {
         let wanted = rows_in_view(sizes, source.count(), self.rect, inside.shown);
         let mounting = Mounting {
             frame_time: self.frame_time,
+            time: self.frame_time.get_untracked_for_kit(),
             host_state: inside.host_state,
         };
         let mut kept: HashMap<u64, Self> = self

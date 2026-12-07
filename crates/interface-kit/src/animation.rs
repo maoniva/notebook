@@ -3,7 +3,7 @@ mod glide;
 mod motion;
 
 pub use animated::AnimatedState;
-pub use animated::{Animated, animated, set_current_frame_time};
+pub use animated::{Animated, animated, current_event_time, set_current_frame_time};
 pub use glide::Glide;
 pub use motion::{CoastTimes, Goal, Motion, SettleTimes};
 

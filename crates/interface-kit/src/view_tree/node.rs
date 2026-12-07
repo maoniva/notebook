@@ -28,6 +28,7 @@ mod keyed_views;
 mod layering;
 mod laying_out;
 mod leaf_input;
+mod overlays;
 mod row_gestures;
 mod rows;
 mod scrolling;
@@ -35,6 +36,7 @@ mod wrapped_controls;
 
 pub use focus_and_keys::{Described, KeyTaken};
 use layering::NodeLayering;
+use overlays::NodeOverlay;
 pub use laying_out::{ParentPlace, compute_layout};
 pub use rows::NodeList;
 use rows::NodeRows;
@@ -47,6 +49,7 @@ pub type Layouts = TaffyTree<Size>;
 #[derive(Clone, Copy, Debug)]
 pub struct Mounting {
     pub frame_time: Reactive<HostTime>,
+    pub time: HostTime,
     pub host_state: Option<HostState>,
 }
 
@@ -78,6 +81,7 @@ pub struct Node<A> {
     described_place: DescribedPlace,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
+    overlay: Option<NodeOverlay<A>>,
     motion: ViewMotion<A>,
     scroller: Option<NodeScroller>,
     list: Option<NodeList<A>>,
@@ -260,6 +264,7 @@ impl<A: Clone + 'static> Node<A> {
             described_place: view.described_place,
             hit_kind: view.hit_kind,
             shown_when: view.shown_when,
+            overlay: view.overlay.map(NodeOverlay::new),
             scroller: view.scroller.map(NodeScroller::new),
             list: view.list.map(NodeList::new),
             rows,
@@ -304,6 +309,13 @@ impl<A: Clone + 'static> Node<A> {
         }
         for child in &mut self.children {
             child.gather_drawn_again(drawn_again);
+        }
+        if let Some(mounted) = self
+            .overlay
+            .as_mut()
+            .and_then(|overlay| overlay.mounted_mut())
+        {
+            mounted.gather_drawn_again(drawn_again);
         }
     }
 
@@ -443,6 +455,11 @@ impl<A: Clone + 'static> Node<A> {
                 .as_ref()
                 .is_none_or(|rows| !rows.glides_at(self.frame_time.get_untracked_for_kit()))
             && self.children.iter().all(Self::is_still)
+            && self
+                .overlay
+                .as_ref()
+                .and_then(NodeOverlay::mounted)
+                .is_none_or(Self::is_still)
     }
 
     /// Whether a value this view or one under it lays out, draws or shows from has changed after the stamp `stamp`.
@@ -460,6 +477,12 @@ impl<A: Clone + 'static> Node<A> {
                 .shown_when
                 .as_ref()
                 .is_some_and(|shown_when| changed(shown_when.shown.newest_read_stamp()))
+            || self.overlay.as_ref().is_some_and(|overlay| {
+                changed(overlay.shown_read_stamp())
+                    || overlay
+                        .mounted()
+                        .is_some_and(|mounted| mounted.reads_changed_after(stamp))
+            })
             || self.layering.group_numbers_changed_after(stamp)
             || self
                 .keyed

@@ -13,6 +13,7 @@ mod keyboard_focus;
 mod layers;
 mod list_rooms;
 mod menu;
+mod overlays;
 mod panes;
 mod pressing;
 mod row_layout;

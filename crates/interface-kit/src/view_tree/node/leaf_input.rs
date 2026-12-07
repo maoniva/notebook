@@ -50,6 +50,9 @@ impl<A: Clone + 'static> Node<A> {
         for child in &self.children {
             child.follow_host(state);
         }
+        if let Some(mounted) = self.overlay.as_ref().and_then(|overlay| overlay.mounted()) {
+            mounted.follow_host(state);
+        }
     }
 
     /// The control that has the keyboard's focus when the app starts: the first that a view marked to have it
