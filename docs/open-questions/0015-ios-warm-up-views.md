@@ -19,8 +19,9 @@ since the time is Metal compiling programs. Each step still over a refresh is ma
 refresh alone, so no split of the views brings it under one; the floor is the toolbar's shadow, one draw of 284 to
 337 ms, in a step of 356 to 483 ms; its edge and a path, about 68 ms, and the row fading's fill, about 30 ms, could
 be steps of their own, and were left for the small gain. The notes sidebar's first opening is no slower than #508's: back to back, five runs each took 46.1 to 49.4 ms with
-#517's warm-up and 46.9 to 55.0 ms with #508's, the middle runs 47.5 and 47.7 ms. What is left open is the slides of
-the strip that a pan shows on iOS, and whether a shadow drawn another way would compile faster.
+#517's warm-up and 46.9 to 55.0 ms with #508's, the middle runs 47.5 and 47.7 ms. What was left open then was the slides of
+the strip that a pan shows on iOS, and whether a shadow drawn another way would compile faster, which #521 settled
+below.
 
 **What #521 settled** (7 December 2026, `docs/speed-measurements.md`, "The shadow drawn from an image in the
 simulator" and "Each view readied on a thread of its own"): the toolbar's shadow cost so much because Ganesh blurs a
@@ -39,12 +40,17 @@ which draws the same Skia. All three ways the ticket weighed were looked at, and
 - **Kept: an image of the shadow, blurred on the processor and stretched.** `drawing-skia` blurs each shadow once on
   the processor, with Skia's same blur, in device pixels, cut out where its rectangle is, and draws it as quads of
   that image, its middle row and column stretched; the image is kept between frames. The graphics card compiles one
-  program for it, which draws textured quads, and no blur, so the other thread has less to compile. Its premultiplied
+  program for it, which draws textured quads, and no blur, so the other thread has less to compile; the thread
+  without the image was not measured, so how much later the toolbar would be readied without it is not known. Its premultiplied
   pixels differ from the blur's by at most 2 levels in a channel in the scripts' and the renderer's stored images, in
   light and dark; a pixel whose alpha is low can differ by more once its colour is taken out of the premultiplied
   form, up to 11 where its alpha is 9. Alone, it took the toolbar's shadow from 284 to 337 ms to about 4 ms.
 - Skia's analytic shadow for a rounded rectangle (`SkShadowUtils`) models a light above the shape, not a Gaussian of
   a given deviation, so its edge would look different, and keeping it outside the bar still needs the clip's program.
+
+- The first keyboard opening after a launch, which #507 found jumping the text by 194 points in one step, now moves
+  the text by no more than the keyboard's own step in the simulator with the warm-up (`docs/speed-measurements.md`,
+  "The first keyboard opening after a launch").
 
 **The idea:** give iOS views of its own, the strip of sidebars at the places a pan passes through.
 

@@ -640,7 +640,8 @@ and the same without `Blend`) and the clip that keeps it outside its rectangle (
 Linux's software driver, through Vulkan, and are taken to be the same on Metal, which draws the same Skia; no time was
 taken for each program. Drawn from an image the shadow compiles one, `QuadPerEdgeAAGeometryProcessor + Porter Duff`.
 The figures here and on the Mac below are of the first build of the image, before its later commits, which name its
-parts and leave its pixels as they were; the next section is of the build at the end of the ticket.
+parts and leave its pixels as they were; the next section was measured at `b2ef6627`, and its last part at the head
+of the ticket.
 
 | Step after an install | #517, three runs | #521, three runs |
 |---|---|---|
@@ -656,8 +657,8 @@ parts and leave its pixels as they were; the next section is of the build at the
   within 4.632 to 4.892 ms, and at most 12 of 2219 refreshes that wanted a frame got none.
 - Two runs of #517's probe on this build, one item a step, found the toolbar's shadow alone at 3.9 and 4.1 ms,
   against 284 to 337 ms. What is left of the toolbar's step is two strokes, each a program Metal compiles: its edge,
-  59.5 and 90.1 ms alone, and a control's picture inside its round clip, 46.6 and 60.6 ms alone. So the toolbar's step
-  is still over a refresh, 16.7 ms, and no budget holds it.
+  59.5 and 90.1 ms alone, and a control's picture inside its round clip, 46.6 and 60.6 ms alone. So at `498184d1` the
+  toolbar's step was still over a refresh, 16.7 ms; the next section brings it under one.
 - The new note row fading draws the warm-up's first shadow, inside a fade: its shadow alone took 101.1 and 111.4 ms
   in the probe, about what it took blurred (96 to 119 ms), since the first image drawn inside a fade compiles programs
   of its own. The first run's 361.3 ms for the step was alone of its kind: that run's cold open, 1764.1 ms, was the
@@ -715,6 +716,38 @@ On the Mac, `FIRST_USE_LAUNCHES=3 tools/first-use-mac.sh warm-up` as above: the 
 124.6 and 125.5 ms in all, none over 9.7 ms, against 405 to 464 ms with the image alone and 663 to 804 ms on `main`.
 No launch drew a frame after the first over two refreshes: after an install the slowest were 9.1, 17.8 and 10.8 ms,
 and later 6.2, 8.0 and 12.7 ms. The cold opens after an install had a median of 425.7 ms, from 410.6 to 1478.0 ms.
+
+After `b2ef6627`, `ea12d660` changed how the shadow's image is kept and placed: the length drawn left its key where
+the rectangle stretches, a shadow dropped upward gained room above, and the image is blurred through the same code as
+the fallback. No stored image changed with it. The three runs below, at `ee6f1d3e`, record the warm-up again: its
+steps took 57.6, 79.6 and 100.5 ms in all, the toolbar with its controls on 9.7, 9.9 and 10.7 ms, and two steps went
+over a refresh: the new note row fading, 16.0 ms in the second run against 7.7 and 11.2 ms, and 27.8 ms in the third
+run for a view with no shadow that took 0.9 and 1.1 ms in the other two. These runs are of the scenarios app on a
+generated library, not of the measuring build above.
+
+#### The first keyboard opening after a launch
+
+The owner asked whether the first keyboard opening after a launch still moves the text with a step bigger than the
+keyboard's own, as #507 found in `tools/ios-scenarios`' keyboard-following scenario, where the text jumped 194 points
+in one step while the first frame took 504 to 535 ms. Measured on 7 December 2026 at `ee6f1d3e` in the same simulator:
+the scenarios app (`apps/ios-scenarios`), which now reads `NOTEBOOK_FIRST_USE` as the app does, installed afresh before
+each run on a generated library, launched, and tapped in the text a second after its first frame, so that the
+keyboard opens for the first time since the install. Each line is three runs; a step is between two frames presented.
+
+| Arrangement | First frame after the tap | Largest step of the keyboard | Largest step of the text |
+|---|---|---|---|
+| `nothing`, no warm-up, as #507 ran it | 203.0, 215.9, 211.7 ms | 205, 298, 305 points | 190, 189, 186 points |
+| `warm-up`, as the app launches | 33.6, 37.5, 30.5 ms | 135, 132, 92 points | 106, 116, 92 points |
+
+- With the warm-up no step of the text is bigger than the keyboard's own: each frame moves the text by what the
+  keyboard moved since the last, 2 to 76 points while the keyboard's positions come, and every frame after the first
+  drew within 3.2 to 9.9 ms. The warm-up had ended 2.5 to 2.7 s before the tap was sent.
+- The largest steps with the warm-up are not the app's: the simulator sent no keyboard position and asked for no
+  frame for 276, 350 and 267 ms in the middle of the slide, and its next position was the keyboard's last, 106, 116 and
+  92 points on, which the text then followed in one step. Whether a device pauses the same way was not checked.
+- Without the warm-up the first frame after the tap still takes about 200 ms, so the text waits for the keyboard and
+  then jumps, which the app never does now, since it always warms up. A keyboard opened before the warm-up has ended,
+  about 1.6 to 2.4 s after the program starts, was not measured.
 
 ## Scrolling on the Mac
 

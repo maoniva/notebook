@@ -73,11 +73,41 @@ struct WarmUpViewReadying {
 /// What a warm-up step of [`LayerDrawing::warm_up_step`] did.
 #[derive(Debug)]
 pub struct WarmUpStep {
-    /// The view drawn on the calling thread, by its number, and how long that took there, or `None` when none was
-    /// readied yet.
-    pub drawn: Option<(usize, Result<Duration, NotPresented>)>,
+    /// The view drawn on the calling thread, or `None` when none was readied yet.
+    pub drawn: Option<WarmUpViewDrawn>,
     /// Whether the warm-up is over: the app gave no more views and every view it gave was drawn.
     pub ended: bool,
+}
+
+/// A warm-up view drawn on the calling thread by [`LayerDrawing::warm_up_step`].
+#[derive(Debug)]
+pub struct WarmUpViewDrawn {
+    /// The view's number, as the app gave it.
+    pub number: usize,
+    /// How long drawing it took on the calling thread.
+    pub took: Result<Duration, NotPresented>,
+    /// Whether the other thread drew it first. When it did not, the calling thread compiled what the view needs.
+    pub drawn_on_its_own_thread: bool,
+}
+
+impl WarmUpStep {
+    /// Writes the step to `frame_log`: a line `warm-up drawn` for a view drawn, after a line `warm-up not readied`
+    /// when the other thread did not draw it first, and a line `warm-up ended` when the warm-up is over.
+    pub fn write_to(&self, frame_log: &FrameLog) {
+        if let Some(drawn) = &self.drawn {
+            if !drawn.drawn_on_its_own_thread {
+                frame_log.happening("warm-up not readied", &format!("number={}", drawn.number));
+            }
+            frame_log.warm_up_drawn(
+                drawn.number,
+                drawn.took.as_ref().copied().map_err(NotPresented::reason),
+                None,
+            );
+        }
+        if self.ended {
+            frame_log.happening("warm-up ended", "");
+        }
+    }
 }
 
 /// Why a frame did not reach a layer, which keeps the last frame presented there.
@@ -248,29 +278,33 @@ impl LayerDrawing {
     /// thread of its own first draws each view, so that Metal compiles its programs there and keeps them in its
     /// cache, and only then does the calling thread draw it, as [`Self::warm_up`] does, finding them there.
     ///
-    /// While the other thread is readying the last view given, the step draws nothing and asks for no view, and
-    /// `readied` is called on the other thread once that view is readied. Otherwise the step draws that view, if any,
-    /// asks `next_view` for the next, at `scale` on a drawable of `size` device pixels, and gives it to the other
-    /// thread, which ends once the app has no more views.
+    /// While the other thread is readying the last view given, the step draws nothing and asks for no view.
+    /// Otherwise the step draws that view, if any, asks `next_view` for the next, at `scale` on a drawable of `size`
+    /// device pixels, and gives it to the other thread, which ends once the app has no more views. The first step's
+    /// `readied` is kept for the whole warm-up and called, on any thread, once each view is readied; later steps'
+    /// are dropped.
     pub fn warm_up_step(
         &mut self,
         next_view: impl FnOnce() -> Option<(usize, DisplayList)>,
         scale: Scale,
         size: FrameSize,
-        readied: impl Fn() + Send + 'static,
+        readied: impl Fn() + Send + Sync + 'static,
     ) -> WarmUpStep {
         let drawn = match self.warm_up_view_readying.take() {
-            Some(view) if !self.has_readied(&view) => {
-                self.warm_up_view_readying = Some(view);
-                return WarmUpStep {
-                    drawn: None,
-                    ended: false,
+            Some(view) => {
+                let Some(drawn_on_its_own_thread) = self.drawn_on_its_own_thread(&view) else {
+                    self.warm_up_view_readying = Some(view);
+                    return WarmUpStep {
+                        drawn: None,
+                        ended: false,
+                    };
                 };
+                Some(WarmUpViewDrawn {
+                    number: view.number,
+                    took: self.warm_up(&view.display_list, view.scale, view.size),
+                    drawn_on_its_own_thread,
+                })
             }
-            Some(view) => Some((
-                view.number,
-                self.warm_up(&view.display_list, view.scale, view.size),
-            )),
             None => None,
         };
         let Some((number, display_list)) = next_view() else {
@@ -298,10 +332,10 @@ impl LayerDrawing {
         }
     }
 
-    fn has_readied(&self, view: &WarmUpViewReadying) -> bool {
-        self.warm_up_thread
-            .as_ref()
-            .is_none_or(|thread| thread.has_readied(view.place_on_the_thread))
+    fn drawn_on_its_own_thread(&self, view: &WarmUpViewReadying) -> Option<bool> {
+        self.warm_up_thread.as_ref().map_or(Some(false), |thread| {
+            thread.drawn_there(view.place_on_the_thread)
+        })
     }
 
     fn draw_and_present(

@@ -206,7 +206,7 @@ fn colour4f(colour: Colour) -> Color4f {
     Color4f::from(skia_colour(colour))
 }
 
-pub const fn skia_colour(colour: Colour) -> Color {
+const fn skia_colour(colour: Colour) -> Color {
     Color::from_argb(colour.alpha, colour.red, colour.green, colour.blue)
 }
 

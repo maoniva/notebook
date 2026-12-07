@@ -399,6 +399,9 @@ Two threads, two more when the program syncs, and no async runtime (ADR 0008):
 - **Sync thread** and **socket thread**, in `notebook-sync-net`, only when the program has a sync server's address:
   the first runs the rounds, blocking on each request, and the second blocks reading the WebSocket
   (`docs/design/sync.md`, "The sync thread").
+- **Short-lived threads:** the renderer's preparation, which makes the graphics card's device ready at launch and
+  ends, and on the macOS and iOS hosts the warm-up's thread, with a Metal renderer of its own, which ends once the app
+  has no more warm-up views ("The app names the views to warm up with" above).
 
 Launch runs the slow things side by side. The storage thread opens the file and reads the first screen of blocks
 while the host opens the window and its surface. The interface thread then lays out one screen and

@@ -66,16 +66,7 @@ impl HostContentView {
                 .drawing
                 .warm_up_step(|| host.warm_up_display_list(warm_up), scale, size, readied);
         if let Some(frame_log) = frame_log {
-            if let Some((number, drawn)) = step.drawn {
-                frame_log.warm_up_drawn(
-                    number,
-                    drawn.map_err(|not_presented| not_presented.reason()),
-                    None,
-                );
-            }
-            if step.ended {
-                frame_log.happening("warm-up ended", "");
-            }
+            step.write_to(frame_log);
         }
     }
 }

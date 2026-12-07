@@ -101,7 +101,7 @@ impl FrameDrawing {
         next_view: impl FnOnce() -> Option<(usize, DisplayList)>,
         scale: Scale,
         size: FrameSize,
-        readied: impl Fn() + Send + 'static,
+        readied: impl Fn() + Send + Sync + 'static,
     ) -> Option<WarmUpStep> {
         let layer_drawing = self.layer_drawing.as_mut()?;
         Some(layer_drawing.warm_up_step(next_view, scale, size, readied))
