@@ -540,7 +540,7 @@ fn apply_opening(model: SearchModel, action: Opening) -> SearchModel {
     }
 }
 
-fn wake_opens_search_and_home_asks_for_the_other_button(
+const fn wake_opens_search_and_home_asks_for_the_other_button(
     _: &SearchModel,
     event: &HostEvent,
 ) -> Option<Opening> {
@@ -582,7 +582,7 @@ fn search_started() -> KitApp<SearchModel, SearchValues, Opening> {
     app
 }
 
-fn search_field_asked() -> FocusRequest {
+const fn search_field_asked() -> FocusRequest {
     FocusRequest::MoveTo {
         control: ControlId::new("search field", 0),
         cause: FocusCause::App,

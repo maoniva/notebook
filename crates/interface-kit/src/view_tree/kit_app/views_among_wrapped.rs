@@ -26,7 +26,7 @@ pub struct FocusRequestsHeld {
 /// A request to move the focus to a control that no view described when the kit tried it, kept until a view describes
 /// it, a newer request replaces it, or a frame drawn after the one it was taken in ends without it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct WaitingFocus {
+pub struct WaitingFocus {
     control: ControlId,
     cause: FocusCause,
     taken_in_frame: u64,
@@ -261,11 +261,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn start_frame_of_focus_requests(&mut self) {
+    pub(super) fn tell_wrapped_of_views_in_frame(&mut self) {
         self.focus_requests.frames_drawn += 1;
-    }
-
-    pub(super) fn end_frame_of_focus_requests(&mut self) {
+        self.tell_wrapped_of_views(None);
         let frame = self.focus_requests.frames_drawn;
         if self
             .focus_requests
