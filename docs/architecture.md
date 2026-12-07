@@ -57,6 +57,9 @@ These are words for how the code is built. They are defined here and kept out of
 - **Set-up**: the one run of a component's function, when its view is mounted; the only time values are made.
 - **Props**: the one `Copy` value a component's set-up is given, its only way to reach outside itself.
 - **Scope**: the owner of the values made while it is current. Each component has one, and dropping it drops them.
+- **Store**: a small model beside the screen that owns it, with an action type of its own and a plain function that
+  applies one, made during a component's set-up and dropped with its scope. It is the kit's word; the glossary's
+  library is never called a store.
 - **Handle**: a copyable name for a value in the arena of the interface thread, which fails loudly when read after
   its scope is gone.
 - **Reactive value**: a value written by its one writer, whose readers are tracked.
@@ -461,6 +464,9 @@ Time and randomness are passed in from outside, so a test can run the whole path
   is kept in a value or an action. A component is set up by a plain `fn` given `Copy` props, values are made only
   during a set-up, and a view mounted away from its opener belongs to the opener's scope. Rule 27 keeps screen code
   from keeping a handle anywhere else, and rule 28 keeps blocking work off the interface thread.
+- **State lives beside the screen that owns it** when it belongs to that screen alone: a store in the screen's scope,
+  changed only by its own actions, sending actions only up. What is saved, synced or undone, and what more than one
+  screen shares, stays in the interface model (`docs/design/components.md`, "Stores").
 - **Every view draws into a group with its offset**, and only a view that declares a layer gives its group a key and
   a content number.
 - **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A view

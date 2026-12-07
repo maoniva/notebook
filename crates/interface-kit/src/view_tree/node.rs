@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{Haptic, HitKind, HostRequest, HostState, HostTime, KeyEvent};
+use host_contract::{Haptic, HitKind, HostRequest, HostState, HostTime};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
 };
@@ -14,9 +14,10 @@ use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
+use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedPlace, Drag, Look, SelectionSide, ShownWhen, View, ViewDescription,
+    Clipping, DescribedPlace, Drag, Look, OnKey, SelectionSide, ShownWhen, View, ViewDescription,
     ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
@@ -68,9 +69,9 @@ pub struct Node<A> {
     frame_time: Reactive<HostTime>,
     path: u64,
     layering: NodeLayering,
-    press: Option<A>,
+    press: Option<Sent<A>>,
     haptic_on_press: Option<Haptic>,
-    on_key: Option<fn(&KeyEvent) -> Option<A>>,
+    on_key: Option<OnKey<A>>,
     description: Option<ViewDescription>,
     described_place: DescribedPlace,
     hit_kind: Option<HitKind>,
@@ -363,7 +364,7 @@ impl<A: Clone + 'static> Node<A> {
 
     /// The action of the topmost view under `point` that takes a press, and the haptic it plays with it: the children
     /// from the last, then this view.
-    pub fn press_at(&self, point: Point) -> Option<(&A, Option<Haptic>)> {
+    pub fn press_at(&self, point: Point) -> Option<(&Sent<A>, Option<Haptic>)> {
         if self.is_hidden() || !self.rect.contains(point) {
             return None;
         }

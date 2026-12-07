@@ -1,7 +1,10 @@
+use std::rc::Rc;
+
 use reactive_values::derived_for_kit;
 
 use crate::animation::{Animated, DragAxis, DragRelease, Glide, Motion};
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
+use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::View;
 
@@ -10,7 +13,7 @@ use crate::view_tree::view::View;
 pub struct Drag<A> {
     pub value: Animated,
     pub axis: DragAxis,
-    pub release: fn(DragRelease) -> A,
+    pub release: Rc<dyn Fn(DragRelease) -> Sent<A>>,
 }
 
 /// What a view keeps of what moves it: the animated values it reads, whose moving asks for frames, the drag it is a
@@ -21,7 +24,7 @@ pub struct ViewMotion<A> {
     pub glide: Option<Glide>,
 }
 
-impl<A> View<A> {
+impl<A: 'static> View<A> {
     /// The view a handle for a drag along `axis`: a press of the pointer on it holds `value` where it shows, each move
     /// while the pointer is down sets the value to where it was held plus how far the pointer moved along the axis, and
     /// the release sends the action `release` gives of where it let the value go and how fast the pointer moved, for
@@ -32,7 +35,7 @@ impl<A> View<A> {
         self.motion.drag = Some(Drag {
             value,
             axis,
-            release,
+            release: Rc::new(move |drag_release| Sent::Action(release(drag_release))),
         });
         self
     }

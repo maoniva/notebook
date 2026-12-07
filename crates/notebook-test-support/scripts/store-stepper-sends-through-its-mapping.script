@@ -1,0 +1,21 @@
+# The form's stepper is a component with an action type of its own, inside the form, whose actions are the store's:
+# a plain function at the stepper's boundary maps its Back and Next to the form's Step, which only the store applies.
+# The step stops at the first and the last.
+controls store
+host linux desktop
+app area 400 by 400
+
+refresh
+click button "Next"
+refresh
+expect actions applied "form: Step(Next)"
+expect text "Step 2 of 3" is plain
+click button "Next"
+click button "Next"
+refresh
+expect text "Step 3 of 3" is plain
+click button "Back"
+refresh
+expect actions applied "form: Step(Back)"
+expect text "Step 2 of 3" is plain
+expect text "Nothing Done" is plain

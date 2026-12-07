@@ -7,7 +7,7 @@ use crate::animation::set_current_frame_time;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::layer::FrameDrawing;
 
-impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     /// The display list of a view of the app for the host to warm its renderer up with, or `None` when `set_up` gives
     /// none or before the host has started the app.
     ///

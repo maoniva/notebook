@@ -6,13 +6,14 @@ use host_contract::{Haptic, HostRequest, RequestId, ServiceRequest};
 
 use crate::describing::moved_to_place;
 use crate::view_tree::leaf::Leaf;
+use crate::view_tree::sent::{Sent, SentMap};
 
 const FIRST_KIT_REQUEST_ID: u64 = 1 << 32;
 
 /// What the views asked for while the kit handled an event: actions for the app, and requests for the host, each
 /// service's reply owed to the leaf that asked.
 pub struct KitRequests<A> {
-    actions: Vec<A>,
+    actions: Vec<Sent<A>>,
     host_requests: Vec<HostRequest>,
     next_request_id: u64,
     plays_haptics: bool,
@@ -34,15 +35,15 @@ impl<A> KitRequests<A> {
         self.plays_haptics = plays_haptics;
     }
 
-    pub(crate) fn send(&mut self, action: A) {
+    pub(crate) fn send(&mut self, action: Sent<A>) {
         self.actions.push(action);
     }
 
-    pub(crate) fn take_actions(&mut self) -> Vec<A> {
+    pub(crate) fn take_actions(&mut self) -> Vec<Sent<A>> {
         std::mem::take(&mut self.actions)
     }
 
-    pub(crate) fn press(&mut self, action: A, haptic: Option<Haptic>) {
+    pub(crate) fn press(&mut self, action: Sent<A>, haptic: Option<Haptic>) {
         self.actions.push(action);
         if let Some(haptic) = haptic.filter(|_| self.plays_haptics) {
             self.ask(ServiceRequest::PlayHaptic(haptic));
@@ -98,18 +99,48 @@ impl<A> KitRequests<A> {
     }
 }
 
+trait SentOn<A> {
+    fn send(&mut self, sent: Sent<A>);
+    fn ask(&mut self, service: ServiceRequest) -> RequestId;
+    fn request(&mut self, request: HostRequest);
+}
+
+struct MappedSentOn<'outer, 'kit, B, A> {
+    outer: &'outer mut LeafContext<'kit, A>,
+    map: &'outer SentMap<B, A>,
+}
+
+impl<B: 'static, A: 'static> SentOn<B> for MappedSentOn<'_, '_, B, A> {
+    fn send(&mut self, sent: Sent<B>) {
+        self.outer.send_sent(self.map.sent(sent));
+    }
+
+    fn ask(&mut self, service: ServiceRequest) -> RequestId {
+        self.outer.ask(service)
+    }
+
+    fn request(&mut self, request: HostRequest) {
+        self.outer.request(request);
+    }
+}
+
+enum ContextTarget<'kit, A> {
+    Kit {
+        requests: &'kit mut KitRequests<A>,
+        leaf: &'kit Rc<dyn Leaf<A>>,
+        place: Point,
+    },
+    Mapped(Box<dyn SentOn<A> + 'kit>),
+}
+
 /// What a leaf's event is given: a way to send the app an action, and a way to ask the host for something.
 pub struct LeafContext<'kit, A> {
-    requests: &'kit mut KitRequests<A>,
-    leaf: &'kit Rc<dyn Leaf<A>>,
-    place: Point,
+    target: ContextTarget<'kit, A>,
 }
 
 impl<A> std::fmt::Debug for LeafContext<'_, A> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("LeafContext")
-            .field("place", &self.place)
-            .finish_non_exhaustive()
+        f.debug_struct("LeafContext").finish_non_exhaustive()
     }
 }
 
@@ -120,30 +151,65 @@ impl<'kit, A> LeafContext<'kit, A> {
         place: Point,
     ) -> Self {
         Self {
-            requests,
-            leaf,
-            place,
+            target: ContextTarget::Kit {
+                requests,
+                leaf,
+                place,
+            },
+        }
+    }
+
+    pub(crate) fn mapped<'outer, B: 'static>(
+        &'outer mut self,
+        map: &'outer SentMap<B, A>,
+    ) -> LeafContext<'outer, B>
+    where
+        A: 'static,
+    {
+        LeafContext {
+            target: ContextTarget::Mapped(Box::new(MappedSentOn { outer: self, map })),
+        }
+    }
+
+    fn send_sent(&mut self, sent: Sent<A>) {
+        match &mut self.target {
+            ContextTarget::Kit { requests, .. } => requests.send(sent),
+            ContextTarget::Mapped(outer) => outer.send(sent),
         }
     }
 
     /// Sends `action` to the app, which applies it once the event is handled.
     pub fn send(&mut self, action: A) {
-        self.requests.send(action);
+        self.send_sent(Sent::Action(action));
     }
 
     /// Asks the host for a service, such as the clipboard or a haptic; the reply goes to this leaf's
     /// [`Leaf::reply`] with the id returned, given a context at the leaf's place when it asked.
     pub fn ask(&mut self, service: ServiceRequest) -> RequestId {
-        self.requests.ask_for(self.leaf, self.place, service)
+        match &mut self.target {
+            ContextTarget::Kit {
+                requests,
+                leaf,
+                place,
+            } => requests.ask_for(leaf, *place, service),
+            ContextTarget::Mapped(outer) => outer.ask(service),
+        }
     }
 
     /// Asks the host for something that has no reply, such as a scroller, whose region is given in the leaf's own
     /// coordinates and moved into the app area. No other request's places are moved: a text input request's stay in
     /// the leaf's coordinates (`docs/not-yet.md`).
     pub fn request(&mut self, mut request: HostRequest) {
-        if let HostRequest::SetScroller(scroller) = &mut request {
-            scroller.region = moved_to_place(scroller.region, self.place);
+        match &mut self.target {
+            ContextTarget::Kit {
+                requests, place, ..
+            } => {
+                if let HostRequest::SetScroller(scroller) = &mut request {
+                    scroller.region = moved_to_place(scroller.region, *place);
+                }
+                requests.request(request);
+            }
+            ContextTarget::Mapped(outer) => outer.request(request),
         }
-        self.requests.request(request);
     }
 }

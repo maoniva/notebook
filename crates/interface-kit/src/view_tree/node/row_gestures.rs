@@ -8,11 +8,12 @@ use crate::view_tree::node::Node;
 use crate::view_tree::node::focus_and_keys::clipped_to;
 use crate::view_tree::node::rows::NodeList;
 use crate::view_tree::row_swipe::{RowMoved, RowSwiping};
+use crate::view_tree::sent::Sent;
 
 /// The view a press at a point goes to.
 pub struct PressTarget<'tree, A> {
     pub path: u64,
-    pub action: &'tree A,
+    pub action: &'tree Sent<A>,
     pub haptic: Option<Haptic>,
     pub is_row: bool,
 }
@@ -42,11 +43,8 @@ impl<A> NodeList<A> {
     }
 
     /// The action a swipe of the row of `key` sends.
-    pub fn swipe_action(&self, key: u64) -> Option<A> {
-        self.parts
-            .swipe
-            .as_ref()
-            .map(|swipe| (swipe.swipe.action)(key))
+    pub fn swipe_action(&self, key: u64) -> Option<Sent<A>> {
+        self.parts.swipe.as_ref().map(|swipe| (swipe.action)(key))
     }
 
     /// Adds the description of the picture a swipe uncovers, as text, a part of its row, in the app area, for a list

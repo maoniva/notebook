@@ -179,6 +179,66 @@ the screen crates and fails on a handle inside a cell, a shared pointer, a lock,
 untracked read. Rule 28 keeps the crates on the interface thread from reaching storage, files, the network or
 `thread::sleep`.
 
+## Stores
+
+The owner asked for state to live beside the screen that owns it, so that not everything sits in the one interface
+model (#346). A **store** is the interface model's own pattern at a smaller size, in a component's scope: an action type
+of its own, a plain function that applies an action, and fields stamped by comparing. Nothing is added to the graph,
+and no effect or observer is introduced.
+
+- **What it is.** A store is a small model with an action type of its own and a plain function that applies an action
+  to it, giving back the new model and, if any, one action for its parent. It is made during a component's set-up and
+  lives in that component's scope, so it goes when the component goes, with its values; the component made again
+  starts from the store's first model.
+- **Its fields are reactive values**, made in the component's scope by a function the store is given and stamped by
+  comparing after its function ran, as the interface model's are, so its action draws again only the views that read
+  a field it changed. The component and its children read them through handles in their props.
+- **Views inside it send its actions** as plain values, as `on_press(FormAction::Done)`: a view whose actions are the
+  store's is built of that type, and the store's boundary carries each to the store. A component with an action type
+  of its own that is no store, such as a stepper's, sits inside a parent with another through a plain mapping function
+  at its boundary, such as `FormAction::Step`. The kit carries every action across each boundary it meets on its way
+  up, so a view knows only its own action type.
+- **Which store an action goes to.** The nearest boundary around the view that sent it: an action goes to the store
+  whose view holds the sender most closely. With two stores of one type in reach, the inner one takes it; a view
+  reaches an outer store only through what the stores between send up. So a view never names a store, and a component
+  can be placed inside another of its own kind.
+- **Out of a store goes one way: up.** Its function may return one action for its parent, such as "start this run". A
+  store never reaches into another store, and nothing outside changes a store but its own actions, so every change
+  still has one path that can be read.
+- **The order within a frame is fixed.** When the kit's app applies what an event sent, each sent action in the order
+  it was sent: a store's action first, then what it sent up, and so on through each store to the root's `apply`, before
+  the next sent action and before the frame. `store-done-sends-one-action-up-after-its-own` shows it.
+- **The rules already in force hold.** A store is made only during set-up: making one anywhere else panics naming it
+  and the line, as any value does, since its model is a value of its scope. Its model holds only data, never a
+  handle: the model's type is a value's (`Send` and `PartialEq`), and its action type is `Send`, so the compiler
+  refuses a handle in either with "a value holds data, not a handle". `handle-escapes` counts a `Store` as a handle,
+  and a store's model and action are named with `Model` and `Action` at the end, so a handle written into either, or a
+  store kept outside its scope, fails the check. A store's function reaches storage, files and the network only as
+  the root's does: through a worker value its component is given, or by sending up an action the root answers.
+- **What stays in the interface model.** Anything saved, synced or undone, and anything more than one screen shares,
+  reads or changes, such as a value an action of the root sets. What belongs to one screen alone may be a store: a
+  dialog's draft, a pane's open section, a viewer's zoom.
+- **No undo of a store's own changes.** A change that should be undone is the interface model's by the rule above, so a
+  store offers no undo, and a draft lost when its component goes is lost as a closed dialog's is.
+- **Scripts see every action of every store**, named by its store, through the kit's record of the actions applied for
+  the last frame, the root's named `app`: `expect actions applied "form: Draft(\"A\")"`. A test reads the same as one
+  of the root's actions.
+
+As built (#346): `store(name, StoreParts { model, make_values, stamp_values, apply })` makes a `Store`, a `Copy`
+handle whose `values()` are its fields' values; `View::sending_to(store)` makes a view whose actions go to the store,
+of the type the store sends up; and `View::map_actions(map)` maps a component's actions by a plain function. Every
+action a view sends is the kit's `Sent`, either an action of its tree's type or one for a store, which carries the
+store's action across each boundary above it; a leaf inside a boundary is given a context that carries what it sends
+across it. `KitApp::keep_actions_applied` keeps the record and `actions_applied` reads it. `ControlsApp`'s page `store`
+has a form whose draft and step are a store in its scope, with a stepper of its own action type and a Done that sends
+one action up.
+
+**The notes sidebar** keeps no store yet. Its search text, the one value of the interface model that only it edits, is
+shared by the rule above: New Note, from the notebook view's control and its key as well as the sidebar's button, and a
+switch of notebooks empty it, the found word's mark in the notebook view goes when it changes, and the root's search
+reads it. Nothing else in the interface model belongs to the sidebar alone today
+(`docs/open-questions/0019-the-notes-sidebar-own-store.md`).
+
 ## Leaves
 
 A **leaf** implements the kit's leaf trait, generic over the action type: how it measures, its drawing in its own

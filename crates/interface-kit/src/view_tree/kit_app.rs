@@ -24,9 +24,11 @@ use crate::view_tree::leaf_document::LeafDocument;
 use crate::view_tree::node::{
     Described, KeyTaken, Layouts, Mounting, Node, ParentPlace, compute_layout,
 };
+use crate::view_tree::sent::{ActionRecord, Sent};
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
 
+mod applying;
 mod drag_events;
 mod event_kinds;
 mod leaf_events;
@@ -97,6 +99,8 @@ pub struct KitApp<M, V, A> {
     row_hold: Option<row_holds::RowHold>,
     views_pointer: Option<views_among_wrapped::PointerOfViews>,
     root_scope: ScopeOwner,
+    actions_pending: ActionRecord,
+    actions_applied: Vec<String>,
 }
 
 impl<M, V, A> std::fmt::Debug for KitApp<M, V, A> {
@@ -109,7 +113,7 @@ impl<M, V, A> std::fmt::Debug for KitApp<M, V, A> {
     }
 }
 
-impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     /// The app with `parts`, its root set up in a scope of its own with the model's values.
     #[must_use]
     pub fn new(parts: KitParts<M, V, A>) -> Self {
@@ -160,6 +164,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             row_hold: None,
             views_pointer: None,
             root_scope,
+            actions_pending: None,
+            actions_applied: Vec::new(),
         }
     }
 
@@ -182,26 +188,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         let mut wrapped = Vec::new();
         self.tree.gather_wrapped(&mut wrapped);
         wrapped
-    }
-
-    fn apply_action(&mut self, action: A) {
-        let model = self
-            .model
-            .take()
-            .expect("the model is back once its action is applied");
-        let model = (self.apply)(model, action);
-        (self.stamp_values)(&model, &self.values);
-        self.model = Some(model);
-    }
-
-    fn stamp(&self) {
-        (self.stamp_values)(self.model(), &self.values);
-    }
-
-    fn apply_sent_actions(&mut self) {
-        for action in self.requests.take_actions() {
-            self.apply_action(action);
-        }
     }
 
     fn views_descriptions(&self) -> ControlDescriptions {
@@ -345,7 +331,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
     }
 }
 
-impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, V, A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         set_current_frame_time(self.frame_time, event.time);
         let revision_before = revision();
@@ -368,7 +354,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             && outcome == EventOutcome::Ignored
             && let Some(action) = (self.other_events)(self.model(), &event)
         {
-            self.requests.send(action);
+            self.requests.send(Sent::Action(action));
             outcome = EventOutcome::Handled;
         }
         self.follow_text_input();
@@ -396,6 +382,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         set_current_frame_time(self.frame_time, request.time);
         self.frame_time.set(request.time);
+        if let Some(pending) = &mut self.actions_pending {
+            self.actions_applied = std::mem::take(pending);
+        }
         self.tree.advance_wrapped(request.time);
         self.tree.advance_scrollers(request.time);
         self.stamp();
@@ -486,7 +475,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     }
 }
 
-impl<M, V: Copy, A: Clone + Send + 'static> DescribesControls for KitApp<M, V, A> {
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> DescribesControls
+    for KitApp<M, V, A>
+{
     fn control_descriptions(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
         self.tree.describe(

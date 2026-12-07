@@ -17,6 +17,7 @@ use crate::view_tree::list::{ListParts, ListSizes, ListSizing, RowReveal, RowSou
 use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::node::{Layouts, Mounting, Node, ParentPlace, compute_layout};
 use crate::view_tree::row_swipe::RowSwiping;
+use crate::view_tree::sent::Sent;
 
 /// What the view that places a list's rows keeps: where they come from and their sizes.
 pub struct NodeRows<A> {
@@ -293,7 +294,7 @@ impl<A> NodeList<A> {
         self.keys_on.get().filter(|_| list_focused)
     }
 
-    pub fn menu(&self, key: u64, at: Point) -> Option<A> {
+    pub fn menu(&self, key: u64, at: Point) -> Option<Sent<A>> {
         self.parts.source.menu(key, at)
     }
 }
@@ -418,7 +419,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// The action a secondary press at `point` sends: the topmost list's under it, for its row under it.
-    pub fn menu_at(&self, point: Point) -> Option<A> {
+    pub fn menu_at(&self, point: Point) -> Option<Sent<A>> {
         if !self.rect.contains(point) {
             return None;
         }
