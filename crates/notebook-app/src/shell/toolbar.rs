@@ -1,17 +1,17 @@
-use drawing::DisplayList;
 use geometry::{Point, Rect, Size, whole_pixels_covering};
 use host_contract::{
     Appearance, EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime,
     PLAIN_TEXT_FORMAT, PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest,
     ServiceResult,
 };
-use interface_kit::{BarAppearance, BarLook, BarMotion, Theme};
+use interface_kit::{BarComing, BarLook, BarMotion, PlacedRow, Theme};
 use notebook_editing::FRAGMENT_FORMAT;
 use notebook_editor::{Action, NamedAction, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
-    SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
-    placement_input, toolbar_grows_from, toolbar_reach_below_caret, width_for_toolbar,
+    SelectionHolds, SelectionOnScreen, Toolbar, ToolbarGrowth, ToolbarPlacement, ToolbarRoom,
+    ToolbarState, placement_input, toolbar_grows_from, toolbar_reach_below_caret,
+    width_for_toolbar,
 };
 
 use super::NotebookShell;
@@ -35,7 +35,8 @@ pub struct ShownToolbar {
 /// How the toolbar comes and goes, as the last frame drew it.
 #[derive(Debug, Default)]
 pub struct ComingAndGoing {
-    appearance: BarAppearance,
+    coming: Option<BarComing>,
+    motion: Option<BarMotion>,
     pub(super) look: BarLook,
     pub(super) come_wholly: bool,
     pub(super) grows_from: Point,
@@ -54,6 +55,40 @@ pub struct DrawnToolbarControl {
 }
 
 impl NotebookShell {
+    /// Keeps `coming`, the toolbar's coming and going, made with the root's values, which the toolbar's views read.
+    pub const fn keep_toolbar_coming(&mut self, coming: BarComing) {
+        self.toolbar.coming_and_going.coming = Some(coming);
+    }
+
+    /// The toolbar's bar as its view draws it, while the toolbar is drawn.
+    #[must_use]
+    pub fn toolbar_bar_look(&self) -> Option<PlacedRow> {
+        self.drawn_toolbar_parts().map(Toolbar::placed_bar)
+    }
+
+    /// The toolbar's open menu as its view draws it, while the toolbar is drawn.
+    #[must_use]
+    pub fn toolbar_menu_look(&self) -> Option<PlacedRow> {
+        self.drawn_toolbar_parts().and_then(Toolbar::placed_menu)
+    }
+
+    /// How the toolbar comes and goes, and the point it grows from.
+    #[must_use]
+    pub fn toolbar_growth(&self) -> ToolbarGrowth {
+        let coming = &self.toolbar.coming_and_going;
+        ToolbarGrowth {
+            motion: coming.motion.unwrap_or(Theme::LIGHT.bar_motion),
+            grows_from: coming.grows_from,
+        }
+    }
+
+    fn drawn_toolbar_parts(&self) -> Option<&Toolbar> {
+        self.toolbar
+            .toolbar
+            .as_ref()
+            .filter(|_| self.toolbar.coming_and_going.look.opacity > 0)
+    }
+
     pub(super) fn open_toolbar(&mut self, state: HostState) {
         self.toolbar.toolbar = Some(Toolbar::new(
             &mut self.fonts,
@@ -230,7 +265,8 @@ impl NotebookShell {
         let wanted = self.model.toolbar() == ToolbarShowing::Shown;
         if let Some(toolbar) = shown.toolbar.as_mut() {
             let coming = &shown.coming_and_going;
-            if wanted && !coming.appearance.is_shown() && coming.look.opacity == 0 {
+            let gone = coming.coming.is_none_or(|bar| !bar.is_shown());
+            if wanted && gone && coming.look.opacity == 0 {
                 toolbar.hide();
             }
             toolbar.advance(time);
@@ -242,17 +278,20 @@ impl NotebookShell {
         let motion = bar_motion_for(state);
         let coming = &mut shown.coming_and_going;
         let hidden_between_frames = std::mem::take(&mut coming.hidden_since_last_frame);
-        if shown.placed && hidden_between_frames {
-            coming.appearance = BarAppearance::default();
+        coming.motion = Some(motion);
+        if let Some(bar) = coming.coming {
+            if shown.placed && hidden_between_frames {
+                bar.start_afresh();
+            }
+            bar.show(shown.placed, motion);
+            coming.look = bar.look(motion);
+            coming.come_wholly = bar.is_whole();
         }
-        coming.appearance.show(shown.placed, time, motion);
-        coming.look = coming.appearance.look(time, motion);
-        coming.come_wholly = coming.appearance.is_whole(time, motion);
         let sliding = shown
             .toolbar
             .as_ref()
             .is_some_and(|toolbar| coming.look.opacity > 0 && !toolbar.is_still());
-        if sliding || !coming.appearance.is_still(time, motion) {
+        if sliding {
             self.requests.push(HostRequest::Frame);
         }
         self.toolbar = shown;
@@ -261,13 +300,6 @@ impl NotebookShell {
     pub(super) const fn stop_toolbar_scrolling(&mut self) {
         if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
             toolbar.stop_scrolling();
-        }
-    }
-
-    pub(super) fn draw_toolbar(&self, display_list: &mut DisplayList) {
-        if let Some(toolbar) = self.toolbar.toolbar.as_ref() {
-            let coming = &self.toolbar.coming_and_going;
-            toolbar.draw(coming.look, coming.grows_from, display_list);
         }
     }
 

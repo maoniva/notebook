@@ -19,8 +19,10 @@ use crate::view_tree::wrapped::WrappedControl;
 
 mod describing_views;
 mod motion_views;
+mod paste_control_views;
 
-pub use motion_views::{Drag, ViewMotion, animation};
+pub use motion_views::{Drag, ViewMotion, animation, animation_with};
+pub use paste_control_views::{PasteControlPlace, paste_control_place};
 
 /// Whether a view cuts what the views inside it show to its own rectangle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,6 +100,7 @@ pub struct View<A> {
     pub(crate) layer: Option<LayerKind>,
     pub(crate) layer_while: Option<Derived<bool>>,
     pub(crate) motion: ViewMotion<A>,
+    pub(crate) paste_control: Option<PasteControlPlace>,
     pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     pub(crate) scroller: Option<ScrollerParts>,
     pub(crate) list: Option<ListParts<A>>,
@@ -141,11 +144,8 @@ impl<A> View<A> {
             shown_when: None,
             layer: None,
             layer_while: None,
-            motion: ViewMotion {
-                kept_animated: Vec::new(),
-                drag: None,
-                glide: None,
-            },
+            motion: ViewMotion::still(),
+            paste_control: None,
             group_numbers: None,
             scroller: None,
             list: None,

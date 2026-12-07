@@ -4,6 +4,7 @@ use reactive_values::derived_for_kit;
 
 use crate::animation::{Animated, DragAxis, DragRelease, Glide, Motion};
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
+use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::View;
@@ -22,6 +23,17 @@ pub struct ViewMotion<A> {
     pub kept_animated: Vec<Animated>,
     pub drag: Option<Drag<A>>,
     pub glide: Option<Glide>,
+}
+
+impl<A> ViewMotion<A> {
+    /// The motion of a view that nothing moves.
+    pub const fn still() -> Self {
+        Self {
+            kept_animated: Vec::new(),
+            drag: None,
+            glide: None,
+        }
+    }
 }
 
 impl<A: 'static> View<A> {
@@ -75,4 +87,27 @@ pub fn animation<A>(
                 value.is_running()
             })),
         )
+}
+
+/// The animation view, as [`animation`] makes it, whose group numbers a plain function gives of the animated value and
+/// a property's value, such as the point a bar grows from.
+#[must_use]
+pub fn animation_with<A, T: 'static>(
+    value: Animated,
+    with: impl Property<T>,
+    numbers: fn(f64, &T) -> GroupNumbers,
+    content: View<A>,
+) -> View<A> {
+    let mut view = View::new("animation", Style::COLUMN, vec![content]).declare_layer(
+        LayerKind::Animation,
+        Some(derived_for_kit("animation runs", move || {
+            value.is_running()
+        })),
+    );
+    view.motion.kept_animated.push(value);
+    view.group_numbers = Some(Box::new(move || {
+        let come = value.place();
+        with.read_with(|with| numbers(come, with))
+    }));
+    view
 }

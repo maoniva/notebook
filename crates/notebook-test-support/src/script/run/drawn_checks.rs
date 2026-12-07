@@ -6,7 +6,7 @@ use host_contract::Frame;
 use notebook_drawing::Typography;
 
 use crate::drawn_items::{drawn_items, placed_glyph_runs};
-use crate::script::controls_run::said_drawn_again;
+use crate::script::controls_run::{check_layer_groups_covering, said_drawn_again};
 use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::carets_of;
 use crate::script::drawn_in_steps::themes;
@@ -22,6 +22,10 @@ impl ScriptRun {
             said_drawn_again(expected),
             said_drawn_again(drawn)
         ))
+    }
+
+    pub(super) fn check_layer_groups(&self, expected: &[geometry::Rect]) -> Result<(), String> {
+        check_layer_groups_covering(self.host.last_frame(), expected)
     }
 
     pub(super) fn check_caret_drawn(&self, expected: Option<Point>) -> Result<(), String> {

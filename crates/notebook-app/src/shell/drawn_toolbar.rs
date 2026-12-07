@@ -77,7 +77,10 @@ impl NotebookShell {
         controls
     }
 
-    pub(super) fn paste_control_drawn(&self) -> Option<PlatformPasteControl> {
+    /// Where the platform's paste control goes over the toolbar's Paste control, as the frame being drawn lays it, while
+    /// the platform draws it and the toolbar is drawn.
+    #[must_use]
+    pub fn paste_control_drawn(&self) -> Option<PlatformPasteControl> {
         let paper = self.bounced_picture(self.host_state?).theme.paper;
         self.drawn_paste_control(paper)
     }

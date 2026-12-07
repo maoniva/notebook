@@ -175,6 +175,7 @@ impl<B: 'static> View<B> {
             layer: self.layer,
             layer_while: self.layer_while,
             motion: motion_across(self.motion, map),
+            paste_control: self.paste_control,
             group_numbers: self.group_numbers,
             scroller: self.scroller,
             list: self.list.map(|list| list_across(list, map)),

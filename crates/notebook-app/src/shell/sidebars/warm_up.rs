@@ -6,7 +6,6 @@ use host_contract::{
     HostState, HostTime, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
     PointerPhase,
 };
-use interface_kit::BarLook;
 use notebook_editor::{InterfaceModel, OpenSidebars, Sidebar};
 use notebook_model::{Formats, Id, NoteId, Time};
 use notebook_notes_sidebar::{NoteDialog, NoteDialogAsks};
@@ -48,10 +47,6 @@ const SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR: [Shown; 4] = [
     Shown::ControlsHoveredHeldAndOn,
 ];
 const NEW_NOTE_CONTROL_FADING: u8 = 128;
-const WHOLE_TOOLBAR: BarLook = BarLook {
-    opacity: u8::MAX,
-    scale: 1.0,
-};
 
 const VIEWS: [(Sidebar, Slide, Duration); 20] = [
     (Sidebar::Notes, Slide::Opening, millis(20)),
@@ -251,7 +246,7 @@ impl NotebookShell {
         for room_width in [width, width / 2.0] {
             toolbar.arrange_within(room_width);
             toolbar.place_at(Point::new(0.0, 0.0), area);
-            toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
+            toolbar.placed_bar().row.draw(display_list);
         }
         toolbar.arrange_within(width);
         toolbar.place_at(Point::new(0.0, 0.0), area);
@@ -261,7 +256,7 @@ impl NotebookShell {
             .zip(controls)
         {
             toolbar.handle_pointer(&pointed_at_middle_of(control, phase), time);
-            toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
+            toolbar.placed_bar().row.draw(display_list);
         }
     }
 }

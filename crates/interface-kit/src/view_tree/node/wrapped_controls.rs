@@ -7,7 +7,7 @@ use host_contract::{
 use crate::describing::ControlId;
 use crate::describing::moved_to_place;
 use crate::view_tree::node::Node;
-use crate::view_tree::view::SelectionSide;
+use crate::view_tree::view::{PasteControlPlace, SelectionSide};
 use crate::view_tree::wrapped::{ViewsSeen, WrappedControl};
 
 impl<A: Clone + 'static> Node<A> {
@@ -117,12 +117,25 @@ impl<A: Clone + 'static> Node<A> {
             .position(|child| child.selection_side == SelectionSide::Over)
     }
 
-    /// The platform paste control of the first wrapped control, in tree order, that gives one.
+    /// The platform paste control of the first wrapped control, in tree order, that gives one, or else of the first
+    /// view that places one.
     pub fn paste_control(&self) -> Option<PlatformPasteControl> {
+        self.wrapped_paste_control()
+            .or_else(|| self.placed_paste_control())
+    }
+
+    fn wrapped_paste_control(&self) -> Option<PlatformPasteControl> {
         self.wrapped
             .as_ref()
             .and_then(|wrapped| wrapped.paste_control())
-            .or_else(|| self.children.iter().find_map(Self::paste_control))
+            .or_else(|| self.children.iter().find_map(Self::wrapped_paste_control))
+    }
+
+    fn placed_paste_control(&self) -> Option<PlatformPasteControl> {
+        self.paste_control
+            .as_ref()
+            .and_then(PasteControlPlace::now)
+            .or_else(|| self.children.iter().find_map(Self::placed_paste_control))
     }
 
     pub fn advance_wrapped(&mut self, time: HostTime) {

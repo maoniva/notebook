@@ -8,7 +8,10 @@ use crate::{
 use segment_choice::SegmentChoice;
 
 mod bar_drawing;
+mod row_view;
 mod segment_choice;
+
+pub use row_view::{PlacedRow, bar_row};
 
 /// Controls and dividers laid out side by side in one row on a rounded bar of glass, which follows the pointer over
 /// them, scrolled sideways inside the bar.
