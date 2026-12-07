@@ -8,9 +8,9 @@
 # one made by `generate-library` with `--text note.txt` given 16 times, 16 notes.
 #
 # The list is at rest where its offset holds for 6 refreshes. For each move between two rests the last lines give
-# where it came to rest, how far past that rest it went, and its last step into the rest. The last line says whether
-# the list rested at its start, 0, after going past it, and at an end beyond 0 after going past that, and whether
-# every move's last step into its rest was a point or less.
+# where it came to rest, how far past that rest it went, and the largest of its last 3 steps into the rest. The last
+# line says whether the list rested at its start, 0, after going past it, and at its end, the greatest rest recorded,
+# after going past that, and whether every move's last 3 steps into its rest were a point or less each.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -23,10 +23,11 @@ SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$out" app sleep:1 \
   "drag:0.02,0.1,0,200,300,200,700" sleep:2.5 "drag:0.02,0.1,0,200,300,200,700" sleep:3 \
   "drag:0.05,0.3,0,200,350,200,550" sleep:3 shot:after-pull-down \
   "drag:0.02,0.1,0,200,700,200,300" sleep:2.5 "drag:0.02,0.1,0,200,700,200,300" sleep:3 \
-  "drag:0.05,0.3,0,200,550,200,350" sleep:4 shot:after-pull-up >/dev/null
+  "drag:0.05,0.3,0,200,550,200,350" sleep:7 shot:after-pull-up >/dev/null
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import os, re, sys
 REST_REFRESHES = 6
+LAST_STEPS = 3
 out = sys.argv[1]
 offsets = []
 for line in open(os.path.join(out, "app-scrolled-recording.txt")).read().splitlines():
@@ -48,17 +49,18 @@ for index, rested in enumerate(at_rest):
         start_of_rest = index - REST_REFRESHES + 1
         moves.append(offsets[moving_from - 1 : start_of_rest + 1])
         moving_from = None
+end_offset = max((move[-1] for move in moves), default=0.0)
 bounced_at_start = bounced_at_end = False
 small_last_steps = True
 for move in moves:
     rest = move[-1]
     came_back_down = max(move) > move[0]
     past = min(move) - rest if rest == 0.0 else (max(move) - rest if came_back_down else 0.0)
-    last_step = abs(move[-1] - move[-2])
+    last_step = max(abs(after - before) for before, after in zip(move[-LAST_STEPS - 1 :], move[-LAST_STEPS:]))
     small_last_steps &= last_step <= 1.0
     bounced_at_start |= rest == 0.0 and past < 0.0
-    bounced_at_end |= rest > 0.0 and past > 0.0
-    print(f"rests at {rest:.3f}, {past:+.3f} past it; last step {last_step:.3f}")
+    bounced_at_end |= rest == end_offset > 0.0 and past > 0.0
+    print(f"rests at {rest:.3f}, {past:+.3f} past it; largest of the last steps {last_step:.3f}")
 expected = bounced_at_start and bounced_at_end and small_last_steps
 print("ALL AS EXPECTED" if expected else "NOT AS EXPECTED")
 PY
