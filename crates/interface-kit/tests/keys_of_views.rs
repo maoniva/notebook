@@ -4,10 +4,10 @@ use interface_kit::{
     opens_menu, presses_button,
 };
 
-use crate::view_tree::{rect, sized};
-use crate::view_tree_keys::{
+use crate::view_tree::logged_app::{
     BUTTON, Log, Logged, Values, letter, log_view, logged, press_key, started, tab,
 };
+use crate::view_tree::{rect, sized};
 
 fn menu_button(values: &Values) -> View<Logged> {
     column((

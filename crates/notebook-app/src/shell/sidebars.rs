@@ -5,8 +5,8 @@ use host_contract::{
     PointerShape, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use interface_kit::{
-    ControlId, OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars,
-    SidebarsRoom, SidebarsSizes,
+    ControlDescriptions, ControlId, OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange,
+    SidebarWidths, Sidebars, SidebarsRoom, SidebarsSizes,
 };
 use notebook_drawing::{
     INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, LONGEST_TEXT_WIDTH,
@@ -23,6 +23,7 @@ use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 
 pub(super) const SHOW_NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
+const SHOW_INFO_SIDEBAR_BUTTON: ControlId = ControlId::new("info sidebar button", 0);
 
 /// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
 /// leave it, as last laid out, with the menu bar that shows or hides them, as last asked of the host.
@@ -295,8 +296,8 @@ impl NotebookShell {
 
     /// The strip's two groups, or the desktop sidebars' panels and buttons.
     #[must_use]
-    pub fn sidebars_described(&self) -> interface_kit::ControlDescriptions {
-        let mut descriptions = interface_kit::ControlDescriptions::default();
+    pub fn sidebars_described(&self) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
         self.describe_strip(&mut descriptions);
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
             return descriptions;
@@ -304,20 +305,16 @@ impl NotebookShell {
         for (side, sidebar, button) in [
             (
                 SidebarSide::Left,
-                ("notes sidebar", "Notes Sidebar"),
-                (SHOW_NOTES_SIDEBAR_BUTTON.control, "Show Notes Sidebar"),
+                (ControlId::new("notes sidebar", 0), "Notes Sidebar"),
+                (SHOW_NOTES_SIDEBAR_BUTTON, "Show Notes Sidebar"),
             ),
             (
                 SidebarSide::Right,
-                ("info sidebar", "Info Sidebar"),
-                ("info sidebar button", "Show Info Sidebar"),
+                (ControlId::new("info sidebar", 0), "Info Sidebar"),
+                (SHOW_INFO_SIDEBAR_BUTTON, "Show Info Sidebar"),
             ),
         ] {
-            let described = sidebars.describe_side(
-                side,
-                (interface_kit::ControlId::new(sidebar.0, 0), sidebar.1),
-                (interface_kit::ControlId::new(button.0, 0), button.1),
-            );
+            let described = sidebars.describe_side(side, sidebar, button);
             for description in described {
                 descriptions.push(description);
             }
