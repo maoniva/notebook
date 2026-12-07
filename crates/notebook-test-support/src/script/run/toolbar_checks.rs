@@ -1,7 +1,7 @@
 use geometry::{Rect, Scaling};
 
 use super::ScriptRun;
-use crate::drawn_items::laid_out_items;
+use crate::drawn_items::{DrawnRow, first_row_drawn, laid_out_items};
 use crate::script::drawn_fills::toolbars_of;
 use crate::script::drawn_in_steps::themes;
 use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
@@ -67,11 +67,16 @@ impl ScriptRun {
         Ok(())
     }
 
+    fn drawn_toolbar_row(&self) -> Option<DrawnRow> {
+        let frame = self.host.last_frame()?;
+        let (_, kit) = themes(self.host.state().preferences.appearance);
+        first_row_drawn(frame, kit.row_fill, kit.row_shadow)
+    }
+
     fn check_toolbar_animation(&self, step: &ToolbarStep) -> Result<(), String> {
-        let app = self.host.app();
         match *step {
             ToolbarStep::ExpectChosenHeading(expected) => {
-                let drawn = app.drawn_chosen_heading();
+                let drawn = self.host.app().drawn_chosen_heading();
                 if drawn == expected {
                     Ok(())
                 } else {
@@ -81,7 +86,7 @@ impl ScriptRun {
                 }
             }
             ToolbarStep::ExpectToolbarOpacity(expected) => {
-                let drawn = app.drawn_toolbar_opacity();
+                let drawn = self.drawn_toolbar_row().map_or(0, |row| row.opacity);
                 if drawn == expected {
                     Ok(())
                 } else {
@@ -91,7 +96,9 @@ impl ScriptRun {
                 }
             }
             ToolbarStep::ExpectToolbarScaling(expected) => {
-                let drawn = app.drawn_toolbar_scaling();
+                let drawn = self
+                    .drawn_toolbar_row()
+                    .map_or(Scaling::NONE, |row| row.scaling);
                 if scalings_match(drawn, expected) {
                     Ok(())
                 } else {

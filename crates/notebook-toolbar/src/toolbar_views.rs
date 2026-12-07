@@ -7,11 +7,11 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 /// How the toolbar comes and goes, beside how far it has come: by a fade or a grow, and the point it grows from, in
-/// the app area.
+/// the app area; with no motion before the first frame places it, when it shows nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ToolbarGrowth {
-    /// How it comes and goes.
-    pub motion: BarMotion,
+pub struct ToolbarComingAndGoing {
+    /// How it comes and goes, which the host's pointer and the theme decide, once a frame has placed it.
+    pub motion: Option<BarMotion>,
     /// The point of its edge it grows from and shrinks into.
     pub grows_from: Point,
 }
@@ -27,7 +27,7 @@ pub struct ToolbarProps {
     /// How far the toolbar has come.
     pub coming: BarComing,
     /// How it comes and goes, and the point it grows from.
-    pub growth: Reactive<ToolbarGrowth>,
+    pub coming_and_going: Reactive<ToolbarComingAndGoing>,
     /// Where the platform's paste control goes, while the platform draws it over the Paste control.
     pub paste_control: Reactive<Option<PlatformPasteControl>>,
 }
@@ -53,14 +53,25 @@ pub fn toolbar_views<A: 'static>(props: ToolbarProps) -> View<A> {
     .named("toolbar rows")
     .style(AT_THE_APP_AREA_ORIGIN);
     column((
-        animation_with(props.coming.come(), props.growth, toolbar_numbers, bars)
-            .named("toolbar animation")
-            .style(AT_THE_APP_AREA_ORIGIN),
+        animation_with(
+            props.coming.come(),
+            props.coming_and_going,
+            toolbar_numbers,
+            bars,
+        )
+        .named("toolbar animation")
+        .style(AT_THE_APP_AREA_ORIGIN),
         paste_control_place(props.paste_control),
     ))
     .style(AT_THE_APP_AREA_ORIGIN)
 }
 
-fn toolbar_numbers(come: f64, growth: &ToolbarGrowth) -> GroupNumbers {
-    bar_group_numbers(come, growth.motion, growth.grows_from)
+fn toolbar_numbers(come: f64, coming_and_going: &ToolbarComingAndGoing) -> GroupNumbers {
+    coming_and_going.motion.map_or(
+        GroupNumbers {
+            opacity: 0,
+            ..GroupNumbers::NONE
+        },
+        |motion| bar_group_numbers(come, motion, coming_and_going.grows_from),
+    )
 }

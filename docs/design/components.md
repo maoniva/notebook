@@ -674,9 +674,12 @@ a running animation declares a layer.
   function gives of the value and of a property's value, such as the point a bar grows from.
 - **A bar's coming and going** (#337), `bar_coming(name)`, is a `BarComing`: an animated value of how far a bar of
   controls has come, from 0 for gone to 1 for come wholly, with its goal, which its user moves with `show(shown,
-  BarMotion)` and puts back to gone at once with `start_afresh`. A fade moves it by `Motion::Paced`, and a grow by
-  `Motion::SpringFromRest`, its shrink cut off at the first millisecond from which it draws at no opacity, so a gone
-  bar is still and asks for no frames. `bar_group_numbers` turns it into an animation view's opacity and scaling. The
+  BarMotion)` and puts back to gone at once with `start_afresh`. A fade moves it by `Motion::Paced`, which runs its
+  whole time out, its last few milliseconds drawn at no opacity, as `BarAppearance`'s fade does; a grow moves it by
+  `Motion::SpringFromRest`, its shrink cut off at the first millisecond from which it draws at no opacity. Either way
+  a gone bar at rest is still and asks for no frames. A move keeps the motion it started with until it rests, while
+  its look takes the motion of the frame, which differ only when the pointer changes kind mid move, from a fade to a
+  grow, and then for that one move. `bar_group_numbers` turns it into an animation view's opacity and scaling. The
   toolbar's fade and grow use it (`docs/design/toolbar.md`, "The toolbar's views").
 - **A change of size or layout** is laid out at its end state at once. A view that grows or shrinks is drawn again
   once, at its new size, as any change of size draws it, and its size is not animated: a scale of its group would
@@ -688,7 +691,10 @@ a running animation declares a layer.
   `Animation` layer while it glides. A view whose content truly must be laid out at each size on the way, such as a
   panel whose words wrap again as it widens, would need a style length read from an animated value, laid out and
   drawn again with everything after it in each frame; no view of this phase needs one, so it is not built
-  (`docs/not-yet.md`), and a view built so says so in its own description.
+  (`docs/not-yet.md`), and a view built so says so in its own description. A bar of controls growing in or
+  shrinking away with a finger is the one scale of a group: it copies iOS's edit menu, which grows as one picture,
+  its words stretched with it, from a fifth of its size about the point it grows from, and its layout does not
+  change as it grows.
 - **One view becoming another**, such as a row opening into a screen: the row and the screen are two views, each its
   own layer, and the change is two animation views on one value from 0 to 1, the row's group scaled and moved from its
   own rectangle to the screen's and faded out, the screen's from the row's rectangle to its own and faded in, with

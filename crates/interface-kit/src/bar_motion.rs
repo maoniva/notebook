@@ -1,4 +1,3 @@
-use geometry::pixels_from_f64;
 use host_contract::HostTime;
 
 use crate::{Fade, FadeTimes};
@@ -42,10 +41,7 @@ impl Spring {
         if millis >= f64::from(self.settle_millis) || millis <= 0.0 {
             return (share, 0.0);
         }
-        let natural = std::f64::consts::TAU / (f64::from(self.response_millis) / 1000.0);
-        let damping = f64::from(self.damping_percent) / 100.0;
-        let decay = damping * natural;
-        let swing = natural * damping.mul_add(-damping, 1.0).sqrt();
+        let (decay, swing) = self.decay_and_swing();
         let pace = (-decay * seconds).exp()
             * (swing * seconds).sin()
             * (decay.mul_add(decay / swing, swing));
@@ -60,13 +56,17 @@ impl Spring {
             return 0.0;
         }
         let seconds = elapsed_millis / 1000.0;
-        let natural = std::f64::consts::TAU / (f64::from(self.response_millis) / 1000.0);
-        let damping = f64::from(self.damping_percent) / 100.0;
-        let decay = damping * natural;
-        let swing = natural * damping.mul_add(-damping, 1.0).sqrt();
+        let (decay, swing) = self.decay_and_swing();
         let left = (-decay * seconds).exp()
             * (decay / swing).mul_add((swing * seconds).sin(), (swing * seconds).cos());
         1.0 - left
+    }
+
+    fn decay_and_swing(self) -> (f64, f64) {
+        let natural = std::f64::consts::TAU / (f64::from(self.response_millis) / 1000.0);
+        let damping = f64::from(self.damping_percent) / 100.0;
+        let decay = damping * natural;
+        (decay, natural * damping.mul_add(-damping, 1.0).sqrt())
     }
 }
 
@@ -137,15 +137,7 @@ impl BarAppearance {
                 opacity: self.fade.opacity(time, times),
                 scale: 1.0,
             },
-            BarMotion::Grow(times) => {
-                let grown = self.grown(time, times);
-                let smallest = f64::from(times.smallest_percent) / 100.0;
-                let opacity = geometry::opacity_nearest(grown * 255.0);
-                BarLook {
-                    opacity,
-                    scale: pixels_from_f64((1.0 - smallest).mul_add(grown, smallest)),
-                }
-            }
+            BarMotion::Grow(times) => crate::bar_look(self.grown(time, times), motion),
         }
     }
 

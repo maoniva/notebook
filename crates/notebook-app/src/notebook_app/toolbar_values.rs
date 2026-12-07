@@ -1,6 +1,6 @@
 use host_contract::PlatformPasteControl;
 use interface_kit::{BarComing, PlacedRow, bar_coming};
-use notebook_toolbar::{ToolbarGrowth, ToolbarProps};
+use notebook_toolbar::{ToolbarComingAndGoing, ToolbarProps};
 use reactive_values::Reactive;
 
 use super::SharedShell;
@@ -11,7 +11,7 @@ pub(super) struct ToolbarValues {
     bar: Reactive<PlacedRow>,
     menu: Reactive<PlacedRow>,
     coming: BarComing,
-    growth: Reactive<ToolbarGrowth>,
+    coming_and_going: Reactive<ToolbarComingAndGoing>,
     paste_control: Reactive<Option<PlatformPasteControl>>,
 }
 
@@ -21,18 +21,21 @@ impl ToolbarValues {
         shell.borrow_mut().keep_toolbar_coming(coming);
         let shell = shell.borrow();
         Self {
-            bar: Reactive::new("toolbar bar look", shell.toolbar_bar_look()),
-            menu: Reactive::new("toolbar menu look", shell.toolbar_menu_look()),
+            bar: Reactive::new("toolbar placed bar", shell.toolbar_placed_bar()),
+            menu: Reactive::new("toolbar placed menu", shell.toolbar_placed_menu()),
             coming,
-            growth: Reactive::new("toolbar growth", shell.toolbar_growth()),
+            coming_and_going: Reactive::new(
+                "toolbar coming and going",
+                shell.toolbar_coming_and_going(),
+            ),
             paste_control: Reactive::new("toolbar paste control", shell.paste_control_drawn()),
         }
     }
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
-        self.bar.set(shell.toolbar_bar_look());
-        self.menu.set(shell.toolbar_menu_look());
-        self.growth.set(shell.toolbar_growth());
+        self.bar.set(shell.toolbar_placed_bar());
+        self.menu.set(shell.toolbar_placed_menu());
+        self.coming_and_going.set(shell.toolbar_coming_and_going());
         self.paste_control.set(shell.paste_control_drawn());
     }
 
@@ -41,7 +44,7 @@ impl ToolbarValues {
             bar: self.bar,
             menu: self.menu,
             coming: self.coming,
-            growth: self.growth,
+            coming_and_going: self.coming_and_going,
             paste_control: self.paste_control,
         }
     }

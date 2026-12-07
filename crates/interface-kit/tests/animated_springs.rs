@@ -2,7 +2,8 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{App, Frame, HostEvent, HostEventKind, HostRequest, PointerPhase};
 use interface_kit::{
-    DrawContext, Goal, KitApp, KitParts, Motion, SpringTimes, View, animated, column,
+    DrawContext, Ease, Easing, Goal, KitApp, KitParts, Motion, Spring, SpringTimes, View, animated,
+    column,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
@@ -67,11 +68,15 @@ fn moving_mark(values: &Values) -> View<Move> {
 }
 
 fn moved_on(damping_percent: u8, rests_within: f64) -> KitApp<Model, Values, Move> {
-    set_check_switch(CheckSwitch::On);
     let motion = Motion::Spring(SpringTimes {
         response_millis: 400,
         damping_percent,
     });
+    moved_by(motion, rests_within)
+}
+
+fn moved_by(motion: Motion, rests_within: f64) -> KitApp<Model, Values, Move> {
+    set_check_switch(CheckSwitch::On);
     let mut app = KitApp::new(KitParts {
         model: Model {
             goal: Goal { place: 0.0, motion },
@@ -155,4 +160,36 @@ fn a_spring_that_rests_within_no_distance_comes_to_rest_all_the_same() {
 
     assert_eq!(places_at(&mut app, &[100]), vec![46.56]);
     assert_eq!(place_at_rest(&mut app, 60_000), Some(100.0));
+}
+
+#[test]
+fn a_paced_move_takes_its_time_for_each_unit_of_distance_and_then_rests() {
+    let mut app = moved_by(
+        Motion::Paced(Ease {
+            millis: 2,
+            easing: Easing::Linear,
+        }),
+        1e-6,
+    );
+
+    assert_eq!(places_at(&mut app, &[50, 100, 150]), vec![25.0, 50.0, 75.0]);
+    assert_eq!(place_at_rest(&mut app, 200), Some(100.0));
+}
+
+#[test]
+fn a_spring_from_rest_starts_still_overshoots_and_is_cut_off_at_its_goal_at_its_settle_time() {
+    let mut app = moved_by(
+        Motion::SpringFromRest(Spring {
+            response_millis: 192,
+            damping_percent: 85,
+            settle_millis: 266,
+        }),
+        1e-6,
+    );
+
+    assert_eq!(
+        places_at(&mut app, &[30, 60, 200]),
+        vec![27.64, 64.23, 100.55]
+    );
+    assert_eq!(place_at_rest(&mut app, 266), Some(100.0));
 }

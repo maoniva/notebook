@@ -246,9 +246,7 @@ impl NotebookShell {
         for room_width in [width, width / 2.0] {
             toolbar.arrange_within(room_width);
             toolbar.place_at(Point::new(0.0, 0.0), area);
-            if let Some(row) = toolbar.placed_bar().row {
-                row.draw(display_list);
-            }
+            toolbar.draw_bar(display_list);
         }
         toolbar.arrange_within(width);
         toolbar.place_at(Point::new(0.0, 0.0), area);
@@ -258,9 +256,7 @@ impl NotebookShell {
             .zip(controls)
         {
             toolbar.handle_pointer(&pointed_at_middle_of(control, phase), time);
-            if let Some(row) = toolbar.placed_bar().row {
-                row.draw(display_list);
-            }
+            toolbar.draw_bar(display_list);
         }
     }
 }

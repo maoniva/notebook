@@ -28,4 +28,4 @@ pub use placement::{
 };
 pub use row_scrolling::TOOLBAR_ROW_SCROLLER;
 pub use toolbar::{SelectionHolds, Toolbar, ToolbarResponse, ToolbarState};
-pub use toolbar_views::{ToolbarGrowth, ToolbarProps, toolbar_views};
+pub use toolbar_views::{ToolbarComingAndGoing, ToolbarProps, toolbar_views};

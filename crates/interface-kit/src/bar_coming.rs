@@ -42,7 +42,8 @@ pub fn bar_coming(name: &'static str) -> BarComing {
 }
 
 impl BarComing {
-    /// Starts it coming when `shown`, and going when not, by `motion`, from where it is, unless it is already.
+    /// Starts it coming when `shown`, and going when not, by `motion`, from where it is, unless it is already; a move
+    /// keeps the motion it started with until it rests.
     pub fn show(self, shown: bool, motion: BarMotion) {
         if self.is_shown() == shown {
             return;
@@ -67,7 +68,7 @@ impl BarComing {
         self.goal.get_untracked_for_kit().place > 0.0
     }
 
-    /// How it is drawn in this frame.
+    /// How it is drawn in this frame by `motion`, which may differ from the motion its move started with.
     #[must_use]
     pub fn look(self, motion: BarMotion) -> BarLook {
         bar_look(self.come.place(), motion)

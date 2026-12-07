@@ -4,10 +4,7 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::Point;
-use host_contract::{
-    EventOutcome, HitKind, HostEvent, HostRequest, HostTime, PlatformPasteControl,
-    TextInputDocument,
-};
+use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest, HostTime, TextInputDocument};
 use reactive_values::Reactive;
 
 use crate::describing::{ControlDescriptions, ControlId};
@@ -70,11 +67,6 @@ pub trait WrappedControl: Any {
     /// its order: the kit's focus follows it, so that the keys reach a view it names. `None` leaves the kit's focus to
     /// itself.
     fn keyboard_focus(&self) -> Option<ControlId> {
-        None
-    }
-
-    /// The platform's paste control it shows, on a host whose paste control is the platform's, after it was drawn.
-    fn paste_control(&self) -> Option<PlatformPasteControl> {
         None
     }
 }

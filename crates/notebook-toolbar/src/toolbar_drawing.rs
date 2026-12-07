@@ -1,3 +1,4 @@
+use drawing::DisplayList;
 use geometry::Rect;
 use interface_kit::PlacedRow;
 
@@ -22,6 +23,13 @@ impl Toolbar {
     #[must_use]
     pub fn placed_bar(&self) -> PlacedRow {
         self.row.placed_for_view()
+    }
+
+    /// Draws the bar as its view does, onto `display_list`, as a renderer is warmed up with.
+    pub fn draw_bar(&self, display_list: &mut DisplayList) {
+        if let Some(row) = self.placed_bar().row {
+            row.draw(display_list);
+        }
     }
 
     /// The more control's menu as its view draws it, with no row while it is closed.

@@ -7,6 +7,9 @@ use host_contract::Frame;
 use crate::drawn_items::font_tables::{FontTables, GlyphBox};
 
 mod font_tables;
+mod rows_drawn;
+
+pub use rows_drawn::{DrawnRow, first_row_drawn};
 
 /// One thing a frame drew, as a host would see it on screen: in the app area's coordinates, inside every clip around
 /// it, and moved, scaled, turned and faded by every group around it.
