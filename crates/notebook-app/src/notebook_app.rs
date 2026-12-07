@@ -12,6 +12,7 @@ use interface_kit::{
     ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length, Placing, RowGlide,
     RowReveal, Style, View, WrappedShared, column, component, wrapped,
 };
+use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, InfoSidebarProps, info_sidebar};
 use notebook_model::Time;
 use notebook_notes_sidebar::{
     NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook,
@@ -44,6 +45,8 @@ struct RootValues {
     note_list_offset: Reactive<f64>,
     search_asked_again: Reactive<u64>,
     notes_found: Worker<NotesFound>,
+    info_sidebar: Reactive<InfoSidebarLook>,
+    info_sidebar_notes: Reactive<Vec<HeaderNote>>,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -56,6 +59,8 @@ enum AppNews {
     NoteRowPressed(NoteRowPress),
     SearchEdited(String),
     SearchFinished(FieldEnd),
+    DatesPressed,
+    NoteActionsPressed(u64),
 }
 
 fn make_search(
@@ -108,6 +113,11 @@ fn make_values(shell: &SharedShell) -> RootValues {
         note_list_offset,
         search_asked_again,
         notes_found,
+        info_sidebar: Reactive::new("info sidebar look", shell.borrow().info_sidebar_look()),
+        info_sidebar_notes: Reactive::new(
+            "info sidebar notes",
+            shell.borrow().info_sidebar_notes(),
+        ),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -131,6 +141,8 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.marked_note_row.set(shell.marked_note_row());
     values.revealed_note_row.set(shell.revealed_note_row());
     values.glided_note_row.set(shell.glided_note_row());
+    values.info_sidebar.set(shell.info_sidebar_look());
+    values.info_sidebar_notes.set(shell.info_sidebar_notes());
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -144,6 +156,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
         AppNews::SearchEdited(text) => shell.borrow_mut().edit_search(text),
         AppNews::SearchFinished(end) => shell.borrow_mut().finish_search(end),
+        AppNews::DatesPressed => shell.borrow_mut().press_dates(),
+        AppNews::NoteActionsPressed(key) => shell.borrow_mut().press_note_actions(key),
     }
     shell
 }
@@ -213,6 +227,17 @@ fn root(values: &RootValues) -> View<AppNews> {
             notes_sidebar,
         )
         .named("notes sidebar views"),
+        component(
+            "info sidebar",
+            InfoSidebarProps {
+                look: values.info_sidebar,
+                notes: values.info_sidebar_notes,
+                dates_pressed: || AppNews::DatesPressed,
+                note_actions_pressed: AppNews::NoteActionsPressed,
+            },
+            info_sidebar,
+        )
+        .named("info sidebar views"),
         screen(Screen::Toolbar, values.shell),
         screen(Screen::KeyboardFocus, values.shell),
         screen(Screen::Menus, values.shell),

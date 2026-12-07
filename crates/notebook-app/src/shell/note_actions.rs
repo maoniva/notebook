@@ -1,5 +1,5 @@
 use geometry::{Point, Rect};
-use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent};
+use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime};
 use interface_kit::{
     ControlId, Dialog, DialogBody, DialogButton, DialogButtonKind, DialogContent, MenuOpened,
 };
@@ -17,29 +17,8 @@ pub const CANCEL_BUTTON: u32 = 0;
 pub const SET_BUTTON: u32 = 1;
 
 impl NotebookShell {
-    pub(super) fn note_actions_button_takes_pointer(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-    ) -> bool {
-        let Some(info) = self.sidebars.info.as_mut() else {
-            return false;
-        };
-        let press = info.handle_pointer(pointer);
-        if press.redraw {
-            self.requests.push(HostRequest::Frame);
-        }
-        if let Some(note) = press.pressed {
-            self.open_note_actions(
-                note,
-                MenuOpened {
-                    by_key: false,
-                    time,
-                },
-                OpenedActions::Menu,
-            );
-        }
-        press.taken
+    pub(super) fn open_note_actions_menu(&mut self, note: NoteId, opened_by: MenuOpened) {
+        self.open_note_actions(note, opened_by, OpenedActions::Menu);
     }
 
     pub(super) fn open_note_actions_menu_by_key(&mut self, note: NoteId, time: HostTime) {

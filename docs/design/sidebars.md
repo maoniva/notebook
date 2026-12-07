@@ -743,9 +743,35 @@ sidebars only.
 
 The info sidebar has no scroll view of its own. Its headers are part of what the notebook's scroll view scrolls,
 drawn in a second column: `notebook-app` gives `notebook-info-sidebar` where each note's text lies on screen, from
-the notebook view, and it places a header for each. Both are drawn in the same frame from the same viewport offset
-and the same bounce, and both are moved by the same fraction of a pixel that follows a host's scroller
-(`docs/design/scroll-view.md`), so a header never lags its note.
+the notebook view, and it places a header for each. Both are worked out for the same frame from the same viewport
+offset and the same bounce, so a header never lags its note. The headers lie at whole pixels, as every view does, so
+while a host's scroller moves the notebook view by a fraction of a pixel a header may lie that fraction from its note.
+
+### The info sidebar as views
+
+Rewritten by #335 (spec #308, the component kit). `notebook-info-sidebar`'s `info_sidebar(props)` is a function that
+returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope, after the
+notes sidebar's views and under the toolbar, the keyboard's focus, the menus and the dialogs.
+
+- **Its props**, `InfoSidebarProps`: two reactive values that `notebook-app` stamps after each action, event and
+  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the wall
+  clock's time now, how dates read, the theme and the opacity the chrome fades it to) and the notes whose headers may
+  show, each where its text lies on screen, its place in the notebook and its dates; and the plain functions that make
+  the actions a press on a date line and on a Note Actions button send.
+- **The headers are a derived value** of the look and the notes, `shown_headers`: where each header lies, by the rule
+  below, and its two lines in words, worked out against the look's time now, so dates read as they did. As the notebook
+  view scrolls the shell stamps the notes' new places, the derived value moves the headers, and only a header that
+  comes into view or whose words change draws again; a header that moves, or slides under the header band, draws
+  nothing again (`info-sidebar-draws-again-only-the-headers-that-change`).
+- **What it holds**: the kit's `views_by_key` of the headers, by a key hashed from the note's id, inside a view cut to
+  the part of the sidebar that shows below the pin top. Each header holds its two date lines, each a view drawing its
+  label and its date and sending the dates' action on a press, and its Note Actions button, which draws the kit's
+  header button, filled while the pointer is over it, and sends the note actions' action with the header's key. The
+  whole fades with the info sidebar's chrome through its group numbers.
+- **What stays the shell's.** The shell keeps the same headers, worked out by the same function, as `InfoSidebar`:
+  it describes them, finds the note of a pressed header's key, opens the Note Actions menu and calendar from the
+  button's place, and moves the keyboard's focus among them, as before. The menu and the calendar stay wrapped
+  controls until #339 (`docs/not-yet.md`).
 
 **Placing a header.** For a note whose text, its blocks without its margins, lies from `text_top` to `text_bottom`
 on screen:

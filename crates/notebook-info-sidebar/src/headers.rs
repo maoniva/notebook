@@ -1,0 +1,200 @@
+use geometry::{Point, Rect, Size};
+use interface_kit::Theme;
+use notebook_editor::DatesRead;
+use notebook_model::{NoteId, Time};
+
+use crate::dates::{date_words, written_day_words};
+use crate::header_places::{HeaderRoom, NoteTextOnScreen, place_headers};
+use crate::theme::{
+    HEADER_HEIGHT, HEADER_LEFT_PADDING, HEADER_RIGHT_PADDING, LINE_GAP, LINE_HEIGHT,
+    NOTE_ACTIONS_GAP_TO_EDGE,
+};
+
+const CREATED: &str = "Created";
+const WRITTEN: &str = "Written";
+const EDITED: &str = "Edited";
+
+/// A note the info sidebar may give a header: where its text lies on screen, which of the notebook's notes it is,
+/// and its dates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HeaderNote {
+    /// Where its text lies on screen.
+    pub text: NoteTextOnScreen,
+    /// Its place in the notebook, from 1.
+    pub number: usize,
+    /// When a person began it.
+    pub created: Time,
+    /// When a person last changed it.
+    pub modified: Time,
+    /// The day a person says it was written, as days since the Unix epoch, when one is set.
+    pub written: Option<i32>,
+}
+
+/// How the info sidebar shows, apart from its notes: where its content is laid out, what of it shows, how its dates
+/// read and how much of it shows while the chrome fades.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InfoSidebarLook {
+    /// Where the sidebar's content is laid out, at its whole width.
+    pub content: Rect,
+    /// The part of the app area the sidebar covers now.
+    pub shown: Rect,
+    /// The highest a header of a note being read rises.
+    pub pin_top: f32,
+    /// The wall clock's time now, which relative dates count from.
+    pub now: Time,
+    /// How the dates read.
+    pub dates_read: DatesRead,
+    /// The theme it is drawn in.
+    pub theme: Theme,
+    /// How much of it shows: from 0 for none of it to 255 for all of it.
+    pub opacity: u8,
+}
+
+impl InfoSidebarLook {
+    /// A sidebar that shows nothing.
+    pub const HIDDEN: Self = Self {
+        content: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
+        shown: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
+        pin_top: 0.0,
+        now: Time::from_unix_millis(0),
+        dates_read: DatesRead::Full,
+        theme: Theme::LIGHT,
+        opacity: u8::MAX,
+    };
+
+    /// The part of the sidebar that shows below the pin top, which clips the headers.
+    #[must_use]
+    pub fn clip(&self) -> Rect {
+        let top = self.shown.origin.y.max(self.pin_top);
+        let bottom = self.shown.origin.y + self.shown.size.height;
+        Rect::new(
+            Point::new(self.shown.origin.x, top),
+            Size::new(self.shown.size.width, (bottom - top).max(0.0)),
+        )
+    }
+
+    pub(crate) fn note_actions_size(&self) -> Size {
+        Size::new(
+            f32::from(self.theme.sizes.sidebar_button_width),
+            f32::from(self.theme.sizes.sidebar_button_height),
+        )
+    }
+}
+
+impl Default for InfoSidebarLook {
+    fn default() -> Self {
+        Self::HIDDEN
+    }
+}
+
+/// One line of a header: its label and its date in words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeaderLine {
+    pub(crate) label: &'static str,
+    pub(crate) date: String,
+}
+
+/// A note's header as it shows: its note, the note's place in the notebook, where it lies in the app area and its
+/// two lines.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ShownHeader {
+    pub(crate) note: NoteId,
+    pub(crate) number: usize,
+    pub(crate) place: Rect,
+    pub(crate) lines: [HeaderLine; 2],
+}
+
+impl ShownHeader {
+    /// The key its views are kept by while it shows.
+    #[must_use]
+    pub fn key(&self) -> u64 {
+        header_key(self.note)
+    }
+
+    /// Where its date line at `index` lies in the app area: 16 in from its left, 8 in from its right.
+    pub(crate) fn line_rect(&self, index: usize) -> Rect {
+        let left = self.place.origin.x + HEADER_LEFT_PADDING;
+        let right = self.place.origin.x + self.place.size.width - HEADER_RIGHT_PADDING;
+        Rect::new(
+            Point::new(left, line_top(self.place.origin.y, index)),
+            Size::new((right - left).max(0.0), LINE_HEIGHT),
+        )
+    }
+
+    /// Where its Note Actions button lies in the app area: 8 in from the sidebar's edge, centred in its height.
+    pub(crate) fn note_actions_rect(&self, size: Size) -> Rect {
+        Rect::new(
+            Point::new(
+                self.place.origin.x + self.place.size.width - NOTE_ACTIONS_GAP_TO_EDGE - size.width,
+                self.place.origin.y + ((HEADER_HEIGHT - size.height) / 2.0).round(),
+            ),
+            size,
+        )
+    }
+}
+
+/// The headers that show for `notes`, in notebook order with the one after the last in view when there is one, as
+/// `look` lays them out: a header beside each note whose text is in view, holding the note's Created line, or Written
+/// when a written day is set, and its Edited line, its dates in words at the look's time now.
+#[must_use]
+pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownHeader> {
+    let texts: Vec<NoteTextOnScreen> = notes.iter().map(|note| note.text).collect();
+    let room = HeaderRoom {
+        pin_top: look.pin_top,
+        bottom: look.content.origin.y + look.content.size.height,
+    };
+    place_headers(&texts, room)
+        .iter()
+        .filter_map(|place| {
+            let note = notes.iter().find(|note| note.text.note == place.note)?;
+            let first_line = note.written.map_or_else(
+                || HeaderLine {
+                    label: CREATED,
+                    date: date_words(note.created, look.now, look.dates_read),
+                },
+                |day| HeaderLine {
+                    label: WRITTEN,
+                    date: written_day_words(day, look.now, false),
+                },
+            );
+            Some(ShownHeader {
+                note: note.text.note,
+                number: note.number,
+                place: Rect::new(
+                    Point::new(look.content.origin.x, place.top),
+                    Size::new(look.content.size.width, HEADER_HEIGHT),
+                ),
+                lines: [
+                    first_line,
+                    HeaderLine {
+                        label: EDITED,
+                        date: date_words(note.modified, look.now, look.dates_read),
+                    },
+                ],
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn line_top(header_top: f32, index: usize) -> f32 {
+    let lines_height = LINE_HEIGHT.mul_add(2.0, LINE_GAP);
+    let first = header_top + ((HEADER_HEIGHT - lines_height) / 2.0).round();
+    if index == 0 {
+        first
+    } else {
+        first + LINE_HEIGHT + LINE_GAP
+    }
+}
+
+/// The key a note's header is kept by: a hash of the note's id, never 0.
+#[must_use]
+pub fn header_key(note: NoteId) -> u64 {
+    let hash = note
+        .id()
+        .to_bytes()
+        .iter()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, &byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        });
+    hash.max(1)
+}
