@@ -299,9 +299,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn show_focus(&self) {
-        let focused = self.focus.focused();
         self.tree
-            .show_focus(focused, self.focus.shows() && focused != self.focus.main());
+            .show_focus(self.focus.focused(), self.focus.ring_shows());
     }
 
     fn lay_out(&mut self, area: Size, scale: f32) {

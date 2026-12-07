@@ -475,14 +475,17 @@ root that holds no wrapped control lies among the wrapped screens. So:
 - The kit's focus runs the other way too (#532), so that an app's wrapped controls can follow it rather than keep a
   focus of their own. `ViewsSeen::focus`, a `FocusSeen`, tells every wrapped control, after each event and before each
   frame, the control the kit's focus is on and whether the kit draws its ring, every time and not only when a view
-  moved it. A wrapped control asks to move the focus through `WrappedControl::take_focus_request`, which the kit reads
-  after each event and after telling the wrapped controls of the views: a `FocusRequest::MoveTo { control, cause }` to a
+  moved it. A wrapped control asks to move the focus through `WrappedControl::take_focus_request`, which the kit
+  takes each time it tells the wrapped controls of the views, once before telling them and once after, so a request
+  made while told the second time waits for the next event or frame: a `FocusRequest::MoveTo { control, cause }` to a
   control a view describes, or `FocusRequest::BackToStart { cause }` to the view marked focused at start, or else the
-  main control. The `FocusCause` says whether the ring shows: a `Key` shows it, a `Pointer` hides it and the `App`
-  leaves it as it was. The kit moves the focus, follows the host's text input to it as a move by a view does, and tells
-  the wrapped controls the new focus in the same event. A request for a control that no view describes is ignored, as
+  main control. The `FocusCause` says whether the ring shows (`FocusSeen::ring_shows`): a `Key` shows it, a `Pointer`
+  hides it and the `App` leaves it as it was. The kit moves the focus, follows the host's text input to it as a move by
+  a view does, and tells the wrapped controls the new focus in the same event, with `focused_by_views` left `None`. A
+  request for a control that no view describes, or that is disabled, is ignored, as
   `KeyboardFocus::keep_among` would drop it. `WrappedControl::keyboard_focus` and `ViewsSeen::focused_by_views` stay
-  until the notebook's shell follows the kit's focus (#526).
+  until the notebook's shell follows the kit's focus (#526); while a wrapped control still names a `keyboard_focus`, the
+  kit's focus follows it after the controls are told, so it overrides that control's own request.
 - As built (#334): the kit's focus follows the wrapped controls' again after it applies the actions an event sent, so
   that an action that moves the focus, such as a press on a note row, stops a view's text input in the same requests as
   the wrapped control starts its own. A dialog the notebook opens over one of its controls holds the host's text input

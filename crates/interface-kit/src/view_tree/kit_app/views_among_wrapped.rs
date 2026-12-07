@@ -213,10 +213,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return;
         }
         let focused = self.focus.focused();
-        let focused_by_views = focused_before
-            .filter(|before| *before != focused)
-            .map(|_| focused);
-        self.move_focus_as_wrapped_ask();
+        let focused_by_views = if self.move_focus_as_wrapped_ask() {
+            None
+        } else {
+            focused_before
+                .filter(|before| *before != focused)
+                .map(|_| focused)
+        };
         self.tree.tell_wrapped(&self.views_seen(focused_by_views));
         if self.move_focus_as_wrapped_ask() {
             self.tree.tell_wrapped(&self.views_seen(None));
@@ -225,12 +228,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn views_seen(&self, focused_by_views: Option<ControlId>) -> ViewsSeen {
-        let focused = self.focus.focused();
         ViewsSeen {
             descriptions: self.views_descriptions(),
             focus: FocusSeen {
-                focused,
-                shows: self.focus.shows() && focused != self.focus.main(),
+                focused: self.focus.focused(),
+                ring_shows: self.focus.ring_shows(),
             },
             focused_by_views,
         }
@@ -242,20 +244,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if requests.is_empty() {
             return false;
         }
+        let before = (self.focus.focused(), self.focus.ring_shows());
         let described = self.views_descriptions();
         for request in requests {
             let (control, cause) = match request {
                 FocusRequest::MoveTo { control, cause } => (control, cause),
                 FocusRequest::BackToStart { cause } => (self.focus_at_start, cause),
             };
-            let reachable = control == self.focus.main()
-                || described
-                    .as_slice()
-                    .iter()
-                    .any(|description| description.id == control);
-            if reachable {
+            if self.focus.may_focus(control, &described) {
                 self.focus.move_to(control, cause);
             }
+        }
+        if (self.focus.focused(), self.focus.ring_shows()) == before {
+            return false;
         }
         self.follow_text_input();
         true
