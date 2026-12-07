@@ -8,8 +8,8 @@ use geometry::{Scale, whole_pixels_u16};
 use skia_safe::gpu::{self, Budgeted, SurfaceOrigin};
 use skia_safe::{Color, Surface};
 
-use crate::display_list_drawing::draw_display_list;
 use crate::display_list_drawing::KeptForDrawing;
+use crate::display_list_drawing::draw_display_list;
 use crate::vulkan::{
     AcquiredImage, GaneshContext, ProgramsBuiltFromMemory, ProgramsInMemory, Swapchain,
     SwapchainFailure, SwapchainSettings, VulkanDevice, flush_for_presenting,

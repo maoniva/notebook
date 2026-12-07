@@ -3,8 +3,8 @@ use geometry::Scale;
 use skia_safe::gpu::{self, Budgeted, DirectContext, SurfaceOrigin};
 use skia_safe::{AlphaType, Color, ImageInfo};
 
-use crate::display_list_drawing::draw_display_list;
 use crate::display_list_drawing::KeptForDrawing;
+use crate::display_list_drawing::draw_display_list;
 use crate::vulkan::{StoredProgram, color_type_of};
 
 /// A display list to warm up with, and the swapchain whose frames it warms up for.

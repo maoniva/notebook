@@ -14,8 +14,8 @@ use skia_safe::{Color, ColorType, Surface};
 
 use super::device::MetalDevice;
 use super::texture::{DrawnFrame, MetalTexture, TextureLike};
-use crate::display_list_drawing::draw_display_list;
 use crate::display_list_drawing::KeptForDrawing;
+use crate::display_list_drawing::draw_display_list;
 use crate::{Image, ImageSize};
 
 /// The longest side of a texture [`GraphicsCardRenderer::off_screen_texture`] makes, in device pixels.

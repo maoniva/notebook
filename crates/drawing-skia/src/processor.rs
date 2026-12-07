@@ -3,8 +3,8 @@ use geometry::Scale;
 use skia_safe::{Canvas, Color};
 
 use crate::Image;
-use crate::display_list_drawing::draw_display_list;
 use crate::display_list_drawing::KeptForDrawing;
+use crate::display_list_drawing::draw_display_list;
 
 /// Draws display lists onto images on the processor, on the calling thread, with Skia's processor target.
 ///

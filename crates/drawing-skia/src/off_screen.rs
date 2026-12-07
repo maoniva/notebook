@@ -14,8 +14,8 @@ use ganesh::EngineContext;
 #[cfg(any(feature = "graphite-vulkan", feature = "graphite-metal"))]
 use graphite::EngineContext;
 
-use crate::display_list_drawing::draw_display_list;
 use crate::display_list_drawing::KeptForDrawing;
+use crate::display_list_drawing::draw_display_list;
 #[cfg(feature = "vulkan-device")]
 use crate::vulkan::CardChoice;
 use crate::{Image, ImageSize};

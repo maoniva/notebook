@@ -37,8 +37,6 @@ struct ShadowImageKey {
     vertical: AxisSlices,
 }
 
-/// Where a shadow lies along one axis, in device pixels: the whole pixels its image spans, the rectangle's edges
-/// inside them, and whether the image's middle pixel is stretched to the shadow's length.
 #[derive(Clone, Copy, PartialEq)]
 struct AxisSlices {
     margin_before: i32,
@@ -76,8 +74,6 @@ impl AxisSlices {
         self.margin_before + self.image_span + self.margin_after
     }
 
-    /// Each piece of the image along this axis, and where it is drawn from the image's first pixel at the shadow's
-    /// whole start: the part before the middle pixel, the middle pixel stretched, and the part after it.
     fn pieces(self) -> Vec<(i32, i32, i32, i32)> {
         if self.image_span == self.drawn_span {
             let length = self.image_length();
@@ -105,7 +101,10 @@ impl ShadowImages {
     pub fn draw(&mut self, canvas: &Canvas, shadow: &RoundedRectShadow) -> bool {
         let matrix = canvas.local_to_device_as_3x3();
         let scale = matrix.scale_x();
-        if !matrix.is_scale_translate() || scale <= 0.0 || scale != matrix.scale_y() {
+        if !matrix.is_scale_translate()
+            || scale <= 0.0
+            || (scale - matrix.scale_y()).abs() > f32::EPSILON * scale
+        {
             return false;
         }
         let key = shadow_image_key(&matrix, scale, shadow);
