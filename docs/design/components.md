@@ -310,21 +310,26 @@ derived value, so a change of its words lays it out and measures it again.
 
 ### The notebook view's leaf
 
-The notebook view is a leaf in `notebook-app` (#340), set up as a component of the root, under every other screen,
-with its content declared a layer of the kind `LeafContent`. It draws in its own coordinates: the strip's offset, in
-whole pixels as the notes' text has always moved, and the host scroller's fraction of a pixel are its group's offset,
-a value of their own, so a pan of the strip or a scroll that moves by less than a pixel draws it again no more. The
-paper is an item of its own, a view under it that fills the app area, and the strip's fade at the bottom stays with
-the wrapped sidebars screen, over the platform's selection.
+The notebook view is a leaf in `notebook-app` (#340), with its content declared a layer of the kind `LeafContent`,
+the kind for a leaf that draws a long surface of its own, which the ticket calls the notebook view's. In the strip it
+is the middle pane, so a pan moves only the panes' group offsets and draws it again no more; on the desktop, where the
+side panels' middle part is still empty, it is set up under every other screen at the root. It draws in its own
+coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
+by less than a pixel draws it again no more. The paper is an item of its own, a view under it that fills the app
+area, and the strip's fade at the bottom is a wrapped screen of its own after the strip, where the root's split over
+the platform's selection falls, so the fade stays over the platform's selection while the leaf lies under it.
+
+It holds the notebook's text input document, answered in its own coordinates. The notebook view starts and stops the
+host's text input itself, on a tap and as a dialog or the search field takes it, so its leaf says it holds its own text
+input (`holds_own_text_input`), and the kit lends its document while no focused leaf holds one (see "Text input").
 
 The shell still keeps the open library's blocks, applies the patches and draws the leaf's items once a frame has moved
-it on, in the app area as before, and moves them into the leaf's coordinates; a number it raises only when those
-items change is a reactive value the leaf's drawing reads, so typing a letter draws the notebook view again and
-nothing else. While the strip holds the notebook view wholly out of the app area, where the kit draws none of it,
-the shell records no block, caret or selection as drawn. Asked what lies under a point, the leaf moves the point back
-into the app area and asks the shell. Its input, its text input document and its description stay with the wrapped
-screen `notebook view input screen` (`docs/not-yet.md`). The leaf lies at the root and not in the strip's middle pane
-while the root's split over the platform's selection falls between the root's children (#341).
+it on, in the app area, and moves them into the leaf's coordinates; a number it raises only when those items change
+is a reactive value the leaf's drawing reads, so typing a letter draws the notebook view again and nothing else. While
+the strip holds the notebook view wholly out of the app area, where the kit draws none of it, the shell records no
+block, caret or selection as drawn. Asked what lies under a point, the leaf moves the point back into the app area and
+asks the shell. Its pointer, scroll, keys and description stay with the wrapped screen `notebook view input screen`
+(`docs/not-yet.md`).
 
 ## The node
 
@@ -455,7 +460,9 @@ root that holds no wrapped control lies among the wrapped screens. So:
 Text input belongs to the focused leaf that holds a text input document, and the kit answers the host's text input
 from it (ADR 0007), so the app checks nothing. A dialog's field gets the platform's text input as the notebook view
 does: the topmost open overlay's leaf that holds a text input document holds the host's text input while it shows,
-before the focused leaf.
+before the focused leaf. A leaf that starts and stops the host's text input itself, as the notebook view does, says
+it holds its own text input (`holds_own_text_input`), and the kit lends its document while no overlay's or focused
+leaf holds one, moved from its own coordinates as a focused leaf's is.
 
 After each event, and after a press moved the focus before the leaf takes the press, the kit starts the host's text
 input with the focused leaf's content type when that leaf holds a document, and asks the host to raise its keyboard

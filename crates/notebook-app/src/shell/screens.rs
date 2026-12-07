@@ -11,12 +11,12 @@ use super::describing::Described;
 use super::screen_events::is_app_event;
 
 /// One of today's screens, each wrapped as one control of the view tree while the interface moves onto it, in the
-/// order they are drawn.
+/// order the root holds them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
-    /// The notebook view's input, its text input document and its description, with the new note control's and the
-    /// pull's, while its leaf draws it and says what lies under a point of it; and the shell's moving on before each
-    /// frame and its requests, which every wrapped screen shares.
+    /// The notebook view's input and its description, with the new note control's and the pull's, while its leaf
+    /// draws it, holds its text input document and says what lies under a point of it; and the shell's moving on
+    /// before each frame and its requests, which every wrapped screen shares. It draws nothing.
     NotebookViewInput,
     /// The sidebars, or the strip: the notes sidebar with its search field and note list, and the info sidebar.
     Sidebars,
@@ -49,8 +49,7 @@ impl Screen {
 /// (`docs/design/components.md`, "The kit's views").
 ///
 /// It takes its own part of each input the kit offers it, the topmost screen first, draws its own part of the frame,
-/// says what lies under a point of it, describes what it shows, and holds the text input document while it has the
-/// keyboard's focus. The notebook view's input, the lowest, moves the shell on before each frame and drains its
+/// says what lies under a point of it and describes what it shows. The notebook view's input, the lowest, moves the shell on before each frame and drains its
 /// requests: the shell's parts move together while they are wrapped, each reading another's.
 #[derive(Debug)]
 pub struct WrappedScreen {
