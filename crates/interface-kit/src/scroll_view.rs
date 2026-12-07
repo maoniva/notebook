@@ -6,7 +6,7 @@ use host_contract::{
 
 mod app_scrolling;
 pub mod axis;
-mod momentum;
+pub mod momentum;
 
 use axis::AlongAxis;
 use momentum::{MOMENTUM_REFRESH_INTERVAL, Momentum, SpeedTrack};
