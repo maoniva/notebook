@@ -418,8 +418,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
         if check_switch() == CheckSwitch::On
-            && let Err(failure) =
-                check_layer_keys(&display_list).and_then(|()| self.tree.check_layer_items(None))
+            && let Err(failure) = check_layer_keys(&display_list)
+                .and_then(|()| self.tree.check_root_layer_items(over_selection_from))
         {
             panic!("{failure}");
         }

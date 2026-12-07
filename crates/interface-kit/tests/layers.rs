@@ -255,6 +255,51 @@ fn a_frame_with_two_layer_groups_of_one_key_fails() {
     assert_eq!(message, "two layer groups of the frame have the key 7");
 }
 
+thread_local! {
+    static WRAPPED_SHADE: Cell<u8> = const { Cell::new(10) };
+}
+
+struct ShadedWrapped;
+
+impl interface_kit::WrappedControl for ShadedWrapped {
+    fn handle_event(&mut self, _: &HostEvent) -> Option<EventOutcome> {
+        None
+    }
+
+    fn draw(&mut self, display_list: &mut DisplayList) {
+        display_list.push(DisplayItem::FillRect {
+            rect: rect(0.0, 0.0, 10.0, 10.0),
+            colour: Colour::opaque(WRAPPED_SHADE.get(), 0, 0),
+        });
+    }
+
+    fn hit_kind(&self, _: Point) -> HitKind {
+        HitKind::Background
+    }
+
+    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
+}
+
+fn shaded_wrapped(_: &Values) -> View<Action> {
+    column((wrapped("shaded wrapped", ShadedWrapped),))
+}
+
+#[test]
+fn a_layer_holding_a_wrapped_control_raises_its_content_number_only_when_the_control_draws_other_items()
+ {
+    WRAPPED_SHADE.set(10);
+    let mut app = started_app(shaded_wrapped, Size::new(100.0, 100.0));
+    let first = content_numbers(&app.draw_frame(frame_at(0)));
+    let same = content_numbers(&app.draw_frame(frame_at(10)));
+    WRAPPED_SHADE.set(20);
+    let shaded = content_numbers(&app.draw_frame(frame_at(20)));
+    let shaded_again = content_numbers(&app.draw_frame(frame_at(30)));
+
+    assert_eq!(same, first);
+    assert_eq!(shaded, vec![first[0] + 1]);
+    assert_eq!(shaded_again, shaded);
+}
+
 fn moved_layer(values: &Values) -> View<Action> {
     column((
         presses(),

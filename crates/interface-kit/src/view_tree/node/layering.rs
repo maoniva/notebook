@@ -4,7 +4,7 @@ use reactive_values::{Readable, revision};
 
 use reactive_values::Derived;
 
-use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LayerContent, LayerKind};
+use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LastDrawn, LayerContent, LayerKind};
 use crate::view_tree::leaf::DrawContext;
 use crate::view_tree::node::{Node, draw_view};
 
@@ -28,6 +28,7 @@ pub struct NodeLayering {
     in_shown_area: bool,
     content_number_before: Option<u64>,
     content_number: Option<u64>,
+    last_drawn: Option<LastDrawn>,
     checked: Option<CheckedItems>,
 }
 
@@ -56,6 +57,7 @@ impl NodeLayering {
             in_shown_area: false,
             content_number_before: None,
             content_number: None,
+            last_drawn: None,
             checked: None,
         }
     }
@@ -84,6 +86,7 @@ impl NodeLayering {
         if declared != self.declared {
             self.declared = declared;
             self.content_number = None;
+            self.last_drawn = None;
             self.checked = None;
         }
         if self.declared {
@@ -151,13 +154,18 @@ impl<A: Clone + 'static> Node<A> {
         let mut own = LayerContent::new(self.drawn_place);
         own.note_stamp(frame.scale_stamp);
         let group = self.group_in_content(frame, &mut own).moved(offset);
-        let content_number = own.content_number(self.layering.content_number);
+        let content_number = own.content_number(
+            self.layering.content_number,
+            self.layering.last_drawn.as_ref(),
+        );
         self.layering.content_number_before = self.layering.content_number;
         self.layering.content_number = Some(content_number);
+        let covered = own.covered_rect();
+        self.layering.last_drawn = Some(own.into_last_drawn());
         group.layered(Layer {
             key: self.path,
             content_number,
-            covered: own.covered_rect(),
+            covered,
         })
     }
 
@@ -204,9 +212,9 @@ impl<A: Clone + 'static> Node<A> {
             content.note_stamp(drawing.newest_read_stamp());
             items
         } else if let Some(wrapped) = &mut self.wrapped {
-            content.holds_wrapped = true;
             let mut display_list = DisplayList::new();
             wrapped.draw(&mut display_list);
+            content.note_wrapped_drawn(&display_list);
             display_list
         } else {
             DisplayList::new()
@@ -249,9 +257,31 @@ impl<A: Clone + 'static> Node<A> {
             .faded(self.layering.group_numbers_now.opacity)
     }
 
+    /// The item check from the root, whose children from `over_selection_from` on are drawn over the selection, in
+    /// no layer of the root's, and checked only in the layers they declare.
+    ///
+    /// # Errors
+    ///
+    /// The first view, in tree order, whose items or place differ, named with its layer.
+    pub fn check_root_layer_items(
+        &mut self,
+        over_selection_from: Option<usize>,
+    ) -> Result<(), String> {
+        let mut over_children = over_selection_from
+            .map(|from| self.children.split_off(from))
+            .unwrap_or_default();
+        let checked = self.check_layer_items(None).and_then(|()| {
+            over_children
+                .iter_mut()
+                .try_for_each(|child| child.check_layer_items(None))
+        });
+        self.children.append(&mut over_children);
+        checked
+    }
+
     /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,
     /// drawn again, and its place in the layer, as rounded for its group, must equal the last frame's. A view that
-    /// came into sight or left it is not compared, and a wrapped control's layer takes a new number in every frame.
+    /// came into sight or left it is not compared.
     ///
     /// # Errors
     ///
