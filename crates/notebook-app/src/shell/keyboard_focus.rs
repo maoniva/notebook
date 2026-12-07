@@ -110,7 +110,7 @@ impl NotebookShell {
             if on_notebook_view {
                 self.start_text_input();
             } else if focused == SEARCH_FIELD {
-                self.end_composition_and_hand_text_input_to_the_search_field();
+                self.end_composition_and_hand_text_input_to_a_kit_field();
             } else {
                 self.end_composition_and_stop_text_input();
             }

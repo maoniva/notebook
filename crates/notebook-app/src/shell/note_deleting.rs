@@ -19,13 +19,10 @@ impl NotebookShell {
                 .note_summary(note)
                 .map(|summary| summary.preview.clone())
             {
-                Some(Some(preview)) => self.open_note_dialog(
-                    NoteDialogAsks::Delete {
-                        note,
-                        preview: Some(preview),
-                    },
-                    time,
-                ),
+                Some(Some(preview)) => self.open_note_dialog(NoteDialogAsks::Delete {
+                    note,
+                    preview: Some(preview),
+                }),
                 Some(None) => self.delete_note(note, time),
                 None => {}
             },
@@ -38,10 +35,7 @@ impl NotebookShell {
                     .find(|deleted| deleted.summary.id == note)
                     .map(|deleted| deleted.summary.preview.clone());
                 if let Some(preview) = preview {
-                    self.open_note_dialog(
-                        NoteDialogAsks::DeletePermanently { note, preview },
-                        time,
-                    );
+                    self.open_note_dialog(NoteDialogAsks::DeletePermanently { note, preview });
                 }
             }
             NoteListAsk::Menu { row, note, at } => self.open_note_row_menu(row, note, at),

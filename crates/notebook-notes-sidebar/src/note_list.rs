@@ -19,7 +19,8 @@ mod row_lists;
 mod views;
 
 pub use note_row::NoteRow;
-use note_row::{ROWS_REVISIONS, note_list_row, row_key, row_width_in};
+pub use note_row::row_key;
+use note_row::{ROWS_REVISIONS, note_list_row, row_width_in};
 
 pub use views::{NoteListLook, NoteListProps, note_list};
 
@@ -465,6 +466,8 @@ impl NoteList {
             found_gone,
             over_list,
             row_menu: None,
+            menu: None,
+            dialog: None,
         }
     }
 }

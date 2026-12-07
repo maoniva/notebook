@@ -2,9 +2,9 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlState, ControlStates, DrawContext, Length, ListRooms, ListRow, ListRowLook, Placing,
-    Role, RowGlide, RowReveal, Style, Theme, View, column, draw_list_row_action,
-    list_row_action_places, shown_when,
+    ControlState, ControlStates, DialogAnswer, DrawContext, Length, ListRooms, ListRow,
+    ListRowLook, Placing, Role, RowGlide, RowReveal, Style, Theme, View, column,
+    draw_list_row_action, list_row_action_places, shown_when,
 };
 use notebook_model::NoteId;
 use reactive_values::{Derived, Reactive, Readable, Worker, derived};
@@ -14,6 +14,10 @@ use super::NoteRow;
 use super::row_lists::row_lists;
 use crate::note_list_rows::NotesFound;
 use crate::row_menu::{NoteRowMenu, NoteRowMenuProps, note_row_menu};
+use crate::sidebar_dialogs::{
+    NotesSidebarDialog, NotesSidebarDialogOpener, NotesSidebarDialogProps, notes_sidebar_dialog,
+};
+use crate::sidebar_menus::NotesSidebarMenu;
 use crate::sidebar_menus::NotesSidebarMenuItem;
 use crate::sidebar_views::NOTES_SIDEBAR;
 use crate::sidebar_words::SidebarWords;
@@ -33,6 +37,8 @@ pub struct NoteListLook {
     pub(super) empty_words: Vec<(SidebarWords, Rect)>,
     pub(super) over_list: DisplayList,
     pub(crate) row_menu: Option<NoteRowMenu>,
+    pub(crate) menu: Option<NotesSidebarMenu>,
+    pub(crate) dialog: Option<NotesSidebarDialog>,
 }
 
 impl NoteListLook {
@@ -52,6 +58,8 @@ impl NoteListLook {
             empty_words: Vec::new(),
             over_list,
             row_menu: None,
+            menu: None,
+            dialog: None,
         }
     }
 
@@ -59,6 +67,18 @@ impl NoteListLook {
     #[must_use]
     pub fn with_row_menu(self, row_menu: Option<NoteRowMenu>) -> Self {
         Self { row_menu, ..self }
+    }
+
+    /// The note list with `menu` open on the notebook switcher or the note order button.
+    #[must_use]
+    pub fn with_menu(self, menu: Option<NotesSidebarMenu>) -> Self {
+        Self { menu, ..self }
+    }
+
+    /// The note list with `dialog` open on one of the notes sidebar's controls or rows.
+    #[must_use]
+    pub fn with_dialog(self, dialog: Option<NotesSidebarDialog>) -> Self {
+        Self { dialog, ..self }
     }
 
     /// A note list that shows nothing, before the app has started.
@@ -99,6 +119,8 @@ pub struct NoteListProps<A> {
     pub menu_chosen: fn(NotesSidebarMenuItem) -> A,
     /// The action of a menu of the notes sidebar closing.
     pub menu_closed: fn() -> A,
+    /// The action of a button pressed in a dialog of the notes sidebar.
+    pub dialog_answered: fn(DialogAnswer) -> A,
     /// The action of a finger's swipe of a row.
     pub row_swiped: fn(u64) -> A,
     /// The action of a press on one of a row's actions, by its place among them.
@@ -194,6 +216,21 @@ pub(super) fn note_row<A: Clone + 'static>(
             closed: props.menu_closed,
         },
         note_row_menu,
+    )
+    .overlay(
+        NotesSidebarDialogProps {
+            look,
+            opener: NotesSidebarDialogOpener::Row(key),
+            answered: props.dialog_answered,
+        }
+        .is_open(),
+        "note row dialog",
+        NotesSidebarDialogProps {
+            look,
+            opener: NotesSidebarDialogOpener::Row(key),
+            answered: props.dialog_answered,
+        },
+        notes_sidebar_dialog,
     )
 }
 

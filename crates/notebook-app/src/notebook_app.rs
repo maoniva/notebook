@@ -9,15 +9,15 @@ use host_contract::{
     ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length, PanesPlace,
-    Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared, column, component,
-    current_event_time, panes_place, shown_when, wrapped,
+    ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts, Length,
+    PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared, column,
+    component, current_event_time, panes_place, shown_when, wrapped,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
-    NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenu,
-    NotesSidebarMenuItem, SwitcherLook,
+    NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenuItem,
+    SwitcherLook,
 };
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
@@ -44,7 +44,6 @@ struct RootValues {
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<RowReveal>>,
     glided_note_row: Reactive<Option<RowGlide>>,
-    notes_sidebar_menu: Reactive<Option<NotesSidebarMenu>>,
     note_list_offset: Reactive<f64>,
     search_asked_again: Reactive<u64>,
     notes_found: Worker<NotesFound>,
@@ -67,6 +66,7 @@ enum AppNews {
     NoteRowPressed(NoteRowPress),
     NotesSidebarMenuChose(NotesSidebarMenuItem),
     NotesSidebarMenuClosed,
+    NotesSidebarDialogAnswered(DialogAnswer),
     SearchEdited(String),
     SearchFinished(FieldEnd),
     DatesPressed,
@@ -100,10 +100,6 @@ fn make_values(shell: &SharedShell) -> RootValues {
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
         glided_note_row: Reactive::new("glided note row", shell.borrow().glided_note_row()),
-        notes_sidebar_menu: Reactive::new(
-            "notes sidebar menu",
-            shell.borrow().notes_sidebar_menu(),
-        ),
         note_list_offset,
         search_asked_again,
         notes_found,
@@ -141,7 +137,6 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.marked_note_row.set(shell.marked_note_row());
     values.revealed_note_row.set(shell.revealed_note_row());
     values.glided_note_row.set(shell.glided_note_row());
-    values.notes_sidebar_menu.set(shell.notes_sidebar_menu());
     values.info_sidebar_look.set(shell.info_sidebar_look());
     values.info_sidebar_notes.set(shell.info_sidebar_notes());
     values.sidebars_on_strip.set(shell.sidebars_on_strip());
@@ -164,6 +159,9 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             shell.borrow_mut().choose_in_notes_sidebar_menu(item);
         }
         AppNews::NotesSidebarMenuClosed => shell.borrow_mut().forget_notes_sidebar_menus(),
+        AppNews::NotesSidebarDialogAnswered(answer) => {
+            shell.borrow_mut().answer_notes_sidebar_dialog(&answer);
+        }
         AppNews::SearchEdited(text) => shell.borrow_mut().edit_search(text),
         AppNews::SearchFinished(end) => shell.borrow_mut().finish_search(end),
         AppNews::DatesPressed => shell.borrow_mut().press_dates(),

@@ -46,6 +46,7 @@ pub struct ShownSidebars {
     pub(super) open_dialog: Option<super::dialogs::OpenDialog>,
     pub(super) note_row_menu: Option<notebook_notes_sidebar::NoteRowMenu>,
     pub(super) notes_sidebar_menu: Option<notebook_notes_sidebar::NotesSidebarMenu>,
+    pub(super) notes_sidebar_dialog: Option<notebook_notes_sidebar::NotesSidebarDialog>,
     pub(super) dialog_time: host_contract::HostTime,
     pub(super) menu_bar_asked: Option<Vec<host_contract::MenuBarMenu>>,
 }

@@ -107,7 +107,7 @@ fn row_action(
     }
 }
 
-pub(super) fn row_key(note: NoteId) -> u64 {
+pub fn row_key(note: NoteId) -> u64 {
     let hash = note
         .id()
         .to_bytes()

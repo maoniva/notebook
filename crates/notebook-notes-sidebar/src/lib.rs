@@ -21,6 +21,7 @@ mod row_menu;
 mod row_pictures;
 mod search_field;
 mod search_snippet;
+mod sidebar_dialogs;
 mod sidebar_menus;
 mod sidebar_views;
 mod sidebar_words;
@@ -31,15 +32,14 @@ pub use header::{
     NEW_NOTE_BUTTON, NOTE_ORDER_BUTTON, NoteOrderMenuOffers, NotesSidebarHeader,
     NotesSidebarHeaderPlace,
 };
-pub use note_dialogs::{NOTE_DIALOG, NoteDialog, NoteDialogAsks};
+pub use note_dialogs::{NOTE_DIALOG, NoteDialogAsks};
 pub use note_list::{
     NOTE_LIST_SCROLLER, NoteList, NoteListAnswer, NoteListAsk, NoteListBands, NoteListLook,
     NoteListPlace, NoteListProps, NoteRow, NoteRowPress, note_list, strip_trailing_gutter,
 };
 pub use note_list_rows::{FoundNote, NoteListRows, NotesFound, found_gone};
 pub use notebook_dialogs::{
-    NOTEBOOK_DIALOG, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
-    NotebookDialogResponse, NotebookDialogScene,
+    NOTEBOOK_DIALOG, NotebookDialogAnswer, NotebookDialogKind, NotebookDialogScene,
 };
 pub use notebook_switcher::{
     CountedNotes, LibraryNotebooks, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher,
@@ -51,6 +51,10 @@ pub use row_menu::{
 };
 pub use search_field::{SEARCH_FIELD, SearchFieldPlace, search_band};
 pub use search_snippet::search_snippet;
+pub use sidebar_dialogs::{
+    NotesSidebarDialog, NotesSidebarDialogAnswer, NotesSidebarDialogAsks, NotesSidebarDialogOpener,
+    NotesSidebarDialogProps, notes_sidebar_dialog,
+};
 pub use sidebar_menus::{
     NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener, NotesSidebarMenuProps,
     empty_menu, notes_sidebar_menu,

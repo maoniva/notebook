@@ -1,7 +1,9 @@
 use std::rc::Rc;
 
 use geometry::Point;
-use host_contract::{EventOutcome, HostEvent, HostEventKind, PointerEvent, ScrollEvent};
+use host_contract::{
+    EventOutcome, HostEvent, HostEventKind, InputSelection, PointerEvent, ScrollEvent,
+};
 
 use crate::describing::{ControlId, moved_from_place};
 use crate::view_tree::kit_app::KitApp;
@@ -39,6 +41,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.views_pointer = None;
         }
         taken
+    }
+
+    /// The selection of the text field of the kit's views that has the keyboard's focus, an open overlay's first, in
+    /// UTF-8 bytes of its text.
+    #[must_use]
+    pub fn focused_field_selection(&self) -> Option<InputSelection> {
+        let (_, leaf, _) = self
+            .text_input_leaf()
+            .filter(|(_, leaf, _)| leaf.text_input_content_type().is_some())?;
+        leaf.text_input().map(|document| document.selection())
     }
 
     pub(super) fn text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {

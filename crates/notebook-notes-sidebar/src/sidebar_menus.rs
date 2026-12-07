@@ -2,6 +2,7 @@ use interface_kit::{MenuEvents, MenuShown, View, menu};
 use notebook_model::{NoteOrder, NotebookId};
 use reactive_values::{Reactive, Readable, derived};
 
+use crate::note_list::NoteListLook;
 use crate::row_menu::NoteRowMenuItem;
 
 /// An item of a menu of the notes sidebar: a note list row's, the notebook switcher's or the note order menu's.
@@ -49,8 +50,8 @@ pub struct NotesSidebarMenu {
 /// actions it sends.
 #[derive(Debug)]
 pub struct NotesSidebarMenuProps<A> {
-    /// The menu open on one of the sidebar's controls.
-    pub menu: Reactive<Option<NotesSidebarMenu>>,
+    /// How the note list shows, which holds the menu open on one of the sidebar's controls.
+    pub look: Reactive<NoteListLook>,
     /// The control this overlay belongs to.
     pub opener: NotesSidebarMenuOpener,
     /// The action of an item chosen.
@@ -71,9 +72,9 @@ impl<A: 'static> NotesSidebarMenuProps<A> {
     /// Whether the menu of this overlay's control is open.
     #[must_use]
     pub fn is_open(self) -> reactive_values::Derived<bool> {
-        let (menu, opener) = (self.menu, self.opener);
+        let (look, opener) = (self.look, self.opener);
         derived("notes sidebar menu open", move || {
-            menu.with(|menu| menu.as_ref().is_some_and(|menu| menu.opener == opener))
+            look.with(|look| (look.menu.as_ref()).is_some_and(|menu| menu.opener == opener))
         })
     }
 }
@@ -81,10 +82,10 @@ impl<A: 'static> NotesSidebarMenuProps<A> {
 /// The menu of one of the notes sidebar's controls, as the kit's menu view, an overlay of that control.
 #[must_use]
 pub fn notes_sidebar_menu<A: 'static>(props: NotesSidebarMenuProps<A>) -> View<A> {
-    let (open, opener) = (props.menu, props.opener);
+    let (look, opener) = (props.look, props.opener);
     let shown = derived("notes sidebar menu shown", move || {
-        open.with(|open| {
-            open.as_ref()
+        look.with(|look| {
+            (look.menu.as_ref())
                 .filter(|open| open.opener == opener)
                 .map_or_else(empty_menu, |open| open.shown.clone())
         })
@@ -100,7 +101,7 @@ pub fn notes_sidebar_menu<A: 'static>(props: NotesSidebarMenuProps<A>) -> View<A
 
 /// A menu of no items, which a menu view shows for the moment it is mounted with no menu open.
 #[must_use]
-pub fn empty_menu<K>() -> MenuShown<K> {
+pub const fn empty_menu<K>() -> MenuShown<K> {
     MenuShown {
         content: interface_kit::MenuContent {
             id: interface_kit::ControlId::new("empty menu", 0),

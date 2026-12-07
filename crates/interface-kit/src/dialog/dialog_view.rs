@@ -4,8 +4,9 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     ClipboardContent, ClipboardRepresentation, EventOutcome, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, InputContentType, KeyEvent, PLAIN_TEXT_FORMAT, PointerEvent,
-    RequestId, ServiceRequest, ServiceResult, TextCommand, TextInputDocument, TextInputRequest,
+    HostRequest, HostState, HostTime, InputContentType, KeyEvent, ModifierKey, PLAIN_TEXT_FORMAT,
+    PointerEvent, RequestId, ServiceRequest, ServiceResult, TextCommand, TextInputDocument,
+    TextInputRequest,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
@@ -176,7 +177,7 @@ impl<A> DialogLeaf<A> {
         if let Some(answer) = answer {
             context.send((self.events.answered)(answer));
         }
-        if response.taken {
+        if response.taken || is_input(event) {
             EventOutcome::Handled
         } else {
             EventOutcome::Ignored
@@ -341,4 +342,22 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
             dialog.describe(None, descriptions);
         }
     }
+}
+
+const fn is_input(event: &HostEvent) -> bool {
+    match &event.kind {
+        HostEventKind::Key(key) => !is_typed_text(key),
+        HostEventKind::Pointer(_)
+        | HostEventKind::TextCommand(_)
+        | HostEventKind::Scroll(_)
+        | HostEventKind::EditMenuWanted { .. }
+        | HostEventKind::PlatformPasteControlPressed => true,
+        _ => false,
+    }
+}
+
+const fn is_typed_text(key: &KeyEvent) -> bool {
+    key.text.is_some()
+        && !key.modifiers.contains(ModifierKey::Control)
+        && !key.modifiers.contains(ModifierKey::Command)
 }

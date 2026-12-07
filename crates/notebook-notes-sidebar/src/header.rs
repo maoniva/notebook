@@ -155,7 +155,7 @@ impl NotesSidebarHeader {
     }
 
     /// It stops showing and taking input, as the sidebar closes, which drops its menu with the note order button.
-    pub fn hide(&mut self) {
+    pub const fn hide(&mut self) {
         self.new_note_circle = None;
         self.new_note = None;
         self.note_order = None;

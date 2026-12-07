@@ -6,15 +6,15 @@ use host_contract::{
     HostState, HostTime, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
     PointerPhase,
 };
+use interface_kit::Dialog;
 use notebook_editor::{InterfaceModel, OpenSidebars, Sidebar};
 use notebook_model::{Formats, Id, NoteId, Time};
-use notebook_notes_sidebar::{NoteDialog, NoteDialogAsks};
+use notebook_notes_sidebar::{NoteDialogAsks, NotesSidebarDialog};
 use notebook_store::NoteSummary;
 use notebook_toolbar::{SelectionHolds, Toolbar, ToolbarState};
 
 use super::{ShownSidebars, sides_of};
 use crate::shell::NotebookShell;
-use crate::shell::dialogs::OpenDialog;
 use crate::shell::drawing::LastFrame;
 use crate::shell::kept_frame::KeptFrame;
 use crate::shell::toolbar::{theme_for, toolbar_width};
@@ -130,7 +130,7 @@ impl NotebookShell {
         self.keep_note_list_in_place_showing(time, sample_notes.as_deref());
         self.place_info_sidebar_for_frame(state, time);
         let time = shown.map_or(time, |shown| {
-            self.show_for_warm_up(shown, time);
+            self.show_for_warm_up(shown);
             HostTime(time.0 + WHOLE_SLIDE)
         });
         self.frame_time = time;
@@ -147,6 +147,9 @@ impl NotebookShell {
                 row.place_at(Point::new(0.0, 0.0));
                 row.draw_faded(u8::MAX, display_list);
                 row.draw_faded(NEW_NOTE_CONTROL_FADING, display_list);
+            }
+            if shown == Some(Shown::NoteDialog) {
+                self.draw_note_dialog(state, time, display_list);
             }
             if shown == Some(Shown::ControlsHoveredHeldAndOn) {
                 self.draw_controls_hovered_held_and_on(state, time, display_list);
@@ -195,28 +198,32 @@ impl NotebookShell {
         drawn_at
     }
 
-    fn show_for_warm_up(&mut self, shown: Shown, time: HostTime) {
-        match shown {
-            Shown::NoteOrderMenu => self.open_note_order_menu(false),
-            Shown::NewNoteControl | Shown::ControlsHoveredHeldAndOn => {}
-            Shown::NoteDialog => {
-                let Some(state) = self.host_state else {
-                    return;
-                };
-                let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
-                let asks = NoteDialogAsks::Delete {
-                    note: sample_notes(self.wall_time(time))[0].id,
-                    preview: Some(SAMPLE_PREVIEWS[0].to_owned()),
-                };
-                self.sidebars.open_dialog =
-                    Some(OpenDialog::Note(NoteDialog::show(asks, theme, time)));
-                self.place_dialog();
-            }
+    fn show_for_warm_up(&mut self, shown: Shown) {
+        if shown == Shown::NoteOrderMenu {
+            self.open_note_order_menu(false);
         }
     }
 }
 
 impl NotebookShell {
+    fn draw_note_dialog(
+        &mut self,
+        state: HostState,
+        time: HostTime,
+        display_list: &mut DisplayList,
+    ) {
+        let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
+        let asks = NoteDialogAsks::Delete {
+            note: sample_notes(self.wall_time(time))[0].id,
+            preview: Some(SAMPLE_PREVIEWS[0].to_owned()),
+        };
+        let content = NotesSidebarDialog::note(asks).content;
+        let mut dialog = Dialog::show(content, theme, HostTime(time.0.saturating_sub(WHOLE_SLIDE)));
+        let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
+        dialog.place(area, area, &mut self.fonts);
+        dialog.draw(time, display_list);
+    }
+
     fn draw_controls_hovered_held_and_on(
         &mut self,
         state: HostState,

@@ -58,6 +58,7 @@ mod screens;
 mod search;
 mod selecting;
 mod selection_reading;
+mod sidebar_dialogs;
 mod sidebar_menus;
 mod sidebar_strip;
 mod sidebars;

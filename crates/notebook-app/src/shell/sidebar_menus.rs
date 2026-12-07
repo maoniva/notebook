@@ -19,10 +19,7 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn place_notebook_switcher(
-        &mut self,
-        place: Option<interface_kit::SidebarPlace>,
-    ) {
+    pub(super) fn place_notebook_switcher(&mut self, place: Option<interface_kit::SidebarPlace>) {
         let Some(state) = self.host_state else {
             return;
         };
@@ -100,7 +97,7 @@ impl NotebookShell {
             }
             NotesSidebarMenuItem::BackToNotes => Action::Named(NamedAction::ShowNotes),
             NotesSidebarMenuItem::DeleteAll => {
-                return self.open_note_dialog(NoteDialogAsks::DeleteAll, time);
+                return self.open_note_dialog(NoteDialogAsks::DeleteAll);
             }
         };
         self.end_composition_for_own_change();

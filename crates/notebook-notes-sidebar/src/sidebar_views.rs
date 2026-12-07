@@ -15,9 +15,10 @@ use crate::header::{
 };
 use crate::note_list::{NoteListProps, note_list};
 use crate::search_field::{SEARCH_FIELD, SEARCH_LABEL, SearchFieldPlace, search_field_look};
-use crate::sidebar_menus::{
-    NotesSidebarMenu, NotesSidebarMenuOpener, NotesSidebarMenuProps, notes_sidebar_menu,
+use crate::sidebar_dialogs::{
+    NotesSidebarDialogOpener, NotesSidebarDialogProps, notes_sidebar_dialog,
 };
+use crate::sidebar_menus::{NotesSidebarMenuOpener, NotesSidebarMenuProps, notes_sidebar_menu};
 use crate::theme::{
     STRIP_HAIRLINE_FADE_STEP_HEIGHT, STRIP_HAIRLINE_FADES_IN_OVER,
     STRIP_HAIRLINE_HIDDEN_BELOW_THE_TOP, STRIP_HAIRLINE_IN_FROM_THE_RIGHT, STRIP_HAIRLINE_WIDTH,
@@ -100,8 +101,6 @@ pub struct NotesSidebarProps<A> {
     /// The action of a press on one of its buttons: New Note, the note order button or the notebook switcher, the
     /// last two of which open their menus.
     pub pressed: fn(NotesSidebarButton) -> A,
-    /// The menu open on the notebook switcher or the note order button.
-    pub menu: Reactive<Option<NotesSidebarMenu>>,
     /// The search text, which the search field shows and edits.
     pub search_text: Reactive<String>,
     /// The action of the search field's text after an edit.
@@ -194,6 +193,7 @@ fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         .describe_states_from(switcher, SwitcherLook::states)
         .describe_in(NOTES_SIDEBAR)
         .with_menu(props, NotesSidebarMenuOpener::NotebookSwitcher)
+        .with_dialog(props, NotesSidebarDialogOpener::NotebookSwitcher)
 }
 
 fn note_order_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
@@ -206,6 +206,7 @@ fn note_order_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         })
         .describe_in(NOTES_SIDEBAR)
         .with_menu(props, NotesSidebarMenuOpener::NoteOrder)
+        .with_dialog(props, NotesSidebarDialogOpener::NoteOrder)
 }
 
 fn new_note_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
@@ -393,12 +394,14 @@ fn draw_new_note_circle(
 
 trait WithMenu<A> {
     fn with_menu(self, props: NotesSidebarProps<A>, opener: NotesSidebarMenuOpener) -> Self;
+
+    fn with_dialog(self, props: NotesSidebarProps<A>, opener: NotesSidebarDialogOpener) -> Self;
 }
 
 impl<A: Clone + 'static> WithMenu<A> for View<A> {
     fn with_menu(self, props: NotesSidebarProps<A>, opener: NotesSidebarMenuOpener) -> Self {
         let menu = NotesSidebarMenuProps {
-            menu: props.menu,
+            look: props.note_list.look,
             opener,
             chosen: props.note_list.menu_chosen,
             closed: props.note_list.menu_closed,
@@ -408,6 +411,20 @@ impl<A: Clone + 'static> WithMenu<A> for View<A> {
             "notes sidebar menu",
             menu,
             notes_sidebar_menu,
+        )
+    }
+
+    fn with_dialog(self, props: NotesSidebarProps<A>, opener: NotesSidebarDialogOpener) -> Self {
+        let dialog = NotesSidebarDialogProps {
+            look: props.note_list.look,
+            opener,
+            answered: props.note_list.dialog_answered,
+        };
+        self.overlay(
+            dialog.is_open(),
+            "notes sidebar dialog",
+            dialog,
+            notes_sidebar_dialog,
         )
     }
 }

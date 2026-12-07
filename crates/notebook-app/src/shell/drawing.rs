@@ -87,7 +87,7 @@ impl NotebookShell {
             }
             Screen::Toolbar => {}
             Screen::KeyboardFocus => {
-                if self.keyboard_focus.shows() && !self.dialog_shows() {
+                if self.keyboard_focus.shows() && !self.any_dialog_shows() {
                     let theme = super::toolbar::theme_for(state);
                     let controls = interface_kit::DescribesControls::control_descriptions(self);
                     self.keyboard_focus.draw(&controls, &theme, display_list);
@@ -167,7 +167,7 @@ impl NotebookShell {
             self.model.window_focused()
                 && self.model.notebook_view_focused()
                 && !self.list_drag.dragging.moves_blocks()
-                && !self.dialog_shows()
+                && !self.any_dialog_shows()
         })
     }
 
