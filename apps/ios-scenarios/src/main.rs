@@ -10,14 +10,17 @@
 //! `com.maoniva.notebook.test-library-key` and `…test-device-key`, never the app's, so that the iPhone can be
 //! checked syncing beside the app. With `NOTEBOOK_MEASURE_SLICE_WRITING` set, it opens no window: it times writing
 //! remote changes of 4, 8, 16 and 32 blocks to `slice-writing.sqlite` in its data folder, as `measure-slice-writing`
-//! does, writes each line to standard error and exits. On any platform other than iOS it stops at once with an
-//! error.
+//! does, writes each line to standard error and exits. `NOTEBOOK_FIRST_USE` names the arrangement for a first use,
+//! `nothing` or `warm-up`, as for `notebook-ios`; with none it warms up with nothing. On any platform other than iOS
+//! it stops at once with an error.
 
 use std::error::Error;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use host_ios::{FirstUse, IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run};
+use host_ios::{
+    FirstUse, FirstUseArrangement, IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run,
+};
 use host_ios_scenarios::{Scenario, scene_watcher};
 use notebook_app::{
     APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
@@ -36,6 +39,7 @@ const TEXT_VIEW_REFERENCE_VARIABLE: &str = "NOTEBOOK_TEXT_VIEW_REFERENCE";
 const TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD_VARIABLE: &str =
     "NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD";
 const MEASURE_SLICE_WRITING_VARIABLE: &str = "NOTEBOOK_MEASURE_SLICE_WRITING";
+const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
 
 fn main() -> ExitCode {
     if std::env::var_os(MEASURE_SLICE_WRITING_VARIABLE).is_some() {
@@ -72,10 +76,17 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     if let Some(refused) = sync_refused {
         eprintln!("notebook-ios-scenarios: {refused}");
     }
+    let first_use = match std::env::var(FIRST_USE_VARIABLE) {
+        Ok(name) => FirstUse::arranged(
+            FirstUseArrangement::named(&name)
+                .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?,
+        ),
+        Err(_) => FirstUse::default(),
+    };
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: scenario()?.map(scene_watcher),
-        first_use: FirstUse::default(),
+        first_use,
     };
     Ok(run(opened.app, options))
 }
