@@ -210,6 +210,9 @@ none of which is on an `ssh` command's `PATH`.
   is skipped there and counted in the last line (`docs/design/scripts.md`, "Stored images"). A script whose app area
   is taller than the display's 900 points fails there: `storage-reply-wakes-the-app` asks for 480 by 1600, its frame
   comes out 480 by 870, and line 20 finds the viewport offset 5339 where 5505 is expected (`docs/not-yet.md`).
+  Since the kit's root holds wrapped controls (#331), 6 more fail there, each because the host presents again a frame
+  the app asked for with nothing changed; `docs/not-yet.md`, "Frames that compare equal when they draw the same",
+  names them. Read those 7 failures as known until the last wrapped control goes.
 - 8 of `drawing-skia`'s processor tests fail on the Mac, on the commit before #302 and after it alike: the stored
   image tests of glyphs, the variable font tests, a scaled group's shadow and two Noto Color Emoji tests, which
   hold pixels drawn on Linux. Read those 8 failures as known; the tests of drawing on Metal are
