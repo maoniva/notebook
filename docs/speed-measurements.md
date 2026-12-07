@@ -590,21 +590,44 @@ views. Linux and the Mac were not measured again.
   display list into a list of its own and gave each item a step: an item alone, and an item inside a round clip or a
   fade alone in a copy of that clip or fade, its own items split the same way. A look's items add up to about its
   step, 136 to 157 ms for the row fading, 33 to 47 ms for the row pulled on, where the fill alone varied from 28.5 to
-  42.6 ms between runs, and 366 to 418 ms for the toolbar; every item of the 122 not in the table took under 3.1 ms. Each step over one refresh, 16.7 ms, is so because
-  of draws that each take over a refresh alone, so the cost is the programs themselves: no split of the views can
-  bring a step under a refresh. A split could take the toolbar's edge and path into steps of their own, about 68 ms
-  off its step, and the row fading's fill, about 30 ms off its; but the toolbar's shadow, one draw of 284 to 337 ms,
-  is the floor, and the gains were left for that reason.
+  42.6 ms between runs, and 366 to 418 ms for the toolbar; every item of the 122 not in the table took under 3.1 ms.
+  Each step over one refresh, 16.7 ms, is so because of draws that each take over a refresh alone, so the cost is
+  the programs themselves: no split of the views can bring a step under a refresh. A split could take the toolbar's
+  edge and path into steps of their own, about 68 ms off its step, and the row fading's fill, about 30 ms off its;
+  but the toolbar's shadow, one draw of 284 to 337 ms, is the floor, and the gains were left for that reason.
 - Cheap views come first: the 22 views of 1 to 4 ms, then the new note row's looks, then the toolbar's. The
   toolbar in half its room and with a control held are cheap because they come after the toolbar with its controls
   on, which compiled the shadow and edge they share, and the row pulled on is cheaper than the row fading because the
   fading step compiled the shadow both draw: inferences, since no run put them first. On iOS the toolbar is as wide as
-  its room, so it shows narrower only when the app area's uncovered room is narrower; the step in half its room
-  compiled nothing new in the simulator and is kept for that state.
+  its room, which nothing narrows on an iPhone, and the step in half its room compiled nothing new in the simulator,
+  so the warm-up leaves it out where the pointer is a finger (`docs/not-yet.md`).
 - An earlier probe on the build before the pulled look, which drew the toolbar's items before the new note
   control's, measured the toolbar's shadow alone at 383.3 and 370.4 ms; its items added up to more than the toolbar's
   step there, because they paid for programs that the new note control's steps had compiled before it in the real
   order.
+
+#### The first opening against #508's warm-up, back to back
+
+Measured on 6 December 2026 by #517 on the same simulator, with `NOTEBOOK_FIRST_USE` set to `warm-up`, five runs
+after an install of `main` at `afc464b0`, #508's warm-up of 24 views, and straight after them five of this ticket's
+build at `08373f3c`, its 26 views, with the toolbar in half its room left out where the pointer is a finger. Two of
+the owner's programs held a core each throughout, at load averages of 5 to 10 when looked at.
+
+| Build | The notes sidebar's first opening | The warm-up's steps in all | Its steps over a refresh |
+|---|---|---|---|
+| `main`, 24 views | 55.0, 47.7, 46.9, 49.4, 47.4 ms | 625.5, 750.2, 611.2, 600.7, 623.7 ms | the new note control 135 to 154 ms; the controls hovered, held and on 439 to 565 ms |
+| #517, 26 views | 47.5, 49.4, 46.1, 47.6, 47.2 ms | 607.6, 695.7, 600.1, 601.3, 613.4 ms | the new note row fading 125 to 144 ms; pulled on 35 to 38 ms; the toolbar with its controls on 406 to 483 ms |
+
+- The first opening's middle run was 47.7 ms on `main` and 47.5 ms on #517, and each build's runs spread over more
+  than the 0.2 ms between them: 46.9 to 55.0 ms and 46.1 to 49.4 ms. The three runs above of 46.3 to 49.9 ms are
+  within that spread, so the opening is no slower than #508's: what differs between the builds is the noise between
+  runs. In five runs of this build just before these, while the Mac was busier, it took 48.8, 59.5, 56.8 and
+  47.3 ms, and the fifth sent no post in time: the slow runs come with load, on either build.
+- Every run held both of the simulator's frame budgets: 95 in 100 frames drew within 4.473 to 4.581 ms, and at most
+  19 of 2236 refreshes that wanted a frame got none.
+- Three steps of #517's warm-up still hold the main thread past a refresh, the same three looks as in the table
+  above; its slowest step was 32 to 82 ms shorter than `main`'s, run for run in the order they ran.
+  A later launch's steps took 43.8, 48.3 and 45.7 ms in all, none over 10.4 ms.
 
 ## Scrolling on the Mac
 
