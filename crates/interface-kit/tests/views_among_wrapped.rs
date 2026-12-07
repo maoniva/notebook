@@ -4,11 +4,12 @@ use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, Key, KeyEvent, KeyState,
-    Modifiers, NamedKey, PointerKind, PointerPhase, ScrollerName,
+    Modifiers, NamedKey, PointerKind, PointerPhase, ScrollerName, TextInputRequest,
 };
 use interface_kit::{
-    ControlId, DescribesControls, KitApp, KitParts, Length, ListLook, ListRows, Picture, Placing,
-    Role, RowSwipe, Style, View, ViewsSeen, WrappedControl, button, column, list, wrapped,
+    ControlId, DescribesControls, FocusCause, FocusRequest, FocusSeen, KitApp, KitParts, Length,
+    ListLook, ListRows, Picture, Placing, Role, RowSwipe, Style, TextFieldEvents, TextFieldLook,
+    TextFieldShape, View, ViewsSeen, WrappedControl, button, column, list, text_field, wrapped,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -20,6 +21,7 @@ thread_local! {
     static PRESSED: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
     static FOCUS_HELD: RefCell<Option<ControlId>> = const { RefCell::new(None) };
     static VIEWS_SEEN: RefCell<Vec<ViewsSeen>> = const { RefCell::new(Vec::new()) };
+    static FOCUS_ASKED: RefCell<Option<FocusRequest>> = const { RefCell::new(None) };
 }
 
 struct Taker {
@@ -57,6 +59,14 @@ impl WrappedControl for Taker {
     fn follow_views(&mut self, views: &ViewsSeen) {
         if self.name == "ground" {
             VIEWS_SEEN.with_borrow_mut(|seen| seen.push(views.clone()));
+        }
+    }
+
+    fn take_focus_request(&mut self) -> Option<FocusRequest> {
+        if self.name == "ground" {
+            FOCUS_ASKED.with_borrow_mut(Option::take)
+        } else {
+            None
         }
     }
 
@@ -515,4 +525,183 @@ fn a_wheel_between_a_list_s_rows_scrolls_the_list_and_not_the_wrapped_control_un
         .origin
         .y;
     assert!(second_row_top < 58.0, "{second_row_top}");
+}
+
+fn last_focus_seen() -> FocusSeen {
+    VIEWS_SEEN
+        .with_borrow(|seen| seen.last().map(|views| views.focus))
+        .expect("the ground is told of the views")
+}
+
+#[test]
+fn a_wrapped_control_is_told_the_kit_s_focus_after_a_tab_and_after_a_press_on_a_view() {
+    let mut app = started();
+
+    key(&mut app, 10, NamedKey::Tab);
+    let after_tab = last_focus_seen();
+    pointer(&mut app, 20, PointerPhase::Down, 50.0, 38.0);
+    pointer(&mut app, 30, PointerPhase::Up, 50.0, 38.0);
+    let after_press = last_focus_seen();
+
+    assert_eq!(
+        after_tab,
+        FocusSeen {
+            focused: ControlId::new("the button", 0),
+            shows: true,
+        }
+    );
+    assert_eq!(
+        after_press,
+        FocusSeen {
+            focused: ControlId::new("the button", 0),
+            shows: false,
+        }
+    );
+}
+
+fn ask_for_focus(app: &mut KitApp<Model, Values, &'static str>, millis: u64, asked: FocusRequest) {
+    FOCUS_ASKED.with_borrow_mut(|request| *request = Some(asked));
+    app.handle_event(at(millis, HostEventKind::Wake));
+}
+
+#[test]
+fn a_wrapped_control_that_asks_for_the_focus_on_a_view_by_a_key_sends_the_next_key_there_and_shows_the_ring()
+ {
+    let mut app = started();
+
+    ask_for_focus(
+        &mut app,
+        10,
+        FocusRequest::MoveTo {
+            control: ControlId::new("the button", 0),
+            cause: FocusCause::Key,
+        },
+    );
+    let told = last_focus_seen();
+    key(&mut app, 20, NamedKey::Enter);
+
+    assert_eq!(
+        told,
+        FocusSeen {
+            focused: ControlId::new("the button", 0),
+            shows: true,
+        }
+    );
+    assert_eq!(PRESSED.with_borrow(Clone::clone), vec!["button"]);
+}
+
+#[test]
+fn a_wrapped_control_that_asks_for_the_focus_on_a_view_by_a_press_leaves_the_ring_hidden() {
+    let mut app = started();
+
+    ask_for_focus(
+        &mut app,
+        10,
+        FocusRequest::MoveTo {
+            control: ControlId::new("the button", 0),
+            cause: FocusCause::Pointer,
+        },
+    );
+
+    assert_eq!(
+        last_focus_seen(),
+        FocusSeen {
+            focused: ControlId::new("the button", 0),
+            shows: false,
+        }
+    );
+}
+
+#[test]
+fn a_wrapped_control_that_asks_for_the_focus_on_a_control_no_view_describes_leaves_it_where_it_was()
+{
+    let mut app = started();
+    key(&mut app, 10, NamedKey::Tab);
+
+    ask_for_focus(
+        &mut app,
+        20,
+        FocusRequest::MoveTo {
+            control: ControlId::new("nowhere", 0),
+            cause: FocusCause::Key,
+        },
+    );
+
+    assert_eq!(last_focus_seen().focused, ControlId::new("the button", 0));
+}
+
+#[test]
+fn a_wrapped_control_that_asks_for_the_focus_at_start_gives_it_back_there() {
+    let mut app = started();
+    key(&mut app, 10, NamedKey::Tab);
+
+    ask_for_focus(
+        &mut app,
+        20,
+        FocusRequest::BackToStart {
+            cause: FocusCause::Key,
+        },
+    );
+
+    assert_eq!(last_focus_seen().focused, ControlId::new("root", 0));
+}
+
+const fn search_finished(_: interface_kit::FieldEnd) -> &'static str {
+    "finished"
+}
+
+fn field_over_wrapped(_: &Values) -> View<&'static str> {
+    column((
+        wrapped(
+            "ground",
+            Taker {
+                name: "ground",
+                size: Size::new(300.0, 200.0),
+                hit: HitKind::Control,
+            },
+        )
+        .style(placed(0.0, 0.0, 300.0, 200.0)),
+        column((text_field(
+            "search field",
+            "Search",
+            TextFieldLook {
+                shape: TextFieldShape::Rounded,
+                leading: None,
+                placeholder: "Search".to_owned(),
+            },
+            TextFieldEvents {
+                edited: |_| "edited",
+                finished: search_finished,
+            },
+        )
+        .style(placed(0.0, 0.0, 120.0, 28.0)),))
+        .style(placed(20.0, 20.0, 120.0, 28.0)),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_wrapped_control_that_asks_for_the_focus_on_a_text_field_starts_the_host_s_text_input_there() {
+    let mut app = started_with(field_over_wrapped);
+    app.drain_requests(&mut Vec::new());
+
+    ask_for_focus(
+        &mut app,
+        10,
+        FocusRequest::MoveTo {
+            control: ControlId::new("search field", 0),
+            cause: FocusCause::App,
+        },
+    );
+    let mut requests = Vec::new();
+    app.drain_requests(&mut requests);
+
+    assert!(
+        requests.iter().any(|request| matches!(
+            request,
+            HostRequest::TextInput(TextInputRequest::Start { .. })
+        )),
+        "{requests:?}"
+    );
+    assert_eq!(last_focus_seen().focused, ControlId::new("search field", 0));
 }

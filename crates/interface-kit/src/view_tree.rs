@@ -33,4 +33,4 @@ pub use view::{
     Children, View, animation, animation_with, button, column, component, cut_text, leaf,
     paste_control_slot, row, shown_when, text, wrapped,
 };
-pub use wrapped::{ViewsSeen, WrappedControl, WrappedShared};
+pub use wrapped::{FocusRequest, FocusSeen, ViewsSeen, WrappedControl, WrappedShared};

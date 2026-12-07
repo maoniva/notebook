@@ -8,13 +8,44 @@ use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest, HostTime, Tex
 use reactive_values::Reactive;
 
 use crate::describing::{ControlDescriptions, ControlId};
+use crate::keyboard_focus::FocusCause;
+
+/// Where the kit's keyboard focus is, as a wrapped control is told after each event and before each frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FocusSeen {
+    /// The control that has the focus: the root's own id while it is on the main control.
+    pub focused: ControlId,
+    /// Whether the kit draws the ring around it: a key moved or used the focus since the pointer last pressed, and it
+    /// is not on the main control.
+    pub shows: bool,
+}
+
+/// Where a wrapped control asks the kit to move the keyboard's focus, as the app moves it to a field when search
+/// opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FocusRequest {
+    /// To `control`, which a view describes; a control that no view describes leaves the focus where it was.
+    MoveTo {
+        /// The control the focus moves to.
+        control: ControlId,
+        /// What moved it, which says whether the ring shows.
+        cause: FocusCause,
+    },
+    /// Back to the control the focus was on at start: the view marked focused at start, or else the main control.
+    BackToStart {
+        /// What moved it, which says whether the ring shows.
+        cause: FocusCause,
+    },
+}
 
 /// What a wrapped control is told of the views beside it after each event and before each frame, while an app's
 /// screens are partly views and partly wrapped controls.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ViewsSeen {
     /// What the views describe, in tree order, in the app area.
     pub descriptions: ControlDescriptions,
+    /// Where the kit's keyboard focus is and whether it shows, every time, wherever it moved from.
+    pub focus: FocusSeen,
     /// The control a view took the keyboard's focus to during the event, such as by a press on a text field, or
     /// `None` when no view moved it.
     pub focused_by_views: Option<ControlId>,
@@ -61,6 +92,13 @@ pub trait WrappedControl: Any {
     /// wrapped controls keep the keyboard's focus needs, after each event and before each frame.
     fn follow_views(&mut self, views: &ViewsSeen) {
         let _ = views;
+    }
+
+    /// Where it asks the kit to move the keyboard's focus, taken by the kit after each event the control was offered
+    /// and after it is told of the views; the kit moves the focus, follows the text input to it and tells the control
+    /// the new focus in the same event. `None` asks nothing.
+    fn take_focus_request(&mut self) -> Option<FocusRequest> {
+        None
     }
 
     /// The control it holds the keyboard's focus on, for an app whose wrapped controls keep the keyboard's focus and

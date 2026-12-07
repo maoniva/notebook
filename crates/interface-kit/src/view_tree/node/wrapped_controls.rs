@@ -7,7 +7,7 @@ use host_contract::{
 use crate::describing::ControlId;
 use crate::describing::moved_to_place;
 use crate::view_tree::node::Node;
-use crate::view_tree::wrapped::ViewsSeen;
+use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
 
 impl<A: Clone + 'static> Node<A> {
     /// Offers `event` to the wrapped controls, the topmost first, in each one's own coordinates: an event about the
@@ -98,6 +98,20 @@ impl<A: Clone + 'static> Node<A> {
         }
         for child in &mut self.children {
             child.tell_wrapped(views);
+        }
+    }
+
+    /// Takes every wrapped control's focus request, in tree order, onto `requests`.
+    pub fn take_wrapped_focus_requests(&mut self, requests: &mut Vec<FocusRequest>) {
+        if let Some(request) = self
+            .wrapped
+            .as_mut()
+            .and_then(|wrapped| wrapped.take_focus_request())
+        {
+            requests.push(request);
+        }
+        for child in &mut self.children {
+            child.take_wrapped_focus_requests(requests);
         }
     }
 
