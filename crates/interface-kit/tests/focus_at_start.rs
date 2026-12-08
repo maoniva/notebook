@@ -1,31 +1,32 @@
-use host_contract::{
-    App, Haptics, HostEventKind, Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey,
-};
+use host_contract::{Haptics, Key, KeyEvent, NamedKey};
 use interface_kit::{
-    ControlId, ControlState, DescribesControls, KitApp, Role, View, button, column, shown_when,
+    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role, View,
+    button, column, shown_when,
 };
 
 use crate::view_tree::logged_app::{
-    BUTTON, Log, Logged, Model, Values, letter, log_view, logged, press_key, started, tab,
+    BUTTON, Log, Logged, Values, focused, letter, log_view, logged, press_control_tab, press_key,
+    started, tab,
 };
-use crate::view_tree::{at, sized};
+use crate::view_tree::{rect, sized};
 
 fn typed(key: &KeyEvent) -> Option<Logged> {
     matches!(key.key, Key::Character(_)).then_some(Logged::Key("typed"))
 }
 
-fn text_area() -> View<Logged> {
+#[derive(Clone, Copy)]
+struct NoProps;
+
+fn text_area(_: NoProps) -> View<Logged> {
     column(())
         .named("text area")
         .style(sized(200.0, 100.0))
         .describe(Role::TextArea, "Notes")
         .on_key(typed)
+        .focused_at_start()
 }
 
-#[derive(Clone, Copy)]
-struct ButtonProps;
-
-fn vanishing_button(_: ButtonProps) -> View<Logged> {
+fn press_button(_: NoProps) -> View<Logged> {
     button("Press")
         .named("button")
         .style(BUTTON)
@@ -37,50 +38,75 @@ const fn log_is_empty(log: &Log) -> bool {
     log.is_empty()
 }
 
+fn text_area_disabled_while_one_thing_is_logged(log: &Log) -> ControlDescriptions {
+    let mut descriptions = ControlDescriptions::default();
+    descriptions.push(ControlDescription {
+        id: ControlId::new("text area", 0),
+        parent: None,
+        role: Role::TextArea,
+        label: "Notes".to_owned(),
+        value: None,
+        rect: rect(0.0, 20.0, 200.0, 100.0),
+        states: ControlStates::NONE.with_if(ControlState::Disabled, log.len() == 1),
+        place_in_set: None,
+        problem: None,
+    });
+    descriptions
+}
+
+fn typed_described(_: &ControlDescription, key: &KeyEvent) -> Option<Logged> {
+    typed(key)
+}
+
+fn vanishing_button(values: &Values) -> View<Logged> {
+    shown_when(
+        values.log.map(log_is_empty),
+        "vanishing button",
+        NoProps,
+        press_button,
+    )
+}
+
 fn text_area_focused_at_start(values: &Values) -> View<Logged> {
     column((
-        shown_when(
-            values.log.map(log_is_empty),
-            "shown button",
-            ButtonProps,
-            vanishing_button,
-        ),
-        text_area().focused_at_start(),
+        vanishing_button(values),
+        text_area(NoProps),
+        log_view(values),
+    ))
+    .named("root")
+}
+
+fn text_area_disabled_for_a_while(values: &Values) -> View<Logged> {
+    column((
+        vanishing_button(values),
+        column(())
+            .named("notes")
+            .style(sized(200.0, 100.0))
+            .describe_from(values.log.map(text_area_disabled_while_one_thing_is_logged))
+            .on_described_key(typed_described)
+            .focused_at_start(),
         log_view(values),
     ))
     .named("root")
 }
 
 fn nothing_focused_at_start(values: &Values) -> View<Logged> {
-    column((vanishing_button(ButtonProps), text_area(), log_view(values))).named("root")
-}
-
-fn focused(app: &KitApp<Model, Values, Logged>) -> Vec<ControlId> {
-    app.control_descriptions()
-        .as_slice()
-        .iter()
-        .filter(|description| description.states.contains(ControlState::Focused))
-        .map(|description| description.id)
-        .collect()
-}
-
-fn control_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) {
-    app.handle_event(at(
-        millis,
-        HostEventKind::Key(KeyEvent {
-            key: tab(),
-            state: KeyState::Pressed,
-            repeat: false,
-            modifiers: Modifiers::NONE.with(ModifierKey::Control),
-            text: None,
-        }),
-    ));
+    column((
+        press_button(NoProps),
+        column(())
+            .named("text area")
+            .style(sized(200.0, 100.0))
+            .describe(Role::TextArea, "Notes")
+            .on_key(typed),
+        log_view(values),
+    ))
+    .named("root")
 }
 
 #[test]
 fn escape_on_a_button_gives_the_focus_back_to_the_text_area_focused_at_start() {
     let mut app = started(text_area_focused_at_start, Haptics::NotPlayed);
-    control_tab(&mut app, 10);
+    press_control_tab(&mut app, 10);
     let on_button = focused(&app);
 
     press_key(&mut app, 20, Key::Named(NamedKey::Escape));
@@ -95,13 +121,31 @@ fn escape_on_a_button_gives_the_focus_back_to_the_text_area_focused_at_start() {
 #[test]
 fn a_focused_button_that_vanishes_gives_the_focus_to_the_text_area_focused_at_start() {
     let mut app = started(text_area_focused_at_start, Haptics::NotPlayed);
-    control_tab(&mut app, 10);
+    press_control_tab(&mut app, 10);
     press_key(&mut app, 20, Key::Named(NamedKey::Enter));
 
     press_key(&mut app, 30, letter("x"));
 
     assert_eq!(focused(&app), [ControlId::new("text area", 0)]);
     assert_eq!(logged(&app), "Pressed(\"button\"), Key(\"typed\")");
+}
+
+#[test]
+fn a_focused_button_that_vanishes_while_the_control_focused_at_start_is_disabled_gives_the_focus_to_the_main_control_and_escape_gives_it_back_once_it_is_enabled()
+ {
+    let mut app = started(text_area_disabled_for_a_while, Haptics::NotPlayed);
+    press_control_tab(&mut app, 10);
+    press_key(&mut app, 20, Key::Named(NamedKey::Enter));
+
+    press_key(&mut app, 30, letter("n"));
+    let with_text_area_enabled_again = focused(&app);
+    press_key(&mut app, 40, Key::Named(NamedKey::Escape));
+    let after_escape = focused(&app);
+    press_key(&mut app, 50, letter("x"));
+
+    assert_eq!(with_text_area_enabled_again, []);
+    assert_eq!(after_escape, [ControlId::new("text area", 0)]);
+    assert_eq!(logged(&app), "Pressed(\"button\"), App, Key(\"typed\")");
 }
 
 #[test]

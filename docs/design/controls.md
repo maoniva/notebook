@@ -163,7 +163,8 @@ impl KeyboardFocus {
     pub fn handle_key(&mut self, key: &KeyEvent, controls: &ControlDescriptions) -> bool;
     /// A pointer press gave `control` the focus, or the app did.
     pub fn move_to(&mut self, control: ControlId, by: FocusCause);
-    pub fn return_to_main(&mut self);
+    // #534 replaced `return_to_main()` with `go_back_to_start(controls, by)`: the focus goes back to the control
+    // set by `start_on(control)` while it may have it, and to the main control otherwise.
     // #129 added: `main()`; `key_used()`, after a key pressed the focused control, so that the focus is drawn;
     // `pointer_pressed()`, so that it is not; and `draw(controls, theme, display_list)`, the ring.
     /// A dialog opened: the focus goes to `first` and stays among the dialog's controls until it closes.
@@ -171,7 +172,7 @@ impl KeyboardFocus {
     /// The dialog closed: the focus goes back to where it was when the dialog opened.
     pub fn leave(&mut self, dialog: ControlId);
     /// Puts the focus right after the controls changed: a focused control that is gone or disabled gives the focus
-    /// to the main control.
+    /// back to the control it started on, or to the main control when that may not have it (#534).
     pub fn keep_among(&mut self, controls: &ControlDescriptions);
 }
 ```
@@ -199,7 +200,7 @@ pointer alone reaches the clear button, as on the platforms.
 |---|---|---|
 | Tab, Shift+Tab | The focus is on any control but the `TextArea` | The next or the previous stop, going round from the last to the first. A focused control that nothing describes, such as the view tree's root as its main control, is not the `TextArea`, so Tab moves from it; with no stop at all Tab is not taken, and goes on to the app (#328). |
 | Ctrl+Tab, Ctrl+Shift+Tab | Anywhere | The same, also out of the `TextArea`, where Tab indents. `NSTextView` and GTK's text view both leave a text view with these keys. |
-| Escape | The focus is on a control that does not take Escape itself | The focus returns to the main control |
+| Escape | The focus is on a control that does not take Escape itself | The focus returns to the control it started on while that may have it, and to the main control otherwise (#534), also from the main control |
 | Left, Right | A `Group` | The control before or after, stopping at the ends; from the group itself, its first or its last (#132) |
 | Return, Space | A `Button`, a `MenuButton`, a `Segment` | Presses it. Space is not pressed again by a key's repeat. |
 | Down, Up | A `MenuButton` | Opens its menu with the first or the last item highlighted |

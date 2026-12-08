@@ -389,8 +389,8 @@ app area's size.
   focus back only when none took it, so a text field cancels with it and keeps the focus. A view
   marked `focused_at_start` has the focus when the app starts. Escape that no view takes, a focused control that is
   gone or disabled when the next key comes, and `FocusRequest::BackToStart` share one rule
-  (`KeyboardFocus::back_to_start`, #534): the focus goes back to the view focused at start while it is described and
-  not disabled, and to the main control otherwise, so in the notebook the notebook view gets it back after Escape on a
+  (`KeyboardFocus::go_back_to_start`, #534): the focus goes back to the view focused at start while it is described
+  and not disabled, and to the main control otherwise, Escape from the main control too, so in the notebook the notebook view gets it back after Escape on a
   sidebar's control. An app with no view focused at start goes back to the main control. A dialog still gives the
   focus back to where it was when it opened. A control inside a text field, such as its clear
   button, is no stop of the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the focus.

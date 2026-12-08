@@ -62,15 +62,17 @@ impl KeyboardFocus {
         self.focused = control;
     }
 
-    /// The control the focus goes back to among `controls`: the one it started on while that may have it, and the
-    /// main control otherwise.
-    #[must_use]
-    pub fn back_to_start(&self, controls: &ControlDescriptions) -> ControlId {
-        if self.may_focus(self.started_on, controls) {
+    /// Gives the focus back to the control it started on while that may have it among `controls`, and to the main
+    /// control otherwise, and says whether that moved it.
+    pub fn go_back_to_start(&mut self, controls: &ControlDescriptions, by: FocusCause) -> bool {
+        let before = self.focused;
+        let to = if self.may_focus(self.started_on, controls) {
             self.started_on
         } else {
             self.main
-        }
+        };
+        self.move_to(to, by);
+        self.focused != before
     }
 
     /// The control that has the focus.
@@ -108,23 +110,22 @@ impl KeyboardFocus {
             {
                 self.move_within_group(controls, key.key == Key::Named(NamedKey::ArrowLeft))
             }
-            Key::Named(NamedKey::Escape)
-                if self.dialogs.is_empty() && self.focused != self.back_to_start(controls) =>
-            {
-                self.focused = self.back_to_start(controls);
-                true
+            Key::Named(NamedKey::Escape) if self.dialogs.is_empty() => {
+                self.go_back_to_start(controls, FocusCause::App)
             }
             _ => false,
         }
     }
 
     /// Whether `key` may move the focus or leave it to the focused control's own keys, which only knowing the
-    /// controls can settle: on the main control only Tab moves it, so a user can skip describing its controls for any
-    /// other key there.
+    /// controls can settle: on the main control only Tab moves it, and Escape while the focus started on another
+    /// control, so a user can skip describing its controls for any other key there.
     #[must_use]
     pub fn may_move_on(&self, key: &KeyEvent) -> bool {
         self.focused != self.main
-            || (key.state == KeyState::Pressed && key.key == Key::Named(NamedKey::Tab))
+            || (key.state == KeyState::Pressed
+                && (key.key == Key::Named(NamedKey::Tab)
+                    || (key.key == Key::Named(NamedKey::Escape) && self.started_on != self.main)))
     }
 
     /// A press of the pointer gave `control` the focus, or the app or a key did.
@@ -173,7 +174,7 @@ impl KeyboardFocus {
     /// back to the control it started on, or to the main control when that may not have it.
     pub fn keep_among(&mut self, controls: &ControlDescriptions) {
         if !self.may_focus(self.focused, controls) {
-            self.focused = self.back_to_start(controls);
+            self.go_back_to_start(controls, FocusCause::App);
         }
     }
 

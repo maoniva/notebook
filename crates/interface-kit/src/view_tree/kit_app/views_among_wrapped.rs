@@ -297,8 +297,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     }
                 }
                 FocusRequest::BackToStart { cause } => {
-                    self.focus
-                        .move_to(self.focus.back_to_start(&described), cause);
+                    self.focus.go_back_to_start(&described, cause);
                 }
             }
         }
@@ -310,23 +309,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn move_focus_or_wait(&mut self, focus_move: FocusMove, described: &ControlDescriptions) {
-        let moved = self.move_focus_if_usable(focus_move.control, focus_move.cause, described);
-        if !moved && !described.describes(focus_move.control) {
+        if self.focus.may_focus(focus_move.control, described) {
+            self.focus.move_to(focus_move.control, focus_move.cause);
+        } else if !described.describes(focus_move.control) {
             self.focus_requests.waiting = Some(focus_move);
         }
-    }
-
-    fn move_focus_if_usable(
-        &mut self,
-        control: ControlId,
-        cause: FocusCause,
-        described: &ControlDescriptions,
-    ) -> bool {
-        let usable = self.focus.may_focus(control, described);
-        if usable {
-            self.focus.move_to(control, cause);
-        }
-        usable
     }
 }
 
