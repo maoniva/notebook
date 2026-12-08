@@ -43,6 +43,7 @@ mod view_tree_keys;
 mod views_among_wrapped;
 mod views_by_key;
 mod worker_wakes;
+mod wrapped_focus_request;
 mod wrapped_focus_requests;
 mod wrapped_screens;
 mod wrapped_views;

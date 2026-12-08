@@ -355,7 +355,10 @@ on note text, Escape in search, search text changed outside the field and the Ne
 to move the focus with `take_focus_request`, as search opening asks for its field. A dialog opening asks for nothing:
 the dialog is an overlay that draws its own focus and holds the text input for its field, while the kit's focus stays on
 the control that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus"). A
-raise of the keyboard asked while the shell's request for the notebook view waits is sent once its text input starts.
+raise of the keyboard asked while the shell's request for the notebook view is asked or under way is sent once its text
+input starts. The kit's `WrappedFocusRequest` holds the request with its raise (#551): an ask for another control drops
+the raise, and the first views after the take that describe the notebook view settle it, raising the keyboard only when
+they show the focus there.
 
 ## The node
 
