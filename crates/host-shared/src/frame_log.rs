@@ -176,8 +176,8 @@ impl FrameLog {
     /// timed since frame N-1 was presented, such as those of a key handled between the two, whose `key pressed` line
     /// comes before this one. A frame not presented writes no line, so its parts are written with the next frame
     /// presented. They are written in the order they started, a part that ran more than once, such as each
-    /// `stamp_values`, once for each run. A part's place is its name as its caller gave it, words joined by `_` and
-    /// no spaces, after the name of the part it ran directly inside and a `/` when there is one, such as
+    /// `stamp_values`, once for each run. A part's place is its name as its caller gave it, with each space written as
+    /// `_` so that its words are joined by `_`, after the name of the part it ran directly inside and a `/` when there is one, such as
     /// `stamp_values/notebook_view` for a named part inside a stamp: only the direct one, so a part two deep is
     /// placed after its parent's name alone, and which run of that name it is cannot always be told, as when a part
     /// runs inside a part of the same name. Each time is in milliseconds with three decimals.
@@ -189,10 +189,10 @@ impl FrameLog {
         let places_and_times: Vec<String> = parts
             .iter()
             .map(|part| {
-                let place = part.inside.map_or_else(
-                    || part.name.to_owned(),
-                    |inside| format!("{inside}/{}", part.name),
-                );
+                let name = part.name.replace(' ', "_");
+                let place = part.inside.map_or(name.clone(), |inside| {
+                    format!("{}/{name}", inside.replace(' ', "_"))
+                });
                 format!("{place}_ms={:.3}", milliseconds(part.took))
             })
             .collect();

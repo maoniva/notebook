@@ -210,3 +210,24 @@ fn a_frames_parts_are_written_in_start_order_each_run_apart_with_their_place() {
          stamp_values/notebook_view_ms=1.000 stamp_values_ms=1.000\n"
     );
 }
+
+#[cfg(feature = "part-timing")]
+#[test]
+fn a_part_named_in_words_apart_is_written_with_its_words_joined_by_underscores() {
+    use part_timing::{time_part_and_its_steps, time_step};
+    part_timing::set_part_timing_clock(part_timing::part_timing_clock_counting_reads);
+    let written = WrittenLines::default();
+    let (mut frame_log, clocks) = frame_log_on_hand_moved_clocks(&written);
+    time_part_and_its_steps("toolbar", || {
+        time_step("toolbar rows", || time_step("toolbar bar", || {}))
+    });
+    frame_log.frame_presented(clocks.now(), clocks.now());
+    frame_log.frame_parts_timed();
+    let text = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
+    assert_eq!(
+        text,
+        "frame 1 presented: since_start_ms=0.000 unix_ms=1000000.000 app_ms=0.000 draw_ms=0.000\n\
+         frame 1 parts: since_start_ms=0.000 unix_ms=1000000.000 toolbar_ms=5.000 toolbar/toolbar_rows_ms=3.000 \
+         toolbar_rows/toolbar_bar_ms=1.000\n"
+    );
+}
