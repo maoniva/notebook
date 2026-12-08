@@ -97,19 +97,26 @@ fn a_part_that_panics_is_recorded_and_the_next_part_runs_inside_no_other() {
     );
 }
 
+fn time_a_part_by_a_clock_that_panics_then_another_by_a_counting_clock(
+    clock: fn() -> Duration,
+) -> bool {
+    set_part_timing_clock(clock);
+    let unwound = catch_unwind(AssertUnwindSafe(|| time_part("stamp_values", || {}))).is_err();
+    set_part_timing_clock(part_timing_clock_counting_reads);
+    time_part("layout", || {});
+    unwound
+}
+
 fn clock_that_panics() -> Duration {
     panic!("the clock fails")
 }
 
 #[test]
 fn a_part_whose_clock_panics_as_it_starts_is_not_recorded_and_the_next_part_runs_inside_no_other() {
-    set_part_timing_clock(clock_that_panics);
+    let unwound =
+        time_a_part_by_a_clock_that_panics_then_another_by_a_counting_clock(clock_that_panics);
 
-    let unwound = catch_unwind(AssertUnwindSafe(|| time_part("stamp_values", || {})));
-    set_part_timing_clock(part_timing_clock_counting_reads);
-    time_part("layout", || {});
-
-    assert!(unwound.is_err());
+    assert!(unwound);
     assert_eq!(take_timed_parts(), vec![part("layout", None, 1)]);
 }
 
@@ -125,14 +132,13 @@ fn clock_that_panics_on_its_second_read() -> Duration {
 }
 
 #[test]
-fn a_part_whose_clock_panics_as_it_ends_keeps_no_time_and_the_next_part_runs_inside_no_other() {
-    set_part_timing_clock(clock_that_panics_on_its_second_read);
+fn a_part_whose_clock_panics_as_it_ends_is_recorded_with_no_time_and_the_next_part_runs_inside_no_other()
+ {
+    let unwound = time_a_part_by_a_clock_that_panics_then_another_by_a_counting_clock(
+        clock_that_panics_on_its_second_read,
+    );
 
-    let unwound = catch_unwind(AssertUnwindSafe(|| time_part("stamp_values", || {})));
-    set_part_timing_clock(part_timing_clock_counting_reads);
-    time_part("layout", || {});
-
-    assert!(unwound.is_err());
+    assert!(unwound);
     assert_eq!(
         take_timed_parts(),
         vec![part("stamp_values", None, 0), part("layout", None, 1)]

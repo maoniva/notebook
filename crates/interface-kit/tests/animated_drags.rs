@@ -117,7 +117,7 @@ fn finger(id: u64, phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
 #[test]
 fn a_drag_whose_view_goes_away_is_dropped_and_sends_no_release() {
     set_check_switch(CheckSwitch::On);
-    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model {
             shown: true,
             releases: 0,

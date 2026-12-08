@@ -11,8 +11,7 @@ use host_contract::{
     TextInputRequest, ThreadWaker, WindowPlace,
 };
 
-use host_shared::thread_working_time;
-use reactive_values::offer_time_limit_clock;
+use host_shared::offer_thread_working_time_to_time_limit;
 
 use crate::TestKeyStore;
 
@@ -75,7 +74,7 @@ impl<A: App> TestHost<A> {
     /// Asks `app` where to open its window, as a desktop host does before it makes the window, and starts it with
     /// `state`, at time zero.
     pub fn new(mut app: A, state: HostState) -> Self {
-        offer_time_limit_clock(thread_working_time);
+        offer_thread_working_time_to_time_limit();
         let window_place_at_open = app.window_place_at_open();
         let woken_by_thread = Arc::new(AtomicBool::new(false));
         let woken = Arc::clone(&woken_by_thread);

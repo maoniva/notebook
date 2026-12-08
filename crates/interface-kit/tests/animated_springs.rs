@@ -77,7 +77,7 @@ fn moved_on(damping_percent: u8, rests_within: f64) -> KitApp<Model, Values, Mov
 
 fn moved_by(motion: Motion, rests_within: f64) -> KitApp<Model, Values, Move> {
     set_check_switch(CheckSwitch::On);
-    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model {
             goal: Goal { place: 0.0, motion },
             rests_within,
