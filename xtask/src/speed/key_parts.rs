@@ -107,8 +107,8 @@ fn rows_with_each_after_its_parent(keys: &[TimedPartsOfAKey]) -> Vec<&PlaceUnder
             .place
             .parent()
             .and_then(|parent| rows.iter().rposition(|row| row.is_at_or_under(&parent)))
-            .map_or(rows.len(), |last_under_the_parent| {
-                last_under_the_parent + 1
+            .map_or(rows.len(), |last_at_or_under_the_parent| {
+                last_at_or_under_the_parent + 1
             });
         rows.insert(row_index, &run.place);
     }

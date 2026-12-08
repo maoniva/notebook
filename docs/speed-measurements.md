@@ -306,7 +306,7 @@ Keys: 200, of which 200 were presented in one frame each
   the parts of a keystroke's frame" of `docs/not-yet.md`.
 - **The Select All key.** The `apply_key` of over a second that #547's closing log held just before `select all
   stopped` is there in each run: the handling time shows it in runs 1 and 2, and `apply_key` in run 3. No quiet
-  machine was to be had, so these runs were on a loaded machine, at a load average of 6.3 to 9.7, as #547's was;
+  machine was to be had, so these runs were on a loaded machine, at the load average above, as #547's was;
   whether it is there on a quiet machine is not measured. It is the Select All key itself, whose handling took 1081.5,
   1129.5 and 1083.9 ms, at or a little above Select All's earlier cost in the 8,200-block note, 1.02 to 1.08 s from
   the key to its frame (above), which has no budget. Each run wrote over the last one's log, so only the third run's
