@@ -34,15 +34,18 @@ impl NotebookShell {
     }
 
     pub(super) fn ask_for_focus(&mut self, control: ControlId, cause: FocusCause) {
-        self.focus_request.ask(control, cause, self.kit_focus);
+        self.focus_request_with_raise
+            .ask(control, cause, self.kit_focus);
     }
 
     pub(super) fn take_focus_request(&mut self) -> Option<FocusRequest> {
-        self.focus_request.take()
+        self.focus_request_with_raise.take()
     }
 
     pub(super) fn follow_kit_focus(&mut self, views: &ViewsSeen) {
-        let keyboard_rises = self.focus_request.raise_keyboard_now(views);
+        let keyboard_rises = self
+            .focus_request_with_raise
+            .keyboard_rises_as_views_settle(views);
         self.follow_kit_focus_onto_or_off_notebook_view(views);
         if keyboard_rises {
             self.raise_keyboard();
@@ -51,12 +54,7 @@ impl NotebookShell {
 
     fn follow_kit_focus_onto_or_off_notebook_view(&mut self, views: &ViewsSeen) {
         let focused = views.focus.focused;
-        let described = views
-            .descriptions
-            .as_slice()
-            .iter()
-            .any(|description| description.id == focused);
-        if !described || self.kit_focus == Some(focused) {
+        if !views.descriptions.describes(focused) || self.kit_focus == Some(focused) {
             return;
         }
         let was_on_notebook_view = self.kit_focus.map_or_else(

@@ -175,7 +175,9 @@ pub struct ControlDescriptions {
 }
 
 impl ControlDescriptions {
-    pub(crate) fn describes(&self, control: ControlId) -> bool {
+    /// Whether a description of `control` is among them.
+    #[must_use]
+    pub fn describes(&self, control: ControlId) -> bool {
         self.descriptions
             .iter()
             .any(|description| description.id == control)

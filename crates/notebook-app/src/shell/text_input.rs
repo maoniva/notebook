@@ -73,7 +73,7 @@ impl NotebookShell {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
         } else {
-            self.focus_request.raise_keyboard_on_arrival();
+            self.focus_request_with_raise.raise_keyboard_on_arrival();
         }
     }
 
