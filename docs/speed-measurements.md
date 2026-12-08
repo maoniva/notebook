@@ -188,8 +188,8 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   set again with frame layers (#319) and a keystroke's cost is #413's.
 - With a typed key's frame timed part by part (tickets #547, #548, #549 and #543), on 8 December 2026: three runs
   of `livetree task speed-typing` at one sitting on `phase-3.2-component-kit` with all three slices in, the build
-  switch `part-timing` on, under the quiet lease, at a load average of 6.3 to 12.7 from work outside `livetree`. Each part and what no part
-  holds is in "The parts of a typed key", below.
+  switch `part-timing` on, under the quiet lease, at a load average of 6.3 to 9.7 from work outside `livetree`.
+  Each part and what no part holds is in "The parts of a typed key", below.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
   libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
@@ -208,7 +208,7 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
 
 Measured on 8 December 2026 by ticket #543, three runs of `livetree task speed-typing` at one sitting under the
 quiet lease, on `phase-3.2-component-kit` with the part timing of #547, #548 and #549 in and its build switch
-`part-timing` on, at a load average of 6.3 to 12.7 from work outside `livetree`. In each run 200 keys were typed and
+`part-timing` on, at a load average of 6.3 to 9.7 from work outside `livetree`. In each run 200 keys were typed and
 200 had timed parts, each presented in one frame, with 2 stamps per key at the median and for 95 in 100. The work for
 one keystroke took 95 in 100 within 4.72, 4.94 and 4.93 ms, over its budget of 3 ms as measured in #340, the median 4.23,
 4.21 and 4.28 ms, and a key press to its frame 99 in 100 within 13.27, 12.59 and 11.18 ms against its 20.
@@ -305,13 +305,14 @@ Keys: 200, of which 200 were presented in one frame each
   work for the frame. Medians do not add, so these are near and not exact. What no part times is in the row "Timing
   the parts of a keystroke's frame" of `docs/not-yet.md`.
 - **The Select All key.** The `apply_key` of over a second that #547's closing log held just before `select all
-  stopped` is there in each run. No quiet machine was to be had, so these runs were at a load average of 6.3 to
-  12.7, as #547's was; whether it is there on a quiet machine is not measured. It is the Select All key itself, whose
-  handling took 1081.5, 1129.5 and 1083.9 ms, at or a little above Select All's earlier cost in the 8,200-block note,
-  1.02 to 1.08 s from the key to its frame (above), which has no budget. Each run wrote over the last one's log, so
-  only the third run's log was there to read: it shows the key as `apply_key_ms=1081.223` on frame 232's parts line,
-  with the stamp inside it 0.029 ms, so that second is spent in handling the key, not in a stamp, layout or the
-  display list. The report leaves it out as not typed.
+  stopped` is there in each run: the handling time shows it in runs 1 and 2, and `apply_key` in run 3. No quiet
+  machine was to be had, so these runs were on a loaded machine, at the load average above, as #547's was;
+  whether it is there on a quiet machine is not measured. It is the Select All key itself, whose handling took 1081.5,
+  1129.5 and 1083.9 ms, at or a little above Select All's earlier cost in the 8,200-block note, 1.02 to 1.08 s from
+  the key to its frame (above), which has no budget. Each run wrote over the last one's log, so only the third run's
+  log was there to read: it shows the key as `apply_key_ms=1081.223` on frame 232's parts line, with the stamp
+  inside it 0.029 ms, so that second is spent in handling the key, not in a stamp, layout or the display list. The
+  report leaves it out as not typed.
 
 ### The values a stamp builds only to compare
 
