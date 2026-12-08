@@ -37,7 +37,7 @@ impl Log {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Model {
-    log: Log,
+    pub log: Log,
 }
 
 #[derive(Clone, Copy)]
@@ -75,19 +75,7 @@ pub fn started(
     started_with(root, haptics, never_kept)
 }
 
-#[cfg(feature = "part-timing")]
-const fn kept_once_logged(model: &Model) -> bool {
-    !model.log.is_empty()
-}
-
-#[cfg(feature = "part-timing")]
-pub fn started_keeping_the_last_frame_once_logged(
-    root: fn(&Values) -> View<Logged>,
-) -> KitApp<Model, Values, Logged> {
-    started_with(root, Haptics::NotPlayed, kept_once_logged)
-}
-
-fn started_with(
+pub fn started_with(
     root: fn(&Values) -> View<Logged>,
     haptics: Haptics,
     keeps_last_frame: fn(&Model) -> bool,

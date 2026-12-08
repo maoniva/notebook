@@ -9,7 +9,7 @@ use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::timed_parts::{
     ADVANCE_WRAPPED_AND_SCROLLERS, CHECK_FRAME, DISPLAY_LIST, FOLLOW_TEXT_INPUT,
     GATHER_DRAWN_AGAIN, HAND_OUT_KEPT_FRAME, KEEP_FRAME_COPY, SHOW_FOCUS,
-    TELL_WRAPPED_OF_VIEWS_AND_END_STALE_FOCUS_WAIT, TREE_IS_STILL,
+    TELL_WRAPPED_OF_VIEWS_AND_END_STALE_FOCUS_WAIT, WANT_FRAME_UNLESS_STILL,
 };
 use crate::view_tree::layer::{FrameDrawing, check_layer_keys};
 
@@ -51,7 +51,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.tree.gather_drawn_again(&mut self.drawn_again);
         });
         time_part(CHECK_FRAME, || self.check_frame(&display_list));
-        time_part(TREE_IS_STILL, || {
+        time_part(WANT_FRAME_UNLESS_STILL, || {
             if !self.tree.is_still() {
                 self.want_frame();
             }

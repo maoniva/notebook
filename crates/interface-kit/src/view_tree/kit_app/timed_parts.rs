@@ -11,7 +11,7 @@ pub(super) const FOLLOW_TEXT_INPUT: &str = "follow_text_input";
 pub(super) const TELL_WRAPPED_OF_VIEWS_AND_END_STALE_FOCUS_WAIT: &str =
     "tell_wrapped_of_views_and_end_stale_focus_wait";
 pub(super) const START_FOCUS: &str = "start_focus";
-pub(super) const TREE_IS_STILL: &str = "tree_is_still";
+pub(super) const WANT_FRAME_UNLESS_STILL: &str = "want_frame_unless_still";
 pub(super) const SHOW_FOCUS: &str = "show_focus";
 pub(super) const GATHER_DRAWN_AGAIN: &str = "gather_drawn_again";
 pub(super) const CHECK_FRAME: &str = "check_frame";

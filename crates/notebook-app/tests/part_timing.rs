@@ -63,7 +63,7 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart_from_the_rest
             part("display_list", None, 1),
             part("gather_drawn_again", None, 1),
             part("check_frame", None, 1),
-            part("tree_is_still", None, 1),
+            part("want_frame_unless_still", None, 1),
             part("keep_frame_copy", None, 1),
             part("drain_requests", None, 1),
         ]

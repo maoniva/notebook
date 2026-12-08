@@ -8,8 +8,7 @@ use part_timing::{
 
 use crate::text_field_views::{self, press, type_into_focused};
 use crate::view_tree::logged_app::{
-    Log, Logged, Model, Values, letter, log_view, logged, press_key, started,
-    started_keeping_the_last_frame_once_logged,
+    Log, Logged, Model, Values, letter, log_view, logged, press_key, started, started_with,
 };
 use crate::view_tree::{at, frame_at, sized};
 
@@ -60,7 +59,7 @@ fn a_key_s_frame_is_timed_part_by_part_with_each_stamp_of_the_values_apart() {
             part("display_list", None, 1),
             part("gather_drawn_again", None, 1),
             part("check_frame", None, 1),
-            part("tree_is_still", None, 1),
+            part("want_frame_unless_still", None, 1),
             part("keep_frame_copy", None, 1),
             part("drain_requests", None, 1),
         ]
@@ -107,7 +106,7 @@ fn a_key_that_changes_what_layout_reads_is_laid_out_inside_applying_the_key_and_
             part("display_list", None, 1),
             part("gather_drawn_again", None, 1),
             part("check_frame", None, 1),
-            part("tree_is_still", None, 1),
+            part("want_frame_unless_still", None, 1),
             part("keep_frame_copy", None, 1),
         ]
     );
@@ -152,6 +151,16 @@ fn text_written_through_the_document_is_timed_where_the_requests_are_drained_apa
             part("text_input_changes", Some("drain_requests"), 1),
         ]
     );
+}
+
+const fn kept_once_logged(model: &Model) -> bool {
+    !model.log.is_empty()
+}
+
+fn started_keeping_the_last_frame_once_logged(
+    root: fn(&Values) -> View<Logged>,
+) -> KitApp<Model, Values, Logged> {
+    started_with(root, Haptics::NotPlayed, kept_once_logged)
 }
 
 #[test]
