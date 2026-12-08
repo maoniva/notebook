@@ -3,7 +3,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::Measurement;
-use super::logs::Log;
+use super::logs::{Log, WallClockStretch};
 use super::measuring;
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
@@ -68,13 +68,11 @@ fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     let shown = keys_between(
         &log,
-        log.value(SHOWN_STARTED, "unix_ms")?,
-        log.value(SHOWN_STOPPED, "unix_ms")?,
+        WallClockStretch::between(&log, SHOWN_STARTED, SHOWN_STOPPED)?,
     )?;
     let hidden = keys_between(
         &log,
-        log.value(HIDDEN_STARTED, "unix_ms")?,
-        log.value(HIDDEN_STOPPED, "unix_ms")?,
+        WallClockStretch::between(&log, HIDDEN_STARTED, HIDDEN_STOPPED)?,
     )?;
     let drew_a_frame = |keys: Vec<TypedKey>| -> Vec<TypedKey> {
         keys.into_iter()

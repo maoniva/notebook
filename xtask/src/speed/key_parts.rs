@@ -1,49 +1,84 @@
-use super::logs::{Log, PartsLine, TimedPart};
+use super::logs::{Log, PartsLine, TimedPart, WallClockStretch};
 use super::statistics::{Sorted, whole_count};
 
 const APPLY_KEY: &str = "apply_key";
 const STAMP_VALUES: &str = "stamp_values";
 
+#[derive(Clone, Debug, PartialEq)]
+struct PlaceUnderParents(Vec<String>);
+
+impl PlaceUnderParents {
+    fn at_the_top(name: &str) -> Self {
+        Self(vec![name.to_owned()])
+    }
+
+    fn under(&self, name: &str) -> Self {
+        let mut names_from_the_top = self.0.clone();
+        names_from_the_top.push(name.to_owned());
+        Self(names_from_the_top)
+    }
+
+    fn name(&self) -> &str {
+        self.0.last().map_or("", String::as_str)
+    }
+
+    fn parent(&self) -> &[String] {
+        &self.0[..self.0.len().saturating_sub(1)]
+    }
+
+    fn is_under(&self, parent: &[String]) -> bool {
+        self.0.starts_with(parent)
+    }
+
+    fn label(&self) -> String {
+        self.0
+            .iter()
+            .rev()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(" inside ")
+    }
+}
+
 struct PartUnderItsParents {
-    names_from_the_top: Vec<String>,
+    place: PlaceUnderParents,
     took: f64,
 }
 
 struct TimedPartsOfAKey(Vec<PartUnderItsParents>);
 
 impl TimedPartsOfAKey {
-    fn time_spent_in(&self, names_from_the_top: &[String]) -> f64 {
+    fn time_spent_in(&self, place: &PlaceUnderParents) -> f64 {
         self.0
             .iter()
-            .filter(|part| part.names_from_the_top == names_from_the_top)
+            .filter(|part| &part.place == place)
             .fold(0.0, |sum, part| sum + part.took)
     }
 
     fn stamp_count(&self) -> usize {
         self.0
             .iter()
-            .filter(|part| {
-                part.names_from_the_top
-                    .last()
-                    .is_some_and(|name| name == STAMP_VALUES)
-            })
+            .filter(|part| part.place.name() == STAMP_VALUES)
             .count()
     }
 
     fn add_under_the_latest_run_of_its_parent(&mut self, part: &TimedPart) {
-        let mut names_from_the_top = part.parent.as_ref().map_or_else(Vec::new, |parent| {
-            self.0
-                .iter()
-                .rev()
-                .find(|earlier| earlier.names_from_the_top.last() == Some(parent))
-                .map_or_else(
-                    || vec![parent.clone()],
-                    |earlier| earlier.names_from_the_top.clone(),
-                )
-        });
-        names_from_the_top.push(part.name.clone());
+        let place = part.parent.as_ref().map_or_else(
+            || PlaceUnderParents::at_the_top(&part.name),
+            |parent| {
+                self.0
+                    .iter()
+                    .rev()
+                    .find(|earlier| earlier.place.name() == parent)
+                    .map_or_else(
+                        || PlaceUnderParents::at_the_top(parent),
+                        |earlier| earlier.place.clone(),
+                    )
+                    .under(&part.name)
+            },
+        );
         self.0.push(PartUnderItsParents {
-            names_from_the_top,
+            place,
             took: part.took,
         });
     }
@@ -62,40 +97,30 @@ fn keys_from_each_apply_key_to_the_next(line: &PartsLine) -> Vec<TimedPartsOfAKe
     keys
 }
 
-fn rows_with_each_after_its_parent(keys: &[TimedPartsOfAKey]) -> Vec<&[String]> {
-    let mut rows: Vec<&[String]> = Vec::new();
+fn rows_with_each_after_its_parent(keys: &[TimedPartsOfAKey]) -> Vec<&PlaceUnderParents> {
+    let mut rows: Vec<&PlaceUnderParents> = Vec::new();
     for part in keys.iter().flat_map(|key| &key.0) {
-        let names = part.names_from_the_top.as_slice();
-        if rows.contains(&names) {
+        if rows.contains(&&part.place) {
             continue;
         }
-        let parent = &names[..names.len() - 1];
+        let parent = part.place.parent();
         let place = if parent.is_empty() {
             None
         } else {
-            rows.iter().rposition(|row| row.starts_with(parent))
+            rows.iter().rposition(|row| row.is_under(parent))
         }
         .map_or(rows.len(), |last_under_the_parent| {
             last_under_the_parent + 1
         });
-        rows.insert(place, names);
+        rows.insert(place, &part.place);
     }
     rows
 }
 
-fn row_label(names_from_the_top: &[String]) -> String {
-    names_from_the_top
-        .iter()
-        .rev()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join(" inside ")
-}
-
-/// Prints the median and the 95 in 100 of each part of the keys whose parts lines were written between `started`
-/// and `stopped` on the wall clock, each under the run of its parent it ran inside, and the stamps per key, or
-/// that the parts were not timed when no such line holds a key.
-pub fn print_key_parts(log: &Log, started: f64, stopped: f64) -> Result<(), String> {
+/// Prints the median and the 95 in 100 of each part of the keys whose parts lines were written in `typing`, each
+/// under the run of its parent it ran inside, and the stamps per key, or that the parts were not timed when no such
+/// line holds a key.
+pub fn print_key_parts(log: &Log, typing: WallClockStretch) -> Result<(), String> {
     let lines = log.parts_lines()?;
     if lines.is_empty() {
         println!(
@@ -105,7 +130,7 @@ pub fn print_key_parts(log: &Log, started: f64, stopped: f64) -> Result<(), Stri
     }
     let keys: Vec<TimedPartsOfAKey> = lines
         .iter()
-        .filter(|line| line.written_at >= started && line.written_at <= stopped)
+        .filter(|line| typing.holds(line.written_at))
         .flat_map(keys_from_each_apply_key_to_the_next)
         .collect();
     if keys.is_empty() {
@@ -121,7 +146,7 @@ pub fn print_key_parts(log: &Log, started: f64, stopped: f64) -> Result<(), Stri
         let times = Sorted::new(keys.iter().map(|key| key.time_spent_in(row)).collect());
         println!(
             "| {} | {:.3} | {:.3} |",
-            row_label(row),
+            row.label(),
             times.median(),
             times.at_rank(0.95)
         );
