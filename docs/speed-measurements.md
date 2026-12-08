@@ -313,6 +313,33 @@ Keys: 200, of which 200 were presented in one frame each
   with the stamp inside it 0.029 ms, so that second is spent in handling the key, not in a stamp, layout or the
   display list. The report leaves it out as not typed.
 
+### The hidden toolbar's views in a typed key's frame
+
+Measured on 8 December 2026 by ticket #546, three runs of `livetree task speed-typing` at one sitting under the
+quiet lease, on `phase-3.2-component-kit` with #543 in and the toolbar's views timed view by view (`View::timed`),
+the build switch `part-timing` on, at a load average of 6.26, 2.45 and 3.57 after each run. A key hides the
+toolbar, and while it is hidden each typed key's frame still visits all seven of its views, `toolbar`, `toolbar
+animation`, `toolbar rows`, `toolbar bar`, `toolbar menu`, `paste control slot` and `shown when`, in each pass: the
+view tree's update and the reading of the layout of each of the frame's layouts, and the display list, as
+`a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing` in
+`notebook-app`'s tests holds. Its `toolbar input` is not mounted while hidden. The visits' time per key, summed over
+the key's runs of each pass, the median and 95 in 100, in milliseconds:
+
+| Run | In the view tree's update | In reading the layout | In the display list | All three, medians | The work for one keystroke, median |
+|---|---|---|---|---|---|
+| 1 | 0.006, 0.008 | 0.007, 0.010 | 0.010, 0.015 | 0.023 | 4.43 |
+| 2 | 0.006, 0.009 | 0.007, 0.011 | 0.010, 0.015 | 0.023 | 4.57 |
+| 3 | 0.006, 0.009 | 0.007, 0.011 | 0.010, 0.016 | 0.023 | 4.40 |
+
+- **They cost about 0.02 ms a key**, half of one percent of the work for one keystroke, and less than that, since
+  each view's visit reads the clock twice to be timed and those reads are inside the times. Of `layout`'s median of
+  0.306 to 0.335 ms and `display_list`'s 0.326 to 0.339 ms, the toolbar holds 0.013 and 0.010 ms. Skipping the
+  hidden toolbar's views would not explain the growth of `TYPING_WORK` in Phase 3.2 or bring it near its budget, so
+  no ticket is filed for it.
+- The rest of each run's table matches #543's runs above: the work for one keystroke 95 in 100 within 5.05, 5.46
+  and 5.20 ms, `apply_key` 0.569, 0.597 and 0.576 ms at the median, 2 stamps per key, and all 200 keys with timed
+  parts, each presented in one frame.
+
 ## A first use on Linux
 
 Measured on 5 December 2026 by ticket #301 with `livetree task speed -- first-use-arrangements`, under the quiet
