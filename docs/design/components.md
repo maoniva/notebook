@@ -485,16 +485,17 @@ root that holds no wrapped control lies among the wrapped screens. So:
   focus, follows the host's text input to it as a move by a view does, and tells the wrapped controls the new focus in
   the same event, with `focused_by_views` left `None` when a request moved it.
 - As built (#533): the kit keeps a `MoveTo` whose control no view describes yet, so that a request for a field that an
-  action of the same event shows, such as search's field when search opens, moves the focus once the actions are
-  applied and the tree laid out, within that event. When a request starts to wait the kit asks for a frame, and it
-  tries the request again each time it tells the wrapped controls of the views. A newer request replaces a waiting one,
-  and the wait ends with the first frame drawn after the one the request was taken in, if that frame still shows no
-  view that describes the control. A frame handed out again while `keeps_last_frame` holds is not drawn and does not
-  end a wait. A request for a control that is described and disabled, or a `BackToStart` whose control is not usable,
-  is dropped, as `KeyboardFocus::keep_among` would drop it. `WrappedControl::keyboard_focus` and
-  `ViewsSeen::focused_by_views` stay until the notebook's shell follows the kit's focus (#526). While a wrapped control
-  still names a `keyboard_focus`, the kit's focus follows it after the controls are told, so it overrides that
-  control's own request.
+  action of the same event shows, such as search's field when search opens, moves the focus once the actions are applied
+  and the tree laid out, within that event. When a request starts to wait the kit asks for a frame, and it tries the
+  request again each time it tells the wrapped controls of the views. A newer request replaces a waiting one, and the
+  wait ends with the first frame drawn after the one the request was taken in, if that frame still shows no view that
+  describes the control. A request made while an event's actions are applied, in an event that does not lay the tree out
+  again, is first tried by the next frame, so its wait ends with the frame after that one. A frame handed out again
+  while `keeps_last_frame` holds is not drawn and does not end a wait. A request for a control that is described and
+  disabled, or a `BackToStart` whose control is not usable, is dropped, as `KeyboardFocus::keep_among` would drop it.
+  `WrappedControl::keyboard_focus` and `ViewsSeen::focused_by_views` stay until the notebook's shell follows the kit's
+  focus (#526). While a wrapped control still names a `keyboard_focus`, the kit's focus follows it after the controls
+  are told, so it overrides that control's own request.
 - As built (#334): the kit's focus follows the wrapped controls' again after it applies the actions an event sent, so
   that an action that moves the focus, such as a press on a note row, stops a view's text input in the same requests as
   the wrapped control starts its own. A dialog the notebook opens over one of its controls holds the host's text input

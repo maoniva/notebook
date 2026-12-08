@@ -436,7 +436,7 @@ fn a_wrapped_control_that_asks_for_the_focus_on_a_text_field_and_off_it_starts_a
     assert_eq!(told, ControlId::new("search field", 0));
     assert_eq!(
         onto_field,
-        vec![field_text_input_started(), TextInputRequest::RaiseKeyboard,]
+        vec![field_text_input_started(), TextInputRequest::RaiseKeyboard]
     );
     assert_eq!(off_field, vec![TextInputRequest::Stop]);
 }
@@ -646,11 +646,11 @@ fn a_wrapped_control_that_asks_for_the_focus_while_actions_are_applied_asks_for_
         vec![SearchAction::AskForOther]
     );
     assert_eq!(focused_after_key, ControlId::new("root", 0));
-    assert!(requests.contains(&HostRequest::Frame));
+    assert_eq!(requests, vec![HostRequest::Frame]);
     assert_eq!(last_focus_seen().focused, ControlId::new("other button", 0));
 }
 
-fn ask_while_nothing_moves(
+fn ask_in_an_event_that_shows_nothing(
     app: &mut KitApp<SearchModel, SearchValues, SearchAction>,
     millis: u64,
     asked: FocusRequest,
@@ -665,9 +665,9 @@ fn ask_while_nothing_moves(
 #[test]
 fn a_waiting_focus_request_is_replaced_by_a_newer_one() {
     let mut app = search_started();
-    ask_while_nothing_moves(&mut app, 10, search_field_asked());
+    ask_in_an_event_that_shows_nothing(&mut app, 10, search_field_asked());
 
-    ask_while_nothing_moves(
+    ask_in_an_event_that_shows_nothing(
         &mut app,
         20,
         FocusRequest::MoveTo {
@@ -683,7 +683,7 @@ fn a_waiting_focus_request_is_replaced_by_a_newer_one() {
 #[test]
 fn a_waiting_focus_request_is_replaced_by_a_newer_one_taken_as_its_control_is_shown() {
     let mut app = search_started();
-    ask_while_nothing_moves(&mut app, 10, search_field_asked());
+    ask_in_an_event_that_shows_nothing(&mut app, 10, search_field_asked());
 
     ASKED_ON_OPENING.with_borrow_mut(|request| {
         *request = Some(FocusRequest::MoveTo {
@@ -700,7 +700,7 @@ fn a_waiting_focus_request_is_replaced_by_a_newer_one_taken_as_its_control_is_sh
 fn a_waiting_focus_request_ends_with_the_next_frame_that_does_not_show_its_control() {
     let mut app = search_started();
     requests_drained(&mut app);
-    ask_while_nothing_moves(&mut app, 10, search_field_asked());
+    ask_in_an_event_that_shows_nothing(&mut app, 10, search_field_asked());
     let requests = requests_drained(&mut app);
     app.draw_frame(frame_at(20));
 
