@@ -135,9 +135,9 @@ fn show_later_on_s(_: &FieldsModel, event: &HostEvent) -> Option<FieldsAction> {
     }
 }
 
-type FieldsApp = KitApp<FieldsModel, FieldsValues, FieldsAction>;
+pub type FieldsApp = KitApp<FieldsModel, FieldsValues, FieldsAction>;
 
-fn started() -> FieldsApp {
+pub fn started() -> FieldsApp {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: FieldsModel::default(),
@@ -173,7 +173,7 @@ fn text_input_requests(requests: &[HostRequest]) -> Vec<&'static str> {
         .collect()
 }
 
-fn type_into_focused(app: &mut FieldsApp, text: &str) {
+pub fn type_into_focused(app: &mut FieldsApp, text: &str) {
     let document = app
         .text_input()
         .expect("a focused field lends its text input document");
@@ -207,7 +207,7 @@ fn edits(app: &FieldsApp) -> String {
         .clone()
 }
 
-fn press(app: &mut FieldsApp, millis: u64, x: f32, y: f32) {
+pub fn press(app: &mut FieldsApp, millis: u64, x: f32, y: f32) {
     app.handle_event(at(
         millis,
         HostEventKind::Pointer(mouse(PointerPhase::Down, x, y)),
