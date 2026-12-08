@@ -128,7 +128,7 @@ fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of
     assert_eq!(
         host.app().drawn_toolbar(),
         None,
-        "the toolbar's views are visited while it is not drawn"
+        "the toolbar must be hidden for this count"
     );
     let toolbar_views = [
         "toolbar",

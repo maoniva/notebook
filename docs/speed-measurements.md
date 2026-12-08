@@ -366,7 +366,7 @@ half a microsecond:
 Measured on 8 December 2026 by ticket #546, three runs of `livetree task speed-typing` at one sitting under the
 quiet lease, on `phase-3.2-component-kit` with #543 in and the toolbar's views timed view by view (`View::timed`),
 the build switch `part-timing` on, at a load average of 6.26, 2.45 and 3.57 after each run; the toolbar's
-figures are the same in all three, so the first run's higher load did not move them. The measurement types before
+medians are the same in all three, so the first run's higher load did not move them. The measurement types before
 it selects anything, so the toolbar was never shown in these runs, nor in the test below: they measure a toolbar
 that is hidden from the start, not one a key hid. While it is hidden each typed key's frame still visits all seven
 of its views, `toolbar`, `toolbar animation`,
@@ -389,7 +389,7 @@ the key's runs of each pass, the median and 95 in 100, in milliseconds:
   0.306 to 0.335 ms and `display_list`'s 0.326 to 0.339 ms, the toolbar holds 0.013 and 0.010 ms. Skipping the
   hidden toolbar's views would not explain the growth of `TYPING_WORK` in Phase 3.2 or bring it near its budget, so
   no ticket is filed for it.
-- The rest of each run's table matches #543's runs above: the work for one keystroke 95 in 100 within 5.05, 5.46
+- The rest of each run's table is in line with #543's runs above: the work for one keystroke 95 in 100 within 5.05, 5.46
   and 5.20 ms, `apply_key` 0.569, 0.597 and 0.576 ms at the median, 2 stamps per key, and all 200 keys with timed
   parts, each presented in one frame.
 

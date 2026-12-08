@@ -189,10 +189,10 @@ impl FrameLog {
         let places_and_times: Vec<String> = parts
             .iter()
             .map(|part| {
-                let name = words_joined(part.name);
+                let name = spaces_as_underscores(part.name);
                 let place = part.inside.map_or_else(
                     || name.clone(),
-                    |inside| format!("{}/{name}", words_joined(inside)),
+                    |inside| format!("{}/{name}", spaces_as_underscores(inside)),
                 );
                 format!("{place}_ms={:.3}", milliseconds(part.took))
             })
@@ -307,6 +307,6 @@ fn milliseconds(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }
 
-fn words_joined(name: &str) -> String {
+fn spaces_as_underscores(name: &str) -> String {
     name.replace(' ', "_")
 }

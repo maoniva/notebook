@@ -27,7 +27,7 @@ pub fn time_part<R>(name: &'static str, part: impl FnOnce() -> R) -> R {
     time_running_part(name, StepsInside::Untimed, part)
 }
 
-/// Runs `part` as [`time_part`] does, and times each step it runs straight inside it through [`time_step`].
+/// Runs `part` as [`time_part`] does, and times each step it runs inside it through [`time_step`], and the steps inside each step.
 pub fn time_part_and_its_steps<R>(name: &'static str, part: impl FnOnce() -> R) -> R {
     time_running_part(name, StepsInside::Timed, part)
 }
