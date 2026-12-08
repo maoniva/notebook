@@ -894,9 +894,9 @@ that glides.
   `expect nothing drawn again`, and what the layer groups of its display list cover: `expect layer groups covering`.
 - As built (#327): a script on a page of controls turns the check switch on, and the kit's app works out every derived
   value again after each frame, panicking with the missed read, which fails the script. Since #331 the scripts of the
-  notebook run with it on too, now that `NotebookApp` runs on the kit's app. A script's time limit on a derived value reads a stopped
-  clock, which stays over the test host's offer of the time a thread itself has worked, so a slow machine fails no script; the
-  limit is tested in `reactive-values`.
+  notebook run with it on too, now that `NotebookApp` runs on the kit's app. A script's time limit on a derived value
+  reads a stopped clock, which stays over the test host's offer of the time a thread itself has worked, so a slow
+  machine fails no script; the limit is tested in `reactive-values`.
 - As built (#329): with the check switch on, before the derived values are worked out again, the kit fails a frame
   whose display list holds two layer groups of one key, and runs the item check: for each view that shows in a layer
   whose content number is the last frame's, its items, drawn again, and its place in the layer must equal the last

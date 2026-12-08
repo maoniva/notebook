@@ -2,11 +2,14 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
+#[cfg(debug_assertions)]
 use host_shared::thread_working_time;
 use reactive_values::{
-    CheckSwitch, Derived, Reactive, Readable, ScopeOwner, WorkerState, check_derived_values,
-    derived, offer_time_limit_clock, scope, set_check_switch, set_time_limit_clock, worker_on,
+    CheckSwitch, Reactive, Readable, WorkerState, check_derived_values, derived, scope,
+    set_check_switch, set_time_limit_clock, worker_on,
 };
+#[cfg(debug_assertions)]
+use reactive_values::{Derived, ScopeOwner, offer_time_limit_clock};
 
 thread_local! {
     static FIXED_CLOCK: Cell<Duration> = const { Cell::new(Duration::ZERO) };
@@ -25,6 +28,7 @@ fn time_limit_reads_a_fixed_clock_to_compare_literal_millis() {
     set_time_limit_clock(read_fixed_clock);
 }
 
+#[cfg(debug_assertions)]
 fn work_until_the_thread_has_worked_for_millis(millis: u64) -> bool {
     let started = thread_working_time();
     while thread_working_time().saturating_sub(started) < Duration::from_millis(millis) {
@@ -33,6 +37,7 @@ fn work_until_the_thread_has_worked_for_millis(millis: u64) -> bool {
     true
 }
 
+#[cfg(debug_assertions)]
 fn slow_derived_value() -> (Derived<bool>, ScopeOwner) {
     scope("slow", || {
         derived("slow on purpose", || {
@@ -41,6 +46,7 @@ fn slow_derived_value() -> (Derived<bool>, ScopeOwner) {
     })
 }
 
+#[cfg(debug_assertions)]
 fn on_a_thread_of_its_own<T: Send + 'static>(run: impl FnOnce() -> T + Send + 'static) -> T {
     std::thread::spawn(run)
         .join()
