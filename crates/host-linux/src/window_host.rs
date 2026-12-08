@@ -10,12 +10,12 @@ use host_contract::{
     HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle,
     Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape,
     RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceRequest, ServiceResult,
-    TextInputRequest,
 };
 
 use super::linux;
 
 mod input_method;
+mod requests_and_wakes;
 mod services;
 mod window_changes;
 
@@ -139,17 +139,6 @@ impl<A: App> WindowHost<A> {
     /// returns, signal or not.
     pub fn signal_thread_wakes_with(&self, signal: impl Fn() + Send + Sync + 'static) {
         self.thread_wakes.signal_with(signal);
-    }
-
-    /// Tells the app a thread woke it, if one did since the last time.
-    pub fn pass_thread_wakes(&mut self, now: HostTime) {
-        while self.thread_wakes.take() {
-            self.app.handle_event(HostEvent {
-                time: now,
-                kind: HostEventKind::WokenByThread,
-            });
-            self.take_app_requests();
-        }
     }
 
     /// The app, to read.
@@ -430,50 +419,6 @@ impl<A: App> WindowHost<A> {
         self.take_app_requests();
         self.pass_thread_wakes(now);
         outcome
-    }
-
-    fn take_app_requests(&mut self) {
-        let mut requests = Vec::new();
-        self.app.drain_requests(&mut requests);
-        let mut end_composing = false;
-        if let Some(kept) = self.kept_requests.as_mut() {
-            kept.extend(requests.iter().cloned());
-        }
-        for request in requests {
-            match request {
-                HostRequest::Frame => self.frame_wanted = true,
-                HostRequest::WakeAt(time) => self.wake_at = Some(time),
-                HostRequest::Service { id, service } if self.kept_requests.is_none() => {
-                    self.services_to_answer.push((id, service));
-                }
-                HostRequest::Close => self.close_wanted = self.close_requested,
-                HostRequest::PointerShape(shape) => self.pointer_shape_wanted = Some(shape),
-                HostRequest::TextInput(TextInputRequest::Start { content_type, .. }) => {
-                    self.start_input_method(content_type);
-                }
-                HostRequest::TextInput(TextInputRequest::Stop) => self.stop_input_method(),
-                HostRequest::TextInput(TextInputRequest::Changed(_)) => {
-                    self.input_method.stale = true;
-                }
-                HostRequest::TextInput(TextInputRequest::EndComposing) => end_composing = true,
-                HostRequest::SetMinimumWindowSize(size) => {
-                    self.window_changes.push(WindowChange::LeastSize(size));
-                }
-                HostRequest::GrowWindow { left, right, .. } => {
-                    self.window_changes.push(WindowChange::Grow { left, right });
-                }
-                HostRequest::Service { .. }
-                | HostRequest::TextInput(TextInputRequest::RaiseKeyboard)
-                | HostRequest::SetScroller(_)
-                | HostRequest::RemoveScroller(_)
-                | HostRequest::SetMenuBar(_)
-                | HostRequest::ShowEditMenu => {}
-            }
-        }
-        if end_composing {
-            self.end_platform_composition();
-            self.take_app_requests();
-        }
     }
 }
 

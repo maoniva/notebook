@@ -944,6 +944,7 @@ dependencies = [
  "host-contract",
  "host-shared",
  "host-test-apps",
+ "part-timing",
  "reactive-values",
  "winit",
 ]

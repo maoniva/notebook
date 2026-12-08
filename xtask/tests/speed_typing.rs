@@ -384,3 +384,35 @@ fn a_parts_line_written_at_the_moment_typing_stopped_counts_as_typed() {
     assert!(outcome.output.contains("| apply_key | 0.400 | 0.400 |\n"));
     assert!(outcome.output.contains("Keys with timed parts: 1."));
 }
+
+#[test]
+fn the_typing_report_gives_the_host_s_parts_of_a_key_and_its_frame_beside_the_kit_s() {
+    let outcome = Fixture::new("speed_typing_host_parts")
+        .file(
+            "logs/typing/typing.log",
+            &typing_log_with_parts(
+                ONE_FRAME,
+                &(key_pressed(5010.0, 0.1) + &key_pressed(5020.0, 900.0)),
+                |_| {
+                    "apply_key_ms=0.400 take_app_requests_ms=0.200 take_app_requests/drain_requests_ms=0.150 \
+                     pass_thread_wakes_ms=0.010 after_events_ms=0.050 stamp_values_ms=0.050 \
+                     take_app_requests_ms=0.020 take_app_requests/drain_requests_ms=0.010 \
+                     pass_thread_wakes_ms=0.005"
+                },
+                "",
+            ),
+        )
+        .speed(&["typing", "--logs", "logs"]);
+
+    assert!(outcome.output.contains(
+        "| Parts of a typed key, milliseconds | Median | 95 in 100 within |\n\
+         |---|---|---|\n\
+         | apply_key | 0.400 | 0.400 |\n\
+         | take_app_requests | 0.220 | 0.220 |\n\
+         | drain_requests inside take_app_requests | 0.160 | 0.160 |\n\
+         | pass_thread_wakes | 0.015 | 0.015 |\n\
+         | after_events | 0.050 | 0.050 |\n\
+         | stamp_values | 0.050 | 0.050 |\n"
+    ));
+    assert!(outcome.succeeded);
+}

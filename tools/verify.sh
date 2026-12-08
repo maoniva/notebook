@@ -36,6 +36,8 @@ run_step "clippy of the kit with part timing switched on" cargo clippy --locked 
 run_step "the kit's tests with part timing switched on" cargo nextest run --locked -p interface-kit --features interface-kit/part-timing
 run_step "clippy of the frame log with part timing switched on" cargo clippy --locked -p host-shared --all-targets --features host-shared/part-timing -- -D warnings
 run_step "the frame log's tests with part timing switched on" cargo nextest run --locked -p host-shared --features host-shared/part-timing
+run_step "clippy of the Linux host with part timing switched on" cargo clippy --locked -p host-linux --all-targets --features host-linux/part-timing -- -D warnings
+run_step "the Linux host's tests with part timing switched on" cargo nextest run --locked -p host-linux --features host-linux/part-timing
 run_step "clippy of notebook-app with part timing switched on" cargo clippy --locked -p notebook-app --all-targets --features notebook-app/part-timing -- -D warnings
 run_step "notebook-app's tests with part timing switched on" cargo nextest run --locked -p notebook-app --features notebook-app/part-timing
 echo "verify: all passed"
