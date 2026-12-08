@@ -38,6 +38,16 @@ impl NotebookShell {
             (!self.focus_is_on(control)).then_some(FocusRequest::MoveTo { control, cause });
     }
 
+    pub(super) fn focus_asked_for_notebook_view(&self) -> bool {
+        matches!(
+            self.focus_request,
+            Some(FocusRequest::MoveTo {
+                control: NOTEBOOK_VIEW,
+                ..
+            })
+        )
+    }
+
     pub(super) const fn take_focus_request(&mut self) -> Option<FocusRequest> {
         self.focus_request.take()
     }
@@ -65,8 +75,12 @@ impl NotebookShell {
             Action::FocusNotebookView(on_notebook_view),
             self.last_event_time,
         );
+        let keyboard_raised = std::mem::take(&mut self.keyboard_raise_waits_for_focus);
         if on_notebook_view {
             self.start_text_input();
+            if keyboard_raised {
+                self.raise_keyboard();
+            }
         } else if focused == SEARCH_FIELD {
             self.end_composition_and_hand_text_input_to_a_kit_field();
         } else {

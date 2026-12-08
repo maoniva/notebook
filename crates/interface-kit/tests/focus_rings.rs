@@ -96,7 +96,7 @@ fn text_area_and_button(values: &Values) -> View<Logged> {
 }
 
 #[test]
-fn a_text_area_the_focus_goes_back_to_shows_the_focus_by_its_caret_with_no_ring_around_it() {
+fn a_text_area_the_focus_goes_back_to_has_no_ring_around_it() {
     let mut app = started(text_area_and_button, Haptics::NotPlayed);
     app.draw_frame(frame_at(5));
     press_control_tab(&mut app, 10);

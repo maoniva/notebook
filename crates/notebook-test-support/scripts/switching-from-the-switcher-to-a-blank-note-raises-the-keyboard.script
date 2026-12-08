@@ -1,0 +1,35 @@
+# Choosing, from the notebook switcher reached by the keyboard, a notebook whose last note is blank gives the focus
+# back to the notebook view with the caret in that note, and asks the host to raise the keyboard as the text input
+# starts, so a platform with a keyboard on the screen shows it for the blank note. The text input starts once the
+# notebook switched to is shown, so it starts with that note's text and needs no change after.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+note
+  body ""
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+press key control tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+expect menu button "Journal" is focused
+expect text input requests start, changed geometry, stop, start, raise keyboard, stop
+press key return
+refresh
+press key down
+press key return
+refresh
+expect text input requests start, raise keyboard, changed geometry

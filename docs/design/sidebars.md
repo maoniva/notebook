@@ -648,9 +648,9 @@ person presses one.
 | The minute at which relative dates were last worked out | The info sidebar | A timer |
 
 Which control has the keyboard's focus is `docs/design/controls.md`'s to place, in the kit's `KeyboardFocus`, which
-`notebook-app` follows through `ViewsSeen::focus`. The model holds only the one fact about it that a rule reads, the notebook view's focus, in the
-table above. This note needs one more thing of it: typing into a field of the kit is not the model's `Type`, so it
-never hides the chrome.
+`notebook-app` follows through `ViewsSeen::focus`. The model holds only the one fact about it that a rule reads, the
+notebook view's focus, in the table above. This note needs one more thing of it: typing into a field of the kit is not
+the model's `Type`, so it never hides the chrome.
 
 ## The actions the sidebars add
 

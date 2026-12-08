@@ -93,12 +93,6 @@ impl KeyboardFocus {
         self.main
     }
 
-    /// Whether the focus is drawn: a key moved it or used it since the pointer last pressed.
-    #[must_use]
-    pub const fn shows(&self) -> bool {
-        self.shows
-    }
-
     /// Moves the focus if `key` is one that moves it between `controls`, and says whether it took the key; Tab with no
     /// stop to move to is not taken.
     pub fn handle_key(&mut self, key: &KeyEvent, controls: &ControlDescriptions) -> bool {
@@ -199,27 +193,6 @@ impl KeyboardFocus {
     #[must_use]
     pub fn ring_shows(&self) -> bool {
         self.shows && self.focused != self.main
-    }
-
-    /// Adds a ring around the focused control as `controls` describe it, while the focus is drawn and is not on the
-    /// main control. A list draws its own ring, around the row its keys are on.
-    pub fn draw(
-        &self,
-        controls: &ControlDescriptions,
-        theme: &Theme,
-        display_list: &mut DisplayList,
-    ) {
-        if !self.shows || self.focused == self.main {
-            return;
-        }
-        let Some(focused) = controls
-            .as_slice()
-            .iter()
-            .find(|description| description.id == self.focused && description.role != Role::List)
-        else {
-            return;
-        };
-        draw_focus_ring(focused.rect, theme, display_list);
     }
 
     fn is_on_text_area(&self, controls: &ControlDescriptions) -> bool {
