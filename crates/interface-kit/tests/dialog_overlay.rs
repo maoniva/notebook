@@ -4,10 +4,11 @@ use geometry::Size;
 use host_contract::{App, EventOutcome, HostEvent, HostEventKind};
 use interface_kit::{
     ControlId, DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent,
-    DialogEvents, KitApp, KitParts, View, column, dialog,
+    DialogEvents, KitApp, KitParts, View, column, dialog, leaf,
 };
 use reactive_values::{Reactive, derived, set_time_limit_clock};
 
+use crate::leaf_platform_events::{PlatformTaker, TAKEN};
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,6 +90,20 @@ fn root_with_field_dialog(values: &Values) -> View<Action> {
     )
 }
 
+fn own_input_holder_under_a_field_dialog(values: &Values) -> View<Action> {
+    column((leaf(
+        "platform taker",
+        PlatformTaker::holding_own_text_input(),
+    ),))
+    .named("root")
+    .overlay(
+        values.shown,
+        "rename dialog",
+        RenameDialogProps,
+        rename_field_dialog,
+    )
+}
+
 fn started() -> KitApp<Model, Values, Action> {
     started_with(root)
 }
@@ -138,7 +153,7 @@ fn a_dialog_settles_the_platform_s_paste_control_and_edit_menu_and_leaves_nothin
 }
 
 #[test]
-fn a_dialog_with_a_field_leaves_the_menu_bar_s_choices_and_the_platform_s_selection_drag_to_the_app_under_it()
+fn a_dialog_with_a_field_leaves_the_menu_bar_s_choices_the_selection_drag_and_the_caret_float_to_the_app_under_it()
  {
     let mut app = started_with(root_with_field_dialog);
     LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
@@ -163,4 +178,56 @@ fn a_dialog_with_a_field_leaves_the_menu_bar_s_choices_and_the_platform_s_select
         LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),
         passing
     );
+}
+
+fn passing_a_dialog() -> Vec<HostEventKind> {
+    vec![
+        HostEventKind::MenuBarItemChosen {
+            action: "new note".to_owned(),
+        },
+        HostEventKind::PlatformSelectionDragStarted,
+        HostEventKind::KeyboardCaretFloatEnded,
+    ]
+}
+
+#[test]
+fn the_leaf_under_a_dialog_with_a_field_that_holds_its_own_text_input_takes_the_menu_bar_s_choices_the_selection_drag_and_the_caret_float()
+ {
+    let mut app = started_with(own_input_holder_under_a_field_dialog);
+    TAKEN.with_borrow_mut(Vec::clear);
+    LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
+
+    let outcomes: Vec<EventOutcome> = passing_a_dialog()
+        .into_iter()
+        .zip(10..)
+        .map(|(kind, millis)| app.handle_event(at(millis, kind)))
+        .collect();
+
+    assert_eq!(outcomes, vec![EventOutcome::Handled; 3]);
+    assert_eq!(TAKEN.with_borrow(Clone::clone), passing_a_dialog());
+    assert_eq!(
+        LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),
+        Vec::new()
+    );
+}
+
+#[test]
+fn a_dialog_with_a_field_settles_the_platform_s_paste_control_and_edit_menu_before_the_leaf_under_it()
+ {
+    let mut app = started_with(own_input_holder_under_a_field_dialog);
+    TAKEN.with_borrow_mut(Vec::clear);
+
+    let pasted = app.handle_event(at(10, HostEventKind::PlatformPasteControlPressed));
+    let edit_menu = app.handle_event(at(
+        20,
+        HostEventKind::EditMenuWanted {
+            after_tap_in_place: false,
+        },
+    ));
+
+    assert_eq!(
+        (pasted, edit_menu),
+        (EventOutcome::Handled, EventOutcome::Handled)
+    );
+    assert!(TAKEN.with_borrow(Vec::is_empty));
 }

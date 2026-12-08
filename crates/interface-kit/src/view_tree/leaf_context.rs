@@ -97,8 +97,15 @@ impl<A> KitRequests<A> {
         place: Point,
         drained: &[HostRequest],
     ) {
+        if drained.is_empty() {
+            return;
+        }
+        self.drainers
+            .retain(|_, (drainer, _)| drainer.strong_count() > 0);
         for request in drained {
-            if let HostRequest::Service { id, .. } = request {
+            if let HostRequest::Service { id, .. } = request
+                && !Self::is_kit_request(*id)
+            {
                 self.drainers.insert(*id, (Rc::downgrade(leaf), place));
             }
         }

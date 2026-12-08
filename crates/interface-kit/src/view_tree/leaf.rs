@@ -110,9 +110,9 @@ pub trait Leaf<A>: 'static {
 
     /// Takes an event of the platform's editing or its menu bar: the edit menu wanted, the paste control pressed, the
     /// selection drag's start and end, the keyboard caret float's start and end, and a menu bar item chosen. An open
-    /// overlay's first leaf is offered the edit menu and the paste control; every kind that no overlay settled goes to
-    /// every wrapped control, and then, while none took it, to the leaf outside the overlays that the kit lends the
-    /// host's text input, or would while no overlay holds it.
+    /// overlay's first leaf is offered the edit menu and the paste control; every kind that no overlay settled is
+    /// offered to the wrapped controls in turn until one settles it, and then, while none settled it, to the leaf
+    /// outside the overlays that the kit lends the host's text input, or would while no overlay holds it.
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (event, context);
         EventOutcome::Ignored

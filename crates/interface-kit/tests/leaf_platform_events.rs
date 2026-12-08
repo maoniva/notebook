@@ -12,20 +12,31 @@ use crate::own_text_input::OneWord;
 use crate::view_tree::{Action, Values, at, frame_at, started_app};
 
 thread_local! {
-    static TAKEN: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    pub static TAKEN: RefCell<Vec<HostEventKind>> = const { RefCell::new(Vec::new()) };
+    static REPLIED: RefCell<Vec<(RequestId, ServiceResult)>> = const { RefCell::new(Vec::new()) };
     static HOLDS: Cell<bool> = const { Cell::new(true) };
 }
 
 const OWN_REQUEST: RequestId = RequestId(7);
 const REQUEST_LEFT_TO_OTHERS: RequestId = RequestId(9);
 
-struct PlatformTaker {
+pub struct PlatformTaker {
     holds: bool,
     document: RefCell<OneWord>,
     asked: Cell<bool>,
 }
 
-impl Leaf<Action> for PlatformTaker {
+impl PlatformTaker {
+    pub fn holding_own_text_input() -> Self {
+        Self {
+            holds: true,
+            document: RefCell::new(OneWord::default()),
+            asked: Cell::new(true),
+        }
+    }
+}
+
+impl<A: 'static> Leaf<A> for PlatformTaker {
     fn measure(&self) -> Size {
         Size::new(100.0, 60.0)
     }
@@ -42,8 +53,8 @@ impl Leaf<Action> for PlatformTaker {
         }))
     }
 
-    fn platform_event(&self, event: &HostEvent, _: &mut LeafContext<'_, Action>) -> EventOutcome {
-        TAKEN.with_borrow_mut(|taken| taken.push(format!("{:?}", event.kind)));
+    fn platform_event(&self, event: &HostEvent, _: &mut LeafContext<'_, A>) -> EventOutcome {
+        TAKEN.with_borrow_mut(|taken| taken.push(event.kind.clone()));
         EventOutcome::Handled
     }
 
@@ -68,9 +79,9 @@ impl Leaf<Action> for PlatformTaker {
         &self,
         id: RequestId,
         result: &ServiceResult,
-        _: &mut LeafContext<'_, Action>,
+        _: &mut LeafContext<'_, A>,
     ) -> EventOutcome {
-        TAKEN.with_borrow_mut(|taken| taken.push(format!("reply {} {result:?}", id.0)));
+        REPLIED.with_borrow_mut(|replied| replied.push((id, result.clone())));
         if id == OWN_REQUEST {
             EventOutcome::Handled
         } else {
@@ -92,13 +103,14 @@ fn taker_alone(_: &Values) -> View<Action> {
 
 fn started(holds: bool) -> interface_kit::KitApp<crate::view_tree::Model, Values, Action> {
     TAKEN.with_borrow_mut(Vec::clear);
+    REPLIED.with_borrow_mut(Vec::clear);
     HOLDS.with(|cell| cell.set(holds));
     let mut app = started_app(taker_alone, Size::new(200.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
     app
 }
 
-fn platform_events() -> Vec<HostEventKind> {
+pub fn platform_events() -> Vec<HostEventKind> {
     vec![
         HostEventKind::EditMenuWanted {
             after_tap_in_place: true,
@@ -126,18 +138,7 @@ fn the_leaf_that_holds_its_own_text_input_takes_the_platform_s_editing_events_an
         .collect();
 
     assert_eq!(outcomes, vec![EventOutcome::Handled; 7]);
-    assert_eq!(
-        TAKEN.with_borrow(Clone::clone),
-        vec![
-            "EditMenuWanted { after_tap_in_place: true }",
-            "PlatformSelectionDragStarted",
-            "PlatformSelectionDragEnded",
-            "KeyboardCaretFloatStarted",
-            "KeyboardCaretFloatEnded",
-            "PlatformPasteControlPressed",
-            "MenuBarItemChosen { action: \"bold\" }",
-        ]
-    );
+    assert_eq!(TAKEN.with_borrow(Clone::clone), platform_events());
 }
 
 #[test]
@@ -172,8 +173,8 @@ fn a_leaf_takes_the_reply_to_a_request_it_drained_itself() {
     }));
     assert_eq!(outcome, EventOutcome::Handled);
     assert_eq!(
-        TAKEN.with_borrow(Clone::clone),
-        vec!["reply 7 ClipboardChecked(true)"]
+        REPLIED.with_borrow(Clone::clone),
+        vec![(OWN_REQUEST, ServiceResult::ClipboardChecked(true))]
     );
 }
 
@@ -190,7 +191,7 @@ fn a_reply_to_a_request_no_leaf_drained_goes_on() {
     ));
 
     assert_eq!(outcome, EventOutcome::Ignored);
-    assert!(TAKEN.with_borrow(Vec::is_empty));
+    assert!(REPLIED.with_borrow(Vec::is_empty));
 }
 
 #[test]
@@ -208,7 +209,10 @@ fn a_reply_to_a_request_a_leaf_drained_and_ignores_goes_on_past_it() {
 
     assert_eq!(outcome, EventOutcome::Ignored);
     assert_eq!(
-        TAKEN.with_borrow(Clone::clone),
-        vec!["reply 9 ClipboardChecked(false)"]
+        REPLIED.with_borrow(Clone::clone),
+        vec![(
+            REQUEST_LEFT_TO_OTHERS,
+            ServiceResult::ClipboardChecked(false)
+        )]
     );
 }

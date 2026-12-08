@@ -14,7 +14,7 @@ pub(super) const fn is_key_press(event: &HostEvent) -> bool {
     )
 }
 
-pub(super) const fn is_platform_editing(event: &HostEvent) -> bool {
+pub(super) const fn is_platform_editing_or_menu_bar_choice(event: &HostEvent) -> bool {
     matches!(
         event.kind,
         HostEventKind::EditMenuWanted { .. }

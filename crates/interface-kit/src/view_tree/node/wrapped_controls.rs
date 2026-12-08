@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use geometry::Point;
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PlatformPasteControl,
@@ -5,6 +7,7 @@ use host_contract::{
 };
 
 use crate::describing::moved_to_place;
+use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::node::Node;
 use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
@@ -94,12 +97,12 @@ impl<A: Clone + 'static> Node<A> {
     /// Whether it or a view inside it holds a wrapped control or a leaf that follows the views.
     pub fn holds_views_follower(&self) -> bool {
         self.wrapped.is_some()
-            || self.leaf_follows_views()
+            || self.views_follower().is_some()
             || self.children.iter().any(Self::holds_views_follower)
     }
 
-    fn leaf_follows_views(&self) -> bool {
-        self.leaf.as_ref().is_some_and(|leaf| leaf.follows_views())
+    fn views_follower(&self) -> Option<&Rc<dyn Leaf<A>>> {
+        self.leaf.as_ref().filter(|leaf| leaf.follows_views())
     }
 
     /// Tells every wrapped control, and every leaf that follows the views, what the views describe and did.
@@ -107,7 +110,7 @@ impl<A: Clone + 'static> Node<A> {
         if let Some(wrapped) = &mut self.wrapped {
             wrapped.follow_views(views);
         }
-        if let Some(leaf) = self.leaf.as_ref().filter(|leaf| leaf.follows_views()) {
+        if let Some(leaf) = self.views_follower() {
             leaf.follow_views(views);
         }
         for child in &mut self.children {
@@ -126,9 +129,7 @@ impl<A: Clone + 'static> Node<A> {
             requests.push(request);
         }
         if let Some(request) = self
-            .leaf
-            .as_ref()
-            .filter(|leaf| leaf.follows_views())
+            .views_follower()
             .and_then(|leaf| leaf.take_focus_request())
         {
             requests.push(request);

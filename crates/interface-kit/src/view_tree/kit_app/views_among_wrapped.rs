@@ -60,7 +60,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(outcome) = self.outcome_an_overlay_settles(event) {
             return (outcome, false);
         }
-        let mut settled = if self.take_kit_reply(event) {
+        let mut settled = if self.take_reply_of_a_leaf(event) {
             Some(EventOutcome::Handled)
         } else {
             self.send_any_pointer(event);

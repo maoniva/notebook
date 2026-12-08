@@ -337,8 +337,8 @@ The platform's editing events and the menu bar's choices reach the leaf outside 
 host's text input (#569): the focused leaf that holds a text input document, else the first leaf that holds its own
 text input (`holds_own_text_input`), as "Text input" says, even while an overlay holds the text input. An open overlay's
 first leaf is offered the edit menu wanted and the paste control pressed first, and a dialog settles them; every kind
-an overlay did not settle goes to every wrapped control, since these events carry no point, and then, while none took
-it, to that leaf through `platform_event`: the edit menu wanted, the platform's selection drag started and ended, the
+an overlay did not settle is offered to the wrapped controls in turn, since these events carry no point, until one
+settles it, used or not, and only while none settled it to that leaf through `platform_event`: the edit menu wanted, the platform's selection drag started and ended, the
 keyboard caret float started and ended, the paste control pressed and a menu bar item chosen. The leaf says whether it
 used each, and what it ignores goes on to `other_events`. The rule follows the text input because each of these events
 is about the text the host edits, and the menu bar's choices, such as Bold or Paste, act on it too; it skips the
@@ -347,7 +347,10 @@ as `docs/not-yet.md` says. A leaf that puts a service on the requests it drains 
 own below the kit's, takes the reply through `reply_to_drained`; the kit keeps which leaf drained each service until
 the reply comes or the leaf is gone, and a reply the leaf ignores, or whose leaf is gone, goes on to the wrapped
 controls, the views and `other_events`, so the notebook view's leaf, which drains the shell's requests, leaves their
-replies to the wrapped screen until it takes them.
+replies to the wrapped screen until it takes them. A leaf not lent the text input, nor one that would be but for an
+overlay, gets none of these events, so a menu bar choice that must act whatever the focus, such as New Note, belongs in
+the app's `other_events`. Following the views, asking to move the focus and taking these events do not depend on the
+leaf being shown: a hidden leaf that follows the views is told and asked as a shown one is.
 
 ### The notebook view's leaf
 
