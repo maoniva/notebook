@@ -429,7 +429,7 @@ fn the_typing_report_gives_typing_over_the_selection_and_the_shell_s_steps_insid
                     "apply_key_ms=0.400 type_over_selection_ms=1.400 \
                      type_over_selection/read_selection_and_find_positions_ms=0.100 \
                      type_over_selection/wait_for_storage_ms=0.200 type_over_selection/apply_typed_text_ms=1.000 \
-                     apply_typed_text/stamp_values_ms=0.300 take_app_requests_ms=0.200"
+                     take_app_requests_ms=0.200"
                 },
                 "",
             ),
@@ -444,7 +444,6 @@ fn the_typing_report_gives_typing_over_the_selection_and_the_shell_s_steps_insid
          | read_selection_and_find_positions inside type_over_selection | 0.100 | 0.100 |\n\
          | wait_for_storage inside type_over_selection | 0.200 | 0.200 |\n\
          | apply_typed_text inside type_over_selection | 1.000 | 1.000 |\n\
-         | stamp_values inside apply_typed_text inside type_over_selection | 0.300 | 0.300 |\n\
          | take_app_requests | 0.200 | 0.200 |\n"
     ));
     assert!(outcome.succeeded);

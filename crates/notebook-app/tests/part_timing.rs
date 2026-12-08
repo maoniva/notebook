@@ -151,11 +151,7 @@ fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of
     );
 }
 
-const STEPS_OF_TYPING_OVER_A_RANGE: [&str; 3] = [
-    "read_selection_and_find_positions",
-    "wait_for_storage",
-    "apply_typed_text",
-];
+const FIRST_STEP_OF_TYPING_OVER_A_RANGE: &str = "read_selection_and_find_positions";
 
 #[test]
 fn typing_a_letter_over_the_selection_times_reading_it_waiting_for_storage_and_applying_the_text_apart()
@@ -167,16 +163,18 @@ fn typing_a_letter_over_the_selection_times_reading_it_waiting_for_storage_and_a
 
     host.send_key(character_key("n", Modifiers::NONE, KeyState::Pressed));
 
-    let steps: Vec<TimedPart> = take_timed_parts()
+    let from_the_first_step: Vec<TimedPart> = take_timed_parts()
         .into_iter()
-        .filter(|timed| STEPS_OF_TYPING_OVER_A_RANGE.contains(&timed.name))
+        .skip_while(|timed| timed.name != FIRST_STEP_OF_TYPING_OVER_A_RANGE)
         .collect();
     assert_eq!(
-        steps,
+        from_the_first_step,
         [
-            part("read_selection_and_find_positions", None, 1),
+            part(FIRST_STEP_OF_TYPING_OVER_A_RANGE, None, 1),
             part("wait_for_storage", None, 1),
             part("apply_typed_text", None, 1),
+            part("drain_requests", None, 3),
+            part("written_text_input", Some("drain_requests"), 1),
         ]
     );
 }

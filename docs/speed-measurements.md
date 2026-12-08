@@ -341,9 +341,9 @@ within 5.29, 5.14 and 5.21 ms, the median 4.32, 4.26 and 4.19 ms, and a key pres
 Each part at the top of a key, and the parts inside the host's `take_app_requests`, as the reports printed them, in
 the order they run; the new parts are those of #555 and #556, whose names in the coordinator's notes on #558,
 `advance_animations`, `tell_wrapped_of_views` and `copy_last_frame`, are the code's `advance_wrapped_and_scrollers`,
-`tell_wrapped_of_views_and_end_stale_focus_wait` and `keep_frame_copy` here, and #543's parts are here to read them beside. The
-parts inside `apply_key` and `stamp_values`, #543's and #544's, are as in "The parts of a typed key" above and "The
-values a stamp builds only to compare" below, and are left out here.
+`tell_wrapped_of_views_and_end_stale_focus_wait` and `keep_frame_copy` here, and #543's parts are here to read them
+beside. The parts inside `apply_key` and `stamp_values`, #543's and #544's, are as in "The parts of a typed key" above
+and "The values a stamp builds only to compare" below, and are left out here.
 
 | Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
 |---|---|---|---|---|---|---|---|
@@ -424,14 +424,19 @@ with 2 stamps per key. The work for one keystroke took 95 in 100 within 5.33, 5.
 | Drawing on the graphics card and presenting | 4.30, 4.19, 4.17 | 6.17, 5.81, 5.12 | 7.35, 7.18, 6.34 | 8.50, 9.03, 8.51 |
 | A key press to its frame | 8.93, 8.71, 8.64 | 11.17, 10.93, 9.91 | 12.90, 12.40, 11.83 | 16.26, 13.61, 14.00 |
 
-The parts of a key's handling, as the reports printed them, in the order they run; the new parts are #559's. The
-frame's parts are as in "Where a typed key's work outside the parts goes" above, within a tenth of a
-millisecond.
+The parts of a key's handling, as the reports printed them, in the order they run; the new parts are #559's. Each of
+the frame's parts has its median within 0.08 ms of #558's in "Where a typed key's work outside the parts goes" above,
+`advance_wrapped_and_scrollers` and `layout` the most, but the frame's app part as a whole ran 0.13 to 0.22 ms slower
+at the median than in #558's sitting, and the work for one keystroke 0.19 to 0.31 ms, which these runs do not tell
+apart between the load and the new parts' own cost. The three reports and logs are kept in
+`/var/tmp/notebook-rust/t559` (`run1.txt` to `run3.txt` and `logs1` to `logs3`, with `run0.txt` the build run).
 
 | Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
 |---|---|---|---|---|---|---|---|
 | apply_key | | 0.601 | 0.736 | 0.589 | 0.714 | 0.593 | 0.719 |
 | take_app_requests | | 0.085 | 0.108 | 0.083 | 0.109 | 0.081 | 0.107 |
+| drain_requests inside take_app_requests | | 0.080 | 0.103 | 0.077 | 0.104 | 0.075 | 0.102 |
+| written_text_input inside drain_requests inside take_app_requests | | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
 | pass_thread_wakes | | 0.000 | 0.001 | 0.000 | 0.000 | 0.000 | 0.000 |
 | type_over_selection | #559 | 1.577 | 1.809 | 1.510 | 1.769 | 1.515 | 1.856 |
 | read_selection_and_find_positions inside type_over_selection | #559 | 0.007 | 0.009 | 0.007 | 0.009 | 0.007 | 0.010 |
@@ -444,9 +449,17 @@ millisecond.
 - **Which step holds #558's 1.4 to 1.5 ms.** Applying `Action::Type`, the edit itself, `apply_typed_text`: 1.50,
   1.43 and 1.44 ms at the median. Reading the selection and finding its positions takes under 0.01 ms and waiting
   for storage about 0.04 ms, and `type_over_selection` holds about 0.03 ms besides its three steps: closing an open
-  menu, borrowing the text input document and reading its selection. Inside `apply_typed_text` nothing is timed apart:
+  menu, borrowing the text input document and reading its selection. No part runs inside `apply_typed_text`, in the
+real runs' logs or in `notebook-app`'s test; it holds, untimed apart,
   applying the action over the loaded notebook (`apply_over_loaded_notebook` in `shell/applying.rs`, with the
   editor's edit and the block's new layout) and carrying out what it gives back.
+- **The steps inside the host's part.** No test runs the notebook app in the Linux host: `host-linux` is a kit crate,
+  which may not depend on a `notebook-` crate, and `notebook-app`'s tests may not check the platform to reach the
+  Linux host (rules 2 and 5). So `host-linux`'s test shows `type_over_selection` between `apply_key` and the
+  `take_app_requests` after it, `notebook-app`'s shows the three steps in order on the test host, and the real runs'
+  logs show them inside the host's part, each key's parts line holding, for one,
+  `type_over_selection_ms=1.382 type_over_selection/read_selection_and_find_positions_ms=0.007
+  type_over_selection/wait_for_storage_ms=0.039 type_over_selection/apply_typed_text_ms=1.310`.
 - **What is left in no part.** Counted key by key from each run's log as #558's record says, with
   `type_over_selection` now among the parts of a key's handling: in handling the key 0.013 ms at the median in each
   run, 95 in 100 within 0.015, 0.016 and 0.016 ms; in the frame's app part 0.034, 0.032 and 0.031 ms; in the work for
@@ -515,18 +528,20 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
 - `apply_key` covers the whole handling of a key press (`untimed_handle_event` in `interface-kit`'s `kit_app.rs`:
   taking written text input, following window focus, routing among the wrapped controls, showing focus and laying
   out), and a press nothing takes is recorded as `apply_key` too.
-- A store's own stamp of its values, inside applying an action, is not a part of its own, text written through the
-  text input document is timed as `written_text_input`: inside `drain_requests` when the host drains the app's
+- A store's own stamp of its values, inside applying an action, is not a part of its own.
+- Text written through the text input document is timed as `written_text_input`: inside `drain_requests` when the host drains the app's
   requests first, inside `apply_key` when a key press comes first, inside no part when another event comes first (a
   key's release, a pointer event or a wake from a thread), and inside `follow_text_input` when a frame finds the text
-  input control changed, and a key's stamps in the speed report count those of its written text input, a keystroke the
-  platform delivers as a text command (`HostEventKind::TextCommand`, such as a line break or a delete) is not a key
-  press, so it has no `apply_key` and its stamps and layout are recorded inside no part, a key's repeat is timed as a
-  press, a parts line holds every key since the frame before, so two keys with no frame between them share one line
-  with two `apply_key`s, the warm-up's stamps, layouts and display list are recorded outside any key as a frame's are,
-  and a list's rows updated inside `read_layout` count in `layout` but not in `view_tree_update`.
+  input control changed, and a key's stamps in the speed report count those of its written text input.
+- A keystroke the platform delivers as a text command (`HostEventKind::TextCommand`, such as a line break or a delete) is not a key
+  press, so it has no `apply_key` and its stamps and layout are recorded inside no part.
+- A key's repeat is timed as a press.
+- A parts line holds every key since the frame before, so two keys with no frame between them share one line with two
+  `apply_key`s.
+- The warm-up's stamps, layouts and display list are recorded outside any key as a frame's are.
+- A list's rows updated inside `read_layout` count in `layout` but not in `view_tree_update`.
 - The Select All key's `apply_key` of over a second is not measured on a quiet machine, only on a loaded machine
-  (#543; "The parts of a typed key" in `docs/speed-measurements.md`), and each run of `livetree task speed-typing`
+  (#543; "The parts of a typed key" above), and each run of `livetree task speed-typing`
   writes over the last one's log, so only the last run's parts lines can be read.
 
 ### The values a stamp builds only to compare
