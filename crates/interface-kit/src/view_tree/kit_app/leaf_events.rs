@@ -11,8 +11,8 @@ use reactive_values::revision;
 use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
-use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
+use crate::view_tree::kit_app::{HeldPress, KitApp};
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
@@ -83,29 +83,33 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(press) = self.tree.press_at(point) else {
             return false;
         };
-        self.requests.press(press.action.clone(), press.haptic);
-        if let Some(held) = press.held {
-            held.set(true);
-            self.held_view = Some((pointer.pointer, held));
-        }
+        let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
+        self.requests.press(action, haptic);
+        self.let_go_of_held_press();
+        held.set(true);
+        self.held_press = Some(HeldPress {
+            pointer: pointer.pointer,
+            held,
+        });
         true
     }
 
     pub(super) fn let_go_of_held_view(&mut self, event: &HostEvent) {
-        let HostEventKind::Pointer(pointer) = &event.kind else {
-            return;
-        };
-        if !matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
-            || self
-                .held_view
-                .is_none_or(|(held_by, _)| held_by != pointer.pointer)
+        if let HostEventKind::Pointer(pointer) = &event.kind
+            && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
+            && self
+                .held_press
+                .is_some_and(|press| press.pointer == pointer.pointer)
         {
-            return;
+            self.let_go_of_held_press();
         }
-        if let Some((_, held)) = self.held_view.take()
-            && held.is_live()
+    }
+
+    fn let_go_of_held_press(&mut self) {
+        if let Some(press) = self.held_press.take()
+            && press.held.is_live()
         {
-            held.set(false);
+            press.held.set(false);
         }
     }
 

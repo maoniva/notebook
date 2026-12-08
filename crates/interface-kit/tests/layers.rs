@@ -522,7 +522,7 @@ fn a_view_that_goes_when_its_value_turns_false_raises_its_layer_s_content_number
 
     assert_eq!(
         (mounted, shaded, gone, back),
-        (vec![11], vec![16], vec![21], vec![25])
+        (vec![11], vec![16], vec![22], vec![28])
     );
 }
 

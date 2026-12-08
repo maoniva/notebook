@@ -10,7 +10,7 @@ use crate::view_tree::sent::Sent;
 pub struct ViewPress<'tree, A> {
     pub action: &'tree Sent<A>,
     pub haptic: Option<Haptic>,
-    pub held: Option<Reactive<bool>>,
+    pub held: Reactive<bool>,
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -24,11 +24,14 @@ impl<A: Clone + 'static> Node<A> {
             .rev()
             .find_map(|child| child.press_at(point))
             .or_else(|| {
-                self.press.as_ref().map(|action| ViewPress {
-                    action,
-                    haptic: self.haptic_on_press,
-                    held: self.held,
-                })
+                self.press
+                    .as_ref()
+                    .zip(self.held)
+                    .map(|(action, held)| ViewPress {
+                        action,
+                        haptic: self.haptic_on_press,
+                        held,
+                    })
             })
     }
 }

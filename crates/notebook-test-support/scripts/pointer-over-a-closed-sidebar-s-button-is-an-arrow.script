@@ -7,6 +7,9 @@ launched at 2026-11-22 09:00:00
 sidebars at first launch of the app
 
 refresh
+window gains focus
+refresh
+expect text area "Notebook" is focused
 press keys for show or hide notes sidebar
 wait 600 ms
 refresh
@@ -18,6 +21,7 @@ expect pointer shape arrow
 click button "Show Notes Sidebar"
 expect handled
 expect button "Show Notes Sidebar" is on
+expect focus on text area "Notebook"
 
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 600 ms

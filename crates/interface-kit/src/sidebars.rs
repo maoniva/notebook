@@ -222,8 +222,8 @@ impl Sidebars {
         self
     }
 
-    /// The same division showing a button at the top of the area for each side asked for, which opens and closes
-    /// that side's sidebar.
+    /// The same division giving a place at the top of the area, and a picture, for the button of each side asked for,
+    /// which its user's view draws and presses.
     #[must_use]
     pub const fn with_buttons(mut self, left: bool, right: bool) -> Self {
         self.buttons.left = left;
