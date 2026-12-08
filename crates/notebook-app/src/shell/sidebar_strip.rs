@@ -4,10 +4,7 @@ use host_contract::{
     EventOutcome, HitKind, HostRequest, HostState, HostTime, PointerEvent, PointerKind,
     PointerPhase,
 };
-use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlStates, OpenSidebars, Panes,
-    PanesPlace, PanesRoom, Role, SidebarPlace, SidebarPlaces,
-};
+use interface_kit::{OpenSidebars, Panes, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
@@ -199,30 +196,6 @@ impl NotebookShell {
         self.strip_places().is_some_and(|places| {
             places.left.shown.contains(point) || places.right.shown.contains(point)
         })
-    }
-
-    pub(super) fn describe_strip(&self, descriptions: &mut ControlDescriptions) {
-        let Some(places) = self.strip_places() else {
-            return;
-        };
-        for (place, id, label) in [
-            (places.left, "notes sidebar", "Notes Sidebar"),
-            (places.right, "info sidebar", "Info Sidebar"),
-        ] {
-            if place.shown.size.width > 0.0 {
-                descriptions.push(ControlDescription {
-                    id: ControlId::new(id, 0),
-                    parent: None,
-                    role: Role::Group,
-                    label: label.to_owned(),
-                    value: None,
-                    rect: place.shown,
-                    states: ControlStates::NONE,
-                    place_in_set: None,
-                    problem: None,
-                });
-            }
-        }
     }
 
     /// The paper fading in over the bottom of the strip's notebook view, below the part the host covers: none where
