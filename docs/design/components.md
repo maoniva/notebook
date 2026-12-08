@@ -690,11 +690,30 @@ by the ticket that builds it.
 - **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane {
   name, share, view }` as wide as its share of the width, holding a component of the app's in a layer of the kind
   `Pane`, and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
-  `panes_place(name)` while the app sets up its values. `Panes`, a plain type the app keeps, takes the finger's events
-  and moves that value: set directly while the finger pans, let go at the finger's speed on `Motion::Settle`, and
-  settled on the pane nearest where a scroll's momentum would bring them to rest, at most one from where the pan
-  began (#513). A pan and a settle draw nothing again
+  `panes_place(name)` while the app sets up its values. The place also holds the pane the panes rest on and the finger
+  on them, so that the view and `Panes`, a plain type the app keeps to show a pane, jump to one, lay them out and
+  read where each lies, move the same value: set directly while the finger pans, let go at the finger's speed on
+  `Motion::Settle`, and settled on the pane nearest where a scroll's momentum would bring them to rest, at most one
+  from where the pan began (#513). A pan and a settle draw nothing again
   (`docs/design/sidebars.md`, "The two views").
+  - **The view takes the finger** (#566) once it is `.panned_by_finger(may_pan, on_pan_started, on_settled)`. The kit
+    offers a touch going down on it to it after an open overlay and a wrapped control over it, and before the views and
+    the wrapped controls under it; once the panes hold a touch, every later event of that finger goes to them first,
+    before an overlay or any wrapped control, and a second finger's touch neither pans nor takes the first's place. The
+    panes are offered a touch before a view laid over them that holds no panes, where the app's `may_pan` and the
+    toolbar's hit kind are what refuse a pan. A touch going down on it may become a pan where the property `may_pan`, a value the
+    app writes, says so and the hit kind at the point is not `Toolbar`; a touch while the panes settle holds them. A
+    pan starts once the finger has gone 12 from where it went down, further sideways than up or down. From then on
+    the view takes the finger's events, and the kit cancels the finger for everything under it, as a row's swipe does
+    for a wrapped control: a pointer a view holds or follows, a row held or swiped, a scroll view's finger, and each
+    wrapped control is sent a `Cancel`; since the panes move under every finger on them, a leaf holding another
+    finger's touch is cancelled too. A second finger going down while the first pans reaches the views and wrapped
+    controls under the panes as any touch does. When the app shows or jumps to a pane, or lays the panes out at a new
+    width, during a pan, the touch is dropped: the finger's later events go where any finger's do and no `on_settled`
+    is sent. The view sends `on_pan_started` of the event that started the pan and its time, so the app drops what
+    the touch had begun, and on the finger's lift `on_settled` of the pane the panes settle on. It knows nothing of
+    sidebars. `Panes::handle_finger` takes the same events from an app that passes them itself, as the strip does
+    until #567 (`docs/not-yet.md`).
 - **The side panels** (#336): `side_panels(place, left, middle, right)` lays out a left and a right panel and a middle
   part each at its size and moves each to where a property of `SidePanelsPlace` says it lies by its group's offset, in a
   layer of the kind `Pane`. It knows nothing of what the panels hold nor what moves them.

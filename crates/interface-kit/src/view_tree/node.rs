@@ -14,6 +14,7 @@ use crate::describing::moved_from_place;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
+use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
@@ -30,6 +31,7 @@ mod layering;
 mod laying_out;
 mod leaf_input;
 mod overlays;
+mod panned_panes;
 mod row_gestures;
 mod rows;
 mod scrolling;
@@ -88,6 +90,7 @@ pub struct Node<A> {
     overlays: Vec<NodeOverlay<A>>,
     motion: ViewMotion<A>,
     scroller: Option<NodeScroller>,
+    panes: Option<PanesParts<A>>,
     list: Option<NodeList<A>>,
     rows: Option<NodeRows<A>>,
     keyed: Option<KeyedParts<A>>,
@@ -262,6 +265,7 @@ impl<A: Clone + 'static> Node<A> {
             shown_when: view.shown_when,
             overlays: view.overlays.into_iter().map(NodeOverlay::new).collect(),
             scroller: view.scroller.map(NodeScroller::new),
+            panes: view.panes.filter(|panes| panes.finger_pan.is_some()),
             list: view.list.map(NodeList::new),
             rows,
             keyed: view.keyed,

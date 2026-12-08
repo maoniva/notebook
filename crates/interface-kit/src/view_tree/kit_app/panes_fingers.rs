@@ -1,0 +1,102 @@
+use host_contract::{
+    App, HitKind, HostEvent, HostEventKind, HostTime, PointerEvent, PointerKind, PointerPhase,
+};
+
+use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::views_among_wrapped::cancelled;
+use crate::view_tree::panned_panes::PanesParts;
+
+const fn finger_of(event: &HostEvent) -> Option<&PointerEvent> {
+    match &event.kind {
+        HostEventKind::Pointer(pointer) if matches!(pointer.kind, PointerKind::Finger) => {
+            Some(pointer)
+        }
+        _ => None,
+    }
+}
+
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
+    pub(super) fn offer_finger_held_by_panes(&mut self, event: &HostEvent) -> bool {
+        let Some(pointer) = finger_of(event).filter(|pointer| pointer.phase != PointerPhase::Down)
+        else {
+            return false;
+        };
+        let Some(parts) = self.touched_panes.clone() else {
+            return false;
+        };
+        if !parts.place.is_live() || !parts.place.is_touched() {
+            self.touched_panes = None;
+            return false;
+        }
+        if !parts.place.holds(pointer.pointer) {
+            return false;
+        }
+        if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
+            self.touched_panes = None;
+        }
+        self.take_panes_finger(&parts, pointer, false, event.time)
+    }
+
+    pub(super) fn offer_finger_down_to_panes(&mut self, event: &HostEvent) {
+        let Some(pointer) = finger_of(event).filter(|pointer| pointer.phase == PointerPhase::Down)
+        else {
+            return;
+        };
+        let held = self
+            .touched_panes
+            .as_ref()
+            .is_some_and(|parts| parts.place.is_live() && parts.place.is_touched());
+        if held {
+            return;
+        }
+        self.touched_panes = self.tree.panned_panes_at(pointer.position);
+        let Some(parts) = self.touched_panes.clone() else {
+            return;
+        };
+        let may_pan = parts
+            .finger_pan
+            .as_ref()
+            .is_some_and(|finger_pan| (finger_pan.may_pan)())
+            && self.hit_kind(pointer.position) != HitKind::Toolbar;
+        let _ = self.take_panes_finger(&parts, pointer, may_pan, event.time);
+    }
+
+    fn take_panes_finger(
+        &mut self,
+        parts: &PanesParts<A>,
+        pointer: &PointerEvent,
+        may_pan: bool,
+        time: HostTime,
+    ) -> bool {
+        let Some(finger_pan) = &parts.finger_pan else {
+            return false;
+        };
+        let response = parts
+            .place
+            .take_finger(&parts.shares, pointer, may_pan, time);
+        if response.pan_started {
+            self.cancel_finger_under_panes(pointer, time);
+            self.requests
+                .send((finger_pan.on_pan_started)(*pointer, time));
+        }
+        if let Some(pane) = response.settled {
+            self.requests.send((finger_pan.on_settled)(pane));
+        }
+        if response.taken {
+            self.want_frame();
+        }
+        response.taken
+    }
+
+    fn cancel_finger_under_panes(&mut self, pointer: &PointerEvent, time: HostTime) {
+        let cancel = cancelled(pointer);
+        let _ = self.route_pointer(&cancel, time, false);
+        self.views_pointer = None;
+        let cancel_event = HostEvent {
+            time,
+            kind: HostEventKind::Pointer(cancel),
+        };
+        let _ = self.tree.offer_to_scrollers(&cancel_event);
+        self.cancel_for_wrapped(pointer, time);
+    }
+}

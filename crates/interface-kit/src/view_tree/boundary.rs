@@ -201,6 +201,7 @@ impl<B: 'static> View<B> {
             motion: motion_across(self.motion, map),
             group_numbers: self.group_numbers,
             scroller: self.scroller,
+            panes: self.panes.map(|panes| panes.across(map)),
             list: self.list.map(|list| list_across(list, map)),
             rows: self.rows.map(|rows| RowsParts {
                 source: rows_across(rows.source, map),

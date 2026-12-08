@@ -24,6 +24,7 @@ use crate::view_tree::leaf_document::LeafDocument;
 use crate::view_tree::node::{
     Described, KeyTaken, Layouts, Mounting, Node, ParentPlace, compute_layout,
 };
+use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::sent::{ActionRecord, Sent};
 use crate::view_tree::view::View;
 
@@ -36,6 +37,7 @@ mod following;
 mod frame_parts;
 mod leaf_events;
 mod overlay_events;
+mod panes_fingers;
 mod row_holds;
 mod timed_parts;
 mod views_among_wrapped;
@@ -111,6 +113,7 @@ pub struct KitApp<M, V, A> {
     dragging: Option<Dragging<A>>,
     row_hold: Option<row_holds::RowHold>,
     views_pointer: Option<views_among_wrapped::PointerOfViews>,
+    touched_panes: Option<PanesParts<A>>,
     focus_requests: views_among_wrapped::FocusRequestsHeld,
     following: following::PointerFollowing<A>,
     root_scope: ScopeOwner,
@@ -180,6 +183,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             dragging: None,
             row_hold: None,
             views_pointer: None,
+            touched_panes: None,
             focus_requests: views_among_wrapped::FocusRequestsHeld::default(),
             following: following::PointerFollowing::new(every_pointer),
             root_scope,
