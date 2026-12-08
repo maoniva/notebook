@@ -1,7 +1,4 @@
-use host_contract::{
-    HitKind, Key, KeyEvent, ModifierKey, NamedKey, PointerEvent,
-    PointerPhase,
-};
+use host_contract::{HitKind, Key, KeyEvent, ModifierKey, NamedKey, PointerEvent, PointerPhase};
 use interface_kit::{ControlId, FocusCause, FocusRequest, ViewsSeen};
 use notebook_editor::{Action, NamedAction};
 use notebook_notes_sidebar::SEARCH_FIELD;
@@ -43,7 +40,7 @@ impl NotebookShell {
         self.focus_request = Some(FocusRequest::MoveTo { control, cause });
     }
 
-    pub(super) fn take_focus_request(&mut self) -> Option<FocusRequest> {
+    pub(super) const fn take_focus_request(&mut self) -> Option<FocusRequest> {
         self.focus_request.take()
     }
 
@@ -57,15 +54,19 @@ impl NotebookShell {
         if !described || self.kit_focus == Some(focused) {
             return;
         }
-        let was_on_notebook_view = self
-            .kit_focus
-            .map_or_else(|| self.model.notebook_view_focused(), |before| before == NOTEBOOK_VIEW);
+        let was_on_notebook_view = self.kit_focus.map_or_else(
+            || self.model.notebook_view_focused(),
+            |before| before == NOTEBOOK_VIEW,
+        );
         self.kit_focus = Some(focused);
         let on_notebook_view = focused == NOTEBOOK_VIEW;
         if on_notebook_view == was_on_notebook_view {
             return;
         }
-        self.apply_action(Action::FocusNotebookView(on_notebook_view), self.last_event_time);
+        self.apply_action(
+            Action::FocusNotebookView(on_notebook_view),
+            self.last_event_time,
+        );
         if on_notebook_view {
             self.start_text_input();
         } else if focused == SEARCH_FIELD {

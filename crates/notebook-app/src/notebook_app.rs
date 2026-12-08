@@ -24,9 +24,7 @@ use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
-use crate::shell::{
-    NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event,
-};
+use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event};
 use toolbar_values::ToolbarValues;
 
 mod chrome_values;

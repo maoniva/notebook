@@ -5,10 +5,10 @@ use reactive_values::{Readable, revision};
 use reactive_values::{Derived, Reactive};
 
 use crate::keyboard_focus::draw_focus_ring;
-use crate::view_tree::node::ShownFocusRing;
 use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LastDrawn, LayerContent, LayerKind};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::node::Node;
+use crate::view_tree::node::ShownFocusRing;
 use crate::view_tree::view::Look;
 use std::rc::Rc;
 

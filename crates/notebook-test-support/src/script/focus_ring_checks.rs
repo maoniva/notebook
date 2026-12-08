@@ -1,5 +1,5 @@
-use geometry::Rect;
 use drawing::Colour;
+use geometry::Rect;
 use host_contract::{Appearance, Frame};
 use interface_kit::ControlDescription;
 

@@ -4,7 +4,6 @@ use host_contract::{
     TextInputDocument,
 };
 
-use crate::describing::ControlId;
 use crate::describing::moved_to_place;
 use crate::view_tree::node::Node;
 use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
@@ -113,14 +112,6 @@ impl<A: Clone + 'static> Node<A> {
         for child in &mut self.children {
             child.take_wrapped_focus_requests(requests);
         }
-    }
-
-    /// The control the first wrapped control, in tree order, that keeps the keyboard's focus holds it on.
-    pub fn wrapped_focus(&self) -> Option<ControlId> {
-        self.wrapped
-            .as_ref()
-            .and_then(|wrapped| wrapped.keyboard_focus())
-            .or_else(|| self.children.iter().find_map(Self::wrapped_focus))
     }
 
     /// The platform paste control of the first view, in tree order, that places one.

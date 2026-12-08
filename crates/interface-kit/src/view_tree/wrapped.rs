@@ -48,9 +48,6 @@ pub struct ViewsSeen {
     pub descriptions: ControlDescriptions,
     /// Where the kit's keyboard focus is and whether it shows, every time, wherever it moved from.
     pub focus: FocusSeen,
-    /// The control a view took the keyboard's focus to during the event, such as by a press on a text field, or
-    /// `None` when no view moved it.
-    pub focused_by_views: Option<ControlId>,
 }
 
 /// One of today's controls, held by a view of the tree while the interface moves onto it.
@@ -90,8 +87,8 @@ pub trait WrappedControl: Any {
         let _ = descriptions;
     }
 
-    /// Takes what the views beside it describe and whether one of them took the keyboard's focus, as an app whose
-    /// wrapped controls keep the keyboard's focus needs, after each event and before each frame.
+    /// Takes what the views beside it describe and where the kit's keyboard focus is, after each event and before each
+    /// frame.
     fn follow_views(&mut self, views: &ViewsSeen) {
         let _ = views;
     }
@@ -104,16 +101,8 @@ pub trait WrappedControl: Any {
     /// event when an action of that event shows it; when it starts to wait the kit asks for a frame, and it ends when a
     /// newer request replaces it or when the first frame drawn after the one it was taken in still shows no such view, or,
     /// for a request made while actions are applied in an event that does not lay the tree out again, the frame after the
-    /// one that first tries it. A wrapped control whose [`Self::keyboard_focus`] names a control overrides its own request:
-    /// the kit's focus follows that control once the wrapped controls are told.
+    /// one that first tries it.
     fn take_focus_request(&mut self) -> Option<FocusRequest> {
-        None
-    }
-
-    /// The control it holds the keyboard's focus on, for an app whose wrapped controls keep the keyboard's focus and
-    /// its order: the kit's focus follows it, so that the keys reach a view it names. `None` leaves the kit's focus to
-    /// itself.
-    fn keyboard_focus(&self) -> Option<ControlId> {
         None
     }
 }

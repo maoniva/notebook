@@ -164,12 +164,14 @@ impl<A: Clone + 'static> Node<A> {
             .map_or(keys_row, |list| list.keys_row(role.is_some()));
         let on_keys_row = self.row_key.is_some() && self.row_key == keys_row;
         self.focused.set(role.is_some() || on_keys_row);
-        let shown_here =
-            ring_shown && role.is_some_and(|role| !matches!(role, Role::List | Role::TextArea)) || on_keys_row;
-        self.shown_focus_ring.set(shown_here.then(|| ShownFocusRing {
-            theme: *ring_theme,
-            around: self.described_rect_of(focused).filter(|_| !on_keys_row),
-        }));
+        let shown_here = ring_shown
+            && role.is_some_and(|role| !matches!(role, Role::List | Role::TextArea))
+            || on_keys_row;
+        self.shown_focus_ring
+            .set(shown_here.then(|| ShownFocusRing {
+                theme: *ring_theme,
+                around: self.described_rect_of(focused).filter(|_| !on_keys_row),
+            }));
         for child in &self.children {
             child.show_focus_with_keys_row(focused, ring_shown, ring_theme, keys_row);
         }

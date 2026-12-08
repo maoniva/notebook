@@ -215,40 +215,24 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         })
     }
 
-    pub(super) fn follow_wrapped_focus(&mut self) {
-        let Some(control) = self.tree.wrapped_focus() else {
-            return;
-        };
-        if control != self.focus.focused() {
-            self.focus.move_to(control, FocusCause::App);
-            self.follow_text_input();
-        }
-    }
-
-    pub(super) fn tell_wrapped_of_views(&mut self, focused_before: Option<ControlId>) {
+    pub(super) fn tell_wrapped_of_views(&mut self) {
         if !self.tree.holds_wrapped() {
             return;
         }
-        let focused = self.focus.focused();
         self.apply_wrapped_focus_requests();
-        let focused_by_views = focused_before
-            .filter(|before| *before != focused && self.focus.focused() == focused)
-            .map(|_| focused);
-        self.tree.tell_wrapped(&self.views_seen(focused_by_views));
+        self.tree.tell_wrapped(&self.views_seen());
         if self.apply_wrapped_focus_requests() {
-            self.tree.tell_wrapped(&self.views_seen(None));
+            self.tree.tell_wrapped(&self.views_seen());
         }
-        self.follow_wrapped_focus();
     }
 
-    fn views_seen(&self, focused_by_views: Option<ControlId>) -> ViewsSeen {
+    fn views_seen(&self) -> ViewsSeen {
         ViewsSeen {
             descriptions: self.views_descriptions(),
             focus: FocusSeen {
                 focused: self.focus.focused(),
                 ring_shows: self.focus.ring_shows(),
             },
-            focused_by_views,
         }
     }
 
@@ -261,12 +245,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn tell_wrapped_of_views_and_end_stale_focus_wait(
-        &mut self,
-        focused_before: ControlId,
-    ) {
+    pub(super) fn tell_wrapped_of_views_and_end_stale_focus_wait(&mut self) {
         self.focus_requests.frames_drawn += 1;
-        self.tell_wrapped_of_views(Some(focused_before));
+        self.tell_wrapped_of_views();
         self.focus_requests.end_wait_taken_before_this_frame();
     }
 

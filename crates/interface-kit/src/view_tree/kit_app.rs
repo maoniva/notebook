@@ -354,8 +354,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
-        self.follow_wrapped_focus();
-        let focused_before = self.focus.focused();
         let (mut outcome, taken_by_wrapped) = self.route_among_wrapped(&event);
         if !taken_by_wrapped
             && outcome == EventOutcome::Ignored
@@ -365,10 +363,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             outcome = EventOutcome::Handled;
         }
         self.follow_text_input();
-        self.tell_wrapped_of_views(Some(focused_before));
+        self.tell_wrapped_of_views();
         self.apply_sent_actions();
         self.take_focus_requests_made_by_actions();
-        self.follow_wrapped_focus();
         if take_in_answers() {
             self.want_frame();
         }
@@ -377,9 +374,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         if self.tree.reads_changed_after(revision_before) || is_about_the_host(&event) {
             self.want_frame();
             if let Some(state) = self.state {
-                let focus_before_late_start = self.lay_out_and_start_focus(state.area);
+                self.lay_out_and_start_focus(state.area);
                 self.follow_text_input();
-                self.tell_wrapped_of_views(Some(focus_before_late_start));
+                self.tell_wrapped_of_views();
             }
         }
         if self.tree.take_reveals(event.time) {
@@ -399,9 +396,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             self.drawn_again.clear();
             return last.clone();
         }
-        let focus_before_late_start = self.lay_out_and_start_focus(state.area);
+        self.lay_out_and_start_focus(state.area);
         self.follow_text_input();
-        self.tell_wrapped_of_views_and_end_stale_focus_wait(focus_before_late_start);
+        self.tell_wrapped_of_views_and_end_stale_focus_wait();
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {

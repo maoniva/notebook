@@ -46,7 +46,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         put_back(self.model(), kept, &mut display_list);
         self.stamp_and_lay_out_at(frame_time);
         self.tree.forget_going_overlays(&mut self.layouts);
-        self.tell_wrapped_of_views(None);
+        self.tell_wrapped_of_views();
         Some(display_list)
     }
 

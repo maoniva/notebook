@@ -393,7 +393,10 @@ impl NotebookShell {
             Ask::FocusNotebookView => self.focus_notebook_view(),
             Ask::FocusSearchField => {
                 self.keep_note_list_in_place(time);
-                self.ask_for_focus(notebook_notes_sidebar::SEARCH_FIELD, interface_kit::FocusCause::App);
+                self.ask_for_focus(
+                    notebook_notes_sidebar::SEARCH_FIELD,
+                    interface_kit::FocusCause::App,
+                );
             }
             Ask::ShowSearchHit { block, found_word } => {
                 self.show_search_hit(block, &found_word);

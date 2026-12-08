@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use geometry::Rect;
-use host_contract::{HostRequest, HostTime, ScrollerMove};
+use host_contract::{HostRequest, ScrollerMove};
 use interface_kit::{FieldEnd, FocusCause};
 use notebook_drawing::FoundWordDrawn;
 use notebook_editor::{Action, BlockInNote, SearchHitPlace};
