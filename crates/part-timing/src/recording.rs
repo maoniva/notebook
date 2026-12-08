@@ -21,8 +21,8 @@ thread_local! {
 
 /// Runs `part`, recording how long it took under `name`, inside the part running when it started, if any.
 ///
-/// A part that panics is recorded with the time until the panic, and a part whose clock panics as it ends is recorded with
-/// a time of zero.
+/// A part that panics is recorded with the time until the panic. A part whose clock panics as it starts is not
+/// recorded, and one whose clock panics as it ends is recorded with a time of zero.
 pub fn time_part<R>(name: &'static str, part: impl FnOnce() -> R) -> R {
     let running_part = RunningPart::start(name);
     let result = part();

@@ -101,7 +101,7 @@ fn clock_that_panics() -> Duration {
 }
 
 #[test]
-fn a_part_whose_clock_panics_is_not_recorded_and_the_next_part_runs_inside_no_other() {
+fn a_part_whose_clock_panics_as_it_starts_is_not_recorded_and_the_next_part_runs_inside_no_other() {
     set_part_timing_clock(clock_that_panics);
 
     let unwound = catch_unwind(AssertUnwindSafe(|| time_part("stamp_values", || {})));
