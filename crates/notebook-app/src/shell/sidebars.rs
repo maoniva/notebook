@@ -1,18 +1,18 @@
-use drawing::DisplayList;
 use geometry::{Rect, pixels_from_whole, whole_pixels_at_most, whole_pixels_nearest};
 use host_contract::{
     EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
     PointerShape, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use interface_kit::{
-    ControlDescriptions, ControlId, DrawnHeaderButton, OpenSidebars as OpenSides, PanelFill,
-    SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars, SidebarsRoom, SidebarsSizes, Theme,
+    ControlDescriptions, ControlId, DrawnSidebarButton, DrawnSidebarPanel,
+    OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars,
+    SidebarsRoom, SidebarsSizes,
 };
 use notebook_drawing::{
     INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, LONGEST_TEXT_WIDTH,
     NOTES_SIDEBAR_WIDTHS, SIDE_MARGIN,
 };
-use notebook_editor::{Action, ChromeRegion, NamedAction, OpenSidebars, Sidebar};
+use notebook_editor::{Action, NamedAction, OpenSidebars, Sidebar};
 use notebook_store::{SavedSidebar, SavedSidebars};
 use notebook_view::ViewportAnchor;
 
@@ -50,22 +50,6 @@ pub struct ShownSidebars {
     pub(super) notes_sidebar_menu: Option<notebook_notes_sidebar::NotesSidebarMenu>,
     pub(super) notes_sidebar_dialog: Option<notebook_notes_sidebar::NotesSidebarDialog>,
     pub(super) menu_bar_asked: Option<Vec<host_contract::MenuBarMenu>>,
-}
-
-/// A desktop sidebar's button as it is drawn, with the theme that draws it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SidebarButtonDrawn {
-    /// The button.
-    pub button: DrawnHeaderButton,
-    /// The theme.
-    pub theme: Theme,
-}
-
-impl SidebarButtonDrawn {
-    /// Draws it where it lies in the app area.
-    pub fn draw(&self, display_list: &mut DisplayList) {
-        self.button.draw(&self.theme, display_list);
-    }
 }
 
 impl NotebookShell {
@@ -262,10 +246,7 @@ impl NotebookShell {
         } else if was_over_edge {
             self.ask_for_pointer_shape(PointerShape::Arrow);
         }
-        let toggled = response.toggled.map(|side| match side {
-            SidebarSide::Left => Sidebar::Notes,
-            SidebarSide::Right => Sidebar::Info,
-        });
+        let toggled = response.toggled.map(sidebar_of);
         if let Some(sidebar) = toggled {
             self.end_composition_for_own_change();
             self.apply_action(Action::Named(NamedAction::ToggleSidebar(sidebar)), time);
@@ -338,29 +319,22 @@ impl NotebookShell {
         descriptions
     }
 
-    /// How the panel of the chrome region `region` is drawn beside the notebook view, in its own place: `None` for a
-    /// button, or on the strip.
+    /// How the panel of `sidebar` is drawn beside the notebook view, in its own place, or `None` on the strip or
+    /// before the app starts.
     #[must_use]
-    pub fn side_panel_fill(&self, region: ChromeRegion) -> Option<PanelFill> {
-        let ChromeRegion::Sidebar(sidebar) = region else {
-            return None;
-        };
+    pub fn side_panel_drawn(&self, sidebar: Sidebar) -> Option<DrawnSidebarPanel> {
         let sidebars = self.sidebars.sidebars.as_ref()?;
         let paper = self.bounced_picture(self.host_state?).theme.paper;
-        Some(sidebars.panel_fill(side_of(sidebar), paper))
+        Some(sidebars.drawn_panel(side_of(sidebar), paper))
     }
 
-    /// How the button of the chrome region `region` is drawn: `None` for a panel, or on the strip.
+    /// How the button of `sidebar` is drawn, or `None` on the strip or before the app starts.
     #[must_use]
-    pub fn sidebar_button_drawn(&self, region: ChromeRegion) -> Option<SidebarButtonDrawn> {
-        let ChromeRegion::SidebarButton(sidebar) = region else {
-            return None;
-        };
-        let sidebars = self.sidebars.sidebars.as_ref()?;
-        Some(SidebarButtonDrawn {
-            button: sidebars.drawn_button(side_of(sidebar))?,
-            theme: sidebars.theme(),
-        })
+    pub fn sidebar_button_drawn(&self, sidebar: Sidebar) -> Option<DrawnSidebarButton> {
+        self.sidebars
+            .sidebars
+            .as_ref()?
+            .drawn_button(side_of(sidebar))
     }
 
     pub(super) fn drain_sidebar_requests(&mut self) {
@@ -417,6 +391,13 @@ fn range_of(widths: notebook_drawing::SidebarWidths) -> SidebarWidthRange {
     SidebarWidthRange {
         least: f32::from(widths.least),
         most: f32::from(widths.most),
+    }
+}
+
+const fn sidebar_of(side: SidebarSide) -> Sidebar {
+    match side {
+        SidebarSide::Left => Sidebar::Notes,
+        SidebarSide::Right => Sidebar::Info,
     }
 }
 

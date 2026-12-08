@@ -1,3 +1,4 @@
+use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
 
@@ -142,9 +143,9 @@ impl Sidebars {
     }
 
     /// The button of `side` as it is drawn now, if it is shown, so that its user may draw each button apart from the
-    /// rest, with [`Self::theme`].
+    /// rest.
     #[must_use]
-    pub fn drawn_button(&self, side: SidebarSide) -> Option<DrawnHeaderButton> {
+    pub fn drawn_button(&self, side: SidebarSide) -> Option<DrawnSidebarButton> {
         let place = self.button_place(side)?;
         let look = if self.buttons.held == Some(side) {
             HeaderButtonLook::Held
@@ -157,17 +158,30 @@ impl Sidebars {
             SidebarSide::Left => LEFT_SIDEBAR,
             SidebarSide::Right => RIGHT_SIDEBAR,
         };
-        Some(DrawnHeaderButton {
-            place,
-            picture,
-            look,
+        Some(DrawnSidebarButton {
+            button: DrawnHeaderButton {
+                place,
+                picture,
+                look,
+            },
+            theme: self.theme,
         })
     }
+}
 
-    /// The theme it moves and is drawn by.
-    #[must_use]
-    pub const fn theme(&self) -> Theme {
-        self.theme
+/// A sidebar's button as it is drawn, with the theme that draws it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawnSidebarButton {
+    /// The button, where it lies in the area.
+    pub button: DrawnHeaderButton,
+    /// The theme that draws it.
+    pub theme: Theme,
+}
+
+impl DrawnSidebarButton {
+    /// Draws it where it lies in the area.
+    pub fn draw(&self, display_list: &mut DisplayList) {
+        self.button.draw(&self.theme, display_list);
     }
 }
 

@@ -6,9 +6,9 @@ use super::SidebarSide;
 /// A sidebar's panel as it is drawn in its own place, at its whole width: filled, with a hairline along its inner edge.
 ///
 /// It is drawn where the panel's content is laid out, so that it moves with its content and draws nothing again as
-/// it slides.
+/// it slides. It draws whether the panel shows or not: a closed panel's content is laid out outside the area.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PanelFill {
+pub struct DrawnSidebarPanel {
     /// The panel's fill.
     pub fill: Colour,
     /// The hairline's colour.
@@ -19,7 +19,7 @@ pub struct PanelFill {
     pub side: SidebarSide,
 }
 
-impl PanelFill {
+impl DrawnSidebarPanel {
     /// Draws the panel over `size`, from its top left corner.
     pub fn draw(self, size: Size, display_list: &mut DisplayList) {
         display_list.push(DisplayItem::FillRect {

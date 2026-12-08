@@ -1,55 +1,61 @@
 use drawing::DisplayList;
 use geometry::Size;
-use interface_kit::{GroupNumbers, PanelFill, View, column};
+use interface_kit::{DrawnSidebarButton, DrawnSidebarPanel, GroupNumbers, View, column};
 use notebook_editor::{ChromeRegion, Sidebar};
 use reactive_values::Reactive;
 
 use super::{AppNews, WHOLE_AREA};
-use crate::shell::{NotebookShell, SidebarButtonDrawn};
+use crate::shell::NotebookShell;
 
 pub(super) trait DrawnChrome: Copy + PartialEq + Send + 'static {
-    fn draw(&self, size: Size, display_list: &mut DisplayList);
+    fn draw_over(&self, size: Size, display_list: &mut DisplayList);
 }
 
-impl DrawnChrome for PanelFill {
-    fn draw(&self, size: Size, display_list: &mut DisplayList) {
-        Self::draw(*self, size, display_list);
+impl DrawnChrome for DrawnSidebarPanel {
+    fn draw_over(&self, size: Size, display_list: &mut DisplayList) {
+        self.draw(size, display_list);
     }
 }
 
-impl DrawnChrome for SidebarButtonDrawn {
-    fn draw(&self, _: Size, display_list: &mut DisplayList) {
-        Self::draw(self, display_list);
+impl DrawnChrome for DrawnSidebarButton {
+    fn draw_over(&self, _: Size, display_list: &mut DisplayList) {
+        self.draw(display_list);
     }
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct FadedChrome<T: 'static> {
+    sidebar: Sidebar,
     region: ChromeRegion,
-    drawn_of: fn(&NotebookShell, ChromeRegion) -> Option<T>,
+    drawn_of_sidebar: fn(&NotebookShell, Sidebar) -> Option<T>,
     drawn: Reactive<Option<T>>,
     opacity: Reactive<u8>,
 }
 
+pub(super) struct ChromeNames {
+    drawn: &'static str,
+    opacity: &'static str,
+}
+
 impl<T: DrawnChrome> FadedChrome<T> {
-    pub(super) fn of(
+    fn of(
         shell: &NotebookShell,
         region: ChromeRegion,
-        drawn_of: fn(&NotebookShell, ChromeRegion) -> Option<T>,
+        names: &ChromeNames,
+        drawn_of_sidebar: fn(&NotebookShell, Sidebar) -> Option<T>,
     ) -> Self {
+        let (ChromeRegion::Sidebar(sidebar) | ChromeRegion::SidebarButton(sidebar)) = region;
         Self {
+            sidebar,
             region,
-            drawn_of,
-            drawn: Reactive::new("sidebar chrome drawn", drawn_of(shell, region)),
-            opacity: Reactive::new(
-                "sidebar chrome opacity",
-                shell.chrome_region_opacity(region),
-            ),
+            drawn_of_sidebar,
+            drawn: Reactive::new(names.drawn, drawn_of_sidebar(shell, sidebar)),
+            opacity: Reactive::new(names.opacity, shell.chrome_region_opacity(region)),
         }
     }
 
-    pub(super) fn stamp(self, shell: &NotebookShell) {
-        self.drawn.set((self.drawn_of)(shell, self.region));
+    fn stamp(self, shell: &NotebookShell) {
+        self.drawn.set((self.drawn_of_sidebar)(shell, self.sidebar));
         self.opacity.set(shell.chrome_region_opacity(self.region));
     }
 
@@ -58,7 +64,7 @@ impl<T: DrawnChrome> FadedChrome<T> {
             .named(name)
             .draw_from(self.drawn, |drawn, context, display_list| {
                 if let Some(drawn) = drawn {
-                    drawn.draw(context.size(), display_list);
+                    drawn.draw_over(context.size(), display_list);
                 }
             })
             .group_numbers_from(self.opacity, |opacity| GroupNumbers {
@@ -71,33 +77,51 @@ impl<T: DrawnChrome> FadedChrome<T> {
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct SidebarChromeValues {
-    pub(super) notes_panel: FadedChrome<PanelFill>,
-    pub(super) info_panel: FadedChrome<PanelFill>,
-    pub(super) notes_button: FadedChrome<SidebarButtonDrawn>,
-    pub(super) info_button: FadedChrome<SidebarButtonDrawn>,
+    pub(super) notes_panel: FadedChrome<DrawnSidebarPanel>,
+    pub(super) info_panel: FadedChrome<DrawnSidebarPanel>,
+    pub(super) notes_button: FadedChrome<DrawnSidebarButton>,
+    pub(super) info_button: FadedChrome<DrawnSidebarButton>,
 }
 
 impl SidebarChromeValues {
     pub(super) fn of(shell: &NotebookShell) -> Self {
-        let panel = |sidebar| {
-            FadedChrome::of(
-                shell,
-                ChromeRegion::Sidebar(sidebar),
-                NotebookShell::side_panel_fill,
-            )
-        };
-        let button = |sidebar| {
-            FadedChrome::of(
-                shell,
-                ChromeRegion::SidebarButton(sidebar),
-                NotebookShell::sidebar_button_drawn,
-            )
-        };
         Self {
-            notes_panel: panel(Sidebar::Notes),
-            info_panel: panel(Sidebar::Info),
-            notes_button: button(Sidebar::Notes),
-            info_button: button(Sidebar::Info),
+            notes_panel: FadedChrome::of(
+                shell,
+                ChromeRegion::Sidebar(Sidebar::Notes),
+                &ChromeNames {
+                    drawn: "notes sidebar panel drawn",
+                    opacity: "notes sidebar panel opacity",
+                },
+                NotebookShell::side_panel_drawn,
+            ),
+            info_panel: FadedChrome::of(
+                shell,
+                ChromeRegion::Sidebar(Sidebar::Info),
+                &ChromeNames {
+                    drawn: "info sidebar panel drawn",
+                    opacity: "info sidebar panel opacity",
+                },
+                NotebookShell::side_panel_drawn,
+            ),
+            notes_button: FadedChrome::of(
+                shell,
+                ChromeRegion::SidebarButton(Sidebar::Notes),
+                &ChromeNames {
+                    drawn: "notes sidebar button drawn",
+                    opacity: "notes sidebar button opacity",
+                },
+                NotebookShell::sidebar_button_drawn,
+            ),
+            info_button: FadedChrome::of(
+                shell,
+                ChromeRegion::SidebarButton(Sidebar::Info),
+                &ChromeNames {
+                    drawn: "info sidebar button drawn",
+                    opacity: "info sidebar button opacity",
+                },
+                NotebookShell::sidebar_button_drawn,
+            ),
         }
     }
 

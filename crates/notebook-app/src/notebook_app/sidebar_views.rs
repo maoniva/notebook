@@ -1,5 +1,6 @@
 use interface_kit::{
-    Pane, PanelFill, PanesPlace, SidePanelsPlace, View, column, component, panes, side_panels,
+    DrawnSidebarPanel, Pane, PanesPlace, SidePanelsPlace, View, column, component, panes,
+    side_panels,
 };
 use notebook_info_sidebar::{
     HeaderNote, InfoSidebarLook, InfoSidebarProps, NoteActionsEvents, info_sidebar,
@@ -120,8 +121,8 @@ pub(super) struct StripProps {
 pub(super) struct SidePanelsProps {
     sidebars: SidebarValues,
     place: Reactive<SidePanelsPlace>,
-    notes_panel: FadedChrome<PanelFill>,
-    info_panel: FadedChrome<PanelFill>,
+    notes_panel: FadedChrome<DrawnSidebarPanel>,
+    info_panel: FadedChrome<DrawnSidebarPanel>,
 }
 
 pub(super) const fn strip_props(values: &RootValues) -> StripProps {

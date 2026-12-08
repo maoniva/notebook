@@ -94,8 +94,8 @@ pub use row::{ControlLook, PlacedRow, PointerLook, Row, RowItem, RowResponse, ba
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};
 pub use side_panels::{SidePanelsPlace, side_panels};
 pub use sidebars::{
-    OpenSidebars, PanelFill, SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange,
-    SidebarWidths, Sidebars, SidebarsResponse, SidebarsRoom, SidebarsSizes,
+    DrawnSidebarButton, DrawnSidebarPanel, OpenSidebars, SidebarPlace, SidebarPlaces, SidebarSide,
+    SidebarWidthRange, SidebarWidths, Sidebars, SidebarsResponse, SidebarsRoom, SidebarsSizes,
 };
 pub use spring_value::{SpringTimes, SpringValue};
 pub use text_field::{

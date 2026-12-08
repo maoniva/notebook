@@ -6,13 +6,14 @@ use crate::{SpringValue, Theme};
 
 mod buttons;
 mod column;
+mod drawn_panel;
 mod edge_drag;
-mod panel_fill;
 mod swipe;
 
+pub use buttons::DrawnSidebarButton;
 use buttons::{ButtonPress, SidebarButtons};
+pub use drawn_panel::DrawnSidebarPanel;
 use edge_drag::EdgeDrag;
-pub use panel_fill::PanelFill;
 use swipe::{FingersGesture, WheelBurst};
 
 /// One of the two sidebars beside the middle part.
@@ -349,8 +350,8 @@ impl Sidebars {
 
     /// How the panel of `side` is drawn in its own place, filled with `fill`.
     #[must_use]
-    pub const fn panel_fill(&self, side: SidebarSide, fill: Colour) -> PanelFill {
-        PanelFill {
+    pub const fn drawn_panel(&self, side: SidebarSide, fill: Colour) -> DrawnSidebarPanel {
+        DrawnSidebarPanel {
             fill,
             hairline: self.theme.pane_border,
             hairline_width: self.theme.sizes.sidebar_hairline_width,
