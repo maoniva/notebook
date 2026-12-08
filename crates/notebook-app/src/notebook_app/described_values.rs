@@ -9,14 +9,12 @@ use crate::shell::{NotebookShell, control_used_by_key};
 const NOTEBOOK_VIEW_DESCRIBED: &str = "notebook_view_described";
 const NEW_NOTE_CONTROL_DESCRIBED: &str = "new_note_control_described";
 const SIDEBARS_DESCRIBED: &str = "sidebars_described";
-const INFO_SIDEBAR_DESCRIBED: &str = "info_sidebar_described";
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ShellDescriptionValues {
     notebook_view: Reactive<ControlDescriptions>,
     new_note_control: Reactive<ControlDescriptions>,
     sidebars: Reactive<ControlDescriptions>,
-    info_sidebar: Reactive<ControlDescriptions>,
 }
 
 impl ShellDescriptionValues {
@@ -31,7 +29,6 @@ impl ShellDescriptionValues {
                 shell.new_note_control_described(),
             ),
             sidebars: Reactive::new("sidebars described", shell.sidebars_described()),
-            info_sidebar: Reactive::new("info sidebar described", shell.info_sidebar_described()),
         }
     }
 
@@ -46,9 +43,6 @@ impl ShellDescriptionValues {
             }));
         self.sidebars
             .set(time_part(SIDEBARS_DESCRIBED, || shell.sidebars_described()));
-        self.info_sidebar.set(time_part(INFO_SIDEBAR_DESCRIBED, || {
-            shell.info_sidebar_described()
-        }));
     }
 
     pub(super) fn notebook_view(self) -> View<AppNews> {
@@ -63,10 +57,6 @@ impl ShellDescriptionValues {
 
     pub(super) fn sidebars(self) -> View<AppNews> {
         described_view("sidebars described", self.sidebars)
-    }
-
-    pub(super) fn info_sidebar(self) -> View<AppNews> {
-        described_view("info sidebar described", self.info_sidebar)
     }
 }
 

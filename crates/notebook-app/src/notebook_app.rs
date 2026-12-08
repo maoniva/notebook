@@ -227,7 +227,6 @@ fn root(values: &RootValues) -> View<AppNews> {
             .sidebar_chrome
             .info_button
             .view("info sidebar button drawing"),
-        values.described.info_sidebar(),
         component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
         values.chrome.covered_top_view(),
     ])

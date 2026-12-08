@@ -51,7 +51,6 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
         inside_the_stamp("notebook_view_described"),
         inside_the_stamp("new_note_control_described"),
         inside_the_stamp("sidebars_described"),
-        inside_the_stamp("info_sidebar_described"),
     ];
     let a_stamp_outside_apply_key = [
         part(STAMP_VALUES, None, 21),
@@ -64,7 +63,6 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
         inside_the_stamp("notebook_view_described"),
         inside_the_stamp("new_note_control_described"),
         inside_the_stamp("sidebars_described"),
-        inside_the_stamp("info_sidebar_described"),
     ];
     assert_eq!(
         stamps_and_the_parts_inside_them(take_timed_parts()),

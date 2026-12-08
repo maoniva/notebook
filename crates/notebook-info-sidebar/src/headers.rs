@@ -57,6 +57,8 @@ pub struct InfoSidebarLook {
     pub strip_paper: Option<Colour>,
     /// What is open over the Note Actions button of a note's header: its menu, its calendar or a dialog.
     pub note_actions: Option<NoteActionsOverlay>,
+    /// How many notes the notebook holds, among which each header is described by its note's place.
+    pub note_count: usize,
 }
 
 impl InfoSidebarLook {
@@ -71,6 +73,7 @@ impl InfoSidebarLook {
         opacity: u8::MAX,
         strip_paper: None,
         note_actions: None,
+        note_count: 0,
     };
 
     /// The part of the sidebar that shows below the pin top, which clips the headers.

@@ -2,15 +2,16 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    DrawContext, DrawnHeaderButton, GroupNumbers, HeaderButtonLook, Length, ListRows, Picture,
-    PictureStep, Placing, Style, Theme, View, column, views_by_key, with_kit_fonts,
+    ControlId, ControlState, ControlStates, DrawContext, DrawnHeaderButton, GroupNumbers,
+    HeaderButtonLook, Length, ListRows, Picture, PictureStep, PlaceInSet, Placing, Role, Style,
+    Theme, View, column, opens_menu, views_by_key, with_kit_fonts,
 };
 use notebook_model::NoteId;
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::{Paragraph, ParagraphStyle, TextColours};
 
 use crate::headers::{HeaderLine, HeaderNote, InfoSidebarLook, ShownHeader, shown_headers};
-use crate::info_sidebar::note_actions_button;
+use crate::note_actions::NoteActionsShows;
 use crate::note_actions_views::{NoteActionsEvents, with_note_actions};
 use crate::theme::{
     DATE_INK_PERCENT, DATE_STYLE, LABEL_GAP, LABEL_INK_PERCENT, LABEL_STYLE, LABEL_WIDTH,
@@ -25,6 +26,9 @@ const THREE_DOTS: Picture = Picture {
     ],
 };
 
+const HEADER_LABEL: &str = "Note Dates";
+const NOTE_ACTIONS: &str = "Note Actions";
+
 const WHOLE_AREA: Style = Style {
     width: Length::Fill,
     height: Length::Fill,
@@ -32,8 +36,8 @@ const WHOLE_AREA: Style = Style {
     ..Style::COLUMN
 };
 
-/// What the info sidebar's views are given: how it shows, the notes it may give a header, and the actions its
-/// presses send.
+/// What the info sidebar's views are given: how it shows, the notes it may give a header, the control it is described
+/// inside, and the actions its presses and keys send.
 #[derive(Debug)]
 pub struct InfoSidebarProps<A> {
     /// How it shows.
@@ -45,6 +49,11 @@ pub struct InfoSidebarProps<A> {
     pub dates_pressed: fn() -> A,
     /// The action of a press on a header's Note Actions button, given the header's note.
     pub note_actions_pressed: fn(NoteId) -> A,
+    /// The action of a key that opens a menu, sent to a header's Note Actions button while it has the keyboard's
+    /// focus, given the header's note.
+    pub note_actions_used_by_key: fn(NoteId) -> A,
+    /// The control each header is described inside, such as the sidebar's own control.
+    pub described_in: ControlId,
     /// The actions of what opens over a header's Note Actions button.
     pub note_actions: NoteActionsEvents<A>,
 }
@@ -61,6 +70,10 @@ impl<A> Copy for InfoSidebarProps<A> {}
 ///
 /// They fade with the chrome: a header beside each note whose text is in view, cut to the part of the sidebar that
 /// shows below the pin top, over what backs it on a phone's strip.
+///
+/// Each header is described as a group of its note's place in the notebook, holding a button for each date line whose
+/// value is the date in words, and its Note Actions menu button, expanded while its menu or calendar is open, which
+/// opens its menu on a key that opens a menu. A header or a part of it the clip cuts away wholly is not described.
 ///
 /// Where the headers lie is a derived value of the notes' places on screen, which follow the notebook view's
 /// scrolling, so a scroll moves the headers and draws again only a header that comes into view or whose words change.
@@ -103,6 +116,7 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
     ))
     .named("info sidebar views")
     .style(WHOLE_AREA)
+    .describe_in(props.described_in)
     .group_numbers_from(look, |look| GroupNumbers {
         opacity: look.opacity,
         ..GroupNumbers::NONE
@@ -172,7 +186,7 @@ fn note_header<A: Clone + 'static>(
     props: InfoSidebarProps<A>,
 ) -> View<A> {
     let look = props.look;
-    let (note, number) = data.with(|header| (header.note, header.number));
+    let note = data.with(|header| header.note);
     let line = |index: usize| {
         let shown = derived("note header line shown", move || LineShown {
             line: data.with(|header| header.lines[index].clone()),
@@ -180,6 +194,12 @@ fn note_header<A: Clone + 'static>(
         });
         let place = derived("note header line place", move || {
             data.with(|header| within_header(header, header.line_rect(index)))
+        });
+        let label = derived("note header line label", move || {
+            data.with(|header| header.lines[index].label.to_owned())
+        });
+        let date_words = derived("note header line date", move || {
+            data.with(|header| header.lines[index].date.clone())
         });
         column(())
             .named(if index == 0 {
@@ -191,7 +211,27 @@ fn note_header<A: Clone + 'static>(
             .draw_from(shown, draw_line)
             .hit_kind(HitKind::Control)
             .on_press((props.dates_pressed)())
+            .describe(Role::Button, label)
+            .described_where_shown()
+            .describe_value(date_words)
     };
+    let place_in_set = derived("note header place in set", move || PlaceInSet {
+        number: data.with(|header| header.number),
+        count: look.with(|look| look.note_count),
+    });
+    column((line(0), line(1), note_actions_button(data, note, props)))
+        .style_from(data, |header| placed_at(header.place))
+        .describe(Role::Group, HEADER_LABEL)
+        .described_where_shown()
+        .describe_place_in_set_from(place_in_set, |place| Some(*place))
+}
+
+fn note_actions_button<A: Clone + 'static>(
+    data: Reactive<ShownHeader>,
+    note: NoteId,
+    props: InfoSidebarProps<A>,
+) -> View<A> {
+    let look = props.look;
     let button_shown = derived("note actions shown", move || {
         look.with(|look| ButtonShown {
             size: look.note_actions_size(),
@@ -202,23 +242,30 @@ fn note_header<A: Clone + 'static>(
         let size = look.with(InfoSidebarLook::note_actions_size);
         data.with(|header| within_header(header, header.note_actions_rect(size)))
     });
-    column((
-        line(0),
-        line(1),
-        with_note_actions(
-            column(())
-                .named("note actions button")
-                .style_from(button_place, |rect| placed_at(*rect))
-                .draw_from(button_shown, draw_note_actions)
-                .hit_kind(HitKind::Control)
-                .on_press((props.note_actions_pressed)(note))
-                .describe_in(note_actions_button(number)),
-            look,
-            note,
-            props.note_actions,
-        ),
-    ))
-    .style_from(data, |header| placed_at(header.place))
+    let expanded = derived("note actions expanded", move || {
+        look.with(|look| {
+            (look.note_actions.as_ref()).is_some_and(|open| {
+                open.note == note && !matches!(open.shows, NoteActionsShows::Dialog(_))
+            })
+        })
+    });
+    with_note_actions(
+        column(())
+            .named("note actions button")
+            .style_from(button_place, |rect| placed_at(*rect))
+            .draw_from(button_shown, draw_note_actions)
+            .hit_kind(HitKind::Control)
+            .on_press((props.note_actions_pressed)(note))
+            .on_keys(opens_menu, (props.note_actions_used_by_key)(note))
+            .describe(Role::MenuButton, NOTE_ACTIONS)
+            .described_where_shown()
+            .describe_states_from(expanded, |expanded| {
+                ControlStates::NONE.with_if(ControlState::Expanded, *expanded)
+            }),
+        look,
+        note,
+        props.note_actions,
+    )
 }
 
 fn within_header(header: &ShownHeader, rect: Rect) -> Rect {

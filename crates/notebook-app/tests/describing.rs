@@ -50,6 +50,9 @@ fn the_screen_beside_the_sidebars_is_described_in_tree_order_with_each_control_o
             "note list",
             "notebook switcher",
             "note header",
+            "note header first line",
+            "note header second line",
+            "note actions button",
         ]
     );
 }
