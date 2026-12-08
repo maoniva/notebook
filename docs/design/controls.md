@@ -157,8 +157,9 @@ impl KeyboardFocus {
     /// The focus starts on `main`, the control that takes typing when nothing else does.
     pub fn new(main: ControlId) -> Self;
     pub fn focused(&self) -> ControlId;
-    /// Whether the focus is drawn: a key moved it or used it since the pointer last pressed.
-    pub fn shows(&self) -> bool;
+    /// Whether the ring around the focused control is drawn: a key moved the focus or used it since the pointer last
+    /// pressed, and it is not on the main control.
+    pub fn ring_shows(&self) -> bool;
     /// Moves the focus if `key` is one that moves it between controls, and says whether it took the key.
     pub fn handle_key(&mut self, key: &KeyEvent, controls: &ControlDescriptions) -> bool;
     /// A pointer press gave `control` the focus, or the app did.

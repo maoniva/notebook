@@ -393,31 +393,31 @@ app area's size.
   taken. A key that no wrapped control takes goes to the focus's own keys, then to the view that describes the focused
   control, or the root while the focus is on an undescribed main control: its leaf, then its `on_key`, then, for Return
   or Space, its press; then up through the views around it, each its leaf and then its `on_key`; then to `other_events`.
-  Since the focus's own keys come first, a focused leaf never sees Tab or Left and Right in
-  a group of buttons. Escape is the exception: it goes to the views first, and gives the focus back only when none took
-  it, so a text field cancels with it and keeps the focus. A view marked `focused_at_start` has the focus when the app
-  starts. When no such view describes a control then, as the notebook view does only once the library is open, the first
-  one described gets it after the event or frame in which it is first described, if the focus is on the main control
-  then, however it got back there; a warm-up starts nothing (#536). The host's text input follows, and the wrapped
-  controls are told where the focus is. Escape that no view takes, a focused control that is gone or disabled when
-  the next key comes, and `FocusRequest::BackToStart` share one rule (`KeyboardFocus::go_back_to_start`, #534): the
-  focus goes back to the view focused at start while it is described and not disabled, and to the main control
-  otherwise, Escape from the main control too, so in the notebook the notebook view gets it back after Escape on a
-  sidebar's control. Escape leaves whether the focus is drawn as it was, and Escape while the focus is already where it
-  would go back to is not taken, so it goes on to `other_events`. An app with no view focused at start goes back to the
-  main control. A dialog still gives the focus back to where it was when it opened. A control inside a text field, such
-  as its clear button, is no stop of the focus: the pointer alone reaches it, as on the platforms. A key the focused
-  view took draws the focus. A press of the primary button stops drawing the focus, and when no wrapped control took it
-  and the topmost view under it that takes the pointer is a leaf that takes the focus, that leaf gets it. A scroll that
-  no wrapped control takes goes to the topmost leaf under its point that takes it. Each view's node holds whether it
-  describes the focused control and whether its ring shows, as reactive values that the kit writes after each event and
-  before each frame; the ring shows while the focus is drawn and off the main control, around the whole view, for any
-  role but a list or a text area, whose caret shows its focus, and is drawn after the view's own drawing, so moving the
-  focus draws again only the two views it moved between. For a control the view's leaf or a property describes, the ring
-  goes around that control's rectangle and not the whole view (#526). A view's drawing reads whether it is focused
-  through `DrawContext::focused`. A press with `haptic_on_press`, by the pointer or by Return or Space on the focused
-  view, asks a host whose haptics are played to play it, and the reply is dropped. Two described views of one name, or a
-  view inside the root with the root's name, panic in a debug build when the kit gathers the views' descriptions.
+  Since the focus's own keys come first, a focused leaf never sees Tab or Left and Right in a group of buttons. Escape
+  is the exception: it goes to the views first, and gives the focus back only when none took it, so a text field cancels
+  with it and keeps the focus. A view marked `focused_at_start` has the focus when the app starts. When no such view
+  describes a control then, as the notebook view does only once the library is open, the first one described gets it
+  after the event or frame in which it is first described, if the focus is on the main control then, however it got back
+  there; a warm-up starts nothing (#536). The host's text input follows, and the wrapped controls are told where the
+  focus is. Escape that no view takes, a focused control that is gone or disabled when the next key comes, and
+  `FocusRequest::BackToStart` share one rule (`KeyboardFocus::go_back_to_start`, #534): the focus goes back to the view
+  focused at start while it is described and not disabled, and to the main control otherwise, Escape from the main
+  control too, so in the notebook the notebook view gets it back after Escape on a sidebar's control. Escape leaves
+  whether the focus is drawn as it was, and Escape while the focus is already where it would go back to is not taken, so
+  it goes on to `other_events`. An app with no view focused at start goes back to the main control. A dialog still gives
+  the focus back to where it was when it opened. A control inside a text field, such as its clear button, is no stop of
+  the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the focus. A press of
+  the primary button stops drawing the focus, and when no wrapped control took it and the topmost view under it that
+  takes the pointer is a leaf that takes the focus, that leaf gets it. A scroll that no wrapped control takes goes to
+  the topmost leaf under its point that takes it. Each view's node holds whether it describes the focused control and
+  whether its ring shows, as reactive values that the kit writes after each event and before each frame; the ring shows
+  while the focus is drawn and off the main control, around the whole view, for any role but a list or a text area,
+  whose caret shows its focus, and is drawn after the view's own drawing, so moving the focus draws again only the two
+  views it moved between. For a control the view's leaf or a property describes, the ring goes around that control's
+  rectangle and not the whole view (#526). A view's drawing reads whether it is focused through `DrawContext::focused`.
+  A press with `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics
+  are played to play it, and the reply is dropped. Two described views of one name, or a view inside the root with the
+  root's name, panic in a debug build when the kit gathers the views' descriptions.
 - As built (#327): an event of the app as a whole (started, its state changed, its lifecycle, the window's focus or
   place, a wake) goes to every wrapped control. Any other event is offered to the wrapped controls, the topmost
   first, until one takes it, each given the event's points in its own coordinates, from the place it was drawn at.
