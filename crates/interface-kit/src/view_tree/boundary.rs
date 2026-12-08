@@ -185,11 +185,9 @@ impl<B: 'static> View<B> {
                 .map(|on_pointer| pointer_across(on_pointer, map)),
             on_any_pointer: None,
             described_from: self.described_from,
-            on_secondary_press: self.on_secondary_press.map(|on_press| {
-                let map = map.clone();
-                let across: OnSecondaryPress<A> = Rc::new(move |point| map.sent(on_press(point)));
-                across
-            }),
+            on_secondary_press: self
+                .on_secondary_press
+                .map(|on_press| secondary_press_across(on_press, map)),
             description: self.description,
             hit_kind: self.hit_kind,
             shown_when: self
@@ -244,6 +242,14 @@ fn leaf_across<B: 'static, A: 'static>(
 fn on_key_across<B: 'static, A: 'static>(on_key: OnKey<B>, map: &SentMap<B, A>) -> OnKey<A> {
     let map = map.clone();
     Rc::new(move |key: &KeyEvent| on_key(key).map(|sent| map.sent(sent)))
+}
+
+fn secondary_press_across<B: 'static, A: 'static>(
+    on_press: OnSecondaryPress<B>,
+    map: &SentMap<B, A>,
+) -> OnSecondaryPress<A> {
+    let map = map.clone();
+    Rc::new(move |point| map.sent(on_press(point)))
 }
 
 fn pointer_across<B: 'static, A: 'static>(

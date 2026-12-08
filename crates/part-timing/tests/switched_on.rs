@@ -3,8 +3,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Duration;
 
 use part_timing::{
-    TimedPart, part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts, time_part,
-    time_part_and_its_steps, time_step,
+    TimedPart, part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts,
+    time_part, time_part_and_its_steps, time_step,
 };
 
 const fn part(name: &'static str, inside: Option<&'static str>, milliseconds: u64) -> TimedPart {

@@ -57,12 +57,12 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart_from_the_rest
 
 const TOOLBAR_VIEWS: &str = "toolbar";
 
-/// Each pass's visit of the toolbar's views, as the part `toolbar` inside the pass with every view inside it timed as
-/// a step, apart from the other parts: the name of the pass and the names of the views it visited, the toolbar's
-/// first, and the other parts.
 fn toolbar_visits_apart(
     parts: Vec<TimedPart>,
-) -> (Vec<(Option<&'static str>, Vec<&'static str>)>, Vec<TimedPart>) {
+) -> (
+    Vec<(Option<&'static str>, Vec<&'static str>)>,
+    Vec<TimedPart>,
+) {
     let mut visits: Vec<(Option<&'static str>, Vec<&'static str>)> = Vec::new();
     let mut other_parts = Vec::new();
     let mut visited_names: Vec<&'static str> = Vec::new();
@@ -85,7 +85,8 @@ fn toolbar_visits_apart(
 }
 
 #[test]
-fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing() {
+fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing()
+ {
     let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
     host.refresh();
     set_part_timing_clock(part_timing_clock_counting_reads);

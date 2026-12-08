@@ -42,9 +42,8 @@ pub fn time_part_and_its_steps<R>(name: &'static str, part: impl FnOnce() -> R) 
 /// Runs `step`, timing it as a part under `name` only when the part running is one that times its steps, or another
 /// step, so that the steps inside it are timed too. Anywhere else it runs `step` and reads no clock.
 pub fn time_step<R>(name: &'static str, step: impl FnOnce() -> R) -> R {
-    let steps_timed = RECORDER.with_borrow(|recorder| {
-        recorder.running_parts_time_steps.last() == Some(&true)
-    });
+    let steps_timed =
+        RECORDER.with_borrow(|recorder| recorder.running_parts_time_steps.last() == Some(&true));
     if !steps_timed {
         return step();
     }

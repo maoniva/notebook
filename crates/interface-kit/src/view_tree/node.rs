@@ -213,7 +213,6 @@ impl NodeValues {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// Runs `visit` of the view in a pass, timed as its visit timing says.
     fn timed_visit<R>(&mut self, visit: impl FnOnce(&mut Self) -> R) -> R {
         let name = self.name;
         match self.visit_timing {
