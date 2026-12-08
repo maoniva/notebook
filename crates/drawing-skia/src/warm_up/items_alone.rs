@@ -102,16 +102,17 @@ impl<'list> Walk<'list> {
             (Some(_), Some(_)) => alone.clone(),
             _ => DisplayList::new(),
         };
+        let mut middle = bounds.map(middle_of);
         for (index, around) in self.around.iter().enumerate().rev() {
             alone = put_inside(around, alone);
             cut = put_inside(around, cut);
-            crossed_by_a_corner = match bounds {
-                Some(bounds) if Some(index) == innermost_rounded_clip => put_inside(
-                    &with_a_corner_on(around, middle_of(bounds)),
-                    crossed_by_a_corner,
-                ),
+            crossed_by_a_corner = match middle {
+                Some(corner) if Some(index) == innermost_rounded_clip => {
+                    put_inside(&with_a_corner_on(around, corner), crossed_by_a_corner)
+                }
                 _ => put_inside(around, crossed_by_a_corner),
             };
+            middle = middle.map(|point| in_the_coordinates_around(around, point));
         }
         for drawn_apart in [alone, cut, crossed_by_a_corner] {
             if drawn_apart.items().iter().any(holds_a_draw) {
@@ -198,6 +199,23 @@ fn middle_of(bounds: Rect) -> Point {
     Point::new(
         bounds.origin.x + bounds.size.width / 2.0,
         bounds.origin.y + bounds.size.height / 2.0,
+    )
+}
+
+fn in_the_coordinates_around(around: &DisplayItem, point: Point) -> Point {
+    let DisplayItem::Group(group) = around else {
+        return point;
+    };
+    let (sine, cosine) = group.turn.degrees.to_radians().sin_cos();
+    let from_the_turn = (point.x - group.turn.about.x, point.y - group.turn.about.y);
+    let turned = Point::new(
+        group.turn.about.x + from_the_turn.0.mul_add(cosine, -from_the_turn.1 * sine),
+        group.turn.about.y + from_the_turn.0.mul_add(sine, from_the_turn.1 * cosine),
+    );
+    let scaling = group.scaling;
+    Point::new(
+        (turned.x - scaling.about.x).mul_add(scaling.factor, scaling.about.x) + group.offset.x,
+        (turned.y - scaling.about.y).mul_add(scaling.factor, scaling.about.y) + group.offset.y,
     )
 }
 

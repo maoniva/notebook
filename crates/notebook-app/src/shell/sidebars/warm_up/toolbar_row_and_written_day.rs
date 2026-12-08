@@ -68,7 +68,7 @@ impl NotebookShell {
             note: header.text.note,
             from,
             by_key: true,
-            now: self.wall_time(self.last_event_time),
+            now: self.wall_time(time),
         };
         let dates = NoteDates {
             created: header.created,

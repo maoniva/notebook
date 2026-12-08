@@ -8,7 +8,7 @@ use drawing_skia::{
     CardChoice, CompiledProgram, GraphicsCardRenderer, ProgramsInMemory, ProgramsInMemoryBound,
     ProgramsKeptInMemory, RendererPreparation,
 };
-use geometry::{Point, Rect, Scale, Scaling, Size};
+use geometry::{Point, Rect, Scale, Scaling, Size, Vector};
 
 use crate::every_kind_of_item::{EVERY_KIND_OF_ITEM_SIZE, every_kind_of_item, fonts};
 
@@ -747,4 +747,46 @@ fn a_shadow_on_the_graphics_card_compiles_one_program_drawing_quads_and_no_blur(
         names_of(&renderer.take_compiled_programs()),
         ["QuadPerEdgeAAGeometryProcessor + Porter Duff"]
     );
+}
+
+fn a_circle_moved_inside_a_rounded_clip(clip: Rect) -> DisplayList {
+    let mut circle = DisplayList::new();
+    circle.push(DisplayItem::FillRoundedRect {
+        rect: rect(10.0, 10.0, 26.0, 26.0),
+        corner_radius: 13.0,
+        colour: INK,
+    });
+    let mut moved = DisplayList::new();
+    moved.push(DisplayItem::Group(
+        Group::new(circle).moved(Vector::new(100.0, 80.0)),
+    ));
+    inside_a_rounded_clip(clip, moved)
+}
+
+#[test]
+fn a_warm_up_readies_a_draw_moved_by_a_group_inside_a_rounded_clip_where_a_corner_of_the_clip_crosses_it()
+ {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    renderer
+        .warm_up(
+            &a_circle_moved_inside_a_rounded_clip(rect(-40.0, -40.0, 400.0, 320.0)),
+            Scale(2.0),
+            &surface,
+        )
+        .unwrap();
+    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+
+    renderer
+        .draw_frame(
+            &a_circle_moved_inside_a_rounded_clip(rect(118.0, 88.0, 150.0, 100.0)),
+            Scale(2.0),
+            &mut surface,
+        )
+        .unwrap();
+
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
 }
