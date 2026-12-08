@@ -106,7 +106,9 @@ impl SidebarButtonValues {
         let drawing = self.chrome.faded(
             column(Vec::new())
                 .named(drawing_name)
-                .draw_from(self.chrome.drawn, draw_sidebar_button)
+                .draw_from(self.chrome.drawn, |drawn, context, display_list| {
+                    draw_sidebar_button(drawn.as_ref(), context, display_list);
+                })
                 .on_press(AppNews::SidebarButtonPressed(self.sidebar))
                 .style(WHOLE_AREA),
         );
@@ -132,7 +134,7 @@ impl SidebarButtonValues {
 }
 
 fn draw_sidebar_button(
-    drawn: &Option<DrawnSidebarButton>,
+    drawn: Option<&DrawnSidebarButton>,
     context: &DrawContext,
     display_list: &mut DisplayList,
 ) {

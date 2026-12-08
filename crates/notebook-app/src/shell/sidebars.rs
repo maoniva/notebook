@@ -323,7 +323,7 @@ impl NotebookShell {
 
     /// Whether `sidebar` is open, as its button is described.
     #[must_use]
-    pub fn sidebar_open(&self, sidebar: Sidebar) -> bool {
+    pub const fn sidebar_open(&self, sidebar: Sidebar) -> bool {
         let open = self.model.open_sidebars();
         match sidebar {
             Sidebar::Notes => open.notes,

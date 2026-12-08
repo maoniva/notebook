@@ -30,6 +30,7 @@ mod layering;
 mod laying_out;
 mod leaf_input;
 mod overlays;
+mod pressing;
 mod row_gestures;
 mod rows;
 mod scrolling;
@@ -382,26 +383,6 @@ impl<A: Clone + 'static> Node<A> {
             })
             || self.leaf.as_ref().is_some_and(|leaf| leaf.takes_focus()))
         .then_some(true)
-    }
-
-    /// The action of the topmost view under `point` that takes a press, the haptic it plays with it and whether it is
-    /// held: the children from the last, then this view.
-    pub fn press_at(
-        &self,
-        point: Point,
-    ) -> Option<(&Sent<A>, Option<Haptic>, Option<Reactive<bool>>)> {
-        if self.is_hidden() || !self.rect.contains(point) {
-            return None;
-        }
-        self.children
-            .iter()
-            .rev()
-            .find_map(|child| child.press_at(point))
-            .or_else(|| {
-                self.press
-                    .as_ref()
-                    .map(|press| (press, self.haptic_on_press, self.held))
-            })
     }
 
     /// What the topmost view under `point` that gives a hit kind says lies there. A wrapped control that answers the
