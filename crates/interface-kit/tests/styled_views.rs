@@ -63,7 +63,7 @@ fn box_rect(app: &KitApp<Model, Values, &'static str>) -> Rect {
 
 fn started_with(root: fn(&Values) -> View<&'static str>) -> KitApp<Model, Values, &'static str> {
     set_time_limit_clock(stopped_clock);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Model {
             box_place: Rect::new(Point::new(20.0, 40.0), Size::new(10.0, 10.0)),
         },

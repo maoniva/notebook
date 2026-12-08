@@ -7,9 +7,9 @@ use host_contract::{
     KeyEvent, NamedKey, PointerPhase, TextInputRequest,
 };
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, KitApp,
-    KitParts, Role, TextFieldEvents, TextFieldLook, TextFieldShape, View, ViewsSeen,
-    WrappedControl, button, column, shown_when, text_field, wrapped,
+    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, KitParts,
+    Role, TextFieldEvents, TextFieldLook, TextFieldShape, View, ViewsSeen, WrappedControl, button,
+    column, shown_when, text_field, wrapped,
 };
 use reactive_values::Reactive;
 
@@ -411,7 +411,7 @@ const fn no_other_events(_: &TextAreaShownByWarmUp, _: &HostEvent) -> Option<Log
 
 #[test]
 fn a_warm_up_that_shows_a_view_focused_at_start_leaves_the_focus_on_the_main_control() {
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: TextAreaShownByWarmUp::default(),
         make_values: text_area_shown_value,
         stamp_values: stamp_text_area_shown,

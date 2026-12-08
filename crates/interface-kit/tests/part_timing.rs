@@ -1,14 +1,14 @@
 use std::cell::Cell;
 use std::time::Duration;
 
-use host_contract::{App, Haptics};
+use host_contract::{App, Haptics, HostEventKind, KeyEvent, KeyState, Modifiers};
 use interface_kit::{View, column};
 use part_timing::{TimedPart, set_part_timing_clock, take_timed_parts};
 
 use crate::view_tree::logged_app::{
-    Log, Logged, Values, letter, log_view, logged, press_key, release_key, started,
+    Log, Logged, Values, letter, log_view, logged, press_key, started,
 };
-use crate::view_tree::{frame_at, sized};
+use crate::view_tree::{at, frame_at, sized};
 
 thread_local! {
     static CLOCK_READS: Cell<u64> = const { Cell::new(0) };
@@ -100,7 +100,16 @@ fn a_key_s_release_is_not_timed_as_applying_a_key() {
     set_part_timing_clock(clock_a_millisecond_on_each_read);
     let _before_the_release = take_timed_parts();
 
-    release_key(&mut app, 10, letter("x"));
+    app.handle_event(at(
+        10,
+        HostEventKind::Key(KeyEvent {
+            key: letter("x"),
+            state: KeyState::Released,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+            text: None,
+        }),
+    ));
 
     assert_eq!(take_timed_parts(), [part("stamp_values", None, 1)]);
 }

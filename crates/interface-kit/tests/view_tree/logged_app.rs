@@ -73,7 +73,7 @@ pub fn started(
     haptics: Haptics,
 ) -> KitApp<Model, Values, Logged> {
     set_time_limit_clock(stopped_clock);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Model::default(),
         make_values,
         stamp_values,
@@ -104,12 +104,6 @@ pub fn press_key(app: &mut KitApp<Model, Values, Logged>, millis: u64, key: Key)
         millis,
         HostEventKind::Key(key_event(key, Modifiers::NONE)),
     ))
-}
-
-pub fn release_key(app: &mut KitApp<Model, Values, Logged>, millis: u64, key: Key) -> EventOutcome {
-    let mut released = key_event(key, Modifiers::NONE);
-    released.state = KeyState::Released;
-    app.handle_event(at(millis, HostEventKind::Key(released)))
 }
 
 pub fn press_control_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> EventOutcome {

@@ -1,8 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::panic::Location;
 use std::rc::Rc;
-use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::arena::ArenaValue;
 use crate::set_up;
@@ -22,19 +21,29 @@ struct Graph {
     running: RefCell<Vec<DerivedRun>>,
 }
 
-fn wall_clock() -> Duration {
-    static FIRST_READ: OnceLock<Instant> = OnceLock::new();
-    FIRST_READ.get_or_init(Instant::now).elapsed()
-}
-
 thread_local! {
-    static TIME_LIMIT_CLOCK: Cell<fn() -> Duration> = const { Cell::new(wall_clock) };
+    static TIME_LIMIT_CLOCK: Cell<Option<fn() -> Duration>> = const { Cell::new(None) };
 }
 
-/// Sets the clock this thread's time limit reads, as time since any fixed moment, in place of the clock on the wall,
-/// so a test of the limit runs with a fixed clock.
+/// Sets the clock this thread's time limit reads, as time since any fixed moment, so a test runs with a clock of its
+/// own.
+///
+/// Until a clock is set or offered, the thread times nothing.
 pub fn set_time_limit_clock(clock: fn() -> Duration) {
-    TIME_LIMIT_CLOCK.set(clock);
+    TIME_LIMIT_CLOCK.set(Some(clock));
+}
+
+/// Sets the clock this thread's time limit reads unless one is set already.
+///
+/// A host offers the time its interface thread itself has worked as it starts, and a clock a test set before stays.
+pub fn offer_time_limit_clock(clock: fn() -> Duration) {
+    if TIME_LIMIT_CLOCK.get().is_none() {
+        set_time_limit_clock(clock);
+    }
+}
+
+fn read_time_limit_clock() -> Option<Duration> {
+    TIME_LIMIT_CLOCK.get().map(|clock| clock())
 }
 
 thread_local! {
@@ -123,7 +132,7 @@ fn run_recording_held_to_time_limit<T>(
         });
     });
     let ended = RunningStackPopped;
-    let started = held_to_time_limit.then(|| TIME_LIMIT_CLOCK.get()());
+    let started = held_to_time_limit.then(read_time_limit_clock).flatten();
     let value = set_up::outside_set_up(compute);
     let (reads, time_in_inner_runs) = GRAPH.with(|graph| {
         graph
@@ -142,7 +151,7 @@ fn run_recording_held_to_time_limit<T>(
 }
 
 fn count_as_inner_run_of_the_running_value(started: Duration) -> Duration {
-    let ran_for = TIME_LIMIT_CLOCK.get()().saturating_sub(started);
+    let ran_for = read_time_limit_clock().map_or(Duration::ZERO, |now| now.saturating_sub(started));
     GRAPH.with(|graph| {
         if let Some(outer) = graph.running.borrow_mut().last_mut() {
             outer.time_in_inner_runs += ran_for;
@@ -165,7 +174,7 @@ impl Drop for RunningStackPutBack {
 /// Runs `run` as though no derived value ran: what it reads is no source of one, and its time is no part of one's
 /// own time.
 pub fn run_outside_derived_values<R>(run: impl FnOnce() -> R) -> R {
-    let started = cfg!(debug_assertions).then(|| TIME_LIMIT_CLOCK.get()());
+    let started = cfg!(debug_assertions).then(read_time_limit_clock).flatten();
     let put_back = RunningStackPutBack {
         outer: GRAPH.with(|graph| graph.running.take()),
     };

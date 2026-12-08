@@ -139,7 +139,7 @@ type FieldsApp = KitApp<FieldsModel, FieldsValues, FieldsAction>;
 
 fn started() -> FieldsApp {
     set_time_limit_clock(stopped_clock);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: FieldsModel::default(),
         make_values,
         stamp_values,

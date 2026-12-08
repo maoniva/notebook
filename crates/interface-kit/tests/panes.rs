@@ -138,7 +138,7 @@ fn started() -> Run {
         may_pan: true,
         ..PanesUnderTest::default()
     }));
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Rc::clone(&model),
         make_values,
         stamp_values,
