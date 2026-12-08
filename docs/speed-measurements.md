@@ -323,11 +323,12 @@ Keys: 200, of which 200 were presented in one frame each
 
 Measured on 8 December 2026 by ticket #558, three runs of `livetree task speed-typing` at one sitting under the quiet
 lease, on `phase-3.2-component-kit` with the kit's parts of #555 and the Linux host's parts of #556 in, before #546's
-timed views merged, and the build switch `part-timing` on, at a load average of 3.0 to 7.2 from work outside `livetree`:
-3.02 before run 1 and 7.20 after, 6.79 before run 2 and 4.82 after, 4.82 before run 3 and 3.35 after. In each run 200
-keys were typed and 200 had timed parts, each presented in one frame, with 2 stamps per key. The work for one keystroke
-took 95 in 100 within 5.29, 5.14 and 5.21 ms, the median 4.32, 4.26 and 4.19 ms, and a key press to its frame 99 in 100
-within 12.16, 13.00 and 11.48 ms against its 20.
+timed views merged, and the build switch `part-timing` on, at a load average of 3.0 to 7.2: 3.02 before run 1 and 7.20
+after, 6.79 before run 2 and 4.82 after, 4.82 before run 3 and 3.35 after. Run 1 built the program first, so the
+7.20 after it may be partly its own build; the rest is work outside `livetree`. In each run 200 keys were typed and
+200 had timed parts, each presented in one frame, with 2 stamps per key. The work for one keystroke took 95 in 100
+within 5.29, 5.14 and 5.21 ms, the median 4.32, 4.26 and 4.19 ms, and a key press to its frame 99 in 100 within
+12.16, 13.00 and 11.48 ms against its 20.
 
 | Milliseconds, runs 1, 2 and 3 | Median | 95 in 100 within | 99 in 100 within | Slowest |
 |---|---|---|---|---|
@@ -338,7 +339,9 @@ within 12.16, 13.00 and 11.48 ms against its 20.
 | A key press to its frame | 8.57, 8.40, 8.31 | 11.35, 10.51, 10.63 | 12.16, 13.00, 11.48 | 13.91, 15.44, 12.86 |
 
 Each part at the top of a key, and the parts inside the host's `take_app_requests`, as the reports printed them, in
-the order they run; the new parts are those of #555 and #556, and #543's parts are here to read them beside. The
+the order they run; the new parts are those of #555 and #556, whose names in the coordinator's notes on #558,
+`advance_animations`, `tell_wrapped_of_views` and `copy_last_frame`, are the code's `advance_wrapped_and_scrollers`,
+`tell_wrapped_of_views_and_end_stale_focus_wait` and `keep_frame_copy` here, and #543's parts are here to read them beside. The
 parts inside `apply_key` and `stamp_values`, #543's and #544's, are as in "The parts of a typed key" above and "The
 values a stamp builds only to compare" below, and are left out here.
 
@@ -401,7 +404,130 @@ input (the tree's `leaf_holding_own_text_input`), so the kit's `text_input_contr
   there and not in `written_text_input`, which only lets the leaf apply what it was sent and took 0.001 ms, makes
   `type_over_selection`'s `replace_range` the likely holder of nearly all of it. The rest of what the host leaves
   untimed in handling a key, turning winit's key into the contract's in `pass_key` and `press_key`'s noting of the
-  pressed key, is a few lookups. #555's close decides whether `replace_range` gets a part of its own.
+  pressed key, is a few lookups. #559 gave it a part of its own, in "The edit of a typed key" below.
+
+### The edit of a typed key
+
+Measured on 8 December 2026 by ticket #559, three runs of `livetree task speed-typing` at one sitting under the quiet
+lease, on `phase-3.2-component-kit` at `a54f8800` with the Linux host's `type_over_selection` and the shell's steps of
+`replace_range` timed, and the build switch `part-timing` on. A run before them built the program, so the load
+averages are of work outside `livetree`: 5.61 before run 1 and 3.53 after, 3.53 before run 2 and 2.32 after, 2.32
+before run 3 and 1.51 after. In each run 200 keys were typed and 200 had timed parts, each presented in one frame,
+with 2 stamps per key. The work for one keystroke took 95 in 100 within 5.33, 5.01 and 5.30 ms, the median 4.63,
+4.45 and 4.40 ms, and a key press to its frame 99 in 100 within 12.90, 12.40 and 11.83 ms against its 20.
+
+| Milliseconds, runs 1, 2 and 3 | Median | 95 in 100 within | 99 in 100 within | Slowest |
+|---|---|---|---|---|
+| Handling the key: the edit | 2.40, 2.32, 2.34 | 2.71, 2.67, 2.84 | 3.40, 3.45, 3.46 | 3.52, 3.62, 3.53 |
+| The frame's app part: layout and display list | 2.23, 2.12, 2.06 | 2.70, 2.46, 2.44 | 2.76, 2.94, 2.83 | 3.00, 2.99, 2.92 |
+| The work for one keystroke | 4.63, 4.45, 4.40 | 5.33, 5.01, 5.30 | 5.86, 5.64, 5.76 | 6.24, 6.56, 6.15 |
+| Drawing on the graphics card and presenting | 4.30, 4.19, 4.17 | 6.17, 5.81, 5.12 | 7.35, 7.18, 6.34 | 8.50, 9.03, 8.51 |
+| A key press to its frame | 8.93, 8.71, 8.64 | 11.17, 10.93, 9.91 | 12.90, 12.40, 11.83 | 16.26, 13.61, 14.00 |
+
+The parts of a key's handling, as the reports printed them, in the order they run; the new parts are #559's. The
+frame's parts are as in "Where a typed key's work outside the parts goes" above, within a tenth of a
+millisecond.
+
+| Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
+|---|---|---|---|---|---|---|---|
+| apply_key | | 0.601 | 0.736 | 0.589 | 0.714 | 0.593 | 0.719 |
+| take_app_requests | | 0.085 | 0.108 | 0.083 | 0.109 | 0.081 | 0.107 |
+| pass_thread_wakes | | 0.000 | 0.001 | 0.000 | 0.000 | 0.000 | 0.000 |
+| type_over_selection | #559 | 1.577 | 1.809 | 1.510 | 1.769 | 1.515 | 1.856 |
+| read_selection_and_find_positions inside type_over_selection | #559 | 0.007 | 0.009 | 0.007 | 0.009 | 0.007 | 0.010 |
+| wait_for_storage inside type_over_selection | #559 | 0.042 | 0.060 | 0.041 | 0.058 | 0.041 | 0.063 |
+| apply_typed_text inside type_over_selection | #559 | 1.501 | 1.730 | 1.428 | 1.684 | 1.438 | 1.751 |
+| after_events | | 0.149 | 0.190 | 0.143 | 0.182 | 0.144 | 0.196 |
+
+`take_app_requests` sums the key's three, as in #558's record.
+
+- **Which step holds #558's 1.4 to 1.5 ms.** Applying `Action::Type`, the edit itself, `apply_typed_text`: 1.50,
+  1.43 and 1.44 ms at the median. Reading the selection and finding its positions takes under 0.01 ms and waiting
+  for storage about 0.04 ms, and `type_over_selection` holds about 0.03 ms besides its three steps: closing an open
+  menu, borrowing the text input document and reading its selection. Inside `apply_typed_text` nothing is timed apart:
+  applying the action over the loaded notebook (`apply_over_loaded_notebook` in `shell/applying.rs`, with the
+  editor's edit and the block's new layout) and carrying out what it gives back.
+- **What is left in no part.** Counted key by key from each run's log as #558's record says, with
+  `type_over_selection` now among the parts of a key's handling: in handling the key 0.013 ms at the median in each
+  run, 95 in 100 within 0.015, 0.016 and 0.016 ms; in the frame's app part 0.034, 0.032 and 0.031 ms; in the work for
+  one keystroke 0.048, 0.045 and 0.044 ms, and the median of each key's own share of its work 1.03, 1.02 and 1.01 in
+  100 (95 in 100 of keys within 1.21, 1.23 and 1.14 in 100), well under a tenth.
+- **The input method's writing**, which reaches the same `replace_range`, has no host part of its own, since
+  `speed-typing` does not go through it; the shell's three steps are timed there too, inside no host part.
+
+### What part timing leaves untimed
+
+What each crate times as parts of a keystroke and its frame, what it leaves in no part, and what the speed report leaves
+out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points here; the tables above give the times.
+
+- The kit times its parts of a keystroke's frame, the requests the host drains from it (`drain_requests`, with
+  `written_text_input` and `text_input_changes` inside, and taking the requests of the wrapped controls and scrollers
+  in no part of their own) and the larger steps of the rest of a frame's work, each a part of its own (#555), leaving
+  in no part the frame's smaller steps (moving on to the frame's time and its pending actions, asking the model
+  whether it keeps the last frame (handing out the kept frame is a part, `hand_out_kept_frame`), setting the scale,
+  finding the leaf that holds text input while building the frame's drawing, clearing the views drawn again, and
+  wrapping the root group in a display list and a frame), and timing `follow_text_input`, `show_focus` and telling the
+  wrapped controls of the views only in a frame, not while handling an event, and `start_focus` on each layout of a
+  frame, at the top level, and of an event's handling, inside `apply_key` when a key lays out, but not on the layout
+  after written text input or the warm-up's, while `written_text_input` and `text_input_changes` are recorded only
+  when a document was written or a control holds text input, so their counts differ from the frames', and ending a
+  leaving control's composition (`end_composition_of` in `kit_app/leaf_events.rs`) hands its written text to the leaf
+  in no part of its own, and the Linux host and `host-driving`'s Linux driven window write them to the frame log after
+  each frame they present, and `notebook-app` times `draw_notebook_view_when_due` inside each stamp, recorded for
+  every stamp whether it draws or not, since a stamp with no drawing due or with the drawn frame kept returns at once,
+  so a near-zero time there cannot be told from a fast drawing (#548), and each value the stamp builds only to compare
+  with the kept one, the toolbar's descriptions and the shell's four, the info sidebar's notes, the note list's look
+  and the clones of the search text and the composition (#544); the values it still builds on every stamp untimed (the
+  notes sidebar's look, the notebook switcher's look, the info sidebar's look and the toolbar's four placed rows), the
+  facts it only copies and compares, and the rest of the stamp are no part of their own, so their time is the stamp's
+  less its parts.
+- The Linux host times its own work around the app, each a part of its own (#556): `take_app_requests` of `WindowHost`
+  after each event it passes the app and each frame, and wherever else the host takes the app's requests (after typing
+  a key the app ignores, in `type_over_selection`, and in its input method's handling), its check for a wake from a
+  thread, `pass_thread_wakes`, with the app's handling of the wake and the requests taken after it outside that part,
+  and the event loop's `after_events` after a window event, before `FrameLog::key_pressed`.
+- The `after_events` of a key's own event goes to the key; that of the redraw event that presents its frame runs after
+  the frame's parts line is written, so it starts the next line ahead of its first `apply_key` and the report leaves
+  it out.
+- Left in no part on the host's side: turning winit's key into the contract's (`pass_key`) and `press_key`'s work
+  before and after delivering it, besides `type_over_selection`, `new_events`' `wake_if_due` and `about_to_wait`'s
+  ending of a turn and answering of services, besides the requests taken and the wake checked after each, which are
+  parts and go to the key when they run between its `apply_key` and its frame, the `after_events` of `about_to_wait`,
+  `proxy_wake_up` and `can_create_surfaces`, `about_to_wait`'s warm-up step, `pass_window_event`'s turning of other
+  events than keys into the contract's, and `present_frame`'s drawing and logging besides `WindowHost::frame`.
+- Typing a key's text over the selection is the part `type_over_selection` (#559), with the shell's steps of
+  `replace_range` inside it, `read_selection_and_find_positions`, `wait_for_storage` and `apply_typed_text`, and the
+  input method's writing through the same `replace_range` has no host part of its own, so the shell's steps are
+  recorded there inside no part; inside `apply_typed_text`, the edit and the block's new layout are no part of their
+  own.
+- No test shows `after_events`' part, since the event loop runs only with a real window.
+- The macOS and iOS hosts write none; their measuring builds (`tools/speed-mac.sh` and `tools/iphone-measuring.sh`)
+  leave the switch off.
+- No test shows that the Linux hosts call `FrameLog::frame_parts_timed`, since the workspace's tests run with the
+  switch off; only a real run of `livetree task speed-typing`, whose report reads the parts line, shows it.
+- That report (#549) takes a typed key's parts from each parts line written while typing, from each `apply_key` to the
+  next, so it leaves out the parts before a line's first `apply_key`, every line with none (a text command's stamps
+  and layout, a frame no key led to), and a typed key whose parts line is written after typing stopped, which its
+  count of keys with timed parts shows against the count of keys; the parts of a frame after two keys go to the
+  second.
+- It takes a line by the wall clock it was written at, so a key pressed before typing started whose parts line is
+  written after would count as typed.
+- `apply_key` covers the whole handling of a key press (`untimed_handle_event` in `interface-kit`'s `kit_app.rs`:
+  taking written text input, following window focus, routing among the wrapped controls, showing focus and laying
+  out), and a press nothing takes is recorded as `apply_key` too.
+- A store's own stamp of its values, inside applying an action, is not a part of its own, text written through the
+  text input document is timed as `written_text_input`: inside `drain_requests` when the host drains the app's
+  requests first, inside `apply_key` when a key press comes first, inside no part when another event comes first (a
+  key's release, a pointer event or a wake from a thread), and inside `follow_text_input` when a frame finds the text
+  input control changed, and a key's stamps in the speed report count those of its written text input, a keystroke the
+  platform delivers as a text command (`HostEventKind::TextCommand`, such as a line break or a delete) is not a key
+  press, so it has no `apply_key` and its stamps and layout are recorded inside no part, a key's repeat is timed as a
+  press, a parts line holds every key since the frame before, so two keys with no frame between them share one line
+  with two `apply_key`s, the warm-up's stamps, layouts and display list are recorded outside any key as a frame's are,
+  and a list's rows updated inside `read_layout` count in `layout` but not in `view_tree_update`.
+- The Select All key's `apply_key` of over a second is not measured on a quiet machine, only on a loaded machine
+  (#543; "The parts of a typed key" in `docs/speed-measurements.md`), and each run of `livetree task speed-typing`
+  writes over the last one's log, so only the last run's parts lines can be read.
 
 ### The values a stamp builds only to compare
 
