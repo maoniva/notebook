@@ -1,8 +1,9 @@
 use std::cell::{Cell, RefCell};
 use std::panic::Location;
 use std::rc::Rc;
-use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use rustix::time::{ClockId, clock_gettime};
 
 use crate::arena::ArenaValue;
 use crate::set_up;
@@ -22,17 +23,20 @@ struct Graph {
     running: RefCell<Vec<DerivedRun>>,
 }
 
-fn wall_clock() -> Duration {
-    static FIRST_READ: OnceLock<Instant> = OnceLock::new();
-    FIRST_READ.get_or_init(Instant::now).elapsed()
+fn thread_working_time() -> Duration {
+    let worked = clock_gettime(ClockId::ThreadCPUTime);
+    Duration::new(
+        u64::try_from(worked.tv_sec).unwrap_or(0),
+        u32::try_from(worked.tv_nsec).unwrap_or(0),
+    )
 }
 
 thread_local! {
-    static TIME_LIMIT_CLOCK: Cell<fn() -> Duration> = const { Cell::new(wall_clock) };
+    static TIME_LIMIT_CLOCK: Cell<fn() -> Duration> = const { Cell::new(thread_working_time) };
 }
 
-/// Sets the clock this thread's time limit reads, as time since any fixed moment, in place of the clock on the wall,
-/// so a test of the limit runs with a fixed clock.
+/// Sets the clock this thread's time limit reads, as time since any fixed moment, in place of the time the thread
+/// itself has worked, so a test of the limit runs with a fixed clock.
 pub fn set_time_limit_clock(clock: fn() -> Duration) {
     TIME_LIMIT_CLOCK.set(clock);
 }

@@ -8,8 +8,8 @@
 //!
 //! A [`Worker`] value is worked out off the interface thread: each change of its inputs sends a numbered request to
 //! the work, whose answer comes back with the wake given to [`set_interface_thread_wake`] and is written by
-//! [`take_in_answers`]. In a debug build a derived value whose own run is longer than the time limit panics naming
-//! it.
+//! [`take_in_answers`]. In a debug build a derived value whose own run works the thread for longer than the time
+//! limit panics naming it; time the thread waits or is put aside is not counted.
 
 mod arena;
 mod check;

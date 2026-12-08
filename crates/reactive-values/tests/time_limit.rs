@@ -26,7 +26,7 @@ fn time_limit_reads_a_fixed_clock_to_compare_literal_millis() {
 
 #[cfg(debug_assertions)]
 #[test]
-fn a_derived_value_made_slow_on_purpose_on_the_wall_clock_panics_naming_it_in_a_debug_build() {
+fn a_derived_value_that_works_past_the_limit_on_purpose_panics_naming_it_in_a_debug_build() {
     let (slow, _owner) = scope("slow", || {
         derived("slow on purpose", || {
             let started = Instant::now();
@@ -46,6 +46,18 @@ fn a_derived_value_made_slow_on_purpose_on_the_wall_clock_panics_naming_it_in_a_
         "the value `slow on purpose` was worked out for longer than the time limit of 4 ms: move the work into a \
          worker value"
     );
+}
+
+#[test]
+fn a_derived_value_that_waits_past_the_limit_without_working_is_not_held_to_it() {
+    let (waits, _owner) = scope("waits", || {
+        derived("waits on purpose", || {
+            std::thread::sleep(Duration::from_millis(20));
+            true
+        })
+    });
+
+    assert!(waits.get());
 }
 
 #[cfg(debug_assertions)]
