@@ -2,11 +2,7 @@ use host_contract::{
     HostRequest, InputChanges, InputOffset, TextDirection, TextInputRequest, TextUnit,
 };
 
-use geometry::Size;
-
-use crate::support::{WINDOW, open_small_library, wheel};
-
-const WINDOW_SHOWING_THE_LAST_TWO_BLOCKS: Size = Size::new(480.0, 496.0);
+use crate::support::{WINDOW, WINDOW_SHOWING_THE_LAST_TWO_BLOCKS, open_small_library, wheel};
 
 #[test]
 fn the_document_covers_the_blocks_on_screen_with_the_caret_at_the_end_of_the_newest_note() {

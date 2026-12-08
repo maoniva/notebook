@@ -9,6 +9,8 @@ mod drift_log;
 mod launch_time;
 mod library_file;
 mod loading;
+#[cfg(feature = "part-timing")]
+mod part_timing;
 mod program_words;
 mod selection;
 mod stamping;

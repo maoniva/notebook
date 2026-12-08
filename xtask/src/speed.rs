@@ -1,6 +1,7 @@
 mod animation;
 mod cold_open;
 mod first_use;
+mod key_parts;
 mod logs;
 mod measuring;
 mod note_list;
