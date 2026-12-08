@@ -322,30 +322,24 @@ impl NotebookShell {
 impl NotebookShell {
     pub(crate) fn take_app_event(&mut self, event: &HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
-        let outcome = self
-            .take_event_with_its_own_outcome(event)
-            .unwrap_or_else(|| {
-                match event.kind {
-                    HostEventKind::Lifecycle(lifecycle) => {
-                        self.follow_lifecycle(lifecycle, event.time)
-                    }
-                    HostEventKind::Started(state) => self.start(state),
-                    HostEventKind::StateChanged(state) => self.change_state(state, event.time),
-                    HostEventKind::Wake => return self.wake(event.time),
-                    HostEventKind::WokenByThread => self.take_in_what_storage_sent(),
-                    HostEventKind::WindowFocus(focused) => {
-                        self.set_window_focus(focused, event.time)
-                    }
-                    HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
-                    _ => return EventOutcome::Ignored,
-                }
-                EventOutcome::Handled
-            });
+        let outcome = self.take_with_own_outcome(event).unwrap_or_else(|| {
+            match event.kind {
+                HostEventKind::Lifecycle(lifecycle) => self.follow_lifecycle(lifecycle, event.time),
+                HostEventKind::Started(state) => self.start(state),
+                HostEventKind::StateChanged(state) => self.change_state(state, event.time),
+                HostEventKind::Wake => return self.wake(event.time),
+                HostEventKind::WokenByThread => self.take_in_what_storage_sent(),
+                HostEventKind::WindowFocus(focused) => self.set_window_focus(focused, event.time),
+                HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
+                _ => return EventOutcome::Ignored,
+            }
+            EventOutcome::Handled
+        });
         self.remember_selection_head_note();
         outcome
     }
 
-    fn take_event_with_its_own_outcome(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+    fn take_with_own_outcome(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         self.take_scroller_move(event)
             .or_else(|| self.take_menu_bar_choice(event))
             .or_else(|| self.take_service_reply_left_by_the_leaves(event))
