@@ -80,7 +80,7 @@ fn text_area_disabled_for_a_while(values: &Values) -> View<Logged> {
     column((
         vanishing_button(values),
         column(())
-            .named("notes")
+            .named("text area")
             .style(sized(200.0, 100.0))
             .describe_from(values.log.map(text_area_disabled_while_one_thing_is_logged))
             .on_described_key(typed_described)
@@ -131,19 +131,32 @@ fn a_focused_button_that_vanishes_gives_the_focus_to_the_text_area_focused_at_st
 }
 
 #[test]
-fn a_focused_button_that_vanishes_while_the_control_focused_at_start_is_disabled_gives_the_focus_to_the_main_control_and_escape_gives_it_back_once_it_is_enabled()
+fn a_focused_button_that_vanishes_while_the_control_focused_at_start_is_disabled_gives_the_focus_to_the_main_control()
  {
     let mut app = started(text_area_disabled_for_a_while, Haptics::NotPlayed);
     press_control_tab(&mut app, 10);
     press_key(&mut app, 20, Key::Named(NamedKey::Enter));
 
+    press_key(&mut app, 30, letter("x"));
+
+    assert_eq!(focused(&app), []);
+    assert_eq!(logged(&app), "Pressed(\"button\")");
+}
+
+#[test]
+fn escape_on_the_main_control_gives_the_focus_back_to_the_control_focused_at_start_once_it_is_enabled()
+ {
+    let mut app = started(text_area_disabled_for_a_while, Haptics::NotPlayed);
+    press_control_tab(&mut app, 10);
+    press_key(&mut app, 20, Key::Named(NamedKey::Enter));
     press_key(&mut app, 30, letter("n"));
-    let with_text_area_enabled_again = focused(&app);
+    let on_main_control = focused(&app);
+
     press_key(&mut app, 40, Key::Named(NamedKey::Escape));
     let after_escape = focused(&app);
     press_key(&mut app, 50, letter("x"));
 
-    assert_eq!(with_text_area_enabled_again, []);
+    assert_eq!(on_main_control, []);
     assert_eq!(after_escape, [ControlId::new("text area", 0)]);
     assert_eq!(logged(&app), "Pressed(\"button\"), App, Key(\"typed\")");
 }
