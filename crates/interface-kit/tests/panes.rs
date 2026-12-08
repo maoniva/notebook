@@ -70,6 +70,7 @@ enum Action {
     PanStarted(PointerEvent, HostTime),
     Settled(usize),
     Asked,
+    RowPressed,
 }
 
 #[derive(Clone, Copy)]
@@ -122,7 +123,7 @@ fn apply(model: Model, action: Action) -> Model {
             (Action::Asked, Some(Asked::JumpTo(pane))) => panes.jump_to(pane),
             (Action::Asked, Some(Asked::LayOut(room))) => panes.lay_out(room),
             (Action::Asked, Some(Asked::MayPan(may))) => *may_pan = may,
-            (Action::Asked, None) => {}
+            (Action::Asked, None) | (Action::RowPressed, _) => {}
         }
     }
     model

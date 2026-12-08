@@ -28,9 +28,7 @@ impl NotebookShell {
 
     pub(super) fn sidebars_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         match &event.kind {
-            HostEventKind::Pointer(pointer) => self
-                .strip_takes_pointer(pointer, event.time)
-                .or_else(|| self.sidebars_take_pointer(pointer, event.time)),
+            HostEventKind::Pointer(pointer) => self.sidebars_take_pointer(pointer, event.time),
             _ => None,
         }
     }

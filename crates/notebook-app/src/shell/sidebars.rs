@@ -123,11 +123,10 @@ impl NotebookShell {
     }
 
     pub(super) fn sidebars_hold(&self, point: geometry::Point) -> bool {
-        self.strip_holds(point)
-            || self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
-                let places = sidebars.places();
-                places.left.shown.contains(point) || places.right.shown.contains(point)
-            })
+        self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
+            let places = sidebars.places();
+            places.left.shown.contains(point) || places.right.shown.contains(point)
+        })
     }
 
     pub(super) fn sidebar_button_holds(&self, point: geometry::Point) -> bool {

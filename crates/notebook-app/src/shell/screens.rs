@@ -14,8 +14,8 @@ use super::screen_events::is_app_event;
 ///
 /// It is the notebook view's input, with the new note control's and the pull's, while its leaf draws it, holds its
 /// text input document and says what lies under a point of it, and views describe it; and over them the sidebars, or
-/// the strip: the input of their panels, buttons and edges, and the strip's pan, offered each event before the
-/// notebook view. It draws nothing, since views draw the panels and the buttons, describes nothing, follows the kit's
+/// the strip: the input of their panels, buttons and edges, offered each event before the notebook view, while the
+/// strip's panes view takes the strip's pan. It draws nothing, since views draw the panels and the buttons, describes nothing, follows the kit's
 /// keyboard focus and asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {

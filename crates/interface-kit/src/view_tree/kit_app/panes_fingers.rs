@@ -24,11 +24,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(parts) = self.touched_panes.clone() else {
             return false;
         };
-        if !parts.place.is_live() || !parts.place.is_touched() {
+        if !parts.place.holds_a_touch() {
             self.touched_panes = None;
             return false;
         }
         if !parts.place.holds(pointer.pointer) {
+            return false;
+        }
+        if !parts.place.pans_with(pointer.pointer) && self.row_leans_into_swipe(pointer) {
+            self.touched_panes = None;
+            let _ = self.take_panes_finger(&parts, &cancelled(pointer), false, event.time);
             return false;
         }
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
@@ -45,7 +50,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let held = self
             .touched_panes
             .as_ref()
-            .is_some_and(|parts| parts.place.is_live() && parts.place.is_touched());
+            .is_some_and(|parts| parts.place.holds_a_touch());
         if held {
             return;
         }

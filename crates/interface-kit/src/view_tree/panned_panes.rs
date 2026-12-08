@@ -70,15 +70,16 @@ impl<B: 'static> PanesParts<B> {
 }
 
 impl<A: 'static> View<A> {
-    /// The [`panes`](crate::panes) view taking a finger's pan itself, offered each of a finger's events before the views
-    /// and wrapped controls under it.
+    /// The [`panes`](crate::panes) view taking a finger's pan itself, offered each of a finger's events before the
+    /// views and wrapped controls under it.
     ///
     /// A touch may become a pan as it goes down where `may_pan`, a value the app writes, says so, unless it goes down
     /// on a view whose hit kind is [`host_contract::HitKind::Toolbar`]. A pan starts once the finger has gone 12 from
     /// where it went down, further sideways than up or down; from then on the view takes the finger's events, moves the
-    /// panes with it, and sends `on_pan_started` of the event that started it. When the finger lifts, the panes head
-    /// for a resting place, as [`Panes`](crate::Panes) says, and the view sends `on_settled` of the pane they settle
-    /// on. A touch while the panes settle holds them.
+    /// panes with it, and sends `on_pan_started` of the event that started it. A finger that leans into a list row's
+    /// swipe before then is left to the row. When the finger lifts, the panes head for a resting place, as
+    /// [`Panes`](crate::Panes) says, and the view sends `on_settled` of the pane they settle on. A touch while the
+    /// panes settle holds them.
     ///
     /// # Panics
     ///
