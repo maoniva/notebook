@@ -124,8 +124,7 @@ fn the_typing_report_holds_each_key_and_its_frame_to_the_budgets_and_times_selec
          | Drawing on the graphics card and presenting | 7.00 | 7.00 | 7.00 | 7.00 |\n\
          | A key press to its frame | 10.00 | 10.00 | 10.00 | 10.00 |\n\
          \n\
-         The parts of a typed key were not timed: the log has no parts line for one, as from a build without part \
-         timing\n\
+         The parts of a typed key were not timed: the log has no parts line, as from a build without part timing\n\
          \n\
          Keys: 20, of which 20 were presented in one frame each\n\
          \n\
@@ -251,8 +250,7 @@ fn a_key_keeps_its_own_frame_when_the_wall_clock_steps_back_between_them() {
     assert!(outcome.output.contains(
         "| A key press to its frame | 10.00 | 10.00 | 10.00 | 10.00 |\n\
          \n\
-         The parts of a typed key were not timed: the log has no parts line for one, as from a build without part \
-         timing\n\
+         The parts of a typed key were not timed: the log has no parts line, as from a build without part timing\n\
          \n\
          Keys: 20, of which 20 were presented in one frame each\n"
     ));
@@ -280,13 +278,16 @@ fn the_frames_of_another_animation_after_a_key_s_own_frame_are_not_the_key_s() {
     assert!(outcome.succeeded);
 }
 
-const PARTS_OF_A_KEY: &str = "apply_key_ms=0.400 apply_key/stamp_values_ms=0.100 stamp_values_ms=0.050 \
+const PARTS_OF_A_KEY: &str = "apply_key_ms=0.400 apply_key/stamp_values_ms=0.100 \
+                              stamp_values/draw_notebook_view_when_due_ms=0.040 apply_key/layout_ms=0.150 \
+                              layout/view_tree_update_ms=0.120 stamp_values_ms=0.050 \
                               stamp_values/draw_notebook_view_when_due_ms=0.030 layout_ms=0.200 \
                               layout/view_tree_update_ms=0.080 display_list_ms=0.300";
 
 const PARTS_OF_TWO_KEYS: &str = "apply_key_ms=0.600 apply_key/stamp_values_ms=0.200 apply_key_ms=0.900 \
                                  apply_key/stamp_values_ms=0.300 stamp_values_ms=0.060 stamp_values_ms=0.070 \
-                                 layout_ms=0.500 layout/view_tree_update_ms=0.100 display_list_ms=0.700";
+                                 stamp_values/notebook_view_ms=0.010 layout_ms=0.500 \
+                                 layout/view_tree_update_ms=0.100 display_list_ms=0.700";
 
 fn typing_log_with_timed_parts() -> String {
     typing_log_with_parts(
@@ -307,7 +308,7 @@ fn typing_log_with_timed_parts() -> String {
 }
 
 #[test]
-fn the_typing_report_gives_each_part_of_a_typed_key_and_its_stamps() {
+fn the_typing_report_gives_each_part_of_a_typed_key_under_the_run_of_its_parent_and_its_stamps() {
     let outcome = Fixture::new("speed_typing_parts")
         .file("logs/typing/typing.log", &typing_log_with_timed_parts())
         .speed(&["typing", "--logs", "logs"]);
@@ -319,14 +320,19 @@ fn the_typing_report_gives_each_part_of_a_typed_key_and_its_stamps() {
          |---|---|---|\n\
          | apply_key | 0.40 | 0.60 |\n\
          | stamp_values inside apply_key | 0.10 | 0.20 |\n\
+         | draw_notebook_view_when_due inside stamp_values inside apply_key | 0.04 | 0.04 |\n\
+         | layout inside apply_key | 0.15 | 0.15 |\n\
+         | view_tree_update inside layout inside apply_key | 0.12 | 0.12 |\n\
          | stamp_values | 0.05 | 0.05 |\n\
          | draw_notebook_view_when_due inside stamp_values | 0.03 | 0.03 |\n\
+         | notebook_view inside stamp_values | 0.00 | 0.00 |\n\
          | layout | 0.20 | 0.20 |\n\
          | view_tree_update inside layout | 0.08 | 0.08 |\n\
          | display_list | 0.30 | 0.30 |\n\
          \n\
-         Each is the sum of a part's runs for one key, or 0 when it did not run, and holds the parts inside it. \
-         Stamps per key: median 2.0, 95 in 100 within 2\n\
+         Each is the sum of a part's runs for one key, or 0 when it did not run, and holds the parts inside it; the \
+         parts of a frame after its last apply_key go to that key. Keys with timed parts: 20. Stamps per key: \
+         median 2.0, 95 in 100 within 2\n\
          \n\
          Keys: 20, of which 20 were presented in one frame each\n"
     ));
@@ -334,16 +340,24 @@ fn the_typing_report_gives_each_part_of_a_typed_key_and_its_stamps() {
 }
 
 #[test]
-fn a_log_with_no_parts_says_the_parts_were_not_timed() {
-    let outcome = Fixture::new("speed_typing_no_parts")
-        .file("logs/typing/typing.log", &typing_log(ONE_FRAME))
+fn a_log_whose_parts_lines_while_typing_hold_no_key_says_the_parts_of_a_typed_key_were_not_timed() {
+    let outcome = Fixture::new("speed_typing_parts_of_no_key")
+        .file(
+            "logs/typing/typing.log",
+            &typing_log_with_parts(
+                ONE_FRAME,
+                &(key_pressed(5010.0, 0.1) + &key_pressed(5020.0, 900.0)),
+                |_| "stamp_values_ms=0.050 layout_ms=0.200",
+                "",
+            ),
+        )
         .speed(&["typing", "--logs", "logs"]);
 
     assert!(outcome.output.contains(
         "| A key press to its frame | 10.00 | 10.00 | 10.00 | 10.00 |\n\
          \n\
-         The parts of a typed key were not timed: the log has no parts line for one, as from a build without part \
-         timing\n\
+         The parts of a typed key were not timed: the log has parts lines, but none written while typing holds an \
+         apply_key\n\
          \n\
          Keys: 20, of which 20 were presented in one frame each\n"
     ));
