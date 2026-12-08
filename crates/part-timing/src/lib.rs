@@ -3,8 +3,8 @@
 //! A part is timed by running it through [`time_part`], and a part timed while another runs is recorded inside it,
 //! so one part can be timed inside another. [`take_timed_parts`] takes the parts finished since the last take.
 //!
-//! Only the build switch, the feature `on`, which the speed measurement's build of `notebook-desktop` turns on, times
-//! anything. With it off, [`time_part`] runs the part and nothing else, no clock is read, and no part is
+//! Only the build switch, the feature `on`, times anything. The speed measurement's build of `notebook-desktop` turns it
+//! on, and so does `livetree task verify`'s run of `interface-kit`'s tests, through the kit's feature `part-timing`. With it off, [`time_part`] runs the part and nothing else, no clock is read, and no part is
 //! recorded.
 
 use std::time::Duration;

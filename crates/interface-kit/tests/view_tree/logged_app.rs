@@ -106,6 +106,12 @@ pub fn press_key(app: &mut KitApp<Model, Values, Logged>, millis: u64, key: Key)
     ))
 }
 
+pub fn release_key(app: &mut KitApp<Model, Values, Logged>, millis: u64, key: Key) -> EventOutcome {
+    let mut released = key_event(key, Modifiers::NONE);
+    released.state = KeyState::Released;
+    app.handle_event(at(millis, HostEventKind::Key(released)))
+}
+
 pub fn press_control_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> EventOutcome {
     app.handle_event(at(
         millis,
