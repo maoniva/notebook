@@ -56,9 +56,8 @@ impl KeyboardFocus {
     }
 
     /// Makes `control` the control focused at start, where Escape and a vanished focus give the focus back to, and
-    /// moves the focus to it while the focus is on the main control. The kit calls it once, as soon as a view marked to
-    /// have the focus at the start describes a control: when the app is made, or after the event or frame that first
-    /// lays such a view out, so that a key or a press that moved the focus off the main control before keeps it there.
+    /// moves the focus to it only while the focus is on the main control. It is called once, when a view marked to
+    /// have the focus at the start is first described, which may be after the user moved the focus.
     pub fn start_on(&mut self, control: ControlId) {
         self.focused_at_start = Some(control);
         if self.focused == self.main {

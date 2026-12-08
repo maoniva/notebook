@@ -292,8 +292,7 @@ impl<A> View<A> {
     /// The view having the keyboard's focus when the app starts, and getting it back on Escape or when the focused
     /// view is gone or disabled: the view itself if it is described, or the first control its leaf describes. A view
     /// that describes nothing at the start, such as one shown only once the app's data loads, gets the focus after the
-    /// event or frame that first lays it out described, unless a key or a press moved the focus off the main control
-    /// before.
+    /// event or frame in which it is first described, if the focus is on the main control then.
     #[must_use]
     pub const fn focused_at_start(mut self) -> Self {
         self.focused_at_start = true;

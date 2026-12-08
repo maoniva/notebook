@@ -15,6 +15,7 @@ use super::{at, frame_at, never_kept, sized, state, stopped_clock};
 pub enum Logged {
     Pressed(&'static str),
     Key(&'static str),
+    Field(&'static str),
     App,
     Pasted(String),
     Scrolled(&'static str),

@@ -181,7 +181,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             actions_pending: None,
             actions_applied: Vec::new(),
         }
-        .with_focus_started()
+        .with_focus_started_if_described()
     }
 
     const fn model(&self) -> &M {
@@ -337,7 +337,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         for overlay in self.tree.overlays_mut() {
             overlay.lay_out_overlay(&mut self.layouts, area, place);
         }
-        self.start_focus_once_described();
     }
 
     fn want_frame(&mut self) {
@@ -385,9 +384,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         if self.tree.reads_changed_after(revision_before) || is_about_the_host(&event) {
             self.want_frame();
             if let Some(state) = self.state {
-                self.lay_out(state.area.size, state.area.scale.0);
+                let focused_before_start = self.lay_out_and_start_focus(state.area);
                 self.follow_text_input();
-                self.tell_wrapped_of_views(None);
+                self.tell_wrapped_of_views(Some(focused_before_start));
             }
         }
         if self.tree.take_reveals(event.time) {
@@ -407,9 +406,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             self.drawn_again.clear();
             return last.clone();
         }
-        self.lay_out(state.area.size, state.area.scale.0);
+        let focused_before_start = self.lay_out_and_start_focus(state.area);
         self.follow_text_input();
-        self.tell_wrapped_of_views_and_end_stale_focus_wait();
+        self.tell_wrapped_of_views_and_end_stale_focus_wait(focused_before_start);
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {
