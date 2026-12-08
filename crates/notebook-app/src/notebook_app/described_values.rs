@@ -39,6 +39,8 @@ impl ShellDescriptionValues {
 
     pub(super) fn notebook_view(self) -> View<AppNews> {
         described_view("notebook view described", self.notebook_view)
+            .focused_at_start()
+            .described_focused_with_window()
     }
 
     pub(super) fn new_note_control(self) -> View<AppNews> {

@@ -1,4 +1,5 @@
 use geometry::Rect;
+use drawing::Colour;
 use host_contract::{Appearance, Frame};
 use interface_kit::ControlDescription;
 
@@ -23,20 +24,40 @@ pub(in crate::script) fn check_focus_drawn(
         return Err(format!("{expected}, but no frame was drawn"));
     };
     let ring_colour = themes(appearance).1.focus_ring;
-    let rings: Vec<(Rect, f32)> = drawn_items(frame)
+    let ring_colours = [Appearance::Light, Appearance::Dark].map(|each| themes(each).1.focus_ring);
+    let rings: Vec<(Rect, f32, Colour)> = drawn_items(frame)
         .into_iter()
-        .filter(|item| item.colour == ring_colour)
+        .filter(|item| ring_colours.contains(&item.colour))
         .filter_map(|item| match item.shape {
-            DrawnShape::Stroke { width } => Some((item.bounds, width)),
+            DrawnShape::Stroke { width } => Some((item.bounds, width, item.colour)),
             _ => None,
         })
         .collect();
-    if rings
+    let around_control: Vec<Colour> = rings
         .iter()
-        .any(|&(ring, width)| ring_lies_within_its_pen_of(ring, width, control))
-    {
-        return Ok(());
+        .filter(|&&(ring, width, _)| ring_lies_within_its_pen_of(ring, width, control))
+        .map(|&(_, _, colour)| colour)
+        .collect();
+    match around_control.as_slice() {
+        [colour] if *colour == ring_colour => return Ok(()),
+        [_] => {
+            return Err(format!(
+                "{expected} in the theme's colour, but the last frame drew it in the other appearance's"
+            ));
+        }
+        [] => {}
+        several => {
+            return Err(format!(
+                "{expected} once, but the last frame drew it {} times",
+                several.len()
+            ));
+        }
     }
+    let rings: Vec<(Rect, f32)> = rings
+        .into_iter()
+        .filter(|&(_, _, colour)| colour == ring_colour)
+        .map(|(ring, width, _)| (ring, width))
+        .collect();
     if rings.is_empty() {
         return Err(format!("{expected}, but the last frame drew none"));
     }

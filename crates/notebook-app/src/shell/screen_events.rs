@@ -23,7 +23,7 @@ impl NotebookShell {
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
         self.follow_pointer_with_chrome(pointer, time);
-        self.focus_follows_pointer(pointer, time);
+        self.focus_follows_pointer(pointer);
     }
 
     pub(super) fn sidebars_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {

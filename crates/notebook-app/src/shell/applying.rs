@@ -390,10 +390,10 @@ impl NotebookShell {
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
             Ask::EndPlatformComposing => self.end_platform_composing(),
             Ask::RaiseKeyboard => self.raise_keyboard(),
-            Ask::FocusNotebookView => self.focus_notebook_view(time),
+            Ask::FocusNotebookView => self.focus_notebook_view(),
             Ask::FocusSearchField => {
                 self.keep_note_list_in_place(time);
-                self.focus_search_field(interface_kit::FocusCause::App, time);
+                self.ask_for_focus(notebook_notes_sidebar::SEARCH_FIELD, interface_kit::FocusCause::App);
             }
             Ask::ShowSearchHit { block, found_word } => {
                 self.show_search_hit(block, &found_word);

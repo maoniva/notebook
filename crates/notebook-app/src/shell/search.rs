@@ -15,7 +15,7 @@ use notebook_view::ViewportAnchor;
 use reactive_values::{Readable, WorkRequest, Worker, WorkerState};
 
 use super::NotebookShell;
-use super::keyboard_focus::NOTEBOOK_VIEW;
+use super::following_focus::NOTEBOOK_VIEW;
 
 /// What the search is asked to find: the search text in the open notebook, in the note order, asked again each time
 /// the notes may have changed under it, such as after a save.
@@ -86,7 +86,7 @@ impl NotebookShell {
     }
 
     pub(super) fn search_field_has_focus(&self) -> bool {
-        self.keyboard_focus.focused() == SEARCH_FIELD && self.sidebars.search_field.is_some()
+        self.focus_is_on(SEARCH_FIELD) && self.sidebars.search_field.is_some()
     }
 
     /// Searches for `text`, which the search field's user edited it to, as its views sent.
@@ -104,18 +104,10 @@ impl NotebookShell {
             return;
         }
         if self.model.search_text().is_empty() {
-            let before = self.keyboard_focus.focused();
-            self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::Key);
-            self.follow_keyboard_focus(before, self.last_event_time);
+            self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::Key);
         } else {
             self.edit_search(String::new());
         }
-    }
-
-    pub(super) fn focus_search_field(&mut self, cause: FocusCause, time: HostTime) {
-        let before = self.keyboard_focus.focused();
-        self.keyboard_focus.move_to(SEARCH_FIELD, cause);
-        self.follow_keyboard_focus(before, time);
     }
 
     pub(super) fn follow_search_text(&mut self, before: &str) {
@@ -127,10 +119,8 @@ impl NotebookShell {
         let changed_outside_the_field = self.search.typed != text;
         if changed_outside_the_field {
             self.search.typed.clone_from(&text);
-            if self.keyboard_focus.focused() == SEARCH_FIELD {
-                let before = self.keyboard_focus.focused();
-                self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::App);
-                self.follow_keyboard_focus(before, self.last_event_time);
+            if self.focus_is_on(SEARCH_FIELD) {
+                self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::App);
             }
         }
         if !text.is_empty() {

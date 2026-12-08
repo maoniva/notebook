@@ -1,0 +1,36 @@
+# In the dark appearance, Return on the notebook switcher opens its menu, and choosing another notebook in it leaves
+# the focus on the switcher, with the focus ring drawn once around it, in the dark appearance's colour.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+appearance changes to dark
+refresh
+press key control tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+expect menu button "Journal" is focused
+refresh
+expect focus on menu button "Journal" drawn
+press key return
+expect handled
+refresh
+expect menu "Journal" holds menu item "Journal" on focused, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+press key down
+press key return
+refresh
+expect menu button "Work" is focused
+expect focus on menu button "Work" drawn

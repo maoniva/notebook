@@ -5,7 +5,7 @@ use reactive_values::{Readable, revision};
 use reactive_values::{Derived, Reactive};
 
 use crate::keyboard_focus::draw_focus_ring;
-use crate::theme::Theme;
+use crate::view_tree::node::ShownFocusRing;
 use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LastDrawn, LayerContent, LayerKind};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::node::Node;
@@ -329,7 +329,7 @@ impl<A: Clone + 'static> Node<A> {
                         &self.looks,
                         self.leaf.as_ref(),
                         &context,
-                        self.focus_ring_theme,
+                        self.shown_focus_ring,
                     ),
                 };
                 if layer.unchanged
@@ -357,7 +357,7 @@ pub(super) fn draw_view<A: 'static>(
     looks: &[Look],
     leaf: Option<&Rc<dyn Leaf<A>>>,
     context: &DrawContext,
-    focus_ring_theme: Reactive<Option<Theme>>,
+    shown_focus_ring: Reactive<Option<ShownFocusRing>>,
 ) -> DisplayList {
     let mut display_list = DisplayList::new();
     for look in looks {
@@ -366,10 +366,11 @@ pub(super) fn draw_view<A: 'static>(
     if let Some(leaf) = leaf {
         leaf.draw(context, &mut display_list);
     }
-    if let Some(ring_theme) = focus_ring_theme.get() {
+    if let Some(ring) = shown_focus_ring.get() {
         draw_focus_ring(
-            Rect::new(Point::new(0.0, 0.0), context.size()),
-            &ring_theme,
+            ring.around
+                .unwrap_or_else(|| Rect::new(Point::new(0.0, 0.0), context.size())),
+            &ring.theme,
             &mut display_list,
         );
     }

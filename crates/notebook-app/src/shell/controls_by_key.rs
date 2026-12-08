@@ -69,6 +69,5 @@ impl NotebookShell {
                 self.open_note_actions_menu(note, true);
             }
         }
-        self.keyboard_focus.key_used();
     }
 }

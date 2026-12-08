@@ -10,7 +10,6 @@ use taffy::{NodeId, TaffyTree};
 
 use crate::animation::AnimatedState;
 use crate::describing::moved_from_place;
-use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
@@ -35,7 +34,7 @@ mod rows;
 mod scrolling;
 mod wrapped_controls;
 
-pub use focus_and_keys::{Described, KeyTaken, KeyboardAndWindowFocus};
+pub use focus_and_keys::{Described, KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
 use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
 pub use laying_out::{ParentPlace, compute_layout};
@@ -70,7 +69,7 @@ pub struct Node<A> {
     size: Reactive<Size>,
     hovered: Reactive<bool>,
     focused: Reactive<bool>,
-    focus_ring_theme: Reactive<Option<Theme>>,
+    shown_focus_ring: Reactive<Option<ShownFocusRing>>,
     frame_time: Reactive<HostTime>,
     path: u64,
     layering: NodeLayering,
@@ -112,7 +111,7 @@ struct NodeValues {
     size: Reactive<Size>,
     hovered: Reactive<bool>,
     focused: Reactive<bool>,
-    focus_ring_theme: Reactive<Option<Theme>>,
+    shown_focus_ring: Reactive<Option<ShownFocusRing>>,
     measured: Option<Derived<Size>>,
     drawing: Option<Derived<DisplayList>>,
     group_numbers: Option<Derived<GroupNumbers>>,
@@ -174,7 +173,7 @@ impl NodeValues {
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
         let hovered = Reactive::new_for_kit("view hovered", false);
         let focused = Reactive::new_for_kit("view focused", false);
-        let focus_ring_theme = Reactive::new_for_kit("view focus ring theme", None);
+        let shown_focus_ring = Reactive::new_for_kit("view focus ring shown", None);
         let measured = leaf
             .cloned()
             .map(|leaf| derived_for_kit(name, move || leaf.measure()))
@@ -194,7 +193,7 @@ impl NodeValues {
                     focused,
                     frame_time,
                 };
-                draw_view(&looks, drawn_leaf.as_ref(), &context, focus_ring_theme)
+                draw_view(&looks, drawn_leaf.as_ref(), &context, shown_focus_ring)
             })
         });
         Self {
@@ -202,7 +201,7 @@ impl NodeValues {
             size,
             hovered,
             focused,
-            focus_ring_theme,
+            shown_focus_ring,
             measured,
             drawing,
             group_numbers: group_numbers.map(|numbers| derived_for_kit("group numbers", numbers)),
@@ -235,7 +234,7 @@ impl<A: Clone + 'static> Node<A> {
             size: values.size,
             hovered: values.hovered,
             focused: values.focused,
-            focus_ring_theme: values.focus_ring_theme,
+            shown_focus_ring: values.shown_focus_ring,
             frame_time,
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),

@@ -25,7 +25,7 @@ use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
 use crate::shell::{
-    NOTEBOOK_ROOT, NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event,
+    NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event,
 };
 use toolbar_values::ToolbarValues;
 
@@ -248,10 +248,9 @@ fn root(values: &RootValues) -> View<AppNews> {
         .style(WHOLE_AREA),
         values.described.info_sidebar(),
         component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
-        values.chrome.focus_ring_view(),
         values.chrome.covered_top_view(),
     ])
-    .named(NOTEBOOK_ROOT.control)
+    .named("notebook")
     .on_any_pointer(AppNews::AnyPointer)
     .style(Style {
         width: Length::Fill,

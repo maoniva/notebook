@@ -4,7 +4,7 @@ use std::rc::Rc;
 use drawing::DisplayList;
 use geometry::Point;
 use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest};
-use interface_kit::{ControlId, ViewsSeen, WrappedControl};
+use interface_kit::{FocusRequest, ViewsSeen, WrappedControl};
 
 use super::NotebookShell;
 use super::screen_events::is_app_event;
@@ -15,8 +15,7 @@ use super::screen_events::is_app_event;
 /// It is the notebook view's input, with the new note control's and the pull's, while its leaf draws it, holds its
 /// text input document and says what lies under a point of it, and views describe it; and over them the sidebars, or
 /// the strip: their panels, buttons and edges, and the strip's pan, offered each event before the notebook view. It
-/// describes nothing, and keeps the shell's keyboard's focus and the kit's together, finding the focus's stops in
-/// what the views describe.
+/// describes nothing, follows the kit's keyboard focus and asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,
@@ -67,21 +66,10 @@ impl WrappedControl for WrappedScreen {
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
 
     fn follow_views(&mut self, views: &ViewsSeen) {
-        let mut shell = self.shell.borrow_mut();
-        shell.views_described = views.descriptions.clone();
-        let described = |focused: &ControlId| {
-            views
-                .descriptions
-                .as_slice()
-                .iter()
-                .any(|description| description.id == *focused)
-        };
-        if let Some(focused) = views.focused_by_views.filter(described) {
-            shell.follow_focus_of_views(focused);
-        }
+        self.shell.borrow_mut().follow_kit_focus(views);
     }
 
-    fn keyboard_focus(&self) -> Option<ControlId> {
-        Some(self.shell.borrow().focus_given_to_views())
+    fn take_focus_request(&mut self) -> Option<FocusRequest> {
+        self.shell.borrow_mut().take_focus_request()
     }
 }

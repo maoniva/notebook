@@ -8,7 +8,7 @@ use notebook_notes_sidebar::{
 };
 
 use super::NotebookShell;
-use super::keyboard_focus::NOTEBOOK_VIEW;
+use super::following_focus::NOTEBOOK_VIEW;
 
 impl NotebookShell {
     pub(super) fn dialog_shows(&self) -> bool {
@@ -69,7 +69,7 @@ impl NotebookShell {
             }
             NotesSidebarDialogAnswer::Note(None) => {}
         }
-        if self.keyboard_focus.focused() == NOTEBOOK_VIEW {
+        if self.focus_is_on(NOTEBOOK_VIEW) {
             self.start_text_input();
         }
         self.requests.push(HostRequest::Frame);
@@ -81,7 +81,7 @@ impl NotebookShell {
             NotebookDialogAnswer::Make(name) => {
                 let notebook = self.new_ids.notebook_id(now);
                 self.library.make_notebook(notebook, &name, now);
-                self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::App);
+                self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::App);
                 self.apply_action(Action::FocusNotebookView(true), time);
                 self.apply_action(Action::SwitchNotebook(notebook), time);
             }
