@@ -71,3 +71,7 @@ scroll 130 pixels down at 400 300
 refresh
 press key right
 expect focus on text area "Notebook"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
