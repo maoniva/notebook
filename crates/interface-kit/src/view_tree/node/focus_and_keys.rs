@@ -306,7 +306,7 @@ impl<A: Clone + 'static> Node<A> {
             return;
         };
         let mut rect = Rect::new(place, self.rect.size);
-        if description.cut_to_shown {
+        if description.where_shown {
             rect = clipped_to(rect, self.shown_area);
             if rect.size.width <= 0.0 || rect.size.height <= 0.0 {
                 return;

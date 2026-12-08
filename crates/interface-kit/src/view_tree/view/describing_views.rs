@@ -23,13 +23,16 @@ impl<A> View<A> {
             value: None,
             states: ControlStates::NONE,
             states_from: None,
-            cut_to_shown: false,
+            where_shown: false,
         });
         self
     }
 
-    /// The described view described at the part of it that shows in the app area, and not at all while none of it
-    /// does, as a pane panned partly out of sight.
+    /// The described view described at the part of it that the views around it leave showing, the app area cut by
+    /// each clipping view and scroll view around it, and not at all while that part has no width or height, as a pane
+    /// panned partly out of sight. The view's drawn rectangle, on whole device pixels as every described rectangle is, is
+    /// cut by that area as laid out, which holds where the view is drawn where it is laid out to within a device
+    /// pixel, as a pane is, and not inside a layer drawn elsewhere, such as a scroll view's content.
     ///
     /// # Panics
     ///
@@ -39,7 +42,7 @@ impl<A> View<A> {
         self.description
             .as_mut()
             .expect("a view is described before where it is described")
-            .cut_to_shown = true;
+            .where_shown = true;
         self
     }
 

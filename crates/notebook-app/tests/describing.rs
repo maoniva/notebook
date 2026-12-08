@@ -1,6 +1,8 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{KeyState, ModifierKey, Modifiers};
-use interface_kit::{DescribesControls, Role};
+use host_test::TestHost;
+use interface_kit::{ControlId, DescribesControls, Role};
+use notebook_app::NotebookApp;
 use notebook_editor::OpenSidebars;
 
 use crate::support::{character_key, open_small_library_on, open_small_library_with};
@@ -102,46 +104,75 @@ fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook
     assert_eq!(notebook_view.states, interface_kit::ControlStates::NONE);
 }
 
-#[test]
-fn the_strip_describes_a_sidebar_as_a_group_where_it_shows_and_not_at_all_out_of_sight() {
-    let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
-    host.refresh();
-    let groups =
-        |host: &host_test::TestHost<notebook_app::NotebookApp>| -> Vec<(String, String, Rect)> {
-            host.app()
-                .control_descriptions()
-                .as_slice()
-                .iter()
-                .filter(|description| {
-                    description.role == Role::Group && description.label.ends_with("Sidebar")
-                })
-                .map(|description| {
-                    (
-                        description.id.control.to_owned(),
-                        description.label.clone(),
-                        description.rect,
-                    )
-                })
-                .collect()
-        };
-    assert_eq!(groups(&host), []);
-
+fn press_command_with(host: &mut TestHost<NotebookApp>, digit: &str) {
     for state in [KeyState::Pressed, KeyState::Released] {
         host.send_key(character_key(
-            "1",
+            digit,
             Modifiers::NONE.with(ModifierKey::Command),
             state,
         ));
     }
+}
+
+fn sidebar_groups(host: &TestHost<NotebookApp>) -> Vec<(ControlId, String, Rect)> {
+    host.app()
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .filter(|description| {
+            description.role == Role::Group && description.label.ends_with("Sidebar")
+        })
+        .map(|description| (description.id, description.label.clone(), description.rect))
+        .collect()
+}
+
+const fn rect(x: f32, width: f32) -> Rect {
+    Rect::new(Point::new(x, 0.0), Size::new(width, 844.0))
+}
+
+#[test]
+fn the_strip_describes_the_notes_sidebar_as_a_group_where_it_shows_and_not_at_all_out_of_sight() {
+    let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
+    host.refresh();
+    assert_eq!(sidebar_groups(&host), []);
+
+    press_command_with(&mut host, "1");
+    host.advance_time(std::time::Duration::from_millis(50));
+    host.refresh();
+    assert_eq!(
+        sidebar_groups(&host),
+        [(
+            ControlId::new("notes sidebar", 0),
+            "Notes Sidebar".to_owned(),
+            rect(0.0, 89.0)
+        )]
+    );
+
     host.advance_time(std::time::Duration::from_secs(2));
     host.refresh();
-
     assert_eq!(
-        groups(&host),
+        sidebar_groups(&host),
         [(
-            "notes sidebar".to_owned(),
+            ControlId::new("notes sidebar", 0),
             "Notes Sidebar".to_owned(),
-            Rect::new(Point::new(0.0, 0.0), PHONE_SCREEN)
+            rect(0.0, 390.0)
+        )]
+    );
+}
+
+#[test]
+fn the_strip_describes_the_info_sidebar_as_a_group_where_it_shows() {
+    let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
+    host.refresh();
+    press_command_with(&mut host, "2");
+    host.advance_time(std::time::Duration::from_secs(2));
+    host.refresh();
+    assert_eq!(
+        sidebar_groups(&host),
+        [(
+            ControlId::new("info sidebar", 0),
+            "Info Sidebar".to_owned(),
+            rect(156.0, 234.0)
         )]
     );
 }

@@ -152,7 +152,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
                 name: "strip notes sidebar",
                 share: notes_share,
                 view: described_side_pane(
-                    "notes sidebar",
+                    notebook_notes_sidebar::NOTES_SIDEBAR.control,
                     "Notes Sidebar",
                     props.sidebars.notes_sidebar_views(),
                 ),
@@ -170,7 +170,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
                 name: "strip info sidebar",
                 share: info_share,
                 view: described_side_pane(
-                    "info sidebar",
+                    crate::shell::INFO_SIDEBAR.control,
                     "Info Sidebar",
                     props.sidebars.info_sidebar_views(),
                 ),
