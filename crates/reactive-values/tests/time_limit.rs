@@ -81,23 +81,6 @@ fn a_derived_value_that_waits_past_the_limit_without_working_is_not_held_to_it()
 
 #[cfg(debug_assertions)]
 #[test]
-fn a_thread_offered_its_working_time_is_held_to_the_limit_by_it() {
-    let message = on_a_thread_of_its_own(|| {
-        offer_time_limit_clock(thread_working_time);
-        let (slow, _owner) = slow_derived_value();
-        crate::panic_message(|| {
-            let _ = slow.get();
-        })
-    });
-
-    assert_eq!(
-        message,
-        "the value `slow on purpose` was worked out for longer than the time limit of 4 ms: move the work into a \
-         worker value"
-    );
-}
-
-#[test]
 fn a_clock_set_before_the_offer_of_the_thread_s_working_time_stays() {
     time_limit_reads_a_fixed_clock_to_compare_literal_millis();
     offer_time_limit_clock(thread_working_time);

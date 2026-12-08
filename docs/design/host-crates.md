@@ -405,7 +405,7 @@ from the note:
 - **`host-shared` took no crate of a host's renderer.** The frame log took the renderer crate's `PreparationTimes`,
   which existed only with the graphics card feature that a host turns on, so `host-shared` built alone failed; it
   takes the two durations instead. At the split it depended on `host-contract` alone; it has since taken `drawing`,
-  `part-timing`, `reactive-values` for the offer of the thread's working time (#554) and `rustix`.
+  `part-timing`, `reactive-values` for the offer of the time a thread itself has worked (#554) and `rustix`.
 - **`host-shared` has no platform check.** The two methods of the frame log that were built for Linux or macOS
   alone are built everywhere. It calls no platform library but the thread's processor clock, read through `rustix`
   on every platform a host runs on, so the crate is built and tested on every platform.
