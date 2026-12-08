@@ -175,6 +175,12 @@ pub struct ControlDescriptions {
 }
 
 impl ControlDescriptions {
+    pub(crate) fn describes(&self, control: ControlId) -> bool {
+        self.descriptions
+            .iter()
+            .any(|description| description.id == control)
+    }
+
     /// Adds `description` after the others, or, when its label is empty, keeps only its id among the refused.
     pub fn push(&mut self, description: ControlDescription) {
         if description.label.is_empty() {

@@ -105,6 +105,7 @@ pub struct KitApp<M, V, A> {
     dragging: Option<Dragging<A>>,
     row_hold: Option<row_holds::RowHold>,
     views_pointer: Option<views_among_wrapped::PointerOfViews>,
+    focus_requests: views_among_wrapped::FocusRequestsHeld,
     following: following::PointerFollowing<A>,
     root_scope: ScopeOwner,
     actions_pending: ActionRecord,
@@ -177,6 +178,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             dragging: None,
             row_hold: None,
             views_pointer: None,
+            focus_requests: views_among_wrapped::FocusRequestsHeld::default(),
             following: following::PointerFollowing::new(every_pointer),
             root_scope,
             actions_pending: None,
@@ -374,6 +376,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         self.follow_text_input();
         self.tell_wrapped_of_views(Some(focused_before));
         self.apply_sent_actions();
+        self.take_focus_requests_made_by_actions();
         self.follow_wrapped_focus();
         if take_in_answers() {
             self.want_frame();
@@ -407,7 +410,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         }
         self.lay_out(state.area.size, state.area.scale.0);
         self.follow_text_input();
-        self.tell_wrapped_of_views(None);
+        self.tell_wrapped_of_views_and_end_stale_focus_wait();
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {

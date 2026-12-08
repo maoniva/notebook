@@ -24,8 +24,8 @@ pub struct FocusSeen {
 /// opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FocusRequest {
-    /// To `control`, which a view describes; a control that no view describes, or that is disabled, leaves the focus
-    /// where it was.
+    /// To `control`, which a view describes or is about to: a control that no view describes yet waits for one that
+    /// does, and a control that is disabled leaves the focus where it was.
     MoveTo {
         /// The control the focus moves to.
         control: ControlId,
@@ -96,15 +96,16 @@ pub trait WrappedControl: Any {
         let _ = views;
     }
 
-    /// Where it asks the kit to move the keyboard's focus. The kit takes it each time it tells the wrapped controls of
-    /// the views, after each event and before each frame: once before telling them and once after, so that a request
-    /// made while being told is moved on too, but one made while being told the second time waits for the next event
-    /// or frame. The kit moves the focus, follows the text input to it and tells the controls the new focus. `None`
-    /// asks nothing. Requests from several wrapped controls are applied in tree order, so the last usable one wins.
-    /// A request is checked against the views described when it is taken and is not kept: one for a view that an
-    /// action of the same event shows, or one made while that event's actions are applied, is dropped or waits for
-    /// the next event or frame. A wrapped control whose [`Self::keyboard_focus`] names a control overrides its own
-    /// request: the kit's focus follows that control once the wrapped controls are told.
+    /// Where it asks the kit to move the keyboard's focus. The kit takes it each time it tells the wrapped controls of the
+    /// views, after each event and before each frame, once before telling them and once after, and once more after an
+    /// event's actions are applied. The kit moves the focus, follows the text input to it and tells the controls the new
+    /// focus. `None` asks nothing. Requests from several wrapped controls are applied in tree order, so the last usable one
+    /// wins. A `MoveTo` whose control no view describes yet is kept and applied once a view describes it, within the same
+    /// event when an action of that event shows it; when it starts to wait the kit asks for a frame, and it ends when a
+    /// newer request replaces it or when the first frame drawn after the one it was taken in still shows no such view, or,
+    /// for a request made while actions are applied in an event that does not lay the tree out again, the frame after the
+    /// one that first tries it. A wrapped control whose [`Self::keyboard_focus`] names a control overrides its own request:
+    /// the kit's focus follows that control once the wrapped controls are told.
     fn take_focus_request(&mut self) -> Option<FocusRequest> {
         None
     }
