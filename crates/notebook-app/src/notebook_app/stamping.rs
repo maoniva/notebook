@@ -38,6 +38,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.sidebars_on_strip.set(shell.sidebars_on_strip());
     values.sidebars_beside.set(shell.sidebars_beside());
     values.side_panels_place.set(shell.side_panels_place());
+    values.sidebar_chrome.stamp(shell);
     values.toolbar.stamp(shell);
     values.notebook_view.stamp(shell);
     values.chrome.stamp(shell);

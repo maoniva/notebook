@@ -114,9 +114,12 @@ through.
 - **`side_panels(place, left, middle, right)`**, the desktop: a left and a right panel beside a middle part, each laid
   out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the kind
   `Pane`. `place` is a property of the three rectangles, which `notebook-app` reads from `Sidebars` for each frame, so
-  a panel sliding open or shut draws nothing again but what newly shows. `Sidebars` still moves the panels and draws
-  their buttons, fills, hairlines and resize handles in the wrapped screen `notebook view and sidebars screen`, which
-  offers each event to the sidebars and the strip before the notebook view (`docs/not-yet.md`).
+  a panel sliding open or shut draws nothing again but what newly shows. Each panel's fill and hairline is a view under
+  its contents, drawn at the panel's whole width in its own place, so it moves with them, and each button's drawing is
+  a view of the root over the panels; the chrome fade is each view's group opacity, so it draws nothing again.
+  `Sidebars` still moves the panels, and the wrapped screen `notebook view and sidebars screen`, which draws nothing,
+  still takes the sidebars' input: the buttons' presses and hover, the edges' drags and the resize handles, and the
+  strip's pan, offered before the notebook view (`docs/not-yet.md`).
 - **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own

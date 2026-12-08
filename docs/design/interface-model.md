@@ -498,11 +498,11 @@ Then a drawing function that takes the models, the view, the layouts and the con
 the frame and a record of what it drew: the blocks with their tops, the caret's rectangle, the bounce and the paper.
 The shell keeps the record as a cache, for hit testing and for scripts. #97 builds this.
 
-Since #331 the kit's app runs these steps: the notebook view's screen advances the shell before each frame, and each
-screen draws its part through `NotebookShell::draw_screen`, which takes the shell mutably, since the notebook view
-keeps the record and decides whether to keep the frame (ADR 0013). Drawing writes nothing else, which a test holds
-(`notebook-app`'s `tests/drawing.rs`) where the shared reference held it before (`docs/design/components.md`, "The
-kit's app").
+Since #331 the kit's app runs these steps: the notebook view's screen advances the shell before each frame, each
+screen draws its part through views, and the notebook view draws through `NotebookShell::draw_notebook_view_when_due`,
+which takes the shell mutably, since the notebook view keeps the record and decides whether to keep the frame (ADR
+0013). Drawing writes nothing else, which a test holds (`notebook-app`'s `tests/drawing.rs`) where the shared reference
+held it before (`docs/design/components.md`, "The kit's app").
 
 ## The stages
 
@@ -646,8 +646,9 @@ focus when drawing.
   fade, the pull, the toolbar's place, and the caret's next wake. While the last frame is kept for a far place
   (ADR 0013), the step stops after deciding to keep it, and drawing gives the kept frame back.
 - **The drawing function** was `NotebookApp::draw`, which took the whole app by shared reference, so the models,
-  the view, the layouts and the controls with it; since #331 it is each screen's `NotebookShell::draw_screen`. It gives back the frame and `LastFrame`: the blocks drawn with
-  their tops, where each was drawn and where the lifted item was, the caret's rectangle, the bounce, the paper drawn
+  the view, the layouts and the controls with it; since #331 it is the notebook view's
+  `NotebookShell::draw_notebook_view_when_due`. It gives back the frame and `LastFrame`: the blocks drawn with their
+  tops, where each was drawn and where the lifted item was, the caret's rectangle, the bounce, the paper drawn
   in place of blocks and the scrolled distance. `App::draw_frame` advanced, drew and kept that record; since #331
   the kit's app does, through the screens.
 - **Where the controls were placed** stays with each control: the toolbar's place and whether it shows, and the
