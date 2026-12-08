@@ -380,11 +380,11 @@ input (the tree's `leaf_holding_own_text_input`), so the kit's `text_input_contr
   the `frame N presented` line before its parts line, and the key's parts are the top-level ones of a parts line with
   one `apply_key`, from it on (a name with no `/`); a handling over 50 ms, Select All's, is left out. The figures in
   the next two bullets are medians of these key-by-key differences, not differences of the table's medians, which sum
-  for the frame to about 1.89 ms against its 2.01.
+  for the frame to about 1.89, 1.89 and 1.87 ms against its 2.01, 2.01 and 1.93.
 - **What no part holds.** In handling the key, 1.49, 1.48 and 1.41 ms at the median, 95 in 100 within 1.95, 1.89 and
   1.78 ms; in the frame's app part, 0.03 ms at the median, 95 in 100 within 0.04, 0.05 and 0.04 ms; in the work for
-  one keystroke, 1.53, 1.51 and 1.44 ms at the median, 35, 35 and 35 in 100 of the key's work (95 in 100 of keys
-  within 40, 40 and 39 in 100). That is more than the tenth this ticket aimed at.
+  one keystroke, 1.53, 1.51 and 1.44 ms at the median, and the median of each key's own share of its work 35.6, 35.4
+  and 34.5 in 100 (95 in 100 of keys within 40, 40 and 39 in 100). That is more than the tenth this ticket aimed at.
 - **Which parts hold #543's 2.8 ms.** Of the 1.1 ms of the frame's app part that #543 found outside its stamp, layout
   and display list, the kit's new frame parts now hold all but 0.03 ms: `advance_wrapped_and_scrollers` about 0.72 ms,
   `keep_frame_copy` about 0.12 ms, `tell_wrapped_of_views_and_end_stale_focus_wait` about 0.09 ms, `show_focus` about
