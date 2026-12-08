@@ -183,6 +183,32 @@ fn a_finger_that_leans_into_a_row_s_swipe_is_left_to_the_row_and_never_pans_the_
     assert_eq!(first_row.origin.x, 36.0);
 }
 
+fn pressed_content(_: ()) -> View<Action> {
+    column(())
+        .named("pressed")
+        .style(Style {
+            width: Length::Fill,
+            height: Length::Fill,
+            ..Style::COLUMN
+        })
+        .on_press(Action::RowPressed)
+}
+
+fn panes_with_a_pressed_view(values: &Values) -> View<Action> {
+    panes_with(values, pressed_content)
+}
+
+#[test]
+fn a_touch_that_goes_down_on_a_view_s_press_never_pans() {
+    let mut run = started_with(panes_with_a_pressed_view);
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 220.0, 10);
+    let moved = run.finger(PointerPhase::Move, 300.0, 20);
+    run.finger(PointerPhase::Up, 300.0, 30);
+    assert!(!moved.pan_started());
+    assert_eq!(run.middle_at(30), 0.0);
+}
+
 #[test]
 fn a_touch_that_starts_over_a_toolbar_never_pans() {
     let mut run = started_with(panes_with_a_toolbar);

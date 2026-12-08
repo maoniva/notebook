@@ -229,9 +229,7 @@ impl NotebookShell {
         let widths = sidebars.widths();
         let response = sidebars.handle_pointer(pointer, time);
         let in_a_panel = pointer.phase == PointerPhase::Down
-            && [sidebars.places().left.shown, sidebars.places().right.shown]
-                .iter()
-                .any(|shown| shown.contains(pointer.position));
+            && sidebars.places().a_sidebar_shows_at(pointer.position);
         if response.redraw {
             self.requests.push(HostRequest::Frame);
         }
