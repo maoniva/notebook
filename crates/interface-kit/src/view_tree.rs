@@ -16,6 +16,7 @@ mod store;
 mod style;
 mod view;
 mod wrapped;
+mod wrapped_focus_request;
 
 pub use keyed::views_by_key;
 pub use kit_app::{KitApp, KitParts};
@@ -34,3 +35,4 @@ pub use view::{
     paste_control_slot, row, shown_when, text, wrapped,
 };
 pub use wrapped::{FocusRequest, FocusSeen, ViewsSeen, WrappedControl, WrappedShared};
+pub use wrapped_focus_request::WrappedFocusRequest;

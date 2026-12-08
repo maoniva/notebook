@@ -1,12 +1,14 @@
 //! Timing the parts of a frame by name, for the speed measurement (`docs/architecture.md`, rule 29).
 //!
 //! A part is timed by running it through [`time_part`], and a part timed while another runs is recorded inside it,
-//! so one part can be timed inside another. [`take_timed_parts`] takes the parts finished since the last take.
+//! so one part can be timed inside another. [`take_timed_parts`] takes the parts finished since the last take; a part
+//! still running, and every part started after it, waits for a later take.
 //!
 //! Only the build switch, the feature `on`, times anything. The speed measurement's build of `notebook-desktop`
-//! turns it on, and so does `livetree task verify`'s run of `interface-kit`'s tests, through the kit's feature
-//! `part-timing`. With it off, [`time_part`] runs the part and nothing else, no clock is read, and no part is
-//! recorded.
+//! turns it on, and so do `livetree task verify`'s runs of the tests of `part-timing`, `interface-kit` and
+//! `host-shared` (rule 29). With it off, [`time_part`] runs the part and nothing else, no clock is read, and no part
+//! is recorded. With it on, a test sets a fixed clock through [`set_part_timing_clock`], such as
+//! `part_timing_clock_counting_reads`, which only that build has.
 
 use std::time::Duration;
 
@@ -16,11 +18,13 @@ mod recording;
 mod switched_off;
 
 #[cfg(feature = "on")]
-pub use recording::{set_part_timing_clock, take_timed_parts, time_part};
+pub use recording::{
+    part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts, time_part,
+};
 #[cfg(not(feature = "on"))]
 pub use switched_off::{set_part_timing_clock, take_timed_parts, time_part};
 
-/// A part that was timed, in the order the parts started.
+/// A part that was timed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimedPart {
     /// The part's name, as its caller gave it.

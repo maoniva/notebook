@@ -30,10 +30,12 @@ run_step "formatting" cargo fmt --all --check
 run_step "clippy" cargo clippy --locked --workspace --all-targets -- -D warnings
 run_step "the architecture's checks" cargo xtask check
 run_step "tests" cargo nextest run --locked --workspace
-run_step "part timing switched on" cargo clippy --locked -p part-timing --all-targets --features part-timing/on -- -D warnings
-run_step "tests with part timing switched on" cargo nextest run --locked -p part-timing --features part-timing/on
-run_step "the kit with part timing switched on" cargo clippy --locked -p interface-kit --all-targets --features interface-kit/part-timing -- -D warnings
+run_step "clippy of part-timing with its switch on" cargo clippy --locked -p part-timing --all-targets --features part-timing/on -- -D warnings
+run_step "part-timing's tests with its switch on" cargo nextest run --locked -p part-timing --features part-timing/on
+run_step "clippy of the kit with part timing switched on" cargo clippy --locked -p interface-kit --all-targets --features interface-kit/part-timing -- -D warnings
 run_step "the kit's tests with part timing switched on" cargo nextest run --locked -p interface-kit --features interface-kit/part-timing
+run_step "clippy of the frame log with part timing switched on" cargo clippy --locked -p host-shared --all-targets --features host-shared/part-timing -- -D warnings
+run_step "the frame log's tests with part timing switched on" cargo nextest run --locked -p host-shared --features host-shared/part-timing
 echo "verify: all passed"
 
 if [ "$started_clean" = no ]; then

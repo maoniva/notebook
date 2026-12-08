@@ -56,8 +56,8 @@ const WAIT_BEFORE_LAUNCH: Duration = Duration::from_millis(1500);
 
 /// Builds the programs a measurement runs, in release.
 ///
-/// `notebook-desktop` is built with part timing on in a cargo call of its own, so that the test host's programs are
-/// built without it.
+/// `notebook-desktop` is built with part timing on in a cargo call of its own, so that a crate both builds share, such
+/// as `interface-kit`, is not built with it for the test host's programs.
 pub fn build_programs(root: &Path) -> Result<(), String> {
     run_to_end(
         Command::new("cargo")

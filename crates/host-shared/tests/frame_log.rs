@@ -143,19 +143,24 @@ impl FrameLogClocks for HandMovedClocks {
     }
 }
 
-#[test]
-fn a_key_is_timed_on_the_wall_clock_even_when_the_monotonic_clock_has_fallen_behind_it() {
+fn frame_log_on_hand_moved_clocks(written: &WrittenLines) -> (FrameLog, HandMovedClocks) {
     let program_started = Instant::now();
     let clocks = HandMovedClocks {
         monotonic: Rc::new(RefCell::new(program_started)),
         since_unix_epoch: Rc::new(RefCell::new(Duration::from_secs(1_000))),
     };
-    let written = WrittenLines::default();
     let frame_log = FrameLog::writing_on_clocks(
         program_started,
         Box::new(written.clone()),
         Box::new(clocks.clone()),
     );
+    (frame_log, clocks)
+}
+
+#[test]
+fn a_key_is_timed_on_the_wall_clock_even_when_the_monotonic_clock_has_fallen_behind_it() {
+    let written = WrittenLines::default();
+    let (frame_log, clocks) = frame_log_on_hand_moved_clocks(&written);
     clocks.move_on(Duration::from_secs(10), Duration::from_micros(10_000_500));
     let arrived = clocks.now();
     clocks.move_on(Duration::from_micros(200), Duration::from_micros(200));
@@ -164,5 +169,44 @@ fn a_key_is_timed_on_the_wall_clock_even_when_the_monotonic_clock_has_fallen_beh
     assert_eq!(
         text,
         "key pressed: since_start_ms=10000.000 unix_ms=1010000.500 handled_ms=0.200\n"
+    );
+}
+
+#[cfg(not(feature = "part-timing"))]
+#[test]
+fn a_frame_presented_with_part_timing_switched_off_writes_no_parts_line() {
+    let written = WrittenLines::default();
+    let (mut frame_log, clocks) = frame_log_on_hand_moved_clocks(&written);
+    part_timing::time_part("stamp_values", || {});
+    frame_log.frame_presented(clocks.now(), clocks.now());
+    frame_log.frame_parts_timed();
+    let text = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
+    assert_eq!(
+        text,
+        "frame 1 presented: since_start_ms=0.000 unix_ms=1000000.000 app_ms=0.000 draw_ms=0.000\n"
+    );
+}
+
+#[cfg(feature = "part-timing")]
+#[test]
+fn a_frames_parts_are_written_in_start_order_each_run_apart_with_their_place() {
+    use part_timing::time_part;
+    part_timing::set_part_timing_clock(part_timing::part_timing_clock_counting_reads);
+    let written = WrittenLines::default();
+    let (mut frame_log, clocks) = frame_log_on_hand_moved_clocks(&written);
+    frame_log.frame_presented(clocks.now(), clocks.now());
+    frame_log.frame_parts_timed();
+    time_part("stamp_values", || time_part("notebook_view", || {}));
+    time_part("stamp_values", || {});
+    clocks.move_on(Duration::from_millis(40), Duration::from_millis(40));
+    frame_log.frame_presented(clocks.now(), clocks.now());
+    frame_log.frame_parts_timed();
+    let text = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
+    assert_eq!(
+        text,
+        "frame 1 presented: since_start_ms=0.000 unix_ms=1000000.000 app_ms=0.000 draw_ms=0.000\n\
+         frame 2 presented: since_start_ms=40.000 unix_ms=1000040.000 app_ms=0.000 draw_ms=0.000\n\
+         frame 2 parts: since_start_ms=40.000 unix_ms=1000040.000 stamp_values_ms=3.000 \
+         stamp_values/notebook_view_ms=1.000 stamp_values_ms=1.000\n"
     );
 }
