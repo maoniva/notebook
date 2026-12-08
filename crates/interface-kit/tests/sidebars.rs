@@ -429,6 +429,21 @@ fn the_pointer_over_an_edge_is_over_it_until_it_leaves() {
 }
 
 #[test]
+fn a_move_beyond_the_edge_s_place_is_not_over_it() {
+    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT).opened(
+        LEFT_OPEN,
+        room(1200.0, WindowGrowth::EitherSide),
+        at(0),
+    );
+    let beyond = sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Move, 600.0, 300.0),
+        at(10),
+    );
+    assert!(!beyond.over_edge);
+}
+
+#[test]
 fn a_shown_button_is_placed_in_its_corner() {
     let sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT)
         .with_buttons(true, false)

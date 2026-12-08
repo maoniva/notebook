@@ -229,7 +229,7 @@ fn a_touch_that_goes_down_on_a_view_s_press_never_pans() {
 }
 
 #[test]
-fn after_a_touch_a_view_s_press_took_lifts_a_touch_on_bare_content_pans() {
+fn a_touch_on_bare_content_pans_after_a_touch_a_view_s_press_took_has_lifted() {
     let mut run = started_with(panes_with_a_pressed_view_above_bare_content);
     run.finger_at(PointerPhase::Down, Point::new(200.0, 50.0), 0);
     let pressed = run.finger_at(PointerPhase::Move, Point::new(300.0, 50.0), 20);
@@ -269,7 +269,7 @@ fn a_pan_from_a_row_lets_go_of_the_row_s_hold_so_a_later_tap_presses_it_once() {
     run.finger_at(PointerPhase::Move, Point::new(140.0, 20.0), 30);
     run.finger_at(PointerPhase::Up, Point::new(140.0, 20.0), 40);
     run.ask(Asked::JumpTo(MIDDLE), 50);
-    run.middle_at(50);
+    assert_eq!(run.middle_at(50), 0.0);
     run.finger_at(PointerPhase::Down, Point::new(200.0, 20.0), 60);
     run.finger_at(PointerPhase::Up, Point::new(200.0, 20.0), 70);
     assert_eq!(run.model.borrow().rows_pressed, [1]);

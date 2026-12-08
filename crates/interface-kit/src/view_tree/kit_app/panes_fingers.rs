@@ -78,10 +78,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn let_panes_go_of_unpanned_touch(&mut self, pointer: PointerId) {
-        if !self.panes_hold_a_touch() {
-            return;
-        }
-        let Some(parts) = &self.touched_panes else {
+        let Some(parts) = self
+            .touched_panes
+            .as_ref()
+            .filter(|parts| parts.place.holds_a_touch())
+        else {
             return;
         };
         let let_go = parts.place.let_go_of_unpanned_touch(pointer);

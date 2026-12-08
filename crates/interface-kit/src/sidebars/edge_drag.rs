@@ -56,7 +56,7 @@ impl Sidebars {
                 self.start_drag(side, pointer.position)
             }
             (PointerPhase::Move | PointerPhase::Enter, None) => SidebarsResponse {
-                over_edge: self.edge_drags(side),
+                over_edge: self.edge_holds(side, pointer.position),
                 ..SidebarsResponse::default()
             },
             _ => SidebarsResponse::default(),

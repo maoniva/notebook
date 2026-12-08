@@ -1,13 +1,14 @@
 use std::cell::RefCell;
 
+use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, PointerButton, PointerEvent,
-    PointerPhase,
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, PointerButton,
+    PointerEvent, PointerPhase,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlStates, DescribesControls, KitApp,
-    KitParts, Length, Placing, Role, Style, View, button, column,
+    KitParts, Length, Placing, Role, Style, View, WrappedControl, button, column, wrapped,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -23,6 +24,45 @@ enum FollowAction {
 
 thread_local! {
     static SENT: RefCell<Vec<FollowAction>> = const { RefCell::new(Vec::new()) };
+    static WRAPPED_POINTERS: RefCell<Vec<PointerPhase>> = const { RefCell::new(Vec::new()) };
+}
+
+struct PointerTakerUnder;
+
+impl WrappedControl for PointerTakerUnder {
+    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        let HostEventKind::Pointer(pointer) = &event.kind else {
+            return None;
+        };
+        WRAPPED_POINTERS.with_borrow_mut(|phases| phases.push(pointer.phase));
+        Some(EventOutcome::Handled)
+    }
+
+    fn draw(&mut self, _: &mut DisplayList) {}
+
+    fn hit_kind(&self, _: Point) -> HitKind {
+        HitKind::Background
+    }
+
+    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
+}
+
+const WHOLE_AREA: Style = Style {
+    width: Length::Fill,
+    height: Length::Fill,
+    placing: Placing::At(Point::new(0.0, 0.0)),
+    ..Style::COLUMN
+};
+
+fn pad_over_wrapped(values: &FollowValues) -> View<FollowAction> {
+    column(vec![
+        wrapped("under", PointerTakerUnder).style(WHOLE_AREA),
+        column(())
+            .named("pad")
+            .style(PAD)
+            .on_pointer(followed)
+            .describe_from(values.described),
+    ])
 }
 
 #[derive(Clone, Copy)]
@@ -215,6 +255,26 @@ fn a_second_button_pressed_and_released_while_a_view_holds_the_pointer_leaves_it
         ]
     );
     assert_eq!(away, EventOutcome::Handled);
+}
+
+#[test]
+fn a_second_button_pressed_off_a_view_holding_the_pointer_reaches_no_wrapped_control_under_it() {
+    let mut app = app_with_root(pad_over_wrapped);
+    WRAPPED_POINTERS.with_borrow_mut(Vec::clear);
+    let secondary = |phase| PointerEvent {
+        button: Some(PointerButton::Secondary),
+        ..mouse(phase, 250.0, 150.0)
+    };
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 60.0, 60.0);
+    app.handle_event(at(
+        20,
+        HostEventKind::Pointer(secondary(PointerPhase::Down)),
+    ));
+    app.handle_event(at(30, HostEventKind::Pointer(secondary(PointerPhase::Up))));
+    mouse_at(&mut app, 40, PointerPhase::Up, 250.0, 150.0);
+
+    assert_eq!(WRAPPED_POINTERS.with_borrow(Clone::clone), vec![]);
 }
 
 #[test]
