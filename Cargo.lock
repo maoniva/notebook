@@ -868,7 +868,6 @@ dependencies = [
  "objc2-metal",
  "objc2-quartz-core",
  "objc2-security",
- "reactive-values",
  "text-layout",
 ]
 
@@ -946,7 +945,6 @@ dependencies = [
  "host-shared",
  "host-test-apps",
  "part-timing",
- "reactive-values",
  "winit",
 ]
 
@@ -977,6 +975,7 @@ dependencies = [
  "geometry",
  "host-contract",
  "part-timing",
+ "reactive-values",
  "rustix",
 ]
 
@@ -989,7 +988,6 @@ dependencies = [
  "geometry",
  "host-contract",
  "host-shared",
- "reactive-values",
 ]
 
 [[package]]

@@ -24,7 +24,9 @@ thread_local! {
 /// Runs `part`, recording how long it took under `name`, inside the part running when it started, if any.
 ///
 /// A part that panics is recorded with the time until the panic. A part whose clock panics as it starts is not
-/// recorded, and one whose clock panics as it ends is recorded with a time of zero.
+/// recorded, and one whose clock panics as it ends is recorded with a time of zero. A clock that panics as an inner
+/// part ends and again as the outer part ends panics while unwinding, which aborts the process; only a test's clock
+/// panics.
 pub fn time_part<R>(name: &'static str, part: impl FnOnce() -> R) -> R {
     time_running_part(name, StepsInside::Untimed, part)
 }

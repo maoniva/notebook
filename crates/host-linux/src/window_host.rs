@@ -25,13 +25,12 @@ use super::window_placing::WindowPlacing;
 pub use host_shared::WheelDelta;
 use host_shared::fallback_preferences;
 use host_shared::{PlatformClipboard, PlatformKeyStore};
-use host_shared::{ThreadWakes, WarmUp, thread_working_time};
+use host_shared::{ThreadWakes, WarmUp, offer_thread_working_time_to_time_limit};
 use input_method::InputMethodPushes;
 pub use input_method::{
     InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,
     SurroundingText, surrounding_text, winit_sends,
 };
-use reactive_values::offer_time_limit_clock;
 pub use window_changes::WindowChange;
 
 /// The size of a window's drawing surface, in device pixels, and how many device pixels make one pixel.
@@ -130,7 +129,7 @@ impl<A: App> WindowHost<A> {
             placing: WindowPlacing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
         };
-        offer_time_limit_clock(thread_working_time);
+        offer_thread_working_time_to_time_limit();
         host.app.wake_from_threads_with(host.thread_wakes.waker());
         host.deliver(now, HostEventKind::Started(state));
         host

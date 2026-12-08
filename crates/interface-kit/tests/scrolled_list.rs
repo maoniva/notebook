@@ -86,7 +86,7 @@ fn rows_list(values: &Values) -> View<Action> {
 fn started(count: u64, root: fn(&Values) -> View<Action>) -> KitApp<RowCount, Values, Action> {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
-    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: RowCount(count),
         make_values: rows_up_to,
         stamp_values: no_stamp,
@@ -344,7 +344,7 @@ fn list_of_rows_with_badges(values: &BadgeValues) -> View<BadgeAction> {
 fn a_view_shown_in_a_row_after_the_row_was_set_up_is_described_as_a_part_of_that_row() {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
-    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: BadgesShown(false),
         make_values: badge_values,
         stamp_values: stamp_badges,
@@ -454,7 +454,7 @@ fn revealing_list(values: &RevealValues) -> View<RevealAction> {
 fn revealing_app(model: RevealModel) -> KitApp<RevealModel, RevealValues, RevealAction> {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
-    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model,
         make_values: reveal_values,
         stamp_values: stamp_reveal,
@@ -620,7 +620,7 @@ fn reversed_list(values: &Values) -> View<Reverse> {
 fn rows_that_change_order_are_drawn_in_their_new_places() {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
-    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: RowsReversed(false),
         make_values: reversed_values,
         stamp_values: stamp_reversed,
@@ -706,7 +706,7 @@ fn lowest_row_top(frame: &host_contract::Frame) -> f32 {
 fn a_glided_row_rises_into_its_place_from_one_row_below_over_180_ms_easing_out() {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
-    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: GlideModel(None),
         make_values: glide_values,
         stamp_values: stamp_glide,

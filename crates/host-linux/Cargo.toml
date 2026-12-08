@@ -24,7 +24,6 @@ geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 host-shared = { path = "../host-shared" }
 part-timing = { path = "../part-timing" }
-reactive-values = { path = "../reactive-values" }
 
 [features]
 part-timing = ["part-timing/on"]
