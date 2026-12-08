@@ -248,9 +248,9 @@ ring, the menus and the dialogs over it. The sections below say what each part s
   the list shows the notebook's notes.
 - **Described** inside the group "Notes Sidebar", which the shell describes with the sidebar. The header's buttons
   and the search field are described before the note list, though they draw over its rows on the strip, so the focus
-  goes from the header's buttons to the search field, the note list and the notebook switcher, as before. The shell
-  keeps the keyboard's focus, which the kit's focus follows, finds its stops and their order in what the views
-  describe (#529), and follows the focus a view takes, such as by a press on the search field.
+  goes from the header's buttons to the search field, the note list and the notebook switcher, as before. The kit's
+  keyboard focus finds its stops and their order in what the views describe (#529), and the shell keeps no focus of
+  its own: it follows the kit's through `ViewsSeen::focus`, such as after a press on the search field (#526).
 - **Text input.** The search field holds its own text input document, which the kit lends the host while the field
   has the focus. The shell starts the notebook view's text input only while the notebook view has the focus. As the
   focus goes from the notebook view to the search field the shell sends no stop, since the field's start, which goes
@@ -625,7 +625,7 @@ after an action. The ticket that adds a field adds it to the glossary's **Interf
 | The search text | `String` | What the note list is searched for; empty when it is not | `Search`; `NewNote` and `ShowRecentlyDeleted` empty it. `SwitchNotebook` keeps it, so the notebook switched to is searched for it, as ticket #136 asks, where the Swift app emptied it | asking storage for the hits after saving what is unsaved, searching again after each save and switch, and dropping an answer to an older text |
 | What the note list shows | `NoteListShows`: `Notes`, `RecentlyDeleted` | Whether the note list shows the notebook's notes or its deleted ones | `ShowRecentlyDeleted`, `ShowNotes`; `SwitchNotebook` goes back to `Notes` | reading the rows |
 | How dates read | `DatesRead`: `Full`, `Relative` | Whether the info sidebar's dates read as "3 days ago" | `ToggleRelativeDates` | saving it |
-| The notebook view's focus | `bool` | Whether the notebook view has the keyboard's focus, beside window focus; `true` at launch. The `KeyboardFocus` that decides it is `notebook-app`'s (`docs/design/controls.md`, "The keyboard's focus") | `FocusNotebookView(bool)`, which the shell sends when the focus moves onto the notebook view or off it (#129) | nothing: drawing leaves out the caret while it is `false`, as for an unfocused window |
+| The notebook view's focus | `bool` | Whether the notebook view has the keyboard's focus, beside window focus; `true` at launch. The kit's `KeyboardFocus` decides it, and the shell follows it through `ViewsSeen::focus` (`docs/design/controls.md`, "The keyboard's focus") | `FocusNotebookView(bool)`, which the shell sends when the focus moves onto the notebook view or off it (#129) | nothing: drawing leaves out the caret while it is `false`, as for an unfocused window |
 | The chrome | `ChromeShowing` | Whether typing or Escape hid the chrome, whether it rests after a scroll, and which sidebars show in full ("When chrome fades") | `Type`, `Compose`, `Cancel`, `ToggleSidebar`, `ShowChrome`, `RestChrome`, `KeepSidebarInFull` | nothing: drawing reads it |
 
 A device keeps the open sidebars, the current notebook, the note order and how dates read, and the sidebars'
@@ -647,10 +647,10 @@ person presses one.
 | The opacity each chrome region is drawn at, and which region the pointer is over | The shell's chrome fading | Animation, and hover |
 | The minute at which relative dates were last worked out | The info sidebar | A timer |
 
-Which control has the keyboard's focus is `docs/design/controls.md`'s to place, in a `KeyboardFocus` that
-`notebook-app` holds. The model holds only the one fact about it that a rule reads, the notebook view's focus, in the
-table above. This note needs one more thing of it: typing into a field of the kit is not the model's `Type`, so it
-never hides the chrome.
+Which control has the keyboard's focus is `docs/design/controls.md`'s to place, in the kit's `KeyboardFocus`, which
+`notebook-app` follows through `ViewsSeen::focus`. The model holds only the one fact about it that a rule reads, the
+notebook view's focus, in the table above. This note needs one more thing of it: typing into a field of the kit is not
+the model's `Type`, so it never hides the chrome.
 
 ## The actions the sidebars add
 

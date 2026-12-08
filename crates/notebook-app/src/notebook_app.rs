@@ -24,9 +24,7 @@ use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
-use crate::shell::{
-    NOTEBOOK_ROOT, NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event,
-};
+use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event};
 use toolbar_values::ToolbarValues;
 
 mod chrome_values;
@@ -224,6 +222,8 @@ fn wrapped_screen(shell: WrappedShared<NotebookShell>) -> View<AppNews> {
     wrapped(WrappedScreen::NAME, WrappedScreen::new(shell.get())).style(WHOLE_AREA)
 }
 
+const ROOT_VIEW_AND_MAIN_CONTROL: &str = "notebook";
+
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         values.notebook_view.paper_view(),
@@ -248,10 +248,9 @@ fn root(values: &RootValues) -> View<AppNews> {
         .style(WHOLE_AREA),
         values.described.info_sidebar(),
         component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
-        values.chrome.focus_ring_view(),
         values.chrome.covered_top_view(),
     ])
-    .named(NOTEBOOK_ROOT.control)
+    .named(ROOT_VIEW_AND_MAIN_CONTROL)
     .on_any_pointer(AppNews::AnyPointer)
     .style(Style {
         width: Length::Fill,

@@ -136,11 +136,9 @@ thread_local! {
     static FOCUS_TOLD: Cell<Option<ControlId>> = const { Cell::new(None) };
 }
 
-struct FocusFollower {
-    keeps_focus_on: Option<ControlId>,
-}
+struct FocusWatcher;
 
-impl WrappedControl for FocusFollower {
+impl WrappedControl for FocusWatcher {
     fn handle_event(&mut self, _: &HostEvent) -> Option<EventOutcome> {
         None
     }
@@ -155,25 +153,12 @@ impl WrappedControl for FocusFollower {
 
     fn follow_views(&mut self, views: &ViewsSeen) {
         FOCUS_TOLD.set(Some(views.focus.focused));
-        if let (Some(_), Some(control)) = (self.keeps_focus_on, views.focused_by_views) {
-            self.keeps_focus_on = Some(control);
-        }
-    }
-
-    fn keyboard_focus(&self) -> Option<ControlId> {
-        self.keeps_focus_on
     }
 }
 
-fn text_area_described_late_beside_a_focus_follower(values: &Values) -> View<Logged> {
+fn text_area_described_late_beside_a_focus_watcher(values: &Values) -> View<Logged> {
     text_area_described_late_after(
-        wrapped(
-            "focus follower",
-            FocusFollower {
-                keeps_focus_on: Some(ControlId::new("root", 0)),
-            },
-        )
-        .style(sized(10.0, 10.0)),
+        wrapped("focus watcher", FocusWatcher).style(sized(10.0, 10.0)),
         values,
     )
 }
@@ -362,9 +347,9 @@ fn escape_gives_the_focus_back_to_a_control_focused_at_start_that_an_event_descr
 }
 
 #[test]
-fn a_wrapped_control_that_keeps_the_focus_is_told_of_a_late_start_and_keeps_it_there() {
+fn a_wrapped_control_is_told_of_a_late_start_of_the_focus() {
     let mut app = started(
-        text_area_described_late_beside_a_focus_follower,
+        text_area_described_late_beside_a_focus_watcher,
         Haptics::NotPlayed,
     );
 
@@ -372,6 +357,7 @@ fn a_wrapped_control_that_keeps_the_focus_is_told_of_a_late_start_and_keeps_it_t
     app.draw_frame(frame_at(20));
     press_key(&mut app, 30, letter("x"));
 
+    assert_eq!(FOCUS_TOLD.get(), Some(ControlId::new("text area", 0)));
     assert_eq!(focused(&app), [ControlId::new("text area", 0)]);
     assert_eq!(logged(&app), "App, Key(\"typed\")");
 }
@@ -413,13 +399,7 @@ fn stamp_text_area_shown(model: &TextAreaShownByWarmUp, shown: &Reactive<bool>) 
 
 fn text_area_shown_by_the_warm_up(shown: &Reactive<bool>) -> View<Logged> {
     column((
-        wrapped(
-            "focus watcher",
-            FocusFollower {
-                keeps_focus_on: None,
-            },
-        )
-        .style(sized(10.0, 10.0)),
+        wrapped("focus watcher", FocusWatcher).style(sized(10.0, 10.0)),
         shown_when(*shown, "warmed text area", NoProps, text_area),
     ))
     .named("root")

@@ -330,18 +330,27 @@ host's text input itself, on a tap and as a dialog or the search field takes it,
 input (`holds_own_text_input`), and the kit lends its document while no focused leaf holds one (see "Text input").
 
 The shell still keeps the open library's blocks, applies the patches and draws the leaf's items once a frame has moved
-it on, in the app area, and moves them into the leaf's coordinates; a number it raises only when those items change
-is a reactive value the leaf's drawing reads, so typing a letter draws the notebook view again and nothing else. While
-the strip holds the notebook view wholly out of the app area, where the kit draws none of it, the shell records no
-block, caret or selection as drawn, since the frame shows none of them, and the test host's check after every frame
-holds the blocks recorded to the glyphs the frame drew. Asked what lies under a point, the leaf moves the point back into the app area and
-asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through the
-leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests in
-the app area (#342). Its pointer, scroll and keys stay with the wrapped screen `notebook view and sidebars screen`,
-which describes nothing; its description, the new note control's, the sidebars' and the info sidebar's are the
-shell's, stamped into values that views of the root describe from, at the places in the tree that keep the order the
-keyboard's focus moves in (#529, `docs/not-yet.md`). While the shell's focus is on the notebook view the kit's focus
-is on the root, its main control, so a key the shell does not take is offered to the root as the focused view.
+it on, in the app area, and moves them into the leaf's coordinates; a number it raises only when those items change is a
+reactive value the leaf's drawing reads, so typing a letter draws the notebook view again and nothing else. While the
+strip holds the notebook view wholly out of the app area, where the kit draws none of it, the shell records no block,
+caret or selection as drawn, since the frame shows none of them, and the test host's check after every frame holds the
+blocks recorded to the glyphs the frame drew. Asked what lies under a point, the leaf moves the point back into the app
+area and asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through
+the leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests
+in the app area (#342). Its pointer, scroll and keys stay with the wrapped screen `notebook view and sidebars screen`,
+which describes nothing; its description, the new note control's, the sidebars' and the info sidebar's are the shell's,
+stamped into values that views of the root describe from, at the places in the tree that keep the order the keyboard's
+focus moves in (#529, `docs/not-yet.md`). The view that describes the notebook view is marked `focused_at_start` and
+`described_focused_with_window`, so the kit's focus starts on the notebook view once it opens, and the notebook view is
+described focused only while the window has the keyboard's focus too. The shell keeps no focus of its own (#526): it
+takes a key only while the kit's focus, as `ViewsSeen::focus` last told it, is on the notebook view, and leaves Ctrl+Tab
+and every key for another control to the kit. As the kit's focus moves onto or off the notebook view, the shell focuses
+or unfocuses the notebook view in its model and starts or stops its text input, or hands it to the search field. A press
+on note text, Escape in search, search text changed outside the field and the New Notebook dialog's answer ask the kit
+to move the focus with `take_focus_request`, as search opening asks for its field. A dialog opening asks for nothing:
+the dialog is an overlay that draws its own focus and holds the text input for its field, while the kit's focus stays on
+the control that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus"). A
+raise of the keyboard asked while the shell's request for the notebook view waits is sent once its text input starts.
 
 ## The node
 
@@ -378,38 +387,37 @@ app area's size.
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
   default.
-- As built (#328): `KitApp` holds one `KeyboardFocus`, whose main control is the root view, by its name with part 0,
-  and whose stops are the views' and leaves' descriptions in tree order, without the wrapped controls'. Tab from a
-  main control that is not described moves as from any control but the text area, and Tab with no stop to move to is
-  not taken. A key that no wrapped control takes goes to the focus's own keys, then to the view that describes the
-  focused control, or the root while the focus is on an undescribed main control: its leaf, then its `on_key`, then,
-  for Return or Space, its press; then up through the views around it, each its leaf and then its `on_key`; then to
-  `other_events`. Since the focus's own keys come first, as in `notebook-app` today, a focused leaf never sees Tab or
-  Left and Right in a group of buttons. Escape is the exception: it goes to the views first, and gives the
-  focus back only when none took it, so a text field cancels with it and keeps the focus. A view
-  marked `focused_at_start` has the focus when the app starts. When no such view describes a control then, as the
-  notebook view does only once the library is open, the first one described gets it after the event or frame in
-  which it is first described, if the focus is on the main control then, however it got back there; a warm-up
-  starts nothing (#536). The host's text input follows, and the wrapped controls are told a view took the focus.
-  Escape that no view takes, a focused control that is
-  gone or disabled when the next key comes, and `FocusRequest::BackToStart` share one rule
-  (`KeyboardFocus::go_back_to_start`, #534): the focus goes back to the view focused at start while it is described
-  and not disabled, and to the main control otherwise, Escape from the main control too, so in the notebook the
-  notebook view gets it back after Escape on a sidebar's control. Escape leaves whether the focus is drawn as it was,
-  and Escape while the focus is already where it would go back to is not taken, so it goes on to `other_events`. An
-  app with no view focused at start goes back to the main control. A dialog still gives the
-  focus back to where it was when it opened. A control inside a text field, such as its clear
-  button, is no stop of the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the focus.
-  A press of the primary button stops drawing the focus, and when no wrapped control took it and the topmost view
-  under it that takes the pointer is a leaf that takes the focus, that leaf gets it. A scroll that no
-  wrapped control takes goes to the topmost leaf under its point that takes it. Each view's node holds whether it
-  describes the focused control and whether its ring shows, as reactive values that the kit writes after each event
-  and before each frame; the ring shows while the focus is drawn and off the main control, around the whole view, for
-  any role but a list, and is drawn after the view's own drawing, so moving the focus draws again only the two views
-  it moved between. A view's drawing reads whether it is focused through `DrawContext::focused`. A press with
-  `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics are played to
-  play it, and the reply is dropped. Two described views of one name, or a view inside the root with the root's name,
-  panic in a debug build when the kit gathers the views' descriptions.
+- As built (#328): `KitApp` holds one `KeyboardFocus`, whose main control is the root view, by its name with part 0, and
+  whose stops are the views' and leaves' descriptions in tree order, without the wrapped controls'. Tab from a main
+  control that is not described moves as from any control but the text area, and Tab with no stop to move to is not
+  taken. A key that no wrapped control takes goes to the focus's own keys, then to the view that describes the focused
+  control, or the root while the focus is on an undescribed main control: its leaf, then its `on_key`, then, for Return
+  or Space, its press; then up through the views around it, each its leaf and then its `on_key`; then to `other_events`.
+  Since the focus's own keys come first, a focused leaf never sees Tab or Left and Right in
+  a group of buttons. Escape is the exception: it goes to the views first, and gives the focus back only when none took
+  it, so a text field cancels with it and keeps the focus. A view marked `focused_at_start` has the focus when the app
+  starts. When no such view describes a control then, as the notebook view does only once the library is open, the first
+  one described gets it after the event or frame in which it is first described, if the focus is on the main control
+  then, however it got back there; a warm-up starts nothing (#536). The host's text input follows, and the wrapped
+  controls are told where the focus is. Escape that no view takes, a focused control that is gone or disabled when
+  the next key comes, and `FocusRequest::BackToStart` share one rule (`KeyboardFocus::go_back_to_start`, #534): the
+  focus goes back to the view focused at start while it is described and not disabled, and to the main control
+  otherwise, Escape from the main control too, so in the notebook the notebook view gets it back after Escape on a
+  sidebar's control. Escape leaves whether the focus is drawn as it was, and Escape while the focus is already where it
+  would go back to is not taken, so it goes on to `other_events`. An app with no view focused at start goes back to the
+  main control. A dialog still gives the focus back to where it was when it opened. A control inside a text field, such
+  as its clear button, is no stop of the focus: the pointer alone reaches it, as on the platforms. A key the focused
+  view took draws the focus. A press of the primary button stops drawing the focus, and when no wrapped control took it
+  and the topmost view under it that takes the pointer is a leaf that takes the focus, that leaf gets it. A scroll that
+  no wrapped control takes goes to the topmost leaf under its point that takes it. Each view's node holds whether it
+  describes the focused control and whether its ring shows, as reactive values that the kit writes after each event and
+  before each frame; the ring shows while the focus is drawn and off the main control, around the whole view, for any
+  role but a list or a text area, whose caret shows its focus, and is drawn after the view's own drawing, so moving the
+  focus draws again only the two views it moved between. For a control the view's leaf or a property describes, the ring
+  goes around that control's rectangle and not the whole view (#526). A view's drawing reads whether it is focused
+  through `DrawContext::focused`. A press with `haptic_on_press`, by the pointer or by Return or Space on the focused
+  view, asks a host whose haptics are played to play it, and the reply is dropped. Two described views of one name, or a
+  view inside the root with the root's name, panic in a debug build when the kit gathers the views' descriptions.
 - As built (#327): an event of the app as a whole (started, its state changed, its lifecycle, the window's focus or
   place, a wake) goes to every wrapped control. Any other event is offered to the wrapped controls, the topmost
   first, until one takes it, each given the event's points in its own coordinates, from the place it was drawn at.
@@ -427,8 +435,8 @@ app area's size.
 - As built (#342): `.on_any_pointer(action)` on the root sends an action for every pointer event that no open menu or
   dialog takes, and takes nothing. The action is sent before the event is routed but, like every action, applied after
   it, so the wrapped screen and the views take the event before the action is followed. The notebook's shell follows presses
-  with its keyboard's focus and the pointer with its chrome's fading this way, and draws the focus ring in a view of
-  its own, `keyboard focus ring`, in place of a wrapped screen.
+  this way, asking the kit to focus the notebook view after a press on note text, and the pointer with its chrome's
+  fading.
 
 ## The kit's app
 
@@ -479,10 +487,8 @@ root that holds no wrapped control lies among the wrapped screens. So:
 - A finger pressed on a list's row is offered to the wrapped controls under the list too, so that a pan the screen
   under the list follows still starts there: a move that screen takes lets go of the row, and once the row's swipe
   starts, every wrapped control is offered a `Cancel` of the finger.
-- An app whose wrapped controls keep the keyboard's focus and its order tells the kit through
-  `WrappedControl::keyboard_focus`, which the kit's focus follows before and after each event, so that keys reach the
-  view it names. After each event and before each frame, every wrapped control is told through
-  `WrappedControl::follow_views` what the views describe and the control a view took the focus to, such as by a press.
+- After each event and before each frame, every wrapped control is told through `WrappedControl::follow_views` what
+  the views describe and where the kit's focus is.
 - The kit's focus runs the other way too (#532), so that an app's wrapped controls can follow it rather than keep a
   focus of their own. `ViewsSeen::focus`, a `FocusSeen`, tells every wrapped control, after each event and before each
   frame, the control the kit's focus is on and whether the kit draws its ring, every time and not only when a view
@@ -494,7 +500,7 @@ root that holds no wrapped control lies among the wrapped screens. So:
   several requests in one take the last usable one wins. The `FocusCause` says whether the ring shows
   (`FocusSeen::ring_shows`): a `Key` shows it, a `Pointer` hides it and the `App` leaves it as it was. The kit moves the
   focus, follows the host's text input to it as a move by a view does, and tells the wrapped controls the new focus in
-  the same event, with `focused_by_views` left `None` when a request moved it.
+  the same event.
 - As built (#533): the kit keeps a `MoveTo` whose control no view describes yet, so that a request for a field that an
   action of the same event shows, such as search's field when search opens, moves the focus once the actions are applied
   and the tree laid out, within that event. When a request starts to wait the kit asks for a frame, and it tries the
@@ -505,16 +511,13 @@ root that holds no wrapped control lies among the wrapped screens. So:
   while `keeps_last_frame` holds is not drawn and does not end a wait. A request for a control that is described and
   disabled is dropped, as `KeyboardFocus::keep_among` would drop it, and a `BackToStart` whose view focused at start
   is not usable moves the focus to the main control, as Escape does (#534).
-  `WrappedControl::keyboard_focus` and `ViewsSeen::focused_by_views` stay until the notebook's shell follows the kit's
-  focus (#526). While a wrapped control still names a `keyboard_focus`, the kit's focus follows it after the controls
-  are told, so it overrides that control's own request.
-- As built (#334): the kit's focus follows the wrapped controls' again after it applies the actions an event sent, so
-  that an action that moves the focus, such as a press on a note row, stops a view's text input in the same requests as
-  the wrapped control starts its own. A dialog the notebook opens over one of its controls holds the host's text input
-  while it has a field, so the notebook leaves its own text input started for the field, as it does for the search
-  field, and stops it for a dialog without one. Since the kit's requests go to the host before the wrapped controls', a
-  wrapped control whose focus moves onto a view's text field leaves the text input started for the field to start again,
-  sending no stop of its own after the field's start.
+- As built (#334, #526): the kit takes the wrapped controls' focus requests again after it applies the actions an event
+  sent, so that an action that moves the focus, such as a press on a note row, stops a view's text input in the same
+  requests as the wrapped control starts its own. A dialog the notebook opens over one of its controls holds the host's
+  text input while it has a field, so the notebook leaves its own text input started for the field, as it does for the
+  search field, and stops it for a dialog without one. Since the kit's requests go to the host before the wrapped
+  controls', a wrapped control whose focus moves onto a view's text field leaves the text input started for the field to
+  start again, sending no stop of its own after the field's start.
 
 ## Text input
 
@@ -573,10 +576,8 @@ controls takes its own keys this way: the notebook switcher, the note order butt
 sidebar's views, and the notes sidebar button, the new note control and each Note Actions button in the views that
 describe them, and each sends the control the key used as an action of the app. `on_keys` exists beside `on_key`,
 which takes a plain function, so that a component whose actions its user names, such as the notes sidebar, can send
-one of them for a key without a closure. Until the shell's own focus goes (#526), the shell still marks its focus
-used when it carries out such a key, since it draws the focus ring from its own focus; #526 removes that call.
-Return or Space on the notes sidebar's New Note now does what a press on it does, ending a composition and keeping the
-note list in place, where the shell's focus code made a new note only.
+one of them for a key without a closure. Return or Space on the notes sidebar's New Note does what a press on it
+does, ending a composition and making the note list reveal the new note's row.
 
 ## The frame
 

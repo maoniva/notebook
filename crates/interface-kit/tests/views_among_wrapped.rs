@@ -19,7 +19,6 @@ use crate::view_tree::{BUTTON_STYLE, at, frame_at, never_kept, state, stopped_cl
 thread_local! {
     static TAKEN: RefCell<Vec<(&'static str, PointerPhase)>> = const { RefCell::new(Vec::new()) };
     pub static PRESSED: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
-    static FOCUS_HELD: RefCell<Option<ControlId>> = const { RefCell::new(None) };
     pub static VIEWS_SEEN: RefCell<Vec<ViewsSeen>> = const { RefCell::new(Vec::new()) };
     pub static FOCUS_ASKED: RefCell<Option<FocusRequest>> = const { RefCell::new(None) };
 }
@@ -65,14 +64,6 @@ impl WrappedControl for Taker {
     fn take_focus_request(&mut self) -> Option<FocusRequest> {
         if self.name == "ground" {
             FOCUS_ASKED.with_borrow_mut(Option::take)
-        } else {
-            None
-        }
-    }
-
-    fn keyboard_focus(&self) -> Option<ControlId> {
-        if self.name == "ground" {
-            FOCUS_HELD.with_borrow(Clone::clone)
         } else {
             None
         }
@@ -270,17 +261,7 @@ fn a_view_over_a_wrapped_control_takes_the_pointer_before_it_and_a_wrapped_contr
 }
 
 #[test]
-fn the_kit_s_focus_follows_the_control_a_wrapped_control_holds_it_on() {
-    let mut app = started();
-    FOCUS_HELD.with_borrow_mut(|held| *held = Some(ControlId::new("the button", 0)));
-
-    key(&mut app, 10, NamedKey::Enter);
-
-    assert_eq!(PRESSED.with_borrow(Clone::clone), vec!["button"]);
-}
-
-#[test]
-fn a_wrapped_control_is_told_what_the_views_describe_and_where_they_took_the_focus() {
+fn a_wrapped_control_is_told_what_the_views_describe_and_where_the_kit_s_focus_is() {
     let mut app = started();
     VIEWS_SEEN.with_borrow_mut(Vec::clear);
 
@@ -288,7 +269,7 @@ fn a_wrapped_control_is_told_what_the_views_describe_and_where_they_took_the_foc
 
     let seen = VIEWS_SEEN.with_borrow(Clone::clone);
     let told = seen.first().expect("the ground is told after the key");
-    assert_eq!(told.focused_by_views, Some(ControlId::new("the button", 0)));
+    assert_eq!(told.focus.focused, ControlId::new("the button", 0));
     assert_eq!(
         told.descriptions
             .as_slice()

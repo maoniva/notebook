@@ -9,7 +9,7 @@ use notebook_model::NoteId;
 use notebook_notes_sidebar::{NoteDialogAsks, NotesSidebarDialog, NotesSidebarDialogAnswer};
 
 use super::NotebookShell;
-use super::keyboard_focus::NOTEBOOK_VIEW;
+use super::following_focus::NOTEBOOK_VIEW;
 
 impl NotebookShell {
     pub(super) fn open_note_actions_menu(&mut self, note: NoteId, by_key: bool) {
@@ -84,7 +84,7 @@ impl NotebookShell {
         } else if let Some(day) = answer.day.filter(|_| answer.button == WRITTEN_DATE_SET) {
             self.set_written_day(open.note, Some(day.days_since_epoch()), time);
         }
-        if self.keyboard_focus.focused() == NOTEBOOK_VIEW {
+        if self.focus_is_on(NOTEBOOK_VIEW) {
             self.start_text_input();
         }
         self.requests.push(HostRequest::Frame);

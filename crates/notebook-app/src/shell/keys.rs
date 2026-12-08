@@ -13,8 +13,8 @@ impl NotebookShell {
         let Some(state) = self.host_state else {
             return EventOutcome::Ignored;
         };
-        if let Some(outcome) = self.focus_takes_key(key, time) {
-            return outcome;
+        if Self::leaves_key_to_kit(key) {
+            return EventOutcome::Ignored;
         }
         action_for_key(key, state.abilities.key_conventions)
             .filter(|action| self.key_names_action_here(*action))

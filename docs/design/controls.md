@@ -169,7 +169,7 @@ impl KeyboardFocus {
     /// Makes `control` the control focused at start, moving the focus to it only from the main control.
     pub fn start_on(&mut self, control: ControlId);
     // #129 added: `main()`; `key_used()`, after a key pressed the focused control, so that the focus is drawn;
-    // `pointer_pressed()`, so that it is not; and `draw(controls, theme, display_list)`, the ring.
+    // `pointer_pressed()`, so that it is not. The ring is drawn by the view that holds the focused control (#526).
     /// A dialog opened: the focus goes to `first` and stays among the dialog's controls until it closes.
     pub fn enter(&mut self, dialog: ControlId, first: ControlId);
     /// The dialog closed: the focus goes back to where it was when the dialog opened.
@@ -180,12 +180,13 @@ impl KeyboardFocus {
 }
 ```
 
-`notebook-app` holds one `KeyboardFocus`, whose main control is the notebook view. It is not a field of the
-interface model, whose crate cannot see the kit's types. The interface model holds the one fact about it that a rule
-of the interface reads, whether the notebook view has the keyboard's focus, beside whether the window has it, and
-the app applies an action when that changes (`docs/design/sidebars.md` lists it with the model's other new fields).
-While it does not, the notebook view draws no caret, as in an unfocused window, and `App::text_input()` gives the
-focused text field's document, or `None`.
+The kit's `KitApp` holds the one `KeyboardFocus`, whose main control is the root view and which starts on the notebook
+view, marked focused at start; `notebook-app` keeps no focus of its own and follows the kit's through `ViewsSeen::focus`
+(#526). It is not a field of the interface model, whose crate cannot see the kit's types. The interface model holds the
+one fact about it that a rule of the interface reads, whether the notebook view has the keyboard's focus, beside whether
+the window has it, and the app applies an action when that changes (`docs/design/sidebars.md` lists it with the model's
+other new fields). While it does not, the notebook view draws no caret, as in an unfocused window, and
+`App::text_input()` gives the focused text field's document, or `None`.
 
 **Focus stops.** The controls a key can move the focus to, in the order of the descriptions:
 
@@ -221,7 +222,7 @@ panel; else the focus's own keys; else the focused control; else the app's actio
   view. A press on any other control leaves the focus where it is, as on the Mac, so a person who presses a toolbar
   control or a list row keeps typing where they were.
 - The focus is drawn, as a ring of `focus_ring_width` in `focus_ring` around the control or the part the keys are
-  on, only while `shows()`: after a key moved or used it, until the next press of the pointer. A text field shows
+  on, only while `ring_shows()`: after a key moved or used it, until the next press of the pointer. A text field shows
   its caret instead, whenever it has the focus.
 
 **A menu does not take the focus.** While a menu is open it is offered every key first, and the focus stays where it
@@ -594,7 +595,7 @@ pub struct DialogButton { pub key: u32, pub label: String, pub kind: DialogButto
 called before each event and frame, with the scrim over `area`. Its user says `set_accepts` beside `set_problem`, and
 `is_touched` says whether the text differs from what it opened with or Return met a disabled `Default` button, so
 that a user holds a problem back until then: New Notebook… does not open saying a name is needed. The dialog keeps
-the keyboard's focus among its own field and buttons itself, and the app's `KeyboardFocus` stays where it was
+the keyboard's focus among its own field and buttons itself, and the kit's `KeyboardFocus` stays where it was
 underneath, so nothing needs giving back when it closes; `KeyboardFocus::enter` and `leave` are not used. A key
 with text that the field does not take answers `taken: false`, so that the host types it through the field's
 document, and its user offers it to nothing else. Its field is described with the problem as the field's `problem`.

@@ -34,9 +34,9 @@ mod drawn_toolbar;
 mod editing;
 mod far_places;
 mod far_viewport;
+mod following_focus;
 mod info_sidebar;
 mod kept_frame;
-mod keyboard_focus;
 mod keys;
 mod kinds;
 mod list_dragging;
@@ -77,7 +77,6 @@ pub use controls_by_key::{ControlUsedByKey, control_used_by_key};
 pub use drawing::CoveredTopFade;
 use drawing::{LastFrame, NotebookViewDrawing};
 use kept_frame::KeptFrame;
-pub use keyboard_focus::NOTEBOOK_ROOT;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
@@ -134,8 +133,9 @@ pub struct NotebookShell {
     new_note_control: NewNoteControl,
     new_note_pull: PulledNewNoteControl,
     sidebars: ShownSidebars,
-    keyboard_focus: interface_kit::KeyboardFocus,
-    views_described: interface_kit::ControlDescriptions,
+    kit_focus: Option<interface_kit::ControlId>,
+    focus_request: Option<interface_kit::FocusRequest>,
+    keyboard_raise_waits_for_focus: bool,
     note_list_offset: Option<reactive_values::Reactive<f64>>,
     search: search::SearchKept,
     sidebars_at_first_launch: notebook_editor::OpenSidebars,
@@ -199,8 +199,9 @@ impl NotebookShell {
             new_note_control: NewNoteControl::default(),
             new_note_pull: PulledNewNoteControl::default(),
             sidebars: ShownSidebars::default(),
-            keyboard_focus: interface_kit::KeyboardFocus::new(keyboard_focus::NOTEBOOK_VIEW),
-            views_described: interface_kit::ControlDescriptions::default(),
+            kit_focus: None,
+            focus_request: None,
+            keyboard_raise_waits_for_focus: false,
             note_list_offset: None,
             search: search::SearchKept::default(),
             sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,

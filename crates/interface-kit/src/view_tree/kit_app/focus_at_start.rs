@@ -1,6 +1,5 @@
 use host_contract::AppArea;
 
-use crate::describing::ControlId;
 use crate::view_tree::kit_app::KitApp;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -9,11 +8,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self
     }
 
-    pub(super) fn lay_out_and_start_focus(&mut self, area: AppArea) -> ControlId {
+    pub(super) fn lay_out_and_start_focus(&mut self, area: AppArea) {
         self.lay_out(area.size, area.scale.0);
-        let focus_before_late_start = self.focus.focused();
         self.start_focus_when_first_described();
-        focus_before_late_start
     }
 
     fn start_focus_when_first_described(&mut self) {

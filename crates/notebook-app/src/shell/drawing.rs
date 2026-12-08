@@ -175,21 +175,6 @@ impl NotebookShell {
         self.draw_sidebars(paper, display_list);
     }
 
-    /// The ring around the control with the keyboard's focus, while it shows.
-    #[must_use]
-    pub fn focus_ring(&self) -> DisplayList {
-        let mut ring = DisplayList::new();
-        if let Some(state) = self.host_state
-            && self.keyboard_focus.shows()
-            && !self.dialog_shows()
-        {
-            let theme = super::toolbar::theme_for(state);
-            self.keyboard_focus
-                .draw(&self.views_described, &theme, &mut ring);
-        }
-        ring
-    }
-
     fn draw_notebook_view(&mut self, state: HostState, display_list: &mut DisplayList) {
         let time = self.frame_time;
         let picture = self.bounced_picture(state);

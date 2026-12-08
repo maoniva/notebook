@@ -48,6 +48,16 @@ impl KeyboardAndWindowFocus {
     }
 }
 
+/// The ring a view draws around the focused control it holds: around the whole view when it describes the control
+/// itself, and around the control's rectangle, in the view's coordinates, when its leaf or a property describes it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShownFocusRing {
+    /// The theme whose colour and sizes it is drawn in.
+    pub theme: Theme,
+    /// The rectangle it goes around, or `None` for the whole view.
+    pub around: Option<Rect>,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum KeyReach {
     Focused,
@@ -105,6 +115,17 @@ impl<A: Clone + 'static> Node<A> {
             .map(|_| ControlId::new(self.name, self.part))
     }
 
+    fn described_rect_of(&self, control: ControlId) -> Option<Rect> {
+        if self.control_id() == Some(control) {
+            return None;
+        }
+        self.leaf_descriptions()
+            .as_slice()
+            .iter()
+            .find(|description| description.id == control)
+            .map(|description| description.rect)
+    }
+
     fn role_of(&self, control: ControlId) -> Option<Role> {
         if self.control_id() == Some(control) {
             return self
@@ -124,7 +145,8 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Marks focused the view that describes `focused`, every other view not, and shows the ring around it in
-    /// `ring_theme` when `ring_shown`, unless it is a list, which draws its own ring around the row its keys are on.
+    /// `ring_theme` when `ring_shown`, unless it is a list, which draws its own ring around the row its keys are on,
+    /// or a text area, whose caret shows its focus.
     pub fn show_focus(&self, focused: ControlId, ring_shown: bool, ring_theme: &Theme) {
         self.show_focus_with_keys_row(focused, ring_shown, ring_theme, None);
     }
@@ -143,8 +165,14 @@ impl<A: Clone + 'static> Node<A> {
             .map_or(keys_row, |list| list.keys_row(role.is_some()));
         let on_keys_row = self.row_key.is_some() && self.row_key == keys_row;
         self.focused.set(role.is_some() || on_keys_row);
-        let shown_here = ring_shown && role.is_some_and(|role| role != Role::List) || on_keys_row;
-        self.focus_ring_theme.set(shown_here.then_some(*ring_theme));
+        let shown_here = ring_shown
+            && role.is_some_and(|role| !matches!(role, Role::List | Role::TextArea))
+            || on_keys_row;
+        self.shown_focus_ring
+            .set(shown_here.then(|| ShownFocusRing {
+                theme: *ring_theme,
+                around: self.described_rect_of(focused).filter(|_| !on_keys_row),
+            }));
         for child in &self.children {
             child.show_focus_with_keys_row(focused, ring_shown, ring_theme, keys_row);
         }

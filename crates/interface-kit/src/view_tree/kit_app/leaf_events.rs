@@ -173,7 +173,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.want_frame();
             if let Some(state) = self.state {
                 self.lay_out(state.area.size, state.area.scale.0);
-                self.tell_wrapped_of_views(None);
+                self.tell_wrapped_of_views();
             }
         }
     }

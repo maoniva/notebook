@@ -92,7 +92,7 @@ const fn shift_tab() -> KeyEvent {
 fn the_focus_starts_on_the_main_control_and_is_not_drawn() {
     let focus = KeyboardFocus::new(NOTEBOOK);
     assert_eq!(focus.focused(), NOTEBOOK);
-    assert!(!focus.shows());
+    assert!(!focus.ring_shows());
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn tab_in_the_text_area_is_left_to_it_and_control_tab_leaves_it_for_the_next_sto
     assert_eq!(focus.focused(), NOTEBOOK);
     assert!(focus.handle_key(&control_tab(), &controls));
     assert_eq!(focus.focused(), TOOLBAR);
-    assert!(focus.shows());
+    assert!(focus.ring_shows());
 }
 
 #[test]
@@ -172,9 +172,9 @@ fn a_press_of_the_pointer_stops_drawing_the_focus_and_leaves_it_where_it_is() {
     let controls = app_controls(ControlStates::NONE);
     let mut focus = KeyboardFocus::new(NOTEBOOK);
     focus.handle_key(&control_tab(), &controls);
-    assert!(focus.shows());
+    assert!(focus.ring_shows());
     focus.pointer_pressed();
-    assert!(!focus.shows());
+    assert!(!focus.ring_shows());
     assert_eq!(focus.focused(), TOOLBAR);
 }
 
@@ -215,7 +215,7 @@ fn a_dialog_keeps_the_focus_among_its_controls_and_gives_it_back_when_it_closes(
     focus.move_to(SWITCHER, FocusCause::Key);
     focus.enter(dialog, cancel);
     assert_eq!(focus.focused(), cancel);
-    assert!(focus.shows());
+    assert!(focus.ring_shows());
     focus.handle_key(&tab(), &controls);
     assert_eq!(focus.focused(), delete);
     focus.handle_key(&tab(), &controls);
