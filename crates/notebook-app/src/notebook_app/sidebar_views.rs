@@ -119,6 +119,7 @@ impl SidebarValues {
 pub(super) struct StripProps {
     sidebars: SidebarValues,
     place: PanesPlace,
+    pan_may_start: Reactive<bool>,
     notebook_view: NotebookViewValues,
     chrome: ChromeValues,
 }
@@ -134,6 +135,7 @@ pub(super) const fn strip_props(values: &RootValues) -> StripProps {
     StripProps {
         sidebars: SidebarValues::of(values),
         place: values.strip_place,
+        pan_may_start: values.strip_pan_may_start,
         notebook_view: values.notebook_view,
         chrome: values.chrome,
     }
@@ -155,7 +157,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             Pane {
                 name: "strip notes sidebar",
                 share: notes_share,
-                view: described_side_pane(
+                view: described_strip_pane(
                     notebook_notes_sidebar::NOTES_SIDEBAR.control,
                     "Notes Sidebar",
                     props.sidebars.notes_sidebar_views(),
@@ -173,7 +175,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             Pane {
                 name: "strip info sidebar",
                 share: info_share,
-                view: described_side_pane(
+                view: described_strip_pane(
                     crate::shell::INFO_SIDEBAR.control,
                     "Info Sidebar",
                     props.sidebars.info_sidebar_views(),
@@ -181,9 +183,14 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             },
         ],
     )
+    .panned_by_finger(
+        props.pan_may_start,
+        |_, time| AppNews::StripPanStarted(time),
+        AppNews::StripSettled,
+    )
 }
 
-fn described_side_pane(
+fn described_strip_pane(
     name: &'static str,
     label: &'static str,
     sidebar_views: View<AppNews>,
@@ -191,6 +198,7 @@ fn described_side_pane(
     column((sidebar_views,))
         .named(name)
         .style(WHOLE_AREA)
+        .hit_kind(HitKind::Control)
         .describe(Role::Group, label)
         .described_where_shown()
 }

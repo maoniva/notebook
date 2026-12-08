@@ -6,9 +6,15 @@ use host_contract::{
     App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, PointerButton,
     PointerEvent, PointerId, PointerKind, PointerPhase,
 };
-use interface_kit::{Length, Style, View, ViewsSeen, WrappedControl, column, wrapped};
+use interface_kit::{
+    ControlSizes, DescribesControls, Length, ListLook, ListRows, Picture, Role, RowSwipe, Style,
+    View, ViewsSeen, WrappedControl, column, list, wrapped,
+};
+use reactive_values::Reactive;
 
-use super::{Action, FIRST, MIDDLE, Values, fill_pane, panes_with, started, started_with};
+use super::{
+    Action, FIRST, MIDDLE, Values, fill_pane, pane_content, panes_with, started, started_with,
+};
 use crate::support::pointer;
 use crate::view_tree::at;
 
@@ -87,6 +93,132 @@ fn panes_over_a_wrapped_control(values: &Values) -> View<Action> {
         panes_with(values, control_content),
     ))
     .named("root")
+}
+
+fn panes_taking_no_pointer_over_a_wrapped_control(values: &Values) -> View<Action> {
+    column((
+        wrapped("wrapped under panes", WrappedUnderPanes),
+        panes_with(values, pane_content),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_pan_starts_where_the_pane_takes_no_pointer_and_a_wrapped_control_under_the_panes_takes_the_finger()
+ {
+    HEARD_UNDER_PANES.with_borrow_mut(Vec::clear);
+    let mut run = started_with(panes_taking_no_pointer_over_a_wrapped_control);
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 210.0, 10);
+    let started = run.finger(PointerPhase::Move, 220.0, 20);
+    run.finger(PointerPhase::Move, 260.0, 30);
+    assert!(started.pan_started());
+    assert_eq!(run.middle_at(30), 40.0);
+    assert_eq!(
+        HEARD_UNDER_PANES.with_borrow(Clone::clone),
+        [PointerPhase::Down, PointerPhase::Move, PointerPhase::Cancel]
+    );
+}
+
+#[derive(Clone, Copy)]
+struct NoProps;
+
+fn described_row(key: u64, _: Reactive<u64>, _: NoProps) -> View<Action> {
+    column(()).describe(Role::ListRow, format!("Row {key}"))
+}
+
+fn swiped_rows(_: ()) -> View<Action> {
+    list(
+        "rows",
+        Reactive::new("rows", vec![1_u64, 2]),
+        ListRows {
+            key_of: |key: &u64| *key,
+            props: NoProps,
+            set_up: described_row,
+            on_press: Some(Action::RowPressed),
+            on_menu: None,
+        },
+        ListLook {
+            scroller: host_contract::ScrollerName("rows"),
+            room_above: 0.0,
+            room_below: 0.0,
+            sizes: ControlSizes::MOUSE,
+        },
+    )
+    .style(Style {
+        width: Length::Fill,
+        height: Length::Fill,
+        ..Style::COLUMN
+    })
+    .row_swipe(
+        RowSwipe {
+            label: "Swipe",
+            picture: Picture { steps: &[] },
+            action: |_| Action::RowSwiped,
+        },
+        true,
+    )
+}
+
+fn panes_with_swiped_rows(values: &Values) -> View<Action> {
+    panes_with(values, swiped_rows)
+}
+
+#[test]
+fn a_finger_that_leans_into_a_row_s_swipe_is_left_to_the_row_and_never_pans_the_panes() {
+    let mut run = started_with(panes_with_swiped_rows);
+    run.finger_at(PointerPhase::Down, Point::new(40.0, 20.0), 0);
+    run.finger_at(PointerPhase::Move, Point::new(46.0, 20.0), 10);
+    let further = run.finger_at(PointerPhase::Move, Point::new(80.0, 20.0), 20);
+    assert!(!further.pan_started());
+    assert_eq!(run.middle_at(20), 0.0);
+    let first_row = run
+        .app
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .find(|description| description.label == "Row 1")
+        .expect("the first row is described")
+        .rect;
+    assert_eq!(first_row.origin.x, 36.0);
+}
+
+fn pressed_content(_: ()) -> View<Action> {
+    column(())
+        .named("pressed")
+        .style(Style {
+            width: Length::Fill,
+            height: Length::Fill,
+            ..Style::COLUMN
+        })
+        .on_press(Action::Pressed)
+}
+
+fn panes_with_a_pressed_view(values: &Values) -> View<Action> {
+    panes_with(values, pressed_content)
+}
+
+#[test]
+fn a_touch_that_goes_down_on_a_view_s_press_never_pans() {
+    let mut run = started_with(panes_with_a_pressed_view);
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 220.0, 10);
+    let moved = run.finger(PointerPhase::Move, 300.0, 20);
+    run.finger(PointerPhase::Up, 300.0, 30);
+    assert!(!moved.pan_started());
+    assert_eq!(run.middle_at(30), 0.0);
+}
+
+#[test]
+fn a_finger_on_a_pressed_row_moving_left_pans_the_panes_and_never_presses_the_row() {
+    let mut run = started_with(panes_with_swiped_rows);
+    run.finger_at(PointerPhase::Down, Point::new(200.0, 20.0), 0);
+    run.finger_at(PointerPhase::Move, Point::new(190.0, 20.0), 10);
+    let started = run.finger_at(PointerPhase::Move, Point::new(180.0, 20.0), 20);
+    run.finger_at(PointerPhase::Move, Point::new(140.0, 20.0), 30);
+    run.finger_at(PointerPhase::Up, Point::new(140.0, 20.0), 40);
+    assert!(started.pan_started());
+    assert_eq!(run.model.borrow().rows_pressed, Vec::<u64>::new());
 }
 
 #[test]
@@ -193,6 +325,19 @@ fn a_mouse_press_on_a_view_that_takes_the_pointer_reaches_no_wrapped_control_und
         assert_eq!(down, EventOutcome::Handled);
     }
     assert_eq!(HEARD_UNDER_PANES.with_borrow(Clone::clone), []);
+}
+
+#[test]
+fn the_panes_settling_sends_the_views_settled_action_with_the_time_of_the_lift() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 220.0, 20);
+    run.finger(PointerPhase::Move, 260.0, 30);
+    let up = run.finger(PointerPhase::Up, 260.0, 330);
+    assert_eq!(
+        up.sent.settled_at,
+        Some(HostTime(std::time::Duration::from_millis(330)))
+    );
 }
 
 #[test]

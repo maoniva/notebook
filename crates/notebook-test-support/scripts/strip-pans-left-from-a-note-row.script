@@ -1,0 +1,25 @@
+# On the iPhone a finger that goes down on a note list row and moves left closes the notes sidebar: the strip pans
+# from the row, as it does from anywhere else on the sidebar, and the row's press is not sent, so the caret stays where
+# it was.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body "The second note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect caret at note 2 block 1 offset 16
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list row 1 at 12 86, 367 by 64
+
+finger pans 300 pixels left at 300 118
+wait 1000 ms
+refresh
+expect strip offset 0
+expect caret at note 2 block 1 offset 16

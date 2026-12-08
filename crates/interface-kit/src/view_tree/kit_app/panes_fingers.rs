@@ -24,11 +24,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(parts) = self.touched_panes.clone() else {
             return false;
         };
-        if !parts.place.is_live() || !parts.place.is_touched() {
+        if !self.panes_hold_a_touch() {
             self.touched_panes = None;
             return false;
         }
         if !parts.place.holds(pointer.pointer) {
+            return false;
+        }
+        if !parts.place.pans_with(pointer.pointer) && self.row_leans_into_swipe(pointer) {
+            self.touched_panes = None;
+            let _ = self.take_panes_finger(&parts, &cancelled(pointer), false, event.time);
             return false;
         }
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
@@ -42,11 +47,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         else {
             return;
         };
-        let held = self
-            .touched_panes
-            .as_ref()
-            .is_some_and(|parts| parts.place.is_live() && parts.place.is_touched());
-        if held {
+        if self.panes_hold_a_touch() {
             return;
         }
         self.touched_panes = self.tree.panned_panes_at(pointer.position);
@@ -59,6 +60,29 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .is_some_and(|finger_pan| (finger_pan.may_pan)())
             && self.hit_kind(pointer.position) != HitKind::Toolbar;
         let _ = self.take_panes_finger(&parts, pointer, may_pan, event.time);
+    }
+
+    pub(super) fn leave_pressed_finger_to_its_press(&mut self, event: &HostEvent) {
+        let Some(pointer) = finger_of(event).filter(|pointer| pointer.phase == PointerPhase::Down)
+        else {
+            return;
+        };
+        let pressed = self
+            .held_press
+            .is_some_and(|press| press.pointer == pointer.pointer);
+        let Some(parts) = self.touched_panes.clone() else {
+            return;
+        };
+        if pressed && parts.place.holds(pointer.pointer) {
+            self.touched_panes = None;
+            let _ = self.take_panes_finger(&parts, &cancelled(pointer), false, event.time);
+        }
+    }
+
+    fn panes_hold_a_touch(&self) -> bool {
+        self.touched_panes
+            .as_ref()
+            .is_some_and(|parts| parts.place.holds_a_touch())
     }
 
     fn take_panes_finger(
@@ -80,7 +104,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .send((finger_pan.on_pan_started)(*pointer, time));
         }
         if let Some(pane) = response.settled {
-            self.requests.send((finger_pan.on_settled)(pane));
+            self.requests.send((finger_pan.on_settled)(pane, time));
         }
         if response.taken {
             self.want_frame();

@@ -13,9 +13,9 @@ use super::screen_events::is_app_event;
 /// onto views (`docs/design/components.md`, "The kit's views").
 ///
 /// It is the notebook view's input, with the new note control's and the pull's, while its leaf draws it, holds its
-/// text input document and says what lies under a point of it, and views describe it; and over them the strip: the
-/// input of its panes and its pan, offered each event before the notebook view. It draws nothing, since views draw the
-/// sidebars, describes nothing, follows the kit's keyboard focus and asks the kit to move it.
+/// text input document and says what lies under a point of it, and views describe it. It takes none of the sidebars'
+/// input, since the side panels' views take the desktop sidebars' and the strip's panes view takes the strip's pan. It
+/// draws nothing, describes nothing, follows the kit's keyboard focus and asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,
@@ -33,10 +33,8 @@ impl WrappedScreen {
     fn take_input(&self, event: &HostEvent) -> Option<EventOutcome> {
         let mut shell = self.shell.borrow_mut();
         shell.last_event_time = event.time;
-        let settled = shell.sidebars_screen_takes(event).or_else(|| {
-            Some(shell.notebook_view_screen_takes(event))
-                .filter(|outcome| *outcome == EventOutcome::Handled)
-        });
+        let settled = Some(shell.notebook_view_screen_takes(event))
+            .filter(|outcome| *outcome == EventOutcome::Handled);
         if settled.is_some() {
             shell.remember_selection_head_note();
         }
@@ -54,10 +52,7 @@ impl WrappedControl for WrappedScreen {
 
     fn draw(&mut self, _: &mut DisplayList) {}
 
-    fn hit_kind(&self, point: Point) -> HitKind {
-        if self.shell.borrow().strip_holds(point) {
-            return HitKind::Control;
-        }
+    fn hit_kind(&self, _: Point) -> HitKind {
         HitKind::Background
     }
 

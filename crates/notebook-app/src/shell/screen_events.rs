@@ -26,13 +26,6 @@ impl NotebookShell {
         self.focus_follows_pointer(pointer);
     }
 
-    pub(super) fn sidebars_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        match &event.kind {
-            HostEventKind::Pointer(pointer) => self.strip_takes_pointer(pointer, event.time),
-            _ => None,
-        }
-    }
-
     pub(super) fn notebook_view_screen_takes(&mut self, event: &HostEvent) -> EventOutcome {
         if self.toolbar_takes_scroll(event) {
             return EventOutcome::Handled;

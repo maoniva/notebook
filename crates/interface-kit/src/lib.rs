@@ -88,7 +88,7 @@ pub use menu::{
     MenuResponse, MenuShown, menu,
 };
 pub use outline::rounded_path;
-pub use panes::{Pane, PanePlace, Panes, PanesPlace, PanesResponse, PanesRoom, panes, panes_place};
+pub use panes::{Pane, PanePlace, Panes, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PlacedRow, PointerLook, Row, RowItem, RowResponse, bar_row};
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};

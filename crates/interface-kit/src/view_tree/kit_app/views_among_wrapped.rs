@@ -74,6 +74,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             (!taken_by_wrapped || is_about_the_app(event)) && self.tree.offer_to_scrollers(event);
         let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(event);
         let taken_by_views = self.route_to_views(event, input_taken) || taken_by_scroller;
+        self.leave_pressed_finger_to_its_press(event);
         self.cancel_finger_under_swipe(event);
         if !taken_by_wrapped
             && let Some(under) = self.offer_to_wrapped_under(event, views_first, taken_by_views)
@@ -90,21 +91,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn views_first(&self, event: &HostEvent) -> Option<ViewsFirst> {
-        let point = match &event.kind {
-            HostEventKind::Pointer(pointer) => {
-                if self.views_hold_pointer(pointer) {
-                    return Some(ViewsFirst {
-                        views_at: self.tree.child_count(),
-                    });
-                }
-                match pointer.phase {
-                    PointerPhase::Leave | PointerPhase::Cancel => return None,
-                    PointerPhase::Enter
-                    | PointerPhase::Move
-                    | PointerPhase::Down
-                    | PointerPhase::Up => pointer.position,
-                }
-            }
+        let pointer = match &event.kind {
+            HostEventKind::Pointer(pointer) => pointer,
             HostEventKind::Scroll(scroll) => {
                 return self
                     .tree
@@ -113,8 +101,23 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             }
             _ => return None,
         };
-        self.tree
-            .topmost_view_child_at(point)
+        if self.views_hold_pointer(pointer) {
+            return Some(ViewsFirst {
+                views_at: self.tree.child_count(),
+            });
+        }
+        if matches!(pointer.phase, PointerPhase::Leave | PointerPhase::Cancel) {
+            return None;
+        }
+        let taking_views = self.tree.topmost_view_child_at(pointer.position);
+        let panned_panes = if pointer.kind == PointerKind::Finger {
+            self.tree
+                .topmost_view_child_panned_by_finger_at(pointer.position)
+        } else {
+            None
+        };
+        taking_views
+            .max(panned_panes)
             .map(|views_at| ViewsFirst { views_at })
     }
 
@@ -226,7 +229,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let _ = self.tree.offer_to_wrapped(&cancel);
     }
 
-    fn row_leans_into_swipe(&self, pointer: &PointerEvent) -> bool {
+    pub(super) fn row_leans_into_swipe(&self, pointer: &PointerEvent) -> bool {
         self.row_hold.is_some_and(|hold| {
             self.tree
                 .list_of_path(hold.list())

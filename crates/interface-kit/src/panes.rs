@@ -21,14 +21,10 @@ pub struct PanesRoom {
     pub reduce_motion: bool,
 }
 
-/// What the panes did with a finger's event.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PanesResponse {
-    /// The event moved the panes as part of a pan, or ended one.
     pub taken: bool,
-    /// A pan started with this event, so that whatever else the touch had begun is dropped.
     pub pan_started: bool,
-    /// A pan ended, leaving this pane shown as the panes settle.
     pub settled: Option<usize>,
 }
 
@@ -42,7 +38,7 @@ pub struct PanePlace {
     pub shown: Rect,
 }
 
-/// Where the panes lie.
+/// Where the panes lie, and the finger on them.
 ///
 /// It holds the width they are laid out at, how far right of their laid-out place a finger or a settle has moved
 /// them, an animated value, the pane they rest on or head for, and the finger on them. It is made in a set-up, read and
@@ -90,16 +86,17 @@ impl PanesPlace {
         self.shown.get_untracked_for_kit()
     }
 
-    pub(crate) fn is_live(self) -> bool {
-        self.touch.is_live()
-    }
-
-    pub(crate) fn is_touched(self) -> bool {
-        self.touch.get_untracked_for_kit().is_some()
+    pub(crate) fn holds_a_touch(self) -> bool {
+        self.touch.is_live() && self.touch.get_untracked_for_kit().is_some()
     }
 
     pub(crate) fn holds(self, pointer: host_contract::PointerId) -> bool {
         self.touch_of(pointer).is_some()
+    }
+
+    pub(crate) fn pans_with(self, pointer: host_contract::PointerId) -> bool {
+        self.touch_of(pointer)
+            .is_some_and(|touch| touch.pan.is_some())
     }
 
     fn touch_of(self, pointer: host_contract::PointerId) -> Option<PaneTouch> {
@@ -308,17 +305,6 @@ impl Panes {
     pub fn jump_to(&mut self, pane: usize) {
         let shift = self.place.rest_on(self.shares, pane);
         self.place.jump_to(shift);
-    }
-
-    /// Takes a finger's event at `time`, as the [`panes`] view does once it is [`View::panned_by_finger`]. As a touch
-    /// goes down, `may_pan` says whether it may become a pan.
-    pub fn handle_finger(
-        &mut self,
-        pointer: &PointerEvent,
-        may_pan: bool,
-        time: HostTime,
-    ) -> PanesResponse {
-        self.place.take_finger(self.shares, pointer, may_pan, time)
     }
 
     /// Whether nothing moves the panes without a finger.

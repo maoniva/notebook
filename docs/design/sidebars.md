@@ -90,9 +90,10 @@ The names are a starting point for #126, which may change them as the code asks;
 
 **As built.** #126 made `Sidebars` the desktop's arrangement alone. #140 made the strip a kit control of its own,
 which shares no state with `Sidebars`, and #336 made it `Panes`, which knows no sidebar: it holds the finger's pan and
-its reach over panes of the shares it is given, and takes `handle_finger(pointer, may_pan, time)`, where the shell
-says as a touch goes down whether it may pan (`PanesResponse { taken, pan_started, settled }`, `settled` naming the
-pane the strip settled on). Its shift is the kit's animated value (`docs/design/components.md`, "Animation"), kept in a
+its reach over panes of the shares it is given. Since #567 the strip's panes view takes the finger's pan itself, as
+`View::panned_by_finger(may_pan, on_pan_started, on_settled)` (`docs/design/components.md`, "The panes"): the shell
+writes whether a pan may start into a property, and hears a pan's start and the pane the strip settles on, with the
+lift's time, as actions. Its shift is the kit's animated value (`docs/design/components.md`, "Animation"), kept in a
 `PanesPlace` made with the root's values. The shell turns the panes' places into the same `SidebarPlaces` as
 `Sidebars` gives, so the note list and the info sidebar are placed from either the same way. The model's arrangement is set as the model is made, from
 `primary_pointer`, by `InterfaceModel::with_sidebar_arrangement`; a change of `primary_pointer` while the app runs is
@@ -125,8 +126,8 @@ through.
   while the edge drags, and the same size just left of the app area while it does not, so that it keeps its size and
   draws nothing again as the panel slides (#563). `Sidebars` still moves the panels, works out the widths from an edge's
   drag and gives each button and edge its place, and the shell keeps the widths for saving and shapes the pointer. The
-  wrapped screen `notebook view and sidebars screen` takes none of the desktop sidebars' input: only the strip's pan,
-  offered before the notebook view (`docs/not-yet.md`).
+  wrapped screen `notebook view and sidebars screen` takes none of the sidebars' input: the strip's pan is its panes
+  view's (#567).
 - **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own
@@ -537,22 +538,25 @@ moved sideways, and so are the rectangles the text input document gives the plat
   speed each millisecond and so carries it about 0.4995 s times the speed further, among the panes next to the one
   the pan began on and within its reach. So a slow drag changes pane only past halfway, a moderate swipe changes it
   from well short of halfway, and a flick never goes past the next pane, even one that begins while the strip
-  settles. It sets off at the finger's speed, or still when it was let go against an end. `Panes` gives the
-  pane it settles on as `settled`, which the shell applies as `SettleSidebars`.
+  settles. It sets off at the finger's speed, or still when it was let go against an end. The panes view sends
+  `on_settled` of the pane it settles on and the lift's time, which the shell hears as `AppNews::StripSettled` and
+  applies as `SettleSidebars`.
 - **A pan may not start**:
   - while the notebook's scroll view is dragged or decelerating;
   - where the finger went down on the toolbar, which is where `hit_kind` answers `Toolbar`;
   - while a row of the note list is being swiped;
   - while the model holds the platform's selection drag, the keyboard's caret float or a dragged list item, so
     where a selection owns the drag;
-  - while a menu, a dialog or the calendar of the kit shows.
+  - while a menu, a dialog or the calendar of the kit shows;
+  - where the finger went down on a view's press that took it, such as the notes sidebar's New Note, note order and
+    notebook switcher buttons, which send their action as the touch goes down (#567).
 
   As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth. For the third, the
-  kit's app cancels the wrapped screens' touch, the strip's among them, before it becomes a pan once the list's
-  `finger_leans_into_swipe` says the finger holds a row and has moved to the right more than up or down, so a pan to
-  the left from a row still moves the strip. A menu
-  and a dialog take every press first while they show (#129, #130). A pan that starts also
-  hides the toolbar, and on the strip a sidebar that opens hides it in the model, since the toolbar belongs to the
+  strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the
+  finger holds a row and has moved to the right more than up or down, so a pan to the left from a row still moves the
+  strip (#567). A row is held, not pressed, as the touch goes down, and sends its press on the lift, so it does not
+  refuse a pan as the sixth does. A menu and a dialog take every press first while they show (#129, #130). A pan
+  that starts also hides the toolbar, and on the strip a sidebar that opens hides it in the model, since the toolbar belongs to the
   notebook view sliding aside. Text input starts again with the action that settles the pan, without raising the
   keyboard.
 - **A touch while the strip settles holds it** where it is. A finger lifted without a pan lets it settle on to

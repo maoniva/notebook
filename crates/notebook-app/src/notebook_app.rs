@@ -56,6 +56,7 @@ struct RootValues {
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
     strip_place: PanesPlace,
+    strip_pan_may_start: Reactive<bool>,
     sidebars_on_strip: Reactive<bool>,
     sidebars_beside: Reactive<bool>,
     side_panels_place: Reactive<SidePanelsPlace>,
@@ -91,6 +92,8 @@ enum AppNews {
     NoteActionsDialogAnswered(DialogAnswer),
     ToolbarPointer(PointerEvent, HostTime),
     AnyPointer(PointerEvent, HostTime),
+    StripPanStarted(HostTime),
+    StripSettled(usize, HostTime),
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
@@ -129,6 +132,10 @@ fn make_values(shell: &SharedShell) -> RootValues {
             shell.borrow().info_sidebar_notes(),
         ),
         strip_place,
+        strip_pan_may_start: Reactive::new(
+            "strip pan may start",
+            shell.borrow().strip_pan_may_start(),
+        ),
         sidebars_on_strip: Reactive::new("sidebars on strip", shell.borrow().sidebars_on_strip()),
         sidebars_beside: Reactive::new("sidebars beside", shell.borrow().sidebars_beside()),
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
@@ -180,6 +187,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             shell.borrow_mut().take_toolbar_pointer(&pointer, time);
         }
         AppNews::AnyPointer(pointer, time) => shell.borrow_mut().follow_any_pointer(&pointer, time),
+        AppNews::StripPanStarted(time) => shell.borrow_mut().start_strip_pan(time),
+        AppNews::StripSettled(pane, time) => shell.borrow_mut().settle_strip(pane, time),
     }
     shell
 }

@@ -1,9 +1,6 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
-use host_contract::{
-    EventOutcome, HitKind, HostRequest, HostState, HostTime, PointerEvent, PointerKind,
-    PointerPhase,
-};
+use host_contract::{HostRequest, HostState, HostTime};
 use interface_kit::{OpenSidebars, Panes, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
 use notebook_editor::{Action, SidebarArrangement};
 
@@ -148,34 +145,30 @@ impl NotebookShell {
         })
     }
 
-    pub(super) fn strip_takes_pointer(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-    ) -> Option<EventOutcome> {
-        if pointer.kind != PointerKind::Finger || self.sidebars.strip.is_none() {
-            return None;
-        }
-        let may_pan =
-            pointer.phase == PointerPhase::Down && self.pan_may_start_at(pointer.position);
-        let response = self
-            .sidebars
-            .strip
-            .as_mut()?
-            .handle_finger(pointer, may_pan, time);
-        if response.pan_started {
-            self.drop_touch_for_pan(pointer, time);
-        }
-        if let Some(pane) = response.settled {
-            self.apply_action(Action::SettleSidebars(sides_from(pane)), time);
-        }
-        if !response.taken {
-            return None;
-        }
+    /// Whether a finger's touch going down on the strip may become its pan: not while the notebook view scrolls, a
+    /// dialog shows or the selection owns the drag.
+    #[must_use]
+    pub fn strip_pan_may_start(&self) -> bool {
+        !self.notebook_is_scrolling()
+            && !self.dialog_shows()
+            && !self.model.selection_owns_the_drag()
+    }
+
+    /// Follows the strip's pan starting at `time`, once the kit has cancelled the touch for the wrapped screen: the
+    /// toolbar hides and stops scrolling, and text input stops.
+    pub fn start_strip_pan(&mut self, time: HostTime) {
+        self.apply_action(Action::HideToolbar, time);
+        self.stop_toolbar_scrolling();
+        self.stop_text_input();
+    }
+
+    /// Opens the sidebars the strip settles on, `pane` of its panes, as the finger lifts at `time`, and follows it with
+    /// the text column and the note list.
+    pub fn settle_strip(&mut self, pane: usize, time: HostTime) {
+        self.apply_action(Action::SettleSidebars(sides_from(pane)), time);
         self.follow_text_column();
         self.keep_note_list_in_place(time);
         self.requests.push(HostRequest::Frame);
-        Some(EventOutcome::Handled)
     }
 
     pub(super) fn notebook_scroller_region(&self) -> Rect {
@@ -192,10 +185,9 @@ impl NotebookShell {
         )
     }
 
-    pub(super) fn strip_holds(&self, point: Point) -> bool {
-        self.strip_places().is_some_and(|places| {
-            places.left.shown.contains(point) || places.right.shown.contains(point)
-        })
+    pub(super) fn strip_side_panes_hold(&self, point: Point) -> bool {
+        self.strip_places()
+            .is_some_and(|places| places.a_sidebar_shows_at(point))
     }
 
     /// The paper fading in over the bottom of the strip's notebook view, below the part the host covers: none where
@@ -208,25 +200,6 @@ impl NotebookShell {
             depth: whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED),
             paper: self.bounced_picture(state).theme.paper,
         })
-    }
-
-    fn pan_may_start_at(&self, point: Point) -> bool {
-        !self.notebook_is_scrolling()
-            && !self.dialog_shows()
-            && self.kind_of_hit(point) != HitKind::Toolbar
-            && !self.model.selection_owns_the_drag()
-    }
-
-    fn drop_touch_for_pan(&mut self, pointer: &PointerEvent, time: HostTime) {
-        let cancel = PointerEvent {
-            phase: PointerPhase::Cancel,
-            button: None,
-            ..*pointer
-        };
-        let _ = self.handle_pointer_beside_the_strip(cancel, time);
-        self.apply_action(Action::HideToolbar, time);
-        self.stop_toolbar_scrolling();
-        self.stop_text_input();
     }
 }
 

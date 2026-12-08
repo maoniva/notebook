@@ -36,6 +36,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
         .info_sidebar_notes
         .set(time_part(INFO_SIDEBAR_NOTES, || shell.info_sidebar_notes()));
     values.sidebars_on_strip.set(shell.sidebars_on_strip());
+    values.strip_pan_may_start.set(shell.strip_pan_may_start());
     values.sidebars_beside.set(shell.sidebars_beside());
     values.side_panels_place.set(shell.side_panels_place());
     values.sidebar_chrome.stamp(shell);
