@@ -145,6 +145,12 @@ impl DependencyGraph {
         self.features.get(package).map_or(&[], Vec::as_slice)
     }
 
+    /// Whether the workspace's build turns on `feature` in `package`, with each crate's default features and no
+    /// others.
+    pub fn feature_on(&self, package: &str, feature: &str) -> bool {
+        self.features_on(package).iter().any(|on| on == feature)
+    }
+
     /// Every direct dependency of every workspace crate, sorted by the crate and then the dependency.
     pub fn member_dependencies(&self) -> Vec<Dependency> {
         let mut found = Vec::new();

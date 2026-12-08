@@ -27,6 +27,7 @@ mod library_versions;
 mod lint_markers;
 mod named_dependencies;
 mod not_yet_rows;
+mod part_timing_switch;
 mod platform_checks;
 mod platforms;
 mod pre_push;

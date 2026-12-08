@@ -55,14 +55,26 @@ const GENERATE_PROGRAM: &str = "target/release/generate-library";
 const WAIT_BEFORE_LAUNCH: Duration = Duration::from_millis(1500);
 
 /// Builds the programs a measurement runs, in release.
+///
+/// `notebook-desktop` is built with part timing on in a cargo call of its own, so that the test host's programs are
+/// built without it.
 pub fn build_programs(root: &Path) -> Result<(), String> {
     run_to_end(
         Command::new("cargo")
-            .args(["build", "--locked", "--release"])
-            .args(["-p", "notebook-desktop", "-p", "notebook-test-support"])
+            .args(["build", "--locked", "--release", "-p", "notebook-desktop"])
+            .args(["--features", "part-timing", "--bin", "notebook-desktop"])
+            .current_dir(root),
+    )?;
+    run_to_end(
+        Command::new("cargo")
             .args([
-                "--bin",
-                "notebook-desktop",
+                "build",
+                "--locked",
+                "--release",
+                "-p",
+                "notebook-test-support",
+            ])
+            .args([
                 "--bin",
                 "generate-library",
                 "--bin",
