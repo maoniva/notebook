@@ -245,14 +245,30 @@ fn dragging_the_inner_edge_sets_the_width_within_its_range_and_pushes_the_middle
     requests_of(&mut sidebars);
     assert!(
         sidebars
-            .handle_pointer(&mouse(PointerPhase::Down, 246.0, 300.0), at(10))
+            .drag_edge(
+                SidebarSide::Left,
+                &mouse(PointerPhase::Down, 246.0, 300.0),
+                at(10)
+            )
             .taken
     );
-    sidebars.handle_pointer(&mouse(PointerPhase::Move, 296.0, 310.0), at(20));
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Move, 296.0, 310.0),
+        at(20),
+    );
     assert_eq!(sidebars.places().left.shown, rect(0.0, 300.0));
     assert_eq!(sidebars.places().middle, rect(300.0, 688.0));
-    sidebars.handle_pointer(&mouse(PointerPhase::Move, 600.0, 310.0), at(30));
-    sidebars.handle_pointer(&mouse(PointerPhase::Up, 600.0, 310.0), at(40));
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Move, 600.0, 310.0),
+        at(30),
+    );
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Up, 600.0, 310.0),
+        at(40),
+    );
     assert_eq!(sidebars.widths().left, 400.0);
     assert_eq!(sidebars.places().middle, rect(400.0, 688.0));
     assert_eq!(
@@ -272,9 +288,21 @@ fn a_drag_ending_between_pixels_as_a_trackpad_s_can_sets_the_nearest_whole_width
         room(1200.0, WindowGrowth::EitherSide),
         at(0),
     );
-    sidebars.handle_pointer(&mouse(PointerPhase::Down, 246.0, 300.0), at(10));
-    sidebars.handle_pointer(&mouse(PointerPhase::Move, 296.3, 310.0), at(20));
-    sidebars.handle_pointer(&mouse(PointerPhase::Up, 296.3, 310.0), at(30));
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Down, 246.0, 300.0),
+        at(10),
+    );
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Move, 296.3, 310.0),
+        at(20),
+    );
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Up, 296.3, 310.0),
+        at(30),
+    );
 
     assert_eq!(
         (sidebars.widths().left, sidebars.places().left.shown),
@@ -291,8 +319,16 @@ fn a_drag_with_nowhere_to_push_the_middle_part_asks_for_room_on_the_far_side() {
     );
     assert_eq!(sidebars.places().middle, rect(250.0, 688.0));
     requests_of(&mut sidebars);
-    sidebars.handle_pointer(&mouse(PointerPhase::Down, 250.0, 300.0), at(10));
-    sidebars.handle_pointer(&mouse(PointerPhase::Move, 350.0, 300.0), at(20));
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Down, 250.0, 300.0),
+        at(10),
+    );
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Move, 350.0, 300.0),
+        at(20),
+    );
     assert_eq!(sidebars.widths().left, 312.0);
     assert_eq!(
         requests_of(&mut sidebars),
@@ -318,22 +354,77 @@ fn where_no_room_can_come_a_drag_narrows_the_middle_part_down_to_its_least() {
         at(0),
     );
     assert_eq!(sidebars.places().middle, rect(250.0, 550.0));
-    sidebars.handle_pointer(&mouse(PointerPhase::Down, 250.0, 300.0), at(10));
-    sidebars.handle_pointer(&mouse(PointerPhase::Move, 400.0, 300.0), at(20));
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Down, 250.0, 300.0),
+        at(10),
+    );
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Move, 400.0, 300.0),
+        at(20),
+    );
     assert_eq!(sidebars.widths().left, 360.0);
     assert_eq!(sidebars.places().middle, rect(360.0, 440.0));
 }
 
 #[test]
-fn the_edge_takes_no_press_while_the_sidebar_is_closed() {
+fn the_edge_lies_left_of_the_area_and_takes_no_press_while_the_sidebar_is_closed() {
     let mut sidebars = closed_in(1200.0, WindowGrowth::EitherSide);
-    let response = sidebars.handle_pointer(&mouse(PointerPhase::Down, 250.0, 300.0), at(10));
+    assert_eq!(sidebars.edge_place(SidebarSide::Left), rect(-16.0, 16.0));
+    let response = sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Down, 250.0, 300.0),
+        at(10),
+    );
     assert!(!response.taken);
 }
 
 #[test]
-fn a_shown_button_is_placed_in_its_corner_and_its_press_is_left_to_the_view_that_draws_it() {
-    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT)
+fn an_open_sidebar_s_edge_lies_across_its_inner_edge_the_whole_height() {
+    let sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT).opened(
+        OpenSidebars {
+            left: true,
+            right: true,
+        },
+        room(1200.0, WindowGrowth::EitherSide),
+        at(0),
+    );
+    assert_eq!(
+        (
+            sidebars.edge_place(SidebarSide::Left),
+            sidebars.edge_place(SidebarSide::Right)
+        ),
+        (rect(242.0, 16.0), rect(962.0, 16.0))
+    );
+}
+
+#[test]
+fn the_pointer_over_an_edge_is_over_it_until_it_leaves() {
+    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT).opened(
+        LEFT_OPEN,
+        room(1200.0, WindowGrowth::EitherSide),
+        at(0),
+    );
+    let over = sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Move, 250.0, 300.0),
+        at(10),
+    );
+    let left = sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Leave, 270.0, 300.0),
+        at(20),
+    );
+    assert_eq!(
+        (over.over_edge, over.taken, left.over_edge, left.taken),
+        (true, false, false, false)
+    );
+}
+
+#[test]
+fn a_shown_button_is_placed_in_its_corner() {
+    let sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT)
         .with_buttons(true, false)
         .opened(LEFT_OPEN, room(1200.0, WindowGrowth::EitherSide), at(0));
     assert_eq!(
@@ -341,13 +432,6 @@ fn a_shown_button_is_placed_in_its_corner_and_its_press_is_left_to_the_view_that
         Some(Rect::new(Point::new(12.0, 12.0), Size::new(28.0, 26.0)))
     );
     assert_eq!(sidebars.button_place(SidebarSide::Right), None);
-    let pressed = sidebars.handle_pointer(&mouse(PointerPhase::Down, 20.0, 20.0), at(10));
-    let released = sidebars.handle_pointer(&mouse(PointerPhase::Up, 20.0, 20.0), at(20));
-    assert_eq!(
-        (pressed.redraw, released.redraw),
-        (false, false),
-        "the division draws no held button"
-    );
 }
 
 #[test]

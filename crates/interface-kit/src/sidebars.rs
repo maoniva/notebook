@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Scale, Size};
-use host_contract::{HostRequest, HostTime, PointerEvent, WindowGrowth};
+use host_contract::{HostRequest, HostTime, WindowGrowth};
 
 use crate::{SpringValue, Theme};
 
@@ -300,12 +300,6 @@ impl Sidebars {
     #[must_use]
     pub fn is_still(&self) -> bool {
         self.springs_still() && self.awaited_room.is_none()
-    }
-
-    /// Takes a press, a move and a release of the pointer on an open sidebar's inner edge, which drag its width.
-    pub fn handle_pointer(&mut self, pointer: &PointerEvent, time: HostTime) -> SidebarsResponse {
-        self.advance(time);
-        self.drag_edge(pointer)
     }
 
     /// Where each part lies now.

@@ -74,6 +74,7 @@ enum AppNews {
     NoteOrderInHeader,
     NotebookSwitcherPressed,
     SidebarButtonPressed(notebook_editor::Sidebar),
+    SidebarEdgePointer(notebook_editor::Sidebar, PointerEvent, HostTime),
     ControlUsedByKey(crate::shell::ControlUsedByKey),
     NoteRowPressed(NoteRowPress),
     NotesSidebarMenuChose(NotesSidebarMenuItem),
@@ -150,6 +151,11 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
         AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
+        AppNews::SidebarEdgePointer(sidebar, pointer, time) => {
+            shell
+                .borrow_mut()
+                .take_sidebar_edge_pointer(sidebar, &pointer, time);
+        }
         AppNews::ControlUsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
         AppNews::NotesSidebarMenuChose(item) => {
@@ -206,7 +212,6 @@ fn root(values: &RootValues) -> View<AppNews> {
         values.described.notebook_view(),
         values.described.new_note_control(),
         component(WrappedScreen::NAME, values.shell, wrapped_screen),
-        values.described.sidebars(),
         shown_when(
             values.sidebars_on_strip,
             "strip",

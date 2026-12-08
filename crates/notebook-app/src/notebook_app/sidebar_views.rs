@@ -1,3 +1,4 @@
+use host_contract::HitKind;
 use interface_kit::{
     DrawnSidebarPanel, Pane, PanesPlace, Role, SidePanelsPlace, View, column, component, panes,
     side_panels,
@@ -15,7 +16,7 @@ use reactive_values::{Reactive, Readable, Worker, worker_on};
 
 use super::chrome_values::ChromeValues;
 use super::notebook_view_leaf::NotebookViewValues;
-use super::sidebar_chrome::{FadedChrome, SidebarButtonValues};
+use super::sidebar_chrome::{FadedChrome, SidebarButtonValues, SidebarEdgeValues};
 use super::{AppNews, RootValues, WHOLE_AREA};
 use crate::interface_values::InterfaceValues;
 use crate::shell::{
@@ -131,6 +132,8 @@ pub(super) struct SidePanelsProps {
     info_panel: FadedChrome<DrawnSidebarPanel>,
     notes_button: SidebarButtonValues,
     info_button: SidebarButtonValues,
+    notes_edge: SidebarEdgeValues,
+    info_edge: SidebarEdgeValues,
 }
 
 pub(super) const fn strip_props(values: &RootValues) -> StripProps {
@@ -150,6 +153,8 @@ pub(super) const fn side_panels_props(values: &RootValues) -> SidePanelsProps {
         info_panel: values.sidebar_chrome.info_panel,
         notes_button: values.sidebar_chrome.notes_button,
         info_button: values.sidebar_chrome.info_button,
+        notes_edge: values.sidebar_chrome.notes_edge,
+        info_edge: values.sidebar_chrome.info_edge,
     }
 }
 
@@ -205,18 +210,30 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
     column(vec![
         side_panels(
             props.place,
-            column(vec![
-                props.notes_panel.view("notes sidebar panel drawing"),
-                props.sidebars.notes_sidebar_views(),
-            ])
-            .style(WHOLE_AREA),
+            described_side_pane(
+                notebook_notes_sidebar::NOTES_SIDEBAR.control,
+                "Notes Sidebar",
+                column(vec![
+                    props.notes_panel.view("notes sidebar panel drawing"),
+                    props.sidebars.notes_sidebar_views(),
+                ])
+                .style(WHOLE_AREA),
+            )
+            .hit_kind(HitKind::Control),
             column(Vec::new()),
-            column(vec![
-                props.info_panel.view("info sidebar panel drawing"),
-                props.sidebars.info_sidebar_views(),
-            ])
-            .style(WHOLE_AREA),
+            described_side_pane(
+                INFO_SIDEBAR.control,
+                "Info Sidebar",
+                column(vec![
+                    props.info_panel.view("info sidebar panel drawing"),
+                    props.sidebars.info_sidebar_views(),
+                ])
+                .style(WHOLE_AREA),
+            )
+            .hit_kind(HitKind::Control),
         ),
+        props.notes_edge.view(),
+        props.info_edge.view(),
         props.notes_button.view(),
         props.info_button.view(),
     ])

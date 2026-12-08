@@ -1,6 +1,6 @@
-use geometry::Point;
+use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostRequest, PointerButton, PointerEvent, PointerKind, PointerPhase, WindowGrowth,
+    HostRequest, HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase, WindowGrowth,
     WindowGrowthMotion,
 };
 
@@ -24,12 +24,19 @@ impl SidebarSide {
 }
 
 impl Sidebars {
-    pub(super) fn drag_edge(&mut self, pointer: &PointerEvent) -> SidebarsResponse {
-        let x = pointer.position.x;
+    /// Takes a pointer event that the view of `side`'s inner edge was given: a mouse over it, its leave, and a
+    /// primary press of the mouse on it with the moves and the release that follow, which drag the sidebar's width.
+    pub fn drag_edge(
+        &mut self,
+        side: SidebarSide,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) -> SidebarsResponse {
+        self.advance(time);
         let primary = pointer.button == Some(PointerButton::Primary);
         match (pointer.phase, self.drag) {
             (PointerPhase::Move | PointerPhase::Enter, Some(_)) => {
-                self.set_dragged_width(x);
+                self.set_dragged_width(pointer.position.x);
                 taken()
             }
             (PointerPhase::Up, Some(_)) if primary => {
@@ -41,14 +48,32 @@ impl Sidebars {
                 taken()
             }
             (PointerPhase::Down, None) if primary && pointer.kind != PointerKind::Finger => {
-                self.start_drag(pointer.position)
+                self.start_drag(side, pointer.position)
             }
             (PointerPhase::Move | PointerPhase::Enter, None) => SidebarsResponse {
-                over_edge: self.edge_under(pointer.position).is_some(),
+                over_edge: self.edge_takes_presses(side),
                 ..SidebarsResponse::default()
             },
             _ => SidebarsResponse::default(),
         }
+    }
+
+    /// Where the view of `side`'s inner edge lies: across the edge, as wide as the theme's handle, the whole height,
+    /// while the sidebar is open far enough for its edge to drag, and at the same size just left of the area while it
+    /// is not, where no press lands, so that the view keeps its size and draws nothing again as the sidebar opens and
+    /// closes.
+    #[must_use]
+    pub fn edge_place(&self, side: SidebarSide) -> Rect {
+        let handle_width = f32::from(self.theme.sizes.sidebar_edge_handle_width);
+        let left = if self.edge_takes_presses(side) {
+            self.inner_edge(side) - handle_width / 2.0
+        } else {
+            -handle_width
+        };
+        Rect::new(
+            Point::new(left, 0.0),
+            Size::new(handle_width, self.area().height),
+        )
     }
 
     pub(super) fn take_room_for_drag(&mut self, widened_by: f32) {
@@ -64,10 +89,10 @@ impl Sidebars {
         self.set_dragged_width(pointer_x);
     }
 
-    fn start_drag(&mut self, point: Point) -> SidebarsResponse {
-        let Some(side) = self.edge_under(point) else {
+    fn start_drag(&mut self, side: SidebarSide, point: Point) -> SidebarsResponse {
+        if !self.edge_takes_presses(side) {
             return SidebarsResponse::default();
-        };
+        }
         self.drag = Some(EdgeDrag {
             side,
             grab: point.x - self.inner_edge(side),
@@ -75,21 +100,6 @@ impl Sidebars {
             room_asked: 0.0,
         });
         taken()
-    }
-
-    fn edge_under(&self, point: Point) -> Option<SidebarSide> {
-        let half_handle = f32::from(self.theme.sizes.sidebar_edge_handle_width) / 2.0;
-        let height = self.area().height;
-        [SidebarSide::Left, SidebarSide::Right]
-            .into_iter()
-            .filter(|side| self.edge_takes_presses(*side))
-            .find(|side| {
-                let edge = self.inner_edge(*side);
-                point.y >= 0.0
-                    && point.y < height
-                    && point.x >= edge - half_handle
-                    && point.x < edge + half_handle
-            })
     }
 
     fn inner_edge(&self, side: SidebarSide) -> f32 {
