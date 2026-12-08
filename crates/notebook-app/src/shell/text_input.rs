@@ -11,8 +11,13 @@ use notebook_model::{BlockId, Selection, TextPosition};
 use super::NotebookShell;
 use crate::caret_placing::NotesShift;
 use notebook_view::{NotebookView, PlacedBlock};
+use part_timing::time_part;
 
 mod composing;
+
+const READ_SELECTION_AND_FIND_POSITIONS: &str = "read_selection_and_find_positions";
+const WAIT_FOR_STORAGE: &str = "wait_for_storage";
+const APPLY_TYPED_TEXT: &str = "apply_typed_text";
 
 const NOTE_TEXT: InputContentType = InputContentType {
     multiline: true,
@@ -184,6 +189,15 @@ impl NotebookShell {
         }
     }
 
+    fn typed_over_positions(&mut self, range: InputRange) -> Option<TextRange> {
+        let range = self.input_range_after_reading_selection(range)?;
+        let over = self.input_range_positions(range);
+        if over.is_none() {
+            self.hide_toolbar();
+        }
+        over
+    }
+
     fn input_range_positions(&self, range: InputRange) -> Option<TextRange> {
         let input = self.input_text();
         Some(TextRange {
@@ -327,21 +341,21 @@ impl TextInputDocument for NotebookShell {
 
     fn replace_range(&mut self, range: InputRange, text: &str) {
         self.close_open_menu();
-        let Some(range) = self.input_range_after_reading_selection(range) else {
+        let Some(over) = time_part(READ_SELECTION_AND_FIND_POSITIONS, || {
+            self.typed_over_positions(range)
+        }) else {
             return;
         };
-        let Some(over) = self.input_range_positions(range) else {
-            self.hide_toolbar();
-            return;
-        };
-        self.wait_for_storage();
-        self.apply_action(
-            Action::Type {
-                over,
-                text: text.to_owned(),
-            },
-            self.last_event_time,
-        );
+        time_part(WAIT_FOR_STORAGE, || self.wait_for_storage());
+        time_part(APPLY_TYPED_TEXT, || {
+            self.apply_action(
+                Action::Type {
+                    over,
+                    text: text.to_owned(),
+                },
+                self.last_event_time,
+            )
+        });
     }
 
     fn set_composing(&mut self, composition: Composition) {

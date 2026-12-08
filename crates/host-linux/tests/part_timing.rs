@@ -96,3 +96,34 @@ fn a_take_of_the_app_s_requests_that_ends_composing_is_one_part() {
         ]
     );
 }
+
+#[test]
+fn a_typed_letter_the_kit_ignores_is_typed_over_the_selection_as_one_part_before_the_take_of_the_app_s_requests()
+ {
+    let mut host = WindowHost::new(ControlsApp::new(ControlsPage::Field), SURFACE, at(0));
+    host.frame(at(5));
+    let _parts_of_the_start = take_timed_parts();
+    part_timing::set_part_timing_clock(part_timing::part_timing_clock_counting_reads);
+
+    host.press_key(letter_n(), at(10));
+
+    assert_eq!(
+        take_timed_parts(),
+        [
+            part("apply_key", None, 3),
+            part("stamp_values", Some("apply_key"), 1),
+            part("take_app_requests", None, 5),
+            part("drain_requests", Some("take_app_requests"), 3),
+            part("text_input_changes", Some("drain_requests"), 1),
+            part("pass_thread_wakes", None, 1),
+            part("type_over_selection", None, 1),
+            part("take_app_requests", None, 13),
+            part("drain_requests", Some("take_app_requests"), 11),
+            part("written_text_input", Some("drain_requests"), 7),
+            part("stamp_values", Some("written_text_input"), 1),
+            part("layout", Some("written_text_input"), 3),
+            part("view_tree_update", Some("layout"), 1),
+            part("text_input_changes", Some("drain_requests"), 1),
+        ]
+    );
+}

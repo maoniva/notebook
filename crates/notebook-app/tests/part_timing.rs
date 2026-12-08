@@ -150,3 +150,33 @@ fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of
         ]
     );
 }
+
+const STEPS_OF_TYPING_OVER_A_RANGE: [&str; 3] = [
+    "read_selection_and_find_positions",
+    "wait_for_storage",
+    "apply_typed_text",
+];
+
+#[test]
+fn typing_a_letter_over_the_selection_times_reading_it_waiting_for_storage_and_applying_the_text_apart()
+ {
+    let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
+    host.refresh();
+    set_part_timing_clock(part_timing_clock_counting_reads);
+    let _parts_of_the_start = take_timed_parts();
+
+    host.send_key(character_key("n", Modifiers::NONE, KeyState::Pressed));
+
+    let steps: Vec<TimedPart> = take_timed_parts()
+        .into_iter()
+        .filter(|timed| STEPS_OF_TYPING_OVER_A_RANGE.contains(&timed.name))
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            part("read_selection_and_find_positions", None, 1),
+            part("wait_for_storage", None, 1),
+            part("apply_typed_text", None, 1),
+        ]
+    );
+}

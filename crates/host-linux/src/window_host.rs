@@ -13,6 +13,8 @@ use host_contract::{
 };
 
 use super::linux;
+use crate::timed_parts::TYPE_OVER_SELECTION;
+use part_timing::time_part;
 
 mod input_method;
 mod requests_and_wakes;
@@ -318,10 +320,12 @@ impl<A: App> WindowHost<A> {
         if self.text_input.is_none() {
             return;
         }
-        if let Some(document) = self.app.text_input() {
-            let selection = document.selection().range();
-            document.replace_range(selection, text);
-        }
+        time_part(TYPE_OVER_SELECTION, || {
+            if let Some(document) = self.app.text_input() {
+                let selection = document.selection().range();
+                document.replace_range(selection, text);
+            }
+        });
         self.input_method.stale = true;
         self.take_app_requests();
     }

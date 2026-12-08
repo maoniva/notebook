@@ -21,7 +21,8 @@
 //! only `livetree task verify`'s run of its tests turns on, drawing the notebook view inside each stamp is timed as
 //! the part `draw_notebook_view_when_due`, and nine values the stamp builds only to compare with the kept one, the
 //! toolbar's descriptions and the shell's four, the info sidebar's notes, the note list's look and the clones of the
-//! search text and the composition, each as a part named after it (`docs/architecture.md`, rule 29).
+//! search text and the composition, each as a part named after it, and the shell's steps of typing text over a range,
+//! `read_selection_and_find_positions`, `wait_for_storage` and `apply_typed_text` (`docs/architecture.md`, rule 29).
 
 mod block_layouts;
 mod caret_placing;
