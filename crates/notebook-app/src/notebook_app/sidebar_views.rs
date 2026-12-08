@@ -175,13 +175,13 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
     side_panels(
         props.place,
         column(vec![
-            props.notes_panel.view("notes sidebar fill"),
+            props.notes_panel.view("notes sidebar panel drawing"),
             props.sidebars.notes_sidebar_views(),
         ])
         .style(WHOLE_AREA),
         column(Vec::new()),
         column(vec![
-            props.info_panel.view("info sidebar fill"),
+            props.info_panel.view("info sidebar panel drawing"),
             props.sidebars.info_sidebar_views(),
         ])
         .style(WHOLE_AREA),

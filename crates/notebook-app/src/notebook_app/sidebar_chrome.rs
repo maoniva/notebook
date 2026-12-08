@@ -25,7 +25,6 @@ impl DrawnChrome for DrawnSidebarButton {
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct FadedChrome<T: 'static> {
-    sidebar: Sidebar,
     region: ChromeRegion,
     drawn_of_sidebar: fn(&NotebookShell, Sidebar) -> Option<T>,
     drawn: Reactive<Option<T>>,
@@ -44,18 +43,17 @@ impl<T: DrawnChrome> FadedChrome<T> {
         names: &ChromeNames,
         drawn_of_sidebar: fn(&NotebookShell, Sidebar) -> Option<T>,
     ) -> Self {
-        let (ChromeRegion::Sidebar(sidebar) | ChromeRegion::SidebarButton(sidebar)) = region;
         Self {
-            sidebar,
             region,
             drawn_of_sidebar,
-            drawn: Reactive::new(names.drawn, drawn_of_sidebar(shell, sidebar)),
+            drawn: Reactive::new(names.drawn, drawn_of_sidebar(shell, sidebar_of(region))),
             opacity: Reactive::new(names.opacity, shell.chrome_region_opacity(region)),
         }
     }
 
     fn stamp(self, shell: &NotebookShell) {
-        self.drawn.set((self.drawn_of_sidebar)(shell, self.sidebar));
+        self.drawn
+            .set((self.drawn_of_sidebar)(shell, sidebar_of(self.region)));
         self.opacity.set(shell.chrome_region_opacity(self.region));
     }
 
@@ -72,6 +70,12 @@ impl<T: DrawnChrome> FadedChrome<T> {
                 ..GroupNumbers::NONE
             })
             .style(WHOLE_AREA)
+    }
+}
+
+const fn sidebar_of(region: ChromeRegion) -> Sidebar {
+    match region {
+        ChromeRegion::Sidebar(sidebar) | ChromeRegion::SidebarButton(sidebar) => sidebar,
     }
 }
 

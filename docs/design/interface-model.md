@@ -501,9 +501,8 @@ The shell keeps the record as a cache, for hit testing and for scripts. #97 buil
 Since #331 the kit's app runs these steps: the notebook view's screen advances the shell before each frame, each
 screen draws its part through views, and the notebook view draws through `NotebookShell::draw_notebook_view_when_due`,
 which takes the shell mutably, since the notebook view keeps the record and decides whether to keep the frame (ADR
-0013). Drawing writes nothing else, which a test holds
-(`notebook-app`'s `tests/drawing.rs`) where the shared reference held it before (`docs/design/components.md`, "The
-kit's app").
+0013). Drawing writes nothing else, which a test holds (`notebook-app`'s `tests/drawing.rs`) where the shared reference
+held it before (`docs/design/components.md`, "The kit's app").
 
 ## The stages
 
