@@ -3,7 +3,8 @@ use std::rc::Rc;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, TextInputDocument, ThreadWaker,
+    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, PointerId, TextInputDocument,
+    ThreadWaker,
 };
 use part_timing::time_part;
 use reactive_values::{
@@ -46,6 +47,12 @@ mod window_focus;
 
 use event_kinds::{is_about_the_host, is_key_press};
 use timed_parts::{APPLY_KEY, DRAIN_REQUESTS, LAYOUT, VIEW_TREE_UPDATE};
+
+#[derive(Clone, Copy)]
+pub(super) struct HeldPress {
+    pointer: PointerId,
+    held: Reactive<bool>,
+}
 
 /// What an app gives the kit's app: its model and the plain functions around it.
 #[derive(Debug)]
@@ -107,6 +114,7 @@ pub struct KitApp<M, V, A> {
     window_focused: bool,
     requests: KitRequests<A>,
     pointer_holder: Option<(Rc<dyn Leaf<A>>, Point)>,
+    held_press: Option<HeldPress>,
     text_input_control: Option<ControlId>,
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<String>,
@@ -177,6 +185,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             window_focused: false,
             requests: KitRequests::new(),
             pointer_holder: None,
+            held_press: None,
             text_input_control: None,
             lent_document: None,
             drawn_again: Vec::new(),

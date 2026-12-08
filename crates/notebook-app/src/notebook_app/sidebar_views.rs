@@ -15,7 +15,7 @@ use reactive_values::{Reactive, Readable, Worker, worker_on};
 
 use super::chrome_values::ChromeValues;
 use super::notebook_view_leaf::NotebookViewValues;
-use super::sidebar_chrome::FadedChrome;
+use super::sidebar_chrome::{FadedChrome, SidebarButtonValues};
 use super::{AppNews, RootValues, WHOLE_AREA};
 use crate::interface_values::InterfaceValues;
 use crate::shell::{
@@ -129,6 +129,8 @@ pub(super) struct SidePanelsProps {
     place: Reactive<SidePanelsPlace>,
     notes_panel: FadedChrome<DrawnSidebarPanel>,
     info_panel: FadedChrome<DrawnSidebarPanel>,
+    notes_button: SidebarButtonValues,
+    info_button: SidebarButtonValues,
 }
 
 pub(super) const fn strip_props(values: &RootValues) -> StripProps {
@@ -146,6 +148,8 @@ pub(super) const fn side_panels_props(values: &RootValues) -> SidePanelsProps {
         place: values.side_panels_place,
         notes_panel: values.sidebar_chrome.notes_panel,
         info_panel: values.sidebar_chrome.info_panel,
+        notes_button: values.sidebar_chrome.notes_button,
+        info_button: values.sidebar_chrome.info_button,
     }
 }
 
@@ -198,20 +202,25 @@ fn described_side_pane(
 }
 
 pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
-    side_panels(
-        props.place,
-        column(vec![
-            props.notes_panel.view("notes sidebar panel drawing"),
-            props.sidebars.notes_sidebar_views(),
-        ])
-        .style(WHOLE_AREA),
-        column(Vec::new()),
-        column(vec![
-            props.info_panel.view("info sidebar panel drawing"),
-            props.sidebars.info_sidebar_views(),
-        ])
-        .style(WHOLE_AREA),
-    )
+    column(vec![
+        side_panels(
+            props.place,
+            column(vec![
+                props.notes_panel.view("notes sidebar panel drawing"),
+                props.sidebars.notes_sidebar_views(),
+            ])
+            .style(WHOLE_AREA),
+            column(Vec::new()),
+            column(vec![
+                props.info_panel.view("info sidebar panel drawing"),
+                props.sidebars.info_sidebar_views(),
+            ])
+            .style(WHOLE_AREA),
+        ),
+        props.notes_button.view(),
+        props.info_button.view(),
+    ])
+    .style(WHOLE_AREA)
 }
 
 pub(super) fn make_search(

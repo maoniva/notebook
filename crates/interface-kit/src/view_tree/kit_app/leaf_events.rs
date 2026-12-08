@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use geometry::Point;
 use host_contract::{
-    EventOutcome, HostRequest, HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase,
-    TextCommand, TextInputDocument, TextInputRequest,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerButton, PointerEvent,
+    PointerKind, PointerPhase, TextCommand, TextInputDocument, TextInputRequest,
 };
 use part_timing::time_part;
 use reactive_values::revision;
@@ -11,8 +11,8 @@ use reactive_values::revision;
 use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
-use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
+use crate::view_tree::kit_app::{HeldPress, KitApp};
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
@@ -76,11 +76,41 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if pointer.button == Some(PointerButton::Primary) && self.hold_row(pointer, point, time) {
             return true;
         }
-        let Some((action, haptic)) = self.tree.press_at(point) else {
+        self.press_view_at(pointer, point)
+    }
+
+    fn press_view_at(&mut self, pointer: &PointerEvent, point: Point) -> bool {
+        let Some(press) = self.tree.press_at(point) else {
             return false;
         };
-        self.requests.press(action.clone(), haptic);
+        let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
+        self.requests.press(action, haptic);
+        self.let_go_of_held_press();
+        held.set(true);
+        self.held_press = Some(HeldPress {
+            pointer: pointer.pointer,
+            held,
+        });
         true
+    }
+
+    pub(super) fn let_go_when_the_pressing_pointer_lifts(&mut self, event: &HostEvent) {
+        if let HostEventKind::Pointer(pointer) = &event.kind
+            && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
+            && self
+                .held_press
+                .is_some_and(|press| press.pointer == pointer.pointer)
+        {
+            self.let_go_of_held_press();
+        }
+    }
+
+    fn let_go_of_held_press(&mut self) {
+        if let Some(press) = self.held_press.take()
+            && press.held.is_live()
+        {
+            press.held.set(false);
+        }
     }
 
     fn pointer_to_holder(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {

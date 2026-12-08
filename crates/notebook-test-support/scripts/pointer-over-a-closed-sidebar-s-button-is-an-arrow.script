@@ -1,0 +1,30 @@
+# The button that opens the notes sidebar keeps the arrow pointer while its sidebar is closed and text has scrolled
+# under it, and a press on it opens the sidebar, as a press on a control does, without moving the focus.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+expect text area "Notebook" is focused
+press keys for show or hide notes sidebar
+wait 600 ms
+refresh
+expect no group "Notes Sidebar"
+scroll 200 pixels down
+refresh
+move pointer to 26 25
+expect pointer shape arrow
+click button "Show Notes Sidebar"
+expect handled
+expect button "Show Notes Sidebar" is on
+expect focus on text area "Notebook"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 600 ms
+refresh
+wait 400 ms
+refresh

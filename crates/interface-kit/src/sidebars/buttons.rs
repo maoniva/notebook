@@ -1,12 +1,9 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
 
 use super::{SidebarSide, Sidebars};
 use crate::header_button::{DrawnHeaderButton, HeaderButtonLook};
-use crate::{
-    ControlDescription, ControlId, ControlState, ControlStates, Picture, PictureStep, Role, Theme,
-};
+use crate::{ControlDescription, ControlId, ControlStates, Picture, PictureStep, Role, Theme};
 
 const LEFT_SIDEBAR: Picture = Picture {
     steps: &[
@@ -36,8 +33,6 @@ const RIGHT_SIDEBAR: Picture = Picture {
 pub(super) struct SidebarButtons {
     pub(super) left: bool,
     pub(super) right: bool,
-    hovered: Option<SidebarSide>,
-    held: Option<SidebarSide>,
 }
 
 impl Sidebars {
@@ -78,118 +73,63 @@ impl Sidebars {
         Some(Rect::new(origin, button_size))
     }
 
-    /// Describes the sidebar of `side` while any of it shows, as a group, and its button while it is shown, as a
-    /// button shown on while the sidebar is open, each with the id and the label its user names.
+    /// Describes the sidebar of `side` as a group, with the id and the label its user names, while any of it shows.
     #[must_use]
     pub fn describe_side(
         &self,
         side: SidebarSide,
         sidebar: (ControlId, &str),
-        button: (ControlId, &str),
     ) -> Vec<ControlDescription> {
-        let mut descriptions = Vec::new();
         let place = self.place_of(side);
         if place.shown.size.width > 0.0 {
-            descriptions.push(described(
+            vec![described(
                 sidebar,
                 Role::Group,
                 place.shown,
                 ControlStates::NONE,
-            ));
-        }
-        if let Some(rect) = self.button_place(side) {
-            let open = match side {
-                SidebarSide::Left => self.open.left,
-                SidebarSide::Right => self.open.right,
-            };
-            let states = ControlStates::NONE.with_if(ControlState::On, open);
-            descriptions.push(described(button, Role::Button, rect, states));
-        }
-        descriptions
-    }
-
-    pub(super) fn press_button(&mut self, pointer: &PointerEvent) -> Option<ButtonPress> {
-        let under = [SidebarSide::Left, SidebarSide::Right]
-            .into_iter()
-            .find(|side| {
-                self.button_place(*side)
-                    .is_some_and(|place| place.contains(pointer.position))
-            });
-        let primary = pointer.button == Some(PointerButton::Primary);
-        match pointer.phase {
-            PointerPhase::Enter | PointerPhase::Move if pointer.kind != PointerKind::Finger => {
-                let changed = self.buttons.hovered != under;
-                self.buttons.hovered = under;
-                changed.then_some(ButtonPress::LooksDifferent)
-            }
-            PointerPhase::Leave => {
-                let changed = self.buttons.hovered.is_some();
-                self.buttons.hovered = None;
-                changed.then_some(ButtonPress::LooksDifferent)
-            }
-            PointerPhase::Down if primary && under.is_some() => {
-                self.buttons.held = under;
-                Some(ButtonPress::Held)
-            }
-            PointerPhase::Up | PointerPhase::Cancel if self.buttons.held.is_some() => {
-                let held = self.buttons.held.take();
-                let activated = (pointer.phase == PointerPhase::Up && held == under)
-                    .then_some(held)
-                    .flatten();
-                Some(activated.map_or(ButtonPress::Held, ButtonPress::Pressed))
-            }
-            _ => None,
+            )]
+        } else {
+            Vec::new()
         }
     }
 
-    /// The button of `side` as it is drawn now, if it is shown, so that its user may draw each button apart from the
-    /// rest.
+    /// The button of `side` as its view draws it, if it is shown: where it lies, its picture and the theme.
     #[must_use]
     pub fn drawn_button(&self, side: SidebarSide) -> Option<DrawnSidebarButton> {
         let place = self.button_place(side)?;
-        let look = if self.buttons.held == Some(side) {
-            HeaderButtonLook::Held
-        } else if self.buttons.hovered == Some(side) {
-            HeaderButtonLook::Hovered
-        } else {
-            HeaderButtonLook::Plain
-        };
         let picture = match side {
             SidebarSide::Left => LEFT_SIDEBAR,
             SidebarSide::Right => RIGHT_SIDEBAR,
         };
         Some(DrawnSidebarButton {
-            button: DrawnHeaderButton {
-                place,
-                picture,
-                look,
-            },
+            place,
+            picture,
             theme: self.theme,
         })
     }
 }
 
-/// A sidebar's button as it is drawn, with the theme that draws it.
+/// A sidebar's button as its view draws it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawnSidebarButton {
-    /// The button, where it lies in the area.
-    pub button: DrawnHeaderButton,
+    /// Where it lies in the area, which its view is placed at.
+    pub place: Rect,
+    /// Its picture, drawn in its middle.
+    pub picture: Picture,
     /// The theme that draws it.
     pub theme: Theme,
 }
 
 impl DrawnSidebarButton {
-    /// Draws it where it lies in the area.
-    pub fn draw(&self, display_list: &mut DisplayList) {
-        self.button.draw(&self.theme, display_list);
+    /// Draws it in its view's own coordinates, filled for `look`.
+    pub fn draw(&self, look: HeaderButtonLook, display_list: &mut DisplayList) {
+        DrawnHeaderButton {
+            place: Rect::new(Point::new(0.0, 0.0), self.place.size),
+            picture: self.picture,
+            look,
+        }
+        .draw(&self.theme, display_list);
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ButtonPress {
-    LooksDifferent,
-    Held,
-    Pressed(SidebarSide),
 }
 
 fn described(

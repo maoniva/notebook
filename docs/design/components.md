@@ -431,7 +431,9 @@ app area's size.
   while the focus is drawn and off the main control, around the whole view, for any role but a list or a text area,
   whose caret shows its focus, and is drawn after the view's own drawing, so moving the focus draws again only the two
   views it moved between. For a control the view's leaf or a property describes, the ring goes around that control's
-  rectangle and not the whole view (#526). A view's drawing reads whether it is focused through `DrawContext::focused`.
+  rectangle and not the whole view (#526). A view's drawing reads whether it is focused through `DrawContext::focused`,
+  and a view that takes a press whether the pointer's press on it, which sent its action, has yet to let go through
+  `DrawContext::held`, which only such a view keeps a value for (#562).
   A press with `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics
   are played to play it, and the reply is dropped. Two described views of one name, or a view inside the root with the
   root's name, panic in a debug build when the kit gathers the views' descriptions.
@@ -603,11 +605,11 @@ As built (#530): a key sent to a control a view describes through `describe_from
 several controls; then on as a key to the view itself. `.on_keys(keys, action)` sends `action` for each key the plain
 function `keys` names, before a press by Return or Space, as a menu button's `opens_menu` does. Each of the shell's
 controls takes its own keys this way: the notebook switcher, the note order button and New Note in the notes
-sidebar's views, and the notes sidebar button, the new note control and each Note Actions button in the views that
-describe them, and each sends the control the key used as an action of the app. `on_keys` exists beside `on_key`,
-which takes a plain function, so that a component whose actions its user names, such as the notes sidebar, can send
-one of them for a key without a closure. Return or Space on the notes sidebar's New Note does what a press on it
-does, ending a composition and making the note list reveal the new note's row.
+sidebar's views, the notes sidebar button on its own view (#562), and the new note control and each Note Actions
+button in the views that describe them, and each sends the control the key used as an action of the app. `on_keys`
+exists beside `on_key`, which takes a plain function, so that a component whose actions its user names, such as the
+notes sidebar, can send one of them for a key without a closure. Return or Space on the notes sidebar's New Note does
+what a press on it does, ending a composition and making the note list reveal the new note's row.
 
 ## The frame
 

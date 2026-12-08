@@ -4,6 +4,7 @@ use interface_kit::{Eased, SidebarSide};
 use notebook_editor::{Action, ChromeLevel, ChromeRegion, Sidebar};
 
 use super::NotebookShell;
+use super::sidebars::side_of;
 use crate::theme::{CHROME_FADE, RESTING_OPACITY};
 
 const CHROME_REGIONS: [ChromeRegion; 4] = [
@@ -151,11 +152,13 @@ impl NotebookShell {
     fn chrome_region_rect(&self, region: ChromeRegion) -> Option<Rect> {
         let sidebars = self.sidebars.sidebars.as_ref()?;
         let places = sidebars.places();
+        let side = side_of(region.sidebar());
         match region {
-            ChromeRegion::Sidebar(Sidebar::Notes) => Some(places.left.shown),
-            ChromeRegion::Sidebar(Sidebar::Info) => Some(places.right.shown),
-            ChromeRegion::SidebarButton(Sidebar::Notes) => sidebars.button_place(SidebarSide::Left),
-            ChromeRegion::SidebarButton(Sidebar::Info) => sidebars.button_place(SidebarSide::Right),
+            ChromeRegion::Sidebar(_) => Some(match side {
+                SidebarSide::Left => places.left.shown,
+                SidebarSide::Right => places.right.shown,
+            }),
+            ChromeRegion::SidebarButton(_) => sidebars.button_place(side),
         }
     }
 }

@@ -332,7 +332,7 @@ fn the_edge_takes_no_press_while_the_sidebar_is_closed() {
 }
 
 #[test]
-fn a_press_released_on_a_shown_button_toggles_its_side_and_the_button_stays_put() {
+fn a_shown_button_is_placed_in_its_corner_and_its_press_is_left_to_the_view_that_draws_it() {
     let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT)
         .with_buttons(true, false)
         .opened(LEFT_OPEN, room(1200.0, WindowGrowth::EitherSide), at(0));
@@ -341,9 +341,13 @@ fn a_press_released_on_a_shown_button_toggles_its_side_and_the_button_stays_put(
         Some(Rect::new(Point::new(12.0, 12.0), Size::new(28.0, 26.0)))
     );
     assert_eq!(sidebars.button_place(SidebarSide::Right), None);
-    sidebars.handle_pointer(&mouse(PointerPhase::Down, 20.0, 20.0), at(10));
+    let pressed = sidebars.handle_pointer(&mouse(PointerPhase::Down, 20.0, 20.0), at(10));
     let released = sidebars.handle_pointer(&mouse(PointerPhase::Up, 20.0, 20.0), at(20));
-    assert_eq!(released.toggled, Some(SidebarSide::Left));
+    assert_eq!(
+        (pressed.redraw, released.redraw),
+        (false, false),
+        "the division draws no held button"
+    );
 }
 
 #[test]

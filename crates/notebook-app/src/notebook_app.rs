@@ -73,6 +73,7 @@ enum AppNews {
     NewNoteInHeader,
     NoteOrderInHeader,
     NotebookSwitcherPressed,
+    SidebarButtonPressed(notebook_editor::Sidebar),
     ControlUsedByKey(crate::shell::ControlUsedByKey),
     NoteRowPressed(NoteRowPress),
     NotesSidebarMenuChose(NotesSidebarMenuItem),
@@ -148,6 +149,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
+        AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
         AppNews::ControlUsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
         AppNews::NotesSidebarMenuChose(item) => {
@@ -219,14 +221,6 @@ fn root(values: &RootValues) -> View<AppNews> {
             |props| sidebar_views::beside_panels(&props),
         )
         .style(WHOLE_AREA),
-        values
-            .sidebar_chrome
-            .notes_button
-            .view("notes sidebar button drawing"),
-        values
-            .sidebar_chrome
-            .info_button
-            .view("info sidebar button drawing"),
         component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
         values.chrome.covered_top_view(),
     ])

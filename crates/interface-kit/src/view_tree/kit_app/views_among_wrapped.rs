@@ -56,6 +56,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return (EventOutcome::Handled, false);
         }
         let views_first = self.views_first(event);
+        self.let_go_when_the_pressing_pointer_lifts(event);
         if let Some(outcome) = self.outcome_an_overlay_settles(event) {
             return (outcome, false);
         }
