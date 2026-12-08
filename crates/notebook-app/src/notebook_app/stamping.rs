@@ -44,4 +44,5 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.notebook_view.stamp(shell);
     values.chrome.stamp(shell);
     values.described.stamp(shell);
+    values.new_note_control.stamp(shell);
 }

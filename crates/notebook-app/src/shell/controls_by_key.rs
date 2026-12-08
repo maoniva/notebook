@@ -1,11 +1,8 @@
-use host_contract::KeyEvent;
-use interface_kit::{ControlDescription, presses_button};
 use notebook_editor::{NamedAction, Sidebar};
 use notebook_model::NoteId;
 use notebook_notes_sidebar::NotesSidebarButton;
 
 use super::NotebookShell;
-use super::new_note_control::NEW_NOTE_CONTROL;
 
 /// A control that a key used while it had the keyboard's focus, which the view that describes it sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,16 +15,6 @@ pub enum ControlUsedByKey {
     NewNoteControl,
     /// The Note Actions button of a note's header in the info sidebar, by the header's note.
     NoteActions(NoteId),
-}
-
-/// The control of the shell's described views that `key` uses: Return or Space on the new note control.
-#[must_use]
-pub fn control_used_by_key(
-    described: &ControlDescription,
-    key: &KeyEvent,
-) -> Option<ControlUsedByKey> {
-    let id = described.id;
-    (id == NEW_NOTE_CONTROL && presses_button(key)).then_some(ControlUsedByKey::NewNoteControl)
 }
 
 impl NotebookShell {
