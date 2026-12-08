@@ -336,21 +336,27 @@ half a microsecond:
 | The whole stamp | 0.082, 0.081, 0.083 | 0.117, 0.118, 0.112 | 0.238, 0.237, 0.263 | 0.351, 0.343, 0.363 |
 | `draw_notebook_view_when_due` | 0.001, 0.001, 0.001 | 0.001, 0.001, 0.001 | 0.177, 0.175, 0.196 | 0.260, 0.264, 0.267 |
 
-- **The built values** take about 0.015 ms of the stamp inside `apply_key` and 0.012 ms of the frame's at the median,
-  95 in 100 within 0.021 and 0.018 ms, summed for each stamp from the third run's log (the runs write over one
-  another's logs). That is under 0.03 ms a key of the 4.0 to 4.3 ms, two thirds of it the note list's look and the
-  sidebars' descriptions.
-- **The rest of a stamp** is the facts it only copies and compares and its other steps (forgetting the overlays of
-  openers gone, reading the notes found and sending a search asked for), which no part holds: the stamp less its
-  parts, 0.068 ms inside `apply_key` and 0.051 ms in the frame at the median, 95 in 100 within 0.090 and 0.076 ms,
-  from the same log.
-- **The stamp with nothing changed** is the frame's: it follows the stamp inside `apply_key` with only the frame's
-  time between them. Its drawing of the notebook view is the drawing the key made due, not work done twice; without
-  it the stamp is about 0.06 ms, 0.012 ms built and 0.051 ms copied, compared and the other steps.
+- **The built values** timed take about 0.015 ms of the stamp inside `apply_key` and 0.012 ms of the frame's at the
+  median, 95 in 100 within 0.021 and 0.018 ms, summed for each stamp from the third run's log (the runs write over one
+  another's logs, so the split is from one run). That is under 0.03 ms a key of the 4.0 to 4.3 ms, nine tenths of it
+  the note list's look and the sidebars' descriptions.
+- **The rest of a stamp** is the stamp less its timed parts, which no part holds: 0.068 ms inside `apply_key` and
+  0.051 ms in the frame at the median, 95 in 100 within 0.090 and 0.076 ms, from the same log. It holds the facts the
+  stamp only copies and compares, its other steps (forgetting the overlays of openers gone, reading the notes found
+  and sending a search asked for), and values still built on every stamp that this ticket did not time: the notes
+  sidebar's look, the notebook switcher's look, the info sidebar's look and the toolbar's four placed rows. So it is an
+  upper bound on the copied part.
+- **No stamp was measured with nothing changed.** Of a key's two stamps, the frame's is the nearer: between the stamp
+  inside `apply_key` and it, the kit shows focus, lays out, follows text input, tells the wrapped controls of the
+  views and advances the wrapped controls and the scrollers, and the frame's stamp draws the notebook view the key
+  made due. It was chosen because the stamp inside `apply_key` follows the key's edit. Its figure is a subtraction:
+  the frame's stamp less its drawing is about 0.06 ms at the median, 0.012 ms built and 0.051 ms the rest. The stamp
+  inside `apply_key` less its drawing is about 0.08 ms, 0.015 ms built and 0.068 ms the rest.
 - **Skipping a stamp with nothing changed is not worth a ticket.** Once #539 stops building values to compare, what a
-  skip would save is the copied part, at most 0.05 ms of a key's 4.0 to 4.3 ms, about 1 in 80 and a sixth of the
-  0.29 ms the median moved between these three runs, against a kit that would have to know nothing changed since the
-  last stamp. No ticket was filed, and #540 stays closed.
+  skip would save is at most the rest of a stamp, about 0.05 to 0.07 ms at the median of a key's 4.0 to 4.3 ms, about
+  1 in 60 to 1 in 80, and a quarter to a sixth of the 0.29 ms the median moved between these three runs, against a
+  kit that would have to know nothing changed since the last stamp. This holds whichever stamp is taken. No ticket was
+  filed, and #540 stays closed.
 
 ## A first use on Linux
 

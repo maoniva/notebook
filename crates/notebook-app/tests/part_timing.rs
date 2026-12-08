@@ -40,7 +40,7 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
     host.send_key(character_key("n", Modifiers::NONE, KeyState::Released));
     host.refresh();
 
-    let parts_of_one_stamp = [
+    let the_stamp_inside_apply_key = [
         part(STAMP_VALUES, Some("apply_key"), 21),
         inside_the_stamp("draw_notebook_view_when_due"),
         inside_the_stamp("composition"),
@@ -53,14 +53,25 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
         inside_the_stamp("sidebars_described"),
         inside_the_stamp("info_sidebar_described"),
     ];
-    let mut parts_of_a_stamp_in_a_frame = parts_of_one_stamp;
-    parts_of_a_stamp_in_a_frame[0].inside = None;
+    let a_stamp_in_a_frame = [
+        part(STAMP_VALUES, None, 21),
+        inside_the_stamp("draw_notebook_view_when_due"),
+        inside_the_stamp("composition"),
+        inside_the_stamp("search_text"),
+        inside_the_stamp("note_list_look"),
+        inside_the_stamp("info_sidebar_notes"),
+        inside_the_stamp("toolbar_descriptions"),
+        inside_the_stamp("notebook_view_described"),
+        inside_the_stamp("new_note_control_described"),
+        inside_the_stamp("sidebars_described"),
+        inside_the_stamp("info_sidebar_described"),
+    ];
     assert_eq!(
         stamps_and_the_parts_inside_them(take_timed_parts()),
         [
-            parts_of_one_stamp.as_slice(),
-            &parts_of_a_stamp_in_a_frame,
-            &parts_of_a_stamp_in_a_frame,
+            the_stamp_inside_apply_key,
+            a_stamp_in_a_frame,
+            a_stamp_in_a_frame
         ]
         .concat()
     );
