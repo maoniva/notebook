@@ -190,9 +190,10 @@ impl FrameLog {
             .iter()
             .map(|part| {
                 let name = part.name.replace(' ', "_");
-                let place = part.inside.map_or(name.clone(), |inside| {
-                    format!("{}/{name}", inside.replace(' ', "_"))
-                });
+                let place = part.inside.map_or_else(
+                    || name.clone(),
+                    |inside| format!("{}/{name}", inside.replace(' ', "_")),
+                );
                 format!("{place}_ms={:.3}", milliseconds(part.took))
             })
             .collect();
