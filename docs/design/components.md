@@ -550,16 +550,18 @@ root that holds no wrapped control lies among the wrapped screens. So:
 - A finger pressed on a list's row is offered to the wrapped controls under the list too, so that a pan the screen
   under the list follows still starts there: a move that screen takes lets go of the row, and once the row's swipe
   starts, every wrapped control is offered a `Cancel` of the finger.
-- After each event and before each frame, every wrapped control is told through `WrappedControl::follow_views` what
-  the views describe and where the kit's focus is.
+- After each event and before each frame, every wrapped control, and every leaf that follows the views ("Leaves"), is
+  told through `WrappedControl::follow_views` or `Leaf::follow_views` what the views describe and where the kit's focus
+  is.
 - The kit's focus runs the other way too (#532), so that an app's wrapped controls can follow it rather than keep a
-  focus of their own. Since #570 no wrapped control of the notebook follows it, only the kit's tests' do; the
-  notebook view's leaf follows it through the same hooks on `Leaf`, and the wrapped controls' go with the deletion of
-  the old controls (`docs/not-yet.md`). `ViewsSeen::focus`, a `FocusSeen`, tells every wrapped control, after each event and before each
-  frame, the control the kit's focus is on and whether the kit draws its ring, every time and not only when a view
-  moved it. A wrapped control asks to move the focus through `WrappedControl::take_focus_request`. The kit takes the
-  requests each time it tells the wrapped controls of the views, once before telling them and once after, and once
-  more after an event's actions are applied, when it asks for a frame. There are two kinds of request.
+  focus of their own. Since #570 no wrapped control of the notebook follows it, only wrapped controls in the kit's tests
+  do; the notebook view's leaf follows it through the same hooks on `Leaf`, and the wrapped controls' hooks go with the
+  deletion of the old controls (`docs/not-yet.md`). `ViewsSeen::focus`, a `FocusSeen`, tells every wrapped control,
+  after each event and before each frame, the control the kit's focus is on and whether the kit draws its ring, every
+  time and not only when a view moved it. A wrapped control asks to move the focus through
+  `WrappedControl::take_focus_request`, and a leaf that follows the views through `Leaf::take_focus_request`. The kit
+  takes the requests each time it tells the wrapped controls of the views, once before telling them and once after, and
+  once more after an event's actions are applied, when it asks for a frame. There are two kinds of request.
   `FocusRequest::MoveTo { control, cause }` moves the focus to a control a view describes, and
   `FocusRequest::BackToStart { cause }` moves it to the view marked focused at start, or else the main control. Of
   several requests in one take the last usable one wins. The `FocusCause` says whether the ring shows
