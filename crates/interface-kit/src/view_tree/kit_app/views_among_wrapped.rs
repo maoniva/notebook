@@ -40,6 +40,15 @@ pub struct PointerOfViews {
     shared: bool,
 }
 
+/// The Cancel of `pointer`'s touch, sent to whatever it began.
+pub const fn cancelled(pointer: &PointerEvent) -> PointerEvent {
+    PointerEvent {
+        phase: PointerPhase::Cancel,
+        button: None,
+        ..*pointer
+    }
+}
+
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_among_wrapped(&mut self, event: &HostEvent) -> (EventOutcome, bool) {
         if self.offer_finger_held_by_panes(event) {
@@ -211,10 +220,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn cancel_for_wrapped(&mut self, pointer: &PointerEvent, time: HostTime) {
         let cancel = HostEvent {
             time,
-            kind: HostEventKind::Pointer(PointerEvent {
-                phase: PointerPhase::Cancel,
-                ..*pointer
-            }),
+            kind: HostEventKind::Pointer(cancelled(pointer)),
         };
         let _ = self.tree.offer_to_wrapped(&cancel);
     }

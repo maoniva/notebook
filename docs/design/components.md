@@ -706,7 +706,11 @@ by the ticket that builds it.
     pan starts once the finger has gone 12 from where it went down, further sideways than up or down. From then on
     the view takes the finger's events, and the kit cancels the finger for everything under it, as a row's swipe does
     for a wrapped control: a pointer a view holds or follows, a row held or swiped, a scroll view's finger, and each
-    wrapped control is sent a `Cancel`. The view sends `on_pan_started` of the event that started the pan and its time, so the app drops what
+    wrapped control is sent a `Cancel`; since the panes move under every finger on them, a leaf holding another
+    finger's touch is cancelled too. A second finger going down while the first pans reaches the views and wrapped
+    controls under the panes as any touch does. When the app shows or jumps to a pane, or lays the panes out at a new
+    width, during a pan, the touch is dropped: the finger's later events go where any finger's do and no `on_settled`
+    is sent. The view sends `on_pan_started` of the event that started the pan and its time, so the app drops what
     the touch had begun, and on the finger's lift `on_settled` of the pane the panes settle on. It knows nothing of
     sidebars. `Panes::handle_finger` takes the same events from an app that passes them itself, as the strip does
     until #567 (`docs/not-yet.md`).

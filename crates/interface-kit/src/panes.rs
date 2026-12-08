@@ -90,10 +90,22 @@ impl PanesPlace {
         self.shown.get_untracked_for_kit()
     }
 
-    pub(crate) fn touching(self) -> Option<host_contract::PointerId> {
+    pub(crate) fn is_live(self) -> bool {
+        self.touch.is_live()
+    }
+
+    pub(crate) fn is_touched(self) -> bool {
+        self.touch.get_untracked_for_kit().is_some()
+    }
+
+    pub(crate) fn holds(self, pointer: host_contract::PointerId) -> bool {
+        self.touch_of(pointer).is_some()
+    }
+
+    fn touch_of(self, pointer: host_contract::PointerId) -> Option<PaneTouch> {
         self.touch
             .get_untracked_for_kit()
-            .map(|touch| touch.pointer)
+            .filter(|touch| touch.pointer == pointer)
     }
 
     fn rest_on(self, shares: &[f64], pane: usize) -> f64 {
@@ -149,11 +161,7 @@ impl PanesPlace {
     fn move_finger(self, shares: &[f64], pointer: &PointerEvent, time: HostTime) -> PanesResponse {
         let current = self.shift();
         let reach = self.reach_from(shares, current);
-        let Some(mut touch) = self
-            .touch
-            .get_untracked_for_kit()
-            .filter(|touch| touch.pointer == pointer.pointer)
-        else {
+        let Some(mut touch) = self.touch_of(pointer.pointer) else {
             return PanesResponse::default();
         };
         let x = pointer.position.x;
@@ -175,11 +183,7 @@ impl PanesPlace {
     }
 
     fn lift_finger(self, shares: &[f64], pointer: &PointerEvent, time: HostTime) -> PanesResponse {
-        let Some(touch) = self
-            .touch
-            .get_untracked_for_kit()
-            .filter(|touch| touch.pointer == pointer.pointer)
-        else {
+        let Some(touch) = self.touch_of(pointer.pointer) else {
             return PanesResponse::default();
         };
         self.touch.set(None);
@@ -254,8 +258,8 @@ impl PanesPlace {
 /// they move, and their view moves them by their groups' offsets alone.
 ///
 /// Its user makes the panes' [`PanesPlace`] in a set-up and hands it to the [`panes`] view, which takes a finger's
-/// pan once it is [`View::panned_by_finger`], tells it the room and which pane to show, and reads where each pane
-/// lies.
+/// pan once it is [`View::panned_by_finger`]. The user tells the `Panes` the room and which pane to show, and reads
+/// where each pane lies.
 #[derive(Clone, Debug)]
 pub struct Panes {
     place: PanesPlace,

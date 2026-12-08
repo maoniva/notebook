@@ -3,6 +3,7 @@ use host_contract::{
 };
 
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::views_among_wrapped::cancelled;
 use crate::view_tree::panned_panes::PanesParts;
 
 const fn finger_of(event: &HostEvent) -> Option<&PointerEvent> {
@@ -20,18 +21,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         else {
             return false;
         };
-        let Some(parts) = self.panes_touched.clone() else {
+        let Some(parts) = self.touched_panes.clone() else {
             return false;
         };
-        let touching = parts.place.touching();
-        if touching != Some(pointer.pointer) {
-            if touching.is_none() {
-                self.panes_touched = None;
-            }
+        if !parts.place.is_live() || !parts.place.is_touched() {
+            self.touched_panes = None;
+            return false;
+        }
+        if !parts.place.holds(pointer.pointer) {
             return false;
         }
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
-            self.panes_touched = None;
+            self.touched_panes = None;
         }
         self.take_panes_finger(&parts, pointer, false, event.time)
     }
@@ -42,14 +43,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return;
         };
         let held = self
-            .panes_touched
+            .touched_panes
             .as_ref()
-            .is_some_and(|parts| parts.place.touching().is_some());
+            .is_some_and(|parts| parts.place.is_live() && parts.place.is_touched());
         if held {
             return;
         }
-        self.panes_touched = self.tree.panned_panes_at(pointer.position);
-        let Some(parts) = self.panes_touched.clone() else {
+        self.touched_panes = self.tree.panned_panes_at(pointer.position);
+        let Some(parts) = self.touched_panes.clone() else {
             return;
         };
         let may_pan = parts
@@ -88,11 +89,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn cancel_finger_under_panes(&mut self, pointer: &PointerEvent, time: HostTime) {
-        let cancel = PointerEvent {
-            phase: PointerPhase::Cancel,
-            button: None,
-            ..*pointer
-        };
+        let cancel = cancelled(pointer);
         let _ = self.route_pointer(&cancel, time, false);
         self.views_pointer = None;
         let cancel_event = HostEvent {
