@@ -387,7 +387,11 @@ app area's size.
   `other_events`. Since the focus's own keys come first, as in `notebook-app` today, a focused leaf never sees Tab or
   Left and Right in a group of buttons. Escape is the exception: it goes to the views first, and gives the
   focus back only when none took it, so a text field cancels with it and keeps the focus. A view
-  marked `focused_at_start` has the focus when the app starts. Escape that no view takes, a focused control that is
+  marked `focused_at_start` has the focus when the app starts. When no such view describes a control then, as the
+  notebook view does only once the library is open, the first one described gets it after the event or frame in
+  which it is first described, if the focus is on the main control then, however it got back there; a warm-up
+  starts nothing (#536). The host's text input follows, and the wrapped controls are told a view took the focus.
+  Escape that no view takes, a focused control that is
   gone or disabled when the next key comes, and `FocusRequest::BackToStart` share one rule
   (`KeyboardFocus::go_back_to_start`, #534): the focus goes back to the view focused at start while it is described
   and not disabled, and to the main control otherwise, Escape from the main control too, so in the notebook the

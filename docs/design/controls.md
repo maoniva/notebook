@@ -164,7 +164,10 @@ impl KeyboardFocus {
     /// A pointer press gave `control` the focus, or the app did.
     pub fn move_to(&mut self, control: ControlId, by: FocusCause);
     // #534 replaced `return_to_main()` with `go_back_to_start(controls, by)`: the focus goes back to the control
-    // set by `start_on(control)` while it may have it, and to the main control otherwise.
+    // set by `start_on(control)` while it may have it, and to the main control otherwise. #536: `start_on` moves the
+    // focus only while it is on the main control, since the kit calls it once a marked view is first described.
+    /// Makes `control` the control focused at start, moving the focus to it only from the main control.
+    pub fn start_on(&mut self, control: ControlId);
     // #129 added: `main()`; `key_used()`, after a key pressed the focused control, so that the focus is drawn;
     // `pointer_pressed()`, so that it is not; and `draw(controls, theme, display_list)`, the ring.
     /// A dialog opened: the focus goes to `first` and stays among the dialog's controls until it closes.

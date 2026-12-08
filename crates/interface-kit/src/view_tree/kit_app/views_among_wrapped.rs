@@ -261,9 +261,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn tell_wrapped_of_views_and_end_stale_focus_wait(&mut self) {
+    pub(super) fn tell_wrapped_of_views_and_end_stale_focus_wait(
+        &mut self,
+        focused_before: ControlId,
+    ) {
         self.focus_requests.frames_drawn += 1;
-        self.tell_wrapped_of_views(None);
+        self.tell_wrapped_of_views(Some(focused_before));
         self.focus_requests.end_wait_taken_before_this_frame();
     }
 

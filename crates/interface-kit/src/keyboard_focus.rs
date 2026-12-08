@@ -27,7 +27,7 @@ struct EnteredDialog {
 /// Which one control has the keyboard's focus: where typed text and the keys that are not shortcuts go.
 ///
 /// The focus starts on the main control, the one that takes typing when nothing else does, or on the control the app
-/// starts it on. Tab and Shift+Tab move it from stop to stop among the controls described, in their order and going
+/// starts it on, which may come later while the focus is still on the main control. Tab and Shift+Tab move it from stop to stop among the controls described, in their order and going
 /// round, except out of a text area, where Tab is the text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead; a
 /// control inside a text field, such as its clear button, is no stop. Escape, and a focused control that is gone or
 /// disabled, give it back to the control it started on while that may have it, and to the main control otherwise. A
@@ -36,7 +36,7 @@ struct EnteredDialog {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyboardFocus {
     main: ControlId,
-    started_on: ControlId,
+    focused_at_start: Option<ControlId>,
     focused: ControlId,
     shows: bool,
     dialogs: Vec<EnteredDialog>,
@@ -48,29 +48,35 @@ impl KeyboardFocus {
     pub const fn new(main: ControlId) -> Self {
         Self {
             main,
-            started_on: main,
+            focused_at_start: None,
             focused: main,
             shows: false,
             dialogs: Vec::new(),
         }
     }
 
-    /// Starts the focus on `control` rather than the main control, and makes it where Escape and a vanished focus give
-    /// the focus back to.
-    pub const fn start_on(&mut self, control: ControlId) {
-        self.started_on = control;
-        self.focused = control;
+    /// Makes `control` the control focused at start, where Escape and a vanished focus give the focus back to, and
+    /// moves the focus to it only while the focus is on the main control, so a focus the user moved first stays.
+    pub fn start_on(&mut self, control: ControlId) {
+        self.focused_at_start = Some(control);
+        if self.focused == self.main {
+            self.focused = control;
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn focused_at_start(&self) -> Option<ControlId> {
+        self.focused_at_start
     }
 
     /// Gives the focus back to the control it started on while that may have it among `controls`, and to the main
     /// control otherwise, and says whether that moved it.
     pub fn go_back_to_start(&mut self, controls: &ControlDescriptions, by: FocusCause) -> bool {
         let before = self.focused;
-        let to = if self.may_focus(self.started_on, controls) {
-            self.started_on
-        } else {
-            self.main
-        };
+        let to = self
+            .focused_at_start
+            .filter(|control| self.may_focus(*control, controls))
+            .unwrap_or(self.main);
         self.move_to(to, by);
         self.focused != before
     }
@@ -125,7 +131,8 @@ impl KeyboardFocus {
         self.focused != self.main
             || (key.state == KeyState::Pressed
                 && (key.key == Key::Named(NamedKey::Tab)
-                    || (key.key == Key::Named(NamedKey::Escape) && self.started_on != self.main)))
+                    || (key.key == Key::Named(NamedKey::Escape)
+                        && self.focused_at_start.is_some())))
     }
 
     /// A press of the pointer gave `control` the focus, or the app or a key did.
