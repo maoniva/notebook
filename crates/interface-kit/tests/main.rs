@@ -12,6 +12,7 @@ mod fading;
 mod focus_at_start;
 mod focus_rings;
 mod focused_with_window;
+mod held_focus_request;
 mod followed_text_field;
 mod keyboard_focus;
 mod keys_of_views;

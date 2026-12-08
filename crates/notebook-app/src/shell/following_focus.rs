@@ -34,25 +34,22 @@ impl NotebookShell {
     }
 
     pub(super) fn ask_for_focus(&mut self, control: ControlId, cause: FocusCause) {
-        self.focus_request =
-            (!self.focus_is_on(control)).then_some(FocusRequest::MoveTo { control, cause });
+        self.focus_request.ask(control, cause, self.kit_focus);
     }
 
-    pub(super) fn focus_asked_for_notebook_view(&self) -> bool {
-        matches!(
-            self.focus_request,
-            Some(FocusRequest::MoveTo {
-                control: NOTEBOOK_VIEW,
-                ..
-            })
-        )
-    }
-
-    pub(super) const fn take_focus_request(&mut self) -> Option<FocusRequest> {
+    pub(super) fn take_focus_request(&mut self) -> Option<FocusRequest> {
         self.focus_request.take()
     }
 
     pub(super) fn follow_kit_focus(&mut self, views: &ViewsSeen) {
+        let keyboard_rises = self.focus_request.raise_keyboard_now(views);
+        self.follow_kit_focus_onto_or_off_notebook_view(views);
+        if keyboard_rises {
+            self.raise_keyboard();
+        }
+    }
+
+    fn follow_kit_focus_onto_or_off_notebook_view(&mut self, views: &ViewsSeen) {
         let focused = views.focus.focused;
         let described = views
             .descriptions
@@ -75,12 +72,8 @@ impl NotebookShell {
             Action::FocusNotebookView(on_notebook_view),
             self.last_event_time,
         );
-        let keyboard_raised = std::mem::take(&mut self.keyboard_raise_waits_for_focus);
         if on_notebook_view {
             self.start_text_input();
-            if keyboard_raised {
-                self.raise_keyboard();
-            }
         } else if focused == SEARCH_FIELD {
             self.end_composition_and_hand_text_input_to_a_kit_field();
         } else {

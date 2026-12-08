@@ -1,5 +1,6 @@
 mod boundary;
 mod dragging;
+mod held_focus_request;
 mod keyed;
 mod kit_app;
 mod layer;
@@ -17,6 +18,7 @@ mod style;
 mod view;
 mod wrapped;
 
+pub use held_focus_request::HeldFocusRequest;
 pub use keyed::views_by_key;
 pub use kit_app::{KitApp, KitParts};
 pub use layer::{GroupNumbers, LayerKind};
