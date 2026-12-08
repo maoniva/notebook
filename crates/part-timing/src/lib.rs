@@ -6,9 +6,9 @@
 //!
 //! Only the build switch, the feature `on`, times anything. The speed measurement's build of `notebook-desktop`
 //! turns it on, and so do `livetree task verify`'s runs of the tests of `part-timing`, `interface-kit`,
-//! `host-shared` and `notebook-app` (rule 29). With it off, [`time_part`] runs the part and nothing else, no clock
-//! is read, and no part is recorded. With it on, a test sets a fixed clock through [`set_part_timing_clock`], such
-//! as `part_timing_clock_counting_reads`, which only that build has.
+//! `host-shared`, `host-linux` and `notebook-app` (rule 29). With it off, [`time_part`] runs the part and nothing
+//! else, no clock is read, and no part is recorded. With it on, a test sets a fixed clock through
+//! [`set_part_timing_clock`], such as `part_timing_clock_counting_reads`, which only that build has.
 
 use std::time::Duration;
 

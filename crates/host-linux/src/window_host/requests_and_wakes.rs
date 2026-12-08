@@ -2,22 +2,18 @@ use host_contract::{App, HostEvent, HostEventKind, HostRequest, HostTime, TextIn
 use part_timing::time_part;
 
 use super::{WindowChange, WindowHost};
-
-const TAKE_APP_REQUESTS: &str = "take_app_requests";
-const PASS_THREAD_WAKES: &str = "pass_thread_wakes";
+use crate::timed_parts::{PASS_THREAD_WAKES, TAKE_APP_REQUESTS};
 
 impl<A: App> WindowHost<A> {
     /// Tells the app a thread woke it, if one did since the last time.
     pub fn pass_thread_wakes(&mut self, now: HostTime) {
-        time_part(PASS_THREAD_WAKES, || {
-            while self.thread_wakes.take() {
-                self.app.handle_event(HostEvent {
-                    time: now,
-                    kind: HostEventKind::WokenByThread,
-                });
-                self.take_app_requests();
-            }
-        });
+        while time_part(PASS_THREAD_WAKES, || self.thread_wakes.take()) {
+            self.app.handle_event(HostEvent {
+                time: now,
+                kind: HostEventKind::WokenByThread,
+            });
+            self.take_app_requests();
+        }
     }
 
     pub(super) fn take_app_requests(&mut self) {
@@ -64,7 +60,7 @@ impl<A: App> WindowHost<A> {
         }
         if end_composing {
             self.end_platform_composition();
-            self.take_app_requests();
+            self.untimed_take_app_requests();
         }
     }
 }

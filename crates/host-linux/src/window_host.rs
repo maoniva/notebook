@@ -14,8 +14,8 @@ use host_contract::{
 
 use super::linux;
 
-mod app_requests;
 mod input_method;
+mod requests_and_wakes;
 mod services;
 mod window_changes;
 

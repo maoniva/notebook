@@ -25,13 +25,13 @@ use super::{RunError, WindowOptions};
 use host_shared::{AppActivity, FrameLog, WarmUp};
 use part_timing::time_part;
 
+use crate::timed_parts::AFTER_EVENTS;
+
 mod keys;
 mod warming_up;
 
 use keys::{is_key_press, modifiers_of, pass_key};
 use warming_up::warm_up_step;
-
-const AFTER_EVENTS: &str = "after_events";
 
 /// Opens one window and runs `app` in it until the app closes it.
 ///
@@ -209,10 +209,6 @@ impl<A: App> DesktopLoop<A> {
     }
 
     fn after_events(&mut self, event_loop: &dyn ActiveEventLoop) {
-        time_part(AFTER_EVENTS, || self.untimed_after_events(event_loop));
-    }
-
-    fn untimed_after_events(&mut self, event_loop: &dyn ActiveEventLoop) {
         let Some(open) = self.open_window.as_mut() else {
             return;
         };
@@ -285,7 +281,7 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
             event_loop.exit();
             return;
         }
-        self.after_events(event_loop);
+        time_part(AFTER_EVENTS, || self.after_events(event_loop));
         if let (Some(frame_log), true) = (&self.frame_log, is_key_press(&event)) {
             frame_log.key_pressed(arrived, Instant::now());
         }
