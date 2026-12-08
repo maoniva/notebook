@@ -152,7 +152,7 @@ fn a_dialog_settles_the_platform_s_paste_control_and_edit_menu_and_leaves_nothin
     );
 }
 
-fn passing_a_dialog() -> Vec<HostEventKind> {
+fn events_that_pass_a_dialog() -> Vec<HostEventKind> {
     vec![
         HostEventKind::MenuBarItemChosen {
             action: "new note".to_owned(),
@@ -169,7 +169,7 @@ fn a_dialog_with_a_field_leaves_the_menu_bar_s_choices_the_selection_drag_and_th
  {
     let mut app = started_with(root_with_field_dialog);
     LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
-    let passing = passing_a_dialog();
+    let passing = events_that_pass_a_dialog();
 
     let outcomes: Vec<EventOutcome> = passing
         .iter()
@@ -191,14 +191,14 @@ fn the_leaf_under_a_dialog_with_a_field_that_holds_its_own_text_input_takes_the_
     TAKEN.with_borrow_mut(Vec::clear);
     LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
 
-    let outcomes: Vec<EventOutcome> = passing_a_dialog()
+    let outcomes: Vec<EventOutcome> = events_that_pass_a_dialog()
         .into_iter()
         .zip(10..)
         .map(|(kind, millis)| app.handle_event(at(millis, kind)))
         .collect();
 
     assert_eq!(outcomes, vec![EventOutcome::Handled; 5]);
-    assert_eq!(TAKEN.with_borrow(Clone::clone), passing_a_dialog());
+    assert_eq!(TAKEN.with_borrow(Clone::clone), events_that_pass_a_dialog());
     assert_eq!(
         LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),
         Vec::new()

@@ -198,9 +198,8 @@ pub trait Leaf<A>: 'static {
 
     /// Takes the host's reply to a service it put, with an id of its own, on the requests it drained as a leaf of the
     /// tree, and says whether it used it; a reply it ignores goes on to the wrapped controls and the app's
-    /// `other_events`. The kit keeps
-    /// which leaf drained each service, at its place when it drained it, until the reply comes or that leaf is gone;
-    /// a later leaf that drains the same id takes its reply.
+    /// `other_events`. The kit keeps which leaf drained each service, at its place when it drained it, until the reply
+    /// comes or that leaf is gone; a later leaf that drains the same id takes its reply.
     fn reply_to_drained(
         &self,
         id: RequestId,

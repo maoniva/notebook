@@ -82,7 +82,7 @@ use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
 use notebook_view_scrolling::NotebookViewScrolling;
-pub use screen_events::is_app_event;
+pub use screen_events::is_taken_by_the_app;
 pub use screens::WrappedScreen;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
@@ -324,9 +324,6 @@ impl NotebookShell {
         self.last_event_time = event.time;
         let outcome = self.offer_event_first(event).unwrap_or_else(|| {
             match event.kind {
-                HostEventKind::MenuBarItemChosen { .. } => {
-                    return self.take_menu_bar_choice(&event.kind, event.time);
-                }
                 HostEventKind::Lifecycle(lifecycle) => self.follow_lifecycle(lifecycle, event.time),
                 HostEventKind::Started(state) => self.start(state),
                 HostEventKind::StateChanged(state) => self.change_state(state, event.time),
@@ -344,6 +341,8 @@ impl NotebookShell {
 
     fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         self.take_scroller_move(event)
+            .or_else(|| self.take_menu_bar_choice(event))
+            .or_else(|| self.take_service_reply_left_by_the_leaves(event))
     }
 
     pub(crate) fn notebook_view_holds_text_input(&self) -> bool {

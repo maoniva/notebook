@@ -4,9 +4,9 @@ use std::rc::Rc;
 
 use geometry::{Point, Rect};
 use host_contract::{
-    App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostTime, InputOffset, InputRange, InputSelection, PointerEvent, RangeRect,
-    TextDirection, TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
+    App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
+    InputOffset, InputRange, InputSelection, PointerEvent, RangeRect, TextDirection,
+    TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
@@ -24,7 +24,7 @@ use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
-use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event};
+use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_taken_by_the_app};
 use sidebar_chrome::SidebarChromeValues;
 use toolbar_values::ToolbarValues;
 
@@ -194,14 +194,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
 }
 
 fn app_events(_: &SharedShell, event: &HostEvent) -> Option<AppNews> {
-    (is_app_event(event) || is_menu_bar_choice(event)).then(|| AppNews::Event(event.clone()))
-}
-
-fn is_menu_bar_choice(event: &HostEvent) -> bool {
-    matches!(
-        &event.kind,
-        HostEventKind::MenuBarItemChosen { action } if notebook_editor::action_named(action).is_some()
-    )
+    is_taken_by_the_app(event).then(|| AppNews::Event(event.clone()))
 }
 
 fn keeps_last_frame(shell: &SharedShell) -> bool {

@@ -1,4 +1,6 @@
-use host_contract::{EventOutcome, HostEventKind, HostRequest, HostTime, MenuBarItem, MenuBarMenu};
+use host_contract::{
+    EventOutcome, HostEvent, HostEventKind, HostRequest, MenuBarItem, MenuBarMenu,
+};
 use notebook_editor::{NamedAction, Sidebar, action_named};
 
 use super::NotebookShell;
@@ -15,17 +17,8 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn take_menu_bar_choice(
-        &mut self,
-        event: &HostEventKind,
-        time: HostTime,
-    ) -> EventOutcome {
-        let HostEventKind::MenuBarItemChosen { action } = event else {
-            return EventOutcome::Ignored;
-        };
-        action_named(action).map_or(EventOutcome::Ignored, |row| {
-            self.run_action(row.action, time)
-        })
+    pub(super) fn take_menu_bar_choice(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        chosen_menu_bar_action(&event.kind).map(|action| self.run_action(action, event.time))
     }
 
     fn menu_bar_menus(&self) -> Vec<MenuBarMenu> {
@@ -61,6 +54,14 @@ impl NotebookShell {
             },
         ]
     }
+}
+
+/// The action of the menu bar's item that `event` chose, when it chose one the app knows.
+pub fn chosen_menu_bar_action(event: &HostEventKind) -> Option<NamedAction> {
+    let HostEventKind::MenuBarItemChosen { action } = event else {
+        return None;
+    };
+    action_named(action).map(|row| row.action)
 }
 
 fn item(label: String, key: char, action: NamedAction) -> MenuBarItem {

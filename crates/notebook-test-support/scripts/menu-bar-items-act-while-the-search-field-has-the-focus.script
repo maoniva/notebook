@@ -1,6 +1,5 @@
 # A menu bar choice acts whatever has the keyboard's focus: with the notes sidebar's search field focused, Show Note
-# Info opens the info sidebar, leaving the field the focus, and New Note makes a note, as they do from the notebook
-# view.
+# Info opens the info sidebar, leaving the field the focus, and New Note makes a note.
 note
   body "Eggs"
 host macos desktop

@@ -3,9 +3,10 @@ use host_contract::{
 };
 
 use super::NotebookShell;
+use super::menu_bar::chosen_menu_bar_action;
 
-/// Whether `event` is news about the app, which the app takes itself ([`NotebookShell::take_app_event`]), and not
-/// input for the screens, which the kit offers to them the topmost first.
+/// Whether `event` is news about the app, and not input for the screens, which the kit offers to them the topmost
+/// first; the app takes it itself, among the events [`is_taken_by_the_app`] names.
 pub const fn is_app_event(event: &HostEvent) -> bool {
     matches!(
         event.kind,
@@ -17,6 +18,15 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
             | HostEventKind::WokenByThread
             | HostEventKind::WindowPlaced(_)
     )
+}
+
+/// Whether the app's other events take `event` for the app ([`NotebookShell::take_app_event`]): news about the app
+/// ([`is_app_event`]), a choice of a menu bar item the app knows, which acts whatever has the focus, and a reply to a
+/// service the shell asked for that no leaf took, as when the notebook view's leaf that drained the request is gone.
+pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
+    is_app_event(event)
+        || matches!(event.kind, HostEventKind::ServiceReply { .. })
+        || chosen_menu_bar_action(&event.kind).is_some()
 }
 
 impl NotebookShell {
@@ -76,10 +86,18 @@ impl NotebookShell {
             }
             _ => EventOutcome::Ignored,
         };
-        if outcome == EventOutcome::Handled {
-            self.remember_selection_head_note();
-        }
+        self.remember_selection_head_note();
         outcome
+    }
+
+    pub(super) fn take_service_reply_left_by_the_leaves(
+        &mut self,
+        event: &HostEvent,
+    ) -> Option<EventOutcome> {
+        let HostEventKind::ServiceReply { id, result } = &event.kind else {
+            return None;
+        };
+        Some(self.take_service_reply(*id, result.clone(), event.time))
     }
 
     pub(crate) fn take_drained_service_reply(
