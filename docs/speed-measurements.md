@@ -726,14 +726,14 @@ toolbar and menus in `draw_over_notes`) and keeps the frame drawn (`keep_drawn_f
 
 - **What grew**, of about 2.05 ms a key: `advance_wrapped_and_scrollers` about 0.56 ms over the base's whole advancing;
   `apply_key` outside its stamp about 0.48 ms, untimed inside, where the base dispatches the key in 0.014 ms; the
-  frame's walk of the view tree about 0.76 ms more, of which `layout` 0.30 to 0.33 ms and the focus and text input steps
-  other than `show_focus`, 0.13 to 0.14 ms, have no counterpart, `show_focus`, 0.05 ms, has a counterpart only in the
-  focus ring the base's `draw_over_notes` draws when it shows, which `display_list` is set against, and `display_list`
-  is 0.23 to 0.27 ms over the base's drawing over the notes; stamping about 0.15 ms, the stamp inside `apply_key` and
-  the frame's stamp less its drawing; `keep_frame_copy` 0.06 to 0.08 ms over the base's keeping; the notebook view's
-  drawing 0.035 to 0.04 ms; `take_app_requests` 0.03 to 0.04 ms and `after_events` 0.01 ms. These come to about 2.1 ms;
-  the edit, about 0.11 ms faster on the phase branch, brings them to about 2.0 ms, with the rest in medians that do not
-  add and in what no part holds.
+  frame's walk of the view tree about 0.76 ms more, of which `layout` 0.30 to 0.33 ms and the focus, text input and
+  frame-checking steps other than `show_focus`, 0.13 to 0.14 ms, have no counterpart, `show_focus`, 0.05 ms, has its
+  counterpart inside `draw_over_notes` ("What has no counterpart"), and `display_list` is 0.23 to 0.27 ms over the
+  base's `draw_over_notes`; stamping about 0.15 ms, the stamp inside `apply_key` and the frame's stamp less its drawing;
+  `keep_frame_copy` 0.06 to 0.08 ms over the base's keeping; the notebook view's drawing 0.035 to 0.04 ms;
+  `take_app_requests` 0.03 to 0.04 ms and `after_events` 0.01 ms. These come to about 2.1 ms; the edit, about 0.11 ms
+  faster on the phase branch, brings them to about 2.0 ms, with the rest in medians that do not add and in what no part
+  holds.
 - **What no part holds.** It was not counted key by key here. The medians of the parts sum to about 1.76 ms against the
   base's 1.70 to 1.82 ms of handling and about 0.46 ms against its frame's 0.50 to 0.52 ms, and to about 2.27 and 1.95
   ms against the phase branch's 2.24 to 2.28 and 2.06 to 2.14 ms, the handling's sum holding the frame's
