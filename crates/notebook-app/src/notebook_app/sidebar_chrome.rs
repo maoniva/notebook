@@ -107,6 +107,7 @@ impl SidebarButtonValues {
             column(Vec::new())
                 .named(drawing_name)
                 .draw_from(self.chrome.drawn, draw_sidebar_button)
+                .on_press(AppNews::SidebarButtonPressed(self.sidebar))
                 .style(WHOLE_AREA),
         );
         let view = column(vec![drawing])
@@ -115,7 +116,6 @@ impl SidebarButtonValues {
                 placed_at(drawn.map(|drawn| drawn.place))
             })
             .hit_kind(HitKind::Control)
-            .on_press(AppNews::SidebarButtonPressed(self.sidebar))
             .describe(Role::Button, label)
             .describe_states_from(self.open, |open| {
                 ControlStates::NONE.with_if(ControlState::On, *open)
@@ -139,7 +139,9 @@ fn draw_sidebar_button(
     let Some(drawn) = drawn else {
         return;
     };
-    let look = if context.hovered() {
+    let look = if context.held() {
+        HeaderButtonLook::Held
+    } else if context.hovered() {
         HeaderButtonLook::Hovered
     } else {
         HeaderButtonLook::Plain

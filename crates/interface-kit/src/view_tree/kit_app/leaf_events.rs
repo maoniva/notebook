@@ -24,6 +24,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         time: HostTime,
         taken_by_wrapped: bool,
     ) -> bool {
+        if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
+            && let Some(held) = self.held_view.take()
+        {
+            held.set(false);
+        }
         if self.route_drag(pointer, time) || self.follow_pointer(pointer, time, taken_by_wrapped) {
             return true;
         }
@@ -76,10 +81,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if pointer.button == Some(PointerButton::Primary) && self.hold_row(pointer, point, time) {
             return true;
         }
-        let Some((action, haptic)) = self.tree.press_at(point) else {
+        let Some((action, haptic, held)) = self.tree.press_at(point) else {
             return false;
         };
         self.requests.press(action.clone(), haptic);
+        if let Some(held) = held {
+            held.set(true);
+            self.held_view = Some(held);
+        }
         true
     }
 

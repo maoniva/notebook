@@ -329,6 +329,7 @@ impl<A: Clone + 'static> Node<A> {
                 let context = DrawContext {
                     size: self.size.get(),
                     hovered: self.hovered,
+                    held: self.held,
                     focused: self.focused,
                     frame_time: self.frame_time,
                 };

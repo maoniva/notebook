@@ -20,6 +20,7 @@ use crate::view_tree::property::Property;
 pub struct DrawContext {
     pub(crate) size: Size,
     pub(crate) hovered: Reactive<bool>,
+    pub(crate) held: Option<Reactive<bool>>,
     pub(crate) focused: Reactive<bool>,
     pub(crate) frame_time: Reactive<HostTime>,
 }
@@ -35,6 +36,12 @@ impl DrawContext {
     #[must_use]
     pub fn hovered(&self) -> bool {
         self.hovered.get()
+    }
+
+    /// Whether a press of the pointer on the view, which sent its action, has not yet let go.
+    #[must_use]
+    pub fn held(&self) -> bool {
+        self.held.is_some_and(|held| held.get())
     }
 
     /// Whether the view has the keyboard's focus, drawn or not.

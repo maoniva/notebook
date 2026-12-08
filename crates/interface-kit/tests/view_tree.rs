@@ -642,3 +642,53 @@ fn a_component_whose_set_up_returns_another_component_s_view_keeps_both_scopes()
     assert_eq!(planted.get(), 3);
     assert_eq!(drawn_boxes(&frame), vec![rect(0.0, 0.0, 10.0, 10.0)]);
 }
+
+const HELD_FILL: Colour = Colour::opaque(90, 0, 90);
+
+fn fill_while_held(context: &DrawContext, display_list: &mut DisplayList) {
+    if context.held() {
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+            colour: HELD_FILL,
+        });
+    }
+}
+
+fn held_button(_: &Values) -> View<Action> {
+    column((column(())
+        .style(BUTTON_STYLE)
+        .on_press(Action::PressedInner)
+        .draw(fill_while_held),))
+}
+
+fn drawn_held(app: &mut KitApp<Model, Values, Action>, millis: u64) -> Vec<(Colour, Rect)> {
+    drawn_fills(&app.draw_frame(frame_at(millis)))
+        .into_iter()
+        .filter(|(colour, _)| *colour == HELD_FILL)
+        .collect()
+}
+
+#[test]
+fn a_pressed_view_is_drawn_held_until_the_pointer_lets_go_of_it() {
+    let mut app = started_app(held_button, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    let held = drawn_held(&mut app, 20);
+    pointer_at(&mut app, 30, PointerPhase::Up, 10.0, 10.0);
+    let let_go = drawn_held(&mut app, 40);
+
+    assert_eq!(held, vec![(HELD_FILL, rect(0.0, 0.0, 60.0, 20.0))]);
+    assert_eq!(let_go, vec![]);
+}
+
+#[test]
+fn a_cancelled_press_leaves_the_view_not_held() {
+    let mut app = started_app(held_button, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    pointer_at(&mut app, 20, PointerPhase::Cancel, 10.0, 10.0);
+
+    assert_eq!(drawn_held(&mut app, 30), vec![]);
+}

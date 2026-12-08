@@ -393,7 +393,7 @@ fn a_changed_value_read_inside_a_layer_raises_its_content_number() {
             unchanged.content_number,
             after.content_number
         ),
-        (9, 9, 14)
+        (9, 9, 15)
     );
 }
 
@@ -522,7 +522,7 @@ fn a_view_that_goes_when_its_value_turns_false_raises_its_layer_s_content_number
 
     assert_eq!(
         (mounted, shaded, gone, back),
-        (vec![11], vec![15], vec![19], vec![23])
+        (vec![11], vec![16], vec![21], vec![25])
     );
 }
 
@@ -653,5 +653,5 @@ fn a_layer_inside_a_layer_that_grows_raises_the_outer_layer_s_content_number() {
     press_at(&mut app, 10, SHADE_AT);
     let after = content_numbers(&app.draw_frame(frame_at(20)));
 
-    assert_eq!((before, after), (vec![8, 11, 10], vec![8, 18, 17]));
+    assert_eq!((before, after), (vec![8, 11, 10], vec![8, 19, 18]));
 }

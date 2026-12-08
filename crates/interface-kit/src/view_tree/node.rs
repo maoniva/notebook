@@ -69,6 +69,7 @@ pub struct Node<A> {
     drawing_runs: u64,
     size: Reactive<Size>,
     hovered: Reactive<bool>,
+    held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
     frame_time: Reactive<HostTime>,
@@ -112,6 +113,7 @@ struct NodeValues {
     hover_shown: Option<Reactive<bool>>,
     size: Reactive<Size>,
     hovered: Reactive<bool>,
+    held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
     measured: Option<Derived<Size>>,
@@ -128,6 +130,7 @@ struct ValuesOf<'view, A> {
     rows: Option<&'view NodeRows<A>>,
     drawn_looks: Option<Rc<Vec<Look>>>,
     shown_while_row_hovered: bool,
+    pressed: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
     group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
 }
@@ -145,6 +148,7 @@ impl<'view, A> ValuesOf<'view, A> {
             name: view.name,
             drawn_looks: view.wrapped.is_none().then(|| Rc::clone(looks)),
             shown_while_row_hovered: view.shown_while_row_hovered,
+            pressed: view.press.is_some(),
             style_from: view.style_from.take(),
             group_numbers: with_glide(view.group_numbers.take(), view.motion.glide),
             leaf: view.leaf.as_ref(),
@@ -166,6 +170,7 @@ impl NodeValues {
             rows,
             drawn_looks,
             shown_while_row_hovered,
+            pressed,
             style_from,
             group_numbers,
             ..
@@ -174,6 +179,7 @@ impl NodeValues {
             .then(|| Reactive::new_for_kit("view shown on its row's hover", false));
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
         let hovered = Reactive::new_for_kit("view hovered", false);
+        let held = pressed.then(|| Reactive::new_for_kit("view held", false));
         let focused = Reactive::new_for_kit("view focused", false);
         let shown_focus_ring = Reactive::new_for_kit("view focus ring shown", None);
         let measured = leaf
@@ -192,6 +198,7 @@ impl NodeValues {
                 let context = DrawContext {
                     size: size.get(),
                     hovered,
+                    held,
                     focused,
                     frame_time,
                 };
@@ -202,6 +209,7 @@ impl NodeValues {
             hover_shown,
             size,
             hovered,
+            held,
             focused,
             shown_focus_ring,
             measured,
@@ -243,6 +251,7 @@ impl<A: Clone + 'static> Node<A> {
             drawing_runs: 0,
             size: values.size,
             hovered: values.hovered,
+            held: values.held,
             focused: values.focused,
             shown_focus_ring: values.shown_focus_ring,
             frame_time,
@@ -375,9 +384,12 @@ impl<A: Clone + 'static> Node<A> {
         .then_some(true)
     }
 
-    /// The action of the topmost view under `point` that takes a press, and the haptic it plays with it: the children
-    /// from the last, then this view.
-    pub fn press_at(&self, point: Point) -> Option<(&Sent<A>, Option<Haptic>)> {
+    /// The action of the topmost view under `point` that takes a press, the haptic it plays with it and whether it is
+    /// held: the children from the last, then this view.
+    pub fn press_at(
+        &self,
+        point: Point,
+    ) -> Option<(&Sent<A>, Option<Haptic>, Option<Reactive<bool>>)> {
         if self.is_hidden() || !self.rect.contains(point) {
             return None;
         }
@@ -388,7 +400,7 @@ impl<A: Clone + 'static> Node<A> {
             .or_else(|| {
                 self.press
                     .as_ref()
-                    .map(|press| (press, self.haptic_on_press))
+                    .map(|press| (press, self.haptic_on_press, self.held))
             })
     }
 
