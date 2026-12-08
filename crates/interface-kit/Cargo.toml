@@ -15,6 +15,9 @@ doctest = false
 name = "interface-kit"
 path = "tests/main.rs"
 
+[dev-dependencies]
+host-shared = { path = "../host-shared" }
+
 [lints]
 workspace = true
 

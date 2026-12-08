@@ -868,6 +868,7 @@ dependencies = [
  "objc2-metal",
  "objc2-quartz-core",
  "objc2-security",
+ "reactive-values",
  "text-layout",
 ]
 
@@ -943,6 +944,7 @@ dependencies = [
  "host-contract",
  "host-shared",
  "host-test-apps",
+ "reactive-values",
  "winit",
 ]
 
@@ -972,6 +974,7 @@ dependencies = [
  "drawing",
  "geometry",
  "host-contract",
+ "rustix",
 ]
 
 [[package]]
@@ -983,6 +986,7 @@ dependencies = [
  "geometry",
  "host-contract",
  "host-shared",
+ "reactive-values",
 ]
 
 [[package]]
@@ -1177,6 +1181,7 @@ dependencies = [
  "drawing",
  "geometry",
  "host-contract",
+ "host-shared",
  "reactive-values",
  "taffy",
  "text-layout",
@@ -2309,6 +2314,9 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 [[package]]
 name = "reactive-values"
 version = "0.0.0"
+dependencies = [
+ "host-shared",
+]
 
 [[package]]
 name = "read-fonts"

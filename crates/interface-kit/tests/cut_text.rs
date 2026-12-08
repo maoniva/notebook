@@ -2,7 +2,7 @@ use drawing::{DisplayItem, DisplayList, GlyphRun};
 use geometry::{Point, Size};
 use host_contract::{App, HostEvent, HostEventKind};
 use interface_kit::{
-    KitApp, KitParts, Length, Style, TextLook, Theme, View, column, cut_text, cut_to_width,
+    KitParts, Length, Style, TextLook, Theme, View, column, cut_text, cut_to_width,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 use text_layout::{Fonts, TextColours};
@@ -72,7 +72,7 @@ fn cut_glyphs(text: &str, width: u16) -> Vec<Vec<u32>> {
 #[test]
 fn a_cut_text_shows_as_much_of_its_line_as_its_width_holds_ending_in_an_ellipsis() {
     set_time_limit_clock(stopped_clock);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Model,
         make_values: |_| Values {
             words: Reactive::new("words", "A line far too long for its column".to_owned()),
