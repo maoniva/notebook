@@ -155,6 +155,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             list.swiping().forget_unstarted();
             if let Some(action) = list.menu(hold.key, at) {
                 self.requests.send(action);
+                self.let_panes_go_of_unpanned_touch(hold.pointer);
             }
         }
     }

@@ -99,6 +99,16 @@ impl PanesPlace {
             .is_some_and(|touch| touch.pan.is_some())
     }
 
+    pub(crate) fn let_go_of_unpanned_touch(self, pointer: host_contract::PointerId) {
+        if self
+            .touch_of(pointer)
+            .is_some_and(|touch| touch.pan.is_none())
+        {
+            self.touch.set(None);
+            self.let_go_where_held();
+        }
+    }
+
     fn touch_of(self, pointer: host_contract::PointerId) -> Option<PaneTouch> {
         self.touch
             .get_untracked_for_kit()

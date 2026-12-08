@@ -1,5 +1,6 @@
 use host_contract::{
-    App, HitKind, HostEvent, HostEventKind, HostTime, PointerEvent, PointerKind, PointerPhase,
+    App, HitKind, HostEvent, HostEventKind, HostTime, PointerEvent, PointerId, PointerKind,
+    PointerPhase,
 };
 
 use crate::view_tree::kit_app::KitApp;
@@ -13,6 +14,10 @@ const fn finger_of(event: &HostEvent) -> Option<&PointerEvent> {
         }
         _ => None,
     }
+}
+
+fn finger_going_down(event: &HostEvent) -> Option<&PointerEvent> {
+    finger_of(event).filter(|pointer| pointer.phase == PointerPhase::Down)
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -32,8 +37,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         }
         if !parts.place.pans_with(pointer.pointer) && self.row_leans_into_swipe(pointer) {
-            self.touched_panes = None;
-            let _ = self.take_panes_finger(&parts, &cancelled(pointer), false, event.time);
+            self.let_panes_go_of_unpanned_touch(pointer.pointer);
             return false;
         }
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
@@ -43,8 +47,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn offer_finger_down_to_panes(&mut self, event: &HostEvent) {
-        let Some(pointer) = finger_of(event).filter(|pointer| pointer.phase == PointerPhase::Down)
-        else {
+        let Some(pointer) = finger_going_down(event) else {
             return;
         };
         if self.panes_hold_a_touch() {
@@ -63,20 +66,25 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn leave_pressed_finger_to_its_press(&mut self, event: &HostEvent) {
-        let Some(pointer) = finger_of(event).filter(|pointer| pointer.phase == PointerPhase::Down)
+        let Some(pointer) = finger_going_down(event) else {
+            return;
+        };
+        if self
+            .held_press
+            .is_some_and(|press| press.pointer == pointer.pointer)
+        {
+            self.let_panes_go_of_unpanned_touch(pointer.pointer);
+        }
+    }
+
+    pub(super) fn let_panes_go_of_unpanned_touch(&mut self, pointer: PointerId) {
+        let Some(parts) = self
+            .touched_panes
+            .take_if(|parts| parts.place.holds(pointer))
         else {
             return;
         };
-        let pressed = self
-            .held_press
-            .is_some_and(|press| press.pointer == pointer.pointer);
-        let Some(parts) = self.touched_panes.clone() else {
-            return;
-        };
-        if pressed && parts.place.holds(pointer.pointer) {
-            self.touched_panes = None;
-            let _ = self.take_panes_finger(&parts, &cancelled(pointer), false, event.time);
-        }
+        parts.place.let_go_of_unpanned_touch(pointer);
     }
 
     fn panes_hold_a_touch(&self) -> bool {
