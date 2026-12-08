@@ -580,6 +580,10 @@ such as through another view's `describe_from`, in place of the nearest describe
 while it still draws over the siblings before it in the tree: the notes sidebar's header and search field draw over
 the note list's rows on a phone's strip, and come before the list in the focus order.
 
+As built (#564): `.described_where_shown()` describes a described view at the part of its rectangle that shows in the
+app area, and not at all while none of it does. The strip's side panes are each a view described so, a group with the
+id and label the shell gave them before, so a pane panned partly out of sight is described where it shows.
+
 As built (#342): `.describe_from(descriptions)` adds a property's `ControlDescriptions` as a leaf adds its own, in the
 view's coordinates, for a view whose controls a plain model describes, such as the toolbar's.
 

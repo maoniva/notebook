@@ -291,11 +291,10 @@ impl NotebookShell {
         response.taken
     }
 
-    /// The strip's two groups, or the desktop sidebars' panels and buttons.
+    /// The desktop sidebars' panels and buttons.
     #[must_use]
     pub fn sidebars_described(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
-        self.describe_strip(&mut descriptions);
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
             return descriptions;
         };

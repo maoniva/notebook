@@ -23,7 +23,23 @@ impl<A> View<A> {
             value: None,
             states: ControlStates::NONE,
             states_from: None,
+            cut_to_shown: false,
         });
+        self
+    }
+
+    /// The described view described at the part of it that shows in the app area, and not at all while none of it
+    /// does, as a pane panned partly out of sight.
+    ///
+    /// # Panics
+    ///
+    /// On a view not yet described with [`Self::describe`].
+    #[must_use]
+    pub const fn described_where_shown(mut self) -> Self {
+        self.description
+            .as_mut()
+            .expect("a view is described before where it is described")
+            .cut_to_shown = true;
         self
     }
 
