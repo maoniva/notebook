@@ -706,11 +706,12 @@ by the ticket that builds it.
     whose views take no pointer, such as the strip's notebook view over the wrapped screen that takes its touches,
     still pans. Once the panes hold a touch, every later event of that finger goes to them first, before an overlay
     or any wrapped control, and a second finger's touch neither pans nor takes the first's place. The panes are
-    offered a touch before a view laid over them that holds no panes, where the app's `may_pan` and the toolbar's hit
-    kind are what refuse a pan.
+    offered a touch before a view laid over them that holds no panes, where the app's `may_pan`, the toolbar's hit
+    kind and a view's press that takes the touch are what refuse a pan.
   - A touch going down on it may become a pan where the property `may_pan`, a value the app writes, says so and the
-    hit kind at the point is not `Toolbar`, nor on a view's press, which sent its action as the touch went down and
-    stays held until the finger lifts (#567); a touch while the panes settle holds them. A pan starts once the finger
+    hit kind at the point is not `Toolbar`, unless the views give the touch to a view's press, which sends its action
+    as the touch goes down and stays held until the finger lifts: the panes then let go of the touch (#567). A row of a
+    list is held, not pressed, as the touch goes down, so a pan may start from it. A touch while the panes settle holds them. A pan starts once the finger
     has gone 12 from where it went down, further sideways than up or down. A finger that leans into a list row's swipe
     before the pan starts is the row's: the panes let go of its touch, as a row's swipe takes the finger from a
     wrapped control under its list.
@@ -724,8 +725,7 @@ by the ticket that builds it.
   - When the app shows or jumps to a pane, or lays the panes out at a new width, during a pan, the touch is dropped:
     the finger's later events go where any finger's do and no `on_settled` is sent. The view sends `on_pan_started` of
     the event that started the pan and its time, so the app stops what it runs for the touch, the kit having cancelled
-    the touch itself, and on the finger's lift
-    `on_settled` of the pane the panes settle on and the lift's time. It knows nothing of sidebars.
+    the touch itself, and on the finger's lift `on_settled` of the pane the panes settle on and the lift's time. It knows nothing of sidebars.
 - **The side panels** (#336): `side_panels(place, left, middle, right)` lays out a left and a right panel and a middle
   part each at its size and moves each to where a property of `SidePanelsPlace` says it lies by its group's offset, in a
   layer of the kind `Pane`. It knows nothing of what the panels hold nor what moves them.

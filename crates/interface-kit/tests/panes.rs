@@ -61,6 +61,7 @@ struct PanesUnderTest {
     may_pan: bool,
     sent: PanesSent,
     followed: Vec<(PointerPhase, HostTime)>,
+    rows_pressed: Vec<u64>,
 }
 
 type Model = Rc<RefCell<PanesUnderTest>>;
@@ -71,7 +72,9 @@ enum Action {
     PanStarted(PointerEvent, HostTime),
     Settled(usize, HostTime),
     Asked,
-    RowPressed,
+    RowPressed(u64),
+    RowSwiped,
+    Pressed,
 }
 
 #[derive(Clone, Copy)]
@@ -113,6 +116,7 @@ fn apply(model: Model, action: Action) -> Model {
             sent,
             may_pan,
             followed,
+            rows_pressed,
             ..
         } = &mut *under_test;
         let panes = panes.as_mut().expect("the panes are made at set-up");
@@ -127,7 +131,8 @@ fn apply(model: Model, action: Action) -> Model {
             (Action::Asked, Some(Asked::JumpTo(pane))) => panes.jump_to(pane),
             (Action::Asked, Some(Asked::LayOut(room))) => panes.lay_out(room),
             (Action::Asked, Some(Asked::MayPan(may))) => *may_pan = may,
-            (Action::Asked, None) | (Action::RowPressed, _) => {}
+            (Action::RowPressed(row), _) => rows_pressed.push(row),
+            (Action::Asked, None) | (Action::RowSwiped | Action::Pressed, _) => {}
         }
     }
     model

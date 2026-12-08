@@ -74,6 +74,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             (!taken_by_wrapped || is_about_the_app(event)) && self.tree.offer_to_scrollers(event);
         let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(event);
         let taken_by_views = self.route_to_views(event, input_taken) || taken_by_scroller;
+        self.leave_pressed_finger_to_its_press(event);
         self.cancel_finger_under_swipe(event);
         if !taken_by_wrapped
             && let Some(under) = self.offer_to_wrapped_under(event, views_first, taken_by_views)

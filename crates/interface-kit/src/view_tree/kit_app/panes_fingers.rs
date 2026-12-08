@@ -24,7 +24,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(parts) = self.touched_panes.clone() else {
             return false;
         };
-        if !parts.place.holds_a_touch() {
+        if !self.panes_hold_a_touch() {
             self.touched_panes = None;
             return false;
         }
@@ -47,11 +47,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         else {
             return;
         };
-        let held = self
-            .touched_panes
-            .as_ref()
-            .is_some_and(|parts| parts.place.holds_a_touch());
-        if held {
+        if self.panes_hold_a_touch() {
             return;
         }
         self.touched_panes = self.tree.panned_panes_at(pointer.position);
@@ -62,9 +58,31 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .finger_pan
             .as_ref()
             .is_some_and(|finger_pan| (finger_pan.may_pan)())
-            && self.hit_kind(pointer.position) != HitKind::Toolbar
-            && self.tree.press_at(pointer.position).is_none();
+            && self.hit_kind(pointer.position) != HitKind::Toolbar;
         let _ = self.take_panes_finger(&parts, pointer, may_pan, event.time);
+    }
+
+    pub(super) fn leave_pressed_finger_to_its_press(&mut self, event: &HostEvent) {
+        let Some(pointer) = finger_of(event).filter(|pointer| pointer.phase == PointerPhase::Down)
+        else {
+            return;
+        };
+        let pressed = self
+            .held_press
+            .is_some_and(|press| press.pointer == pointer.pointer);
+        let Some(parts) = self.touched_panes.clone() else {
+            return;
+        };
+        if pressed && parts.place.holds(pointer.pointer) {
+            self.touched_panes = None;
+            let _ = self.take_panes_finger(&parts, &cancelled(pointer), false, event.time);
+        }
+    }
+
+    fn panes_hold_a_touch(&self) -> bool {
+        self.touched_panes
+            .as_ref()
+            .is_some_and(|parts| parts.place.holds_a_touch())
     }
 
     fn take_panes_finger(

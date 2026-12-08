@@ -135,7 +135,7 @@ fn swiped_rows(_: ()) -> View<Action> {
             key_of: |key: &u64| *key,
             props: NoProps,
             set_up: described_row,
-            on_press: Some(|_| Action::RowPressed),
+            on_press: Some(Action::RowPressed),
             on_menu: None,
         },
         ListLook {
@@ -154,7 +154,7 @@ fn swiped_rows(_: ()) -> View<Action> {
         RowSwipe {
             label: "Swipe",
             picture: Picture { steps: &[] },
-            action: |_| Action::RowPressed,
+            action: |_| Action::RowSwiped,
         },
         true,
     )
@@ -191,7 +191,7 @@ fn pressed_content(_: ()) -> View<Action> {
             height: Length::Fill,
             ..Style::COLUMN
         })
-        .on_press(Action::RowPressed)
+        .on_press(Action::Pressed)
 }
 
 fn panes_with_a_pressed_view(values: &Values) -> View<Action> {
@@ -207,6 +207,18 @@ fn a_touch_that_goes_down_on_a_view_s_press_never_pans() {
     run.finger(PointerPhase::Up, 300.0, 30);
     assert!(!moved.pan_started());
     assert_eq!(run.middle_at(30), 0.0);
+}
+
+#[test]
+fn a_finger_on_a_pressed_row_moving_left_pans_the_panes_and_never_presses_the_row() {
+    let mut run = started_with(panes_with_swiped_rows);
+    run.finger_at(PointerPhase::Down, Point::new(200.0, 20.0), 0);
+    run.finger_at(PointerPhase::Move, Point::new(190.0, 20.0), 10);
+    let started = run.finger_at(PointerPhase::Move, Point::new(180.0, 20.0), 20);
+    run.finger_at(PointerPhase::Move, Point::new(140.0, 20.0), 30);
+    run.finger_at(PointerPhase::Up, Point::new(140.0, 20.0), 40);
+    assert!(started.pan_started());
+    assert_eq!(run.model.borrow().rows_pressed, Vec::<u64>::new());
 }
 
 #[test]
