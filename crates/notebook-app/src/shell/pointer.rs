@@ -17,17 +17,6 @@ pub struct FingerInMargin {
 }
 
 impl NotebookShell {
-    pub(super) fn handle_pointer_beside_the_strip(
-        &mut self,
-        pointer: PointerEvent,
-        time: HostTime,
-    ) -> EventOutcome {
-        if let Some(outcome) = self.chrome_or_toolbar_takes_pointer(&pointer, time) {
-            return outcome;
-        }
-        self.handle_pointer_beside_the_screens(pointer, time)
-    }
-
     pub(super) fn handle_pointer_beside_the_screens(
         &mut self,
         pointer: PointerEvent,
@@ -90,16 +79,6 @@ impl NotebookShell {
             }
             _ => EventOutcome::Ignored,
         }
-    }
-
-    fn chrome_or_toolbar_takes_pointer(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-    ) -> Option<EventOutcome> {
-        self.follow_pointer_with_chrome(pointer, time);
-        self.toolbar_takes_pointer(pointer, time)
-            .or_else(|| self.sidebars_take_pointer(pointer, time))
     }
 
     fn tap_in_margin_takes_pointer(

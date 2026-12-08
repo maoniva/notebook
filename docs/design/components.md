@@ -723,7 +723,7 @@ by the ticket that builds it.
   - When the app shows or jumps to a pane, or lays the panes out at a new width, during a pan, the touch is dropped:
     the finger's later events go where any finger's do and no `on_settled` is sent. The view sends `on_pan_started` of
     the event that started the pan and its time, so the app drops what the touch had begun, and on the finger's lift
-    `on_settled` of the pane the panes settle on. It knows nothing of sidebars.
+    `on_settled` of the pane the panes settle on and the lift's time. It knows nothing of sidebars.
 - **The side panels** (#336): `side_panels(place, left, middle, right)` lays out a left and a right panel and a middle
   part each at its size and moves each to where a property of `SidePanelsPlace` says it lies by its group's offset, in a
   layer of the kind `Pane`. It knows nothing of what the panels hold nor what moves them.

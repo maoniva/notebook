@@ -85,7 +85,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .send((finger_pan.on_pan_started)(*pointer, time));
         }
         if let Some(pane) = response.settled {
-            self.requests.send((finger_pan.on_settled)(pane));
+            self.requests.send((finger_pan.on_settled)(pane, time));
         }
         if response.taken {
             self.want_frame();

@@ -109,12 +109,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return None;
         }
         let taking_views = self.tree.topmost_view_child_at(pointer.position);
-        let panned_panes = (pointer.kind == PointerKind::Finger)
-            .then(|| {
-                self.tree
-                    .topmost_view_child_panned_by_finger_at(pointer.position)
-            })
-            .flatten();
+        let panned_panes = if pointer.kind == PointerKind::Finger {
+            self.tree
+                .topmost_view_child_panned_by_finger_at(pointer.position)
+        } else {
+            None
+        };
         taking_views
             .max(panned_panes)
             .map(|views_at| ViewsFirst { views_at })

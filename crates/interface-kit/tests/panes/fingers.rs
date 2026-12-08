@@ -268,6 +268,19 @@ fn a_pans_start_cancels_the_finger_for_the_wrapped_control_under_the_panes() {
 }
 
 #[test]
+fn the_panes_settling_sends_the_views_settled_action_with_the_time_of_the_lift() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 220.0, 20);
+    run.finger(PointerPhase::Move, 260.0, 30);
+    let up = run.finger(PointerPhase::Up, 260.0, 330);
+    assert_eq!(
+        up.sent.settled_at,
+        Some(HostTime(std::time::Duration::from_millis(330)))
+    );
+}
+
+#[test]
 fn a_mouse_never_pans_the_panes() {
     let mut run = started();
     let mouse = |phase, x| pointer(PointerKind::Mouse, phase, x, 300.0);

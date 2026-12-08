@@ -192,7 +192,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
     )
     .panned_by_finger(
         props.pan_may_start,
-        AppNews::StripPanStarted,
+        |_, time| AppNews::StripPanStarted(time),
         AppNews::StripSettled,
     )
 }

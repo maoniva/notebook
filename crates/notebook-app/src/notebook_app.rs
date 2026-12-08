@@ -91,8 +91,8 @@ enum AppNews {
     NoteActionsDialogAnswered(DialogAnswer),
     ToolbarPointer(PointerEvent, HostTime),
     AnyPointer(PointerEvent, HostTime),
-    StripPanStarted(PointerEvent, HostTime),
-    StripSettled(usize),
+    StripPanStarted(HostTime),
+    StripSettled(usize, HostTime),
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
@@ -181,10 +181,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             shell.borrow_mut().take_toolbar_pointer(&pointer, time);
         }
         AppNews::AnyPointer(pointer, time) => shell.borrow_mut().follow_any_pointer(&pointer, time),
-        AppNews::StripPanStarted(pointer, time) => {
-            shell.borrow_mut().start_strip_pan(&pointer, time);
-        }
-        AppNews::StripSettled(pane) => shell.borrow_mut().settle_strip(pane),
+        AppNews::StripPanStarted(time) => shell.borrow_mut().start_strip_pan(time),
+        AppNews::StripSettled(pane, time) => shell.borrow_mut().settle_strip(pane, time),
     }
     shell
 }

@@ -21,14 +21,10 @@ pub struct PanesRoom {
     pub reduce_motion: bool,
 }
 
-/// What the panes did with a finger's event.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PanesResponse {
-    /// The event moved the panes as part of a pan, or ended one.
     pub taken: bool,
-    /// A pan started with this event, so that whatever else the touch had begun is dropped.
     pub pan_started: bool,
-    /// A pan ended, leaving this pane shown as the panes settle.
     pub settled: Option<usize>,
 }
 

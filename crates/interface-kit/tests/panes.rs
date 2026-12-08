@@ -35,6 +35,7 @@ enum Asked {
 struct PanesSent {
     pan_started: Option<(PointerEvent, HostTime)>,
     settled: Option<usize>,
+    settled_at: Option<HostTime>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -68,7 +69,7 @@ type Model = Rc<RefCell<PanesUnderTest>>;
 enum Action {
     Followed(PointerEvent, HostTime),
     PanStarted(PointerEvent, HostTime),
-    Settled(usize),
+    Settled(usize, HostTime),
     Asked,
     RowPressed,
 }
@@ -118,7 +119,10 @@ fn apply(model: Model, action: Action) -> Model {
         match (action, asked) {
             (Action::Followed(finger, time), _) => followed.push((finger.phase, time)),
             (Action::PanStarted(finger, time), _) => sent.pan_started = Some((finger, time)),
-            (Action::Settled(pane), _) => sent.settled = Some(pane),
+            (Action::Settled(pane, time), _) => {
+                sent.settled = Some(pane);
+                sent.settled_at = Some(time);
+            }
             (Action::Asked, Some(Asked::Show(pane))) => panes.show(pane),
             (Action::Asked, Some(Asked::JumpTo(pane))) => panes.jump_to(pane),
             (Action::Asked, Some(Asked::LayOut(room))) => panes.lay_out(room),

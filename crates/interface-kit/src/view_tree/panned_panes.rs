@@ -21,7 +21,7 @@ pub struct PanesParts<A> {
 pub struct PanesFingerPan<A> {
     pub may_pan: Rc<dyn Fn() -> bool>,
     pub on_pan_started: OnPointer<A>,
-    pub on_settled: Rc<dyn Fn(usize) -> Sent<A>>,
+    pub on_settled: Rc<dyn Fn(usize, HostTime) -> Sent<A>>,
 }
 
 impl<A> Clone for PanesParts<A> {
@@ -62,7 +62,7 @@ impl<B: 'static> PanesParts<B> {
                     on_pan_started: Rc::new(move |pointer, time| {
                         started_map.sent(on_pan_started(pointer, time))
                     }),
-                    on_settled: Rc::new(move |pane| settled_map.sent(on_settled(pane))),
+                    on_settled: Rc::new(move |pane, time| settled_map.sent(on_settled(pane, time))),
                 }
             }),
         }
@@ -78,7 +78,7 @@ impl<A: 'static> View<A> {
     /// where it went down, further sideways than up or down; from then on the view takes the finger's events, moves the
     /// panes with it, and sends `on_pan_started` of the event that started it. A finger that leans into a list row's
     /// swipe before then is left to the row. When the finger lifts, the panes head for a resting place, as
-    /// [`Panes`](crate::Panes) says, and the view sends `on_settled` of the pane they settle on. A touch while the
+    /// [`Panes`](crate::Panes) says, and the view sends `on_settled` of the pane they settle on and the lift's time. A touch while the
     /// panes settle holds them.
     ///
     /// # Panics
@@ -89,7 +89,7 @@ impl<A: 'static> View<A> {
         mut self,
         may_pan: impl Property<bool>,
         on_pan_started: fn(PointerEvent, HostTime) -> A,
-        on_settled: fn(usize) -> A,
+        on_settled: fn(usize, HostTime) -> A,
     ) -> Self {
         self.panes
             .as_mut()
@@ -99,7 +99,7 @@ impl<A: 'static> View<A> {
             on_pan_started: Rc::new(move |pointer, time| {
                 Sent::Action(on_pan_started(pointer, time))
             }),
-            on_settled: Rc::new(move |pane| Sent::Action(on_settled(pane))),
+            on_settled: Rc::new(move |pane, time| Sent::Action(on_settled(pane, time))),
         });
         self
     }

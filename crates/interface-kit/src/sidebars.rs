@@ -113,6 +113,14 @@ pub struct SidebarPlaces {
     pub right: SidebarPlace,
 }
 
+impl SidebarPlaces {
+    /// Whether the part of the left or the right sidebar that shows holds `point`.
+    #[must_use]
+    pub fn a_sidebar_shows_at(&self, point: geometry::Point) -> bool {
+        self.left.shown.contains(point) || self.right.shown.contains(point)
+    }
+}
+
 /// What the division did with a pointer event or a scroll.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SidebarsResponse {

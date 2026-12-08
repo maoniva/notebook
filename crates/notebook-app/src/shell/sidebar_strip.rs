@@ -1,6 +1,6 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
-use host_contract::{HostRequest, HostState, HostTime, PointerEvent, PointerPhase};
+use host_contract::{HostRequest, HostState, HostTime};
 use interface_kit::{OpenSidebars, Panes, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
 use notebook_editor::{Action, SidebarArrangement};
 
@@ -154,24 +154,17 @@ impl NotebookShell {
             && !self.model.selection_owns_the_drag()
     }
 
-    /// Lets go of what the touch beside the strip began, as the strip's pan starts with `pointer` at `time`: the
+    /// Follows the strip's pan starting at `time`, once the kit has cancelled the touch for the wrapped screen: the
     /// toolbar hides and stops scrolling, and text input stops.
-    pub fn start_strip_pan(&mut self, pointer: &PointerEvent, time: HostTime) {
-        let cancel = PointerEvent {
-            phase: PointerPhase::Cancel,
-            button: None,
-            ..*pointer
-        };
-        let _ = self.handle_pointer_beside_the_strip(cancel, time);
+    pub fn start_strip_pan(&mut self, time: HostTime) {
         self.apply_action(Action::HideToolbar, time);
         self.stop_toolbar_scrolling();
         self.stop_text_input();
     }
 
-    /// Opens the sidebars the strip settles on, `pane` of its panes, and follows it with the text column and the note
-    /// list.
-    pub fn settle_strip(&mut self, pane: usize) {
-        let time = self.last_event_time;
+    /// Opens the sidebars the strip settles on, `pane` of its panes, as the finger lifts at `time`, and follows it with
+    /// the text column and the note list.
+    pub fn settle_strip(&mut self, pane: usize, time: HostTime) {
         self.apply_action(Action::SettleSidebars(sides_from(pane)), time);
         self.follow_text_column();
         self.keep_note_list_in_place(time);
@@ -193,9 +186,8 @@ impl NotebookShell {
     }
 
     pub(super) fn strip_side_panes_hold(&self, point: Point) -> bool {
-        self.strip_places().is_some_and(|places| {
-            places.left.shown.contains(point) || places.right.shown.contains(point)
-        })
+        self.strip_places()
+            .is_some_and(|places| places.a_sidebar_shows_at(point))
     }
 
     /// The paper fading in over the bottom of the strip's notebook view, below the part the host covers: none where
