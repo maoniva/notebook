@@ -72,7 +72,8 @@ const AT_THE_APP_AREA_ORIGIN: Style = Style {
 /// place in the app area, inside an animation view that fades and grows them as one by its group's opacity and
 /// scaling, with a layer of the kind "animation" while it runs; beside them is the paste control's place. While it is
 /// placed, a view over each, named `toolbar bar input` and `toolbar menu input`, follows the pointer
-/// ([`View::on_pointer`]), says the toolbar lies there and describes the toolbar's controls.
+/// ([`View::on_pointer`]), says the toolbar lies there and describes the toolbar's controls. Its visits in each pass of
+/// the layout and in drawing are timed ([`View::timed`]), with part timing on.
 #[must_use]
 pub fn toolbar_views<A: 'static>(props: ToolbarProps<A>) -> View<A> {
     let bars = column((
@@ -95,6 +96,7 @@ pub fn toolbar_views<A: 'static>(props: ToolbarProps<A>) -> View<A> {
             .style(OVER_THE_APP_AREA),
     ))
     .style(OVER_THE_APP_AREA)
+    .timed()
 }
 
 fn toolbar_input<A: 'static>(props: ToolbarProps<A>) -> View<A> {

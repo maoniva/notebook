@@ -3,6 +3,7 @@ use std::rc::Rc;
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{Haptic, HitKind, HostRequest, HostState, HostTime};
+use part_timing::{time_part_and_its_steps, time_step};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
 };
@@ -17,7 +18,7 @@ use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
     Clipping, DescribedFocus, DescribedFrom, DescribedPlace, Look, OnDescribedKey, OnKey,
-    OnPointer, OnSecondaryPress, ShownWhen, View, ViewDescription, ViewMotion,
+    OnPointer, OnSecondaryPress, ShownWhen, View, ViewDescription, ViewMotion, VisitTiming,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -103,6 +104,7 @@ pub struct Node<A> {
     layout_children: Vec<NodeId>,
     rect: Rect,
     drawn_place: Point,
+    visit_timing: VisitTiming,
     _scope_owners: Vec<ScopeOwner>,
 }
 
@@ -211,6 +213,14 @@ impl NodeValues {
 }
 
 impl<A: Clone + 'static> Node<A> {
+    fn timed_visit<R>(&mut self, visit: impl FnOnce(&mut Self) -> R) -> R {
+        let name = self.name;
+        match self.visit_timing {
+            VisitTiming::Step => time_step(name, || visit(self)),
+            VisitTiming::PartWithSteps => time_part_and_its_steps(name, || visit(self)),
+        }
+    }
+
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(mut view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
         let (rows, looks) = (
@@ -268,6 +278,7 @@ impl<A: Clone + 'static> Node<A> {
             layout_children: Vec::new(),
             rect: Rect::default(),
             drawn_place: Point::default(),
+            visit_timing: view.visit_timing,
             _scope_owners: view.scope_owners,
         }
     }

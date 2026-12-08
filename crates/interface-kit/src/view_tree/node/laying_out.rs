@@ -75,6 +75,10 @@ impl<A: Clone + 'static> Node<A> {
     /// Brings the layout tree up to date with the views: their children, and every leaf's measured size, which is a
     /// tracked read.
     pub fn update_layout_tree(&mut self, layouts: &mut Layouts, mounting: Mounting) -> NodeId {
+        self.timed_visit(|node| node.untimed_update_layout_tree(layouts, mounting))
+    }
+
+    fn untimed_update_layout_tree(&mut self, layouts: &mut Layouts, mounting: Mounting) -> NodeId {
         self.update_shown(layouts, mounting);
         self.update_overlays(layouts, mounting);
         self.update_keyed_views(layouts, mounting);
@@ -130,6 +134,10 @@ impl<A: Clone + 'static> Node<A> {
     /// pixels, from where its layer is drawn. A list mounts the rows that show in the part of the app area that shows,
     /// which a scroll view narrows.
     pub fn read_layout(&mut self, layouts: &mut Layouts, parent: ParentPlace) {
+        self.timed_visit(|node| node.untimed_read_layout(layouts, parent));
+    }
+
+    fn untimed_read_layout(&mut self, layouts: &mut Layouts, parent: ParentPlace) {
         let id = self
             .layout_id
             .expect("a view is synced before it is laid out");

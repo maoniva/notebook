@@ -123,6 +123,15 @@ impl<A: Clone + 'static> Node<A> {
         parent_in_layer: Point,
         content: &mut LayerContent,
     ) -> Group {
+        self.timed_visit(|node| node.untimed_group(frame, parent_in_layer, content))
+    }
+
+    fn untimed_group(
+        &mut self,
+        frame: &FrameDrawing,
+        parent_in_layer: Point,
+        content: &mut LayerContent,
+    ) -> Group {
         let place_in_layer = self
             .layering
             .laid_out_in_layer
