@@ -26,8 +26,8 @@ impl PlaceUnderParents {
         (self.0.len() > 1).then(|| Self(self.0[..self.0.len() - 1].to_vec()))
     }
 
-    fn is_at_or_under(&self, parent: &Self) -> bool {
-        self.0.starts_with(&parent.0)
+    fn is_at_or_under(&self, place: &Self) -> bool {
+        self.0.starts_with(&place.0)
     }
 
     fn label(&self) -> String {

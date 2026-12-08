@@ -188,8 +188,8 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   set again with frame layers (#319) and a keystroke's cost is #413's.
 - With a typed key's frame timed part by part (tickets #547, #548, #549 and #543), on 8 December 2026: three runs
   of `livetree task speed-typing` at one sitting on `phase-3.2-component-kit` with all three slices in, the build
-  switch `part-timing` on, under the quiet lease, at a load average of 6.3 to 9.7 from work outside `livetree`. Each part and what no part
-  holds is in "The parts of a typed key", below.
+  switch `part-timing` on, under the quiet lease, at a load average of 6.3 to 9.7 from work outside `livetree`.
+  Each part and what no part holds is in "The parts of a typed key", below.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
   libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
@@ -310,9 +310,9 @@ Keys: 200, of which 200 were presented in one frame each
   whether it is there on a quiet machine is not measured. It is the Select All key itself, whose handling took 1081.5,
   1129.5 and 1083.9 ms, at or a little above Select All's earlier cost in the 8,200-block note, 1.02 to 1.08 s from
   the key to its frame (above), which has no budget. Each run wrote over the last one's log, so only the third run's
-  log was there to read: it shows the key as `apply_key_ms=1081.223` on frame 232's parts line,
-  with the stamp inside it 0.029 ms, so that second is spent in handling the key, not in a stamp, layout or the
-  display list. The report leaves it out as not typed.
+  log was there to read: it shows the key as `apply_key_ms=1081.223` on frame 232's parts line, with the stamp
+  inside it 0.029 ms, so that second is spent in handling the key, not in a stamp, layout or the display list. The
+  report leaves it out as not typed.
 
 ### The values a stamp builds only to compare
 
