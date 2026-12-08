@@ -13,8 +13,8 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use super::{
-    Action, Asked, FIRST, MIDDLE, Values, fill_pane, pane_content, panes_with, started,
-    started_with,
+    Action, Asked, FIRST, FingerHeard, MIDDLE, Run, Values, fill_pane, pane_content, panes_with,
+    started, started_with,
 };
 use crate::support::pointer;
 use crate::view_tree::at;
@@ -188,15 +188,19 @@ fn a_finger_that_leans_into_a_row_s_swipe_is_left_to_the_row_and_never_pans_the_
     assert_eq!(first_row.origin.x, 36.0);
 }
 
-fn pressed_content(_: ()) -> View<Action> {
+fn pressed_view(height: Length) -> View<Action> {
     column(())
         .named("pressed")
         .style(Style {
             width: Length::Fill,
-            height: Length::Fill,
+            height,
             ..Style::COLUMN
         })
         .on_press(Action::Pressed)
+}
+
+fn pressed_content(_: ()) -> View<Action> {
+    pressed_view(Length::Fill)
 }
 
 fn panes_with_a_pressed_view(values: &Values) -> View<Action> {
@@ -204,19 +208,12 @@ fn panes_with_a_pressed_view(values: &Values) -> View<Action> {
 }
 
 fn pressed_above_bare_content(_: ()) -> View<Action> {
-    column((column(())
-        .named("pressed")
-        .style(Style {
-            width: Length::Fill,
-            height: Length::Fixed(100.0),
-            ..Style::COLUMN
-        })
-        .on_press(Action::Pressed),))
-    .named("pane content")
-    .draw(fill_pane)
+    column((pressed_view(Length::Fixed(100.0)),))
+        .named("pane content")
+        .draw(fill_pane)
 }
 
-fn panes_with_a_pressed_view_above_bare_fill(values: &Values) -> View<Action> {
+fn panes_with_a_pressed_view_above_bare_content(values: &Values) -> View<Action> {
     panes_with(values, pressed_above_bare_content)
 }
 
@@ -232,8 +229,8 @@ fn a_touch_that_goes_down_on_a_view_s_press_never_pans() {
 }
 
 #[test]
-fn after_a_touch_a_view_s_press_took_lifts_a_touch_on_bare_fill_pans() {
-    let mut run = started_with(panes_with_a_pressed_view_above_bare_fill);
+fn after_a_touch_a_view_s_press_took_lifts_a_touch_on_bare_content_pans() {
+    let mut run = started_with(panes_with_a_pressed_view_above_bare_content);
     run.finger_at(PointerPhase::Down, Point::new(200.0, 50.0), 0);
     let pressed = run.finger_at(PointerPhase::Move, Point::new(300.0, 50.0), 20);
     run.finger_at(PointerPhase::Up, Point::new(300.0, 50.0), 30);
@@ -278,14 +275,23 @@ fn a_pan_from_a_row_lets_go_of_the_row_s_hold_so_a_later_tap_presses_it_once() {
     assert_eq!(run.model.borrow().rows_pressed, [1]);
 }
 
+fn hold_a_row_until_its_menu_opens_then_move_to(
+    run: &mut Run,
+    moves: [f32; 2],
+) -> [FingerHeard; 3] {
+    run.finger_at(PointerPhase::Down, Point::new(200.0, 20.0), 0);
+    run.app.handle_event(at(500, HostEventKind::Wake));
+    let moved = run.finger_at(PointerPhase::Move, Point::new(moves[0], 20.0), 510);
+    let further = run.finger_at(PointerPhase::Move, Point::new(moves[1], 20.0), 520);
+    let up = run.finger_at(PointerPhase::Up, Point::new(moves[1], 20.0), 530);
+    [moved, further, up]
+}
+
 #[test]
 fn a_finger_held_on_a_row_until_its_menu_opens_then_moved_leaves_the_panes_where_they_lie() {
     let mut run = started_with(panes_with_swiped_rows);
-    run.finger_at(PointerPhase::Down, Point::new(200.0, 20.0), 0);
-    run.app.handle_event(at(500, HostEventKind::Wake));
-    let moved = run.finger_at(PointerPhase::Move, Point::new(180.0, 20.0), 510);
-    let further = run.finger_at(PointerPhase::Move, Point::new(100.0, 20.0), 520);
-    let up = run.finger_at(PointerPhase::Up, Point::new(100.0, 20.0), 530);
+    let [moved, further, up] =
+        hold_a_row_until_its_menu_opens_then_move_to(&mut run, [180.0, 100.0]);
     assert_eq!(run.model.borrow().row_menus, [1]);
     assert!(!moved.pan_started() && !further.pan_started());
     assert_eq!(up.settled(), None);
@@ -296,11 +302,8 @@ fn a_finger_held_on_a_row_until_its_menu_opens_then_moved_leaves_the_panes_where
 #[test]
 fn a_finger_held_on_a_row_until_its_menu_opens_then_moved_right_neither_pans_nor_swipes_the_row() {
     let mut run = started_with(panes_with_swiped_rows);
-    run.finger_at(PointerPhase::Down, Point::new(200.0, 20.0), 0);
-    run.app.handle_event(at(500, HostEventKind::Wake));
-    let moved = run.finger_at(PointerPhase::Move, Point::new(220.0, 20.0), 510);
-    let further = run.finger_at(PointerPhase::Move, Point::new(300.0, 20.0), 520);
-    run.finger_at(PointerPhase::Up, Point::new(300.0, 20.0), 530);
+    let [moved, further, _] =
+        hold_a_row_until_its_menu_opens_then_move_to(&mut run, [220.0, 300.0]);
     assert!(!moved.pan_started() && !further.pan_started());
     assert_eq!(run.middle_at(3000), 0.0);
     assert_eq!(run.model.borrow().row_swipes, 0);
