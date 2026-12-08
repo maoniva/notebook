@@ -23,7 +23,7 @@ impl<A: 'static> View<A> {
     }
 
     /// The root view sending the action a plain function gives of every pointer event the app is given that no open
-    /// menu or dialog takes, before any view takes it, as the shell's keyboard's focus follows presses. Only the
+    /// menu or dialog takes, before any view takes it, as the notebook's shell asks for the focus on a press. Only the
     /// root's is followed.
     #[must_use]
     pub fn on_any_pointer(mut self, on_any_pointer: fn(PointerEvent, HostTime) -> A) -> Self {

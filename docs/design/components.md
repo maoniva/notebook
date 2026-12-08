@@ -346,8 +346,8 @@ and the notebook view is described focused only while the window has the keyboar
 focus of its own (#526): it takes a key only while the kit's focus, as `ViewsSeen::focus` last told it, is on the
 notebook view, and leaves Ctrl+Tab and every key for another control to the kit. As the kit's focus moves onto or off
 the notebook view, the shell focuses or unfocuses the notebook view in its model and starts or stops its text input,
-or hands it to the search field. A press on note text, Escape in search, a dialog closing and note actions ask the kit
-to move the focus with `take_focus_request`, as search opening asks for its field. A dialog opening asks for nothing:
+or hands it to the search field. A press on note text, Escape in search, search text changed outside the field and the
+New Notebook dialog's answer ask the kit to move the focus with `take_focus_request`, as search opening asks for its field. A dialog opening asks for nothing:
 the dialog is an overlay that draws its own focus and holds the text input for its field, while the kit's focus stays
 on the control that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus").
 
@@ -398,7 +398,7 @@ app area's size.
   starts. When no such view describes a control then, as the notebook view does only once the library is open, the first
   one described gets it after the event or frame in which it is first described, if the focus is on the main control
   then, however it got back there; a warm-up starts nothing (#536). The host's text input follows, and the wrapped
-  controls are told a view took the focus. Escape that no view takes, a focused control that is gone or disabled when
+  controls are told where the focus is. Escape that no view takes, a focused control that is gone or disabled when
   the next key comes, and `FocusRequest::BackToStart` share one rule (`KeyboardFocus::go_back_to_start`, #534): the
   focus goes back to the view focused at start while it is described and not disabled, and to the main control
   otherwise, Escape from the main control too, so in the notebook the notebook view gets it back after Escape on a

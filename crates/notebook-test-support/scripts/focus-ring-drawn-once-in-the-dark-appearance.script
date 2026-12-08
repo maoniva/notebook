@@ -1,4 +1,5 @@
-# In the dark appearance, Return on the notebook switcher opens its menu, and choosing another notebook in it leaves
+# In the dark appearance, Return on the notebook switcher opens its menu with the ring still drawn once around the
+# switcher, and choosing another notebook in it leaves
 # the focus on the switcher, with the focus ring drawn once around it, in the dark appearance's colour.
 notebook "Journal"
 note
@@ -28,6 +29,7 @@ expect focus on menu button "Journal" drawn
 press key return
 expect handled
 refresh
+expect focus on menu button "Journal" drawn
 expect menu "Journal" holds menu item "Journal" on focused, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 press key down
 press key return

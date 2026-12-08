@@ -23,8 +23,8 @@ pub(in crate::script) fn check_focus_drawn(
     let Some(frame) = frame else {
         return Err(format!("{expected}, but no frame was drawn"));
     };
+    let ring_colour = themes(appearance).1.focus_ring;
     let ring_colours = [Appearance::Light, Appearance::Dark].map(|each| themes(each).1.focus_ring);
-    let ring_colour = ring_colours[usize::from(appearance == Appearance::Dark)];
     let rings: Vec<(Rect, f32, Colour)> = drawn_items(frame)
         .into_iter()
         .filter(|item| ring_colours.contains(&item.colour))

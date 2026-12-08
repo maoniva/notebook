@@ -180,8 +180,9 @@ impl KeyboardFocus {
 }
 ```
 
-`notebook-app` holds one `KeyboardFocus`, whose main control is the notebook view. It is not a field of the
-interface model, whose crate cannot see the kit's types. The interface model holds the one fact about it that a rule
+The kit's `KitApp` holds the one `KeyboardFocus`, whose main control is the root view and which starts on the notebook
+view, marked focused at start; `notebook-app` keeps no focus of its own and follows the kit's through
+`ViewsSeen::focus` (#526). It is not a field of the interface model, whose crate cannot see the kit's types. The interface model holds the one fact about it that a rule
 of the interface reads, whether the notebook view has the keyboard's focus, beside whether the window has it, and
 the app applies an action when that changes (`docs/design/sidebars.md` lists it with the model's other new fields).
 While it does not, the notebook view draws no caret, as in an unfocused window, and `App::text_input()` gives the
