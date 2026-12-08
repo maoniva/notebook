@@ -219,8 +219,8 @@ refresh
             paper_fills_moved_right(frame)
         }),
         Err(
-            "7: the app records the notes sidebar shown at 0 0 250 by 800, but the frame it drew fills the paper as tall \
-             as it at 1 0 1200 by 800, 1 0 250 by 800"
+            "7: the app records the notes sidebar shown at 0 0 250 by 800, which it lays out at 0 0 250 by 800, but the \
+             frame it drew fills the paper as tall as it at 1 0 1200 by 800, 1 0 250 by 800"
                 .to_owned()
         )
     );

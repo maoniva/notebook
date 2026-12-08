@@ -25,12 +25,14 @@ use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event};
+use sidebar_chrome::SidebarChromeValues;
 use toolbar_values::ToolbarValues;
 
 mod chrome_values;
 mod described_values;
 mod notebook_view_leaf;
 mod readers;
+mod sidebar_chrome;
 mod sidebar_views;
 mod stamping;
 mod toolbar_values;
@@ -57,6 +59,7 @@ struct RootValues {
     sidebars_on_strip: Reactive<bool>,
     sidebars_beside: Reactive<bool>,
     side_panels_place: Reactive<SidePanelsPlace>,
+    sidebar_chrome: SidebarChromeValues,
     toolbar: ToolbarValues,
     notebook_view: notebook_view_leaf::NotebookViewValues,
     chrome: chrome_values::ChromeValues,
@@ -127,6 +130,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         sidebars_on_strip: Reactive::new("sidebars on strip", shell.borrow().sidebars_on_strip()),
         sidebars_beside: Reactive::new("sidebars beside", shell.borrow().sidebars_beside()),
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
+        sidebar_chrome: SidebarChromeValues::of(&shell.borrow()),
         toolbar,
         notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
         chrome: chrome_values::ChromeValues::of(&shell.borrow()),
@@ -212,9 +216,17 @@ fn root(values: &RootValues) -> View<AppNews> {
             values.sidebars_beside,
             "side panels",
             sidebar_views::side_panels_props(values),
-            sidebar_views::beside_panels,
+            |props| sidebar_views::beside_panels(&props),
         )
         .style(WHOLE_AREA),
+        values
+            .sidebar_chrome
+            .notes_button
+            .view("notes sidebar button drawing"),
+        values
+            .sidebar_chrome
+            .info_button
+            .view("info sidebar button drawing"),
         values.described.info_sidebar(),
         component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
         values.chrome.covered_top_view(),

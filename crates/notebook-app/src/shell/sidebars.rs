@@ -1,12 +1,12 @@
-use drawing::{Colour, DisplayList};
+use drawing::DisplayList;
 use geometry::{Rect, pixels_from_whole, whole_pixels_at_most, whole_pixels_nearest};
 use host_contract::{
     EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
     PointerShape, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use interface_kit::{
-    ControlDescriptions, ControlId, OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange,
-    SidebarWidths, Sidebars, SidebarsRoom, SidebarsSizes,
+    ControlDescriptions, ControlId, DrawnHeaderButton, OpenSidebars as OpenSides, PanelFill,
+    SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars, SidebarsRoom, SidebarsSizes, Theme,
 };
 use notebook_drawing::{
     INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, LONGEST_TEXT_WIDTH,
@@ -50,6 +50,22 @@ pub struct ShownSidebars {
     pub(super) notes_sidebar_menu: Option<notebook_notes_sidebar::NotesSidebarMenu>,
     pub(super) notes_sidebar_dialog: Option<notebook_notes_sidebar::NotesSidebarDialog>,
     pub(super) menu_bar_asked: Option<Vec<host_contract::MenuBarMenu>>,
+}
+
+/// A desktop sidebar's button as it is drawn, with the theme that draws it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SidebarButtonDrawn {
+    /// The button.
+    pub button: DrawnHeaderButton,
+    /// The theme.
+    pub theme: Theme,
+}
+
+impl SidebarButtonDrawn {
+    /// Draws it where it lies in the app area.
+    pub fn draw(&self, display_list: &mut DisplayList) {
+        self.button.draw(&self.theme, display_list);
+    }
 }
 
 impl NotebookShell {
@@ -322,24 +338,29 @@ impl NotebookShell {
         descriptions
     }
 
-    pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
-        let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
-            return;
+    /// How the panel of the chrome region `region` is drawn beside the notebook view, in its own place: `None` for a
+    /// button, or on the strip.
+    #[must_use]
+    pub fn side_panel_fill(&self, region: ChromeRegion) -> Option<PanelFill> {
+        let ChromeRegion::Sidebar(sidebar) = region else {
+            return None;
         };
-        let mut notes = DisplayList::new();
-        sidebars.draw_panel(SidebarSide::Left, paper, &mut notes);
-        self.draw_faded_chrome(ChromeRegion::Sidebar(Sidebar::Notes), notes, display_list);
-        let mut info = DisplayList::new();
-        sidebars.draw_panel(SidebarSide::Right, paper, &mut info);
-        self.draw_faded_chrome(ChromeRegion::Sidebar(Sidebar::Info), info, display_list);
-        for (side, sidebar) in [
-            (SidebarSide::Left, Sidebar::Notes),
-            (SidebarSide::Right, Sidebar::Info),
-        ] {
-            let mut button = DisplayList::new();
-            sidebars.draw_button(side, &mut button);
-            self.draw_faded_chrome(ChromeRegion::SidebarButton(sidebar), button, display_list);
-        }
+        let sidebars = self.sidebars.sidebars.as_ref()?;
+        let paper = self.bounced_picture(self.host_state?).theme.paper;
+        Some(sidebars.panel_fill(side_of(sidebar), paper))
+    }
+
+    /// How the button of the chrome region `region` is drawn: `None` for a panel, or on the strip.
+    #[must_use]
+    pub fn sidebar_button_drawn(&self, region: ChromeRegion) -> Option<SidebarButtonDrawn> {
+        let ChromeRegion::SidebarButton(sidebar) = region else {
+            return None;
+        };
+        let sidebars = self.sidebars.sidebars.as_ref()?;
+        Some(SidebarButtonDrawn {
+            button: sidebars.drawn_button(side_of(sidebar))?,
+            theme: sidebars.theme(),
+        })
     }
 
     pub(super) fn drain_sidebar_requests(&mut self) {
@@ -396,6 +417,13 @@ fn range_of(widths: notebook_drawing::SidebarWidths) -> SidebarWidthRange {
     SidebarWidthRange {
         least: f32::from(widths.least),
         most: f32::from(widths.most),
+    }
+}
+
+const fn side_of(sidebar: Sidebar) -> SidebarSide {
+    match sidebar {
+        Sidebar::Notes => SidebarSide::Left,
+        Sidebar::Info => SidebarSide::Right,
     }
 }
 

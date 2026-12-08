@@ -1,5 +1,5 @@
 use interface_kit::{
-    Pane, PanesPlace, SidePanelsPlace, View, column, component, panes, side_panels,
+    Pane, PanelFill, PanesPlace, SidePanelsPlace, View, column, component, panes, side_panels,
 };
 use notebook_info_sidebar::{
     HeaderNote, InfoSidebarLook, InfoSidebarProps, NoteActionsEvents, info_sidebar,
@@ -14,6 +14,7 @@ use reactive_values::{Reactive, Readable, Worker, worker_on};
 
 use super::chrome_values::ChromeValues;
 use super::notebook_view_leaf::NotebookViewValues;
+use super::sidebar_chrome::FadedChrome;
 use super::{AppNews, RootValues, WHOLE_AREA};
 use crate::interface_values::InterfaceValues;
 use crate::shell::{ControlUsedByKey, SearchAsked, SearchRequestWaiting, ask_for_search};
@@ -119,6 +120,8 @@ pub(super) struct StripProps {
 pub(super) struct SidePanelsProps {
     sidebars: SidebarValues,
     place: Reactive<SidePanelsPlace>,
+    notes_panel: FadedChrome<PanelFill>,
+    info_panel: FadedChrome<PanelFill>,
 }
 
 pub(super) const fn strip_props(values: &RootValues) -> StripProps {
@@ -134,6 +137,8 @@ pub(super) const fn side_panels_props(values: &RootValues) -> SidePanelsProps {
     SidePanelsProps {
         sidebars: SidebarValues::of(values),
         place: values.side_panels_place,
+        notes_panel: values.sidebar_chrome.notes_panel,
+        info_panel: values.sidebar_chrome.info_panel,
     }
 }
 
@@ -165,12 +170,20 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
     )
 }
 
-pub(super) fn beside_panels(props: SidePanelsProps) -> View<AppNews> {
+pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
     side_panels(
         props.place,
-        props.sidebars.notes_sidebar_views(),
+        column(vec![
+            props.notes_panel.view("notes sidebar fill"),
+            props.sidebars.notes_sidebar_views(),
+        ])
+        .style(WHOLE_AREA),
         column(Vec::new()),
-        props.sidebars.info_sidebar_views(),
+        column(vec![
+            props.info_panel.view("info sidebar fill"),
+            props.sidebars.info_sidebar_views(),
+        ])
+        .style(WHOLE_AREA),
     )
 }
 

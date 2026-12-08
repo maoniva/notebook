@@ -52,9 +52,7 @@ impl WrappedControl for WrappedScreen {
         self.take_input(event)
     }
 
-    fn draw(&mut self, display_list: &mut DisplayList) {
-        self.shell.borrow().draw_screen(display_list);
-    }
+    fn draw(&mut self, _: &mut DisplayList) {}
 
     fn hit_kind(&self, point: Point) -> HitKind {
         if self.shell.borrow().sidebars_hold(point) {

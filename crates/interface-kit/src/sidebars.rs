@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::Colour;
 use geometry::{Point, Rect, Scale, Size};
 use host_contract::{HostRequest, HostTime, PointerEvent, WindowGrowth};
 
@@ -7,10 +7,12 @@ use crate::{SpringValue, Theme};
 mod buttons;
 mod column;
 mod edge_drag;
+mod panel_fill;
 mod swipe;
 
 use buttons::{ButtonPress, SidebarButtons};
 use edge_drag::EdgeDrag;
+pub use panel_fill::PanelFill;
 use swipe::{FingersGesture, WheelBurst};
 
 /// One of the two sidebars beside the middle part.
@@ -345,43 +347,15 @@ impl Sidebars {
         self.widths
     }
 
-    /// Draws each sidebar that shows as a panel of `fill`, with a hairline along its inner edge, and over them the
-    /// buttons.
-    pub fn draw(&self, fill: Colour, display_list: &mut DisplayList) {
-        self.draw_panels(fill, display_list);
-        self.draw_buttons(display_list);
-    }
-
-    fn draw_panels(&self, fill: Colour, display_list: &mut DisplayList) {
-        for side in [SidebarSide::Left, SidebarSide::Right] {
-            self.draw_panel(side, fill, display_list);
+    /// How the panel of `side` is drawn in its own place, filled with `fill`.
+    #[must_use]
+    pub const fn panel_fill(&self, side: SidebarSide, fill: Colour) -> PanelFill {
+        PanelFill {
+            fill,
+            hairline: self.theme.pane_border,
+            hairline_width: self.theme.sizes.sidebar_hairline_width,
+            side,
         }
-    }
-
-    /// Draws the sidebar of `side`, if it shows, as a panel of `fill` with a hairline along its inner edge, so that
-    /// its user may draw each sidebar and button apart, as when they fade apart.
-    pub fn draw_panel(&self, side: SidebarSide, fill: Colour, display_list: &mut DisplayList) {
-        let place = self.place_of(side);
-        if !place.shows() {
-            return;
-        }
-        let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
-        let shown = place.shown;
-        display_list.push(DisplayItem::FillRect {
-            rect: shown,
-            colour: fill,
-        });
-        let hairline_left = match side {
-            SidebarSide::Left => shown.origin.x + shown.size.width - hairline,
-            SidebarSide::Right => shown.origin.x,
-        };
-        display_list.push(DisplayItem::FillRect {
-            rect: Rect::new(
-                Point::new(hairline_left, 0.0),
-                Size::new(hairline, shown.size.height),
-            ),
-            colour: self.theme.pane_border,
-        });
     }
 
     /// Adds what it asks of the host since the last call: a frame while it moves, and the window's least size and

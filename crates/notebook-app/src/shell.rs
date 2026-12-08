@@ -87,6 +87,7 @@ pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
+pub use sidebars::SidebarButtonDrawn;
 use text_input::InputStretch;
 use text_size::text_size_steps;
 pub use toolbar::DrawnToolbarControl;
