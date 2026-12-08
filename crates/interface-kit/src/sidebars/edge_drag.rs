@@ -43,6 +43,11 @@ impl Sidebars {
                 self.drag = None;
                 taken()
             }
+            (PointerPhase::Leave, Some(_)) => SidebarsResponse {
+                taken: true,
+                over_edge: true,
+                ..SidebarsResponse::default()
+            },
             (PointerPhase::Cancel, Some(_)) => {
                 self.drag = None;
                 taken()

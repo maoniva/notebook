@@ -77,7 +77,7 @@ fn assert_each_control_once(descriptions: &interface_kit::ControlDescriptions) {
 fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook_view_plain() {
     let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
     host.refresh();
-    press_command_with(&mut host, "1");
+    press_with(&mut host, ModifierKey::Command, "1");
     host.advance_time(Duration::from_secs(2));
     host.refresh();
 
@@ -103,23 +103,9 @@ fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook
     assert_eq!(notebook_view.states, interface_kit::ControlStates::NONE);
 }
 
-fn press_command_with(host: &mut TestHost<NotebookApp>, digit: &str) {
+fn press_with(host: &mut TestHost<NotebookApp>, modifier: ModifierKey, digit: &str) {
     for state in [KeyState::Pressed, KeyState::Released] {
-        host.send_key(character_key(
-            digit,
-            Modifiers::NONE.with(ModifierKey::Command),
-            state,
-        ));
-    }
-}
-
-fn press_control_with(host: &mut TestHost<NotebookApp>, digit: &str) {
-    for state in [KeyState::Pressed, KeyState::Released] {
-        host.send_key(character_key(
-            digit,
-            Modifiers::NONE.with(ModifierKey::Control),
-            state,
-        ));
+        host.send_key(character_key(digit, Modifiers::NONE.with(modifier), state));
     }
 }
 
@@ -163,7 +149,7 @@ fn the_strip_describes_the_notes_sidebar_as_a_group_where_it_shows_and_not_at_al
     host.refresh();
     assert_eq!(sidebar_groups(&host), []);
 
-    press_command_with(&mut host, "1");
+    press_with(&mut host, ModifierKey::Command, "1");
     host.advance_time(Duration::from_millis(50));
     host.refresh();
     assert_eq!(
@@ -193,7 +179,7 @@ fn the_strip_describes_the_notes_sidebar_as_a_group_where_it_shows_and_not_at_al
 fn the_strip_describes_the_info_sidebar_as_a_group_where_it_shows() {
     let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
     host.refresh();
-    press_command_with(&mut host, "2");
+    press_with(&mut host, ModifierKey::Command, "2");
     host.advance_time(Duration::from_secs(2));
     host.refresh();
     assert_eq!(
@@ -243,8 +229,8 @@ fn the_desktop_describes_each_sidebar_and_the_info_sidebar_s_header_where_they_s
         Some(Rect::new(Point::new(970.0, 54.0), Size::new(230.0, 44.0)))
     );
 
-    press_control_with(&mut host, "1");
-    press_control_with(&mut host, "2");
+    press_with(&mut host, ModifierKey::Control, "1");
+    press_with(&mut host, ModifierKey::Control, "2");
     host.advance_time(Duration::from_millis(100));
     host.refresh();
     assert_eq!(

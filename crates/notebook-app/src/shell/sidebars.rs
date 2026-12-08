@@ -1,7 +1,7 @@
 use geometry::{Rect, pixels_from_whole, whole_pixels_at_most, whole_pixels_nearest};
 use host_contract::{
-    HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerShape, ScrollDelta,
-    ScrollEvent, ScrollPhase,
+    HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase, PointerShape,
+    ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use interface_kit::{
     DrawnSidebarButton, DrawnSidebarPanel, OpenSidebars as OpenSides, SidebarSide,
@@ -128,6 +128,14 @@ impl NotebookShell {
         })
     }
 
+    pub(super) fn sidebar_edge_holds(&self, point: geometry::Point) -> bool {
+        self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
+            [SidebarSide::Left, SidebarSide::Right]
+                .into_iter()
+                .any(|side| sidebars.edge_place(side).contains(point))
+        })
+    }
+
     pub(super) fn sidebar_button_holds(&self, point: geometry::Point) -> bool {
         self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
             [SidebarSide::Left, SidebarSide::Right]
@@ -227,7 +235,6 @@ impl NotebookShell {
         pointer: &PointerEvent,
         time: HostTime,
     ) {
-        self.last_event_time = time;
         let Some(sidebars) = self.sidebars.sidebars.as_mut() else {
             return;
         };
@@ -242,7 +249,7 @@ impl NotebookShell {
         }
         if response.over_edge {
             self.ask_for_pointer_shape(PointerShape::ResizeSideways);
-        } else {
+        } else if pointer.phase == PointerPhase::Leave {
             self.show_pointer_shape(pointer.position);
         }
     }

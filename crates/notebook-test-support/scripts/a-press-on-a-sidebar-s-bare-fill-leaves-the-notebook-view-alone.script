@@ -1,0 +1,30 @@
+# A press, or a right click, on the part of an open sidebar that its contents leave bare is the sidebar's: it moves no
+# caret and shows no toolbar in the notebook view beside it.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+click at 600 60
+refresh
+expect caret at note 4 block 8 offset 175
+
+click at 1100 780
+expect handled
+refresh
+expect caret at note 4 block 8 offset 175
+right click at 1100 780
+expect handled
+refresh
+expect no toolbar
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 600 ms
+refresh
+wait 400 ms
+refresh

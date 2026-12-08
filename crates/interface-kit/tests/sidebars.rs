@@ -369,9 +369,15 @@ fn where_no_room_can_come_a_drag_narrows_the_middle_part_down_to_its_least() {
 }
 
 #[test]
-fn the_edge_lies_left_of_the_area_and_takes_no_press_while_the_sidebar_is_closed() {
+fn either_edge_lies_left_of_the_area_and_takes_no_press_while_its_sidebar_is_closed() {
     let mut sidebars = closed_in(1200.0, WindowGrowth::EitherSide);
-    assert_eq!(sidebars.edge_place(SidebarSide::Left), rect(-16.0, 16.0));
+    assert_eq!(
+        (
+            sidebars.edge_place(SidebarSide::Left),
+            sidebars.edge_place(SidebarSide::Right)
+        ),
+        (rect(-16.0, 16.0), rect(-16.0, 16.0))
+    );
     let response = sidebars.drag_edge(
         SidebarSide::Left,
         &mouse(PointerPhase::Down, 250.0, 300.0),
@@ -519,4 +525,24 @@ fn a_panel_is_drawn_at_its_whole_width_with_its_hairline_along_its_inner_edge() 
             },
         ]
     );
+}
+
+#[test]
+fn the_pointer_leaving_an_edge_while_it_drags_is_still_over_it() {
+    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT).opened(
+        LEFT_OPEN,
+        room(1200.0, WindowGrowth::EitherSide),
+        at(0),
+    );
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Down, 250.0, 300.0),
+        at(10),
+    );
+    let left = sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Leave, 1300.0, 300.0),
+        at(20),
+    );
+    assert_eq!((left.taken, left.over_edge), (true, true));
 }

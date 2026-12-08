@@ -222,7 +222,7 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
 - **The info sidebar** shows the strip to the right edge that is `width × progress` wide, with the content's left
   edge at the strip's left edge, so it slides in from beyond the right edge.
 - The hairline shows while progress is above 0.001, because the panel has no shown width below that. The resize handle takes presses only while progress is
-  above 0.99 and the sidebar's chrome level is not hidden, and the pointer over it takes the shape
+  above 0.99, even while the sidebar's chrome is hidden (`docs/not-yet.md`), and the pointer over it takes the shape
   `PointerShape::ResizeSideways`.
 - A sidebar that is closed and settled builds nothing: no rows, no headers, no reads from storage.
 

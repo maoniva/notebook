@@ -13,6 +13,7 @@ mod loading;
 mod part_timing;
 mod program_words;
 mod selection;
+mod sidebar_edges;
 mod stamping;
 mod starter_library;
 mod support;

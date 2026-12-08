@@ -3,8 +3,8 @@ use std::cell::RefCell;
 use drawing::DisplayList;
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent,
-    PointerId, PointerKind, PointerPhase,
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, PointerButton,
+    PointerEvent, PointerId, PointerKind, PointerPhase,
 };
 use interface_kit::{Length, Style, View, ViewsSeen, WrappedControl, column, wrapped};
 
@@ -171,6 +171,28 @@ fn a_pans_start_cancels_the_finger_for_the_wrapped_control_under_the_panes() {
         [PointerPhase::Down, PointerPhase::Move, PointerPhase::Cancel]
     );
     assert_eq!(run.middle_at(40), 40.0);
+}
+
+#[test]
+fn a_mouse_press_on_a_view_that_takes_the_pointer_reaches_no_wrapped_control_under_it() {
+    HEARD_UNDER_PANES.with_borrow_mut(Vec::clear);
+    let mut run = started_with(panes_over_a_wrapped_control);
+    let mouse = |phase, button| PointerEvent {
+        button: Some(button),
+        ..pointer(PointerKind::Mouse, phase, 200.0, 300.0)
+    };
+    for (millis, button) in [(0, PointerButton::Primary), (20, PointerButton::Secondary)] {
+        let down = run.app.handle_event(at(
+            millis,
+            HostEventKind::Pointer(mouse(PointerPhase::Down, button)),
+        ));
+        run.app.handle_event(at(
+            millis + 10,
+            HostEventKind::Pointer(mouse(PointerPhase::Up, button)),
+        ));
+        assert_eq!(down, EventOutcome::Handled);
+    }
+    assert_eq!(HEARD_UNDER_PANES.with_borrow(Clone::clone), []);
 }
 
 #[test]
