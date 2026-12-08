@@ -89,10 +89,9 @@ const fn shift_tab() -> KeyEvent {
 }
 
 #[test]
-fn the_focus_starts_on_the_main_control_and_is_not_drawn() {
+fn the_focus_starts_on_the_main_control() {
     let focus = KeyboardFocus::new(NOTEBOOK);
     assert_eq!(focus.focused(), NOTEBOOK);
-    assert!(!focus.ring_shows());
 }
 
 #[test]

@@ -1,7 +1,8 @@
 # Choosing, from the notebook switcher reached by the keyboard, a notebook whose last note is blank gives the focus
 # back to the notebook view with the caret in that note, and asks the host to raise the keyboard as the text input
 # starts, so a platform with a keyboard on the screen shows it for the blank note. The text input starts once the
-# notebook switched to is shown, so it starts with that note's text and needs no change after.
+# notebook switched to is shown, so it starts with that note's text and needs no change after. The menu fades as it
+# closes, so the script waits for the fade to end before its last frame.
 notebook "Journal"
 note
   body "Monday"
@@ -33,3 +34,10 @@ press key down
 press key return
 refresh
 expect text input requests start, raise keyboard, changed geometry
+expect caret at note 2 block 1 offset 0
+expect focus on text area "Notebook"
+wait 300 ms
+refresh
+expect no menu "Journal"
+expect no menu "Work"
+expect focus on text area "Notebook"
