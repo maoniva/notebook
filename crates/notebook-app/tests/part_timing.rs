@@ -164,13 +164,13 @@ fn typing_a_letter_over_the_selection_times_its_three_steps_apart_between_the_ke
     host.send_key(character_key("n", Modifiers::NONE, KeyState::Pressed));
 
     let parts_of_the_key = take_timed_parts();
-    let order_of_the_key_s_parts_at_the_top: Vec<&str> = parts_of_the_key
+    let top_level_parts_of_the_key_in_order: Vec<&str> = parts_of_the_key
         .iter()
         .filter(|timed| timed.inside.is_none())
         .map(|timed| timed.name)
         .collect();
     assert_eq!(
-        order_of_the_key_s_parts_at_the_top,
+        top_level_parts_of_the_key_in_order,
         [
             "apply_key",
             "drain_requests",

@@ -483,10 +483,11 @@ timed it. No run was made for this summary; the medians are those of #558's and 
 Each figure left in no part is from #559's runs, counted key by key as its record says.
 
 - **Of the 1.7 ms of handling outside `apply_key`**, the edit itself, `apply_typed_text` inside the Linux host's
-  `type_over_selection`, holds 1.43 to 1.50 ms, nearly all of it; then the event loop's `after_events` 0.14 to 0.15
-  ms, the key's two `take_app_requests` of its handling about 0.05 ms, `wait_for_storage` about 0.04 ms,
+  `type_over_selection`, holds 1.43 to 1.50 ms, nearly all of it; then the event loop's `after_events` 0.14 to 0.15 ms,
+  the key's two `take_app_requests` of its handling about 0.05 ms, `wait_for_storage` about 0.04 ms,
   `type_over_selection`'s remainder about 0.03 ms and `read_selection_and_find_positions` under 0.01 ms. 0.013 ms is
-  left in no part.
+  left in no part. These sum to about 1.76 ms, above #543's 1.7 ms, as #559's sitting ran 0.19 to 0.31 ms slower a key
+  than #558's.
 - **Of the 1.1 ms of the frame's app part outside its stamp, layout and display list**, the kit's
   `advance_wrapped_and_scrollers` holds about 0.72 ms, `keep_frame_copy` about 0.12 ms,
   `tell_wrapped_of_views_and_end_stale_focus_wait` about 0.09 ms, `show_focus` about 0.05 ms, the frame's
@@ -495,9 +496,9 @@ Each figure left in no part is from #559's runs, counted key by key as its recor
 - **Left in no part** is 0.044 to 0.048 ms of a key's work at the median, about 1 in 100, under the tenth #555 aimed
   at. What no part holds is listed in "What part timing leaves untimed" below.
 - **The instrument's own cost.** #558's runs were made before #546's timed views merged, so its `layout` and
-  `display_list`, 0.269 to 0.287 and 0.297 to 0.308 ms at the median, compare with #543's, 0.270 to 0.281 and 0.299
-  to 0.305 ms, with no check of the recorder in each view's visit; #546's 0.306 to 0.335 and 0.326 to 0.339 ms are
-  higher by that check and the load, as its record says. #559's runs hold #546's timed views too.
+  `display_list`, 0.269 to 0.287 and 0.297 to 0.308 ms at the median, compare with #543's, 0.270 to 0.281 and 0.299 to
+  0.305 ms, with no check of the recorder in each view's visit; #546's 0.306 to 0.335 and 0.326 to 0.339 ms are likely
+  higher by that check or the load, which its record does not tell apart. #559's runs hold #546's timed views too.
 
 ### What part timing leaves untimed
 
