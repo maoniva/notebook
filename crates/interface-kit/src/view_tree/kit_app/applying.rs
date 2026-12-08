@@ -1,3 +1,5 @@
+use part_timing::time_part;
+
 use crate::view_tree::kit_app::KitApp;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -20,12 +22,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .take()
             .expect("the model is back once its action is applied");
         let model = (self.apply)(model, action);
-        (self.stamp_values)(&model, &self.values);
+        time_part("stamp_values", || (self.stamp_values)(&model, &self.values));
         self.model = Some(model);
     }
 
     pub(super) fn stamp(&self) {
-        (self.stamp_values)(self.model(), &self.values);
+        time_part("stamp_values", || {
+            (self.stamp_values)(self.model(), &self.values);
+        });
     }
 
     pub(super) fn apply_sent_actions(&mut self) {

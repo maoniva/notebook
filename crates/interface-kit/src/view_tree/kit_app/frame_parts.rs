@@ -1,5 +1,6 @@
 use drawing::{DisplayItem, DisplayList, Group, PlatformViewSlot};
 use host_contract::{HostTime, PasteControl};
+use part_timing::time_part;
 use reactive_values::{CheckSwitch, check_derived_values, check_switch};
 
 use crate::animation::set_current_frame_time;
@@ -20,6 +21,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn root_group_with_overlays(
+        &mut self,
+        frame: &FrameDrawing,
+        paste_control: PasteControl,
+    ) -> Group {
+        time_part("display_list", || {
+            self.untimed_root_group_with_overlays(frame, paste_control)
+        })
+    }
+
+    fn untimed_root_group_with_overlays(
         &mut self,
         frame: &FrameDrawing,
         paste_control: PasteControl,

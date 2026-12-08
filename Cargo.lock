@@ -1177,6 +1177,7 @@ dependencies = [
  "drawing",
  "geometry",
  "host-contract",
+ "part-timing",
  "reactive-values",
  "taffy",
  "text-layout",
