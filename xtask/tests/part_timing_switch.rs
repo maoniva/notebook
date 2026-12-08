@@ -10,8 +10,8 @@ fn a_crate_that_depends_on_part_timing_with_its_switch_off_passes() {
 
     assert_eq!(
         outcome.output,
-        "part-timing-switch: ok\n  not checked: a feature of a crate other than notebook-desktop that is off by \
-         default and turns part timing on\n"
+        "part-timing-switch: ok\n  not checked: a feature of a crate other than notebook-desktop, interface-kit and \
+         host-shared that is off by default and turns part timing on\n"
     );
     assert!(outcome.succeeded);
 }
@@ -48,6 +48,7 @@ fn a_test_that_turns_part_timing_on_fails_too() {
 
 const PART_TIMING_ON_FAILURE: &str = "part-timing-switch | part-timing/on | rule 29: the workspace's build with each \
      crate's default features turns part timing on; only a feature that is off by default, such as \
-     notebook-desktop's part-timing, which the speed measurement's build turns on, may turn it on\n\
-     part-timing-switch: 1 failure\n  not checked: a feature of a crate other than notebook-desktop that is off \
-     by default and turns part timing on\n";
+     notebook-desktop's part-timing, which the speed measurement's build turns on, or interface-kit's and \
+     host-shared's part-timing, which only verify's runs of their tests turn on, may turn it on\n\
+     part-timing-switch: 1 failure\n  not checked: a feature of a crate other than notebook-desktop, interface-kit \
+     and host-shared that is off by default and turns part timing on\n";

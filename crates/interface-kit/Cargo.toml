@@ -25,6 +25,10 @@ workspace = true
 drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
+part-timing = { path = "../part-timing" }
 reactive-values = { path = "../reactive-values" }
 taffy = { version = "=0.16.1", default-features = false, features = ["std", "flexbox", "taffy_tree"] }
 text-layout = { path = "../text-layout" }
+
+[features]
+part-timing = ["part-timing/on"]

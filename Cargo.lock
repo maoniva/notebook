@@ -1183,6 +1183,7 @@ dependencies = [
  "geometry",
  "host-contract",
  "host-shared",
+ "part-timing",
  "reactive-values",
  "taffy",
  "text-layout",

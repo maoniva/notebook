@@ -32,6 +32,8 @@ run_step "the architecture's checks" cargo xtask check
 run_step "tests" cargo nextest run --locked --workspace
 run_step "part timing switched on" cargo clippy --locked -p part-timing -p host-shared --all-targets --features part-timing/on,host-shared/part-timing -- -D warnings
 run_step "tests with part timing switched on" cargo nextest run --locked -p part-timing --features part-timing/on
+run_step "the kit with part timing switched on" cargo clippy --locked -p interface-kit --all-targets --features interface-kit/part-timing -- -D warnings
+run_step "the kit's tests with part timing switched on" cargo nextest run --locked -p interface-kit --features interface-kit/part-timing
 run_step "the frame log with part timing switched on" cargo nextest run --locked -p host-shared --features host-shared/part-timing
 echo "verify: all passed"
 
