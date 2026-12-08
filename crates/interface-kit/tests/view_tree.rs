@@ -135,7 +135,7 @@ pub fn started_app_on(
     host_state: HostState,
 ) -> KitApp<Model, Values, Action> {
     set_time_limit_clock(stopped_clock);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Model {
             pressed: Vec::new(),
             inner_shown: true,

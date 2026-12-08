@@ -51,7 +51,7 @@ Read from the source on 21 November 2026 (head `9b75b13`):
 
 | Crate | Purpose | Source lines | Depends on | In `layers.toml` |
 |---|---|---|---|---|
-| `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and the wakes from another thread | about 420 | `host-contract` | adapter, kit |
+| `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, the wakes from another thread, and the time a thread itself has worked | about 420 | `host-contract`, rustix | adapter, kit |
 | `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the UTF-16 document, the key rule, child scroll views, drawing onto a Metal layer, the main thread's wake, the wake timer and the pasteboard's types | about 1,660 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia` (`metal`), objc2 with Metal | adapter, kit |
 | `host-linux` | The host for Linux, on winit: today's `desktop/` without its driven window | about 1,750 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia` (`vulkan`), winit, clipboard-rs | adapter, kit |
 | `host-macos` | The host for macOS, on AppKit, without driving or tracing | about 3,050 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia`, objc2 with AppKit | adapter, kit |
@@ -107,6 +107,7 @@ Each item that crosses a crate boundary after the split, with what to do about i
 | `fallback_preferences` | crate-private, used by Linux, macOS, iOS and the Mac's driven window | Keep |
 | `PlatformClipboard`, `PlatformHaptics`, `service_result` | the traits public, the function crate-private | Keep |
 | `ThreadWakes` | crate-private, used by `ScrollerHost` and `WindowHost` | Keep |
+| `thread_working_time` | public, offered by `ScrollerHost`, `WindowHost` and the test host as their interface thread's clock for the time limit on derived values (#542) | Keep |
 | `InputMethodEvent`, `WheelDelta` | public through `host::desktop` and `host::driven` | Keep. `WindowHost` takes them, and so does the Mac's driven window, which cannot reach `host-linux` |
 
 ### `host-apple`
