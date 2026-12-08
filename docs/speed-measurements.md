@@ -671,18 +671,18 @@ merge-base origin/main phase-3.2-component-kit` after a fetch, with the part tim
 carried onto it as near as its structure allows, in a worktree of its own. The carried timing is not merged anywhere: it
 is kept as `docs/measuring-patches/typed-key-part-timing-on-a3f7a6ab.patch`. As on the phase branch, `part-timing` is a
 plain dependency of `host-linux`, `host-shared` and `notebook-app` and times nothing until its feature `on` is turned on
-(`docs/architecture.md`, rule 29); the patch gives those crates no feature of their own, so only `notebook-desktop`'s
-feature `part-timing`, which the patched `xtask` turns on, switches the base's timing on, and those crates' own tests
-cannot turn it on. To build the base again, from the repository root: `git worktree add <folder> a3f7a6ab`, then in
-`<folder>` `git apply <root>/docs/measuring-patches/typed-key-part-timing-on-a3f7a6ab.patch` and `git -C <root> archive
-40ccef17 crates/part-timing | tar -x`. The base's report of parts was printed by the phase branch's `cargo xtask speed
-typing --logs`, since the base's `xtask` has no report of parts. The load averages, of work outside `livetree`: 6.78
-before base run 1 and 8.19 after, 5.37 after phase run 1, 3.80 after base run 2, 2.48 after phase run 2, 1.93 after base
-run 3 and 1.83 after phase run 3. Each base run went before the phase branch's run after it while the load fell from the
-end of base run 1 on, so base runs 2 and 3 each ran under a little more load than the phase branch's run after it: that
-may explain why the edit ran faster on the phase branch, and may understate the growth a little. In every run 200 keys
-were typed, each presented in one frame, and all 200 had timed parts. The reports and logs are kept in
-`/var/tmp/notebook-rust/speed-typing-phase-branch-beside-its-base` (`base-run1.txt` to `phase-run3.txt` as
+(`docs/architecture.md`, rule 29); unlike the phase branch, the patch gives those crates no feature of their own, so
+only `notebook-desktop`'s feature `part-timing`, which the patched `xtask` turns on, switches the base's timing on, and
+those crates' own tests cannot turn it on. To build the base again, from the repository root: `git worktree add <folder>
+a3f7a6ab`, then in `<folder>` `git apply <root>/docs/measuring-patches/typed-key-part-timing-on-a3f7a6ab.patch` and `git
+-C <root> archive 40ccef17 crates/part-timing | tar -x`. The base's report of parts was printed by the phase branch's
+`cargo xtask speed typing --logs`, since the base's `xtask` has no report of parts. The load averages, of work outside
+`livetree`: 6.78 before base run 1 and 8.19 after, 5.37 after phase run 1, 3.80 after base run 2, 2.48 after phase run
+2, 1.93 after base run 3 and 1.83 after phase run 3. Each base run went before the phase branch's run after it while the
+load fell from the end of base run 1 on, so base runs 2 and 3 each ran under a little more load than the phase branch's
+run after it: that may explain why the edit ran faster on the phase branch, and may understate the growth a little. In
+every run 200 keys were typed, each presented in one frame, and all 200 had timed parts. The reports and logs are kept
+in `/var/tmp/notebook-rust/speed-typing-phase-branch-beside-its-base` (`base-run1.txt` to `phase-run3.txt` as
 `speed-typing` printed them, `base-report1.txt` to `phase-report3.txt` with the parts, and `base-logs1` to
 `phase-logs3`).
 
@@ -727,12 +727,13 @@ toolbar and menus in `draw_over_notes`) and keeps the frame drawn (`keep_drawn_f
 - **What grew**, of about 2.05 ms a key: `advance_wrapped_and_scrollers` about 0.56 ms over the base's whole advancing;
   `apply_key` outside its stamp about 0.48 ms, untimed inside, where the base dispatches the key in 0.014 ms; the
   frame's walk of the view tree about 0.76 ms more, of which `layout` 0.30 to 0.33 ms and the focus and text input steps
-  other than `show_focus`, 0.13 to 0.14 ms, have no counterpart, `show_focus` 0.05 ms is over the focus ring the base
-  draws over the notes, and `display_list` is 0.23 to 0.27 ms over the base's drawing over the notes;
-  stamping about 0.15 ms, the stamp inside `apply_key` and the frame's stamp less its drawing; `keep_frame_copy` 0.06 to
-  0.08 ms over the base's keeping; the notebook view's drawing 0.035 to 0.04 ms; `take_app_requests` 0.03 to 0.04 ms and
-  `after_events` 0.01 ms. These come to about 2.1 ms; the edit, about 0.11 ms faster on the phase branch, brings them to
-  about 2.0 ms, with the rest in medians that do not add and in what no part holds, which was not counted here.
+  other than `show_focus`, 0.13 to 0.14 ms, have no counterpart, `show_focus`, 0.05 ms, has a counterpart only in the
+  focus ring the base's `draw_over_notes` draws when it shows, which `display_list` is set against, and `display_list`
+  is 0.23 to 0.27 ms over the base's drawing over the notes; stamping about 0.15 ms, the stamp inside `apply_key` and
+  the frame's stamp less its drawing; `keep_frame_copy` 0.06 to 0.08 ms over the base's keeping; the notebook view's
+  drawing 0.035 to 0.04 ms; `take_app_requests` 0.03 to 0.04 ms and `after_events` 0.01 ms. These come to about 2.1 ms;
+  the edit, about 0.11 ms faster on the phase branch, brings them to about 2.0 ms, with the rest in medians that do not
+  add and in what no part holds.
 - **What no part holds.** It was not counted key by key here. The medians of the parts sum to about 1.76 ms against the
   base's 1.70 to 1.82 ms of handling and about 0.46 ms against its frame's 0.50 to 0.52 ms, and to about 2.27 and 1.95
   ms against the phase branch's 2.24 to 2.28 and 2.06 to 2.14 ms, the handling's sum holding the frame's
