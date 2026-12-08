@@ -52,12 +52,8 @@ fn a_key_s_frame_is_timed_part_by_part_with_each_stamp_of_the_values_apart() {
     );
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a log of a few entries is far below where f32 loses whole numbers"
-)]
-fn widened_by_the_log(log: &Log) -> interface_kit::Style {
-    sized(10.0 + log.len() as f32, 10.0)
+const fn widened_by_the_log(log: &Log) -> interface_kit::Style {
+    sized(if log.is_empty() { 10.0 } else { 20.0 }, 10.0)
 }
 
 fn log_widening_a_view(values: &Values) -> View<Logged> {
