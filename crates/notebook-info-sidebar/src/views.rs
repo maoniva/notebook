@@ -52,7 +52,7 @@ pub struct InfoSidebarProps<A> {
     /// The action of a key that opens a menu, sent to a header's Note Actions button while it has the keyboard's
     /// focus, given the header's note.
     pub note_actions_used_by_key: fn(NoteId) -> A,
-    /// The control each header is described inside, such as the panel the sidebar lies in.
+    /// The control each header is described inside, such as the sidebar's own control.
     pub described_in: ControlId,
     /// The actions of what opens over a header's Note Actions button.
     pub note_actions: NoteActionsEvents<A>,

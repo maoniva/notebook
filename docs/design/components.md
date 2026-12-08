@@ -353,9 +353,10 @@ the leaf trait's `advance` and `drain_requests`, which the kit calls on every sh
 in the app area (#342). Its pointer, scroll and keys stay with the wrapped screen `notebook view and sidebars screen`,
 which describes nothing; its description, the new note control's and the sidebars' are the shell's, stamped into
 values that views of the root describe from, at the places in the tree that keep the order the keyboard's focus moves in
-(#529, `docs/not-yet.md`). The info sidebar's views describe its headers themselves since #565. The view that describes the notebook view is marked `focused_at_start` and
-`described_focused_with_window`, so the kit's focus starts on the notebook view once it opens, and the notebook view is
-described focused only while the window has the keyboard's focus too. The shell keeps no focus of its own (#526): it
+(#529, `docs/not-yet.md`). The info sidebar's views describe its headers themselves since #565. The view that
+describes the notebook view is marked `focused_at_start` and `described_focused_with_window`, so the kit's focus
+starts on the notebook view once it opens, and the notebook view is described focused only while the window has the
+keyboard's focus too. The shell keeps no focus of its own (#526): it
 takes a key only while the kit's focus, as `ViewsSeen::focus` last told it, is on the notebook view, and leaves Ctrl+Tab
 and every key for another control to the kit. As the kit's focus moves onto or off the notebook view, the shell focuses
 or unfocuses the notebook view in its model and starts or stops its text input, or hands it to the search field. A press
