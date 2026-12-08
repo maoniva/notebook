@@ -56,8 +56,6 @@ impl NotebookShell {
         }
     }
 
-    /// Takes one of the platform's editing events, which the kit offers the notebook view's leaf while it holds the
-    /// text input.
     pub(crate) fn take_platform_edit(&mut self, event: &HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
         let time = event.time;
@@ -84,7 +82,6 @@ impl NotebookShell {
         outcome
     }
 
-    /// Takes the reply to a service the notebook view's leaf drained the request for.
     pub(crate) fn take_drained_service_reply(
         &mut self,
         id: RequestId,

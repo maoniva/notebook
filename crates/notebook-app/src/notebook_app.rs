@@ -4,9 +4,9 @@ use std::rc::Rc;
 
 use geometry::{Point, Rect};
 use host_contract::{
-    App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest, HostTime,
-    InputOffset, InputRange, InputSelection, PointerEvent, RangeRect, TextDirection,
-    TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
+    App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
+    HostRequest, HostTime, InputOffset, InputRange, InputSelection, PointerEvent, RangeRect,
+    TextDirection, TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,

@@ -101,7 +101,9 @@ fn taker_alone(_: &Values) -> View<Action> {
     ),))
 }
 
-fn started(holds_own_text_input: bool) -> interface_kit::KitApp<crate::view_tree::Model, Values, Action> {
+fn started(
+    holds_own_text_input: bool,
+) -> interface_kit::KitApp<crate::view_tree::Model, Values, Action> {
     TAKEN.with_borrow_mut(Vec::clear);
     REPLIED.with_borrow_mut(Vec::clear);
     HOLDS_OWN_TEXT_INPUT.with(|cell| cell.set(holds_own_text_input));
