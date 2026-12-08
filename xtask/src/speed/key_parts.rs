@@ -70,18 +70,20 @@ fn rows_with_each_after_its_parent(keys: &[TimedPartsOfAKey]) -> Vec<&[String]> 
             continue;
         }
         let parent = &names[..names.len() - 1];
-        let place = rows
-            .iter()
-            .rposition(|row| row.starts_with(parent) && !parent.is_empty())
-            .map_or(rows.len(), |last_under_the_parent| {
-                last_under_the_parent + 1
-            });
+        let place = if parent.is_empty() {
+            None
+        } else {
+            rows.iter().rposition(|row| row.starts_with(parent))
+        }
+        .map_or(rows.len(), |last_under_the_parent| {
+            last_under_the_parent + 1
+        });
         rows.insert(place, names);
     }
     rows
 }
 
-fn row_named(names_from_the_top: &[String]) -> String {
+fn row_label(names_from_the_top: &[String]) -> String {
     names_from_the_top
         .iter()
         .rev()
@@ -95,17 +97,17 @@ fn row_named(names_from_the_top: &[String]) -> String {
 /// that the parts were not timed when no such line holds a key.
 pub fn print_key_parts(log: &Log, started: f64, stopped: f64) -> Result<(), String> {
     let lines = log.parts_lines()?;
-    let keys: Vec<TimedPartsOfAKey> = lines
-        .iter()
-        .filter(|line| line.written_at >= started && line.written_at <= stopped)
-        .flat_map(keys_from_each_apply_key_to_the_next)
-        .collect();
     if lines.is_empty() {
         println!(
             "The parts of a typed key were not timed: the log has no parts line, as from a build without part timing"
         );
         return Ok(());
     }
+    let keys: Vec<TimedPartsOfAKey> = lines
+        .iter()
+        .filter(|line| line.written_at >= started && line.written_at <= stopped)
+        .flat_map(keys_from_each_apply_key_to_the_next)
+        .collect();
     if keys.is_empty() {
         println!(
             "The parts of a typed key were not timed: the log has parts lines, but none written while typing holds \
@@ -118,8 +120,8 @@ pub fn print_key_parts(log: &Log, started: f64, stopped: f64) -> Result<(), Stri
     for row in rows_with_each_after_its_parent(&keys) {
         let times = Sorted::new(keys.iter().map(|key| key.time_spent_in(row)).collect());
         println!(
-            "| {} | {:.2} | {:.2} |",
-            row_named(row),
+            "| {} | {:.3} | {:.3} |",
+            row_label(row),
             times.median(),
             times.at_rank(0.95)
         );

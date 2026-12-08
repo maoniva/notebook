@@ -318,17 +318,17 @@ fn the_typing_report_gives_each_part_of_a_typed_key_under_the_run_of_its_parent_
          \n\
          | Parts of a typed key, milliseconds | Median | 95 in 100 within |\n\
          |---|---|---|\n\
-         | apply_key | 0.40 | 0.60 |\n\
-         | stamp_values inside apply_key | 0.10 | 0.20 |\n\
-         | draw_notebook_view_when_due inside stamp_values inside apply_key | 0.04 | 0.04 |\n\
-         | layout inside apply_key | 0.15 | 0.15 |\n\
-         | view_tree_update inside layout inside apply_key | 0.12 | 0.12 |\n\
-         | stamp_values | 0.05 | 0.05 |\n\
-         | draw_notebook_view_when_due inside stamp_values | 0.03 | 0.03 |\n\
-         | notebook_view inside stamp_values | 0.00 | 0.00 |\n\
-         | layout | 0.20 | 0.20 |\n\
-         | view_tree_update inside layout | 0.08 | 0.08 |\n\
-         | display_list | 0.30 | 0.30 |\n\
+         | apply_key | 0.400 | 0.600 |\n\
+         | stamp_values inside apply_key | 0.100 | 0.200 |\n\
+         | draw_notebook_view_when_due inside stamp_values inside apply_key | 0.040 | 0.040 |\n\
+         | layout inside apply_key | 0.150 | 0.150 |\n\
+         | view_tree_update inside layout inside apply_key | 0.120 | 0.120 |\n\
+         | stamp_values | 0.050 | 0.050 |\n\
+         | draw_notebook_view_when_due inside stamp_values | 0.030 | 0.030 |\n\
+         | notebook_view inside stamp_values | 0.000 | 0.000 |\n\
+         | layout | 0.200 | 0.200 |\n\
+         | view_tree_update inside layout | 0.080 | 0.080 |\n\
+         | display_list | 0.300 | 0.300 |\n\
          \n\
          Each is the sum of a part's runs for one key, or 0 when it did not run, and holds the parts inside it; the \
          parts of a frame after its last apply_key go to that key. Keys with timed parts: 20. Stamps per key: \

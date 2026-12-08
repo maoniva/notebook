@@ -34,6 +34,8 @@ impl PresentedFrame {
     }
 }
 
+const PARTS_LINE_OWN_FIELDS: [&str; 2] = ["since_start_ms", "unix_ms"];
+
 /// One part on a parts line.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimedPart {
@@ -143,7 +145,11 @@ impl Log {
             .map(|values| {
                 let parts = values
                     .split_whitespace()
-                    .filter(|pair| !pair.starts_with("since_start_ms=") && !pair.starts_with("unix_ms="))
+                    .filter(|pair| {
+                        !PARTS_LINE_OWN_FIELDS
+                            .iter()
+                            .any(|field| pair.strip_prefix(field).is_some_and(|rest| rest.starts_with('=')))
+                    })
                     .map(|pair| {
                         timed_part(pair).ok_or_else(|| {
                             format!(
