@@ -244,8 +244,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn follow_host(&self, state: &HostState) {
-        let theme = Theme::for_appearance(state.preferences.appearance)
-            .for_pointer(state.abilities.primary_pointer);
+        let theme = Theme::for_host(state);
         let host = FieldHost::from_state(state);
         let mut field = self.field.borrow_mut();
         field.set_theme(theme);

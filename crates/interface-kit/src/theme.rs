@@ -1,5 +1,5 @@
 use drawing::Colour;
-use host_contract::{Appearance, PointerKind};
+use host_contract::{Appearance, HostState, PointerKind};
 use text_layout::{ParagraphStyle, TextColours};
 
 mod control_sizes;
@@ -454,6 +454,13 @@ impl Theme {
             Appearance::Light => Self::LIGHT,
             Appearance::Dark => Self::DARK,
         }
+    }
+
+    /// The theme of the host's appearance mode in `state`, sized for its primary pointer.
+    #[must_use]
+    pub const fn for_host(state: &HostState) -> Self {
+        Self::for_appearance(state.preferences.appearance)
+            .for_pointer(state.abilities.primary_pointer)
     }
 
     /// This theme for `pointer`: sized for it, with the motion of a bar of controls on its platform.
