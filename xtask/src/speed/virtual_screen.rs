@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use super::logs::LAUNCH_STARTED;
+use super::logs::{LAUNCH_STARTED, WALL_CLOCK};
 use super::measuring::{DESKTOP_PROGRAM, empty_folder, run_to_end, unix_milliseconds};
 
 /// The size of the virtual monitor, larger than the program's window of 1200 by 900, so that the window keeps its
@@ -203,7 +203,7 @@ impl VirtualScreen {
             .map_err(|error| format!("cannot start {DESKTOP_PROGRAM}: {error}"))?;
         write_line(
             &log_file,
-            &format!("{LAUNCH_STARTED}: unix_ms={launch_started:.3}"),
+            &format!("{LAUNCH_STARTED}: {WALL_CLOCK}={launch_started:.3}"),
         )?;
         let stderr = program
             .stderr

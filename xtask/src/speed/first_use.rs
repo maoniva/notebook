@@ -134,14 +134,14 @@ fn use_each_part(screen: &mut VirtualScreen, program: &RunningProgram) -> Result
         }
     }
     program.write_to_log(&format!(
-        "{USE_ENDED}: unix_ms={:.3}",
+        "{USE_ENDED}: {WALL_CLOCK}={:.3}",
         measuring::unix_milliseconds()
     ))
 }
 
 fn start_step(program: &RunningProgram, step: &str) -> Result<(), String> {
     program.write_to_log(&format!(
-        "{STEP_STARTED}: unix_ms={:.3} step=\"{step}\"",
+        "{STEP_STARTED}: {WALL_CLOCK}={:.3} step=\"{step}\"",
         measuring::unix_milliseconds()
     ))
 }

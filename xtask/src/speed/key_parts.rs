@@ -40,12 +40,12 @@ impl PlaceUnderParents {
     }
 }
 
-struct PartUnderItsParents {
+struct TimedRunAtAPlace {
     place: PlaceUnderParents,
     took: f64,
 }
 
-struct TimedPartsOfAKey(Vec<PartUnderItsParents>);
+struct TimedPartsOfAKey(Vec<TimedRunAtAPlace>);
 
 impl TimedPartsOfAKey {
     fn time_spent_in(&self, place: &PlaceUnderParents) -> f64 {
@@ -77,7 +77,7 @@ impl TimedPartsOfAKey {
                     .under(&part.name)
             },
         );
-        self.0.push(PartUnderItsParents {
+        self.0.push(TimedRunAtAPlace {
             place,
             took: part.took,
         });

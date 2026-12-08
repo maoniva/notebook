@@ -59,12 +59,12 @@ impl WallClockStretch {
     /// Whether `moment` is in the stretch, from its start up to and with its stop, as for a line written for a key
     /// pressed in it.
     pub fn holds_with_its_stop(&self, moment: f64) -> bool {
-        moment >= self.started && !self.has_stopped_by(moment)
+        moment >= self.started && !self.stopped_before(moment)
     }
 
     /// Whether the stretch stopped before `moment`, as for a frame presented after it, whatever the start: the wall
     /// clock can step back between a key and its frame.
-    pub fn has_stopped_by(&self, moment: f64) -> bool {
+    pub fn stopped_before(&self, moment: f64) -> bool {
         moment > self.stopped
     }
 }

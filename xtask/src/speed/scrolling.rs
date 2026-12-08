@@ -45,12 +45,12 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     screen.send_input(&format!("keys {OPEN_INFO_SIDEBAR}"))?;
     thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
     program.write_to_log(&format!(
-        "{WHEEL_STARTED}: unix_ms={:.3}",
+        "{WHEEL_STARTED}: {WALL_CLOCK}={:.3}",
         measuring::unix_milliseconds()
     ))?;
     let (clicks, reached_start) = turn_wheel_to_the_start(&mut screen, &program)?;
     program.write_to_log(&format!(
-        "{WHEEL_STOPPED}: unix_ms={:.3} clicks={clicks} reached_start={}",
+        "{WHEEL_STOPPED}: {WALL_CLOCK}={:.3} clicks={clicks} reached_start={}",
         measuring::unix_milliseconds(),
         u8::from(reached_start)
     ))?;

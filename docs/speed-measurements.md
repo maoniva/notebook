@@ -188,7 +188,7 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   set again with frame layers (#319) and a keystroke's cost is #413's.
 - With a typed key's frame timed part by part (tickets #547, #548, #549 and #543), on 8 December 2026: three runs
   of `livetree task speed-typing` at one sitting on `phase-3.2-component-kit` with all three slices in, the build
-  switch `part-timing` on, under the quiet lease, at a load average of 6 to 13 from work outside `livetree`. Each part and what no part
+  switch `part-timing` on, under the quiet lease, at a load average of 6.3 to 12.7 from work outside `livetree`. Each part and what no part
   holds is in "The parts of a typed key", below.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
@@ -215,7 +215,7 @@ one keystroke took 95 in 100 within 4.72, 4.94 and 4.93 ms, over its budget of 3
 
 Each run's two tables as printed, the key times and the parts, with the lines printed under them:
 
-Run 1:
+Run 1, at a load average of 9.38 before it and 6.89 after:
 
 | Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |
 |---|---|---|---|---|
@@ -240,7 +240,7 @@ Each is the sum of a part's runs for one key, or 0 when it did not run, and hold
 
 Keys: 200, of which 200 were presented in one frame each
 
-Run 2:
+Run 2, at a load average of 6.89 before it and 9.68 after:
 
 | Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |
 |---|---|---|---|---|
@@ -265,7 +265,7 @@ Each is the sum of a part's runs for one key, or 0 when it did not run, and hold
 
 Keys: 200, of which 200 were presented in one frame each
 
-Run 3:
+Run 3, at a load average of 9.68 before it and 6.31 after:
 
 | Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |
 |---|---|---|---|---|
@@ -296,7 +296,8 @@ Keys: 200, of which 200 were presented in one frame each
   stamp's 0.250 to 0.253 ms.
 - **What no part holds.** The four top rows, `apply_key`, `stamp_values`, `layout` and `display_list`, sum at their
   medians to 1.403, 1.397 and 1.413 ms, against the work for one keystroke's median of 4.23, 4.21 and 4.28 ms in
-  each run's table of key times: 2.83, 2.81 and 2.87 ms of a key's work is in no part, two thirds of it. Of that, 1.68, 1.64 and
+  each run's table of key times, the app's own work for the key, handling it and its frame's app part, which the
+  parts divide: 2.83, 2.81 and 2.87 ms of a key's work is in no part, two thirds of it. Of that, 1.68, 1.64 and
   1.72 ms is in handling the key outside `apply_key` (its median 2.25, 2.21 and 2.30 ms against `apply_key`'s 0.574,
   0.574 and 0.582 ms), where on Linux the host drains the kit's requests and the typed text is taken; and 1.12, 1.17
   and 1.13 ms is in the frame's app part outside its stamp, layout and display list (its median 1.95, 1.99 and 1.96
@@ -306,10 +307,11 @@ Keys: 200, of which 200 were presented in one frame each
 - **The Select All key.** The `apply_key` of over a second that #547's closing log held just before `select all
   stopped` is there in each run. No quiet machine was to be had, so these runs were at a load average of 6.3 to
   12.7, as #547's was; whether it is there on a quiet machine is not measured. It is the Select All key itself, whose
-  handling took 1081.5, 1129.5 and 1083.9 ms, near Select All's earlier cost in the 8,200-block note, 1.02 to 1.08 s
-  from the key to its frame (above), which has no budget. The third run's log shows it as `apply_key_ms=1081.223` on
-  frame 232's parts line, with the stamp inside it 0.029 ms, so that second is spent in handling the key, not in a
-  stamp, layout or the display list. The report leaves it out as not typed.
+  handling took 1081.5, 1129.5 and 1083.9 ms, at or a little above Select All's earlier cost in the 8,200-block note,
+  1.02 to 1.08 s from the key to its frame (above), which has no budget. Each run wrote over the last one's log, so
+  only the third run's log was there to read: it shows the key as `apply_key_ms=1081.223` on frame 232's parts line,
+  with the stamp inside it 0.029 ms, so that second is spent in handling the key, not in a stamp, layout or the
+  display list. The report leaves it out as not typed.
 
 ## A first use on Linux
 
