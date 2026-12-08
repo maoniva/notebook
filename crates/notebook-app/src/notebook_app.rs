@@ -222,9 +222,7 @@ fn wrapped_screen(shell: WrappedShared<NotebookShell>) -> View<AppNews> {
     wrapped(WrappedScreen::NAME, WrappedScreen::new(shell.get())).style(WHOLE_AREA)
 }
 
-/// The root view's name, which is also the kit's main control, where the keyboard's focus is until the notebook view
-/// opens.
-const ROOT_VIEW: &str = "notebook";
+const ROOT_VIEW_AND_MAIN_CONTROL: &str = "notebook";
 
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
@@ -252,7 +250,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
         values.chrome.covered_top_view(),
     ])
-    .named(ROOT_VIEW)
+    .named(ROOT_VIEW_AND_MAIN_CONTROL)
     .on_any_pointer(AppNews::AnyPointer)
     .style(Style {
         width: Length::Fill,
