@@ -11,37 +11,46 @@ pub use vulkan::{CompiledProgram, SwapchainFrame, compiled_programs, warm_up_lik
 
 use items_alone::one_of_each_kind_alone;
 
+/// The display lists a warm-up draws, in order, each drawn and flushed apart from the others: `display_list` whole and
+/// again cut by a clip on whole pixels, since Ganesh compiles a draw such a clip cuts apart from the same draw whole;
+/// the whole list moved by a device pixel, since Ganesh compiles a draw on a moved canvas apart from the same draw on
+/// one that is not, as a circle inside a rounded clip; and one item of each kind alone, since Ganesh compiles a draw
+/// batched with others apart from the same draw alone.
+pub fn lists_to_warm_up_with(
+    display_list: &drawing::DisplayList,
+    size: drawing::FrameSize,
+    scale: geometry::Scale,
+) -> Vec<drawing::DisplayList> {
+    let mut lists = vec![
+        drawn_whole_and_cut_by_a_scissor(display_list, size, scale),
+        moved_by_a_device_pixel(display_list, scale),
+    ];
+    lists.extend(one_of_each_kind_alone(display_list, scale));
+    lists
+}
+
 fn moved_by_a_device_pixel(
     display_list: &drawing::DisplayList,
     scale: geometry::Scale,
 ) -> drawing::DisplayList {
     use drawing::{DisplayItem, DisplayList, Group};
-    let device_pixel = 1.0 / scale.0;
-    let by = geometry::Vector::new(device_pixel, device_pixel);
+    let device_pixel_length = geometry::pixels_from_device(1.0, f64::from(scale.0));
+    let offset = geometry::Vector::new(device_pixel_length, device_pixel_length);
     let mut moved = DisplayList::new();
     for item in display_list.items() {
         moved.push(match item {
             DisplayItem::Group(group) => DisplayItem::Group(Group {
-                offset: group.offset.plus(by),
+                offset: group.offset.plus(offset),
                 ..group.clone()
             }),
             other => {
                 let mut alone = DisplayList::new();
                 alone.push(other.clone());
-                DisplayItem::Group(Group::new(alone).moved(by))
+                DisplayItem::Group(Group::new(alone).moved(offset))
             }
         });
     }
     moved
-}
-
-fn drawn_apart(
-    display_list: &drawing::DisplayList,
-    scale: geometry::Scale,
-) -> Vec<drawing::DisplayList> {
-    let mut drawn_apart = vec![moved_by_a_device_pixel(display_list, scale)];
-    drawn_apart.extend(one_of_each_kind_alone(display_list, scale));
-    drawn_apart
 }
 
 fn drawn_whole_and_cut_by_a_scissor(

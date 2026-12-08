@@ -1,49 +1,56 @@
 use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer, Group};
-use drawing_skia::{CardChoice, RendererPreparation};
+use drawing_skia::{CardChoice, CompiledProgram, RendererPreparation};
 use geometry::{Point, Rect, Scale, Scaling, Turn, Vector};
 
 use super::{CLIPPED_FRAME_SIZE, INK, inside_a_rounded_clip, rect};
 
-fn a_circle_moved_inside_a_rounded_clip(clip: Rect) -> DisplayList {
+fn compiled_after_a_warm_up(
+    warmed_up: &DisplayList,
+    drawn: &DisplayList,
+    scale: Scale,
+) -> Vec<CompiledProgram> {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    renderer.warm_up(warmed_up, scale, &surface).unwrap();
+    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+    renderer.draw_frame(drawn, scale, &mut surface).unwrap();
+    renderer.take_compiled_programs()
+}
+
+fn a_circle_placed_by_a_group_inside_a_rounded_clip(
+    clip: Rect,
+    placed: impl FnOnce(Group) -> Group,
+) -> DisplayList {
     let mut circle = DisplayList::new();
     circle.push(DisplayItem::FillRoundedRect {
         rect: rect(10.0, 10.0, 26.0, 26.0),
         corner_radius: 13.0,
         colour: INK,
     });
-    let mut moved = DisplayList::new();
-    moved.push(DisplayItem::Group(
-        Group::new(circle).moved(Vector::new(100.0, 80.0)),
-    ));
-    inside_a_rounded_clip(clip, moved)
+    let mut in_a_group = DisplayList::new();
+    in_a_group.push(DisplayItem::Group(placed(Group::new(circle))));
+    inside_a_rounded_clip(clip, in_a_group)
+}
+
+fn a_circle_moved_inside_a_rounded_clip(clip: Rect) -> DisplayList {
+    a_circle_placed_by_a_group_inside_a_rounded_clip(clip, |group| {
+        group.moved(Vector::new(100.0, 80.0))
+    })
 }
 
 #[test]
 fn a_warm_up_readies_a_draw_moved_by_a_group_inside_a_rounded_clip_where_a_corner_of_the_clip_crosses_it()
  {
-    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
-        .naming_compiled_programs()
-        .finish()
-        .unwrap();
-    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
-    renderer
-        .warm_up(
-            &a_circle_moved_inside_a_rounded_clip(rect(-40.0, -40.0, 400.0, 320.0)),
-            Scale(2.0),
-            &surface,
-        )
-        .unwrap();
-    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+    let compiled = compiled_after_a_warm_up(
+        &a_circle_moved_inside_a_rounded_clip(rect(-40.0, -40.0, 400.0, 320.0)),
+        &a_circle_moved_inside_a_rounded_clip(rect(118.0, 88.0, 150.0, 100.0)),
+        Scale(2.0),
+    );
 
-    renderer
-        .draw_frame(
-            &a_circle_moved_inside_a_rounded_clip(rect(118.0, 88.0, 150.0, 100.0)),
-            Scale(2.0),
-            &mut surface,
-        )
-        .unwrap();
-
-    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+    assert_eq!(compiled, Vec::new());
 }
 
 fn a_pressed_control_with_its_dots_at_the_end_of_a_row(row_at: Vector) -> DisplayList {
@@ -69,73 +76,32 @@ fn a_pressed_control_with_its_dots_at_the_end_of_a_row(row_at: Vector) -> Displa
 
 #[test]
 fn a_warm_up_of_a_row_drawn_where_it_stands_readies_the_row_moved_by_a_group() {
-    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
-        .naming_compiled_programs()
-        .for_warm_up()
-        .finish()
-        .unwrap();
-    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
-    renderer
-        .warm_up(
-            &a_pressed_control_with_its_dots_at_the_end_of_a_row(Vector::new(0.0, 0.0)),
-            Scale(1.0),
-            &surface,
-        )
-        .unwrap();
-    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+    let compiled = compiled_after_a_warm_up(
+        &a_pressed_control_with_its_dots_at_the_end_of_a_row(Vector::new(0.0, 0.0)),
+        &a_pressed_control_with_its_dots_at_the_end_of_a_row(Vector::new(13.0, 190.0)),
+        Scale(1.0),
+    );
 
-    renderer
-        .draw_frame(
-            &a_pressed_control_with_its_dots_at_the_end_of_a_row(Vector::new(13.0, 190.0)),
-            Scale(1.0),
-            &mut surface,
-        )
-        .unwrap();
-
-    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+    assert_eq!(compiled, Vec::new());
 }
 
 fn a_circle_scaled_and_turned_inside_a_rounded_clip(clip: Rect) -> DisplayList {
-    let mut circle = DisplayList::new();
-    circle.push(DisplayItem::FillRoundedRect {
-        rect: rect(10.0, 10.0, 26.0, 26.0),
-        corner_radius: 13.0,
-        colour: INK,
-    });
-    let mut scaled_and_turned = DisplayList::new();
-    scaled_and_turned.push(DisplayItem::Group(
-        Group::new(circle)
-            .turned(Turn::new(Point::new(0.0, 0.0), 90.0))
-            .scaled(Scaling::new(Point::new(0.0, 0.0), 2.0))
-            .moved(Vector::new(200.0, 40.0)),
-    ));
-    inside_a_rounded_clip(clip, scaled_and_turned)
+    a_circle_placed_by_a_group_inside_a_rounded_clip(clip, |group| {
+        group
+            .turned(Turn::new(Point::new(40.0, 0.0), 90.0))
+            .scaled(Scaling::new(Point::new(0.0, 40.0), 2.0))
+            .moved(Vector::new(120.0, 160.0))
+    })
 }
 
 #[test]
 fn a_warm_up_readies_a_draw_scaled_and_turned_by_a_group_inside_a_rounded_clip_where_a_corner_of_the_clip_crosses_it()
  {
-    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
-        .naming_compiled_programs()
-        .finish()
-        .unwrap();
-    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
-    renderer
-        .warm_up(
-            &a_circle_scaled_and_turned_inside_a_rounded_clip(rect(-40.0, -40.0, 400.0, 320.0)),
-            Scale(1.0),
-            &surface,
-        )
-        .unwrap();
-    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+    let compiled = compiled_after_a_warm_up(
+        &a_circle_scaled_and_turned_inside_a_rounded_clip(rect(-40.0, -40.0, 400.0, 320.0)),
+        &a_circle_scaled_and_turned_inside_a_rounded_clip(rect(154.0, 86.0, 150.0, 100.0)),
+        Scale(1.0),
+    );
 
-    renderer
-        .draw_frame(
-            &a_circle_scaled_and_turned_inside_a_rounded_clip(rect(154.0, 86.0, 150.0, 100.0)),
-            Scale(1.0),
-            &mut surface,
-        )
-        .unwrap();
-
-    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+    assert_eq!(compiled, Vec::new());
 }
