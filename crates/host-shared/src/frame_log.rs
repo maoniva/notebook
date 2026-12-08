@@ -189,19 +189,20 @@ impl FrameLog {
         if parts.is_empty() {
             return;
         }
-        let mut places_and_times = String::new();
-        for part in parts {
-            if let Some(inside) = part.inside {
-                places_and_times.push_str(&format!(" {inside}/"));
-            } else {
-                places_and_times.push(' ');
-            }
-            places_and_times.push_str(&format!("{}_ms={:.3}", part.name, milliseconds(part.took)));
-        }
+        let places_and_times: Vec<String> = parts
+            .iter()
+            .map(|part| {
+                let place = part
+                    .inside
+                    .map_or(String::new(), |inside| format!("{inside}/"));
+                format!("{place}{}_ms={:.3}", part.name, milliseconds(part.took))
+            })
+            .collect();
         self.write_line(&format!(
-            "frame {} parts: {}{places_and_times}",
+            "frame {} parts: {} {}",
             self.presented_frames,
-            self.times_of(self.clocks.now())
+            self.times_of(self.clocks.now()),
+            places_and_times.join(" ")
         ));
     }
 
