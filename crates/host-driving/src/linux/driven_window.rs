@@ -404,6 +404,7 @@ impl<A: App> DrivenParts<A> {
             .draw(&frame, self.host.frame_size())
             .map_err(|not_presented| RunError::from_platform(not_presented.reason()))?;
         self.frame_log.frame_presented(frame_started, frame_drawn);
+        self.frame_log.frame_parts_timed();
         log_frame_sizes(&self.frame_log, &frame, self.drawing.size(), &*self.window);
         self.last_image = self.drawing.last_frame();
         self.frames_drawn += 1;
