@@ -86,7 +86,7 @@ pub enum NoteActionsShows {
 }
 
 impl NoteActionsShows {
-    /// Whether a dialog shows, which stays open when its header goes and leaves the button not expanded.
+    /// Whether a dialog shows, not the menu or the calendar.
     #[must_use]
     pub const fn is_dialog(&self) -> bool {
         matches!(self, Self::Dialog(_))

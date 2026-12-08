@@ -115,20 +115,20 @@ through.
 - **`side_panels(place, left, middle, right)`**, the desktop: a left and a right panel beside a middle part, each laid
   out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the kind
   `Pane`. `place` is a property of the three rectangles, which `notebook-app` reads from `Sidebars` for each frame, so a
-  panel sliding open or shut draws nothing again but what newly shows. Each panel's fill and hairline is a view under
-  its contents, drawn at the panel's whole width in its own place, so it moves with them. Each sidebar button is its own
-  view beside the kit's `side_panels`, inside the root's view named `side panels`; the button's view draws it, takes its
-  press and hover, describes it and, for the notes sidebar's, takes its keys (#562); the chrome fade is each drawing
-  view's group opacity, so it draws nothing again. Each sidebar's view takes the pointer over all of the sidebar,
-  answers `HitKind::Control` there, so no press in a sidebar reaches the notebook view, and describes the sidebar as a
-  group, `Notes Sidebar` or `Info Sidebar`, where it shows (`described_where_shown`). Each sidebar's inner edge is a
-  view over the sidebars that follows the pointer (`on_pointer`) and sends its events to `Sidebars::drag_edge`, at
-  `Sidebars::edge_place`: the resize handle while the edge drags, and the same size just left of the app area while it
-  does not, so that it keeps its size and draws nothing again as the sidebar slides (#563). `Sidebars` still moves the
-  sidebars, works out the widths from an edge's drag and gives each button and edge its place, and the shell keeps the
-  widths for saving and shapes the pointer. The wrapped screen `notebook view screen` takes none of the sidebars' input,
-  and the strip's pan is its panes view's (#567), but a sideways swipe still reaches `Sidebars` from the notebook view's
-  scroll (`docs/not-yet.md`).
+  sidebar sliding open or shut draws nothing again but what newly shows. Each sidebar's fill and hairline is a view
+  under its contents, drawn at the sidebar's whole width in its own place, so it moves with them. Each sidebar button is
+  its own view beside the kit's `side_panels`, inside the root's view named `side panels`; the button's view draws it,
+  takes its press and hover, describes it and, for the notes sidebar's, takes its keys (#562); the chrome fade is each
+  drawing view's group opacity, so it draws nothing again. Each sidebar's view takes the pointer over all of the
+  sidebar, answers `HitKind::Control` there, so no press in a sidebar reaches the notebook view, and describes the
+  sidebar as a group, `Notes Sidebar` or `Info Sidebar`, where it shows (`described_where_shown`). Each sidebar's inner
+  edge is a view over the sidebars that follows the pointer (`on_pointer`) and sends its events to
+  `Sidebars::drag_edge`, at `Sidebars::edge_place`: the resize handle while the edge drags, and the same size just left
+  of the app area while it does not, so that it keeps its size and draws nothing again as the sidebar slides (#563).
+  `Sidebars` still moves the sidebars, works out the widths from an edge's drag and gives each button and edge its
+  place, and the shell keeps the widths for saving and shapes the pointer. The wrapped screen `notebook view screen`
+  takes none of the sidebars' input, and the strip's pan is its panes view's (#567), but a sideways swipe still reaches
+  `Sidebars` from the notebook view's scroll (`docs/not-yet.md`).
 - **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own

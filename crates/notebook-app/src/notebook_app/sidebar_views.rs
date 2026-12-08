@@ -158,7 +158,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             Pane {
                 name: "strip notes sidebar",
                 share: notes_share,
-                view: described_side_pane(Sidebar::Notes, props.sidebars.notes_sidebar_views()),
+                view: described_sidebar(Sidebar::Notes, props.sidebars.notes_sidebar_views()),
             },
             Pane {
                 name: "strip notebook view",
@@ -172,7 +172,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             Pane {
                 name: "strip info sidebar",
                 share: info_share,
-                view: described_side_pane(Sidebar::Info, props.sidebars.info_sidebar_views()),
+                view: described_sidebar(Sidebar::Info, props.sidebars.info_sidebar_views()),
             },
         ],
     )
@@ -183,7 +183,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
     )
 }
 
-fn described_side_pane(sidebar: Sidebar, sidebar_views: View<AppNews>) -> View<AppNews> {
+fn described_sidebar(sidebar: Sidebar, sidebar_views: View<AppNews>) -> View<AppNews> {
     let (name, label) = match sidebar {
         Sidebar::Notes => (
             notebook_notes_sidebar::NOTES_SIDEBAR.control,
@@ -229,7 +229,7 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
 }
 
 fn described_desktop_sidebar(sidebar: Sidebar, sidebar_views: Vec<View<AppNews>>) -> View<AppNews> {
-    described_side_pane(sidebar, column(sidebar_views).style(WHOLE_AREA))
+    described_sidebar(sidebar, column(sidebar_views).style(WHOLE_AREA))
 }
 
 pub(super) fn make_search(

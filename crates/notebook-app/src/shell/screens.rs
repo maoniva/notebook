@@ -13,9 +13,11 @@ use super::screen_events::is_app_event;
 /// onto views (`docs/design/components.md`, "The kit's views").
 ///
 /// It is the notebook view's input, with the new note control's and the pull's, while its leaf draws it, holds its
-/// text input document and says what lies under a point of it, and views describe it. It takes none of the sidebars'
-/// input, since the side panels' views take the desktop sidebars' and the strip's panes view takes the strip's pan. It
-/// draws nothing, describes nothing, follows the kit's keyboard focus and asks the kit to move it.
+/// text input document and says what lies under a point of it, and views describe it. Of the sidebars' input it takes
+/// only the sideways swipe, a scroll the notebook view's scroll view leaves, which reaches `Sidebars` through the
+/// notebook view's scroll until #528; the side panels' views take the rest of the desktop sidebars' input and the
+/// strip's panes view takes the strip's pan. It draws nothing, describes nothing, follows the kit's keyboard focus and
+/// asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,
