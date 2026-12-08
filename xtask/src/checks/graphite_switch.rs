@@ -18,12 +18,7 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     let graph = workspace.dependency_graph()?;
     Ok(SKIA_PACKAGES_WITH_GRAPHITE_FEATURE
         .into_iter()
-        .filter(|package| {
-            graph
-                .features_on(package)
-                .iter()
-                .any(|feature| feature == GRAPHITE_FEATURE)
-        })
+        .filter(|package| graph.feature_on(package, GRAPHITE_FEATURE))
         .map(|package| Violation {
             place: format!("{package}/{GRAPHITE_FEATURE}"),
             message: "rule 3: the workspace's build turns on Skia's Graphite with no build switch on; only the \

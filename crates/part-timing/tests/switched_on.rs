@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Duration;
 
 use part_timing::{TimedPart, set_part_timing_clock, take_timed_parts, time_part};
@@ -25,7 +26,7 @@ const fn part(name: &'static str, inside: Option<&'static str>, milliseconds: u6
 fn parts_are_recorded_in_the_order_they_started_each_inside_the_part_it_ran_in() {
     set_part_timing_clock(clock_a_millisecond_on_each_read);
 
-    time_part("applying the key", || {});
+    time_part("apply_key", || {});
     time_part("stamp_values", || {
         time_part("notebook_view", || {});
         time_part("notebook_view", || {});
@@ -35,7 +36,7 @@ fn parts_are_recorded_in_the_order_they_started_each_inside_the_part_it_ran_in()
     assert_eq!(
         take_timed_parts(),
         vec![
-            part("applying the key", None, 1),
+            part("apply_key", None, 1),
             part("stamp_values", None, 5),
             part("notebook_view", Some("stamp_values"), 1),
             part("notebook_view", Some("stamp_values"), 1),
@@ -51,11 +52,11 @@ fn taking_the_parts_leaves_none_to_take_until_another_is_timed() {
 
     let first = take_timed_parts();
     let second = take_timed_parts();
-    time_part("display list", || {});
+    time_part("display_list", || {});
 
     assert_eq!(first, vec![part("layout", None, 1)]);
     assert_eq!(second, Vec::new());
-    assert_eq!(take_timed_parts(), vec![part("display list", None, 1)]);
+    assert_eq!(take_timed_parts(), vec![part("display_list", None, 1)]);
 }
 
 #[test]
@@ -63,4 +64,42 @@ fn a_part_returns_what_it_ran() {
     set_part_timing_clock(clock_a_millisecond_on_each_read);
 
     assert_eq!(time_part("stamp_values", || "stamped"), "stamped");
+}
+
+#[test]
+fn taking_the_parts_while_one_runs_takes_only_those_that_ended_and_the_running_one_keeps_its_time()
+{
+    set_part_timing_clock(clock_a_millisecond_on_each_read);
+    time_part("apply_key", || {});
+
+    let taken_while_running = time_part("stamp_values", || {
+        let taken = take_timed_parts();
+        time_part("notebook_view", || {});
+        taken
+    });
+
+    assert_eq!(taken_while_running, vec![part("apply_key", None, 1)]);
+    assert_eq!(
+        take_timed_parts(),
+        vec![
+            part("stamp_values", None, 3),
+            part("notebook_view", Some("stamp_values"), 1),
+        ]
+    );
+}
+
+#[test]
+fn a_part_that_panics_is_recorded_and_the_next_part_runs_inside_no_other() {
+    set_part_timing_clock(clock_a_millisecond_on_each_read);
+
+    let unwound = catch_unwind(AssertUnwindSafe(|| {
+        time_part("stamp_values", || panic!("the stamp fails"));
+    }));
+    time_part("layout", || {});
+
+    assert!(unwound.is_err());
+    assert_eq!(
+        take_timed_parts(),
+        vec![part("stamp_values", None, 1), part("layout", None, 1)]
+    );
 }

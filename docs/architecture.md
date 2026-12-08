@@ -39,7 +39,7 @@ These are words for how the code is built. They are defined here and kept out of
   display lists and a renderer turns them into pixels.
 - **Frame**: one drawn result, presented to the screen once.
 - **Kit crate**: a crate that holds no Notebook types, so another app could use it. The host, drawing, text layout,
-  reactive values and interface kit crates are kit crates.
+  reactive values, part timing and interface kit crates are kit crates.
 - **Generated library**: a library made by a tool from a fixed recipe, for tests, demos and speed checks.
 - **Sync contract**: the one interface between the app and whatever syncs its library: the messages that pass between
   them, in `notebook-sync-contract` (ADR 0019, `docs/design/sync.md`, "The sync contract").
@@ -118,7 +118,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
 | `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images, or a renderer's own test images, `UPDATE_STORED_IMAGES` writes | A renderer |
 | `reactive-values` | The pull-only graph of the interface thread: the arena of values with its scopes and `Copy` handles, reactive values stamped by the graph's revision, derived values, worker values with the kit's one worker thread and their answering path through the host's wake, the dead read, the set-up rule, the bound that a value holds data, the check switch and the time limit on derived values (`docs/design/components.md`, "Reactive values") | Dependencies, threads but its worker thread, drawing |
-| `part-timing` | Timing the parts of a frame by name for the speed measurement, each part inside the part it ran in: the kit times its parts and the app its own inside a stamp, and the hosts take the parts and write them to the frame log. It sits at layer 0 so the kit, `notebook-app` and the hosts all reach it. Built only behind its build switch, the feature `on` (rule 29); with it off, timing a part runs the part and nothing else | Anything that runs with the switch off but the part itself |
+| `part-timing` | Timing the parts of a frame by name for the speed measurement, each part recorded inside the part it ran in, for whoever takes them. It sits at layer 0 so that the kit, `notebook-app` and the hosts can all reach it; none times or takes a part yet (`docs/not-yet.md`). Built only behind its build switch, the feature `on` (rule 29); with it off, timing a part runs the part and nothing else | Anything that runs with the switch off but the part itself |
 | `interface-kit` | The view tree, which lays views out through Taffy behind a style of its own, routes the pointer through them and draws each into a group, and the kit's app, which runs a tree as the app's side of the host contract: it applies actions to the app's model, stamps the model into reactive values, offers input to the wrapped controls the topmost first, asks for a frame when a value a view reads changed, keeps the last frame while the model says so, and emits the slots of the platform's views where the host has them (`docs/design/components.md`); and today's controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room, and its views `side_panels` and `panes`, the strip a finger pans, move what they hold by their groups' offsets alone (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, the list numbering worked out from kinds and indents, and the plain values the sidebars show: the summaries of a note, a notebook, a note in Recently Deleted and a search hit. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
@@ -364,11 +364,12 @@ the sync engine.
     to a worker value or to the storage thread. `notebook-app`, which owns the storage thread, is not covered, and
     the waits it makes on the interface thread are listed in `docs/not-yet.md`, as is what the check does not read.
 
-29. Part timing is built only behind its build switch: nothing in the workspace's build, its tests included, turns
-    on `part-timing`'s feature `on`. Only `notebook-desktop`'s feature `part-timing` turns it on, which the speed
-    measurement's build (`build_programs` in `xtask/src/speed/measuring.rs`) turns on, and `livetree task verify`
-    runs `part-timing`'s own tests with it on apart. So no shipped build times a part, and with the switch off a
-    timed part compiles to the part alone.
+29. Part timing is built only behind its build switch: the workspace's build with each crate's default features,
+    its tests included, never turns on `part-timing`'s feature `on`. `notebook-desktop`'s feature `part-timing`
+    turns it on, which the speed measurement's build (`build_programs` in `xtask/src/speed/measuring.rs`) turns on
+    in a cargo call of its own, and `livetree task verify` runs `part-timing`'s own tests with it on apart. So no
+    shipped build times a part, and with the switch off a timed part compiles to the part alone. That no other
+    crate's feature turns it on is left to review.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

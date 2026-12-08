@@ -1,11 +1,10 @@
 //! Timing the parts of a frame by name, for the speed measurement (`docs/architecture.md`, rule 29).
 //!
 //! A part is timed by running it through [`time_part`], and a part timed while another runs is recorded inside it,
-//! so a part of the app can time its own part inside one of the kit's. A host takes the parts timed since it last
-//! took them with [`take_timed_parts`] and writes them to its frame log.
+//! so one part can be timed inside another. [`take_timed_parts`] takes the parts finished since the last take.
 //!
-//! Only the build switch, the feature `on`, which only the speed measurement's build of `notebook-desktop` turns on,
-//! times anything. With it off, [`time_part`] runs the part and nothing else, no clock is read, and no part is
+//! Only the build switch, the feature `on`, which the speed measurement's build of `notebook-desktop` turns on, times
+//! anything. With it off, [`time_part`] runs the part and nothing else, no clock is read, and no part is
 //! recorded.
 
 use std::time::Duration;
@@ -25,7 +24,8 @@ pub use switched_off::{set_part_timing_clock, take_timed_parts, time_part};
 pub struct TimedPart {
     /// The part's name, as its caller gave it.
     pub name: &'static str,
-    /// The name of the part this one ran inside, or `None` for a part that ran inside no other.
+    /// The name of the part this one ran inside, or `None` for a part that ran inside no other: the nearest part
+    /// that started before this one and had not ended when this one started.
     pub inside: Option<&'static str>,
     /// How long the part took, on the thread's part timing clock.
     pub took: Duration,
