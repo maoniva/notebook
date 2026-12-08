@@ -94,7 +94,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         true
     }
 
-    pub(super) fn let_go_of_held_view(&mut self, event: &HostEvent) {
+    pub(super) fn let_go_when_the_pressing_pointer_lifts(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind
             && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
             && self

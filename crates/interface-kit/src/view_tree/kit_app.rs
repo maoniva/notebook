@@ -3,7 +3,8 @@ use std::rc::Rc;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, TextInputDocument, ThreadWaker,
+    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, PointerId, TextInputDocument,
+    ThreadWaker,
 };
 use part_timing::time_part;
 use reactive_values::{
@@ -47,7 +48,7 @@ use timed_parts::{APPLY_KEY, DRAIN_REQUESTS, LAYOUT, VIEW_TREE_UPDATE};
 
 #[derive(Clone, Copy)]
 pub(super) struct HeldPress {
-    pointer: host_contract::PointerId,
+    pointer: PointerId,
     held: Reactive<bool>,
 }
 

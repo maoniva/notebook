@@ -725,3 +725,39 @@ fn a_release_away_from_the_pressed_view_lets_go_of_it() {
 
     assert_eq!(drawn_held(&mut app, 40), vec![]);
 }
+
+fn two_held_buttons(_: &Values) -> View<Action> {
+    row((
+        column(())
+            .style(BUTTON_STYLE)
+            .on_press(Action::PressedOuter)
+            .draw(fill_while_held),
+        column(())
+            .style(BUTTON_STYLE)
+            .on_press(Action::PressedInner)
+            .draw(fill_while_held),
+    ))
+    .style(Style {
+        gap: 10.0,
+        align_children: Alignment::Start,
+        ..Style::ROW
+    })
+}
+
+#[test]
+fn a_press_by_another_pointer_lets_go_of_the_view_held_before() {
+    let mut app = started_app(two_held_buttons, Size::new(200.0, 100.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    let second_finger = host_contract::PointerEvent {
+        pointer: host_contract::PointerId(1),
+        ..mouse(PointerPhase::Down, 80.0, 10.0)
+    };
+    app.handle_event(at(20, HostEventKind::Pointer(second_finger)));
+
+    assert_eq!(
+        drawn_held(&mut app, 30),
+        vec![(HELD_FILL, rect(70.0, 0.0, 60.0, 20.0))]
+    );
+}
