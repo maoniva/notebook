@@ -6,6 +6,7 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, TextInputDocument, ThreadWaker,
 };
+use part_timing::time_part;
 use reactive_values::{
     Reactive, ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers,
 };
@@ -37,11 +38,13 @@ mod frame_parts;
 mod leaf_events;
 mod overlay_events;
 mod row_holds;
+mod timed_parts;
 mod views_among_wrapped;
 mod warming_up;
 mod window_focus;
 
-use event_kinds::is_about_the_host;
+use event_kinds::{is_about_the_host, is_key_press};
+use timed_parts::{APPLY_KEY, LAYOUT, VIEW_TREE_UPDATE};
 
 /// What an app gives the kit's app: its model and the plain functions around it.
 #[derive(Debug)]
@@ -298,12 +301,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn lay_out(&mut self, area: Size, scale: f32) {
+        time_part(LAYOUT, || self.untimed_lay_out(area, scale));
+    }
+
+    fn untimed_lay_out(&mut self, area: Size, scale: f32) {
         let mounting = Mounting {
             frame_time: self.frame_time,
             time: self.now,
             host_state: self.state,
         };
-        let root = self.tree.update_layout_tree(&mut self.layouts, mounting);
+        let root = time_part(VIEW_TREE_UPDATE, || {
+            self.tree.update_layout_tree(&mut self.layouts, mounting)
+        });
         if self.laid_out_area != Some(area) {
             let mut style = self.tree.style.taffy_style();
             style.size = taffy::Size {
@@ -331,19 +340,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    fn want_frame(&mut self) {
-        self.requests.want_frame();
-    }
-}
-
-impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, V, A> {
-    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+    fn untimed_handle_event(&mut self, event: &HostEvent) -> EventOutcome {
         set_current_frame_time(self.frame_time, event.time);
         self.now = event.time;
         let revision_before = revision();
         self.take_written_text_input();
         self.take_finger_held(event.time);
-        self.follow_window_focus(&event);
+        self.follow_window_focus(event);
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.state = Some(*state);
             self.requests
@@ -354,10 +357,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
-        let (mut outcome, taken_by_wrapped) = self.route_among_wrapped(&event);
+        let (mut outcome, taken_by_wrapped) = self.route_among_wrapped(event);
         if !taken_by_wrapped
             && outcome == EventOutcome::Ignored
-            && let Some(action) = (self.other_events)(self.model(), &event)
+            && let Some(action) = (self.other_events)(self.model(), event)
         {
             self.requests.send(Sent::Action(action));
             outcome = EventOutcome::Handled;
@@ -371,7 +374,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         }
         self.stamp();
         self.show_focus();
-        if self.tree.reads_changed_after(revision_before) || is_about_the_host(&event) {
+        if self.tree.reads_changed_after(revision_before) || is_about_the_host(event) {
             self.want_frame();
             if let Some(state) = self.state {
                 self.lay_out_and_start_focus(state.area);
@@ -383,6 +386,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             self.want_frame();
         }
         outcome
+    }
+
+    fn want_frame(&mut self) {
+        self.requests.want_frame();
+    }
+}
+
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, V, A> {
+    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        if is_key_press(&event) {
+            return time_part(APPLY_KEY, || self.untimed_handle_event(&event));
+        }
+        self.untimed_handle_event(&event)
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
