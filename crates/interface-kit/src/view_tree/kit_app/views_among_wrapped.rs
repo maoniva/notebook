@@ -1,5 +1,6 @@
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, PointerEvent, PointerId, PointerKind, PointerPhase,
+    EventOutcome, HostEvent, HostEventKind, HostTime, PointerEvent, PointerId, PointerKind,
+    PointerPhase,
 };
 
 use crate::describing::{ControlDescriptions, ControlId};
@@ -41,6 +42,10 @@ pub struct PointerOfViews {
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_among_wrapped(&mut self, event: &HostEvent) -> (EventOutcome, bool) {
+        if self.offer_finger_held_by_panes(event) {
+            self.send_any_pointer(event);
+            return (EventOutcome::Handled, false);
+        }
         let views_first = self.views_first(event);
         if let Some(outcome) = self.outcome_an_overlay_settles(event) {
             return (outcome, false);
@@ -51,8 +56,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.send_any_pointer(event);
             self.offer_to_wrapped_over(event, views_first)
         };
-        if settled.is_none() && self.offer_to_panes(event) {
-            return (EventOutcome::Handled, false);
+        if settled.is_none() {
+            self.offer_finger_down_to_panes(event);
         }
         let mut taken_by_wrapped = settled.is_some();
         let taken_by_scroller =
@@ -200,8 +205,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(held) = &mut self.views_pointer {
             held.shared = false;
         }
+        self.cancel_for_wrapped(pointer, event.time);
+    }
+
+    pub(super) fn cancel_for_wrapped(&mut self, pointer: &PointerEvent, time: HostTime) {
         let cancel = HostEvent {
-            time: event.time,
+            time,
             kind: HostEventKind::Pointer(PointerEvent {
                 phase: PointerPhase::Cancel,
                 ..*pointer

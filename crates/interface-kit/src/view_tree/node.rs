@@ -265,7 +265,7 @@ impl<A: Clone + 'static> Node<A> {
             shown_when: view.shown_when,
             overlays: view.overlays.into_iter().map(NodeOverlay::new).collect(),
             scroller: view.scroller.map(NodeScroller::new),
-            panes: view.panes.filter(|panes| panes.finger.is_some()),
+            panes: view.panes.filter(|panes| panes.finger_pan.is_some()),
             list: view.list.map(NodeList::new),
             rows,
             keyed: view.keyed,

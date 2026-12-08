@@ -24,6 +24,7 @@ use crate::view_tree::leaf_document::LeafDocument;
 use crate::view_tree::node::{
     Described, KeyTaken, Layouts, Mounting, Node, ParentPlace, compute_layout,
 };
+use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::sent::{ActionRecord, Sent};
 use crate::view_tree::view::View;
 
@@ -112,7 +113,7 @@ pub struct KitApp<M, V, A> {
     dragging: Option<Dragging<A>>,
     row_hold: Option<row_holds::RowHold>,
     views_pointer: Option<views_among_wrapped::PointerOfViews>,
-    panes_touched: Option<panes_fingers::PanesTouched<A>>,
+    panes_touched: Option<PanesParts<A>>,
     focus_requests: views_among_wrapped::FocusRequestsHeld,
     following: following::PointerFollowing<A>,
     root_scope: ScopeOwner,

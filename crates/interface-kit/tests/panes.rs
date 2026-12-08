@@ -31,19 +31,19 @@ enum Asked {
     MayPan(bool),
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct PanesSent {
-    pan_started: Option<(PointerPhase, HostTime)>,
+    pan_started: Option<(PointerEvent, HostTime)>,
     settled: Option<usize>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Heard {
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FingerHeard {
     outcome: EventOutcome,
     sent: PanesSent,
 }
 
-impl Heard {
+impl FingerHeard {
     const fn pan_started(&self) -> bool {
         self.sent.pan_started.is_some()
     }
@@ -116,7 +116,7 @@ fn apply(model: Model, action: Action) -> Model {
         let panes = panes.as_mut().expect("the panes are made at set-up");
         match (action, asked) {
             (Action::Followed(finger, time), _) => followed.push((finger.phase, time)),
-            (Action::PanStarted(finger, time), _) => sent.pan_started = Some((finger.phase, time)),
+            (Action::PanStarted(finger, time), _) => sent.pan_started = Some((finger, time)),
             (Action::Settled(pane), _) => sent.settled = Some(pane),
             (Action::Asked, Some(Asked::Show(pane))) => panes.show(pane),
             (Action::Asked, Some(Asked::JumpTo(pane))) => panes.jump_to(pane),
@@ -243,17 +243,17 @@ fn started_with(root: fn(&Values) -> View<Action>) -> Run {
 }
 
 impl Run {
-    fn finger(&mut self, phase: PointerPhase, x: f32, millis: u64) -> Heard {
+    fn finger(&mut self, phase: PointerPhase, x: f32, millis: u64) -> FingerHeard {
         self.finger_at(phase, Point::new(x, 300.0), millis)
     }
 
-    fn finger_at(&mut self, phase: PointerPhase, position: Point, millis: u64) -> Heard {
+    fn finger_at(&mut self, phase: PointerPhase, position: Point, millis: u64) -> FingerHeard {
         let event = pointer(PointerKind::Finger, phase, position.x, position.y);
         let outcome = self
             .app
             .handle_event(at(millis, HostEventKind::Pointer(event)));
         let sent = std::mem::take(&mut self.model.borrow_mut().sent);
-        Heard { outcome, sent }
+        FingerHeard { outcome, sent }
     }
 
     fn ask(&mut self, asked: Asked, millis: u64) {
@@ -463,7 +463,7 @@ fn a_touch_that_may_not_pan_moves_nothing_however_far_it_goes() {
     let moved = run.finger(PointerPhase::Move, 300.0, 20);
     assert_eq!(
         moved,
-        Heard {
+        FingerHeard {
             outcome: EventOutcome::Ignored,
             sent: PanesSent::default()
         }

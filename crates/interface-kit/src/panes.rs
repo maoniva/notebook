@@ -90,6 +90,18 @@ impl PanesPlace {
         self.shown.get_untracked_for_kit()
     }
 
+    pub(crate) fn touching(self) -> Option<host_contract::PointerId> {
+        self.touch
+            .get_untracked_for_kit()
+            .map(|touch| touch.pointer)
+    }
+
+    fn rest_on(self, shares: &[f64], pane: usize) -> f64 {
+        self.shown.set(pane);
+        self.touch.set(None);
+        self.resting_shift(shares, pane)
+    }
+
     fn jump_to(self, place: f64) {
         self.goal.set(settling_at(place));
         self.shift.hold_at(place);
@@ -255,13 +267,13 @@ impl Panes {
     /// Panes of `shares` of the view's width, at `place`, in `room`, resting on the pane `shown`.
     #[must_use]
     pub fn new(place: PanesPlace, shares: &'static [f64], room: PanesRoom, shown: usize) -> Self {
-        let panes = Self {
+        let mut panes = Self {
             place,
             shares,
             room,
         };
         place.width.set(room.area.width);
-        panes.jump_to_pane(shown);
+        panes.jump_to(shown);
         panes
     }
 
@@ -270,7 +282,7 @@ impl Panes {
         let before = std::mem::replace(&mut self.room, room);
         if before.area.width.total_cmp(&room.area.width).is_ne() {
             self.place.width.set(room.area.width);
-            self.jump_to_pane(self.place.shown());
+            self.jump_to(self.place.shown());
         }
     }
 
@@ -284,22 +296,14 @@ impl Panes {
             self.jump_to(pane);
             return;
         }
-        self.place.shown.set(pane);
-        self.place.touch.set(None);
-        self.place
-            .head_for(self.place.resting_shift(self.shares, pane));
+        let shift = self.place.rest_on(self.shares, pane);
+        self.place.head_for(shift);
     }
 
     /// Puts the panes at the resting place of the pane `pane` at once, with no spring.
     pub fn jump_to(&mut self, pane: usize) {
-        self.jump_to_pane(pane);
-    }
-
-    fn jump_to_pane(&self, pane: usize) {
-        self.place.shown.set(pane);
-        self.place.touch.set(None);
-        self.place
-            .jump_to(self.place.resting_shift(self.shares, pane));
+        let shift = self.place.rest_on(self.shares, pane);
+        self.place.jump_to(shift);
     }
 
     /// Takes a finger's event at `time`, as the [`panes`] view does once it is [`View::panned_by_finger`]. As a touch
@@ -423,8 +427,9 @@ fn shifted(shift: f64) -> GroupNumbers {
 /// and holding its view, a component of the app's, in a layer of the kind [`LayerKind::Pane`].
 ///
 /// Each pane is laid out at its place from the view's left edge and moved by its group's offset, the shift of `place`,
-/// so that a pan or a settle moves the panes and draws nothing again. The view knows nothing of what its panes hold;
-/// their [`Panes`] moves them.
+/// so that a pan or a settle moves the panes and draws nothing again. The view knows nothing of what its panes hold.
+/// Their [`Panes`] moves them to a pane, and the view moves them itself with a finger once it is
+/// [`View::panned_by_finger`].
 #[must_use]
 pub fn panes<A: 'static>(place: PanesPlace, panes: Vec<Pane<A>>) -> View<A> {
     let shares: Rc<[f64]> = panes.iter().map(|pane| pane.share).collect();
@@ -458,7 +463,7 @@ pub fn panes<A: 'static>(place: PanesPlace, panes: Vec<Pane<A>>) -> View<A> {
     view.panes = Some(PanesParts {
         place,
         shares,
-        finger: None,
+        finger_pan: None,
     });
     view
 }

@@ -3,12 +3,12 @@ use std::cell::RefCell;
 use drawing::DisplayList;
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, PointerKind,
-    PointerPhase,
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent,
+    PointerId, PointerKind, PointerPhase,
 };
 use interface_kit::{Length, Style, View, ViewsSeen, WrappedControl, column, wrapped};
 
-use super::{Action, Values, fill_pane, panes_with, started, started_with};
+use super::{Action, FIRST, MIDDLE, Values, fill_pane, panes_with, started, started_with};
 use crate::support::pointer;
 use crate::view_tree::at;
 
@@ -48,17 +48,17 @@ fn control_content(_: ()) -> View<Action> {
 }
 
 thread_local! {
-    static GROUND_HEARD: RefCell<Vec<PointerPhase>> = const { RefCell::new(Vec::new()) };
+    static HEARD_UNDER_PANES: RefCell<Vec<PointerPhase>> = const { RefCell::new(Vec::new()) };
 }
 
-struct Ground;
+struct WrappedUnderPanes;
 
-impl WrappedControl for Ground {
+impl WrappedControl for WrappedUnderPanes {
     fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         let HostEventKind::Pointer(pointer) = &event.kind else {
             return None;
         };
-        GROUND_HEARD.with_borrow_mut(|heard| heard.push(pointer.phase));
+        HEARD_UNDER_PANES.with_borrow_mut(|heard| heard.push(pointer.phase));
         (pointer.phase != PointerPhase::Move).then_some(EventOutcome::Handled)
     }
 
@@ -83,7 +83,7 @@ fn panes_with_a_followed_view(values: &Values) -> View<Action> {
 
 fn panes_over_a_wrapped_control(values: &Values) -> View<Action> {
     column((
-        wrapped("ground", Ground),
+        wrapped("wrapped under panes", WrappedUnderPanes),
         panes_with(values, control_content),
     ))
     .named("root")
@@ -130,7 +130,7 @@ fn a_pans_start_sends_the_views_pan_started_action_with_the_finger_and_its_time_
     assert_eq!(
         started.sent.pan_started,
         Some((
-            PointerPhase::Move,
+            pointer(PointerKind::Finger, PointerPhase::Move, 220.0, 300.0),
             HostTime(std::time::Duration::from_millis(20))
         ))
     );
@@ -159,7 +159,7 @@ fn a_pans_start_cancels_the_finger_for_the_view_following_it_under_the_panes() {
 
 #[test]
 fn a_pans_start_cancels_the_finger_for_the_wrapped_control_under_the_panes() {
-    GROUND_HEARD.with_borrow_mut(Vec::clear);
+    HEARD_UNDER_PANES.with_borrow_mut(Vec::clear);
     let mut run = started_with(panes_over_a_wrapped_control);
     run.finger(PointerPhase::Down, 200.0, 0);
     run.finger(PointerPhase::Move, 210.0, 10);
@@ -167,7 +167,7 @@ fn a_pans_start_cancels_the_finger_for_the_wrapped_control_under_the_panes() {
     run.finger(PointerPhase::Move, 260.0, 30);
     run.finger(PointerPhase::Up, 260.0, 40);
     assert_eq!(
-        GROUND_HEARD.with_borrow(Clone::clone),
+        HEARD_UNDER_PANES.with_borrow(Clone::clone),
         [PointerPhase::Down, PointerPhase::Move, PointerPhase::Cancel]
     );
     assert_eq!(run.middle_at(40), 40.0);
@@ -186,4 +186,46 @@ fn a_mouse_never_pans_the_panes() {
         HostEventKind::Pointer(mouse(PointerPhase::Move, 300.0)),
     ));
     assert_eq!(run.middle_at(20), 0.0);
+}
+
+fn second_finger(phase: PointerPhase, x: f32) -> PointerEvent {
+    PointerEvent {
+        pointer: PointerId(1),
+        ..pointer(PointerKind::Finger, phase, x, 300.0)
+    }
+}
+
+#[test]
+fn a_second_finger_going_down_mid_pan_leaves_the_pan_to_the_first_which_settles_the_panes_on_its_lift()
+ {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 220.0, 10);
+    run.finger(PointerPhase::Move, 300.0, 20);
+    run.app.handle_event(at(
+        30,
+        HostEventKind::Pointer(second_finger(PointerPhase::Down, 100.0)),
+    ));
+    let moved = run.finger(PointerPhase::Move, 320.0, 40);
+    let up = run.finger(PointerPhase::Up, 320.0, 50);
+    assert_eq!(moved.outcome, EventOutcome::Handled);
+    assert_eq!(up.settled(), Some(FIRST));
+    assert_eq!(run.middle_at(3000), 400.0);
+    assert!(run.is_still());
+}
+
+#[test]
+fn a_hosts_cancel_mid_pan_over_a_wrapped_control_settles_the_panes() {
+    HEARD_UNDER_PANES.with_borrow_mut(Vec::clear);
+    let mut run = started_with(panes_over_a_wrapped_control);
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 220.0, 20);
+    run.finger(PointerPhase::Move, 260.0, 30);
+    let cancelled = run.finger(PointerPhase::Cancel, 260.0, 40);
+    assert_eq!(cancelled.settled(), Some(MIDDLE));
+    assert_eq!(run.middle_at(3000), 0.0);
+    assert!(run.is_still());
+    run.finger(PointerPhase::Down, 200.0, 3000);
+    let again = run.finger(PointerPhase::Move, 240.0, 3010);
+    assert!(again.pan_started());
 }

@@ -12,7 +12,7 @@ use crate::view_tree::view::{OnPointer, View};
 pub struct PanesParts<A> {
     pub place: PanesPlace,
     pub shares: Rc<[f64]>,
-    pub finger: Option<PanesFinger<A>>,
+    pub finger_pan: Option<PanesFinger<A>>,
 }
 
 /// What a panes view panned by a finger asks and sends: whether a touch going down may become a pan, what it sends as
@@ -28,7 +28,7 @@ impl<A> Clone for PanesParts<A> {
         Self {
             place: self.place,
             shares: Rc::clone(&self.shares),
-            finger: self.finger.clone(),
+            finger_pan: self.finger_pan.clone(),
         }
     }
 }
@@ -49,7 +49,7 @@ impl<B: 'static> PanesParts<B> {
         PanesParts {
             place: self.place,
             shares: self.shares,
-            finger: self.finger.map(|finger| {
+            finger_pan: self.finger_pan.map(|finger| {
                 let PanesFinger {
                     may_pan,
                     on_pan_started,
@@ -92,7 +92,7 @@ impl<A: 'static> View<A> {
         self.panes
             .as_mut()
             .expect("only a panes view is panned by a finger")
-            .finger = Some(PanesFinger {
+            .finger_pan = Some(PanesFinger {
             may_pan: Rc::new(move || may_pan.read_with(|may| *may)),
             on_pan_started: Rc::new(move |pointer, time| {
                 Sent::Action(on_pan_started(pointer, time))
