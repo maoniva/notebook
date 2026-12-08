@@ -11,11 +11,10 @@ use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::leaf::{CutTextLeaf, DrawContext, Leaf, TextLeaf, TextLook};
 use crate::view_tree::list::{ListParts, RowsParts};
-use crate::view_tree::property::Property;
-use crate::view_tree::sent::Sent;
+use crate::view_tree::scrolled::ScrollerParts;
 use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::wrapped::WrappedControl;
-use crate::view_tree::{panned_panes::PanesParts, scrolled::ScrollerParts};
+use crate::view_tree::{property::Property, sent::Sent};
 
 mod describing_views;
 pub use describing_views::DescribedFocus;
@@ -113,7 +112,7 @@ pub struct View<A> {
     pub(crate) motion: ViewMotion<A>,
     pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     pub(crate) scroller: Option<ScrollerParts>,
-    pub(crate) panes: Option<PanesParts<A>>,
+    pub(crate) panes: Option<super::panned_panes::PanesParts<A>>,
     pub(crate) list: Option<ListParts<A>>,
     pub(crate) rows: Option<RowsParts<A>>,
     pub(crate) keyed: Option<KeyedParts<A>>,
