@@ -317,8 +317,11 @@ Keys: 200, of which 200 were presented in one frame each
 
 Measured on 8 December 2026 by ticket #546, three runs of `livetree task speed-typing` at one sitting under the
 quiet lease, on `phase-3.2-component-kit` with #543 in and the toolbar's views timed view by view (`View::timed`),
-the build switch `part-timing` on, at a load average of 6.26, 2.45 and 3.57 after each run. A key hides the
-toolbar, and while it is hidden each typed key's frame still visits all seven of its views, `toolbar`, `toolbar
+the build switch `part-timing` on, at a load average of 6.26, 2.45 and 3.57 after each run; the toolbar's
+figures are the same in all three, so the first run's higher load did not move them. The measurement types before
+it selects anything, so the toolbar was never shown in these runs, nor in the test below: they measure a toolbar
+that is hidden from the start, not one a key hid. While it is hidden each typed key's frame still visits all seven
+of its views, `toolbar`, `toolbar
 animation`, `toolbar rows`, `toolbar bar`, `toolbar menu`, `paste control slot` and `shown when`, in each pass: the
 view tree's update and the reading of the layout of each of the frame's layouts, and the display list, as
 `a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing` in
@@ -332,7 +335,9 @@ the key's runs of each pass, the median and 95 in 100, in milliseconds:
 | 3 | 0.006, 0.009 | 0.007, 0.011 | 0.010, 0.016 | 0.023 | 4.40 |
 
 - **They cost about 0.02 ms a key**, half of one percent of the work for one keystroke, and less than that, since
-  each view's visit reads the clock twice to be timed and those reads are inside the times. Of `layout`'s median of
+  each view's visit reads the clock twice to be timed and those reads are inside the times. Two visits of its views
+  are outside them: Taffy's `compute_layout` over their seven layout nodes, and the kit's walk of every view for its
+  overlays inside `layout` and `display_list`, which no step times. Of `layout`'s median of
   0.306 to 0.335 ms and `display_list`'s 0.326 to 0.339 ms, the toolbar holds 0.013 and 0.010 ms. Skipping the
   hidden toolbar's views would not explain the growth of `TYPING_WORK` in Phase 3.2 or bring it near its budget, so
   no ticket is filed for it.

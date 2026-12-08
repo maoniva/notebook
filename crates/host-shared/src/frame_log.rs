@@ -176,8 +176,8 @@ impl FrameLog {
     /// timed since frame N-1 was presented, such as those of a key handled between the two, whose `key pressed` line
     /// comes before this one. A frame not presented writes no line, so its parts are written with the next frame
     /// presented. They are written in the order they started, a part that ran more than once, such as each
-    /// `stamp_values`, once for each run. A part's place is its name as its caller gave it, with each space written as
-    /// `_` so that its words are joined by `_`, after the name of the part it ran directly inside and a `/` when there is one, such as
+    /// `stamp_values`, once for each run. A part's place is its name as its caller gave it, each space written as `_`,
+    /// after the name of the part it ran directly inside and a `/` when there is one, such as
     /// `stamp_values/notebook_view` for a named part inside a stamp: only the direct one, so a part two deep is
     /// placed after its parent's name alone, and which run of that name it is cannot always be told, as when a part
     /// runs inside a part of the same name. Each time is in milliseconds with three decimals.
@@ -189,10 +189,10 @@ impl FrameLog {
         let places_and_times: Vec<String> = parts
             .iter()
             .map(|part| {
-                let name = part.name.replace(' ', "_");
+                let name = words_joined(part.name);
                 let place = part.inside.map_or_else(
                     || name.clone(),
-                    |inside| format!("{}/{name}", inside.replace(' ', "_")),
+                    |inside| format!("{}/{name}", words_joined(inside)),
                 );
                 format!("{place}_ms={:.3}", milliseconds(part.took))
             })
@@ -305,4 +305,8 @@ fn milliseconds_between(earlier: Instant, later: Instant) -> f64 {
 
 fn milliseconds(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
+}
+
+fn words_joined(name: &str) -> String {
+    name.replace(' ', "_")
 }

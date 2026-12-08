@@ -33,7 +33,8 @@ pub use switched_off::{
 /// A part that was timed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimedPart {
-    /// The part's name, as its caller gave it.
+    /// The part's name, as its caller gave it: words joined by `_`, such as `stamp_values`, or a step's view name,
+    /// whose words are apart, such as `list row`, which the frame log writes with `_` for each space.
     pub name: &'static str,
     /// The name of the part this one ran inside, or `None` for a part that ran inside no other: the nearest part
     /// that started before this one and had not ended when this one started.

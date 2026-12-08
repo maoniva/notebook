@@ -37,7 +37,7 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart_from_the_rest
     host.refresh();
 
     assert_eq!(
-        toolbar_visits_apart(take_timed_parts()).1,
+        toolbar_visits_apart(take_timed_parts()).other_parts,
         [
             part("apply_key", None, 5),
             part("stamp_values", Some("apply_key"), 3),
@@ -55,33 +55,50 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart_from_the_rest
     );
 }
 
-const TOOLBAR_VIEWS: &str = "toolbar";
+const TOOLBAR_ROOT_VIEW: &str = "toolbar";
 
-fn toolbar_visits_apart(
-    parts: Vec<TimedPart>,
-) -> (
-    Vec<(Option<&'static str>, Vec<&'static str>)>,
-    Vec<TimedPart>,
-) {
-    let mut visits: Vec<(Option<&'static str>, Vec<&'static str>)> = Vec::new();
+#[derive(Debug, PartialEq, Eq)]
+struct ToolbarVisit {
+    pass: Option<&'static str>,
+    views: Vec<&'static str>,
+}
+
+struct PartsAndToolbarVisits {
+    toolbar_visits: Vec<ToolbarVisit>,
+    other_parts: Vec<TimedPart>,
+}
+
+fn visit(pass: &'static str, views: &[&'static str]) -> ToolbarVisit {
+    ToolbarVisit {
+        pass: Some(pass),
+        views: views.to_vec(),
+    }
+}
+
+fn toolbar_visits_apart(parts: Vec<TimedPart>) -> PartsAndToolbarVisits {
+    let mut toolbar_visits: Vec<ToolbarVisit> = Vec::new();
     let mut other_parts = Vec::new();
-    let mut visited_names: Vec<&'static str> = Vec::new();
+    let mut visited: Vec<&'static str> = Vec::new();
     for timed in parts {
-        let inside_a_visit = timed
-            .inside
-            .is_some_and(|inside| visited_names.contains(&inside));
-        if timed.name == TOOLBAR_VIEWS && !inside_a_visit {
-            visits.push((timed.inside, vec![timed.name]));
-            visited_names = vec![timed.name];
-        } else if inside_a_visit && let Some(visit) = visits.last_mut() {
-            visit.1.push(timed.name);
-            visited_names.push(timed.name);
+        let inside_a_visit = timed.inside.is_some_and(|inside| visited.contains(&inside));
+        if timed.name == TOOLBAR_ROOT_VIEW && !inside_a_visit {
+            toolbar_visits.push(ToolbarVisit {
+                pass: timed.inside,
+                views: vec![timed.name],
+            });
+            visited = vec![timed.name];
+        } else if inside_a_visit && let Some(visit) = toolbar_visits.last_mut() {
+            visit.views.push(timed.name);
+            visited.push(timed.name);
         } else {
-            visited_names.clear();
+            visited.clear();
             other_parts.push(timed);
         }
     }
-    (visits, other_parts)
+    PartsAndToolbarVisits {
+        toolbar_visits,
+        other_parts,
+    }
 }
 
 #[test]
@@ -96,8 +113,12 @@ fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of
     host.send_key(key_n(KeyState::Released));
     host.refresh();
 
-    assert_eq!(host.app().drawn_toolbar(), None);
-    let toolbar_views = vec![
+    assert_eq!(
+        host.app().drawn_toolbar(),
+        None,
+        "the toolbar's views are visited while it is not drawn"
+    );
+    let toolbar_views = [
         "toolbar",
         "toolbar animation",
         "toolbar rows",
@@ -107,13 +128,13 @@ fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of
         "shown when",
     ];
     assert_eq!(
-        toolbar_visits_apart(take_timed_parts()).0,
+        toolbar_visits_apart(take_timed_parts()).toolbar_visits,
         [
-            (Some("view_tree_update"), toolbar_views.clone()),
-            (Some("layout"), toolbar_views.clone()),
-            (Some("view_tree_update"), toolbar_views.clone()),
-            (Some("layout"), toolbar_views.clone()),
-            (Some("display_list"), toolbar_views),
+            visit("view_tree_update", &toolbar_views),
+            visit("layout", &toolbar_views),
+            visit("view_tree_update", &toolbar_views),
+            visit("layout", &toolbar_views),
+            visit("display_list", &toolbar_views),
         ]
     );
 }

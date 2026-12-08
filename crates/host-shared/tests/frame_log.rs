@@ -218,8 +218,8 @@ fn a_part_named_in_words_apart_is_written_with_its_words_joined_by_underscores()
     part_timing::set_part_timing_clock(part_timing::part_timing_clock_counting_reads);
     let written = WrittenLines::default();
     let (mut frame_log, clocks) = frame_log_on_hand_moved_clocks(&written);
-    time_part_and_its_steps("toolbar", || {
-        time_step("toolbar rows", || time_step("toolbar bar", || {}))
+    time_part_and_its_steps("list", || {
+        time_step("list rows", || time_step("list row", || {}));
     });
     frame_log.frame_presented(clocks.now(), clocks.now());
     frame_log.frame_parts_timed();
@@ -227,7 +227,7 @@ fn a_part_named_in_words_apart_is_written_with_its_words_joined_by_underscores()
     assert_eq!(
         text,
         "frame 1 presented: since_start_ms=0.000 unix_ms=1000000.000 app_ms=0.000 draw_ms=0.000\n\
-         frame 1 parts: since_start_ms=0.000 unix_ms=1000000.000 toolbar_ms=5.000 toolbar/toolbar_rows_ms=3.000 \
-         toolbar_rows/toolbar_bar_ms=1.000\n"
+         frame 1 parts: since_start_ms=0.000 unix_ms=1000000.000 list_ms=5.000 list/list_rows_ms=3.000 \
+         list_rows/list_row_ms=1.000\n"
     );
 }
