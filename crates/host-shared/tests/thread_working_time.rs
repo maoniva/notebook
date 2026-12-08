@@ -68,7 +68,7 @@ fn a_thread_offered_its_working_time_by_the_host_s_offer_is_held_to_the_time_lim
     );
 }
 
-fn read_zero() -> Duration {
+const fn read_zero() -> Duration {
     Duration::ZERO
 }
 
