@@ -1,7 +1,7 @@
 # Skipping a stamp with nothing changed
 
 **Comes up again when:** after #539 stops building values only to compare, the rest of a stamp grows past 0.3 ms a
-typed key, a tenth of the keystroke's 3 ms budget, or the speed report counts more than two stamps a key.
+key, a tenth of the keystroke's 3 ms budget, or the speed report counts more than two stamps a key.
 
 **The question:** whether the component kit should skip a stamp when nothing changed since the last one, so that a
 typed key's second stamp, which follows the first with little in between, costs nothing.

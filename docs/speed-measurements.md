@@ -3,7 +3,9 @@
 The runs the speed budgets were set from, with their dates, machines and the tickets that set them. The budgets
 themselves are in `xtask/src/speed_budgets.rs`, and `docs/architecture.md`, "Speed budgets", says how one is set. Each
 table names the entry of a budget in that file, where its limit is; a run recorded here keeps the numbers it was
-measured with.
+measured with. A record that measures a commit other than its branch's, such as a base its branch grew from, keeps
+the timing it carried onto that commit as a patch in `docs/measuring-patches/`, named after what it times and the
+commit it applies to, and says there how to apply it.
 
 ## On Linux
 
@@ -621,9 +623,8 @@ half a microsecond:
   skip would save is at most the rest of a stamp, about 0.05 to 0.07 ms at the median of a key's 4.0 to 4.3 ms, about
   1 in 60 to 1 in 80, and a quarter to a sixth of the 0.29 ms the median moved between these three runs, against a
   kit that would have to know nothing changed since the last stamp. This holds whichever stamp is taken. No ticket was
-  filed, and #540 stays closed. The question comes up again if, after #539, the rest of a stamp grows past 0.3 ms
-  a key, a tenth of the keystroke's 3 ms budget, or the speed report counts more than two stamps a key, as
-  `docs/open-questions/0020-skipping-a-stamp-with-nothing-changed.md` keeps.
+  filed, and #540 stays closed. What brings the question up again is in
+  `docs/open-questions/0020-skipping-a-stamp-with-nothing-changed.md`.
 
 ### The hidden toolbar's views in a typed key's frame
 
@@ -661,20 +662,28 @@ each pass, the median and 95 in 100, in milliseconds:
 
 ### A typed key on the phase branch beside its base
 
-Measured on 8 December 2026 by ticket #545, to find which part of a typed key grew in Phase 3.2: `TYPING_WORK` went
-from 2.49 to 2.80 ms at the end of the Skia phase to about 4.3 ms on `phase-3.2-component-kit`. Three runs of
-`livetree task speed-typing` on each side at one sitting, each under the quiet lease, base and phase branch taken in
-turn, after a run on each that built the program. The phase branch is `40ccef17`, with the build switch `part-timing`
-on. The base is `a3f7a6ab`, `git merge-base origin/main phase-3.2-component-kit` after a fetch, with the part timing
-of #543, #555, #556, #558 and #559 carried onto it as near as its structure allows, in a worktree of its own on the
-local branch `measure/545-base-parts`. The carried timing is not merged anywhere: it is kept as
-`docs/measuring-patches/545-base-part-timing.patch`, applied to `a3f7a6ab` with `crates/part-timing` copied whole from
-`40ccef17`. The base's report of parts was printed by the phase branch's `cargo xtask speed typing --logs`, since the
-base's `xtask` has no report of parts. The load averages, of work outside `livetree`: 6.78 before base run 1 and 8.19
-after, 5.37 after phase run 1, 3.80 after base run 2, 2.48 after phase run 2, 1.93 after base run 3 and 1.83 after
-phase run 3. In every run 200 keys were typed, each presented in one frame, and all 200 had timed parts. The reports
-and logs are kept in `/var/tmp/notebook-rust/speed-typing-545` (`base-run1.txt` to `phase-run3.txt` as `speed-typing`
-printed them, `base-report1.txt` to `phase-report3.txt` with the parts, and `base-logs1` to `phase-logs3`).
+Measured on 8 December 2026 by ticket #545, to find which part of a typed key grew in Phase 3.2: `TYPING_WORK`, 95 in
+100 within 2.49 to 2.80 ms at the end of the Skia phase, is 95 in 100 within 4.77 to 5.31 ms on
+`phase-3.2-component-kit` in this sitting, the median 4.31 to 4.38 ms. Three runs of `livetree task speed-typing` on
+each side at one sitting, each under the quiet lease, base and phase branch taken in turn, after a run on each that
+built the program. The phase branch is `40ccef17`, with the build switch `part-timing` on. The base is `a3f7a6ab`, `git
+merge-base origin/main phase-3.2-component-kit` after a fetch, with the part timing of #543, #555, #556, #558 and #559
+carried onto it as near as its structure allows, in a worktree of its own. The carried timing is not merged anywhere: it
+is kept as `docs/measuring-patches/typed-key-part-timing-on-a3f7a6ab.patch`. Unlike the phase branch's
+(`docs/architecture.md`, rule 29), it makes `part-timing` a plain dependency of `host-linux`, `host-shared` and
+`notebook-app`, so the base's timing is on in every build of those crates, and only `notebook-desktop` has the feature
+`part-timing` that the patched `xtask` turns on. To build the base again, from the repository root: `git worktree add
+<folder> a3f7a6ab`, then in `<folder>` `git apply <root>/docs/measuring-patches/typed-key-part-timing-on-a3f7a6ab.patch`
+and `git -C <root> archive 40ccef17 crates/part-timing | tar -x`. The base's report of parts was printed by the phase
+branch's `cargo xtask speed typing --logs`, since the base's `xtask` has no report of parts. The load averages, of work
+outside `livetree`: 6.78 before base run 1 and 8.19 after, 5.37 after phase run 1, 3.80 after base run 2, 2.48 after
+phase run 2, 1.93 after base run 3 and 1.83 after phase run 3. Each base run went before the phase branch's run after it
+while the load fell all through the sitting, so each base run ran under a little more load: that may explain why the
+edit ran faster on the phase branch, and may understate the growth a little. In every run 200 keys were typed, each
+presented in one frame, and all 200 had timed parts. The reports and logs are kept in
+`/var/tmp/notebook-rust/speed-typing-phase-branch-beside-its-base` (`base-run1.txt` to `phase-run3.txt` as
+`speed-typing` printed them, `base-report1.txt` to `phase-report3.txt` with the parts, and `base-logs1` to
+`phase-logs3`).
 
 | Milliseconds, runs 1, 2 and 3, median | Base `a3f7a6ab` | Phase branch `40ccef17` | Grew by |
 |---|---|---|---|
@@ -685,49 +694,58 @@ printed them, `base-report1.txt` to `phase-report3.txt` with the parts, and `bas
 | A key press to its frame, 99 in 100 within | 9.38, 9.67, 9.24 | 12.01, 11.93, 12.10 | |
 
 The parts, each as it maps to the phase branch's, the median of runs 1, 2 and 3 in milliseconds. A part named the same
-on both sides wraps the same code. The base's names for its frame are its own: it has no kit app, and its notebook app
-draws a frame in `draw_frame_for`, which advances (`advance_to`), draws (`drawing`, with the notebook view's viewport
-in `draw_viewport` and the sidebars, toolbar and menus in `draw_over_notes`) and keeps the frame drawn
-(`keep_drawn_frame`). `remember_selection_head_note`, 0.001 ms on the base, is inside the phase branch's
-`advance_wrapped_and_scrollers`.
+on both sides is timed at the same seam: the host's side of a key wraps the same code, while `apply_key` wraps the
+notebook app's dispatch of the key on the base and the kit's handling of it on the phase branch. Two rows are not parts
+but differences of parts, as they say: the frame's stamp less its drawing, and the base's `drawing` less
+`draw_over_notes`, which holds the notebook view's viewport (`draw_viewport`, 0.127 to 0.131 ms), the caret, the
+composing underlines and the new note control and pull, as the phase branch's `draw_notebook_view_when_due` does. The
+base's names for its frame are its own: it has no kit app, and its notebook app draws a frame in `draw_frame_for`, which
+advances (`advance_to`), draws (`drawing`, with the notebook view's viewport in `draw_viewport` and the sidebars,
+toolbar and menus in `draw_over_notes`) and keeps the frame drawn (`keep_drawn_frame`). `remember_selection_head_note`,
+0.001 ms on the base, is inside the phase branch's `advance_wrapped_and_scrollers`.
 
 | Part | Base | Phase branch | Grew by |
 |---|---|---|---|
 | `apply_key` | 0.014, 0.014, 0.014 | 0.573, 0.585, 0.582 | 0.56 to 0.57 |
 | `stamp_values` inside `apply_key` | no counterpart | 0.081, 0.082, 0.083 | 0.08 |
-| `take_app_requests`, the key's | 0.043, 0.043, 0.043 | 0.077, 0.080, 0.081 | 0.03 to 0.04 |
+| `take_app_requests`, the key's and the frame's | 0.043, 0.043, 0.043 | 0.077, 0.080, 0.081 | 0.03 to 0.04 |
 | `type_over_selection` | 1.507, 1.620, 1.592 | 1.472, 1.441, 1.478 | none: 0.04 to 0.18 less |
 | `apply_typed_text` inside it | 1.421, 1.540, 1.511 | 1.400, 1.361, 1.398 | none: 0.02 to 0.18 less |
 | `wait_for_storage` inside it | 0.049, 0.049, 0.047 | 0.040, 0.040, 0.042 | none |
 | `after_events` | 0.127, 0.131, 0.129 | 0.141, 0.143, 0.144 | 0.01 |
 | `advance_to` / `advance_wrapped_and_scrollers` | 0.170, 0.172, 0.170 | 0.727, 0.718, 0.743 | 0.55 to 0.57 |
-| `draw_viewport` / `draw_notebook_view_when_due` | 0.127, 0.130, 0.131 | 0.185, 0.191, 0.194 | 0.06 |
+| `drawing` less `draw_over_notes` / `draw_notebook_view_when_due` | 0.150, 0.154, 0.152 | 0.185, 0.191, 0.194 | 0.035 to 0.04 |
 | The frame's `stamp_values` less its drawing | no counterpart | 0.064, 0.067, 0.067 | 0.06 to 0.07 |
 | `layout` | no counterpart | 0.298, 0.331, 0.332 | 0.30 to 0.33 |
 | `draw_over_notes` / `display_list` | 0.080, 0.084, 0.084 | 0.314, 0.350, 0.333 | 0.23 to 0.27 |
 | `tell_wrapped_of_views_and_end_stale_focus_wait` | no counterpart | 0.091, 0.101, 0.101 | 0.09 to 0.10 |
-| `show_focus` | no counterpart | 0.049, 0.052, 0.053 | 0.05 |
+| `show_focus` | inside `draw_over_notes`, which draws the focus ring when it shows | 0.049, 0.052, 0.053 | 0.05 |
 | `follow_text_input`, `gather_drawn_again`, `want_frame_unless_still`, `check_frame` | no counterpart | 0.037, 0.038, 0.039 | 0.04 |
 | `keep_drawn_frame` / `keep_frame_copy` | 0.056, 0.059, 0.058 | 0.120, 0.135, 0.128 | 0.06 to 0.08 |
 
-- **What grew**, of about 2.05 ms a key: `advance_wrapped_and_scrollers` about 0.56 ms over the base's whole
-  advancing; `apply_key` outside its stamp about 0.48 ms, untimed inside, where the base dispatches the key in
-  0.014 ms; the frame's walk of the view tree, about 0.8 ms, of which `layout` 0.30 to 0.33 ms and the focus and text
-  input steps 0.18 to 0.19 ms have no counterpart, and `display_list` is 0.23 to 0.27 ms over the base's drawing over
-  the notes; stamping about 0.15 ms, the stamp inside `apply_key` and the frame's stamp less its drawing;
-  `keep_frame_copy` 0.06 to 0.08 ms over the base's keeping; the notebook view's drawing 0.06 ms; the key's
-  `take_app_requests` 0.03 to 0.04 ms and `after_events` 0.01 ms.
-- **What did not grow**: the edit. `type_over_selection` and its `apply_typed_text`, the largest part of a key on
-  both sides, ran 0.02 to 0.18 ms faster on the phase branch at this sitting, so their inside was left untimed, as the
-  ticket said for that case.
+- **What grew**, of about 2.05 ms a key: `advance_wrapped_and_scrollers` about 0.56 ms over the base's whole advancing;
+  `apply_key` outside its stamp about 0.48 ms, untimed inside, where the base dispatches the key in 0.014 ms; the
+  frame's walk of the view tree about 0.76 ms more, of which `layout` 0.30 to 0.33 ms and the focus and text input steps
+  0.18 to 0.19 ms have no counterpart, and `display_list` is 0.23 to 0.27 ms over the base's drawing over the notes;
+  stamping about 0.15 ms, the stamp inside `apply_key` and the frame's stamp less its drawing; `keep_frame_copy` 0.06 to
+  0.08 ms over the base's keeping; the notebook view's drawing 0.035 to 0.04 ms; `take_app_requests` 0.03 to 0.04 ms and
+  `after_events` 0.01 ms. These come to about 2.1 ms; the edit, about 0.11 ms faster on the phase branch, brings them to
+  the 2.05 ms.
+- **What no part holds.** The medians of the parts sum to about 1.76 ms of the base's 1.70 to 1.82 ms of handling and
+  about 0.46 ms of its frame's 0.50 to 0.52 ms, and to about 2.27 and 1.95 ms of the phase branch's 2.24 to 2.28 and
+  2.06 to 2.14 ms; medians do not add exactly, and what is left in no part is under 0.1 ms on each side, smaller than
+  any stretch named above.
+- **What did not grow**: the edit. `type_over_selection` and its `apply_typed_text`, the largest part of a key on both
+  sides, ran 0.02 to 0.18 ms faster on the phase branch at this sitting, so their inside was left untimed, as the ticket
+  said for that case.
 - **The cause is not stamping**, which holds about 0.15 ms of the growth. It is the component kit's own work around a
   key, in `apply_key` and in the frame. #560 is filed for the fix, a sub-issue of #308 blocking #343: it says what it
-  would take, beginning with timing the steps inside `advance_wrapped_and_scrollers` and inside `apply_key`, which
-  hold about 1 ms of the growth with no part inside them.
+  would take, beginning with timing the steps inside `advance_wrapped_and_scrollers` and inside `apply_key`, which hold
+  about 1 ms of the growth with no part inside them.
 - **The instrument.** On the phase branch every view's visit checks the recorder, as #546's timed views need, and the
-  base has no such check, so 0.03 to 0.05 ms of the phase branch's `layout` and `display_list` may be the instrument
-  and not the phase's growth (#546's record). The parts #544 added inside the stamp hold under 0.03 ms of a key and
-  were not carried: the base has no stamp, and the stamp as a whole and `draw_notebook_view_when_due` are enough.
+  base has no such check, so 0.03 to 0.05 ms of the phase branch's `layout` and `display_list` may be the instrument and
+  not the phase's growth (#546's record). The parts #544 added inside the stamp hold under 0.03 ms of a key and were not
+  carried: the base has no stamp, and the stamp as a whole and `draw_notebook_view_when_due` are enough.
 - **What has no counterpart.** The base has no kit app, so its frame has no `stamp_values`, `layout`,
   `tell_wrapped_of_views_and_end_stale_focus_wait`, `show_focus`, `follow_text_input`, `gather_drawn_again`,
   `want_frame_unless_still` or `check_frame`, and its key handling no stamp: each of those is growth by itself. The
