@@ -190,6 +190,11 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   of `livetree task speed-typing` at one sitting on `phase-3.2-component-kit` with all three slices in, the build
   switch `part-timing` on, under the quiet lease, at a load average of 6.3 to 9.7 from work outside `livetree`.
   Each part and what no part holds is in "The parts of a typed key", below.
+- With the kit's frame parts (ticket #555) and the Linux host's parts (#556) timed too, on 8 December 2026: three
+  runs of `livetree task speed-typing` at one sitting by ticket #558, at a load average of 3.0 to 7.2 from work outside
+  `livetree`. The frame's app part is now in parts but for 0.03 ms; 1.4 to 1.5 ms of handling a typed key is still in
+  no part, likely the edit itself in the host's `type_over_selection`. This is in "Where a typed key's work outside
+  the parts goes", below.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
   libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
@@ -313,6 +318,81 @@ Keys: 200, of which 200 were presented in one frame each
   log was there to read: it shows the key as `apply_key_ms=1081.223` on frame 232's parts line, with the stamp
   inside it 0.029 ms, so that second is spent in handling the key, not in a stamp, layout or the display list. The
   report leaves it out as not typed.
+
+### Where a typed key's work outside the parts goes
+
+Measured on 8 December 2026 by ticket #558, three runs of `livetree task speed-typing` at one sitting, on
+`phase-3.2-component-kit` with the kit's parts of #555 and the Linux host's parts of #556 in and the build switch
+`part-timing` on, at a load average of 3.0 to 7.2 from work outside `livetree`: 3.02 before run 1 and 7.20 after,
+6.79 before run 2 and 4.82 after, 4.82 before run 3 and 3.35 after. In each run 200 keys were typed and 200 had timed
+parts, each presented in one frame, with 2 stamps per key. The work for one keystroke took 95 in 100 within 5.29, 5.14
+and 5.21 ms, the median 4.32, 4.26 and 4.19 ms, and a key press to its frame 99 in 100 within 12.16, 13.00 and 11.48
+ms against its 20.
+
+| Milliseconds, runs 1, 2 and 3 | Median | 95 in 100 within | 99 in 100 within | Slowest |
+|---|---|---|---|---|
+| Handling the key: the edit | 2.32, 2.25, 2.19 | 2.86, 2.71, 2.65 | 3.42, 3.26, 3.24 | 3.74, 3.55, 3.43 |
+| The frame's app part: layout and display list | 2.01, 2.01, 1.93 | 2.62, 2.42, 2.65 | 2.87, 2.56, 2.91 | 3.02, 3.14, 3.15 |
+| The work for one keystroke | 4.32, 4.26, 4.19 | 5.29, 5.14, 5.21 | 5.95, 5.58, 5.93 | 6.35, 6.69, 6.45 |
+| Drawing on the graphics card and presenting | 4.13, 4.07, 4.06 | 6.15, 5.51, 5.61 | 6.82, 7.14, 6.36 | 8.98, 8.80, 6.99 |
+| A key press to its frame | 8.57, 8.40, 8.31 | 11.35, 10.51, 10.63 | 12.16, 13.00, 11.48 | 13.91, 15.44, 12.86 |
+
+Each part at the top of a key, and the parts inside the host's `take_app_requests`, as the reports printed them, in
+the order they run; the new parts are those of #555 and #556, and #543's parts are here to read them beside. The
+parts inside `apply_key` and `stamp_values`, #543's and #544's, are as in "The parts of a typed key" above and "The
+values a stamp builds only to compare" below, and are left out here.
+
+| Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
+|---|---|---|---|---|---|---|---|
+| apply_key | | 0.587 | 0.721 | 0.571 | 0.673 | 0.569 | 0.663 |
+| take_app_requests | #556 | 0.080 | 0.109 | 0.080 | 0.104 | 0.077 | 0.110 |
+| drain_requests inside take_app_requests | #555 | 0.074 | 0.102 | 0.074 | 0.099 | 0.072 | 0.103 |
+| written_text_input inside drain_requests inside take_app_requests | #555 | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
+| pass_thread_wakes | #556 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| after_events | #556 | 0.141 | 0.186 | 0.145 | 0.187 | 0.138 | 0.181 |
+| advance_wrapped_and_scrollers | #555 | 0.718 | 0.938 | 0.723 | 0.951 | 0.732 | 1.044 |
+| stamp_values | | 0.256 | 0.362 | 0.257 | 0.341 | 0.246 | 0.353 |
+| layout | | 0.287 | 0.427 | 0.278 | 0.394 | 0.269 | 0.421 |
+| start_focus | #555 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| follow_text_input | #555 | 0.010 | 0.014 | 0.010 | 0.014 | 0.009 | 0.014 |
+| tell_wrapped_of_views_and_end_stale_focus_wait | #555 | 0.093 | 0.144 | 0.091 | 0.138 | 0.090 | 0.139 |
+| show_focus | #555 | 0.051 | 0.094 | 0.046 | 0.084 | 0.047 | 0.089 |
+| display_list | | 0.308 | 0.436 | 0.305 | 0.414 | 0.297 | 0.436 |
+| gather_drawn_again | #555 | 0.016 | 0.028 | 0.017 | 0.028 | 0.016 | 0.028 |
+| check_frame | #555 | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
+| want_frame_unless_still | #555 | 0.009 | 0.014 | 0.009 | 0.014 | 0.009 | 0.014 |
+| keep_frame_copy | #555 | 0.119 | 0.190 | 0.125 | 0.167 | 0.122 | 0.184 |
+
+Each is the sum of a part's runs for one key. A key's `take_app_requests` sums three: after the key's event is
+passed, after the text typed over the selection when the app ignores the key (`type_over_selection`), the one that
+holds `written_text_input`, and after the frame. `start_focus` and `pass_thread_wakes` ran but took under half a
+microsecond.
+
+- **How no part's time was counted.** Medians do not add, so unlike #543's this is counted key by key, from each
+  run's log (the speed report prints no such row, and was not changed): for each of the 200 keys, its handling time
+  less the parts from its `apply_key` to its event's `after_events`, and its frame's app part less the parts after
+  that, the frame's `take_app_requests` and `pass_thread_wakes` among them, since `WindowHost::frame` takes them
+  inside the app part's time. Each run's log was kept before the next run wrote over it.
+- **What no part holds.** In handling the key, 1.49, 1.48 and 1.41 ms at the median, 95 in 100 within 1.95, 1.89 and
+  1.78 ms; in the frame's app part, 0.03 ms at the median, 95 in 100 within 0.04, 0.05 and 0.04 ms; in the work for
+  one keystroke, 1.53, 1.51 and 1.44 ms at the median, 35, 35 and 35 in 100 of the key's work (95 in 100 of keys
+  within 40, 40 and 39 in 100). That is more than the tenth this ticket aimed at.
+- **Which parts hold #543's 2.8 ms.** Of the 1.1 ms of the frame's app part that #543 found outside its stamp, layout
+  and display list, the kit's new frame parts now hold all but 0.03 ms: `advance_wrapped_and_scrollers` about 0.72
+  ms, `keep_frame_copy` about 0.12 ms, `tell_wrapped_of_views_and_end_stale_focus_wait` about 0.09 ms, `show_focus`
+  about 0.05 ms, the frame's `take_app_requests` about 0.02 ms and the smaller ones the rest. Of the 1.7 ms of
+  handling outside `apply_key`, the host's parts hold only about 0.2 ms: `after_events` about 0.14 ms and the two
+  `take_app_requests` of the key's handling about 0.05 ms, with `written_text_input` inside them 0.001 ms.
+- **What is left in no part, and its likely holder.** The 1.4 to 1.5 ms left is in handling the key, between the
+  host's timed parts. On a typed letter the kit ignores the key press, its `apply_key` returning `Ignored`, and the
+  host then types the key's text over the selection in `type_over_selection` (`crates/host-linux/src/window_host.rs`):
+  it borrows the app's text input document and reads its selection, and `replace_range` on it reaches the shell's
+  `replace_range` (`crates/notebook-app/src/shell/text_input.rs`), which reads the selection, waits for storage and
+  applies `Action::Type`, the edit itself, all before the `take_app_requests` that follows is timed. That the edit is
+  there and not in `written_text_input`, which only lets the leaf apply what it was sent and took 0.001 ms, makes
+  `type_over_selection`'s `replace_range` the likely holder of nearly all of it. The rest of what the host leaves
+  untimed in handling a key, turning winit's key into the contract's in `pass_key` and `press_key`'s noting of the
+  pressed key, is a few lookups. #555's close decides whether `replace_range` gets a part of its own.
 
 ### The values a stamp builds only to compare
 
