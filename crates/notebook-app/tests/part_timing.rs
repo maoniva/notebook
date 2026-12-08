@@ -76,3 +76,77 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
         .concat()
     );
 }
+
+const TOOLBAR_ROOT_VIEW: &str = "toolbar";
+
+#[derive(Debug, PartialEq, Eq)]
+struct ToolbarVisit {
+    pass: Option<&'static str>,
+    views: Vec<&'static str>,
+}
+
+fn visit(pass: &'static str, views: &[&'static str]) -> ToolbarVisit {
+    ToolbarVisit {
+        pass: Some(pass),
+        views: views.to_vec(),
+    }
+}
+
+fn toolbar_visits(parts: Vec<TimedPart>) -> Vec<ToolbarVisit> {
+    let mut toolbar_visits: Vec<ToolbarVisit> = Vec::new();
+    let mut visited: Vec<&'static str> = Vec::new();
+    for timed in parts {
+        let inside_a_visit = timed.inside.is_some_and(|inside| visited.contains(&inside));
+        if timed.name == TOOLBAR_ROOT_VIEW && !inside_a_visit {
+            toolbar_visits.push(ToolbarVisit {
+                pass: timed.inside,
+                views: vec![timed.name],
+            });
+            visited = vec![timed.name];
+        } else if inside_a_visit && let Some(visit) = toolbar_visits.last_mut() {
+            visit.views.push(timed.name);
+            visited.push(timed.name);
+        } else {
+            visited.clear();
+        }
+    }
+    toolbar_visits
+}
+
+#[test]
+fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing()
+ {
+    let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
+    host.refresh();
+    set_part_timing_clock(part_timing_clock_counting_reads);
+    let _parts_of_the_start = take_timed_parts();
+
+    host.send_key(character_key("n", Modifiers::NONE, KeyState::Pressed));
+    host.send_key(character_key("n", Modifiers::NONE, KeyState::Released));
+    host.refresh();
+
+    assert_eq!(
+        host.app().drawn_toolbar(),
+        None,
+        "the toolbar must be hidden for this count"
+    );
+    let toolbar_views = [
+        "toolbar",
+        "toolbar animation",
+        "toolbar rows",
+        "toolbar bar",
+        "toolbar menu",
+        "paste control slot",
+        "shown when",
+    ];
+    assert_eq!(
+        toolbar_visits(take_timed_parts()),
+        [
+            visit("view_tree_update", &toolbar_views),
+            visit("layout", &toolbar_views),
+            visit("view_tree_update", &toolbar_views),
+            visit("layout", &toolbar_views),
+            visit("display_list", &toolbar_views),
+        ]
+    );
+}

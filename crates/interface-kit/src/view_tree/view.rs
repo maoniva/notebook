@@ -26,6 +26,9 @@ mod overlay_views;
 
 pub use overlay_views::{OnSecondaryPress, ShownWhen};
 mod paste_control_views;
+mod timed_views;
+
+pub use timed_views::VisitTiming;
 
 pub use motion_views::{Drag, ViewMotion, animation, animation_with};
 pub use paste_control_views::paste_control_slot;
@@ -118,6 +121,7 @@ pub struct View<A> {
     pub(crate) described_place: DescribedPlace,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
+    pub(crate) visit_timing: VisitTiming,
 }
 
 impl<A> std::fmt::Debug for View<A> {
@@ -135,6 +139,7 @@ impl<A> View<A> {
         Self {
             name,
             named_by_builder: true,
+            visit_timing: VisitTiming::Step,
             style,
             style_from: None,
             children,
