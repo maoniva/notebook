@@ -31,19 +31,18 @@ pub enum Described {
     Everything,
 }
 
-/// What the kit describes as having the keyboard's focus: the control the focus is on, and whether the window has
-/// the keyboard's focus, without which a view marked to be described focused only with the window is described without
-/// it.
+/// The control the kit's keyboard focus is on and whether the window has the keyboard's focus, which together say
+/// which control each view's description marks `Focused`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DescribedFocusState {
+pub struct KeyboardAndWindowFocus {
     /// The control the kit's keyboard focus is on.
     pub control: ControlId,
     /// Whether the window has the keyboard's focus.
     pub window_focused: bool,
 }
 
-impl DescribedFocusState {
-    fn of_view(self, described_focus: DescribedFocus) -> Option<ControlId> {
+impl KeyboardAndWindowFocus {
+    fn control_focused_in(self, described_focus: DescribedFocus) -> Option<ControlId> {
         (self.window_focused || described_focus == DescribedFocus::WithTheKeyboardFocus)
             .then_some(self.control)
     }
@@ -303,7 +302,7 @@ impl<A: Clone + 'static> Node<A> {
     pub fn describe(
         &self,
         parent: Option<ControlId>,
-        focused: DescribedFocusState,
+        focused: KeyboardAndWindowFocus,
         described: Described,
         descriptions: &mut ControlDescriptions,
     ) {
@@ -313,7 +312,7 @@ impl<A: Clone + 'static> Node<A> {
         let place = self.drawn_place;
         let own_id = self.control_id();
         let parent = self.described_place.group.or(parent);
-        let own_focused = focused.of_view(self.described_focus);
+        let own_focused = focused.control_focused_in(self.described_focus);
         self.describe_own(parent, own_focused, descriptions);
         let parent_inside = own_id.or(parent);
         for overlay in &self.overlays {
@@ -340,7 +339,7 @@ impl<A: Clone + 'static> Node<A> {
         let region = Rect::new(place, self.rect.size);
         inside.edit(|description| description.rect = clipped_to(description.rect, region));
         if let Some(list) = &self.list {
-            list.describe_rows(own_id.is_some() && own_id == own_focused, &mut inside);
+            list.describe_rows(own_id == Some(focused.control), &mut inside);
             if let Some(scroller) = &self.scroller {
                 let content_origin = Point::new(
                     place.x,

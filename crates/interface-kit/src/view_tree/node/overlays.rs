@@ -10,7 +10,7 @@ use crate::describing::{ControlDescriptions, ControlId};
 use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, child_path};
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::node::{
-    Described, DescribedFocusState, Layouts, Mounting, Node, ParentPlace, compute_layout,
+    Described, KeyboardAndWindowFocus, Layouts, Mounting, Node, ParentPlace, compute_layout,
 };
 use crate::view_tree::view::ShownWhen;
 
@@ -177,7 +177,7 @@ impl<A: Clone + 'static> Node<A> {
     /// in, after the tree's own, since they lie over everything.
     pub fn describe_overlays(
         &self,
-        focused: DescribedFocusState,
+        focused: KeyboardAndWindowFocus,
         described: Described,
         descriptions: &mut ControlDescriptions,
     ) {

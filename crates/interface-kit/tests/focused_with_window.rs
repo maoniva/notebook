@@ -53,6 +53,13 @@ fn text_area_focused_alone(_: &Values) -> View<Logged> {
     column((text_area(()),)).named("root")
 }
 
+fn marked_around_unmarked_text_area(_: &Values) -> View<Logged> {
+    column((column((text_area(()),))
+        .named("marked column")
+        .described_focused_with_window(),))
+    .named("root")
+}
+
 fn leaf_focused_with_window(_: &Values) -> View<Logged> {
     column((leaf("leaf text area view", TextAreaLeaf)
         .focused_at_start()
@@ -114,10 +121,26 @@ fn a_view_in_an_overlay_described_focused_with_the_window_is_focused_only_while_
 fn an_unmarked_view_is_described_focused_whatever_the_window_focus() {
     let mut app = started(text_area_focused_alone, Haptics::NotPlayed);
 
-    let focused_in_each = focused_through_window_focus(&mut app);
+    assert_eq!(
+        focused_through_window_focus(&mut app),
+        [
+            vec![ControlId::new("text area", 0)],
+            vec![ControlId::new("text area", 0)],
+            vec![ControlId::new("text area", 0)],
+        ]
+    );
+}
+
+#[test]
+fn an_unmarked_view_inside_a_marked_one_is_described_focused_whatever_the_window_focus() {
+    let mut app = started(marked_around_unmarked_text_area, Haptics::NotPlayed);
 
     assert_eq!(
-        focused_in_each,
-        [[ControlId::new("text area", 0)]; 3].map(Vec::from)
+        focused_through_window_focus(&mut app),
+        [
+            vec![ControlId::new("text area", 0)],
+            vec![ControlId::new("text area", 0)],
+            vec![ControlId::new("text area", 0)],
+        ]
     );
 }

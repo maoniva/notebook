@@ -201,18 +201,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn views_descriptions(&self) -> ControlDescriptions {
-        let mut descriptions = ControlDescriptions::default();
-        self.tree.describe(
-            None,
-            self.described_focus(),
-            Described::ViewsAndLeaves,
-            &mut descriptions,
-        );
-        self.tree.describe_overlays(
-            self.described_focus(),
-            Described::ViewsAndLeaves,
-            &mut descriptions,
-        );
+        let descriptions = self.describe_tree_and_overlays(Described::ViewsAndLeaves);
         let stops = descriptions.as_slice();
         let main = self.focus.main();
         let first_inside_root = usize::from(self.tree.is_described());
@@ -473,18 +462,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> DescribesControls
     for KitApp<M, V, A>
 {
     fn control_descriptions(&self) -> ControlDescriptions {
-        let mut descriptions = ControlDescriptions::default();
-        self.tree.describe(
-            None,
-            self.described_focus(),
-            Described::Everything,
-            &mut descriptions,
-        );
-        self.tree.describe_overlays(
-            self.described_focus(),
-            Described::Everything,
-            &mut descriptions,
-        );
-        descriptions
+        self.describe_tree_and_overlays(Described::Everything)
     }
 }

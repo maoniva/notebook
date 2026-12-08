@@ -27,10 +27,11 @@ impl<A> View<A> {
         self
     }
 
-    /// The control with the keyboard's focus, when the view describes it, itself or through its leaf, and the rows the
-    /// keys are on if it is a list, described `Focused` only while the window has the keyboard's focus too, as a text
-    /// area whose caret shows only then; the keyboard's focus, its keys and its ring are as for any view. The kit
-    /// follows the window's focus from the host's `WindowFocus` events, without it until the first.
+    /// The control with the keyboard's focus, when the view describes it, itself or through its leaf, marked `Focused`
+    /// by the kit only while the window has the keyboard's focus too, as a text area whose caret shows only then; a
+    /// `Focused` the view or its leaf sets itself stays, and the views inside it keep their own rule. The keyboard's
+    /// focus, its keys and its ring are as for any view. The kit follows the window's focus from the host's
+    /// `WindowFocus` events, without it until the first.
     #[must_use]
     pub const fn described_focused_with_window(mut self) -> Self {
         self.described_focus = DescribedFocus::WithTheWindowFocusToo;
