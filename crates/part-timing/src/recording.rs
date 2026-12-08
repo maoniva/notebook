@@ -19,8 +19,10 @@ thread_local! {
     static RECORDER: RefCell<Recorder> = const { RefCell::new(Recorder { parts: Vec::new(), running_part_indexes: Vec::new() }) };
 }
 
-/// Runs `part`, recording how long it took under `name`, inside the part running when it started, if any. A part
-/// that panics is recorded with the time until the panic.
+/// Runs `part`, recording how long it took under `name`, inside the part running when it started, if any.
+///
+/// A part that panics is recorded with the time until the panic. A part whose clock panics as it starts is not
+/// recorded, and one whose clock panics as it ends is recorded with a time of zero.
 pub fn time_part<R>(name: &'static str, part: impl FnOnce() -> R) -> R {
     let running_part = RunningPart::start(name);
     let result = part();
@@ -54,11 +56,10 @@ impl RunningPart {
 
 impl Drop for RunningPart {
     fn drop(&mut self) {
+        let ended_index = RECORDER.with_borrow_mut(|recorder| recorder.running_part_indexes.pop());
         let took = PART_TIMING_CLOCK.get()().saturating_sub(self.started);
         RECORDER.with_borrow_mut(|recorder| {
-            if let Some(index) = recorder.running_part_indexes.pop()
-                && let Some(timed) = recorder.parts.get_mut(index)
-            {
+            if let Some(timed) = ended_index.and_then(|index| recorder.parts.get_mut(index)) {
                 timed.took = took;
             }
         });
@@ -88,4 +89,19 @@ pub fn take_timed_parts() -> Vec<TimedPart> {
 /// Only tests call it: a test cannot see a part's time otherwise.
 pub fn set_part_timing_clock(clock: fn() -> Duration) {
     PART_TIMING_CLOCK.set(clock);
+}
+
+thread_local! {
+    static PART_TIMING_CLOCK_READS: Cell<u64> = const { Cell::new(0) };
+}
+
+/// A part timing clock for tests, to give [`set_part_timing_clock`].
+///
+/// Each read on a thread moves it on a millisecond, so a part with no part timed inside it takes 1 ms, and a part
+/// takes 1 ms more for each read inside it.
+#[must_use]
+pub fn part_timing_clock_counting_reads() -> Duration {
+    let reads = PART_TIMING_CLOCK_READS.get() + 1;
+    PART_TIMING_CLOCK_READS.set(reads);
+    Duration::from_millis(reads)
 }
