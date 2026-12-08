@@ -1,9 +1,10 @@
 use super::wrapped::{FocusRequest, ViewsSeen};
 use crate::{ControlId, FocusCause};
 
-/// A wrapped control's focus request, held from its ask until the kit's focus settles, with whether the on-screen
-/// keyboard rises once the focus reaches the text control the wrapped control runs text input for.
+/// A wrapped control's focus request, held until the kit's focus settles, with its keyboard raise.
 ///
+/// The raise asks for the on-screen keyboard once the focus reaches the text control the wrapped control runs text
+/// input for.
 /// A raise lives only as long as the request for the text control it belongs to: a newer ask for another control
 /// drops it, and so does a take after which the views, first describing the text control, show the focus elsewhere,
 /// since the kit applies every request it took before it next tells the wrapped controls of the views. A raise asked
