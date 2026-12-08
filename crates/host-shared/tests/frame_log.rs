@@ -175,15 +175,12 @@ fn frame_log_on_fixed_clocks(written: &WrittenLines) -> FrameLog {
         since_unix_epoch: Rc::new(RefCell::new(Duration::from_secs(1_000))),
     };
     clocks.move_on(Duration::from_millis(40), Duration::from_millis(40));
-    FrameLog::writing_on_clocks(
-        program_started,
-        Box::new(written.clone()),
-        Box::new(clocks),
-    )
+    FrameLog::writing_on_clocks(program_started, Box::new(written.clone()), Box::new(clocks))
 }
 
 #[test]
-fn a_frames_parts_are_written_in_the_order_they_started_each_run_apart_and_a_part_inside_another_with_its_place() {
+fn a_frames_parts_are_written_in_the_order_they_started_each_run_apart_and_a_part_inside_another_with_its_place()
+ {
     let written = WrittenLines::default();
     let mut frame_log = frame_log_on_fixed_clocks(&written);
     let now = Instant::now();

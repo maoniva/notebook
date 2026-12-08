@@ -189,15 +189,15 @@ impl FrameLog {
         if parts.is_empty() {
             return;
         }
-        let places_and_times: String = parts
-            .iter()
-            .map(|part| {
-                let place = part
-                    .inside
-                    .map_or(part.name.to_owned(), |inside| format!("{inside}/{}", part.name));
-                format!(" {place}_ms={:.3}", milliseconds(part.took))
-            })
-            .collect();
+        let mut places_and_times = String::new();
+        for part in parts {
+            if let Some(inside) = part.inside {
+                places_and_times.push_str(&format!(" {inside}/"));
+            } else {
+                places_and_times.push(' ');
+            }
+            places_and_times.push_str(&format!("{}_ms={:.3}", part.name, milliseconds(part.took)));
+        }
         self.write_line(&format!(
             "frame {} parts: {}{places_and_times}",
             self.presented_frames,
