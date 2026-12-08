@@ -22,9 +22,6 @@ use super::NotebookShell;
 use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 
-pub(super) const SHOW_NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
-const SHOW_INFO_SIDEBAR_BUTTON: ControlId = ControlId::new("info sidebar button", 0);
-
 /// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
 /// leave it, as last laid out, with the menu bar that shows or hides them, as last asked of the host.
 #[derive(Clone, Debug, Default)]
@@ -130,12 +127,7 @@ impl NotebookShell {
         self.strip_holds(point)
             || self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
                 let places = sidebars.places();
-                places.left.shown.contains(point)
-                    || places.right.shown.contains(point)
-                    || [SidebarSide::Left, SidebarSide::Right]
-                        .into_iter()
-                        .filter_map(|side| sidebars.button_place(side))
-                        .any(|place| place.contains(point))
+                places.left.shown.contains(point) || places.right.shown.contains(point)
             })
     }
 
@@ -246,11 +238,6 @@ impl NotebookShell {
         } else if was_over_edge {
             self.ask_for_pointer_shape(PointerShape::Arrow);
         }
-        let toggled = response.toggled.map(sidebar_of);
-        if let Some(sidebar) = toggled {
-            self.end_composition_for_own_change();
-            self.apply_action(Action::Named(NamedAction::ToggleSidebar(sidebar)), time);
-        }
         (response.taken || response.over_edge || in_a_panel).then_some(EventOutcome::Handled)
     }
 
@@ -291,7 +278,7 @@ impl NotebookShell {
         response.taken
     }
 
-    /// The strip's two groups, or the desktop sidebars' panels and buttons.
+    /// The strip's two groups, or the desktop sidebars' panels.
     #[must_use]
     pub fn sidebars_described(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
@@ -299,20 +286,17 @@ impl NotebookShell {
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
             return descriptions;
         };
-        for (side, sidebar, button) in [
+        for (side, sidebar) in [
             (
                 SidebarSide::Left,
                 (ControlId::new("notes sidebar", 0), "Notes Sidebar"),
-                (SHOW_NOTES_SIDEBAR_BUTTON, "Show Notes Sidebar"),
             ),
             (
                 SidebarSide::Right,
                 (ControlId::new("info sidebar", 0), "Info Sidebar"),
-                (SHOW_INFO_SIDEBAR_BUTTON, "Show Info Sidebar"),
             ),
         ] {
-            let described = sidebars.describe_side(side, sidebar, button);
-            for description in described {
+            for description in sidebars.describe_side(side, sidebar) {
                 descriptions.push(description);
             }
         }
@@ -335,6 +319,23 @@ impl NotebookShell {
             .sidebars
             .as_ref()?
             .drawn_button(side_of(sidebar))
+    }
+
+    /// Whether `sidebar` is open, as its button is described.
+    #[must_use]
+    pub fn sidebar_open(&self, sidebar: Sidebar) -> bool {
+        let open = self.model.open_sidebars();
+        match sidebar {
+            Sidebar::Notes => open.notes,
+            Sidebar::Info => open.info,
+        }
+    }
+
+    /// Opens or closes `sidebar`, as a press of its button does.
+    pub fn press_sidebar_button(&mut self, sidebar: Sidebar) {
+        let time = self.last_event_time;
+        self.end_composition_for_own_change();
+        self.apply_action(Action::Named(NamedAction::ToggleSidebar(sidebar)), time);
     }
 
     pub(super) fn drain_sidebar_requests(&mut self) {
@@ -394,14 +395,7 @@ fn range_of(widths: notebook_drawing::SidebarWidths) -> SidebarWidthRange {
     }
 }
 
-const fn sidebar_of(side: SidebarSide) -> Sidebar {
-    match side {
-        SidebarSide::Left => Sidebar::Notes,
-        SidebarSide::Right => Sidebar::Info,
-    }
-}
-
-const fn side_of(sidebar: Sidebar) -> SidebarSide {
+pub(super) const fn side_of(sidebar: Sidebar) -> SidebarSide {
     match sidebar {
         Sidebar::Notes => SidebarSide::Left,
         Sidebar::Info => SidebarSide::Right,

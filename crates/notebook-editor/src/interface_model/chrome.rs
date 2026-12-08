@@ -20,6 +20,16 @@ pub enum ChromeRegion {
     SidebarButton(Sidebar),
 }
 
+impl ChromeRegion {
+    /// The sidebar the region is part of or opens.
+    #[must_use]
+    pub const fn sidebar(self) -> Sidebar {
+        match self {
+            Self::Sidebar(sidebar) | Self::SidebarButton(sidebar) => sidebar,
+        }
+    }
+}
+
 /// How much of a chrome region shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ChromeLevel {

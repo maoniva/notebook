@@ -37,8 +37,8 @@ fn the_screen_beside_the_sidebars_is_described_in_tree_order_with_each_control_o
         vec![
             "notebook view",
             "notes sidebar",
-            "notes sidebar button",
             "info sidebar",
+            "notes sidebar button",
             "info sidebar button",
             "notes sidebar note order",
             "notes sidebar new note",

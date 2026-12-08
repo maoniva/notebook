@@ -6,14 +6,13 @@ use notebook_notes_sidebar::NotesSidebarButton;
 
 use super::NotebookShell;
 use super::new_note_control::NEW_NOTE_CONTROL;
-use super::sidebars::SHOW_NOTES_SIDEBAR_BUTTON;
 
 /// A control that a key used while it had the keyboard's focus, which the view that describes it sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlUsedByKey {
     /// A button in the notes sidebar: New Note, the note order button or the notebook switcher.
     ButtonOfNotesSidebar(NotesSidebarButton),
-    /// The button that shows or hides the notes sidebar.
+    /// The button that shows or hides the notes sidebar, which its own view sends.
     ShowNotesSidebarButton,
     /// The new note control.
     NewNoteControl,
@@ -21,17 +20,14 @@ pub enum ControlUsedByKey {
     NoteActions(ControlId),
 }
 
-/// The control of the shell's described views that `key` uses: Return or Space on the button that shows the notes
-/// sidebar or on the new note control, and Return, Space, Down or Up on a Note Actions button.
+/// The control of the shell's described views that `key` uses: Return or Space on the new note control, and Return,
+/// Space, Down or Up on a Note Actions button.
 #[must_use]
 pub fn control_used_by_key(
     described: &ControlDescription,
     key: &KeyEvent,
 ) -> Option<ControlUsedByKey> {
     let id = described.id;
-    if id == SHOW_NOTES_SIDEBAR_BUTTON && presses_button(key) {
-        return Some(ControlUsedByKey::ShowNotesSidebarButton);
-    }
     if id == NEW_NOTE_CONTROL && presses_button(key) {
         return Some(ControlUsedByKey::NewNoteControl);
     }

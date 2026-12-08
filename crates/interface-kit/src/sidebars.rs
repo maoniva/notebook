@@ -11,7 +11,7 @@ mod edge_drag;
 mod swipe;
 
 pub use buttons::DrawnSidebarButton;
-use buttons::{ButtonPress, SidebarButtons};
+use buttons::SidebarButtons;
 pub use drawn_panel::DrawnSidebarPanel;
 use edge_drag::EdgeDrag;
 use swipe::{FingersGesture, WheelBurst};
@@ -116,13 +116,10 @@ pub struct SidebarPlaces {
 /// What the division did with a pointer event or a scroll.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SidebarsResponse {
-    /// The event was the division's own: a press, a move or a release of a drag of an edge or on a button, or a
-    /// sideways swipe.
+    /// The event was the division's own: a press, a move or a release of a drag of an edge, or a sideways swipe.
     pub taken: bool,
     /// The pointer is over an edge that drags, or drags one, so that it takes the shape for resizing sideways.
     pub over_edge: bool,
-    /// A press was released on the button of this side, which asks to open the sidebar or close it.
-    pub toggled: Option<SidebarSide>,
     /// It looks different, so that a frame is wanted.
     pub redraw: bool,
     /// A swipe ended, or a wheel stepped, leaving these sidebars open, which its user applies with
@@ -133,7 +130,7 @@ pub struct SidebarsResponse {
 /// The middle part between a left and a right sidebar, laid out side by side.
 ///
 /// It holds where each lies, how wide, how far open, the spring each opens and closes on, the drag of an edge, the
-/// buttons that open them, and what it asks of the host's window.
+/// places of the buttons that open them, and what it asks of the host's window.
 ///
 /// Its user tells it the room and which sidebars are open, passes it pointer events and the time, and reads where
 /// each part lies. It keeps the middle part's place as state, because a sidebar moves the middle part only as far as
@@ -305,27 +302,10 @@ impl Sidebars {
         self.springs_still() && self.awaited_room.is_none()
     }
 
-    /// Takes a press and its release on a button, and a press, a move and a release of the pointer on an open
-    /// sidebar's inner edge, which drag its width.
+    /// Takes a press, a move and a release of the pointer on an open sidebar's inner edge, which drag its width.
     pub fn handle_pointer(&mut self, pointer: &PointerEvent, time: HostTime) -> SidebarsResponse {
         self.advance(time);
-        match self.press_button(pointer) {
-            Some(ButtonPress::Pressed(side)) => SidebarsResponse {
-                taken: true,
-                toggled: Some(side),
-                redraw: true,
-                ..SidebarsResponse::default()
-            },
-            Some(ButtonPress::Held) => SidebarsResponse {
-                taken: true,
-                redraw: true,
-                ..SidebarsResponse::default()
-            },
-            looks => SidebarsResponse {
-                redraw: looks == Some(ButtonPress::LooksDifferent),
-                ..self.drag_edge(pointer)
-            },
-        }
+        self.drag_edge(pointer)
     }
 
     /// Where each part lies now.
