@@ -157,7 +157,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             Pane {
                 name: "strip notes sidebar",
                 share: notes_share,
-                view: described_strip_pane(
+                view: described_side_pane(
                     notebook_notes_sidebar::NOTES_SIDEBAR.control,
                     "Notes Sidebar",
                     props.sidebars.notes_sidebar_views(),
@@ -175,7 +175,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             Pane {
                 name: "strip info sidebar",
                 share: info_share,
-                view: described_strip_pane(
+                view: described_side_pane(
                     crate::shell::INFO_SIDEBAR.control,
                     "Info Sidebar",
                     props.sidebars.info_sidebar_views(),
@@ -190,7 +190,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
     )
 }
 
-fn described_strip_pane(
+fn described_side_pane(
     name: &'static str,
     label: &'static str,
     sidebar_views: View<AppNews>,
@@ -240,7 +240,6 @@ fn described_desktop_sidebar(
     sidebar_views: Vec<View<AppNews>>,
 ) -> View<AppNews> {
     described_side_pane(name, label, column(sidebar_views).style(WHOLE_AREA))
-        .hit_kind(HitKind::Control)
 }
 
 pub(super) fn make_search(
