@@ -115,9 +115,10 @@ pub struct ControlDescriptions(Vec<ControlDescription>);
 - **The roles Phase 1's controls take** (#142): each toolbar control is a `Button`, or a `Segment` for a heading,
   inside a `Group` labelled "Toolbar"; the more control is a `MenuButton` labelled "More", and its open menu a `Menu`
   labelled "More" holding a `MenuItem` labelled with the host's name for its edit menu; the new note control is a
-  `Button` labelled "New Note"; the notebook view is a `TextArea` labelled "Notebook" over the whole app area,
-  `Focused` while the window has the focus and the keyboard's focus is on it (#129). A toolbar control is labelled by what it
-  does, as "Bold" or "Large Heading", and the list control is "List" whichever kind a press gives next.
+  `Button` labelled "New Note"; the notebook view is a `TextArea` labelled "Notebook" at its own place, the app area at
+  the root and the middle pane's place on the strip (#568), `Focused` while the window has the focus and the keyboard's
+  focus is on it (#129). A toolbar control is labelled by what it does, as "Bold" or "Large Heading", and the list
+  control is "List" whichever kind a press gives next.
 
 ### What publishing them would need
 

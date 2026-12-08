@@ -28,7 +28,6 @@ mod caret;
 mod chrome_fading;
 mod clipboard;
 mod controls_by_key;
-mod describing;
 mod drawing;
 mod drawn_toolbar;
 mod editing;
@@ -76,6 +75,7 @@ use clipboard::ClipboardRequests;
 pub use controls_by_key::ControlUsedByKey;
 pub use drawing::CoveredTopFade;
 use drawing::{LastFrame, NotebookViewDrawing};
+pub use following_focus::NOTEBOOK_VIEW;
 pub use info_sidebar::INFO_SIDEBAR;
 use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
@@ -201,7 +201,7 @@ impl NotebookShell {
             sidebars: ShownSidebars::default(),
             kit_focus: None,
             focus_request_with_raise: interface_kit::WrappedFocusRequest::for_text_control(
-                following_focus::NOTEBOOK_VIEW,
+                NOTEBOOK_VIEW,
             ),
             note_list_offset: None,
             search: search::SearchKept::default(),

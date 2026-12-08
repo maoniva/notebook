@@ -625,6 +625,8 @@ half a microsecond:
   kit that would have to know nothing changed since the last stamp. This holds whichever stamp is taken. No ticket was
   filed, and #540 stays closed. What brings the question up again is in
   `docs/open-questions/0020-skipping-a-stamp-with-nothing-changed.md`.
+- **`notebook_view_described` is no longer built in a stamp** since #568: the notebook view describes itself, read
+  only when the kit describes the app, so its 0.001 ms at the median left the stamp.
 
 ### The hidden toolbar's views in a typed key's frame
 
