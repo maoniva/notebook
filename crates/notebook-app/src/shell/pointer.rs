@@ -60,7 +60,9 @@ impl NotebookShell {
             PointerPhase::Enter | PointerPhase::Move => {
                 if !self.drag_selection(pointer.position, time) {
                     self.show_pointer_shape(pointer.position);
-                    self.show_toolbar_for_mouse_move(time);
+                    if !self.sidebar_edge_holds(pointer.position) {
+                        self.show_toolbar_for_mouse_move(time);
+                    }
                 }
                 EventOutcome::Handled
             }
@@ -99,7 +101,6 @@ impl NotebookShell {
     ) -> Option<EventOutcome> {
         self.follow_pointer_with_chrome(pointer, time);
         self.toolbar_takes_pointer(pointer, time)
-            .or_else(|| self.sidebars_take_pointer(pointer, time))
     }
 
     fn tap_in_margin_takes_pointer(
@@ -182,7 +183,10 @@ impl NotebookShell {
         if self.toolbar_contains(point) {
             return HitKind::Toolbar;
         }
-        if self.sidebars_hold(point) || self.sidebar_button_holds(point) {
+        if self.strip_holds(point)
+            || self.desktop_sidebar_holds(point)
+            || self.sidebar_button_holds(point)
+        {
             return HitKind::Control;
         }
         self.kind_of_hit_on_notebook_view(point)
@@ -222,7 +226,11 @@ impl NotebookShell {
         self.platform_runs_selection_gestures() && self.kind_of_hit(point) == HitKind::Text
     }
 
-    fn show_pointer_shape(&mut self, point: Point) {
+    pub(super) fn show_pointer_shape(&mut self, point: Point) {
+        if self.sidebar_edge_holds(point) {
+            self.ask_for_pointer_shape(PointerShape::ResizeSideways);
+            return;
+        }
         let shape = match self.kind_of_hit(point) {
             HitKind::Text => PointerShape::Text,
             HitKind::Control | HitKind::Toolbar | HitKind::Background => PointerShape::Arrow,

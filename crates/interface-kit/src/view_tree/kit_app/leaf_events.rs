@@ -49,7 +49,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         let pressed = down && pointer.button == Some(PointerButton::Primary);
         let Some(point) = point.filter(|_| pressed) else {
-            return self.pointer_to_holder(pointer, time);
+            return self.pointer_to_holder(pointer, time)
+                || (down && !taken_by_wrapped && self.mouse_press_taken_at(pointer));
         };
         self.pointer_holder = None;
         self.focus.pointer_pressed();
@@ -76,7 +77,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if pointer.button == Some(PointerButton::Primary) && self.hold_row(pointer, point, time) {
             return true;
         }
-        self.press_view_at(pointer, point)
+        self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer)
+    }
+
+    fn mouse_press_taken_at(&self, pointer: &PointerEvent) -> bool {
+        pointer.kind == PointerKind::Mouse && self.tree.takes_pointer_at(pointer.position)
     }
 
     fn press_view_at(&mut self, pointer: &PointerEvent, point: Point) -> bool {

@@ -1,6 +1,7 @@
 use geometry::{Point, Size, Vector};
 use host_contract::{
-    Frame, HostState, Key, KeyEvent, KeyState, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase,
+    Frame, HostRequest, HostState, Key, KeyEvent, KeyState, Modifiers, PointerButton, PointerEvent,
+    PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::NotebookApp;
@@ -139,4 +140,28 @@ pub fn glyph_run_tops(frame: &Frame) -> Vec<f32> {
         .collect();
     tops.dedup();
     tops
+}
+
+/// A mouse's event at a point, with the primary button for a press or a release.
+pub const fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
+    PointerEvent {
+        pointer: PointerId(0),
+        kind: PointerKind::Mouse,
+        phase,
+        position: Point::new(x, y),
+        button: if matches!(phase, PointerPhase::Down | PointerPhase::Up) {
+            Some(PointerButton::Primary)
+        } else {
+            None
+        },
+        modifiers: Modifiers::NONE,
+    }
+}
+
+/// The pointer shapes the app asked the host for since the requests were last taken, in order.
+pub fn pointer_shapes_asked_for(host: &mut TestHost<NotebookApp>) -> Vec<HostRequest> {
+    host.take_requests()
+        .into_iter()
+        .filter(|request| matches!(request, HostRequest::PointerShape(_)))
+        .collect()
 }

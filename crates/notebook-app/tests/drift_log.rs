@@ -2,11 +2,7 @@ use std::cell::RefCell;
 use std::io::Write;
 use std::rc::Rc;
 
-use geometry::Point;
-use host_contract::{
-    KeyState, ModifierKey, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
-    PointerPhase,
-};
+use host_contract::{KeyState, ModifierKey, Modifiers, PointerPhase};
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::{DriftLog, NotebookApp};
 use notebook_sync_contract::{
@@ -17,7 +13,7 @@ use notebook_test_support::{
     start_storage_that_answers_at_once,
 };
 
-use crate::support::{LAUNCH_TIME, WINDOW, character_key, new_test_folder, wheel};
+use crate::support::{LAUNCH_TIME, WINDOW, character_key, mouse, new_test_folder, wheel};
 
 #[derive(Clone, Default)]
 struct WrittenLines(Rc<RefCell<Vec<u8>>>);
@@ -167,18 +163,6 @@ fn logging_controls_writes_each_controls_place_after_a_frame_that_moved_one() {
 
 const MARKER_X: f32 = 34.0;
 const BREAD_MIDDLE_Y: f32 = 147.0;
-
-fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
-    PointerEvent {
-        pointer: PointerId(0),
-        kind: PointerKind::Mouse,
-        phase,
-        position: Point::new(x, y),
-        button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
-            .then_some(PointerButton::Primary),
-        modifiers: Modifiers::NONE,
-    }
-}
 
 fn press_make_bullets(host: &mut TestHost<DriftLog>) {
     for state in [KeyState::Pressed, KeyState::Released] {

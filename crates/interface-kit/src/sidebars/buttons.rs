@@ -3,7 +3,7 @@ use geometry::{Point, Rect, Size};
 
 use super::{SidebarSide, Sidebars};
 use crate::header_button::{DrawnHeaderButton, HeaderButtonLook};
-use crate::{ControlDescription, ControlId, ControlStates, Picture, PictureStep, Role, Theme};
+use crate::{Picture, PictureStep, Theme};
 
 const LEFT_SIDEBAR: Picture = Picture {
     steps: &[
@@ -73,26 +73,6 @@ impl Sidebars {
         Some(Rect::new(origin, button_size))
     }
 
-    /// Describes the sidebar of `side` as a group, with the id and the label its user names, while any of it shows.
-    #[must_use]
-    pub fn describe_side(
-        &self,
-        side: SidebarSide,
-        sidebar: (ControlId, &str),
-    ) -> Vec<ControlDescription> {
-        let place = self.place_of(side);
-        if place.shown.size.width > 0.0 {
-            vec![described(
-                sidebar,
-                Role::Group,
-                place.shown,
-                ControlStates::NONE,
-            )]
-        } else {
-            Vec::new()
-        }
-    }
-
     /// The button of `side` as its view draws it, if it is shown: where it lies, its picture and the theme.
     #[must_use]
     pub fn drawn_button(&self, side: SidebarSide) -> Option<DrawnSidebarButton> {
@@ -129,24 +109,5 @@ impl DrawnSidebarButton {
             look,
         }
         .draw(&self.theme, display_list);
-    }
-}
-
-fn described(
-    (id, label): (ControlId, &str),
-    role: Role,
-    rect: Rect,
-    states: ControlStates,
-) -> ControlDescription {
-    ControlDescription {
-        id,
-        parent: None,
-        role,
-        label: label.to_owned(),
-        value: None,
-        rect,
-        states,
-        place_in_set: None,
-        problem: None,
     }
 }

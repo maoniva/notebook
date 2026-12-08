@@ -170,8 +170,9 @@ touch's start (`docs/research/ios-caret-drag.md`). That is not fixed yet (issue 
 The owner's rule (spec #87, ticket #99):
 
 - A click that only places the caret shows nothing, and hides a toolbar that showed.
-- A right-click shows it. Outside the selection it first puts the caret where it was clicked; inside a selection that
-  holds characters it keeps the selection.
+- A right-click shows it, on the notebook view and not on a view over it, such as the toolbar's own bar or a sidebar
+  (`docs/design/components.md`). Outside the selection it first puts the caret where it was clicked; inside a
+  selection that holds characters it keeps the selection.
 - It shows when a selection holds characters and the mouse moves: when the button of a drag is released, after a
   double or triple click, and on the next move of the mouse after selecting with keys. A press with Shift that grows
   the selection keeps a shown toolbar where it is.

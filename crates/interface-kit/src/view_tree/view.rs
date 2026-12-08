@@ -318,9 +318,9 @@ impl<A> View<A> {
         self
     }
 
-    /// What the host is told lies under a point of the view, unless a view over it says otherwise. A view that shows
-    /// only [`HitKind::Background`] lets the pointer through, it and the views under it, to a wrapped control under the
-    /// views.
+    /// What the host is told lies under a point of the view, unless a view over it says otherwise. [`HitKind::Background`]
+    /// lets the pointer through, it and the views under it, to a wrapped control under the views; any other kind keeps
+    /// a mouse's press there from that control, though nothing in the view takes the press.
     #[must_use]
     pub const fn hit_kind(mut self, kind: HitKind) -> Self {
         self.hit_kind = Some(kind);

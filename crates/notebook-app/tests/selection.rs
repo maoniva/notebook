@@ -1,14 +1,11 @@
 use drawing::{Colour, DisplayItem};
-use geometry::Point;
-use host_contract::{
-    Frame, HostState, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
-};
+use host_contract::{Frame, HostState, PointerPhase};
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::NotebookApp;
 use notebook_test_support::ScratchFolder;
 
 use crate::support::{
-    LAUNCH_TIME, TESTS_WRITTEN_AT_TEXT_SIZE, WINDOW, items_in_groups, new_test_folder,
+    LAUNCH_TIME, TESTS_WRITTEN_AT_TEXT_SIZE, WINDOW, items_in_groups, mouse, new_test_folder,
 };
 
 const LIGHT_SELECTION: Colour = Colour::opaque(199, 220, 250);
@@ -24,18 +21,6 @@ fn open_small_library_in(state: HostState) -> (TestHost<NotebookApp>, ScratchFol
         .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE)
         .with_sidebars_at_first_launch(notebook_editor::OpenSidebars::default());
     (TestHost::new(app, state), test_folder)
-}
-
-fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
-    PointerEvent {
-        pointer: PointerId(0),
-        kind: PointerKind::Mouse,
-        phase,
-        position: Point::new(x, y),
-        button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
-            .then_some(PointerButton::Primary),
-        modifiers: Modifiers::NONE,
-    }
 }
 
 fn frame_after_a_drag(state: HostState) -> Frame {

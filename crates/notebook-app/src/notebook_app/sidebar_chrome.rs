@@ -1,6 +1,6 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::HitKind;
+use host_contract::{HitKind, HostTime, PointerEvent};
 use interface_kit::{
     ControlState, ControlStates, DrawContext, DrawnSidebarButton, DrawnSidebarPanel, GroupNumbers,
     HeaderButtonLook, Length, Placing, Role, Style, View, column, presses_button,
@@ -183,12 +183,66 @@ fn placed_at(rect: Option<Rect>) -> Style {
     }
 }
 
+#[derive(Clone, Copy)]
+struct SidebarEdgeNames {
+    view: &'static str,
+    place: &'static str,
+    pointer: fn(PointerEvent, HostTime) -> AppNews,
+}
+
+fn sidebar_edge_names(sidebar: Sidebar) -> SidebarEdgeNames {
+    match sidebar {
+        Sidebar::Notes => SidebarEdgeNames {
+            view: "notes sidebar edge",
+            place: "notes sidebar edge place",
+            pointer: |pointer, time| AppNews::SidebarEdgePointer(Sidebar::Notes, pointer, time),
+        },
+        Sidebar::Info => SidebarEdgeNames {
+            view: "info sidebar edge",
+            place: "info sidebar edge place",
+            pointer: |pointer, time| AppNews::SidebarEdgePointer(Sidebar::Info, pointer, time),
+        },
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SidebarEdgeValues {
+    sidebar: Sidebar,
+    place: Reactive<Option<Rect>>,
+}
+
+impl SidebarEdgeValues {
+    fn of(shell: &NotebookShell, sidebar: Sidebar) -> Self {
+        Self {
+            sidebar,
+            place: Reactive::new(
+                sidebar_edge_names(sidebar).place,
+                shell.sidebar_edge_place(sidebar),
+            ),
+        }
+    }
+
+    fn stamp(self, shell: &NotebookShell) {
+        self.place.set(shell.sidebar_edge_place(self.sidebar));
+    }
+
+    pub(super) fn view(self) -> View<AppNews> {
+        let names = sidebar_edge_names(self.sidebar);
+        column(Vec::new())
+            .named(names.view)
+            .style_from(self.place, |place| placed_at(*place))
+            .on_pointer(names.pointer)
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct SidebarChromeValues {
     pub(super) notes_panel: FadedChrome<DrawnSidebarPanel>,
     pub(super) info_panel: FadedChrome<DrawnSidebarPanel>,
     pub(super) notes_button: SidebarButtonValues,
     pub(super) info_button: SidebarButtonValues,
+    pub(super) notes_edge: SidebarEdgeValues,
+    pub(super) info_edge: SidebarEdgeValues,
 }
 
 impl SidebarChromeValues {
@@ -218,6 +272,8 @@ impl SidebarChromeValues {
             ),
             notes_button: SidebarButtonValues::of(shell, Sidebar::Notes),
             info_button: SidebarButtonValues::of(shell, Sidebar::Info),
+            notes_edge: SidebarEdgeValues::of(shell, Sidebar::Notes),
+            info_edge: SidebarEdgeValues::of(shell, Sidebar::Info),
         }
     }
 
@@ -226,5 +282,7 @@ impl SidebarChromeValues {
         self.info_panel.stamp(shell);
         self.notes_button.stamp(shell);
         self.info_button.stamp(shell);
+        self.notes_edge.stamp(shell);
+        self.info_edge.stamp(shell);
     }
 }

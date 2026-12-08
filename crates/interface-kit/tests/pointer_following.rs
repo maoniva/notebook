@@ -2,7 +2,8 @@ use std::cell::RefCell;
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, PointerEvent, PointerPhase,
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, PointerButton, PointerEvent,
+    PointerPhase,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlStates, DescribesControls, KitApp,
@@ -182,6 +183,38 @@ fn a_press_on_a_view_following_the_pointer_is_its_until_the_release_wherever_the
             EventOutcome::Handled
         )
     );
+}
+
+#[test]
+fn a_second_button_pressed_and_released_while_a_view_holds_the_pointer_leaves_it_held_until_the_first_lifts()
+ {
+    let mut app = following_app();
+    let secondary = |phase| PointerEvent {
+        button: Some(PointerButton::Secondary),
+        ..mouse(phase, 250.0, 150.0)
+    };
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 60.0, 60.0);
+    app.handle_event(at(
+        20,
+        HostEventKind::Pointer(secondary(PointerPhase::Down)),
+    ));
+    app.handle_event(at(30, HostEventKind::Pointer(secondary(PointerPhase::Up))));
+    let away = mouse_at(&mut app, 40, PointerPhase::Move, 260.0, 150.0);
+    mouse_at(&mut app, 50, PointerPhase::Up, 260.0, 150.0);
+    mouse_at(&mut app, 60, PointerPhase::Move, 270.0, 150.0);
+
+    assert_eq!(
+        sent(),
+        vec![
+            FollowAction::Pointer(PointerPhase::Down, Point::new(60.0, 60.0)),
+            FollowAction::Pointer(PointerPhase::Down, Point::new(250.0, 150.0)),
+            FollowAction::Pointer(PointerPhase::Up, Point::new(250.0, 150.0)),
+            FollowAction::Pointer(PointerPhase::Move, Point::new(260.0, 150.0)),
+            FollowAction::Pointer(PointerPhase::Up, Point::new(260.0, 150.0)),
+        ]
+    );
+    assert_eq!(away, EventOutcome::Handled);
 }
 
 #[test]

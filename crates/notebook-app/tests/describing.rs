@@ -40,15 +40,15 @@ fn the_screen_beside_the_sidebars_is_described_in_tree_order_with_each_control_o
         described_controls_in_order(&descriptions),
         vec![
             "notebook view",
-            "notes sidebar",
-            "info sidebar",
             "notes sidebar button",
             "info sidebar button",
+            "notes sidebar",
             "notes sidebar note order",
             "notes sidebar new note",
             "search field",
             "note list",
             "notebook switcher",
+            "info sidebar",
             "note header",
             "note header first line",
             "note header second line",
@@ -77,7 +77,7 @@ fn assert_each_control_once(descriptions: &interface_kit::ControlDescriptions) {
 fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook_view_plain() {
     let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
     host.refresh();
-    press_command_with(&mut host, "1");
+    press_with(&mut host, ModifierKey::Command, "1");
     host.advance_time(Duration::from_secs(2));
     host.refresh();
 
@@ -103,14 +103,19 @@ fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook
     assert_eq!(notebook_view.states, interface_kit::ControlStates::NONE);
 }
 
-fn press_command_with(host: &mut TestHost<NotebookApp>, digit: &str) {
+fn press_with(host: &mut TestHost<NotebookApp>, modifier: ModifierKey, digit: &str) {
     for state in [KeyState::Pressed, KeyState::Released] {
-        host.send_key(character_key(
-            digit,
-            Modifiers::NONE.with(ModifierKey::Command),
-            state,
-        ));
+        host.send_key(character_key(digit, Modifiers::NONE.with(modifier), state));
     }
+}
+
+fn note_header_rect(host: &TestHost<NotebookApp>) -> Option<Rect> {
+    host.app()
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .find(|description| description.id.control == "note header")
+        .map(|description| description.rect)
 }
 
 fn sidebar_groups(
@@ -144,7 +149,7 @@ fn the_strip_describes_the_notes_sidebar_as_a_group_where_it_shows_and_not_at_al
     host.refresh();
     assert_eq!(sidebar_groups(&host), []);
 
-    press_command_with(&mut host, "1");
+    press_with(&mut host, ModifierKey::Command, "1");
     host.advance_time(Duration::from_millis(50));
     host.refresh();
     assert_eq!(
@@ -174,7 +179,7 @@ fn the_strip_describes_the_notes_sidebar_as_a_group_where_it_shows_and_not_at_al
 fn the_strip_describes_the_info_sidebar_as_a_group_where_it_shows() {
     let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
     host.refresh();
-    press_command_with(&mut host, "2");
+    press_with(&mut host, ModifierKey::Command, "2");
     host.advance_time(Duration::from_secs(2));
     host.refresh();
     assert_eq!(
@@ -186,4 +191,71 @@ fn the_strip_describes_the_info_sidebar_as_a_group_where_it_shows() {
             rect(156.0, 234.0)
         )]
     );
+}
+
+const fn desktop_rect(x: f32, width: f32) -> Rect {
+    Rect::new(Point::new(x, 0.0), Size::new(width, 700.0))
+}
+
+#[test]
+fn the_desktop_describes_each_sidebar_and_the_info_sidebar_s_header_where_they_show_as_they_slide_shut()
+ {
+    let (mut host, _library_folder) = open_small_library_with(WIDE_WINDOW, |app| {
+        app.with_sidebars_at_first_launch(OpenSidebars {
+            notes: true,
+            info: true,
+        })
+    });
+    host.refresh();
+    assert_eq!(
+        sidebar_groups(&host),
+        [
+            (
+                ControlId::new("notes sidebar", 0),
+                None,
+                "Notes Sidebar".to_owned(),
+                desktop_rect(0.0, 250.0)
+            ),
+            (
+                ControlId::new("info sidebar", 0),
+                None,
+                "Info Sidebar".to_owned(),
+                desktop_rect(970.0, 230.0)
+            )
+        ]
+    );
+    assert_eq!(
+        note_header_rect(&host),
+        Some(Rect::new(Point::new(970.0, 54.0), Size::new(230.0, 44.0)))
+    );
+
+    press_with(&mut host, ModifierKey::Control, "1");
+    press_with(&mut host, ModifierKey::Control, "2");
+    host.advance_time(Duration::from_millis(100));
+    host.refresh();
+    assert_eq!(
+        sidebar_groups(&host),
+        [
+            (
+                ControlId::new("notes sidebar", 0),
+                None,
+                "Notes Sidebar".to_owned(),
+                desktop_rect(0.0, 89.0)
+            ),
+            (
+                ControlId::new("info sidebar", 0),
+                None,
+                "Info Sidebar".to_owned(),
+                desktop_rect(1118.0, 82.0)
+            )
+        ]
+    );
+    assert_eq!(
+        note_header_rect(&host),
+        Some(Rect::new(Point::new(1118.0, 54.0), Size::new(82.0, 44.0)))
+    );
+
+    host.advance_time(Duration::from_secs(1));
+    host.refresh();
+    assert_eq!(sidebar_groups(&host), []);
 }

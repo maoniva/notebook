@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Scale, Size};
-use host_contract::{HostRequest, HostTime, PointerEvent, WindowGrowth};
+use host_contract::{HostRequest, HostTime, WindowGrowth};
 
 use crate::{SpringValue, Theme};
 
@@ -116,7 +116,8 @@ pub struct SidebarPlaces {
 /// What the division did with a pointer event or a scroll.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SidebarsResponse {
-    /// The event was the division's own: a press, a move or a release of a drag of an edge, or a sideways swipe.
+    /// The event was the division's own: a press, a move, a leave or a release of a drag of an edge, or a sideways
+    /// swipe.
     pub taken: bool,
     /// The pointer is over an edge that drags, or drags one, so that it takes the shape for resizing sideways.
     pub over_edge: bool,
@@ -302,12 +303,6 @@ impl Sidebars {
         self.springs_still() && self.awaited_room.is_none()
     }
 
-    /// Takes a press, a move and a release of the pointer on an open sidebar's inner edge, which drag its width.
-    pub fn handle_pointer(&mut self, pointer: &PointerEvent, time: HostTime) -> SidebarsResponse {
-        self.advance(time);
-        self.drag_edge(pointer)
-    }
-
     /// Where each part lies now.
     #[must_use]
     pub fn places(&self) -> SidebarPlaces {
@@ -441,7 +436,7 @@ impl Sidebars {
         }
     }
 
-    fn edge_takes_presses(&self, side: SidebarSide) -> bool {
+    fn edge_drags(&self, side: SidebarSide) -> bool {
         self.place_of(side).progress > EDGE_DRAGS_FROM_PROGRESS
     }
 }

@@ -351,7 +351,7 @@ blocks recorded to the glyphs the frame drew. Asked what lies under a point, the
 area and asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through
 the leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests
 in the app area (#342). Its pointer, scroll and keys stay with the wrapped screen `notebook view and sidebars screen`,
-which describes nothing; its description, the new note control's and the sidebars' are the shell's, stamped into
+which describes nothing; its description and the new note control's are the shell's, stamped into
 values that views of the root describe from, at the places in the tree that keep the order the keyboard's focus moves in
 (#529, `docs/not-yet.md`). The info sidebar's views describe its headers themselves since #565. The view that
 describes the notebook view is marked `focused_at_start` and `described_focused_with_window`, so the kit's focus
@@ -501,8 +501,12 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
 root that holds no wrapped control lies among the wrapped screens. So:
 
 - A pointer or scroll event over such a child, the topmost that takes the pointer there, goes first to the wrapped
-  controls in the children above it, then to the views and scrollers, then to the wrapped controls in the children
-  under it. A pointer pressed on the views stays theirs until it is let go, with every other event going as before.
+  controls in the children above it, then to the views and scrollers, then to the wrapped controls in the children under
+  it. A mouse's press, either button, on a view that takes the pointer there is the views' even when no view takes the
+  press itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does not reach the
+  notebook view (#563), nor a right click on the toolbar's bar; a finger's or a pen's press with nothing to take it
+  still goes on to them, which on the desktop's sidebars only hides the toolbar, and no desktop host sends one. A
+  pointer pressed on the views stays theirs until it is let go, with every other event going as before.
 - A finger pressed on a list's row is offered to the wrapped controls under the list too, so that a pan the screen
   under the list follows still starts there: a move that screen takes lets go of the row, and once the row's swipe
   starts, every wrapped control is offered a `Cancel` of the finger.

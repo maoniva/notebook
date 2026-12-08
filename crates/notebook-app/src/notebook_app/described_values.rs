@@ -8,13 +8,11 @@ use crate::shell::{NotebookShell, control_used_by_key};
 
 const NOTEBOOK_VIEW_DESCRIBED: &str = "notebook_view_described";
 const NEW_NOTE_CONTROL_DESCRIBED: &str = "new_note_control_described";
-const SIDEBARS_DESCRIBED: &str = "sidebars_described";
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ShellDescriptionValues {
     notebook_view: Reactive<ControlDescriptions>,
     new_note_control: Reactive<ControlDescriptions>,
-    sidebars: Reactive<ControlDescriptions>,
 }
 
 impl ShellDescriptionValues {
@@ -28,7 +26,6 @@ impl ShellDescriptionValues {
                 "new note control described",
                 shell.new_note_control_described(),
             ),
-            sidebars: Reactive::new("sidebars described", shell.sidebars_described()),
         }
     }
 
@@ -41,8 +38,6 @@ impl ShellDescriptionValues {
             .set(time_part(NEW_NOTE_CONTROL_DESCRIBED, || {
                 shell.new_note_control_described()
             }));
-        self.sidebars
-            .set(time_part(SIDEBARS_DESCRIBED, || shell.sidebars_described()));
     }
 
     pub(super) fn notebook_view(self) -> View<AppNews> {
@@ -53,10 +48,6 @@ impl ShellDescriptionValues {
 
     pub(super) fn new_note_control(self) -> View<AppNews> {
         described_view("new note control described", self.new_note_control)
-    }
-
-    pub(super) fn sidebars(self) -> View<AppNews> {
-        described_view("sidebars described", self.sidebars)
     }
 }
 

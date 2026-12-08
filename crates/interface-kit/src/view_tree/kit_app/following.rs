@@ -47,7 +47,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some((pressed, on_pointer)) = self.following.pressed.clone()
             && pressed == pointer.pointer
         {
-            if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
+            let lifted =
+                pointer.phase == PointerPhase::Up && pointer.button == Some(PointerButton::Primary);
+            if lifted || pointer.phase == PointerPhase::Cancel {
                 self.following.pressed = None;
             }
             self.requests.send(on_pointer(*pointer, time));
