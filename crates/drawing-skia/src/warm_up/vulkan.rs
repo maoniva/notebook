@@ -22,8 +22,9 @@ pub struct SwapchainFrame<'a> {
 /// Warms Ganesh up for a swapchain's frames, so that the window's own surface is not needed: draws `frame`'s
 /// display list into a texture of the colour type, alpha type, colour space and sample count of the swapchain's
 /// images, at their size, whole and again cut by a clip on whole pixels, since Ganesh compiles a draw such a clip cuts
-/// apart from the same draw whole, and then one item of each kind alone, each flushed apart, since Ganesh compiles a
-/// draw batched with others apart from the same draw alone, and flushes it without presenting or waiting for the graphics card, so that Ganesh
+/// apart from the same draw whole, then the whole list again moved by a group, since Ganesh compiles a draw on a moved
+/// canvas apart from the same draw on one that is not, as a circle inside a rounded clip, and then one item of each kind
+/// alone, each flushed apart, since Ganesh compiles a draw batched with others apart from the same draw alone, and flushes it without presenting or waiting for the graphics card, so that Ganesh
 /// compiles the pipelines a frame on that swapchain needs. Without this module the renderers warm up with
 /// `FrameRenderer`'s default, which does nothing.
 ///
@@ -62,7 +63,7 @@ pub fn warm_up_like_swapchain(
         super::drawn_whole_and_cut_by_a_scissor(frame.display_list, size, frame.scale);
     draw_display_list(canvas, kept_for_drawing, &drawn_whole_and_cut, frame.scale);
     flush(context, &mut surface)?;
-    for alone in super::one_of_each_kind_alone(frame.display_list, frame.scale) {
+    for alone in super::drawn_apart(frame.display_list, frame.scale) {
         draw_display_list(surface.canvas(), kept_for_drawing, &alone, frame.scale);
         flush(context, &mut surface)?;
     }

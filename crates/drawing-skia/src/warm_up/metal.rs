@@ -3,8 +3,8 @@ use geometry::Scale;
 
 use crate::{GraphicsCardRenderer, NotDrawn, TextureLike};
 
-/// Draws `display_list` at `scale` onto one texture made as `like` says, whole, again cut by a clip on whole pixels
-/// and one item of each kind alone, and hands its commands to the graphics card, so that Metal compiles the pipelines
+/// Draws `display_list` at `scale` onto one texture made as `like` says, whole, again cut by a clip on whole pixels,
+/// again moved by a group and one item of each kind alone, and hands its commands to the graphics card, so that Metal compiles the pipelines
 /// a frame onto such a texture needs, which depend on its pixel format and sample count.
 ///
 /// # Errors
@@ -22,7 +22,7 @@ pub fn warm_up_like_texture(
     let drawn_whole_and_cut =
         super::drawn_whole_and_cut_by_a_scissor(display_list, like.size, scale);
     renderer.draw_frame(&drawn_whole_and_cut, scale, &mut texture)?;
-    for alone in super::one_of_each_kind_alone(display_list, scale) {
+    for alone in super::drawn_apart(display_list, scale) {
         renderer.draw_frame(&alone, scale, &mut texture)?;
     }
     Ok(())
