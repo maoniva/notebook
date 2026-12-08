@@ -1,7 +1,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use host_shared::thread_working_time;
 use reactive_values::{
     CheckSwitch, Reactive, Readable, WorkerState, check_derived_values, derived, scope,
     set_check_switch, set_time_limit_clock, worker_on,
@@ -24,16 +25,22 @@ fn time_limit_reads_a_fixed_clock_to_compare_literal_millis() {
     set_time_limit_clock(read_fixed_clock);
 }
 
+fn work_until_the_thread_has_worked_for_millis(millis: u64) -> bool {
+    let started = thread_working_time();
+    while thread_working_time().saturating_sub(started) < Duration::from_millis(millis) {
+        std::hint::spin_loop();
+    }
+    true
+}
+
 #[cfg(debug_assertions)]
 #[test]
-fn a_derived_value_that_works_past_the_limit_on_purpose_panics_naming_it_in_a_debug_build() {
+fn a_derived_value_that_works_past_the_limit_on_the_thread_s_clock_panics_naming_it_in_a_debug_build()
+ {
+    set_time_limit_clock(thread_working_time);
     let (slow, _owner) = scope("slow", || {
         derived("slow on purpose", || {
-            let started = Instant::now();
-            while started.elapsed() < Duration::from_millis(20) {
-                std::hint::spin_loop();
-            }
-            true
+            work_until_the_thread_has_worked_for_millis(20)
         })
     });
 
@@ -48,16 +55,29 @@ fn a_derived_value_that_works_past_the_limit_on_purpose_panics_naming_it_in_a_de
     );
 }
 
+#[cfg(debug_assertions)]
 #[test]
 fn a_derived_value_that_waits_past_the_limit_without_working_is_not_held_to_it() {
+    set_time_limit_clock(thread_working_time);
     let (waits, _owner) = scope("waits", || {
         derived("waits on purpose", || {
-            std::thread::sleep(Duration::from_millis(20));
+            std::thread::sleep(Duration::from_millis(8));
             true
         })
     });
 
     assert!(waits.get());
+}
+
+#[test]
+fn a_thread_given_no_clock_times_nothing() {
+    let (slow, _owner) = scope("slow", || {
+        derived("slow on purpose", || {
+            work_until_the_thread_has_worked_for_millis(20)
+        })
+    });
+
+    assert!(slow.get());
 }
 
 #[cfg(debug_assertions)]

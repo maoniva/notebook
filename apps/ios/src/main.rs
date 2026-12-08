@@ -21,13 +21,14 @@ use std::time::Instant;
 
 use host_ios::{
     FirstUse, FirstUseArrangement, IosOptions, NotIos, bundle_folder, check_key_store, data_folder,
-    emoji_font, run,
+    emoji_font, run, thread_working_time,
 };
 use notebook_app::{
     APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
 };
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync_net::{ProgramSync, SYNC_FILE_PART, start_program_sync};
+use reactive_values::set_time_limit_clock;
 
 const KEY_STORE_CHECK_VARIABLE: &str = "NOTEBOOK_KEY_STORE_CHECK";
 const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
@@ -51,6 +52,7 @@ fn main() -> ExitCode {
 
 fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     let program_started = Instant::now();
+    set_time_limit_clock(thread_working_time);
     let data_folder = data_folder(APP_IDENTIFIER);
     let emoji_font = emoji_font();
     let starter_library = bundle_folder().map(|bundle| bundle.join(STARTER_LIBRARY_FILE_NAME));

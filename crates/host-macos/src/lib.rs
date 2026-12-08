@@ -57,7 +57,7 @@ use host_contract::{
     App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling,
 };
 
-pub use host_shared::{FirstUse, FirstUseArrangement};
+pub use host_shared::{FirstUse, FirstUseArrangement, thread_working_time};
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
 };

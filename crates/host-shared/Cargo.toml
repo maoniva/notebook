@@ -21,6 +21,7 @@ workspace = true
 [dependencies]
 drawing = { path = "../drawing" }
 host-contract = { path = "../host-contract" }
+rustix = { version = "1.1.6", default-features = false, features = ["time"] }
 
 [dev-dependencies]
 geometry = { path = "../geometry" }

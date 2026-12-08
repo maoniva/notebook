@@ -102,11 +102,13 @@ read, and the check fails screen code that calls it too, as it does `set_up_in_s
 - **The time limit** (#325): a derived value, or a worker value's inputs, whose own run takes longer than the limit
   panics in debug builds, which fails a script on the test host, naming the value. Its own run leaves out the time
   of the values it brings up to date inside it and of sending a worker value's request, so the panic names the
-  value to fix; the check switch's second run is not timed. The limit is 4 ms of the time the thread itself worked,
-  read from the thread's processor clock through `rustix` (#542), not the clock on the wall, so a run the system puts
-  aside on a loaded machine, or one that waits, is not held to it; the limit sits in one place in `graph.rs`, until
-  #334 sets it from a measurement of the debug build; a test sets a fixed clock with `set_time_limit_clock`. Release
-  builds time nothing.
+  value to fix; the check switch's second run is not timed. The limit is 4 ms of the clock a thread is given with
+  `set_time_limit_clock`, in one place in `graph.rs`, until #334 sets it from a measurement of the debug build. The
+  programs give their interface thread the time it itself has worked, which `host-shared` reads from the thread's
+  processor clock (#542), not the clock on the wall, so a run the system puts aside on a loaded machine, or one that
+  waits, is not held to it; the crate stays without a dependency and builds for the web. A test of the limit gives a
+  fixed clock, or the thread's own clock, and a thread given no clock, as in the other test programs, times nothing.
+  Release builds time nothing.
 
 ### Worker values
 

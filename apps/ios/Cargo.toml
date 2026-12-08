@@ -20,3 +20,4 @@ host-ios = { path = "../../crates/host-ios" }
 notebook-app = { path = "../../crates/notebook-app" }
 notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
 notebook-sync-net = { path = "../../crates/notebook-sync-net" }
+reactive-values = { path = "../../crates/reactive-values" }
