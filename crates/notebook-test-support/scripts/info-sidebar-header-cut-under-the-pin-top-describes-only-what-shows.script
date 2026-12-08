@@ -1,5 +1,7 @@
 # A header the next one pushes up under the pin top is described only by what still shows of it: with 7 of its 44
-# showing, only its second date line is, and its Note Actions button, wholly above the pin top, is not described.
+# showing, only its second date line is, and its Note Actions button, wholly above the pin top, is not described. A
+# focused Note Actions button scrolled under the pin top so gives the focus back to the notebook view on the next key
+# that may move it.
 note
   body "Monday line 1"
   body "Monday line 2"
@@ -43,6 +45,8 @@ host linux desktop
 app area 900 by 600
 launched at 2026-11-22 09:00:00
 
+window gains focus
+
 press keys for show or hide info sidebar
 wait 600 ms
 refresh
@@ -52,3 +56,18 @@ scroll 130 pixels down at 400 300
 refresh
 expect group 2 "Note Dates" at 670 54, 230 by 7
 expect group 2 "Note Dates" holds button "Edited"
+
+scroll 130 pixels up at 400 300
+refresh
+press key control tab
+press key control tab
+press key control tab
+expect focus on group 2 "Note Dates"
+press key right
+press key right
+press key right
+expect focus on menu button 1 "Note Actions"
+scroll 130 pixels down at 400 300
+refresh
+press key right
+expect focus on text area "Notebook"

@@ -51,7 +51,7 @@ impl NotebookShell {
     }
 
     pub(super) fn close_note_actions(&mut self) {
-        self.close_note_actions_showing(|shows| !matches!(shows, NoteActionsShows::Dialog(_)));
+        self.close_note_actions_showing(|shows| !shows.is_dialog());
     }
 
     fn close_note_actions_showing(&mut self, closes: impl Fn(&NoteActionsShows) -> bool) {

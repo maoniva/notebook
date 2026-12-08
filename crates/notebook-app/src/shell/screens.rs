@@ -23,7 +23,7 @@ pub struct WrappedScreen {
 
 impl WrappedScreen {
     /// The name of the view that wraps it, which a script and a failing check name it by.
-    pub const NAME: &str = "notebook view and sidebars screen";
+    pub const NAME: &str = "notebook view screen";
 
     /// The screen of `shell`.
     pub const fn new(shell: Rc<RefCell<NotebookShell>>) -> Self {

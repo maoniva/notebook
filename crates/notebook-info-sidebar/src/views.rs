@@ -11,7 +11,6 @@ use reactive_values::{Reactive, Readable, derived};
 use text_layout::{Paragraph, ParagraphStyle, TextColours};
 
 use crate::headers::{HeaderLine, HeaderNote, InfoSidebarLook, ShownHeader, shown_headers};
-use crate::note_actions::NoteActionsShows;
 use crate::note_actions_views::{NoteActionsEvents, with_note_actions};
 use crate::theme::{
     DATE_INK_PERCENT, DATE_STYLE, LABEL_GAP, LABEL_INK_PERCENT, LABEL_STYLE, LABEL_WIDTH,
@@ -244,9 +243,8 @@ fn note_actions_button<A: Clone + 'static>(
     });
     let expanded = derived("note actions expanded", move || {
         look.with(|look| {
-            (look.note_actions.as_ref()).is_some_and(|open| {
-                open.note == note && !matches!(open.shows, NoteActionsShows::Dialog(_))
-            })
+            (look.note_actions.as_ref())
+                .is_some_and(|open| open.note == note && !open.shows.is_dialog())
         })
     });
     with_note_actions(
