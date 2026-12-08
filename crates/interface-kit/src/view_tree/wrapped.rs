@@ -10,7 +10,8 @@ use reactive_values::Reactive;
 use crate::describing::{ControlDescriptions, ControlId};
 use crate::keyboard_focus::FocusCause;
 
-/// Where the kit's keyboard focus is, as a wrapped control is told after each event and before each frame.
+/// Where the kit's keyboard focus is, as a wrapped control or a leaf that follows the views is told after each event
+/// and before each frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FocusSeen {
     /// The control that has the focus: the root's own id while it is on the main control.
@@ -20,8 +21,8 @@ pub struct FocusSeen {
     pub ring_shows: bool,
 }
 
-/// Where a wrapped control asks the kit to move the keyboard's focus, as the app moves it to a field when search
-/// opens.
+/// Where a wrapped control or a leaf that follows the views asks the kit to move the keyboard's focus, as the app
+/// moves it to a field when search opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FocusRequest {
     /// To `control`, which a view describes or is about to: a control that no view describes yet waits for one that
@@ -40,8 +41,8 @@ pub enum FocusRequest {
     },
 }
 
-/// What a wrapped control is told of the views beside it after each event and before each frame, while an app's
-/// screens are partly views and partly wrapped controls.
+/// What a wrapped control, or a leaf that follows the views, is told of the views after each event and before each
+/// frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewsSeen {
     /// What the views describe, in tree order, in the app area.

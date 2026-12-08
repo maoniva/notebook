@@ -240,13 +240,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn tell_wrapped_of_views(&mut self) {
-        if !self.tree.holds_wrapped() {
+        if !self.tree.holds_views_follower() {
             return;
         }
         self.apply_wrapped_focus_requests();
-        self.tree.tell_wrapped(&self.views_seen());
+        self.tree.tell_views_followers(&self.views_seen());
         if self.apply_wrapped_focus_requests() {
-            self.tree.tell_wrapped(&self.views_seen());
+            self.tree.tell_views_followers(&self.views_seen());
         }
     }
 
@@ -263,7 +263,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn take_focus_requests_made_by_actions(&mut self) {
         let taken_before = self.focus_requests.taken.len();
         self.tree
-            .take_wrapped_focus_requests(&mut self.focus_requests.taken);
+            .take_followers_focus_requests(&mut self.focus_requests.taken);
         if self.focus_requests.taken.len() > taken_before {
             self.want_frame();
         }
@@ -277,7 +277,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn apply_wrapped_focus_requests(&mut self) -> bool {
         let mut requests = std::mem::take(&mut self.focus_requests.taken);
-        self.tree.take_wrapped_focus_requests(&mut requests);
+        self.tree.take_followers_focus_requests(&mut requests);
         let waiting = self.focus_requests.waiting.take();
         if requests.is_empty() && waiting.is_none() {
             return false;

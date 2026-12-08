@@ -14,6 +14,7 @@ use crate::describing::ControlDescriptions;
 use crate::theme::Theme;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::property::Property;
+use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
 
 /// What a view's drawing may read about the view. Each read but the size, which the drawing is given, is tracked.
 #[derive(Clone, Copy, Debug)]
@@ -193,6 +194,26 @@ pub trait Leaf<A>: 'static {
 
     /// Where the platform's paste control goes, for a leaf that places it, in the app area.
     fn paste_control(&self) -> Option<PlatformPasteControl> {
+        None
+    }
+
+    /// Whether it follows the views: the kit tells it what they describe and where the keyboard's focus is, and takes
+    /// its focus requests, as it does a wrapped control's, after each event and before each frame. The kit tells the
+    /// leaves that follow the views only while one does, since telling them describes the tree.
+    fn follows_views(&self) -> bool {
+        false
+    }
+
+    /// Takes what the views describe and where the kit's keyboard focus is, while it follows the views, wherever its
+    /// own description is, such as on a view around it.
+    fn follow_views(&self, views: &ViewsSeen) {
+        let _ = views;
+    }
+
+    /// Where it asks the kit to move the keyboard's focus, while it follows the views, taken and applied as a wrapped
+    /// control's is ([`crate::WrappedControl::take_focus_request`]), with the leaves' and the wrapped controls'
+    /// requests in tree order.
+    fn take_focus_request(&self) -> Option<FocusRequest> {
         None
     }
 

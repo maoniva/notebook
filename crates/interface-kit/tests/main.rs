@@ -16,6 +16,7 @@ mod followed_text_field;
 mod keyboard_focus;
 mod keys_of_views;
 mod layers;
+mod leaf_focus;
 mod leaf_frames;
 mod list_rooms;
 mod menu;

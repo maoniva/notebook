@@ -90,18 +90,33 @@ impl<A: Clone + 'static> Node<A> {
         self.wrapped.is_some() || self.children.iter().any(Self::holds_wrapped)
     }
 
-    /// Tells every wrapped control what the views beside it describe and did.
-    pub fn tell_wrapped(&mut self, views: &ViewsSeen) {
+    /// Whether it or a view inside it holds a wrapped control or a leaf that follows the views.
+    pub fn holds_views_follower(&self) -> bool {
+        self.wrapped.is_some()
+            || self.leaf_follows_views()
+            || self.children.iter().any(Self::holds_views_follower)
+    }
+
+    fn leaf_follows_views(&self) -> bool {
+        self.leaf.as_ref().is_some_and(|leaf| leaf.follows_views())
+    }
+
+    /// Tells every wrapped control, and every leaf that follows the views, what the views describe and did.
+    pub fn tell_views_followers(&mut self, views: &ViewsSeen) {
         if let Some(wrapped) = &mut self.wrapped {
             wrapped.follow_views(views);
         }
+        if let Some(leaf) = self.leaf.as_ref().filter(|leaf| leaf.follows_views()) {
+            leaf.follow_views(views);
+        }
         for child in &mut self.children {
-            child.tell_wrapped(views);
+            child.tell_views_followers(views);
         }
     }
 
-    /// Takes every wrapped control's focus request, in tree order, onto `requests`.
-    pub fn take_wrapped_focus_requests(&mut self, requests: &mut Vec<FocusRequest>) {
+    /// Takes the focus request of every wrapped control and every leaf that follows the views, in tree order, onto
+    /// `requests`.
+    pub fn take_followers_focus_requests(&mut self, requests: &mut Vec<FocusRequest>) {
         if let Some(request) = self
             .wrapped
             .as_mut()
@@ -109,8 +124,16 @@ impl<A: Clone + 'static> Node<A> {
         {
             requests.push(request);
         }
+        if let Some(request) = self
+            .leaf
+            .as_ref()
+            .filter(|leaf| leaf.follows_views())
+            .and_then(|leaf| leaf.take_focus_request())
+        {
+            requests.push(request);
+        }
         for child in &mut self.children {
-            child.take_wrapped_focus_requests(requests);
+            child.take_followers_focus_requests(requests);
         }
     }
 

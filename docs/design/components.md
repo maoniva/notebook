@@ -321,6 +321,16 @@ wrote to it or the kit ended its composition. A leaf's `ScrollerMoved` still com
 scroller (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through `text-layout` (ADR 0005) as a
 derived value, so a change of its words lays it out and measures it again.
 
+A leaf follows the kit's keyboard focus as a wrapped control does (#569). One that says it follows the views
+(`follows_views`) is told through `follow_views` what the views describe and where the kit's focus is, the same
+`ViewsSeen` a wrapped control is told, at the same times: after each event and before each frame. It asks the kit to
+move the focus through `take_focus_request`, taken and applied as a wrapped control's request is, with the leaves' and
+the wrapped controls' requests in one take in tree order, so the last usable one wins. The rule does not ask where the
+leaf's description is: a leaf whose control is a view around it, as the notebook view's column is around its component,
+reads whether the focus is on that view's control and asks to move the focus there by that control's id. The kit tells
+the followers only while the tree holds a wrapped control or a leaf that follows the views, since telling them
+describes the tree.
+
 ### The notebook view's leaf
 
 The notebook view is a leaf in `notebook-app` (#340), with its content declared a layer of the kind `LeafContent`,
