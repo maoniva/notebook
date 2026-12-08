@@ -2,11 +2,11 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use host_contract::{App, Haptics, HostEventKind, KeyEvent, KeyState, Modifiers};
-use interface_kit::{View, column};
+use interface_kit::{KitApp, View, column};
 use part_timing::{TimedPart, set_part_timing_clock, take_timed_parts};
 
 use crate::view_tree::logged_app::{
-    Log, Logged, Values, letter, log_view, logged, press_key, started,
+    Log, Logged, Model, Values, letter, log_view, logged, press_key, started,
 };
 use crate::view_tree::{at, frame_at, sized};
 
@@ -28,11 +28,16 @@ const fn part(name: &'static str, inside: Option<&'static str>, millis: u64) -> 
     }
 }
 
+fn started_on_the_fixed_clock(root: fn(&Values) -> View<Logged>) -> KitApp<Model, Values, Logged> {
+    let app = started(root, Haptics::NotPlayed);
+    set_part_timing_clock(clock_a_millisecond_on_each_read);
+    let _parts_of_the_start = take_timed_parts();
+    app
+}
+
 #[test]
 fn a_key_s_frame_is_timed_part_by_part_with_each_stamp_of_the_values_apart() {
-    let mut app = started(log_view, Haptics::NotPlayed);
-    set_part_timing_clock(clock_a_millisecond_on_each_read);
-    let _before_the_key = take_timed_parts();
+    let mut app = started_on_the_fixed_clock(log_view);
 
     press_key(&mut app, 10, letter("n"));
     app.draw_frame(frame_at(20));
@@ -66,9 +71,7 @@ fn log_widening_a_view(values: &Values) -> View<Logged> {
 #[test]
 fn a_key_that_changes_what_layout_reads_is_laid_out_inside_applying_the_key_and_again_in_its_frame()
 {
-    let mut app = started(log_widening_a_view, Haptics::NotPlayed);
-    set_part_timing_clock(clock_a_millisecond_on_each_read);
-    let _before_the_key = take_timed_parts();
+    let mut app = started_on_the_fixed_clock(log_widening_a_view);
 
     press_key(&mut app, 10, letter("n"));
     app.draw_frame(frame_at(20));
@@ -92,9 +95,7 @@ fn a_key_that_changes_what_layout_reads_is_laid_out_inside_applying_the_key_and_
 
 #[test]
 fn a_key_s_release_is_not_timed_as_applying_a_key() {
-    let mut app = started(log_view, Haptics::NotPlayed);
-    set_part_timing_clock(clock_a_millisecond_on_each_read);
-    let _before_the_release = take_timed_parts();
+    let mut app = started_on_the_fixed_clock(log_view);
 
     app.handle_event(at(
         10,

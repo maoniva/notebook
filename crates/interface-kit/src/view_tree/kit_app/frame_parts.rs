@@ -5,7 +5,7 @@ use reactive_values::{CheckSwitch, check_derived_values, check_switch};
 
 use crate::animation::set_current_frame_time;
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::kit_app::timed_parts::BUILDING_THE_DISPLAY_LIST;
+use crate::view_tree::kit_app::timed_parts::DISPLAY_LIST;
 use crate::view_tree::layer::{FrameDrawing, check_layer_keys};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -26,7 +26,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         frame: &FrameDrawing,
         paste_control: PasteControl,
     ) -> Group {
-        time_part(BUILDING_THE_DISPLAY_LIST, || {
+        time_part(DISPLAY_LIST, || {
             self.untimed_root_group_with_overlays(frame, paste_control)
         })
     }

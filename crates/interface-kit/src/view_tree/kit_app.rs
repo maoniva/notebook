@@ -44,7 +44,7 @@ mod warming_up;
 mod window_focus;
 
 use event_kinds::{is_about_the_host, is_key_press};
-use timed_parts::{APPLYING_A_KEY, LAYING_OUT, UPDATING_THE_VIEW_TREE};
+use timed_parts::{APPLY_KEY, LAYOUT, VIEW_TREE_UPDATE};
 
 /// What an app gives the kit's app: its model and the plain functions around it.
 #[derive(Debug)]
@@ -301,7 +301,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn lay_out(&mut self, area: Size, scale: f32) {
-        time_part(LAYING_OUT, || self.untimed_lay_out(area, scale));
+        time_part(LAYOUT, || self.untimed_lay_out(area, scale));
     }
 
     fn untimed_lay_out(&mut self, area: Size, scale: f32) {
@@ -310,7 +310,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             time: self.now,
             host_state: self.state,
         };
-        let root = time_part(UPDATING_THE_VIEW_TREE, || {
+        let root = time_part(VIEW_TREE_UPDATE, || {
             self.tree.update_layout_tree(&mut self.layouts, mounting)
         });
         if self.laid_out_area != Some(area) {
@@ -340,7 +340,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    fn apply_event(&mut self, event: &HostEvent) -> EventOutcome {
+    fn untimed_handle_event(&mut self, event: &HostEvent) -> EventOutcome {
         set_current_frame_time(self.frame_time, event.time);
         self.now = event.time;
         let revision_before = revision();
@@ -396,9 +396,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, V, A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         if is_key_press(&event) {
-            return time_part(APPLYING_A_KEY, || self.apply_event(&event));
+            return time_part(APPLY_KEY, || self.untimed_handle_event(&event));
         }
-        self.apply_event(&event)
+        self.untimed_handle_event(&event)
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
