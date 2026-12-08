@@ -34,10 +34,8 @@ impl NotebookShell {
     }
 
     pub(super) fn ask_for_focus(&mut self, control: ControlId, cause: FocusCause) {
-        if self.focus_is_on(control) {
-            return;
-        }
-        self.focus_request = Some(FocusRequest::MoveTo { control, cause });
+        self.focus_request =
+            (!self.focus_is_on(control)).then_some(FocusRequest::MoveTo { control, cause });
     }
 
     pub(super) const fn take_focus_request(&mut self) -> Option<FocusRequest> {

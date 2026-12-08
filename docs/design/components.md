@@ -347,7 +347,9 @@ focus of its own (#526): it takes a key only while the kit's focus, as `ViewsSee
 notebook view, and leaves Ctrl+Tab and every key for another control to the kit. As the kit's focus moves onto or off
 the notebook view, the shell focuses or unfocuses the notebook view in its model and starts or stops its text input,
 or hands it to the search field. A press on note text, Escape in search, a dialog closing and note actions ask the kit
-to move the focus with `take_focus_request`, as search opening asks for its field.
+to move the focus with `take_focus_request`, as search opening asks for its field. A dialog opening asks for nothing:
+the dialog is an overlay that draws its own focus and holds the text input for its field, while the kit's focus stays
+on the control that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus").
 
 ## The node
 

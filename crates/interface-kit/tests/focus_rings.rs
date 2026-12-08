@@ -1,8 +1,8 @@
 use drawing::{DisplayItem, DisplayList, PathStep};
 use host_contract::{App, Haptics, Key, NamedKey};
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlStates, KitApp, Role, View, button,
-    column,
+    ControlDescription, ControlDescriptions, ControlId, ControlStates, KitApp, Role, Theme, View,
+    button, column,
 };
 
 use crate::view_tree::logged_app::{
@@ -13,7 +13,7 @@ use crate::view_tree::{frame_at, rect, sized};
 fn ring_spans(display_list: &DisplayList, origin_x: f32, found: &mut Vec<(f32, f32)>) {
     for item in display_list.items() {
         match item {
-            DisplayItem::StrokePath { path, .. } => {
+            DisplayItem::StrokePath { path, colour, .. } if *colour == Theme::LIGHT.focus_ring => {
                 let xs = path.steps().iter().map(|step| match step {
                     PathStep::MoveTo(to) | PathStep::LineTo(to) | PathStep::CubicTo(_, _, to) => {
                         to.x

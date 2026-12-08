@@ -248,9 +248,9 @@ ring, the menus and the dialogs over it. The sections below say what each part s
   the list shows the notebook's notes.
 - **Described** inside the group "Notes Sidebar", which the shell describes with the sidebar. The header's buttons
   and the search field are described before the note list, though they draw over its rows on the strip, so the focus
-  goes from the header's buttons to the search field, the note list and the notebook switcher, as before. The shell
-  keeps the keyboard's focus, which the kit's focus follows, finds its stops and their order in what the views
-  describe (#529), and follows the focus a view takes, such as by a press on the search field.
+  goes from the header's buttons to the search field, the note list and the notebook switcher, as before. The kit's
+  keyboard focus finds its stops and their order in what the views describe (#529), and the shell keeps no focus of
+  its own: it follows the kit's through `ViewsSeen::focus`, such as after a press on the search field (#526).
 - **Text input.** The search field holds its own text input document, which the kit lends the host while the field
   has the focus. The shell starts the notebook view's text input only while the notebook view has the focus. As the
   focus goes from the notebook view to the search field the shell sends no stop, since the field's start, which goes

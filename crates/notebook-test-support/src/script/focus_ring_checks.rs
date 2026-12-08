@@ -23,8 +23,8 @@ pub(in crate::script) fn check_focus_drawn(
     let Some(frame) = frame else {
         return Err(format!("{expected}, but no frame was drawn"));
     };
-    let ring_colour = themes(appearance).1.focus_ring;
     let ring_colours = [Appearance::Light, Appearance::Dark].map(|each| themes(each).1.focus_ring);
+    let ring_colour = ring_colours[usize::from(appearance == Appearance::Dark)];
     let rings: Vec<(Rect, f32, Colour)> = drawn_items(frame)
         .into_iter()
         .filter(|item| ring_colours.contains(&item.colour))
@@ -42,7 +42,7 @@ pub(in crate::script) fn check_focus_drawn(
         [colour] if *colour == ring_colour => return Ok(()),
         [_] => {
             return Err(format!(
-                "{expected} in the theme's colour, but the last frame drew it in the other appearance's"
+                "{expected} in the theme's colour, but the last frame drew it in another appearance's"
             ));
         }
         [] => {}
@@ -53,15 +53,18 @@ pub(in crate::script) fn check_focus_drawn(
             ));
         }
     }
-    let rings: Vec<(Rect, f32)> = rings
+    let rings_in_theme_colour: Vec<(Rect, f32)> = rings
         .into_iter()
         .filter(|&(_, _, colour)| colour == ring_colour)
         .map(|(ring, width, _)| (ring, width))
         .collect();
-    if rings.is_empty() {
+    if rings_in_theme_colour.is_empty() {
         return Err(format!("{expected}, but the last frame drew none"));
     }
-    let drawn: Vec<String> = rings.iter().map(|&(ring, _)| rect_words(ring)).collect();
+    let drawn: Vec<String> = rings_in_theme_colour
+        .iter()
+        .map(|&(ring, _)| rect_words(ring))
+        .collect();
     Err(format!(
         "{expected}, but the last frame drew it around {}",
         drawn.join(" and ")
