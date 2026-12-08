@@ -3,8 +3,8 @@
 //! method's events and the wheel's deltas, the rules for wakes from another thread, and the time a thread itself has
 //! worked, which the time limit on a derived value reads.
 //!
-//! None of it calls a platform's libraries but the thread's clock, read through `rustix` on every platform a host
-//! runs on, so all of it is built and tested on every platform.
+//! None of it calls a platform's libraries but the thread's processor clock, read through `rustix` on every platform
+//! a host runs on, so all of it is built and tested on every platform.
 
 /// Where each platform keeps an app's data folder, as pure functions of what the environment holds.
 ///
@@ -22,8 +22,8 @@ mod key_store_check;
 mod platform_clipboard;
 mod platform_input;
 mod platform_key_store;
-mod thread_clock;
 mod thread_wakes;
+mod thread_working_time;
 mod warm_up;
 
 pub use fallback_preferences::fallback_preferences;
@@ -37,6 +37,6 @@ pub use platform_clipboard::{
 };
 pub use platform_input::{InputMethodEvent, WheelDelta};
 pub use platform_key_store::{PlatformKeyStore, SecretWrite};
-pub use thread_clock::thread_working_time;
 pub use thread_wakes::ThreadWakes;
+pub use thread_working_time::thread_working_time;
 pub use warm_up::{AppActivity, WarmUp};

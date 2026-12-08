@@ -24,7 +24,7 @@ use std::time::Instant;
 
 use geometry::Size;
 use host_contract::HostAbilities;
-pub use host_shared::{FirstUse, FirstUseArrangement, thread_working_time};
+pub use host_shared::{FirstUse, FirstUseArrangement};
 
 pub use event_loop::run;
 pub use file_key_store::FileKeyStore;

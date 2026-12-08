@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use host_shared::thread_working_time;
 use reactive_values::{
-    CheckSwitch, Reactive, Readable, WorkerState, check_derived_values, derived, scope,
-    set_check_switch, set_time_limit_clock, worker_on,
+    CheckSwitch, Reactive, Readable, WorkerState, check_derived_values, derived,
+    offer_time_limit_clock, scope, set_check_switch, set_time_limit_clock, worker_on,
 };
 
 thread_local! {
@@ -35,7 +35,7 @@ fn work_until_the_thread_has_worked_for_millis(millis: u64) -> bool {
 
 #[cfg(debug_assertions)]
 #[test]
-fn a_derived_value_that_works_past_the_limit_on_the_thread_s_clock_panics_naming_it_in_a_debug_build()
+fn a_derived_value_that_works_past_the_limit_by_the_thread_s_working_time_panics_naming_it_in_a_debug_build()
  {
     set_time_limit_clock(thread_working_time);
     let (slow, _owner) = scope("slow", || {
@@ -69,6 +69,41 @@ fn a_derived_value_that_waits_past_the_limit_without_working_is_not_held_to_it()
     assert!(waits.get());
 }
 
+#[cfg(debug_assertions)]
+#[test]
+fn a_thread_offered_its_working_time_is_held_to_the_limit_by_it() {
+    offer_time_limit_clock(thread_working_time);
+    let (slow, _owner) = scope("slow", || {
+        derived("slow on purpose", || {
+            work_until_the_thread_has_worked_for_millis(20)
+        })
+    });
+
+    let message = crate::panic_message(|| {
+        let _ = slow.get();
+    });
+
+    assert_eq!(
+        message,
+        "the value `slow on purpose` was worked out for longer than the time limit of 4 ms: move the work into a \
+         worker value"
+    );
+}
+
+#[test]
+fn a_clock_set_before_the_offer_of_the_thread_s_working_time_stays() {
+    time_limit_reads_a_fixed_clock_to_compare_literal_millis();
+    offer_time_limit_clock(thread_working_time);
+    let (slow, _owner) = scope("slow", || {
+        derived("slow on purpose", || {
+            work_until_the_thread_has_worked_for_millis(20)
+        })
+    });
+
+    assert!(slow.get());
+}
+
+#[cfg(debug_assertions)]
 #[test]
 fn a_thread_given_no_clock_times_nothing() {
     let (slow, _owner) = scope("slow", || {

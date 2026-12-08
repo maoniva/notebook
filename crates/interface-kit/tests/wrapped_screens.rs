@@ -139,7 +139,7 @@ fn screens_under_and_over(values: &ScreenValues) -> View<NoAction> {
 fn started_screens(draws_selection: bool) -> (ScreensApp, Rc<RefCell<Screens>>) {
     set_time_limit_clock(stopped_clock);
     let screens = Rc::new(RefCell::new(Screens::default()));
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Rc::clone(&screens),
         make_values,
         stamp_values,
@@ -258,7 +258,7 @@ fn counter_under_a_settler(values: &ScreenValues) -> View<NoAction> {
 fn an_event_a_wrapped_control_settles_unused_reaches_no_control_under_it() {
     set_time_limit_clock(stopped_clock);
     let screens = Rc::new(RefCell::new(Screens::default()));
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Rc::clone(&screens),
         make_values,
         stamp_values,
@@ -294,7 +294,7 @@ fn counter_alone(values: &ScreenValues) -> View<NoAction> {
 
 fn started_with_root(root: fn(&ScreenValues) -> View<NoAction>) -> ScreensApp {
     set_time_limit_clock(stopped_clock);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Rc::new(RefCell::new(Screens::default())),
         make_values,
         stamp_values,

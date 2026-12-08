@@ -23,12 +23,11 @@ use std::time::Instant;
 use geometry::Size;
 use host::window::{
     FirstUse, FirstUseArrangement, WindowOptions, cache_folder, check_key_store, data_folder,
-    emoji_font, run, thread_working_time,
+    emoji_font, run,
 };
 use notebook_app::{APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces};
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync_net::{ProgramSync, SYNC_FILE_PART, start_program_sync};
-use reactive_values::set_time_limit_clock;
 
 const WINDOW_TITLE: &str = "Notebook";
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
@@ -55,7 +54,6 @@ fn main() -> ExitCode {
 
 fn open_notebook() -> Result<(), Box<dyn Error>> {
     let program_started = Instant::now();
-    set_time_limit_clock(thread_working_time);
     let data_folder = data_folder(APP_IDENTIFIER);
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])?;
     let sync = start_program_sync(part_work).unwrap_or_else(|refused| {

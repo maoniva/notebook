@@ -25,12 +25,21 @@ thread_local! {
     static TIME_LIMIT_CLOCK: Cell<Option<fn() -> Duration>> = const { Cell::new(None) };
 }
 
-/// Sets the clock this thread's time limit reads, as time since any fixed moment.
+/// Sets the clock this thread's time limit reads, as time since any fixed moment, so a test runs with a clock of its
+/// own.
 ///
-/// A program gives the time its interface thread itself has worked, which its host reads, and a test of the limit
-/// gives a fixed clock. Until a clock is set, the thread times nothing.
+/// Until a clock is set or offered, the thread times nothing.
 pub fn set_time_limit_clock(clock: fn() -> Duration) {
     TIME_LIMIT_CLOCK.set(Some(clock));
+}
+
+/// Sets the clock this thread's time limit reads unless one is set already.
+///
+/// A host offers the time its interface thread itself has worked as it starts, and a clock a test set before stays.
+pub fn offer_time_limit_clock(clock: fn() -> Duration) {
+    if TIME_LIMIT_CLOCK.get().is_none() {
+        set_time_limit_clock(clock);
+    }
 }
 
 fn read_time_limit_clock() -> Option<Duration> {
@@ -142,9 +151,7 @@ fn run_recording_held_to_time_limit<T>(
 }
 
 fn count_as_inner_run_of_the_running_value(started: Duration) -> Duration {
-    let ran_for = read_time_limit_clock()
-        .unwrap_or(started)
-        .saturating_sub(started);
+    let ran_for = read_time_limit_clock().map_or(Duration::ZERO, |now| now.saturating_sub(started));
     GRAPH.with(|graph| {
         if let Some(outer) = graph.running.borrow_mut().last_mut() {
             outer.time_in_inner_runs += ran_for;

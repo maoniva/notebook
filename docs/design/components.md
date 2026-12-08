@@ -100,15 +100,16 @@ read, and the check fails screen code that calls it too, as it does `set_up_in_s
 - **A write made while a derived value runs** panics in debug builds, naming the value written and the derived value
   that ran. A derived value has no effects.
 - **The time limit** (#325): a derived value, or a worker value's inputs, whose own run takes longer than the limit
-  panics in debug builds, which fails a script on the test host, naming the value. Its own run leaves out the time
-  of the values it brings up to date inside it and of sending a worker value's request, so the panic names the
-  value to fix; the check switch's second run is not timed. The limit is 4 ms of the clock a thread is given with
-  `set_time_limit_clock`, in one place in `graph.rs`, until #334 sets it from a measurement of the debug build. The
-  programs give their interface thread the time it itself has worked, which `host-shared` reads from the thread's
-  processor clock (#542), not the clock on the wall, so a run the system puts aside on a loaded machine, or one that
-  waits, is not held to it; the crate stays without a dependency and builds for the web. A test of the limit gives a
-  fixed clock, or the thread's own clock, and a thread given no clock, as in the other test programs, times nothing.
-  Release builds time nothing.
+  panics in debug builds, naming the value. Its own run leaves out the time of the values it brings up to date
+  inside it and of sending a worker value's request, so the panic names the value to fix; the check switch's second
+  run is not timed. The limit is 4 ms, in one place in `graph.rs`, until #334 sets it from a measurement of the debug
+  build, of the time the thread itself has worked (#542), not the clock on the wall, so a run the system puts aside
+  on a loaded machine, or one that waits, is not held to it. `host-shared` reads that time from the thread's
+  processor clock, and each host offers it to its interface thread as it starts, with `offer_time_limit_clock`: the
+  Linux host, `host-apple`'s scroll view host for macOS and iOS, and the test host; the kit's tests offer it as they
+  make a kit app. `reactive-values` itself depends on nothing outside its tests and builds for the web. A clock a
+  test set before, with `set_time_limit_clock`, stays: a script's stopped clock, or a fixed clock in a test of the
+  limit. A thread offered no clock times nothing. Release builds time nothing.
 
 ### Worker values
 
@@ -884,7 +885,8 @@ that glides.
 - As built (#327): a script on a page of controls turns the check switch on, and the kit's app works out every derived
   value again after each frame, panicking with the missed read, which fails the script. Since #331 the scripts of the
   notebook run with it on too, now that `NotebookApp` runs on the kit's app. A script's time limit on a derived value reads a stopped
-  clock, so a slow machine fails no script; the limit is tested in `reactive-values`.
+  clock, which stays over the test host's offer of the thread's working time, so a slow machine fails no script; the
+  limit is tested in `reactive-values`.
 - As built (#329): with the check switch on, before the derived values are worked out again, the kit fails a frame
   whose display list holds two layer groups of one key, and runs the item check: for each view that shows in a layer
   whose content number is the last frame's, its items, drawn again, and its place in the layer must equal the last
