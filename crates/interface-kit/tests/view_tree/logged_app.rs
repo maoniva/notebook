@@ -1,9 +1,12 @@
 use geometry::Size;
+use host_contract::ModifierKey;
 use host_contract::{
     App, EventOutcome, Haptics, HostEvent, HostEventKind, Key, KeyEvent, KeyState, Modifiers,
     NamedKey,
 };
-use interface_kit::{ControlId, DescribesControls, KitApp, KitParts, Role, Style, View, column};
+use interface_kit::{
+    ControlId, ControlState, DescribesControls, KitApp, KitParts, Role, Style, View, column,
+};
 use reactive_values::{Reactive, set_time_limit_clock};
 
 use super::{at, frame_at, never_kept, sized, state, stopped_clock};
@@ -20,6 +23,16 @@ pub enum Logged {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Log(Vec<Logged>);
+
+impl Log {
+    pub const fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub const fn len(&self) -> usize {
+        self.0.len()
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Model {
@@ -90,6 +103,22 @@ pub fn press_key(app: &mut KitApp<Model, Values, Logged>, millis: u64, key: Key)
         millis,
         HostEventKind::Key(key_event(key, Modifiers::NONE)),
     ))
+}
+
+pub fn press_control_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> EventOutcome {
+    app.handle_event(at(
+        millis,
+        HostEventKind::Key(key_event(tab(), Modifiers::NONE.with(ModifierKey::Control))),
+    ))
+}
+
+pub fn focused(app: &KitApp<Model, Values, Logged>) -> Vec<ControlId> {
+    app.control_descriptions()
+        .as_slice()
+        .iter()
+        .filter(|description| description.states.contains(ControlState::Focused))
+        .map(|description| description.id)
+        .collect()
 }
 
 pub fn letter(letter: &str) -> Key {

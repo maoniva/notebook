@@ -9,6 +9,7 @@ mod dialog_overlay;
 mod drawing;
 mod easing_numbers;
 mod fading;
+mod focus_at_start;
 mod followed_text_field;
 mod keyboard_focus;
 mod keys_of_views;

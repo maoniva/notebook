@@ -14,7 +14,7 @@ use taffy::prelude::length;
 
 use crate::animation::set_current_frame_time;
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
-use crate::keyboard_focus::{FocusCause, KeyboardFocus};
+use crate::keyboard_focus::KeyboardFocus;
 use crate::theme::Theme;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::layer::{FrameDrawing, LayerKind, ROOT_PATH};
@@ -69,7 +69,8 @@ pub struct KitParts<M, V, A> {
 /// the views described in tree order, unless a view is marked to have it at the start. A key goes to every wrapped
 /// control first, the topmost first, then to the focus's own keys, then to the focused view, or the root while the
 /// focus is on the main control, and up through the views around it, then to the app's `other_events`; Escape goes to
-/// the focus's own keys only once the views did not take it.
+/// the focus's own keys only once the views did not take it. Escape, and a focused view that is gone or disabled,
+/// give the focus back to the view marked to have it at the start while that may have it, else to the main control.
 ///
 /// While a leaf that holds a text input document has the focus, the kit starts the host's text input with it and
 /// lends the host that document, and stops the text input when the focus leaves it.
@@ -97,7 +98,6 @@ pub struct KitApp<M, V, A> {
     scale: Reactive<f32>,
     state: Option<HostState>,
     focus: KeyboardFocus,
-    focus_at_start: ControlId,
     requests: KitRequests<A>,
     pointer_holder: Option<(Rc<dyn Leaf<A>>, Point)>,
     text_input_control: Option<ControlId>,
@@ -150,9 +150,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mut layouts = TaffyTree::new();
         layouts.disable_rounding();
         let mut focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
-        let focus_at_start = tree.focused_at_start().unwrap_or_else(|| focus.main());
-        if focus_at_start != focus.main() {
-            focus.move_to(focus_at_start, FocusCause::App);
+        if let Some(focused_at_start) = tree.focused_at_start() {
+            focus.start_on(focused_at_start);
         }
         Self {
             model: Some(model),
@@ -170,7 +169,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             scale,
             state: None,
             focus,
-            focus_at_start,
             requests: KitRequests::new(),
             pointer_holder: None,
             text_input_control: None,

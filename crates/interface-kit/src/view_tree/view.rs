@@ -289,8 +289,8 @@ impl<A> View<A> {
         self
     }
 
-    /// The view having the keyboard's focus when the app starts: the view itself if it is described, or the first
-    /// control its leaf describes.
+    /// The view having the keyboard's focus when the app starts, and getting it back on Escape or when the focused
+    /// view is gone or disabled: the view itself if it is described, or the first control its leaf describes.
     #[must_use]
     pub const fn focused_at_start(mut self) -> Self {
         self.focused_at_start = true;

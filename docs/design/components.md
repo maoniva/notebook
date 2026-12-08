@@ -386,8 +386,15 @@ app area's size.
   for Return or Space, its press; then up through the views around it, each its leaf and then its `on_key`; then to
   `other_events`. Since the focus's own keys come first, as in `notebook-app` today, a focused leaf never sees Tab or
   Left and Right in a group of buttons. Escape is the exception: it goes to the views first, and gives the
-  focus back to the main control only when none took it, so a text field cancels with it and keeps the focus. A view
-  marked `focused_at_start` has the focus when the app starts. A control inside a text field, such as its clear
+  focus back only when none took it, so a text field cancels with it and keeps the focus. A view
+  marked `focused_at_start` has the focus when the app starts. Escape that no view takes, a focused control that is
+  gone or disabled when the next key comes, and `FocusRequest::BackToStart` share one rule
+  (`KeyboardFocus::go_back_to_start`, #534): the focus goes back to the view focused at start while it is described
+  and not disabled, and to the main control otherwise, Escape from the main control too, so in the notebook the
+  notebook view gets it back after Escape on a sidebar's control. Escape leaves whether the focus is drawn as it was,
+  and Escape while the focus is already where it would go back to is not taken, so it goes on to `other_events`. An
+  app with no view focused at start goes back to the main control. A dialog still gives the
+  focus back to where it was when it opened. A control inside a text field, such as its clear
   button, is no stop of the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the focus.
   A press of the primary button stops drawing the focus, and when no wrapped control took it and the topmost view
   under it that takes the pointer is a leaf that takes the focus, that leaf gets it. A scroll that no
@@ -492,7 +499,8 @@ root that holds no wrapped control lies among the wrapped screens. So:
   describes the control. A request made while an event's actions are applied, in an event that does not lay the tree out
   again, is first tried by the next frame, so its wait ends with the frame after that one. A frame handed out again
   while `keeps_last_frame` holds is not drawn and does not end a wait. A request for a control that is described and
-  disabled, or a `BackToStart` whose control is not usable, is dropped, as `KeyboardFocus::keep_among` would drop it.
+  disabled is dropped, as `KeyboardFocus::keep_among` would drop it, and a `BackToStart` whose view focused at start
+  is not usable moves the focus to the main control, as Escape does (#534).
   `WrappedControl::keyboard_focus` and `ViewsSeen::focused_by_views` stay until the notebook's shell follows the kit's
   focus (#526). While a wrapped control still names a `keyboard_focus`, the kit's focus follows it after the controls
   are told, so it overrides that control's own request.
