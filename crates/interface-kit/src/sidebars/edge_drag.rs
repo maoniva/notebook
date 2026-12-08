@@ -34,20 +34,24 @@ impl Sidebars {
     ) -> SidebarsResponse {
         self.advance(time);
         let primary = pointer.button == Some(PointerButton::Primary);
-        match (pointer.phase, self.drag) {
-            (PointerPhase::Move | PointerPhase::Enter, Some(_)) => {
+        let dragged = self.drag.map(|drag| drag.side == side);
+        match (pointer.phase, dragged) {
+            (PointerPhase::Move | PointerPhase::Enter, Some(true)) => {
                 self.set_dragged_width(pointer.position.x);
                 taken()
             }
-            (PointerPhase::Up, Some(_)) if primary => {
+            (PointerPhase::Up, Some(true)) if primary => {
                 self.drag = None;
                 taken()
             }
-            (PointerPhase::Leave, Some(drag)) if drag.side == side => taken(),
-            (PointerPhase::Cancel, Some(_)) => {
+            (PointerPhase::Cancel, Some(true)) => {
                 self.drag = None;
                 taken()
             }
+            (PointerPhase::Leave, Some(true)) => SidebarsResponse {
+                redraw: false,
+                ..taken()
+            },
             (PointerPhase::Down, None) if primary && pointer.kind != PointerKind::Finger => {
                 self.start_drag(side, pointer.position)
             }
@@ -75,6 +79,12 @@ impl Sidebars {
             Point::new(left, 0.0),
             Size::new(handle_width, self.area().height),
         )
+    }
+
+    /// Whether the view of `side`'s inner edge lies under `point` while the edge drags.
+    #[must_use]
+    pub fn edge_holds(&self, side: SidebarSide, point: Point) -> bool {
+        self.edge_drags(side) && self.edge_place(side).contains(point)
     }
 
     pub(super) fn take_room_for_drag(&mut self, widened_by: f32) {

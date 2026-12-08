@@ -116,7 +116,8 @@ pub struct SidebarPlaces {
 /// What the division did with a pointer event or a scroll.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SidebarsResponse {
-    /// The event was the division's own: a press, a move or a release of a drag of an edge, or a sideways swipe.
+    /// The event was the division's own: a press, a move, a leave or a release of a drag of an edge, or a sideways
+    /// swipe.
     pub taken: bool,
     /// The pointer is over an edge that drags, or drags one, so that it takes the shape for resizing sideways.
     pub over_edge: bool,
@@ -435,9 +436,7 @@ impl Sidebars {
         }
     }
 
-    /// Whether the edge of `side` takes a press that drags it: while the sidebar is open far enough.
-    #[must_use]
-    pub fn edge_drags(&self, side: SidebarSide) -> bool {
+    fn edge_drags(&self, side: SidebarSide) -> bool {
         self.place_of(side).progress > EDGE_DRAGS_FROM_PROGRESS
     }
 }

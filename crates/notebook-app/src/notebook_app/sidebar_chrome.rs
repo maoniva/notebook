@@ -183,6 +183,28 @@ fn placed_at(rect: Option<Rect>) -> Style {
     }
 }
 
+#[derive(Clone, Copy)]
+struct SidebarEdgeNames {
+    view: &'static str,
+    place: &'static str,
+    pointer: fn(PointerEvent, HostTime) -> AppNews,
+}
+
+fn sidebar_edge_names(sidebar: Sidebar) -> SidebarEdgeNames {
+    match sidebar {
+        Sidebar::Notes => SidebarEdgeNames {
+            view: "notes sidebar edge",
+            place: "notes sidebar edge place",
+            pointer: |pointer, time| AppNews::SidebarEdgePointer(Sidebar::Notes, pointer, time),
+        },
+        Sidebar::Info => SidebarEdgeNames {
+            view: "info sidebar edge",
+            place: "info sidebar edge place",
+            pointer: |pointer, time| AppNews::SidebarEdgePointer(Sidebar::Info, pointer, time),
+        },
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct SidebarEdgeValues {
     sidebar: Sidebar,
@@ -191,13 +213,12 @@ pub(super) struct SidebarEdgeValues {
 
 impl SidebarEdgeValues {
     fn of(shell: &NotebookShell, sidebar: Sidebar) -> Self {
-        let name = match sidebar {
-            Sidebar::Notes => "notes sidebar edge place",
-            Sidebar::Info => "info sidebar edge place",
-        };
         Self {
             sidebar,
-            place: Reactive::new(name, shell.sidebar_edge_place(sidebar)),
+            place: Reactive::new(
+                sidebar_edge_names(sidebar).place,
+                shell.sidebar_edge_place(sidebar),
+            ),
         }
     }
 
@@ -206,18 +227,11 @@ impl SidebarEdgeValues {
     }
 
     pub(super) fn view(self) -> View<AppNews> {
-        let (name, pointer): (_, fn(PointerEvent, HostTime) -> AppNews) = match self.sidebar {
-            Sidebar::Notes => ("notes sidebar edge", |pointer, time| {
-                AppNews::SidebarEdgePointer(Sidebar::Notes, pointer, time)
-            }),
-            Sidebar::Info => ("info sidebar edge", |pointer, time| {
-                AppNews::SidebarEdgePointer(Sidebar::Info, pointer, time)
-            }),
-        };
+        let names = sidebar_edge_names(self.sidebar);
         column(Vec::new())
-            .named(name)
+            .named(names.view)
             .style_from(self.place, |place| placed_at(*place))
-            .on_pointer(pointer)
+            .on_pointer(names.pointer)
     }
 }
 

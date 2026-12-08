@@ -229,9 +229,9 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
 fn described_desktop_sidebar(
     name: &'static str,
     label: &'static str,
-    panel_views: Vec<View<AppNews>>,
+    sidebar_views: Vec<View<AppNews>>,
 ) -> View<AppNews> {
-    described_side_pane(name, label, column(panel_views).style(WHOLE_AREA))
+    described_side_pane(name, label, column(sidebar_views).style(WHOLE_AREA))
         .hit_kind(HitKind::Control)
 }
 

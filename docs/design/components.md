@@ -501,12 +501,12 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
 root that holds no wrapped control lies among the wrapped screens. So:
 
 - A pointer or scroll event over such a child, the topmost that takes the pointer there, goes first to the wrapped
-  controls in the children above it, then to the views and scrollers, then to the wrapped controls in the children
-  under it. A mouse's press, either button, on a view that takes the pointer there is the views' even when no view
-  takes the press itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does
-  not reach the notebook view (#563), nor a right click on the toolbar's bar; a finger's or a pen's press with nothing to
-  take it still goes on to them, which on the desktop's sidebars only hides the toolbar, and no desktop host sends one. A pointer
-  pressed on the views stays theirs until it is let go, with every other event going as before.
+  controls in the children above it, then to the views and scrollers, then to the wrapped controls in the children under
+  it. A mouse's press, either button, on a view that takes the pointer there is the views' even when no view takes the
+  press itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does not reach the
+  notebook view (#563), nor a right click on the toolbar's bar; a finger's or a pen's press with nothing to take it
+  still goes on to them, which on the desktop's sidebars only hides the toolbar, and no desktop host sends one. A
+  pointer pressed on the views stays theirs until it is let go, with every other event going as before.
 - A finger pressed on a list's row is offered to the wrapped controls under the list too, so that a pan the screen
   under the list follows still starts there: a move that screen takes lets go of the row, and once the row's swipe
   starts, every wrapped control is offered a `Cancel` of the finger.

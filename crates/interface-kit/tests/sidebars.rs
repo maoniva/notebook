@@ -544,5 +544,44 @@ fn the_pointer_leaving_an_edge_while_it_drags_is_still_over_it() {
         &mouse(PointerPhase::Leave, 1300.0, 300.0),
         at(20),
     );
-    assert_eq!((left.taken, left.over_edge), (true, true));
+    assert_eq!(
+        (left.taken, left.over_edge, left.redraw),
+        (true, true, false)
+    );
+}
+
+#[test]
+fn the_other_edge_s_events_leave_a_drag_alone() {
+    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT).opened(
+        OpenSidebars {
+            left: true,
+            right: true,
+        },
+        room(1400.0, WindowGrowth::EitherSide),
+        at(0),
+    );
+    sidebars.drag_edge(
+        SidebarSide::Left,
+        &mouse(PointerPhase::Down, 250.0, 300.0),
+        at(10),
+    );
+    let left = sidebars.drag_edge(
+        SidebarSide::Right,
+        &mouse(PointerPhase::Leave, 1180.0, 300.0),
+        at(20),
+    );
+    let moved = sidebars.drag_edge(
+        SidebarSide::Right,
+        &mouse(PointerPhase::Move, 300.0, 300.0),
+        at(30),
+    );
+    assert_eq!(
+        (
+            left.taken,
+            left.over_edge,
+            moved.taken,
+            sidebars.widths().left
+        ),
+        (false, false, false, 250.0)
+    );
 }

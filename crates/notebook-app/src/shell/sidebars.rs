@@ -132,7 +132,7 @@ impl NotebookShell {
         self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
             [SidebarSide::Left, SidebarSide::Right]
                 .into_iter()
-                .any(|side| sidebars.edge_drags(side) && sidebars.edge_place(side).contains(point))
+                .any(|side| sidebars.edge_holds(side, point))
         })
     }
 
