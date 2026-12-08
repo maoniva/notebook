@@ -103,3 +103,19 @@ fn a_part_that_panics_is_recorded_and_the_next_part_runs_inside_no_other() {
         vec![part("stamp_values", None, 1), part("layout", None, 1)]
     );
 }
+
+fn clock_that_panics() -> Duration {
+    panic!("the clock fails")
+}
+
+#[test]
+fn a_part_whose_clock_panics_is_not_recorded_and_the_next_part_runs_inside_no_other() {
+    set_part_timing_clock(clock_that_panics);
+
+    let unwound = catch_unwind(AssertUnwindSafe(|| time_part("stamp_values", || {})));
+    set_part_timing_clock(clock_a_millisecond_on_each_read);
+    time_part("layout", || {});
+
+    assert!(unwound.is_err());
+    assert_eq!(take_timed_parts(), vec![part("layout", None, 1)]);
+}

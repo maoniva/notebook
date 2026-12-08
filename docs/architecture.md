@@ -357,7 +357,7 @@ the sync engine.
     import, a handle inside a type of the crate's own held in a holder, and a holder in a return type are not seen
     (`docs/not-yet.md`).
 28. The crates on the interface thread do no blocking work. A crate `layers.toml` lists under `no-blocking-work`,
-    `reactive-values`, `interface-kit` and the three screen crates, depends on no crate under `blocking-work`,
+    `reactive-values`, `part-timing`, `interface-kit` and the three screen crates, depends on no crate under `blocking-work`,
     `notebook-store`, `notebook-store-sqlite`, `notebook-library` and `notebook-sync-net`, directly or through
     another crate, in its tests too; and its `src/` names no `std::fs`, `std::net`, `unix::fs`, `unix::net` or `thread::sleep`,
     following a renamed or glob import of `std` or `std::thread`. Such work goes
@@ -368,7 +368,7 @@ the sync engine.
     its tests included, never turns on `part-timing`'s feature `on`. `notebook-desktop`'s feature `part-timing`
     turns it on, which the speed measurement's build (`build_programs` in `xtask/src/speed/measuring.rs`) turns on
     in a cargo call of its own, and `livetree task verify` runs `part-timing`'s own tests with it on apart. So no
-    shipped build times a part, and with the switch off a timed part compiles to the part alone. That no other
+    shipped build times a part, and with the switch off `time_part` only calls the part. That no other
     crate's feature turns it on is left to review.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
