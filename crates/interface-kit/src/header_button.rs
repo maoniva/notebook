@@ -1,7 +1,7 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 
-use crate::{Picture, Theme};
+use crate::{DrawContext, Picture, Theme};
 
 /// How a header button is filled for what the pointer does to it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,6 +12,21 @@ pub enum HeaderButtonLook {
     Hovered,
     /// Filled more darkly while it is held.
     Held,
+}
+
+impl HeaderButtonLook {
+    /// The look of a header button drawn by its own view: held while a press on it has not let go, hovered while the
+    /// mouse is over it, and plain otherwise.
+    #[must_use]
+    pub fn of(context: &DrawContext) -> Self {
+        if context.held() {
+            Self::Held
+        } else if context.hovered() {
+            Self::Hovered
+        } else {
+            Self::Plain
+        }
+    }
 }
 
 /// A header button, a picture with no bar under it as a sidebar's header holds, as a view draws it: where it lies, the part of the app area that clips it, its picture and

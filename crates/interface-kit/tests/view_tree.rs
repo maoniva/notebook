@@ -692,3 +692,36 @@ fn a_cancelled_press_leaves_the_view_not_held() {
 
     assert_eq!(drawn_held(&mut app, 30), vec![]);
 }
+
+fn held_button_that_hides_itself(values: &Values) -> View<Action> {
+    column((shown_when(values.inner_shown, "self hiding", (), |()| {
+        column(())
+            .style(BUTTON_STYLE)
+            .on_press(Action::HideInner)
+            .draw(fill_while_held)
+    }),))
+}
+
+#[test]
+fn a_release_after_the_pressed_view_went_lets_go_of_nothing() {
+    let mut app = started_app(held_button_that_hides_itself, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    app.draw_frame(frame_at(20));
+    pointer_at(&mut app, 30, PointerPhase::Up, 10.0, 10.0);
+
+    assert_eq!(drawn_held(&mut app, 40), vec![]);
+}
+
+#[test]
+fn a_release_away_from_the_pressed_view_lets_go_of_it() {
+    let mut app = started_app(held_button, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    pointer_at(&mut app, 20, PointerPhase::Move, 150.0, 150.0);
+    pointer_at(&mut app, 30, PointerPhase::Up, 150.0, 150.0);
+
+    assert_eq!(drawn_held(&mut app, 40), vec![]);
+}

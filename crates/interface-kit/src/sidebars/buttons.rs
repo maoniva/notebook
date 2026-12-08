@@ -93,15 +93,6 @@ impl Sidebars {
         }
     }
 
-    /// Whether the sidebar of `side` is open, as its button shows it.
-    #[must_use]
-    pub const fn is_open(&self, side: SidebarSide) -> bool {
-        match side {
-            SidebarSide::Left => self.open.left,
-            SidebarSide::Right => self.open.right,
-        }
-    }
-
     /// The button of `side` as its view draws it, if it is shown: where it lies, its picture and the theme.
     #[must_use]
     pub fn drawn_button(&self, side: SidebarSide) -> Option<DrawnSidebarButton> {

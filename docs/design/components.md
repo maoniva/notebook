@@ -591,10 +591,10 @@ several controls; then on as a key to the view itself. `.on_keys(keys, action)` 
 function `keys` names, before a press by Return or Space, as a menu button's `opens_menu` does. Each of the shell's
 controls takes its own keys this way: the notebook switcher, the note order button and New Note in the notes
 sidebar's views, the notes sidebar button on its own view (#562), and the new note control and each Note Actions
-button in the views that describe them, and each sends the control the key used as an action of the app. `on_keys` exists beside `on_key`,
-which takes a plain function, so that a component whose actions its user names, such as the notes sidebar, can send
-one of them for a key without a closure. Return or Space on the notes sidebar's New Note does what a press on it
-does, ending a composition and making the note list reveal the new note's row.
+button in the views that describe them, and each sends the control the key used as an action of the app. `on_keys`
+exists beside `on_key`, which takes a plain function, so that a component whose actions its user names, such as the
+notes sidebar, can send one of them for a key without a closure. Return or Space on the notes sidebar's New Note does
+what a press on it does, ending a composition and making the note list reveal the new note's row.
 
 ## The frame
 

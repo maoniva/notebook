@@ -105,7 +105,7 @@ pub struct KitApp<M, V, A> {
     window_focused: bool,
     requests: KitRequests<A>,
     pointer_holder: Option<(Rc<dyn Leaf<A>>, Point)>,
-    held_view: Option<Reactive<bool>>,
+    held_view: Option<(host_contract::PointerId, Reactive<bool>)>,
     text_input_control: Option<ControlId>,
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<String>,

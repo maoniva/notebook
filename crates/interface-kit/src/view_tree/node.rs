@@ -131,7 +131,7 @@ struct ValuesOf<'view, A> {
     rows: Option<&'view NodeRows<A>>,
     drawn_looks: Option<Rc<Vec<Look>>>,
     shown_while_row_hovered: bool,
-    pressed: bool,
+    takes_press: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
     group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
 }
@@ -149,7 +149,7 @@ impl<'view, A> ValuesOf<'view, A> {
             name: view.name,
             drawn_looks: view.wrapped.is_none().then(|| Rc::clone(looks)),
             shown_while_row_hovered: view.shown_while_row_hovered,
-            pressed: view.press.is_some(),
+            takes_press: view.press.is_some(),
             style_from: view.style_from.take(),
             group_numbers: with_glide(view.group_numbers.take(), view.motion.glide),
             leaf: view.leaf.as_ref(),
@@ -171,7 +171,7 @@ impl NodeValues {
             rows,
             drawn_looks,
             shown_while_row_hovered,
-            pressed,
+            takes_press,
             style_from,
             group_numbers,
             ..
@@ -180,7 +180,7 @@ impl NodeValues {
             .then(|| Reactive::new_for_kit("view shown on its row's hover", false));
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
         let hovered = Reactive::new_for_kit("view hovered", false);
-        let held = pressed.then(|| Reactive::new_for_kit("view held", false));
+        let held = takes_press.then(|| Reactive::new_for_kit("view held", false));
         let focused = Reactive::new_for_kit("view focused", false);
         let shown_focus_ring = Reactive::new_for_kit("view focus ring shown", None);
         let measured = leaf

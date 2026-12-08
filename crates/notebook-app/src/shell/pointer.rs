@@ -182,7 +182,7 @@ impl NotebookShell {
         if self.toolbar_contains(point) {
             return HitKind::Toolbar;
         }
-        if self.sidebars_hold(point) {
+        if self.sidebars_hold(point) || self.sidebar_button_holds(point) {
             return HitKind::Control;
         }
         self.kind_of_hit_on_notebook_view(point)

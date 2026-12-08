@@ -131,6 +131,15 @@ impl NotebookShell {
             })
     }
 
+    pub(super) fn sidebar_button_holds(&self, point: geometry::Point) -> bool {
+        self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
+            [SidebarSide::Left, SidebarSide::Right]
+                .into_iter()
+                .filter_map(|side| sidebars.button_place(side))
+                .any(|place| place.contains(point))
+        })
+    }
+
     pub(super) fn open_sidebars(&mut self, state: HostState, time: HostTime) {
         if state.abilities.primary_pointer == PointerKind::Finger {
             self.open_strip(state, time);

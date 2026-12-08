@@ -23,14 +23,14 @@ impl<T: Copy + PartialEq + Send + 'static> FadedChrome<T> {
     fn of(
         shell: &NotebookShell,
         region: ChromeRegion,
-        [drawn_name, opacity_name]: [&'static str; 2],
+        names: ChromeNames,
         drawn_of_sidebar: fn(&NotebookShell, Sidebar) -> Option<T>,
     ) -> Self {
         Self {
             region,
             drawn_of_sidebar,
-            drawn: Reactive::new(drawn_name, drawn_of_sidebar(shell, region.sidebar())),
-            opacity: Reactive::new(opacity_name, shell.chrome_region_opacity(region)),
+            drawn: Reactive::new(names.drawn, drawn_of_sidebar(shell, region.sidebar())),
+            opacity: Reactive::new(names.opacity, shell.chrome_region_opacity(region)),
         }
     }
 
@@ -64,6 +64,46 @@ impl FadedChrome<DrawnSidebarPanel> {
 }
 
 #[derive(Clone, Copy, Debug)]
+struct ChromeNames {
+    drawn: &'static str,
+    opacity: &'static str,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct SidebarButtonNames {
+    view: &'static str,
+    drawing: &'static str,
+    label: &'static str,
+    chrome: ChromeNames,
+    open: &'static str,
+}
+
+const fn sidebar_button_names(sidebar: Sidebar) -> SidebarButtonNames {
+    match sidebar {
+        Sidebar::Notes => SidebarButtonNames {
+            view: "notes sidebar button",
+            drawing: "notes sidebar button drawing",
+            label: "Show Notes Sidebar",
+            chrome: ChromeNames {
+                drawn: "notes sidebar button drawn",
+                opacity: "notes sidebar button opacity",
+            },
+            open: "notes sidebar open",
+        },
+        Sidebar::Info => SidebarButtonNames {
+            view: "info sidebar button",
+            drawing: "info sidebar button drawing",
+            label: "Show Info Sidebar",
+            chrome: ChromeNames {
+                drawn: "info sidebar button drawn",
+                opacity: "info sidebar button opacity",
+            },
+            open: "info sidebar open",
+        },
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
 pub(super) struct SidebarButtonValues {
     sidebar: Sidebar,
     chrome: FadedChrome<DrawnSidebarButton>,
@@ -71,17 +111,17 @@ pub(super) struct SidebarButtonValues {
 }
 
 impl SidebarButtonValues {
-    fn of(shell: &NotebookShell, sidebar: Sidebar, names: [&'static str; 3]) -> Self {
-        let [drawn_name, opacity_name, open_name] = names;
+    fn of(shell: &NotebookShell, sidebar: Sidebar) -> Self {
+        let names = sidebar_button_names(sidebar);
         Self {
             sidebar,
             chrome: FadedChrome::of(
                 shell,
                 ChromeRegion::SidebarButton(sidebar),
-                [drawn_name, opacity_name],
+                names.chrome,
                 NotebookShell::sidebar_button_drawn,
             ),
-            open: Reactive::new(open_name, shell.sidebar_open(sidebar)),
+            open: Reactive::new(names.open, shell.sidebar_open(sidebar)),
         }
     }
 
@@ -91,21 +131,10 @@ impl SidebarButtonValues {
     }
 
     pub(super) fn view(self) -> View<AppNews> {
-        let (name, drawing_name, label) = match self.sidebar {
-            Sidebar::Notes => (
-                "notes sidebar button",
-                "notes sidebar button drawing",
-                "Show Notes Sidebar",
-            ),
-            Sidebar::Info => (
-                "info sidebar button",
-                "info sidebar button drawing",
-                "Show Info Sidebar",
-            ),
-        };
+        let names = sidebar_button_names(self.sidebar);
         let drawing = self.chrome.faded(
             column(Vec::new())
-                .named(drawing_name)
+                .named(names.drawing)
                 .draw_from(self.chrome.drawn, |drawn, context, display_list| {
                     draw_sidebar_button(drawn.as_ref(), context, display_list);
                 })
@@ -113,12 +142,12 @@ impl SidebarButtonValues {
                 .style(WHOLE_AREA),
         );
         let view = column(vec![drawing])
-            .named(name)
+            .named(names.view)
             .style_from(self.chrome.drawn, |drawn| {
                 placed_at(drawn.map(|drawn| drawn.place))
             })
             .hit_kind(HitKind::Control)
-            .describe(Role::Button, label)
+            .describe(Role::Button, names.label)
             .describe_states_from(self.open, |open| {
                 ControlStates::NONE.with_if(ControlState::On, *open)
             });
@@ -141,14 +170,7 @@ fn draw_sidebar_button(
     let Some(drawn) = drawn else {
         return;
     };
-    let look = if context.held() {
-        HeaderButtonLook::Held
-    } else if context.hovered() {
-        HeaderButtonLook::Hovered
-    } else {
-        HeaderButtonLook::Plain
-    };
-    drawn.draw(look, display_list);
+    drawn.draw(HeaderButtonLook::of(context), display_list);
 }
 
 fn placed_at(rect: Option<Rect>) -> Style {
@@ -182,30 +204,20 @@ impl SidebarChromeValues {
         Self {
             notes_panel: panel(
                 Sidebar::Notes,
-                ["notes sidebar panel drawn", "notes sidebar panel opacity"],
+                ChromeNames {
+                    drawn: "notes sidebar panel drawn",
+                    opacity: "notes sidebar panel opacity",
+                },
             ),
             info_panel: panel(
                 Sidebar::Info,
-                ["info sidebar panel drawn", "info sidebar panel opacity"],
+                ChromeNames {
+                    drawn: "info sidebar panel drawn",
+                    opacity: "info sidebar panel opacity",
+                },
             ),
-            notes_button: SidebarButtonValues::of(
-                shell,
-                Sidebar::Notes,
-                [
-                    "notes sidebar button drawn",
-                    "notes sidebar button opacity",
-                    "notes sidebar open",
-                ],
-            ),
-            info_button: SidebarButtonValues::of(
-                shell,
-                Sidebar::Info,
-                [
-                    "info sidebar button drawn",
-                    "info sidebar button opacity",
-                    "info sidebar open",
-                ],
-            ),
+            notes_button: SidebarButtonValues::of(shell, Sidebar::Notes),
+            info_button: SidebarButtonValues::of(shell, Sidebar::Info),
         }
     }
 
