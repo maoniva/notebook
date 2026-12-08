@@ -139,12 +139,6 @@ impl ControlStates {
         if held { self.with(state) } else { self }
     }
 
-    pub(crate) const fn without(self, state: ControlState) -> Self {
-        Self {
-            held_states: self.held_states & !state_bit(state),
-        }
-    }
-
     /// These states and every one of `other` too.
     #[must_use]
     pub const fn union(self, other: Self) -> Self {
@@ -215,13 +209,13 @@ impl ControlDescriptions {
         own: Self,
         place: Point,
         parent: Option<ControlId>,
-        focused: ControlId,
+        focused: Option<ControlId>,
     ) {
         self.descriptions
             .extend(own.descriptions.into_iter().map(|description| {
                 let states = description
                     .states
-                    .with_if(ControlState::Focused, description.id == focused);
+                    .with_if(ControlState::Focused, Some(description.id) == focused);
                 ControlDescription {
                     rect: moved_to_place(description.rect, place),
                     parent: description.parent.or(parent),

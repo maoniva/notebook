@@ -6,7 +6,6 @@ use host_contract::HostState;
 use crate::describing::ControlId;
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::node::Node;
-use crate::view_tree::view::DescribedFocus;
 
 impl<A: Clone + 'static> Node<A> {
     /// The leaf that describes `focused`, and its place in the app area.
@@ -85,17 +84,5 @@ impl<A: Clone + 'static> Node<A> {
             }
         }
         self.children.iter().find_map(Self::focused_at_start)
-    }
-
-    /// Whether `control` is described by a view marked to be described focused only while the window has the
-    /// keyboard's focus, itself or through its leaf.
-    pub fn described_focused_with_window(&self, control: ControlId) -> bool {
-        let describes_control =
-            || self.control_id() == Some(control) || self.leaf_descriptions().describes(control);
-        (self.described_focus == DescribedFocus::WithTheWindow && describes_control())
-            || self
-                .children
-                .iter()
-                .any(|child| child.described_focused_with_window(control))
     }
 }

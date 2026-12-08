@@ -9,7 +9,9 @@ use taffy::prelude::length;
 use crate::describing::{ControlDescriptions, ControlId};
 use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, child_path};
 use crate::view_tree::leaf::Leaf;
-use crate::view_tree::node::{Described, Layouts, Mounting, Node, ParentPlace, compute_layout};
+use crate::view_tree::node::{
+    Described, DescribedFocusState, Layouts, Mounting, Node, ParentPlace, compute_layout,
+};
 use crate::view_tree::view::ShownWhen;
 
 const OVERLAY_STEP: usize = usize::MAX;
@@ -175,7 +177,7 @@ impl<A: Clone + 'static> Node<A> {
     /// in, after the tree's own, since they lie over everything.
     pub fn describe_overlays(
         &self,
-        focused: ControlId,
+        focused: DescribedFocusState,
         described: Described,
         descriptions: &mut ControlDescriptions,
     ) {

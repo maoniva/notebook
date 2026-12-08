@@ -163,7 +163,7 @@ impl<A> View<A> {
             keyed: None,
             shown_while_row_hovered: false,
             focused_at_start: false,
-            described_focus: DescribedFocus::WithTheView,
+            described_focus: DescribedFocus::WithTheKeyboardFocus,
             clipping: Clipping::Free,
             described_place: DescribedPlace::IN_TREE,
             scope: current_scope_id(),

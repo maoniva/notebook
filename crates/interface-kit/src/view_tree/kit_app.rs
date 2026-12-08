@@ -204,12 +204,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mut descriptions = ControlDescriptions::default();
         self.tree.describe(
             None,
-            self.focus.focused(),
+            self.described_focus(),
             Described::ViewsAndLeaves,
             &mut descriptions,
         );
         self.tree.describe_overlays(
-            self.focus.focused(),
+            self.described_focus(),
             Described::ViewsAndLeaves,
             &mut descriptions,
         );
@@ -476,16 +476,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> DescribesControls
         let mut descriptions = ControlDescriptions::default();
         self.tree.describe(
             None,
-            self.focus.focused(),
+            self.described_focus(),
             Described::Everything,
             &mut descriptions,
         );
         self.tree.describe_overlays(
-            self.focus.focused(),
+            self.described_focus(),
             Described::Everything,
             &mut descriptions,
         );
-        self.leave_plain_without_window_focus(&mut descriptions);
         descriptions
     }
 }

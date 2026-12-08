@@ -35,7 +35,7 @@ mod rows;
 mod scrolling;
 mod wrapped_controls;
 
-pub use focus_and_keys::{Described, KeyTaken};
+pub use focus_and_keys::{Described, DescribedFocusState, KeyTaken};
 use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
 pub use laying_out::{ParentPlace, compute_layout};

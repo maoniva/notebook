@@ -545,10 +545,10 @@ describes it, with the id of the view's name and part 0, so a described view nee
 the view's in the app area, its parent the nearest described view around it, and it is focused while it has the
 keyboard's focus. A leaf adds its descriptions through its trait, in its own coordinates; the kit moves them into the
 app area, makes each that is a part of nothing a part of the nearest described view, and marks the focused one. A view
-marked `.described_focused_with_window()`, such as the notebook view, whose caret shows only while the window has the
-keyboard's focus, has itself and its leaf's controls described `Focused` only while the window has it too, which the
-kit follows from the host's `WindowFocus` events and lacks until the first (#537); the focus, its keys and its ring
-are as for any view. A
+marked `.described_focused_with_window()`, such as a text area whose caret shows only while the window has the
+keyboard's focus, has the focused control, when it describes it itself or through its leaf, and the rows the keys are on
+if it is a list, described `Focused` only while the window has it too, which the kit follows from the host's
+`WindowFocus` events and lacks until the first (#537); the focus, its keys and its ring are as for any view. A
 wrapped control's descriptions are gathered at its place in tree order, moved into the app area as before.
 
 As built (#334): `.describe_in(group)` makes a view's descriptions a part of `group`, a control described elsewhere,

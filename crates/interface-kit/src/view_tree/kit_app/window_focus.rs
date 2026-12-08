@@ -1,7 +1,7 @@
 use host_contract::{HostEvent, HostEventKind};
 
-use crate::describing::{ControlDescriptions, ControlState};
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::node::DescribedFocusState;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) const fn follow_window_focus(&mut self, event: &HostEvent) {
@@ -10,15 +10,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn leave_plain_without_window_focus(&self, descriptions: &mut ControlDescriptions) {
-        let focused = self.focus.focused();
-        if self.window_focused || !self.tree.described_focused_with_window(focused) {
-            return;
+    pub(super) const fn described_focus(&self) -> DescribedFocusState {
+        DescribedFocusState {
+            control: self.focus.focused(),
+            window_focused: self.window_focused,
         }
-        descriptions.edit(|description| {
-            if description.id == focused {
-                description.states = description.states.without(ControlState::Focused);
-            }
-        });
     }
 }
