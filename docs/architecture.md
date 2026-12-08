@@ -367,9 +367,10 @@ the sync engine.
 29. Part timing is built only behind its build switch: the workspace's build with each crate's default features,
     its tests included, never turns on `part-timing`'s feature `on`. `notebook-desktop`'s feature `part-timing`
     turns it on, which the speed measurement's build (`build_programs` in `xtask/src/speed/measuring.rs`) turns on
-    in a cargo call of its own, and `livetree task verify` runs `part-timing`'s own tests and `host-shared`'s, through its feature `part-timing`, with it on apart. So no
-    shipped build times a part, and with the switch off `time_part` only calls the part. That no other
-    crate's feature turns it on is left to review.
+    in a cargo call of its own, and `host-shared`'s feature `part-timing` turns it on for its own tests alone.
+    `livetree task verify` runs `part-timing`'s tests and `host-shared`'s, through that feature, with it on apart.
+    So no shipped build times a part, and with the switch off `time_part` only calls the part. That no crate's
+    feature but those two turns it on is left to review.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

@@ -181,7 +181,10 @@ fn a_frame_presented_with_part_timing_switched_off_writes_no_parts_line() {
     frame_log.frame_presented(clocks.now(), clocks.now());
     frame_log.frame_parts_timed();
     let text = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
-    assert!(!text.contains(" parts: "), "{text}");
+    assert_eq!(
+        text,
+        "frame 1 presented: since_start_ms=0.000 unix_ms=1000000.000 app_ms=0.000 draw_ms=0.000\n"
+    );
 }
 
 #[cfg(feature = "part-timing")]

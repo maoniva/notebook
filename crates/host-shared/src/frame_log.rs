@@ -2,8 +2,6 @@ use std::cell::{Cell, RefCell};
 use std::io::Write;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use part_timing::TimedPart;
-
 /// What draws a host's frames: the graphics card, or the software driver that stands in for one on the processor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FramesDrawnBy {
@@ -173,19 +171,18 @@ impl FrameLog {
     ///
     /// `frame N parts: since_start_ms=<ms> unix_ms=<ms> <place>_ms=<ms> <place>_ms=<ms> ...`
     ///
-    /// A host calls it after each frame it presents, so the parts of frame N are those timed since frame N-1 was
-    /// presented, such as those of a key handled between the two, whose `key pressed` line comes before this one. A
-    /// frame not presented writes no line, so its parts are written with the next frame presented. They are written
-    /// in the order they started, a part that ran more than once, such as each `stamp_values`, once for each run. A
-    /// part's place is its name as its caller gave it, words joined by `_` and no spaces, after the name of the part
-    /// it ran directly inside and a `/` when there is one, such as `stamp_values/notebook_view` for a named part
-    /// inside a stamp: only the direct one, so a part two deep is placed after its parent alone, and its parent's
-    /// own place is read from the parts written before it. Each time is in milliseconds with three decimals.
+    /// Its times are those of the moment the line is written, not of the frame or of any part. The Linux host and
+    /// `host-driving`'s Linux driven window call it after each frame they present, so the parts of frame N are those
+    /// timed since frame N-1 was presented, such as those of a key handled between the two, whose `key pressed` line
+    /// comes before this one. A frame not presented writes no line, so its parts are written with the next frame
+    /// presented. They are written in the order they started, a part that ran more than once, such as each
+    /// `stamp_values`, once for each run. A part's place is its name as its caller gave it, words joined by `_` and
+    /// no spaces, after the name of the part it ran directly inside and a `/` when there is one, such as
+    /// `stamp_values/notebook_view` for a named part inside a stamp: only the direct one, so a part two deep is
+    /// placed after its parent's name alone, and which run of that name it is cannot always be told, as when a part
+    /// runs inside a part of the same name. Each time is in milliseconds with three decimals.
     pub fn frame_parts_timed(&self) {
-        self.frame_parts(&part_timing::take_timed_parts());
-    }
-
-    fn frame_parts(&self, parts: &[TimedPart]) {
+        let parts = part_timing::take_timed_parts();
         if parts.is_empty() {
             return;
         }
