@@ -43,11 +43,7 @@ impl Sidebars {
                 self.drag = None;
                 taken()
             }
-            (PointerPhase::Leave, Some(_)) => SidebarsResponse {
-                taken: true,
-                over_edge: true,
-                ..SidebarsResponse::default()
-            },
+            (PointerPhase::Leave, Some(drag)) if drag.side == side => taken(),
             (PointerPhase::Cancel, Some(_)) => {
                 self.drag = None;
                 taken()
@@ -56,7 +52,7 @@ impl Sidebars {
                 self.start_drag(side, pointer.position)
             }
             (PointerPhase::Move | PointerPhase::Enter, None) => SidebarsResponse {
-                over_edge: self.edge_takes_presses(side),
+                over_edge: self.edge_drags(side),
                 ..SidebarsResponse::default()
             },
             _ => SidebarsResponse::default(),
@@ -70,7 +66,7 @@ impl Sidebars {
     #[must_use]
     pub fn edge_place(&self, side: SidebarSide) -> Rect {
         let handle_width = f32::from(self.theme.sizes.sidebar_edge_handle_width);
-        let left = if self.edge_takes_presses(side) {
+        let left = if self.edge_drags(side) {
             self.inner_edge(side) - handle_width / 2.0
         } else {
             -handle_width
@@ -95,7 +91,7 @@ impl Sidebars {
     }
 
     fn start_drag(&mut self, side: SidebarSide, point: Point) -> SidebarsResponse {
-        if !self.edge_takes_presses(side) {
+        if !self.edge_drags(side) {
             return SidebarsResponse::default();
         }
         self.drag = Some(EdgeDrag {

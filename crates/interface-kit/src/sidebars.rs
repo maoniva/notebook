@@ -435,7 +435,9 @@ impl Sidebars {
         }
     }
 
-    fn edge_takes_presses(&self, side: SidebarSide) -> bool {
+    /// Whether the edge of `side` takes a press that drags it: while the sidebar is open far enough.
+    #[must_use]
+    pub fn edge_drags(&self, side: SidebarSide) -> bool {
         self.place_of(side).progress > EDGE_DRAGS_FROM_PROGRESS
     }
 }

@@ -200,7 +200,7 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
     column(vec![
         side_panels(
             props.place,
-            described_side_panel(
+            described_desktop_sidebar(
                 notebook_notes_sidebar::NOTES_SIDEBAR.control,
                 "Notes Sidebar",
                 vec![
@@ -209,7 +209,7 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
                 ],
             ),
             column(Vec::new()),
-            described_side_panel(
+            described_desktop_sidebar(
                 INFO_SIDEBAR.control,
                 "Info Sidebar",
                 vec![
@@ -226,7 +226,7 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
     .style(WHOLE_AREA)
 }
 
-fn described_side_panel(
+fn described_desktop_sidebar(
     name: &'static str,
     label: &'static str,
     panel_views: Vec<View<AppNews>>,

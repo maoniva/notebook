@@ -1,21 +1,8 @@
-use geometry::Point;
-use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
+use host_contract::PointerPhase;
 
 use notebook_test_support::drawn_items;
 
-use crate::support::{WINDOW, open_small_library};
-
-fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
-    PointerEvent {
-        pointer: PointerId(0),
-        kind: PointerKind::Mouse,
-        phase,
-        position: Point::new(x, y),
-        button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
-            .then_some(PointerButton::Primary),
-        modifiers: Modifiers::NONE,
-    }
-}
+use crate::support::{WINDOW, mouse, open_small_library};
 
 #[test]
 fn drawing_the_same_state_twice_gives_the_same_frame_and_changes_neither_model() {

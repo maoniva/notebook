@@ -121,7 +121,7 @@ impl NotebookShell {
         self.sidebars.laid_out_column = Some(self.text_column(state));
     }
 
-    pub(super) fn side_panel_holds(&self, point: geometry::Point) -> bool {
+    pub(super) fn desktop_sidebar_holds(&self, point: geometry::Point) -> bool {
         self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
             let places = sidebars.places();
             places.left.shown.contains(point) || places.right.shown.contains(point)
@@ -132,7 +132,7 @@ impl NotebookShell {
         self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
             [SidebarSide::Left, SidebarSide::Right]
                 .into_iter()
-                .any(|side| sidebars.edge_place(side).contains(point))
+                .any(|side| sidebars.edge_drags(side) && sidebars.edge_place(side).contains(point))
         })
     }
 

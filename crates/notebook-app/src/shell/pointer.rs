@@ -184,7 +184,7 @@ impl NotebookShell {
             return HitKind::Toolbar;
         }
         if self.strip_holds(point)
-            || self.side_panel_holds(point)
+            || self.desktop_sidebar_holds(point)
             || self.sidebar_button_holds(point)
         {
             return HitKind::Control;
