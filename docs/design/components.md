@@ -350,24 +350,23 @@ caret or selection as drawn, since the frame shows none of them, and the test ho
 blocks recorded to the glyphs the frame drew. Asked what lies under a point, the leaf moves the point back into the app
 area and asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through
 the leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests
-in the app area (#342). Its pointer, scroll and keys stay with the wrapped screen `notebook view and sidebars screen`,
-which describes nothing; its description and the new note control's are the shell's, stamped into
-values that views of the root describe from, at the places in the tree that keep the order the keyboard's focus moves in
-(#529, `docs/not-yet.md`). The info sidebar's views describe its headers themselves since #565. The view that
-describes the notebook view is marked `focused_at_start` and `described_focused_with_window`, so the kit's focus
-starts on the notebook view once it opens, and the notebook view is described focused only while the window has the
-keyboard's focus too. The shell keeps no focus of its own (#526): it
-takes a key only while the kit's focus, as `ViewsSeen::focus` last told it, is on the notebook view, and leaves Ctrl+Tab
-and every key for another control to the kit. As the kit's focus moves onto or off the notebook view, the shell focuses
-or unfocuses the notebook view in its model and starts or stops its text input, or hands it to the search field. A press
-on note text, Escape in search, search text changed outside the field and the New Notebook dialog's answer ask the kit
-to move the focus with `take_focus_request`, as search opening asks for its field. A dialog opening asks for nothing:
-the dialog is an overlay that draws its own focus and holds the text input for its field, while the kit's focus stays on
-the control that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus"). A
-raise of the keyboard asked while the shell's request for the notebook view is asked or under way is sent once its text
-input starts. The kit's `WrappedFocusRequest` holds the request with its raise (#551): an ask for another control drops
-the raise, and the first views after the take that describe the notebook view settle it, raising the keyboard only when
-they show the focus there.
+in the app area (#342). Its pointer, scroll and keys stay with the wrapped screen `notebook view screen`, which
+describes nothing; its description and the new note control's are the shell's, stamped into values that views of the
+root describe from, at the places in the tree that keep the order the keyboard's focus moves in (#529,
+`docs/not-yet.md`). The info sidebar's views describe its headers themselves since #565. The view that describes the
+notebook view is marked `focused_at_start` and `described_focused_with_window`, so the kit's focus starts on the
+notebook view once it opens, and the notebook view is described focused only while the window has the keyboard's focus
+too. The shell keeps no focus of its own (#526): it takes a key only while the kit's focus, as `ViewsSeen::focus` last
+told it, is on the notebook view, and leaves Ctrl+Tab and every key for another control to the kit. As the kit's focus
+moves onto or off the notebook view, the shell focuses or unfocuses the notebook view in its model and starts or stops
+its text input, or hands it to the search field. A press on note text, Escape in search, search text changed outside the
+field and the New Notebook dialog's answer ask the kit to move the focus with `take_focus_request`, as search opening
+asks for its field. A dialog opening asks for nothing: the dialog is an overlay that draws its own focus and holds the
+text input for its field, while the kit's focus stays on the control that opened it (`docs/not-yet.md`, "Dialogs and an
+app of views alone moving the keyboard's focus"). A raise of the keyboard asked while the shell's request for the
+notebook view is asked or under way is sent once its text input starts. The kit's `WrappedFocusRequest` holds the
+request with its raise (#551): an ask for another control drops the raise, and the first views after the take that
+describe the notebook view settle it, raising the keyboard only when they show the focus there.
 
 ## The node
 
@@ -474,7 +473,7 @@ and the wrapped controls'.
 
 **Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
 state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
-`WrappedShared`; the notebook has one left, `notebook view and sidebars screen`, until #528. A screen is held through
+`WrappedShared`; the notebook has one left, `notebook view screen`, until #528. A screen is held through
 `WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. So:
 
 - A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
@@ -589,9 +588,9 @@ while it still draws over the siblings before it in the tree: the notes sidebar'
 the note list's rows on a phone's strip, and come before the list in the focus order.
 
 As built (#564): `.described_where_shown()` describes a described view at the part of its rectangle that the views
-around it leave showing, the app area cut by each clipping view and scroll view around it, its drawn rectangle,
-placed on a whole device pixel, cut by that area as laid out (so not for a view inside a layer drawn elsewhere, such as a scroll
-view's content), and not at all while that part has no width or height. The strip's sidebar panes are each a view
+around it leave showing, the app area cut by each clipping view and scroll view around it, its drawn rectangle, placed
+on a whole device pixel, cut by that area as laid out (so not for a view inside a layer drawn elsewhere, such as a
+scroll view's content), and not at all while that part has no width or height. The strip's sidebar panes are each a view
 described so, a group with the id and label the shell gave them before, so a pane panned partly out of sight is
 described where it shows. On the strip the views inside a sidebar's pane are now parts of its group, such as the info
 sidebar's Note Actions menu, calendar and dialog, which beside the notebook view are parts of nothing; and the info

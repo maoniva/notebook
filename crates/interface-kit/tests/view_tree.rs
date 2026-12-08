@@ -6,7 +6,7 @@ use geometry::{Insets, Point, Rect, Scale, Size};
 use host_contract::{
     App, AppArea, Appearance, EditMenu, EventOutcome, Frame, FrameRequest, Haptics, HitKind,
     HostAbilities, HostEvent, HostEventKind, HostRequest, HostState, HostTime, KeyConventions,
-    PasteControl, PointerKind, PointerPhase, Preferences, Scrolling,
+    PasteControl, PointerEvent, PointerId, PointerKind, PointerPhase, Preferences, Scrolling,
 };
 use interface_kit::{
     Alignment, DrawContext, KitApp, KitParts, Leaf, Length, Placing, Style, View, button, column,
@@ -654,11 +654,15 @@ fn fill_while_held(context: &DrawContext, display_list: &mut DisplayList) {
     }
 }
 
-fn held_button(_: &Values) -> View<Action> {
-    column((column(())
+fn button_drawn_held(action: Action) -> View<Action> {
+    column(())
         .style(BUTTON_STYLE)
-        .on_press(Action::PressedInner)
-        .draw(fill_while_held),))
+        .on_press(action)
+        .draw(fill_while_held)
+}
+
+fn held_button(_: &Values) -> View<Action> {
+    column((button_drawn_held(Action::PressedInner),))
 }
 
 fn drawn_held(app: &mut KitApp<Model, Values, Action>, millis: u64) -> Vec<(Colour, Rect)> {
@@ -695,10 +699,7 @@ fn a_cancelled_press_leaves_the_view_not_held() {
 
 fn held_button_that_hides_itself(values: &Values) -> View<Action> {
     column((shown_when(values.inner_shown, "self hiding", (), |()| {
-        column(())
-            .style(BUTTON_STYLE)
-            .on_press(Action::HideInner)
-            .draw(fill_while_held)
+        button_drawn_held(Action::HideInner)
     }),))
 }
 
@@ -728,14 +729,8 @@ fn a_release_away_from_the_pressed_view_lets_go_of_it() {
 
 fn two_held_buttons(_: &Values) -> View<Action> {
     row((
-        column(())
-            .style(BUTTON_STYLE)
-            .on_press(Action::PressedOuter)
-            .draw(fill_while_held),
-        column(())
-            .style(BUTTON_STYLE)
-            .on_press(Action::PressedInner)
-            .draw(fill_while_held),
+        button_drawn_held(Action::PressedOuter),
+        button_drawn_held(Action::PressedInner),
     ))
     .style(Style {
         gap: 10.0,
@@ -750,11 +745,11 @@ fn a_press_by_another_pointer_lets_go_of_the_view_held_before() {
     app.draw_frame(frame_at(0));
 
     pointer_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
-    let second_finger = host_contract::PointerEvent {
-        pointer: host_contract::PointerId(1),
+    let second_pointer = PointerEvent {
+        pointer: PointerId(1),
         ..mouse(PointerPhase::Down, 80.0, 10.0)
     };
-    app.handle_event(at(20, HostEventKind::Pointer(second_finger)));
+    app.handle_event(at(20, HostEventKind::Pointer(second_pointer)));
 
     assert_eq!(
         drawn_held(&mut app, 30),

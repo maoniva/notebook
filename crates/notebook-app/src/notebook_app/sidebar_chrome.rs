@@ -187,7 +187,7 @@ fn placed_at(rect: Option<Rect>) -> Style {
 struct SidebarEdgeNames {
     view: &'static str,
     place: &'static str,
-    pointer: fn(PointerEvent, HostTime) -> AppNews,
+    news_of_pointer: fn(PointerEvent, HostTime) -> AppNews,
 }
 
 fn sidebar_edge_names(sidebar: Sidebar) -> SidebarEdgeNames {
@@ -195,12 +195,16 @@ fn sidebar_edge_names(sidebar: Sidebar) -> SidebarEdgeNames {
         Sidebar::Notes => SidebarEdgeNames {
             view: "notes sidebar edge",
             place: "notes sidebar edge place",
-            pointer: |pointer, time| AppNews::SidebarEdgePointer(Sidebar::Notes, pointer, time),
+            news_of_pointer: |pointer, time| {
+                AppNews::SidebarEdgePointer(Sidebar::Notes, pointer, time)
+            },
         },
         Sidebar::Info => SidebarEdgeNames {
             view: "info sidebar edge",
             place: "info sidebar edge place",
-            pointer: |pointer, time| AppNews::SidebarEdgePointer(Sidebar::Info, pointer, time),
+            news_of_pointer: |pointer, time| {
+                AppNews::SidebarEdgePointer(Sidebar::Info, pointer, time)
+            },
         },
     }
 }
@@ -231,7 +235,7 @@ impl SidebarEdgeValues {
         column(Vec::new())
             .named(names.view)
             .style_from(self.place, |place| placed_at(*place))
-            .on_pointer(names.pointer)
+            .on_pointer(names.news_of_pointer)
     }
 }
 

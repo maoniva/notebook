@@ -85,6 +85,14 @@ pub enum NoteActionsShows {
     Dialog(DialogContent),
 }
 
+impl NoteActionsShows {
+    /// Whether a dialog shows, not the menu or the calendar.
+    #[must_use]
+    pub const fn is_dialog(&self) -> bool {
+        matches!(self, Self::Dialog(_))
+    }
+}
+
 /// What is open over the Note Actions button of one note's header.
 ///
 /// The menu holds Set Written Date, Clear Written Date while a written day is set, Delete Note, and then, disabled,

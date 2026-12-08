@@ -7,9 +7,8 @@ use interface_kit::{ControlId, DescribesControls, Role};
 use notebook_app::NotebookApp;
 use notebook_editor::OpenSidebars;
 
-use crate::support::{character_key, open_small_library_on, open_small_library_with};
+use crate::support::{WIDE_WINDOW, character_key, open_small_library_on, open_small_library_with};
 
-const WIDE_WINDOW: Size = Size::new(1200.0, 700.0);
 const PHONE_SCREEN: Size = Size::new(390.0, 844.0);
 
 fn described_controls_in_order(descriptions: &interface_kit::ControlDescriptions) -> Vec<String> {

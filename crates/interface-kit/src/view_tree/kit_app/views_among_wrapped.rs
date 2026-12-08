@@ -1,6 +1,6 @@
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostTime, PointerEvent, PointerId, PointerKind,
-    PointerPhase,
+    EventOutcome, HostEvent, HostEventKind, HostTime, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase,
 };
 
 use crate::describing::{ControlDescriptions, ControlId};
@@ -122,16 +122,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn views_hold_pointer(&self, pointer: &PointerEvent) -> bool {
-        pointer.phase != PointerPhase::Down
-            && (self
-                .views_pointer
-                .is_some_and(|held| held.pointer == pointer.pointer)
-                || self
-                    .row_hold
-                    .is_some_and(|hold| hold.holds(pointer.pointer))
-                || self.pointer_holder.is_some()
-                || self.following.holds(pointer.pointer)
-                || self.dragging.is_some())
+        if pointer.phase == PointerPhase::Down {
+            return pointer.button != Some(PointerButton::Primary)
+                && self.following.holds(pointer.pointer);
+        }
+        self.views_pointer
+            .is_some_and(|held| held.pointer == pointer.pointer)
+            || self
+                .row_hold
+                .is_some_and(|hold| hold.holds(pointer.pointer))
+            || self.pointer_holder.is_some()
+            || self.following.holds(pointer.pointer)
+            || self.dragging.is_some()
     }
 
     pub(super) fn offer_to_wrapped_over(

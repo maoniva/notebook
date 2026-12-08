@@ -1,12 +1,11 @@
-use geometry::Size;
 use host_contract::{HostRequest, PointerPhase, PointerShape};
 use notebook_editor::OpenSidebars;
 
-use crate::support::{mouse, open_small_library_with, pointer_shapes_asked_for};
+use crate::support::{WIDE_WINDOW, mouse, open_small_library_with, pointer_shapes_asked_for};
 
 #[test]
 fn moves_over_an_open_sidebar_s_edge_ask_for_the_resize_shape_once_and_shape_nothing_else() {
-    let (mut host, _library_folder) = open_small_library_with(Size::new(1200.0, 700.0), |app| {
+    let (mut host, _library_folder) = open_small_library_with(WIDE_WINDOW, |app| {
         app.with_sidebars_at_first_launch(OpenSidebars {
             notes: true,
             info: false,

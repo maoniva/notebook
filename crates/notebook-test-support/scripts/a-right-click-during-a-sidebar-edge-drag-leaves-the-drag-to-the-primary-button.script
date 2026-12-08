@@ -1,5 +1,6 @@
-# A right click while the primary button drags the notes sidebar's inner edge leaves the drag going: the moves after it
-# go on setting the width, the primary button's release ends it, and moves over the edge after that only hover it.
+# A right click while the primary button drags the notes sidebar's inner edge leaves the drag going and shows no toolbar
+# over the notebook view under it: the moves after it go on setting the width, the primary button's release ends it, and
+# moves over the edge after that only hover it.
 library small
 host linux desktop
 app area 1200 by 800
@@ -13,9 +14,12 @@ move pointer to 600 400
 refresh
 expect notes sidebar shown 0 0 400 by 800 progress 1
 right click at 600 400
+refresh
+expect no toolbar
 move pointer to 300 400
 refresh
 expect notes sidebar shown 0 0 300 by 800 progress 1
+expect no toolbar
 release at 300 400
 move pointer to 296 400
 move pointer to 292 400
