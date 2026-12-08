@@ -8,7 +8,7 @@ fn check_with_no_names_runs_every_check_in_order() {
 
     assert_eq!(
         outcome.output,
-        "layers-file: ok\nlayer-order: ok\nkit-crates: ok\nheavy-libraries: ok\ngraphite-switch: ok\nlayer-picture: ok\n\
+        "layers-file: ok\nlayer-order: ok\nkit-crates: ok\nheavy-libraries: ok\ngraphite-switch: ok\npart-timing-switch: ok\nlayer-picture: ok\n\
          database-queries: ok\n  not checked: queries built from pieces at run time or written in a macro, and \
          under tools/ any table of the sync engine's but sync_library, sync_records and sync_held (docs/not-yet.md)\n\
          platform-checks: ok\n  not checked: platform checks made at run time other than \
@@ -61,7 +61,7 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
     assert_eq!(
         outcome.output,
         "there is no check named layering; the checks are layers-file, layer-order, kit-crates, \
-         heavy-libraries, graphite-switch, layer-picture, database-queries, platform-checks, unsafe, platforms, \
+         heavy-libraries, graphite-switch, part-timing-switch, layer-picture, database-queries, platform-checks, unsafe, platforms, \
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
          queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, \
          shared-numbers, protected-data-folders, glossary-names, drawn-expectations, sync-exports, named-dependencies, \

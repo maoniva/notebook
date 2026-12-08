@@ -1456,6 +1456,7 @@ dependencies = [
  "notebook-store-sqlite",
  "notebook-sync-net",
  "notebook-test-support",
+ "part-timing",
 ]
 
 [[package]]
@@ -2071,6 +2072,10 @@ dependencies = [
  "parley_emoji",
  "skrifa",
 ]
+
+[[package]]
+name = "part-timing"
+version = "0.0.0"
 
 [[package]]
 name = "percent-encoding"

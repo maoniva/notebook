@@ -1,0 +1,22 @@
+[package]
+name = "part-timing"
+description = "Timing the parts of a frame by name, for the speed measurement: built only with the build switch, the feature `on`, and with it off nothing but the parts themselves."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "part-timing"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[features]
+on = []

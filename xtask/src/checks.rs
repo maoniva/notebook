@@ -16,6 +16,7 @@ mod library_versions;
 mod lint_markers;
 mod named_dependencies;
 mod not_yet_rows;
+mod part_timing_switch;
 mod platform_checks;
 mod platforms;
 mod program_main;
@@ -66,6 +67,7 @@ pub const ALL: &[Check] = &[
     kit_crates::CHECK,
     heavy_libraries::CHECK,
     graphite_switch::CHECK,
+    part_timing_switch::CHECK,
     layer_picture::CHECK,
     database_queries::CHECK,
     platform_checks::CHECK,

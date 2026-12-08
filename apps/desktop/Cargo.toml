@@ -25,6 +25,10 @@ host = { path = "../../crates/host" }
 notebook-app = { path = "../../crates/notebook-app" }
 notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
 notebook-sync-net = { path = "../../crates/notebook-sync-net" }
+part-timing = { path = "../../crates/part-timing", optional = true }
+
+[features]
+part-timing = ["dep:part-timing", "part-timing/on"]
 
 [dev-dependencies]
 notebook-test-support = { path = "../../crates/notebook-test-support" }

@@ -60,6 +60,7 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
         Command::new("cargo")
             .args(["build", "--locked", "--release"])
             .args(["-p", "notebook-desktop", "-p", "notebook-test-support"])
+            .args(["--features", "notebook-desktop/part-timing"])
             .args([
                 "--bin",
                 "notebook-desktop",

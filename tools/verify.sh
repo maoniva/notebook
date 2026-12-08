@@ -30,6 +30,8 @@ run_step "formatting" cargo fmt --all --check
 run_step "clippy" cargo clippy --locked --workspace --all-targets -- -D warnings
 run_step "the architecture's checks" cargo xtask check
 run_step "tests" cargo nextest run --locked --workspace
+run_step "part timing switched on" cargo clippy --locked -p part-timing --all-targets --features part-timing/on -- -D warnings
+run_step "tests with part timing switched on" cargo nextest run --locked -p part-timing --features part-timing/on
 echo "verify: all passed"
 
 if [ "$started_clean" = no ]; then
