@@ -3,22 +3,18 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-use host_contract::{
-    App, Appearance, HostTime, Key, ModifierKey, Modifiers, NamedKey, PointerButton,
-    ScreenPosition, ScrollPhase,
-};
+use host_contract::{App, Appearance, HostTime, PointerButton, ScreenPosition, ScrollPhase};
 use winit::application::ApplicationHandler;
 use winit::event::{
     ButtonSource, ElementState, MouseButton, MouseScrollDelta, ScrollSource, StartCause,
     TouchPhase, WindowEvent,
 };
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::keyboard::{ModifiersState, NamedKey as WinitNamedKey};
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
 use super::file_key_store::FileKeyStore;
 use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
-use super::window_host::{KeyPress, WheelDelta, WindowHost};
+use super::window_host::{WheelDelta, WindowHost};
 use super::window_parts::{
     change_window, cursor_icon, log_frame_sizes, surface_size, window_attributes,
 };
@@ -27,10 +23,15 @@ use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
 use super::{RunError, WindowOptions};
 use host_shared::{AppActivity, FrameLog, WarmUp};
+use part_timing::time_part;
 
+mod keys;
 mod warming_up;
 
+use keys::{is_key_press, modifiers_of, pass_key};
 use warming_up::warm_up_step;
+
+const AFTER_EVENTS: &str = "after_events";
 
 /// Opens one window and runs `app` in it until the app closes it.
 ///
@@ -208,6 +209,10 @@ impl<A: App> DesktopLoop<A> {
     }
 
     fn after_events(&mut self, event_loop: &dyn ActiveEventLoop) {
+        time_part(AFTER_EVENTS, || self.untimed_after_events(event_loop));
+    }
+
+    fn untimed_after_events(&mut self, event_loop: &dyn ActiveEventLoop) {
         let Some(open) = self.open_window.as_mut() else {
             return;
         };
@@ -346,18 +351,6 @@ pub const fn appearance(theme: Option<Theme>) -> Appearance {
     }
 }
 
-fn modifiers_of(state: ModifiersState) -> Modifiers {
-    [
-        (state.shift_key(), ModifierKey::Shift),
-        (state.control_key(), ModifierKey::Control),
-        (state.alt_key(), ModifierKey::Alt),
-        (state.meta_key(), ModifierKey::Command),
-    ]
-    .into_iter()
-    .filter(|(held, _)| *held)
-    .fold(Modifiers::NONE, |modifiers, (_, key)| modifiers.with(key))
-}
-
 fn present_frame<A: App>(
     open: &mut OpenWindow<A>,
     mut frame_log: Option<&mut FrameLog>,
@@ -403,62 +396,6 @@ fn present_frame<A: App>(
         open.window.request_redraw();
     }
     Ok(false)
-}
-
-const fn is_key_press(event: &WindowEvent) -> bool {
-    matches!(
-        event,
-        WindowEvent::KeyboardInput {
-            event: winit::event::KeyEvent {
-                state: ElementState::Pressed,
-                ..
-            },
-            is_synthetic: false,
-            ..
-        }
-    )
-}
-
-fn pass_key<A: App>(host: &mut WindowHost<A>, event: &winit::event::KeyEvent, now: HostTime) {
-    let key = key_of(&event.logical_key);
-    match event.state {
-        ElementState::Pressed => host.press_key(
-            KeyPress {
-                key,
-                text: event.text.as_ref().map(ToString::to_string),
-                repeat: event.repeat,
-            },
-            now,
-        ),
-        ElementState::Released => host.release_key(key, now),
-    };
-}
-
-fn key_of(key: &winit::keyboard::Key) -> Key {
-    match key {
-        winit::keyboard::Key::Character(text) => Key::Character(text.to_string()),
-        winit::keyboard::Key::Named(named) => Key::Named(named_key(*named)),
-        _ => Key::Named(NamedKey::Unidentified),
-    }
-}
-
-const fn named_key(key: WinitNamedKey) -> NamedKey {
-    match key {
-        WinitNamedKey::Enter => NamedKey::Enter,
-        WinitNamedKey::Tab => NamedKey::Tab,
-        WinitNamedKey::Backspace => NamedKey::Backspace,
-        WinitNamedKey::Delete => NamedKey::Delete,
-        WinitNamedKey::Escape => NamedKey::Escape,
-        WinitNamedKey::ArrowLeft => NamedKey::ArrowLeft,
-        WinitNamedKey::ArrowRight => NamedKey::ArrowRight,
-        WinitNamedKey::ArrowUp => NamedKey::ArrowUp,
-        WinitNamedKey::ArrowDown => NamedKey::ArrowDown,
-        WinitNamedKey::Home => NamedKey::Home,
-        WinitNamedKey::End => NamedKey::End,
-        WinitNamedKey::PageUp => NamedKey::PageUp,
-        WinitNamedKey::PageDown => NamedKey::PageDown,
-        _ => NamedKey::Unidentified,
-    }
 }
 
 const fn pointer_button(button: MouseButton) -> Option<PointerButton> {

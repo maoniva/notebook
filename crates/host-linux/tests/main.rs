@@ -4,6 +4,7 @@
 mod clipboard;
 mod input_method;
 mod key_store;
+mod part_timing;
 mod typing;
 mod window_host;
 mod window_place;
