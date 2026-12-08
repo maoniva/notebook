@@ -48,7 +48,6 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
         inside_the_stamp("note_list_look"),
         inside_the_stamp("info_sidebar_notes"),
         inside_the_stamp("toolbar_descriptions"),
-        inside_the_stamp("notebook_view_described"),
         inside_the_stamp("new_note_control_described"),
     ];
     let a_stamp_outside_apply_key = [
@@ -59,7 +58,6 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
         inside_the_stamp("note_list_look"),
         inside_the_stamp("info_sidebar_notes"),
         inside_the_stamp("toolbar_descriptions"),
-        inside_the_stamp("notebook_view_described"),
         inside_the_stamp("new_note_control_described"),
     ];
     assert_eq!(

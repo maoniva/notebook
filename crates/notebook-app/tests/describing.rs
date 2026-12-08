@@ -73,7 +73,8 @@ fn assert_each_control_once(descriptions: &interface_kit::ControlDescriptions) {
 }
 
 #[test]
-fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook_view_plain() {
+fn the_strip_in_an_unfocused_window_describes_the_notebook_view_plain_at_its_pane_after_the_notes_sidebar()
+ {
     let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
     host.refresh();
     press_with(&mut host, ModifierKey::Command, "1");
@@ -85,13 +86,13 @@ fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook
     assert_eq!(
         described_controls_in_order(&descriptions),
         vec![
-            "notebook view",
             "notes sidebar",
             "notes sidebar note order",
             "notes sidebar new note",
             "search field",
             "note list",
             "notebook switcher",
+            "notebook view",
         ]
     );
     let notebook_view = descriptions
@@ -100,6 +101,10 @@ fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook
         .find(|description| description.id.control == "notebook view")
         .expect("the notebook view is described");
     assert_eq!(notebook_view.states, interface_kit::ControlStates::NONE);
+    assert_eq!(
+        notebook_view.rect,
+        Rect::new(Point::new(390.0, 0.0), PHONE_SCREEN)
+    );
 }
 
 fn press_with(host: &mut TestHost<NotebookApp>, modifier: ModifierKey, digit: &str) {

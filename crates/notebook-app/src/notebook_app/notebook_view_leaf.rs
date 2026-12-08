@@ -5,13 +5,13 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, Vector};
 use host_contract::{HitKind, HostRequest, HostTime, TextInputDocument};
 use interface_kit::{
-    DrawContext, GroupNumbers, LayerKind, Leaf, Length, Style, View, WrappedShared, column,
+    DrawContext, GroupNumbers, LayerKind, Leaf, Length, Role, Style, View, WrappedShared, column,
     component, leaf, shown_when,
 };
 use reactive_values::{Reactive, Readable};
 
 use super::{AppNews, SharedShell, WHOLE_AREA};
-use crate::shell::NotebookShell;
+use crate::shell::{NOTEBOOK_VIEW, NotebookShell};
 use document::NotebookViewDocument;
 
 mod document;
@@ -139,7 +139,12 @@ impl Leaf<AppNews> for NotebookViewLeaf {
 }
 
 fn notebook_view(props: NotebookViewProps) -> View<AppNews> {
-    component("notebook view", props, notebook_view_leaf).style(FILLS_ITS_PLACE)
+    column((component("notebook view", props, notebook_view_leaf).style(FILLS_ITS_PLACE),))
+        .named(NOTEBOOK_VIEW.control)
+        .describe(Role::TextArea, "Notebook")
+        .focused_at_start()
+        .described_focused_with_window()
+        .style(FILLS_ITS_PLACE)
 }
 
 fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
