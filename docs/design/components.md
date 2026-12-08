@@ -401,13 +401,13 @@ too. The shell keeps no focus of its own (#526): it takes a key only while the k
 told it, is on the notebook view, and leaves Ctrl+Tab and every key for another control to the kit. As the kit's focus
 moves onto or off the notebook view, the shell focuses or unfocuses the notebook view in its model and starts or stops
 its text input, or hands it to the search field. A press on note text, Escape in search, search text changed outside the
-field and the New Notebook dialog's answer ask the kit to move the focus with `take_focus_request`, as search opening
-asks for its field. A dialog opening asks for nothing: the dialog is an overlay that draws its own focus and holds the
-text input for its field, while the kit's focus stays on the control that opened it (`docs/not-yet.md`, "Dialogs and an
-app of views alone moving the keyboard's focus"). A raise of the keyboard asked while the shell's request for the
-notebook view is asked or under way is sent once its text input starts. The kit's `WrappedFocusRequest` holds the
-request with its raise (#551): an ask for another control drops the raise, and the first views after the take that
-describe the notebook view settle it, raising the keyboard only when they show the focus there.
+field and the New Notebook dialog's answer ask the kit to move the focus through the leaf's `take_focus_request`, as
+search opening asks for its field. A dialog opening asks for nothing: the dialog is an overlay that draws its own focus
+and holds the text input for its field, while the kit's focus stays on the control that opened it (`docs/not-yet.md`,
+"Dialogs and an app of views alone moving the keyboard's focus"). A raise of the keyboard asked while the shell's
+request for the notebook view is asked or under way is sent once its text input starts. The kit's `WrappedFocusRequest`
+holds the request with its raise (#551): an ask for another control drops the raise, and the first views after the take
+that describe the notebook view settle it, raising the keyboard only when they show the focus there.
 
 ## The node
 
@@ -553,7 +553,9 @@ root that holds no wrapped control lies among the wrapped screens. So:
 - After each event and before each frame, every wrapped control is told through `WrappedControl::follow_views` what
   the views describe and where the kit's focus is.
 - The kit's focus runs the other way too (#532), so that an app's wrapped controls can follow it rather than keep a
-  focus of their own. `ViewsSeen::focus`, a `FocusSeen`, tells every wrapped control, after each event and before each
+  focus of their own. Since #570 no wrapped control of the notebook follows it, only the kit's tests' do; the
+  notebook view's leaf follows it through the same hooks on `Leaf`, and the wrapped controls' go with the deletion of
+  the old controls (`docs/not-yet.md`). `ViewsSeen::focus`, a `FocusSeen`, tells every wrapped control, after each event and before each
   frame, the control the kit's focus is on and whether the kit draws its ring, every time and not only when a view
   moved it. A wrapped control asks to move the focus through `WrappedControl::take_focus_request`. The kit takes the
   requests each time it tells the wrapped controls of the views, once before telling them and once after, and once
