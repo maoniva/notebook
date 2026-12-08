@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use geometry::{Point, Rect, Size};
 use host_contract::{KeyState, ModifierKey, Modifiers};
 use host_test::TestHost;
@@ -72,14 +74,8 @@ fn assert_each_control_once(descriptions: &interface_kit::ControlDescriptions) {
 fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook_view_plain() {
     let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
     host.refresh();
-    for state in [KeyState::Pressed, KeyState::Released] {
-        host.send_key(character_key(
-            "1",
-            Modifiers::NONE.with(ModifierKey::Command),
-            state,
-        ));
-    }
-    host.advance_time(std::time::Duration::from_secs(2));
+    press_command_with(&mut host, "1");
+    host.advance_time(Duration::from_secs(2));
     host.refresh();
 
     let descriptions = host.app().control_descriptions();
@@ -114,7 +110,9 @@ fn press_command_with(host: &mut TestHost<NotebookApp>, digit: &str) {
     }
 }
 
-fn sidebar_groups(host: &TestHost<NotebookApp>) -> Vec<(ControlId, String, Rect)> {
+fn sidebar_groups(
+    host: &TestHost<NotebookApp>,
+) -> Vec<(ControlId, Option<ControlId>, String, Rect)> {
     host.app()
         .control_descriptions()
         .as_slice()
@@ -122,7 +120,14 @@ fn sidebar_groups(host: &TestHost<NotebookApp>) -> Vec<(ControlId, String, Rect)
         .filter(|description| {
             description.role == Role::Group && description.label.ends_with("Sidebar")
         })
-        .map(|description| (description.id, description.label.clone(), description.rect))
+        .map(|description| {
+            (
+                description.id,
+                description.parent,
+                description.label.clone(),
+                description.rect,
+            )
+        })
         .collect()
 }
 
@@ -137,23 +142,25 @@ fn the_strip_describes_the_notes_sidebar_as_a_group_where_it_shows_and_not_at_al
     assert_eq!(sidebar_groups(&host), []);
 
     press_command_with(&mut host, "1");
-    host.advance_time(std::time::Duration::from_millis(50));
+    host.advance_time(Duration::from_millis(50));
     host.refresh();
     assert_eq!(
         sidebar_groups(&host),
         [(
             ControlId::new("notes sidebar", 0),
+            None,
             "Notes Sidebar".to_owned(),
             rect(0.0, 89.0)
         )]
     );
 
-    host.advance_time(std::time::Duration::from_secs(2));
+    host.advance_time(Duration::from_secs(2));
     host.refresh();
     assert_eq!(
         sidebar_groups(&host),
         [(
             ControlId::new("notes sidebar", 0),
+            None,
             "Notes Sidebar".to_owned(),
             rect(0.0, 390.0)
         )]
@@ -165,12 +172,13 @@ fn the_strip_describes_the_info_sidebar_as_a_group_where_it_shows() {
     let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
     host.refresh();
     press_command_with(&mut host, "2");
-    host.advance_time(std::time::Duration::from_secs(2));
+    host.advance_time(Duration::from_secs(2));
     host.refresh();
     assert_eq!(
         sidebar_groups(&host),
         [(
             ControlId::new("info sidebar", 0),
+            None,
             "Info Sidebar".to_owned(),
             rect(156.0, 234.0)
         )]

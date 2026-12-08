@@ -307,10 +307,10 @@ impl<A: Clone + 'static> Node<A> {
         };
         let mut rect = Rect::new(place, self.rect.size);
         if description.where_shown {
-            rect = clipped_to(rect, self.shown_area);
-            if rect.size.width <= 0.0 || rect.size.height <= 0.0 {
+            let Some(shown) = rect.overlap(self.shown_area) else {
                 return;
-            }
+            };
+            rect = shown;
         }
         let states = description
             .states_from

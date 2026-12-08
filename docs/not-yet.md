@@ -147,6 +147,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| `described_where_shown` for a view inside a layer drawn away from its laid-out place, such as a scroll view's content. The view's drawn rectangle is cut by the shown area as laid out, which holds for the strip's panes, its only users. | `interface-kit` (`view_tree/node/focus_and_keys.rs`, `describe_own`), cutting in the layer's drawn place |
 | Animation beyond a fade and the chrome's eased levels. The toolbar shows and hides at once, and a control's hover, hold and on looks change at once. | `interface-kit`, `notebook-toolbar` |
 | The text field: undo, a blinking caret, and rectangles for the platform that follow a write to its text input document before the next event or frame (`docs/design/controls.md`, "The text field"). | `interface-kit` (`text_field`) |
 | The text field's selection on a host that runs the selection gestures. No host's own gestures were tried on it. | `interface-kit` (`text_field`), `host-ios` |

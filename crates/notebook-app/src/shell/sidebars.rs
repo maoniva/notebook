@@ -301,12 +301,12 @@ impl NotebookShell {
         for (side, sidebar, button) in [
             (
                 SidebarSide::Left,
-                (ControlId::new("notes sidebar", 0), "Notes Sidebar"),
+                (notebook_notes_sidebar::NOTES_SIDEBAR, "Notes Sidebar"),
                 (SHOW_NOTES_SIDEBAR_BUTTON, "Show Notes Sidebar"),
             ),
             (
                 SidebarSide::Right,
-                (ControlId::new("info sidebar", 0), "Info Sidebar"),
+                (super::INFO_SIDEBAR, "Info Sidebar"),
                 (SHOW_INFO_SIDEBAR_BUTTON, "Show Info Sidebar"),
             ),
         ] {
