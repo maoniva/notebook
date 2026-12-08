@@ -188,22 +188,10 @@ fn a_frame_presented_with_part_timing_switched_off_writes_no_parts_line() {
 }
 
 #[cfg(feature = "part-timing")]
-thread_local! {
-    static PART_TIMING_MILLISECONDS_READ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-#[cfg(feature = "part-timing")]
-fn part_timing_clock_a_millisecond_on_each_read() -> Duration {
-    let read = PART_TIMING_MILLISECONDS_READ.get() + 1;
-    PART_TIMING_MILLISECONDS_READ.set(read);
-    Duration::from_millis(read)
-}
-
-#[cfg(feature = "part-timing")]
 #[test]
 fn a_frames_parts_are_written_in_start_order_each_run_apart_with_their_place() {
     use part_timing::time_part;
-    part_timing::set_part_timing_clock(part_timing_clock_a_millisecond_on_each_read);
+    part_timing::set_part_timing_clock(part_timing::clock_counting_reads_a_millisecond_each);
     let written = WrittenLines::default();
     let (mut frame_log, clocks) = frame_log_on_hand_moved_clocks(&written);
     frame_log.frame_presented(clocks.now(), clocks.now());
@@ -214,15 +202,11 @@ fn a_frames_parts_are_written_in_start_order_each_run_apart_with_their_place() {
     frame_log.frame_presented(clocks.now(), clocks.now());
     frame_log.frame_parts_timed();
     let text = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
-    let parts_lines: Vec<&str> = text
-        .lines()
-        .filter(|line| line.contains(" parts: "))
-        .collect();
     assert_eq!(
-        parts_lines,
-        [
-            "frame 2 parts: since_start_ms=40.000 unix_ms=1000040.000 stamp_values_ms=3.000 \
-          stamp_values/notebook_view_ms=1.000 stamp_values_ms=1.000"
-        ]
+        text,
+        "frame 1 presented: since_start_ms=0.000 unix_ms=1000000.000 app_ms=0.000 draw_ms=0.000\n\
+         frame 2 presented: since_start_ms=40.000 unix_ms=1000040.000 app_ms=0.000 draw_ms=0.000\n\
+         frame 2 parts: since_start_ms=40.000 unix_ms=1000040.000 stamp_values_ms=3.000 \
+         stamp_values/notebook_view_ms=1.000 stamp_values_ms=1.000\n"
     );
 }

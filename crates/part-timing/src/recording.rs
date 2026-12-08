@@ -54,11 +54,10 @@ impl RunningPart {
 
 impl Drop for RunningPart {
     fn drop(&mut self) {
+        let ended_index = RECORDER.with_borrow_mut(|recorder| recorder.running_part_indexes.pop());
         let took = PART_TIMING_CLOCK.get()().saturating_sub(self.started);
         RECORDER.with_borrow_mut(|recorder| {
-            if let Some(index) = recorder.running_part_indexes.pop()
-                && let Some(timed) = recorder.parts.get_mut(index)
-            {
+            if let Some(timed) = ended_index.and_then(|index| recorder.parts.get_mut(index)) {
                 timed.took = took;
             }
         });

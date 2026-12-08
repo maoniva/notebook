@@ -1,24 +1,15 @@
-use std::cell::Cell;
 use std::time::Duration;
 
 use host_contract::{App, Haptics, HostEventKind, KeyEvent, KeyState, Modifiers};
 use interface_kit::{KitApp, View, column};
-use part_timing::{TimedPart, set_part_timing_clock, take_timed_parts};
+use part_timing::{
+    TimedPart, clock_counting_reads_a_millisecond_each, set_part_timing_clock, take_timed_parts,
+};
 
 use crate::view_tree::logged_app::{
     Log, Logged, Model, Values, letter, log_view, logged, press_key, started,
 };
 use crate::view_tree::{at, frame_at, sized};
-
-thread_local! {
-    static CLOCK_READS: Cell<u64> = const { Cell::new(0) };
-}
-
-fn clock_a_millisecond_on_each_read() -> Duration {
-    let reads = CLOCK_READS.get() + 1;
-    CLOCK_READS.set(reads);
-    Duration::from_millis(reads)
-}
 
 const fn part(name: &'static str, inside: Option<&'static str>, millis: u64) -> TimedPart {
     TimedPart {
@@ -30,7 +21,7 @@ const fn part(name: &'static str, inside: Option<&'static str>, millis: u64) -> 
 
 fn started_on_the_fixed_clock(root: fn(&Values) -> View<Logged>) -> KitApp<Model, Values, Logged> {
     let app = started(root, Haptics::NotPlayed);
-    set_part_timing_clock(clock_a_millisecond_on_each_read);
+    set_part_timing_clock(clock_counting_reads_a_millisecond_each);
     let _parts_of_the_start = take_timed_parts();
     app
 }
