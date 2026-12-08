@@ -26,7 +26,8 @@ fn key_n(state: KeyState) -> KeyEvent {
 }
 
 #[test]
-fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart_from_the_rest_of_the_stamp() {
+fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart_from_the_rest_of_the_stamp_and_its_frame_part_by_part()
+ {
     let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
     host.refresh();
     set_part_timing_clock(part_timing_clock_counting_reads);
@@ -42,15 +43,27 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart_from_the_rest
             part("apply_key", None, 5),
             part("stamp_values", Some("apply_key"), 3),
             part("draw_notebook_view_when_due", Some("stamp_values"), 1),
+            part("drain_requests", None, 1),
+            part("drain_requests", None, 3),
+            part("written_text_input", Some("drain_requests"), 1),
             part("stamp_values", None, 3),
             part("draw_notebook_view_when_due", Some("stamp_values"), 1),
             part("layout", None, 3),
             part("view_tree_update", Some("layout"), 1),
+            part("drain_requests", None, 1),
+            part("advance_animations", None, 1),
             part("stamp_values", None, 3),
             part("draw_notebook_view_when_due", Some("stamp_values"), 1),
             part("layout", None, 3),
             part("view_tree_update", Some("layout"), 1),
+            part("follow_text_input", None, 1),
+            part("tell_wrapped_of_views", None, 1),
+            part("show_focus", None, 1),
             part("display_list", None, 1),
+            part("gather_drawn_again", None, 1),
+            part("check_frame", None, 1),
+            part("copy_last_frame", None, 1),
+            part("drain_requests", None, 1),
         ]
     );
 }

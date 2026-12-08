@@ -6,6 +6,7 @@ use part_timing::{
     TimedPart, part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts,
 };
 
+use crate::text_field_views::{self, press, type_into_focused};
 use crate::view_tree::logged_app::{
     Log, Logged, Model, Values, letter, log_view, logged, press_key, started,
 };
@@ -17,6 +18,10 @@ const fn part(name: &'static str, inside: Option<&'static str>, millis: u64) -> 
         inside,
         took: Duration::from_millis(millis),
     }
+}
+
+fn drained<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static>(app: &mut KitApp<M, V, A>) {
+    app.drain_requests(&mut Vec::new());
 }
 
 fn started_on_the_fixed_clock(root: fn(&Values) -> View<Logged>) -> KitApp<Model, Values, Logged> {
@@ -31,7 +36,9 @@ fn a_key_s_frame_is_timed_part_by_part_with_each_stamp_of_the_values_apart() {
     let mut app = started_on_the_fixed_clock(log_view);
 
     press_key(&mut app, 10, letter("n"));
+    drained(&mut app);
     app.draw_frame(frame_at(20));
+    drained(&mut app);
 
     assert_eq!(logged(&app), "App");
     assert_eq!(
@@ -40,10 +47,19 @@ fn a_key_s_frame_is_timed_part_by_part_with_each_stamp_of_the_values_apart() {
             part("apply_key", None, 5),
             part("stamp_values", Some("apply_key"), 1),
             part("stamp_values", Some("apply_key"), 1),
+            part("drain_requests", None, 1),
+            part("advance_animations", None, 1),
             part("stamp_values", None, 1),
             part("layout", None, 3),
             part("view_tree_update", Some("layout"), 1),
+            part("follow_text_input", None, 1),
+            part("tell_wrapped_of_views", None, 1),
+            part("show_focus", None, 1),
             part("display_list", None, 1),
+            part("gather_drawn_again", None, 1),
+            part("check_frame", None, 1),
+            part("copy_last_frame", None, 1),
+            part("drain_requests", None, 1),
         ]
     );
 }
@@ -60,8 +76,8 @@ fn log_widening_a_view(values: &Values) -> View<Logged> {
 }
 
 #[test]
-fn a_key_that_changes_what_layout_reads_is_laid_out_inside_applying_the_key_and_again_in_its_frame()
-{
+fn a_key_that_changes_what_layout_reads_is_laid_out_inside_applying_the_key_and_again_in_its_frame_part_by_part()
+ {
     let mut app = started_on_the_fixed_clock(log_widening_a_view);
 
     press_key(&mut app, 10, letter("n"));
@@ -76,10 +92,17 @@ fn a_key_that_changes_what_layout_reads_is_laid_out_inside_applying_the_key_and_
             part("stamp_values", Some("apply_key"), 1),
             part("layout", Some("apply_key"), 3),
             part("view_tree_update", Some("layout"), 1),
+            part("advance_animations", None, 1),
             part("stamp_values", None, 1),
             part("layout", None, 3),
             part("view_tree_update", Some("layout"), 1),
+            part("follow_text_input", None, 1),
+            part("tell_wrapped_of_views", None, 1),
+            part("show_focus", None, 1),
             part("display_list", None, 1),
+            part("gather_drawn_again", None, 1),
+            part("check_frame", None, 1),
+            part("copy_last_frame", None, 1),
         ]
     );
 }
@@ -100,4 +123,27 @@ fn a_key_s_release_is_not_timed_as_applying_a_key() {
     ));
 
     assert_eq!(take_timed_parts(), [part("stamp_values", None, 1)]);
+}
+
+#[test]
+fn text_written_through_the_document_is_timed_where_the_requests_are_drained_apart_from_telling_the_host_of_it()
+ {
+    let mut app = text_field_views::started();
+    press(&mut app, 10, 30.0, 14.0);
+    set_part_timing_clock(part_timing_clock_counting_reads);
+    let _parts_before_the_writing = take_timed_parts();
+
+    type_into_focused(&mut app, "p");
+
+    assert_eq!(
+        take_timed_parts(),
+        [
+            part("drain_requests", None, 11),
+            part("written_text_input", Some("drain_requests"), 7),
+            part("stamp_values", Some("written_text_input"), 1),
+            part("layout", Some("written_text_input"), 3),
+            part("view_tree_update", Some("layout"), 1),
+            part("text_input_changes", Some("drain_requests"), 1),
+        ]
+    );
 }

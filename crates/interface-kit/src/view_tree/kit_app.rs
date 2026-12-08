@@ -1,6 +1,5 @@
 use std::rc::Rc;
 
-use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
@@ -18,7 +17,7 @@ use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::KeyboardFocus;
 use crate::theme::Theme;
 use crate::view_tree::dragging::Dragging;
-use crate::view_tree::layer::{FrameDrawing, LayerKind, ROOT_PATH};
+use crate::view_tree::layer::{LayerKind, ROOT_PATH};
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::leaf_document::LeafDocument;
@@ -44,7 +43,7 @@ mod warming_up;
 mod window_focus;
 
 use event_kinds::{is_about_the_host, is_key_press};
-use timed_parts::{APPLY_KEY, LAYOUT, VIEW_TREE_UPDATE};
+use timed_parts::{APPLY_KEY, DRAIN_REQUESTS, LAYOUT, VIEW_TREE_UPDATE};
 
 /// What an app gives the kit's app: its model and the plain functions around it.
 #[derive(Debug)]
@@ -402,48 +401,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
-        self.move_on_to_frame(request.time);
-        let state = self
-            .state
-            .expect("the host starts the app before asking for a frame");
-        if (self.keeps_last_frame)(self.model())
-            && let Some(last) = &self.last_frame
-        {
-            self.drawn_again.clear();
-            return last.clone();
-        }
-        self.lay_out_and_start_focus(state.area);
-        self.follow_text_input();
-        self.tell_wrapped_of_views_and_end_stale_focus_wait();
-        self.scale.set(state.area.scale.0);
-        let origin = Point::new(0.0, 0.0);
-        let frame = FrameDrawing {
-            scale: state.area.scale.0,
-            scale_stamp: self.scale.changed_at(),
-            shown_area: Rect::new(origin, state.area.size),
-            selection_views_leaf: state
-                .abilities
-                .draws_selection
-                .then(|| self.text_input_holder())
-                .flatten(),
-        };
-        self.show_focus();
-        let root_group = self.root_group_with_overlays(&frame, state.abilities.paste_control);
-        let mut display_list = DisplayList::new();
-        display_list.push(DisplayItem::Group(root_group));
-        self.drawn_again.clear();
-        self.tree.gather_drawn_again(&mut self.drawn_again);
-        self.check_frame(&display_list);
-        if !self.tree.is_still() {
-            self.want_frame();
-        }
-        let frame = Frame {
-            size: state.area.size,
-            scale: state.area.scale,
-            display_list,
-        };
-        self.last_frame = Some(frame.clone());
-        frame
+        self.draw_frame_part_by_part(request)
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
@@ -459,10 +417,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.take_written_text_input();
-        self.tell_text_input_of_changes();
-        self.take_requests_of_wrapped_and_scrollers();
-        self.requests.drain_host_requests(requests);
+        time_part(DRAIN_REQUESTS, || {
+            self.take_written_text_input();
+            self.tell_text_input_of_changes();
+            self.take_requests_of_wrapped_and_scrollers();
+            self.requests.drain_host_requests(requests);
+        });
     }
 
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
