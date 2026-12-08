@@ -1,4 +1,4 @@
-use crate::describing::{ControlId, ControlState, ControlStates, Role};
+use crate::describing::{ControlId, ControlState, ControlStates, PlaceInSet, Role};
 use crate::view_tree::property::Property;
 use crate::view_tree::view::{View, ViewDescription};
 
@@ -23,6 +23,7 @@ impl<A> View<A> {
             value: None,
             states: ControlStates::NONE,
             states_from: None,
+            place_in_set_from: None,
             where_shown: false,
         });
         self
@@ -89,6 +90,25 @@ impl<A> View<A> {
             .as_mut()
             .expect("a view is described before its states are");
         description.states_from = Some(Box::new(move || source.read_with(states)));
+        self
+    }
+
+    /// The described view's place in a set of controls the plain function gives of a property's value, read when the
+    /// kit describes it, such as a group that is one of the notebook's notes.
+    ///
+    /// # Panics
+    ///
+    /// On a view not yet described with [`Self::describe`].
+    #[must_use]
+    pub fn describe_place_in_set_from<T: 'static>(
+        mut self,
+        source: impl Property<T>,
+        place_in_set: fn(&T) -> Option<PlaceInSet>,
+    ) -> Self {
+        self.description
+            .as_mut()
+            .expect("a view is described before its place in a set is")
+            .place_in_set_from = Some(Box::new(move || source.read_with(place_in_set)));
         self
     }
 

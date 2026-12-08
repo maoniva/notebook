@@ -221,7 +221,6 @@ fn root(values: &RootValues) -> View<AppNews> {
             |props| sidebar_views::beside_panels(&props),
         )
         .style(WHOLE_AREA),
-        values.described.info_sidebar(),
         component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
         values.chrome.covered_top_view(),
     ])

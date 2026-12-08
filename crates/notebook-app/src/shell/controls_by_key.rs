@@ -1,7 +1,7 @@
 use host_contract::KeyEvent;
-use interface_kit::{ControlDescription, ControlId, opens_menu, presses_button};
+use interface_kit::{ControlDescription, presses_button};
 use notebook_editor::{NamedAction, Sidebar};
-use notebook_info_sidebar::is_note_actions_button;
+use notebook_model::NoteId;
 use notebook_notes_sidebar::NotesSidebarButton;
 
 use super::NotebookShell;
@@ -16,27 +16,23 @@ pub enum ControlUsedByKey {
     ShowNotesSidebarButton,
     /// The new note control.
     NewNoteControl,
-    /// The Note Actions button of a note's header in the info sidebar, by the id it is described with.
-    NoteActions(ControlId),
+    /// The Note Actions button of a note's header in the info sidebar, by the header's note.
+    NoteActions(NoteId),
 }
 
-/// The control of the shell's described views that `key` uses: Return or Space on the new note control, and Return,
-/// Space, Down or Up on a Note Actions button.
+/// The control of the shell's described views that `key` uses: Return or Space on the new note control.
 #[must_use]
 pub fn control_used_by_key(
     described: &ControlDescription,
     key: &KeyEvent,
 ) -> Option<ControlUsedByKey> {
     let id = described.id;
-    if id == NEW_NOTE_CONTROL && presses_button(key) {
-        return Some(ControlUsedByKey::NewNoteControl);
-    }
-    (is_note_actions_button(id) && opens_menu(key)).then_some(ControlUsedByKey::NoteActions(id))
+    (id == NEW_NOTE_CONTROL && presses_button(key)).then_some(ControlUsedByKey::NewNoteControl)
 }
 
 impl NotebookShell {
     /// Does what a key does to `control`: opens a menu, makes a new note or shows or hides the notes sidebar. A Note
-    /// Actions id whose note is gone does nothing, and the key, which the kit already took, goes no further.
+    /// Actions button whose note is gone does nothing, and the key, which the kit already took, goes no further.
     pub fn use_control_by_key(&mut self, control: ControlUsedByKey) {
         let time = self.last_event_time;
         match control {
@@ -55,12 +51,7 @@ impl NotebookShell {
             ControlUsedByKey::ShowNotesSidebarButton => {
                 let _ = self.run_action(NamedAction::ToggleSidebar(Sidebar::Notes), time);
             }
-            ControlUsedByKey::NoteActions(button) => {
-                let note = (self.sidebars.info.as_ref())
-                    .and_then(|info| info.note_of_actions_button(button));
-                let Some(note) = note else {
-                    return;
-                };
+            ControlUsedByKey::NoteActions(note) => {
                 self.open_note_actions_menu(note, true);
             }
         }

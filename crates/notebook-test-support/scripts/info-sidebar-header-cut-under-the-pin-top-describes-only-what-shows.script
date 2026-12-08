@@ -1,0 +1,54 @@
+# A header the next one pushes up under the pin top is described only by what still shows of it: with 7 of its 44
+# showing, only its second date line is, and its Note Actions button, wholly above the pin top, is not described.
+note
+  body "Monday line 1"
+  body "Monday line 2"
+  body "Monday line 3"
+  body "Monday line 4"
+  body "Monday line 5"
+  body "Monday line 6"
+  body "Monday line 7"
+  body "Monday line 8"
+  body "Monday line 9"
+  body "Monday line 10"
+  body "Monday line 11"
+  body "Monday line 12"
+note
+  body "Tuesday line 1"
+  body "Tuesday line 2"
+  body "Tuesday line 3"
+  body "Tuesday line 4"
+  body "Tuesday line 5"
+  body "Tuesday line 6"
+  body "Tuesday line 7"
+  body "Tuesday line 8"
+  body "Tuesday line 9"
+  body "Tuesday line 10"
+  body "Tuesday line 11"
+  body "Tuesday line 12"
+note
+  body "Wednesday line 1"
+  body "Wednesday line 2"
+  body "Wednesday line 3"
+  body "Wednesday line 4"
+  body "Wednesday line 5"
+  body "Wednesday line 6"
+  body "Wednesday line 7"
+  body "Wednesday line 8"
+  body "Wednesday line 9"
+  body "Wednesday line 10"
+  body "Wednesday line 11"
+  body "Wednesday line 12"
+host linux desktop
+app area 900 by 600
+launched at 2026-11-22 09:00:00
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+scroll 600 pixels up at 400 300
+refresh
+scroll 130 pixels down at 400 300
+refresh
+expect group 2 "Note Dates" at 670 54, 230 by 7
+expect group 2 "Note Dates" holds button "Edited"

@@ -326,7 +326,7 @@ impl<A: Clone + 'static> Node<A> {
             value: description.value.as_ref().map(|value| value()),
             rect,
             states: states.with_if(ControlState::Focused, Some(id) == own_focused),
-            place_in_set: None,
+            place_in_set: (description.place_in_set_from.as_ref()).and_then(|place| place()),
             problem: None,
         });
     }
