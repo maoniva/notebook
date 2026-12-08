@@ -11,11 +11,11 @@ pub use vulkan::{CompiledProgram, SwapchainFrame, compiled_programs, warm_up_lik
 
 use items_alone::one_of_each_kind_alone;
 
-/// The display lists a warm-up draws, in order, each drawn and flushed apart from the others: `display_list` whole and
-/// again cut by a clip on whole pixels, since Ganesh compiles a draw such a clip cuts apart from the same draw whole;
-/// the whole list moved by a device pixel, since Ganesh compiles a draw on a moved canvas apart from the same draw on
-/// one that is not, as a circle inside a rounded clip; and one item of each kind alone, since Ganesh compiles a draw
-/// batched with others apart from the same draw alone.
+/// The display lists a warm-up draws, in order, each drawn and flushed apart from the others: one list of
+/// `display_list` whole with a copy cut by a clip on whole pixels, since Ganesh compiles a draw such a clip cuts apart
+/// from the same draw whole; the whole list moved by a device pixel, since Ganesh compiles a draw on a moved canvas
+/// apart from the same draw on one that is not, as a circle inside a rounded clip; and one item of each kind alone,
+/// since Ganesh compiles a draw batched with others apart from the same draw alone.
 pub fn lists_to_warm_up_with(
     display_list: &drawing::DisplayList,
     size: drawing::FrameSize,
