@@ -4,6 +4,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use host_shared::{FrameLog, FrameLogClocks, FramesDrawnBy, GraphicsCardPreparation};
+use part_timing::TimedPart;
 
 #[derive(Clone, Default)]
 struct WrittenLines(Rc<RefCell<Vec<u8>>>);
@@ -165,4 +166,59 @@ fn a_key_is_timed_on_the_wall_clock_even_when_the_monotonic_clock_has_fallen_beh
         text,
         "key pressed: since_start_ms=10000.000 unix_ms=1010000.500 handled_ms=0.200\n"
     );
+}
+
+fn frame_log_on_fixed_clocks(written: &WrittenLines) -> FrameLog {
+    let program_started = Instant::now();
+    let clocks = HandMovedClocks {
+        monotonic: Rc::new(RefCell::new(program_started)),
+        since_unix_epoch: Rc::new(RefCell::new(Duration::from_secs(1_000))),
+    };
+    clocks.move_on(Duration::from_millis(40), Duration::from_millis(40));
+    FrameLog::writing_on_clocks(
+        program_started,
+        Box::new(written.clone()),
+        Box::new(clocks),
+    )
+}
+
+#[test]
+fn a_frames_parts_are_written_in_the_order_they_started_each_run_apart_and_a_part_inside_another_with_its_place() {
+    let written = WrittenLines::default();
+    let mut frame_log = frame_log_on_fixed_clocks(&written);
+    let now = Instant::now();
+    frame_log.frame_presented(now, now);
+    written.0.borrow_mut().clear();
+    frame_log.frame_parts(&[
+        TimedPart {
+            name: "stamp_values",
+            inside: None,
+            took: Duration::from_micros(500),
+        },
+        TimedPart {
+            name: "notebook_view",
+            inside: Some("stamp_values"),
+            took: Duration::from_micros(120),
+        },
+        TimedPart {
+            name: "stamp_values",
+            inside: None,
+            took: Duration::from_micros(250),
+        },
+    ]);
+    let text = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
+    assert_eq!(
+        text,
+        "frame 1 parts: since_start_ms=40.000 unix_ms=1000040.000 stamp_values_ms=0.500 \
+         stamp_values/notebook_view_ms=0.120 stamp_values_ms=0.250\n"
+    );
+}
+
+#[test]
+fn a_frame_with_no_parts_timed_writes_no_parts_line() {
+    let written = WrittenLines::default();
+    let frame_log = frame_log_on_fixed_clocks(&written);
+    frame_log.frame_parts(&[]);
+    frame_log.frame_parts_taken();
+    assert!(written.0.borrow().is_empty());
 }

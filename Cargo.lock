@@ -972,6 +972,7 @@ dependencies = [
  "drawing",
  "geometry",
  "host-contract",
+ "part-timing",
 ]
 
 [[package]]

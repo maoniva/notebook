@@ -2,6 +2,8 @@ use std::cell::{Cell, RefCell};
 use std::io::Write;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use part_timing::TimedPart;
+
 /// What draws a host's frames: the graphics card, or the software driver that stands in for one on the processor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FramesDrawnBy {
@@ -162,6 +164,44 @@ impl FrameLog {
             self.times_of(presented),
             milliseconds_between(frame_started, frame_drawn),
             milliseconds_between(frame_drawn, presented)
+        ));
+    }
+
+    /// Writes the parts this thread timed since the frame before the last one presented was presented, taken with
+    /// `part_timing::take_timed_parts`, as [`FrameLog::frame_parts`] writes them. With part timing switched off no part
+    /// is taken, so nothing is written.
+    pub fn frame_parts_taken(&self) {
+        self.frame_parts(&part_timing::take_timed_parts());
+    }
+
+    /// Writes `parts`, the parts timed for the frame last presented, as one line right after its `frame N presented`,
+    /// or nothing when there are none:
+    ///
+    /// `frame N parts: since_start_ms=<ms> unix_ms=<ms> <place>_ms=<ms> <place>_ms=<ms> ...`
+    ///
+    /// The parts of frame N are those timed since frame N-1 was presented, so they belong to the key handled between
+    /// the two, whose `key pressed` line comes before this one. They are written in the order they started, a part
+    /// that ran more than once, such as each `stamp_values`, once for each run. A part's place is its name as its
+    /// caller gave it, words joined by `_` and no spaces, and a part that ran inside another is placed after that
+    /// part's name and a `/`, such as `stamp_values/notebook_view_ms=0.120` for a named part inside a stamp. Each
+    /// time is in milliseconds with three decimals.
+    pub fn frame_parts(&self, parts: &[TimedPart]) {
+        if parts.is_empty() {
+            return;
+        }
+        let places_and_times: String = parts
+            .iter()
+            .map(|part| {
+                let place = part
+                    .inside
+                    .map_or(part.name.to_owned(), |inside| format!("{inside}/{}", part.name));
+                format!(" {place}_ms={:.3}", milliseconds(part.took))
+            })
+            .collect();
+        self.write_line(&format!(
+            "frame {} parts: {}{places_and_times}",
+            self.presented_frames,
+            self.times_of(self.clocks.now())
         ));
     }
 

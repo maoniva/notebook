@@ -21,6 +21,7 @@ workspace = true
 [dependencies]
 drawing = { path = "../drawing" }
 host-contract = { path = "../host-contract" }
+part-timing = { path = "../part-timing" }
 
 [dev-dependencies]
 geometry = { path = "../geometry" }
