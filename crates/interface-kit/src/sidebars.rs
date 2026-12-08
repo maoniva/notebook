@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Scale, Size};
 use host_contract::{HostRequest, HostTime, PointerEvent, WindowGrowth};
 
 use crate::{SpringValue, Theme};
@@ -75,6 +75,8 @@ pub struct SidebarsRoom {
     pub reduce_motion: bool,
     /// Where the platform draws the window's own buttons over the area, which the left sidebar's button sits beside.
     pub window_buttons: Option<Rect>,
+    /// The screen's density, to whose device pixels a sidebar's shown edge is rounded on each frame.
+    pub scale: Scale,
 }
 
 /// Where one sidebar lies at a moment.
@@ -89,10 +91,11 @@ pub struct SidebarPlace {
 }
 
 impl SidebarPlace {
-    /// Whether any of it shows: it is open, or opening or closing and past the first thousandth of the way.
+    /// Whether any of it shows: it is open, or opening or closing past the first thousandth of the way and shown at
+    /// least a device pixel wide.
     #[must_use]
     pub fn shows(&self) -> bool {
-        f64::from(self.progress) > SHOWN_PROGRESS
+        f64::from(self.progress) > SHOWN_PROGRESS && self.shown.size.width > 0.0
     }
 }
 
@@ -358,11 +361,12 @@ impl Sidebars {
     /// Draws the sidebar of `side`, if it shows, as a panel of `fill` with a hairline along its inner edge, so that
     /// its user may draw each sidebar and button apart, as when they fade apart.
     pub fn draw_panel(&self, side: SidebarSide, fill: Colour, display_list: &mut DisplayList) {
-        if self.progress_of(side) <= SHOWN_PROGRESS {
+        let place = self.place_of(side);
+        if !place.shows() {
             return;
         }
         let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
-        let shown = self.place_of(side).shown;
+        let shown = place.shown;
         display_list.push(DisplayItem::FillRect {
             rect: shown,
             colour: fill,
@@ -436,10 +440,6 @@ impl Sidebars {
             SidebarSide::Left => self.widths.left,
             SidebarSide::Right => self.widths.right,
         }
-    }
-
-    fn shown_width(&self, side: SidebarSide) -> f32 {
-        geometry::pixels_from_f64(f64::from(self.width_of(side)) * self.progress_of(side))
     }
 
     fn place_of(&self, side: SidebarSide) -> SidebarPlace {

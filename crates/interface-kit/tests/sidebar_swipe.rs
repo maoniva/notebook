@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use geometry::{Point, Size, Vector};
+use geometry::{Point, Scale, Size, Vector};
 use host_contract::{
     HostRequest, HostTime, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase, WindowGrowth,
     WindowGrowthMotion,
@@ -61,6 +61,7 @@ const fn room(width: f32) -> SidebarsRoom {
         window_growth: WindowGrowth::EitherSide,
         reduce_motion: false,
         window_buttons: None,
+        scale: Scale(1.0),
     }
 }
 

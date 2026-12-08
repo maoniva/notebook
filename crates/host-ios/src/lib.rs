@@ -23,6 +23,7 @@ mod key_presses;
 mod key_store_check;
 #[cfg(target_os = "ios")]
 mod keyboard_following;
+mod keyboard_tops;
 mod layout_pass_work;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
@@ -62,6 +63,7 @@ pub use floating_caret::{
 pub use frame_watcher::{FrameCause, FrameTimes, FrameWatcher, watch_frames};
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
+pub use keyboard_tops::KeyboardTops;
 pub use layout_pass_work::LayoutPassWork;
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
 #[cfg(target_os = "ios")]

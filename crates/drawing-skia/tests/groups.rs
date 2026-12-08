@@ -1,7 +1,7 @@
 use drawing::{Colour, DisplayItem, DisplayList, Group, Layer, RoundedRectShadow};
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
 
-use crate::drawn::{drawn, pixel};
+use crate::drawn::{drawn, drawn_at_scale, pixel};
 
 const RED: Colour = Colour::opaque(200, 0, 0);
 const BLUE: Colour = Colour::opaque(0, 0, 200);
@@ -65,6 +65,37 @@ fn a_clip_inside_a_faded_group_fades_only_what_it_lets_through() {
 }
 
 #[test]
+fn a_clip_with_square_corners_lets_through_whole_device_pixels_where_its_edges_fall_between_them() {
+    let display_list = list([DisplayItem::Clip {
+        rect: rect(5.15, 2.0, 10.2, 3.0),
+        corner_radius: 0.0,
+        items: list([DisplayItem::FillRect {
+            rect: rect(0.0, 0.0, 20.0, 10.0),
+            colour: RED,
+        }]),
+    }]);
+    let image = drawn_at_scale(&display_list, 40, 20, 2.0);
+    assert_eq!(pixel(&image, 9, 6), CLEAR);
+    assert_eq!(pixel(&image, 10, 6), [200, 0, 0, 255]);
+    assert_eq!(pixel(&image, 30, 6), [200, 0, 0, 255]);
+    assert_eq!(pixel(&image, 31, 6), CLEAR);
+}
+
+#[test]
+fn a_clip_with_square_corners_narrower_than_half_a_device_pixel_lets_nothing_through() {
+    let display_list = list([DisplayItem::Clip {
+        rect: rect(5.0, 2.0, 0.2, 3.0),
+        corner_radius: 0.0,
+        items: list([DisplayItem::FillRect {
+            rect: rect(0.0, 0.0, 20.0, 10.0),
+            colour: RED,
+        }]),
+    }]);
+    let image = drawn_at_scale(&display_list, 40, 20, 2.0);
+    assert_eq!(pixel(&image, 10, 6), CLEAR);
+}
+
+#[test]
 fn a_scaled_group_draws_its_items_at_the_scaled_size_about_the_point() {
     let display_list = group(
         Group::new(list([DisplayItem::FillRect {
@@ -116,7 +147,7 @@ fn a_scaled_group_draws_its_shadows_blur_as_at_the_scaled_size() {
         .into_iter()
         .map(|y| pixel(&image, 60, y)[3])
         .collect();
-    assert_eq!(below, [53, 27, 10]);
+    assert_eq!(below, [52, 27, 9]);
 }
 
 #[test]

@@ -10,22 +10,29 @@ use skia_safe::{
     RRect, TileMode,
 };
 
+use crate::shadow_images::ShadowImages;
 use crate::typefaces::Typefaces;
 
 /// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
+///
+/// A clip with square corners lets through whole device pixels, those whose centres it holds, and covers none part
+/// way: its edges are moved to the nearest edges between device pixels before Ganesh sees it. So Ganesh cuts with the
+/// graphics card's scissor wherever its edges fall, a clip narrower than half a device pixel among them, and compiles
+/// no program for them, which a sidebar sliding shut would otherwise ask for at a new place on most frames, and Metal
+/// compiled on the main thread on the Mac (#497).
 pub fn draw_display_list(
     canvas: &Canvas,
-    typefaces: &mut Typefaces,
+    kept_for_drawing: &mut KeptForDrawing,
     display_list: &DisplayList,
     scale: Scale,
 ) {
     canvas.save();
     canvas.scale((scale.0, scale.0));
-    draw_items(canvas, typefaces, display_list);
+    draw_items(canvas, kept_for_drawing, display_list);
     canvas.restore();
 }
 
-fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &DisplayList) {
+fn draw_items(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, display_list: &DisplayList) {
     for item in display_list.items() {
         match item {
             DisplayItem::FillRect { rect, colour } => {
@@ -57,19 +64,45 @@ fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &Display
                 items,
             } => {
                 canvas.save();
-                canvas.clip_rrect(rounded_rect(*rect, *corner_radius), ClipOp::Intersect, true);
-                draw_items(canvas, typefaces, items);
+                clip_to(canvas, *rect, *corner_radius);
+                draw_items(canvas, kept_for_drawing, items);
                 canvas.restore();
             }
-            DisplayItem::Group(group) => draw_group(canvas, typefaces, group),
-            DisplayItem::RoundedRectShadow(shadow) => fill_shadow(canvas, shadow),
-            DisplayItem::GlyphRun(glyph_run) => fill_glyph_run(canvas, typefaces, glyph_run),
+            DisplayItem::Group(group) => draw_group(canvas, kept_for_drawing, group),
+            DisplayItem::RoundedRectShadow(shadow) => {
+                if !kept_for_drawing.shadow_images.draw(canvas, shadow) {
+                    fill_shadow(canvas, shadow);
+                }
+            }
+            DisplayItem::GlyphRun(glyph_run) => {
+                fill_glyph_run(canvas, &mut kept_for_drawing.typefaces, glyph_run);
+            }
             DisplayItem::PlatformViewSlot(_) => {}
         }
     }
 }
 
-fn draw_group(canvas: &Canvas, typefaces: &mut Typefaces, group: &Group) {
+/// What drawing keeps between frames: the typefaces made for glyph runs, and the images of shadows.
+#[derive(Debug, Default)]
+pub struct KeptForDrawing {
+    /// The typefaces made for the glyph runs drawn so far.
+    pub typefaces: Typefaces,
+    /// The images of the shadows drawn so far.
+    pub shadow_images: ShadowImages,
+}
+
+impl KeptForDrawing {
+    /// Keeps typefaces made by the platform's own font machinery, and no shadow image yet.
+    #[cfg(feature = "metal-device")]
+    pub fn of_the_platform() -> Self {
+        Self {
+            typefaces: Typefaces::of_the_platform(),
+            shadow_images: ShadowImages::default(),
+        }
+    }
+}
+
+fn draw_group(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, group: &Group) {
     if group.opacity == u8::MAX {
         canvas.save();
     } else {
@@ -88,7 +121,7 @@ fn draw_group(canvas: &Canvas, typefaces: &mut Typefaces, group: &Group) {
             Some(skia_safe::Point::new(turn.about.x, turn.about.y)),
         );
     }
-    draw_items(canvas, typefaces, &group.items);
+    draw_items(canvas, kept_for_drawing, &group.items);
     canvas.restore();
 }
 
@@ -137,7 +170,8 @@ fn fill_glyph_run(canvas: &Canvas, typefaces: &mut Typefaces, glyph_run: &GlyphR
     );
 }
 
-fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
+/// Blurs `shadow` onto `canvas` as Skia's mask filter does, on whichever engine draws the canvas.
+pub fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
     let mut dropped = shadow.rect;
     dropped.origin.y += shadow.drop;
     let mut paint = fill_paint(shadow.colour);
@@ -154,6 +188,29 @@ fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
     );
     canvas.draw_rrect(rounded_rect(dropped, shadow.corner_radius), &paint);
     canvas.restore();
+}
+
+fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
+    if corner_radius > 0.0 {
+        canvas.clip_rrect(rounded_rect(rect, corner_radius), ClipOp::Intersect, true);
+    } else {
+        canvas.clip_rect(
+            on_whole_device_pixels(canvas, skia_rect(rect)),
+            ClipOp::Intersect,
+            false,
+        );
+    }
+}
+
+fn on_whole_device_pixels(canvas: &Canvas, rect: skia_safe::Rect) -> skia_safe::Rect {
+    let to_device = canvas.local_to_device_as_3x3();
+    match to_device.invert() {
+        Some(to_local) if to_device.is_scale_translate() => {
+            let whole_pixels = skia_safe::Rect::from(to_device.map_rect(rect).0.round());
+            to_local.map_rect(whole_pixels).0
+        }
+        _ => rect,
+    }
 }
 
 fn rounded_rect(rect: Rect, corner_radius: f32) -> RRect {
@@ -196,7 +253,7 @@ const fn skia_colour(colour: Colour) -> Color {
     Color::from_argb(colour.alpha, colour.red, colour.green, colour.blue)
 }
 
-fn skia_rect(rect: Rect) -> skia_safe::Rect {
+pub fn skia_rect(rect: Rect) -> skia_safe::Rect {
     skia_safe::Rect::from_xywh(
         rect.origin.x,
         rect.origin.y,

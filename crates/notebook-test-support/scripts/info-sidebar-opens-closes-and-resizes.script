@@ -19,7 +19,7 @@ press keys for show or hide info sidebar
 expect handled
 wait 100 ms
 refresh
-expect info sidebar shown 956.26 0 147.74 by 800 progress 0.64
+expect info sidebar shown 956 0 148 by 800 progress 0.64
 expect text column 256 0 592 by 800
 wait 500 ms
 refresh

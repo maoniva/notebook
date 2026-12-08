@@ -48,3 +48,16 @@ fn a_held_frame_is_known_until_its_commit_ends() {
     assert_eq!(presents.end_commit(), AfterCommit::LayOutAtNextRefresh);
     assert!(!presents.holds_frame_for_next_refresh());
 }
+
+#[test]
+fn a_frame_found_already_on_screen_holds_the_next_wanted_in_its_commit_for_the_next_refresh() {
+    let mut presents = OnePresentPerCommit::default();
+
+    assert_eq!(presents.choose(), PresentChoice::PresentNow);
+    presents.note_already_on_screen();
+    assert_eq!(presents.choose(), PresentChoice::HoldForNextRefresh);
+    assert!(presents.holds_frame_for_next_refresh());
+    assert_eq!(presents.end_commit(), AfterCommit::LayOutAtNextRefresh);
+
+    assert_eq!(presents.choose(), PresentChoice::PresentNow);
+}

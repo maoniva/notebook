@@ -233,3 +233,52 @@ fn colour_emoji_drawn_by_freetype_on_the_graphics_card_and_its_software_driver_m
         assert_drawn_on_matches_stored_image(&graphics_card_image, "emoji", DrawnOn::GraphicsCard);
     }
 }
+
+fn red_through_a_clip_from(left: f32, width: f32) -> DisplayList {
+    let mut red = DisplayList::new();
+    red.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(40.0, 10.0)),
+        colour: Colour::opaque(200, 0, 0),
+    });
+    let mut clipped = DisplayList::new();
+    clipped.push(DisplayItem::Clip {
+        rect: Rect::new(Point::new(left, 2.0), Size::new(width, 3.0)),
+        corner_radius: 0.0,
+        items: red,
+    });
+    clipped
+}
+
+fn alpha_at(image: &Image, x: usize, y: usize) -> u8 {
+    image.premultiplied_rgba()[(y * usize::from(image.width()) + x) * 4 + 3]
+}
+
+#[test]
+fn a_clip_with_square_corners_ending_on_a_pixel_centre_lets_that_pixel_through_on_the_graphics_card_as_on_the_processor()
+ {
+    let size = FrameSize {
+        width: 40,
+        height: 20,
+    };
+    let clipped = red_through_a_clip_from(10.25, 0.25);
+    let mut processor_image = Image::blank(ImageSize::from(size));
+    ProcessorRenderer::new()
+        .draw_frame(&clipped, Scale(1.0), &mut processor_image)
+        .unwrap();
+    let mut graphics_card = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .finish()
+        .unwrap();
+    let mut surface = graphics_card.off_screen_surface(size);
+    graphics_card
+        .draw_frame(&clipped, Scale(1.0), &mut surface)
+        .unwrap();
+    let graphics_card_image = surface.last_frame().unwrap();
+
+    assert_eq!(
+        (
+            alpha_at(&processor_image, 10, 3),
+            alpha_at(&graphics_card_image, 10, 3)
+        ),
+        (255, 255)
+    );
+}

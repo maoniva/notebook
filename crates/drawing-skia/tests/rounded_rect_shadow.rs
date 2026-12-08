@@ -57,3 +57,22 @@ fn a_dropped_shadow_is_deeper_below_its_rectangle_than_above_it() {
     assert_eq!(shadow_alpha(&image, 100, 39), 43);
     assert_eq!(shadow_alpha(&image, 100, 76), 146);
 }
+
+#[test]
+fn a_shadow_dropped_upward_fades_out_above_its_rectangle_with_nothing_cut_off() {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
+        rect: Rect::new(Point::new(40.0, 40.0), Size::new(120.0, 36.0)),
+        corner_radius: 18.0,
+        drop: -10.0,
+        blur_deviation: 2.0,
+        colour: SHADOW,
+    }));
+    let image = drawn(&display_list, 200, 120);
+    let above: Vec<u8> = [22, 24, 26, 28, 30, 32, 36, 39]
+        .into_iter()
+        .map(|y| shadow_alpha(&image, 100, y))
+        .collect();
+    assert_eq!(above, [0, 0, 10, 50, 117, 175, 200, 200]);
+    assert_eq!(shadow_alpha(&image, 100, 77), 0);
+}
