@@ -87,10 +87,7 @@ impl NotebookShell {
     }
 
     fn place_a_sample_notes_header(&mut self, state: HostState, time: HostTime) {
-        let Some(sample) = sample_notes(self.wall_time(self.last_event_time))
-            .into_iter()
-            .next()
-        else {
+        let Some(sample) = sample_notes(self.wall_time(time)).into_iter().next() else {
             return;
         };
         let top = state.area.size.height / 2.0;
