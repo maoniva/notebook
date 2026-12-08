@@ -277,13 +277,13 @@ fn a_pan_from_a_row_lets_go_of_the_row_s_hold_so_a_later_tap_presses_it_once() {
 
 fn hold_a_row_until_its_menu_opens_then_move_to(
     run: &mut Run,
-    moves: [f32; 2],
+    moved_to_x: [f32; 2],
 ) -> [FingerHeard; 3] {
     run.finger_at(PointerPhase::Down, Point::new(200.0, 20.0), 0);
     run.app.handle_event(at(500, HostEventKind::Wake));
-    let moved = run.finger_at(PointerPhase::Move, Point::new(moves[0], 20.0), 510);
-    let further = run.finger_at(PointerPhase::Move, Point::new(moves[1], 20.0), 520);
-    let up = run.finger_at(PointerPhase::Up, Point::new(moves[1], 20.0), 530);
+    let moved = run.finger_at(PointerPhase::Move, Point::new(moved_to_x[0], 20.0), 510);
+    let further = run.finger_at(PointerPhase::Move, Point::new(moved_to_x[1], 20.0), 520);
+    let up = run.finger_at(PointerPhase::Up, Point::new(moved_to_x[1], 20.0), 530);
     [moved, further, up]
 }
 
