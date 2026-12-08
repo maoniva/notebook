@@ -22,6 +22,8 @@ mod menu;
 mod overlays;
 mod own_text_input;
 mod panes;
+#[cfg(feature = "part-timing")]
+mod part_timing;
 mod platform_view_slots;
 mod pointer_following;
 mod pressing;
