@@ -73,7 +73,7 @@ mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
-pub use controls_by_key::{ControlUsedByKey, control_used_by_key};
+pub use controls_by_key::ControlUsedByKey;
 pub use drawing::CoveredTopFade;
 use drawing::{LastFrame, NotebookViewDrawing};
 pub use info_sidebar::INFO_SIDEBAR;

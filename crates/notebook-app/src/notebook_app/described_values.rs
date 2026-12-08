@@ -1,18 +1,15 @@
-use host_contract::KeyEvent;
-use interface_kit::{ControlDescription, ControlDescriptions, View, column};
+use interface_kit::{ControlDescriptions, View, column};
 use part_timing::time_part;
 use reactive_values::Reactive;
 
 use super::{AppNews, WHOLE_AREA};
-use crate::shell::{NotebookShell, control_used_by_key};
+use crate::shell::NotebookShell;
 
 const NOTEBOOK_VIEW_DESCRIBED: &str = "notebook_view_described";
-const NEW_NOTE_CONTROL_DESCRIBED: &str = "new_note_control_described";
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ShellDescriptionValues {
     notebook_view: Reactive<ControlDescriptions>,
-    new_note_control: Reactive<ControlDescriptions>,
 }
 
 impl ShellDescriptionValues {
@@ -22,10 +19,6 @@ impl ShellDescriptionValues {
                 "notebook view described",
                 shell.notebook_view_described(),
             ),
-            new_note_control: Reactive::new(
-                "new note control described",
-                shell.new_note_control_described(),
-            ),
         }
     }
 
@@ -34,31 +27,14 @@ impl ShellDescriptionValues {
             .set(time_part(NOTEBOOK_VIEW_DESCRIBED, || {
                 shell.notebook_view_described()
             }));
-        self.new_note_control
-            .set(time_part(NEW_NOTE_CONTROL_DESCRIBED, || {
-                shell.new_note_control_described()
-            }));
     }
 
     pub(super) fn notebook_view(self) -> View<AppNews> {
-        described_view("notebook view described", self.notebook_view)
+        column(Vec::new())
+            .named("notebook view described")
+            .describe_from(self.notebook_view)
             .focused_at_start()
             .described_focused_with_window()
+            .style(WHOLE_AREA)
     }
-
-    pub(super) fn new_note_control(self) -> View<AppNews> {
-        described_view("new note control described", self.new_note_control)
-    }
-}
-
-fn control_used_by_key_news(described: &ControlDescription, key: &KeyEvent) -> Option<AppNews> {
-    control_used_by_key(described, key).map(AppNews::ControlUsedByKey)
-}
-
-fn described_view(name: &'static str, described: Reactive<ControlDescriptions>) -> View<AppNews> {
-    column(Vec::new())
-        .named(name)
-        .describe_from(described)
-        .on_described_key(control_used_by_key_news)
-        .style(WHOLE_AREA)
 }

@@ -30,6 +30,7 @@ use toolbar_values::ToolbarValues;
 
 mod chrome_values;
 mod described_values;
+mod new_note_control_view;
 mod notebook_view_leaf;
 mod readers;
 mod sidebar_chrome;
@@ -65,6 +66,7 @@ struct RootValues {
     notebook_view: notebook_view_leaf::NotebookViewValues,
     chrome: chrome_values::ChromeValues,
     described: described_values::ShellDescriptionValues,
+    new_note_control: new_note_control_view::NewNoteControlValues,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -144,6 +146,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
         chrome: chrome_values::ChromeValues::of(&shell.borrow()),
         described: described_values::ShellDescriptionValues::of(&shell.borrow()),
+        new_note_control: new_note_control_view::NewNoteControlValues::of(&shell.borrow()),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -219,7 +222,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         values.notebook_view.paper_view(),
         values.notebook_view.view_at_root(),
         values.described.notebook_view(),
-        values.described.new_note_control(),
+        values.new_note_control.view(),
         component(WrappedScreen::NAME, values.shell, wrapped_screen),
         shown_when(
             values.sidebars_on_strip,

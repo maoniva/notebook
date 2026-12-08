@@ -351,9 +351,10 @@ blocks recorded to the glyphs the frame drew. Asked what lies under a point, the
 area and asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through
 the leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests
 in the app area (#342). Its pointer, scroll and keys stay with the wrapped screen `notebook view screen`, which
-describes nothing; its description and the new note control's are the shell's, stamped into values that views of the
-root describe from, at the places in the tree that keep the order the keyboard's focus moves in (#529,
-`docs/not-yet.md`). The info sidebar's views describe its headers themselves since #565. The view that describes the
+describes nothing; its description is the shell's, stamped into a value that a view of the root describes from, at the
+place in the tree that keeps the order the keyboard's focus moves in (#529, `docs/not-yet.md`). The new note control's
+description is the shell's too, stamped into a value its own view, `new note control`, describes from, right after the
+notebook view's, and that view takes its keys (#528). The info sidebar's views describe its headers themselves since #565. The view that describes the
 notebook view is marked `focused_at_start` and `described_focused_with_window`, so the kit's focus starts on the
 notebook view once it opens, and the notebook view is described focused only while the window has the keyboard's focus
 too. The shell keeps no focus of its own (#526): it takes a key only while the kit's focus, as `ViewsSeen::focus` last
@@ -608,8 +609,10 @@ As built (#530): a key sent to a control a view describes through `describe_from
 several controls; then on as a key to the view itself. `.on_keys(keys, action)` sends `action` for each key the plain
 function `keys` names, before a press by Return or Space, as a menu button's `opens_menu` does. Each of the shell's
 controls takes its own keys this way: the notebook switcher, the note order button and New Note in the notes
-sidebar's views, the notes sidebar button on its own view (#562), and the new note control and each Note Actions
-button in the views that describe them, and each sends the control the key used as an action of the app. `on_keys`
+sidebar's views, the notes sidebar button (#562) and the new note control (#528) on their own views, and each Note
+Actions button in the view that describes it, and each sends the control the key used as an action of the app. No view
+of the app uses `on_described_key` since the new note control left the shell's stand-in view (#528); it stays in the
+kit, with its tests, for a view that describes several controls from one property, as the toolbar's input view does. `on_keys`
 exists beside `on_key`, which takes a plain function, so that a component whose actions its user names, such as the
 notes sidebar, can send one of them for a key without a closure. Return or Space on the notes sidebar's New Note does
 what a press on it does, ending a composition and making the note list reveal the new note's row.
