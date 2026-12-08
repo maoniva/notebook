@@ -24,5 +24,6 @@ drawing-skia = { path = "../drawing-skia" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 host-shared = { path = "../host-shared" }
+reactive-values = { path = "../reactive-values" }
 
 [dev-dependencies]

@@ -33,7 +33,7 @@ const fn no_other_events(_: &NoModel, _: &HostEvent) -> Option<Action> {
 fn started(root: fn(&()) -> View<Action>, scrolling: Scrolling) -> KitApp<NoModel, (), Action> {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: NoModel,
         make_values: no_values,
         stamp_values: no_stamp,
@@ -261,7 +261,7 @@ fn boxes_while_shown(values: &ShownValues) -> View<HideAction> {
 fn a_scroll_view_that_leaves_the_tree_removes_its_host_s_scroller() {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: BoxesShown(true),
         make_values: shown_values,
         stamp_values: stamp_shown,

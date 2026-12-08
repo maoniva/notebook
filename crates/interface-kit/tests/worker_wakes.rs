@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use geometry::Size;
 use host_contract::{App, HostEvent, HostEventKind, ThreadWaker};
-use interface_kit::{KitApp, KitParts, View, column};
+use interface_kit::{KitParts, View, column};
 use reactive_values::{Reactive, Readable, WorkRequest, Worker, set_time_limit_clock, worker_on};
 
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
@@ -68,7 +68,7 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<&'static str> {
 #[test]
 fn a_worker_value_answered_from_another_thread_wakes_the_app_through_the_hosts_wake() {
     set_time_limit_clock(stopped_clock);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Model { asked: 3 },
         make_values,
         stamp_values,
@@ -101,7 +101,7 @@ fn a_worker_value_answered_from_another_thread_wakes_the_app_through_the_hosts_w
 #[test]
 fn a_worker_value_answered_by_an_action_is_stamped_answered_after_the_same_event() {
     set_time_limit_clock(stopped_clock);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Model { asked: 3 },
         make_values,
         stamp_values,

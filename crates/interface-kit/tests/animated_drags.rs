@@ -5,8 +5,8 @@ use host_contract::{
     PointerPhase,
 };
 use interface_kit::{
-    CoastTimes, DragAxis, DrawContext, Goal, GroupNumbers, KitApp, KitParts, Motion, View,
-    animated, animation, column, shown_when,
+    CoastTimes, DragAxis, DrawContext, Goal, GroupNumbers, KitParts, Motion, View, animated,
+    animation, column, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
@@ -117,7 +117,7 @@ fn finger(id: u64, phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
 #[test]
 fn a_drag_whose_view_goes_away_is_dropped_and_sends_no_release() {
     set_check_switch(CheckSwitch::On);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Model {
             shown: true,
             releases: 0,

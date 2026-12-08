@@ -139,7 +139,7 @@ fn buttons_and_items(values: &Values) -> View<Action> {
 
 fn started() -> KitApp<Model, Values, Action> {
     set_time_limit_clock(stopped_clock);
-    let mut app = KitApp::new(KitParts {
+    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Model {
             items: vec![
                 Item {
