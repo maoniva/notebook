@@ -309,7 +309,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Platform checks made at run time other than `std::env::consts`, such as a build script reading `CARGO_CFG_TARGET_OS`. | `xtask`, `platform-checks` |
 | Docs written inside a macro, which the comment check cannot follow. | `xtask`, `comments` |
 | A check that every crate's `Cargo.toml` takes its lints from the workspace and switches none off. | `xtask`, `lint-markers` |
-| A feature that turns part timing on in a crate other than `notebook-desktop`, `interface-kit` and `host-shared`, off by default. `part-timing-switch` reads only whether the workspace's build with each crate's default features turns `part-timing`'s feature `on`; such a feature is left to review (`docs/architecture.md`, rule 29). | `xtask`, `part-timing-switch` |
+| A feature that turns part timing on in a crate other than `notebook-desktop`, `interface-kit`, `host-shared` and `notebook-app`, off by default. `part-timing-switch` reads only whether the workspace's build with each crate's default features turns `part-timing`'s feature `on`; such a feature is left to review (`docs/architecture.md`, rule 29). | `xtask`, `part-timing-switch` |
 | Tuples in the tuple check as a closure's parameters, behind a type alias, and in a function a macro writes. | `xtask`, `tuple-parameters` |
 | The 56 functions that took a tuple before the tuple check. Each takes a struct or separate parameters when its file is next changed, and its `exceptions.txt` line goes. | the functions `exceptions.txt` names under `tuple-parameters` |
 | The script driver's logic in a crate below it. `exceptions.txt` excuses `apps/script-driver/src/main.rs` from `program-main`. | `apps/script-driver`, `notebook-test-support` |

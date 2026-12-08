@@ -101,6 +101,12 @@ impl NotebookShell {
     }
 
     pub(crate) fn draw_notebook_view_when_due(&mut self) {
+        part_timing::time_part("draw_notebook_view_when_due", || {
+            self.untimed_draw_notebook_view_when_due();
+        });
+    }
+
+    fn untimed_draw_notebook_view_when_due(&mut self) {
         if !std::mem::take(&mut self.notebook_view_drawing.due) || self.drawn_frame_kept() {
             return;
         }
