@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::Measurement;
-use super::logs::{LAUNCH_STARTED, Log, logs_starting};
+use super::logs::{LAUNCH_STARTED, Log, SINCE_START, WALL_CLOCK, logs_starting};
 use super::measuring::{self, VirtualScreen};
 use super::statistics::Sorted;
 use crate::speed_budgets::{self, Milliseconds, SpeedBudget};
@@ -64,9 +64,9 @@ struct Launch {
 }
 
 fn read_launch(log: &Log) -> Result<Launch, String> {
-    let launch_started = log.value(LAUNCH_STARTED, "unix_ms")?;
-    let program_started_unix = log.value("program started", "unix_ms")?;
-    let since_start = |moment: &str| log.value(moment, "since_start_ms");
+    let launch_started = log.value(LAUNCH_STARTED, WALL_CLOCK)?;
+    let program_started_unix = log.value("program started", WALL_CLOCK)?;
+    let since_start = |moment: &str| log.value(moment, SINCE_START);
     let program_started = since_start("program started")?;
     let app_made = since_start("app made")?;
     let event_loop_made = since_start("event loop made")?;

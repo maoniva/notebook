@@ -34,7 +34,46 @@ impl PresentedFrame {
     }
 }
 
-const PARTS_LINE_OWN_FIELDS: [&str; 2] = ["since_start_ms", "unix_ms"];
+/// A stretch of a run on the wall clock, in milliseconds, between two lines the measuring wrote, such as typing
+/// started and typing stopped.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WallClockStretch {
+    started: f64,
+    stopped: f64,
+}
+
+impl WallClockStretch {
+    /// The stretch from the first line for `started` to the first line for `stopped`.
+    pub fn between(log: &Log, started: &str, stopped: &str) -> Result<Self, String> {
+        Ok(Self {
+            started: log.value(started, WALL_CLOCK)?,
+            stopped: log.value(stopped, WALL_CLOCK)?,
+        })
+    }
+
+    /// Whether `moment` is in the stretch, from its start up to and not with its stop, as for a key pressed in it.
+    pub fn holds(&self, moment: f64) -> bool {
+        moment >= self.started && moment < self.stopped
+    }
+
+    /// Whether `moment` is in the stretch, from its start up to and with its stop, as for a line written for a key
+    /// pressed in it.
+    pub fn holds_with_its_stop(&self, moment: f64) -> bool {
+        moment >= self.started && !self.stopped_before(moment)
+    }
+
+    /// Whether the stretch stopped before `moment`, as for a frame presented after it, whatever the start: the wall
+    /// clock can step back between a key and its frame.
+    pub fn stopped_before(&self, moment: f64) -> bool {
+        moment > self.stopped
+    }
+}
+
+/// The name of a line's moment on the wall clock, in milliseconds since the Unix epoch.
+pub const WALL_CLOCK: &str = "unix_ms";
+/// The name of a line's moment on the program's monotonic clock, in milliseconds since it started.
+pub const SINCE_START: &str = "since_start_ms";
+const PARTS_LINE_OWN_FIELDS: [&str; 2] = [SINCE_START, WALL_CLOCK];
 
 /// One part on a parts line.
 #[derive(Clone, Debug, PartialEq)]
@@ -130,8 +169,8 @@ impl Log {
         self.values_of_every_frame("presented")
             .map(|values| {
                 Ok(PresentedFrame {
-                    presented_at: self.value_in(values, "unix_ms")?,
-                    presented_since_start: self.value_in(values, "since_start_ms")?,
+                    presented_at: self.value_in(values, WALL_CLOCK)?,
+                    presented_since_start: self.value_in(values, SINCE_START)?,
                     app: self.value_in(values, "app_ms")?,
                     drawing: self.value_in(values, "draw_ms")?,
                 })
@@ -148,7 +187,7 @@ impl Log {
                     .filter(|pair| {
                         !PARTS_LINE_OWN_FIELDS
                             .iter()
-                            .any(|field| pair.strip_prefix(field).is_some_and(|rest| rest.starts_with('=')))
+                            .any(|field| value_named(pair, field).is_some())
                     })
                     .map(|pair| {
                         timed_part(pair).ok_or_else(|| {
@@ -160,7 +199,7 @@ impl Log {
                     })
                     .collect::<Result<_, String>>()?;
                 Ok(PartsLine {
-                    written_at: self.value_in(values, "unix_ms")?,
+                    written_at: self.value_in(values, WALL_CLOCK)?,
                     parts,
                 })
             })
@@ -184,7 +223,7 @@ impl Log {
     fn value_in(&self, values: &str, name: &str) -> Result<f64, String> {
         values
             .split_whitespace()
-            .find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))
+            .find_map(|pair| value_named(pair, name))
             .and_then(|number| number.parse().ok())
             .ok_or_else(|| {
                 format!(
@@ -193,6 +232,10 @@ impl Log {
                 )
             })
     }
+}
+
+fn value_named<'pair>(pair: &'pair str, name: &str) -> Option<&'pair str> {
+    pair.strip_prefix(name)?.strip_prefix('=')
 }
 
 fn timed_part(pair: &str) -> Option<TimedPart> {

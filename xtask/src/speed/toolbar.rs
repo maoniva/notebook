@@ -3,11 +3,11 @@ use std::thread;
 use std::time::Duration;
 
 use super::Measurement;
-use super::logs::Log;
+use super::logs::{Log, WALL_CLOCK, WallClockStretch};
 use super::measuring;
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
-use super::typing::{TypedKey, at_rank, keys_between, print_key_times};
+use super::typing::{TypedKey, at_rank, keys_pressed_in, print_key_times};
 use crate::speed_budgets::KEY_TO_FRAME;
 
 pub const MEASUREMENT: Measurement = Measurement {
@@ -40,24 +40,24 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     screen.send_input("keys click click sleep1")?;
     let presses = vec!["ctrl+b"; PRESSES].join(" ");
     program.write_to_log(&format!(
-        "{SHOWN_STARTED}: unix_ms={:.3}",
+        "{SHOWN_STARTED}: {WALL_CLOCK}={:.3}",
         measuring::unix_milliseconds()
     ))?;
     screen.send_input(&format!("keys {presses}"))?;
     thread::sleep(WAIT_AFTER_A_PHASE);
     program.write_to_log(&format!(
-        "{SHOWN_STOPPED}: unix_ms={:.3}",
+        "{SHOWN_STOPPED}: {WALL_CLOCK}={:.3}",
         measuring::unix_milliseconds()
     ))?;
     screen.send_input("keys shift+Right sleep1")?;
     program.write_to_log(&format!(
-        "{HIDDEN_STARTED}: unix_ms={:.3}",
+        "{HIDDEN_STARTED}: {WALL_CLOCK}={:.3}",
         measuring::unix_milliseconds()
     ))?;
     screen.send_input(&format!("keys {presses}"))?;
     thread::sleep(WAIT_AFTER_A_PHASE);
     program.write_to_log(&format!(
-        "{HIDDEN_STOPPED}: unix_ms={:.3}",
+        "{HIDDEN_STOPPED}: {WALL_CLOCK}={:.3}",
         measuring::unix_milliseconds()
     ))?;
     program.stop();
@@ -66,15 +66,13 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
 
 fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
-    let shown = keys_between(
+    let shown = keys_pressed_in(
         &log,
-        log.value(SHOWN_STARTED, "unix_ms")?,
-        log.value(SHOWN_STOPPED, "unix_ms")?,
+        WallClockStretch::between(&log, SHOWN_STARTED, SHOWN_STOPPED)?,
     )?;
-    let hidden = keys_between(
+    let hidden = keys_pressed_in(
         &log,
-        log.value(HIDDEN_STARTED, "unix_ms")?,
-        log.value(HIDDEN_STOPPED, "unix_ms")?,
+        WallClockStretch::between(&log, HIDDEN_STARTED, HIDDEN_STOPPED)?,
     )?;
     let drew_a_frame = |keys: Vec<TypedKey>| -> Vec<TypedKey> {
         keys.into_iter()

@@ -59,9 +59,9 @@ fn typing_log_with_select_all_keys(last_key: KeyFrames, select_all_keys: &str) -
     typing_log_with_parts(last_key, select_all_keys, |_| "", "")
 }
 
-fn parts_line(unix_ms: f64, places_and_times: &str) -> String {
+fn parts_line(frame_number: u32, unix_ms: f64, places_and_times: &str) -> String {
     format!(
-        "frame 1 parts: since_start_ms={:.3} unix_ms={unix_ms:.3} {places_and_times}\n",
+        "frame {frame_number} parts: since_start_ms={:.3} unix_ms={unix_ms:.3} {places_and_times}\n",
         unix_ms - PROGRAM_STARTED_UNIX_MS
     )
 }
@@ -76,7 +76,7 @@ fn typing_log_with_parts(
     log.push_str("typing started: unix_ms=2000.000 keys=20 milliseconds_apart=50\n");
     if !parts_before_the_keys.is_empty() {
         log.push_str(&frame(1, 2005.0, 1.0, 1.0));
-        log.push_str(&parts_line(2005.5, parts_before_the_keys));
+        log.push_str(&parts_line(1, 2005.5, parts_before_the_keys));
     }
     for number in 0..20 {
         let arrived_at = 50.0f64.mul_add(f64::from(number), 2010.0);
@@ -96,7 +96,7 @@ fn typing_log_with_parts(
         );
         let parts = parts_of_key(number);
         if !parts.is_empty() {
-            log.push_str(&parts_line(arrived_at + 10.5, parts));
+            log.push_str(&parts_line(1, arrived_at + 10.5, parts));
         }
     }
     log.push_str("typing stopped: unix_ms=3100.000\n");
@@ -295,6 +295,7 @@ fn typing_log_with_timed_parts() -> String {
         &(key_pressed(5020.0, 900.0)
             + &frame(1, 6220.0, 290.0, 9.0)
             + &parts_line(
+                1,
                 6220.5,
                 "apply_key_ms=1075.000 stamp_values_ms=50.000 display_list_ms=90.000",
             )),
@@ -362,4 +363,24 @@ fn a_log_whose_parts_lines_while_typing_hold_no_key_says_the_parts_of_a_typed_ke
          Keys: 20, of which 20 were presented in one frame each\n"
     ));
     assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_parts_line_written_at_the_moment_typing_stopped_counts_as_typed() {
+    let log = typing_log_with_parts(
+        ONE_FRAME,
+        &(key_pressed(5010.0, 0.1) + &key_pressed(5020.0, 900.0)),
+        |_| "",
+        "",
+    )
+    .replace(
+        "typing stopped: unix_ms=3100.000\n",
+        &(parts_line(1, 3100.0, "apply_key_ms=0.400") + "typing stopped: unix_ms=3100.000\n"),
+    );
+    let outcome = Fixture::new("speed_typing_parts_at_the_stop")
+        .file("logs/typing/typing.log", &log)
+        .speed(&["typing", "--logs", "logs"]);
+
+    assert!(outcome.output.contains("| apply_key | 0.400 | 0.400 |\n"));
+    assert!(outcome.output.contains("Keys with timed parts: 1."));
 }
