@@ -10,6 +10,7 @@ mod drawing;
 mod easing_numbers;
 mod fading;
 mod focus_at_start;
+mod focused_with_window;
 mod followed_text_field;
 mod keyboard_focus;
 mod keys_of_views;

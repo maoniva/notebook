@@ -17,8 +17,8 @@ use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedFrom, DescribedPlace, Look, OnDescribedKey, OnKey, OnPointer,
-    OnSecondaryPress, ShownWhen, View, ViewDescription, ViewMotion,
+    Clipping, DescribedFocus, DescribedFrom, DescribedPlace, Look, OnDescribedKey, OnKey,
+    OnPointer, OnSecondaryPress, ShownWhen, View, ViewDescription, ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -96,6 +96,7 @@ pub struct Node<A> {
     hover_shown: Option<Reactive<bool>>,
     root_size: Option<Size>,
     focused_at_start: bool,
+    described_focus: DescribedFocus,
     clipping: Clipping,
     removed_scroller_requests: Vec<HostRequest>,
     scope: ScopeId,
@@ -259,6 +260,7 @@ impl<A: Clone + 'static> Node<A> {
             hover_shown: values.hover_shown,
             root_size: None,
             focused_at_start: view.focused_at_start,
+            described_focus: view.described_focus,
             clipping: view.clipping,
             motion: view.motion,
             removed_scroller_requests: Vec::new(),

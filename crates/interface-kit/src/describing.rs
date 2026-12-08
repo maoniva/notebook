@@ -139,6 +139,12 @@ impl ControlStates {
         if held { self.with(state) } else { self }
     }
 
+    pub(crate) const fn without(self, state: ControlState) -> Self {
+        Self {
+            held_states: self.held_states & !state_bit(state),
+        }
+    }
+
     /// These states and every one of `other` too.
     #[must_use]
     pub const fn union(self, other: Self) -> Self {

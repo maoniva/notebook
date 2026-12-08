@@ -214,6 +214,7 @@ impl<B: 'static> View<B> {
             }),
             shown_while_row_hovered: self.shown_while_row_hovered,
             focused_at_start: self.focused_at_start,
+            described_focus: self.described_focus,
             clipping: self.clipping,
             described_place: self.described_place,
             scope: self.scope,

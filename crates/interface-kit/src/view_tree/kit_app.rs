@@ -38,6 +38,7 @@ mod overlay_events;
 mod row_holds;
 mod views_among_wrapped;
 mod warming_up;
+mod window_focus;
 
 use event_kinds::is_about_the_host;
 
@@ -98,6 +99,7 @@ pub struct KitApp<M, V, A> {
     scale: Reactive<f32>,
     state: Option<HostState>,
     focus: KeyboardFocus,
+    window_focused: bool,
     requests: KitRequests<A>,
     pointer_holder: Option<(Rc<dyn Leaf<A>>, Point)>,
     text_input_control: Option<ControlId>,
@@ -169,6 +171,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             scale,
             state: None,
             focus,
+            window_focused: false,
             requests: KitRequests::new(),
             pointer_holder: None,
             text_input_control: None,
@@ -352,6 +355,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         let revision_before = revision();
         self.take_written_text_input();
         self.take_finger_held(event.time);
+        self.follow_window_focus(&event);
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.state = Some(*state);
             self.requests
@@ -481,6 +485,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> DescribesControls
             Described::Everything,
             &mut descriptions,
         );
+        self.leave_plain_without_window_focus(&mut descriptions);
         descriptions
     }
 }
