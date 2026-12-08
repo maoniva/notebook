@@ -1,7 +1,7 @@
 //! What every host shares: the frame log, what a host does for a first use, the rules for where an app's data folder and the platform's emoji font are, the preferences a host
 //! reports while it reads none from its platform, the traits a host's clipboard, haptics and key store stand behind, the input
 //! method's events and the wheel's deltas, the rules for wakes from another thread, and the time a thread itself has
-//! worked, which the time limit on a derived value reads.
+//! worked, with the one offer of it to the time limit on a derived value that every host makes.
 //!
 //! None of it calls a platform's libraries but the thread's processor clock, read through `rustix` on every platform
 //! a host runs on, so all of it is built and tested on every platform.
@@ -38,5 +38,5 @@ pub use platform_clipboard::{
 pub use platform_input::{InputMethodEvent, WheelDelta};
 pub use platform_key_store::{PlatformKeyStore, SecretWrite};
 pub use thread_wakes::ThreadWakes;
-pub use thread_working_time::thread_working_time;
+pub use thread_working_time::{offer_thread_working_time_to_time_limit, thread_working_time};
 pub use warm_up::{AppActivity, WarmUp};

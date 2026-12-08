@@ -72,7 +72,7 @@ fn cut_glyphs(text: &str, width: u16) -> Vec<Vec<u32>> {
 #[test]
 fn a_cut_text_shows_as_much_of_its_line_as_its_width_holds_ending_in_an_ellipsis() {
     set_time_limit_clock(stopped_clock);
-    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model,
         make_values: |_| Values {
             words: Reactive::new("words", "A line far too long for its column".to_owned()),

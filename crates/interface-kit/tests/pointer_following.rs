@@ -99,7 +99,7 @@ fn app_with_root(
 ) -> KitApp<(), FollowValues, FollowAction> {
     set_time_limit_clock(stopped_clock);
     SENT.with_borrow_mut(Vec::clear);
-    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: (),
         make_values: |()| FollowValues {
             described: Reactive::new("pad described", {
