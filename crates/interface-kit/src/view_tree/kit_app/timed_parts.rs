@@ -1,5 +1,3 @@
-//! The names of the kit's parts of a frame for part timing, which the frame log writes as they are.
-
 pub(super) const APPLYING_A_KEY: &str = "apply_key";
 pub(super) const STAMPING_VALUES: &str = "stamp_values";
 pub(super) const LAYING_OUT: &str = "layout";
