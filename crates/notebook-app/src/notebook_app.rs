@@ -247,7 +247,9 @@ fn root(values: &RootValues) -> View<AppNews> {
         )
         .style(WHOLE_AREA),
         values.described.info_sidebar(),
-        component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
+        component("toolbar", values.toolbar.props(), toolbar_views)
+            .timed()
+            .style(WHOLE_AREA),
         values.chrome.covered_top_view(),
     ])
     .named(ROOT_VIEW_AND_MAIN_CONTROL)

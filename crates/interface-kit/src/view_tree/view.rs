@@ -30,6 +30,15 @@ mod paste_control_views;
 pub use motion_views::{Drag, ViewMotion, animation, animation_with};
 pub use paste_control_views::paste_control_slot;
 
+/// How a view's visits in the passes of the layout and in drawing are timed, with part timing on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum VisitTiming {
+    /// As a step, timed only inside a view timed as a part.
+    Step,
+    /// As a part named after the view, inside the pass, with each view inside it as a step.
+    PartWithSteps,
+}
+
 /// Whether a view cuts what the views inside it show to its own rectangle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Clipping {
@@ -118,6 +127,7 @@ pub struct View<A> {
     pub(crate) described_place: DescribedPlace,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
+    pub(crate) visit_timing: VisitTiming,
 }
 
 impl<A> std::fmt::Debug for View<A> {
@@ -135,6 +145,7 @@ impl<A> View<A> {
         Self {
             name,
             named_by_builder: true,
+            visit_timing: VisitTiming::Step,
             style,
             style_from: None,
             children,
@@ -176,6 +187,15 @@ impl<A> View<A> {
     pub const fn named(mut self, name: &'static str) -> Self {
         self.name = name;
         self.named_by_builder = false;
+        self
+    }
+
+    /// The view with its visits timed as a part named after it, in each pass of the layout and in drawing, and the
+    /// visit of each view inside it as a step, so that with part timing on a frame shows which views each pass
+    /// visits there and what they cost; with it off, nothing is timed.
+    #[must_use]
+    pub const fn timed(mut self) -> Self {
+        self.visit_timing = VisitTiming::PartWithSteps;
         self
     }
 

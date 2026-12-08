@@ -163,6 +163,7 @@ impl<B: 'static> View<B> {
         View {
             name: self.name,
             named_by_builder: self.named_by_builder,
+            visit_timing: self.visit_timing,
             style: self.style,
             style_from: self.style_from,
             children: self

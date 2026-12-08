@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use part_timing::{
     TimedPart, part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts, time_part,
+    time_part_and_its_steps, time_step,
 };
 
 const fn part(name: &'static str, inside: Option<&'static str>, milliseconds: u64) -> TimedPart {
@@ -135,5 +136,31 @@ fn a_part_whose_clock_panics_as_it_ends_keeps_no_time_and_the_next_part_runs_ins
     assert_eq!(
         take_timed_parts(),
         vec![part("stamp_values", None, 0), part("layout", None, 1)]
+    );
+}
+
+#[test]
+fn a_step_is_timed_inside_a_part_that_times_its_steps_and_nowhere_else() {
+    set_part_timing_clock(part_timing_clock_counting_reads);
+
+    time_step("toolbar bar", || {});
+    time_part("layout", || {
+        time_step("toolbar bar", || {});
+        time_part_and_its_steps("toolbar", || {
+            time_step("toolbar rows", || time_step("toolbar bar", || {}));
+            time_part("stamp_values", || time_step("toolbar menu", || {}));
+        });
+        time_step("toolbar menu", || {});
+    });
+
+    assert_eq!(
+        take_timed_parts(),
+        vec![
+            part("layout", None, 9),
+            part("toolbar", Some("layout"), 7),
+            part("toolbar rows", Some("toolbar"), 3),
+            part("toolbar bar", Some("toolbar rows"), 1),
+            part("stamp_values", Some("toolbar"), 1),
+        ]
     );
 }

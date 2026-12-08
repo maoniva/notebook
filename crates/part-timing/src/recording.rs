@@ -7,6 +7,7 @@ use crate::TimedPart;
 struct Recorder {
     parts: Vec<TimedPart>,
     running_part_indexes: Vec<usize>,
+    running_parts_time_steps: Vec<bool>,
 }
 
 fn monotonic_clock() -> Duration {
@@ -16,7 +17,7 @@ fn monotonic_clock() -> Duration {
 
 thread_local! {
     static PART_TIMING_CLOCK: Cell<fn() -> Duration> = const { Cell::new(monotonic_clock) };
-    static RECORDER: RefCell<Recorder> = const { RefCell::new(Recorder { parts: Vec::new(), running_part_indexes: Vec::new() }) };
+    static RECORDER: RefCell<Recorder> = const { RefCell::new(Recorder { parts: Vec::new(), running_part_indexes: Vec::new(), running_parts_time_steps: Vec::new() }) };
 }
 
 /// Runs `part`, recording how long it took under `name`, inside the part running when it started, if any.
@@ -24,10 +25,39 @@ thread_local! {
 /// A part that panics is recorded with the time until the panic. A part whose clock panics as it starts is not
 /// recorded, and one whose clock panics as it ends is recorded with a time of zero.
 pub fn time_part<R>(name: &'static str, part: impl FnOnce() -> R) -> R {
-    let running_part = RunningPart::start(name);
+    let running_part = RunningPart::start(name, StepsInside::Untimed);
     let result = part();
     drop(running_part);
     result
+}
+
+/// Runs `part` as [`time_part`] does, and times each step it runs straight inside it through [`time_step`].
+pub fn time_part_and_its_steps<R>(name: &'static str, part: impl FnOnce() -> R) -> R {
+    let running_part = RunningPart::start(name, StepsInside::Timed);
+    let result = part();
+    drop(running_part);
+    result
+}
+
+/// Runs `step`, timing it as a part under `name` only when the part running is one that times its steps, or another
+/// step, so that the steps inside it are timed too. Anywhere else it runs `step` and reads no clock.
+pub fn time_step<R>(name: &'static str, step: impl FnOnce() -> R) -> R {
+    let steps_timed = RECORDER.with_borrow(|recorder| {
+        recorder.running_parts_time_steps.last() == Some(&true)
+    });
+    if !steps_timed {
+        return step();
+    }
+    let running_step = RunningPart::start(name, StepsInside::Timed);
+    let result = step();
+    drop(running_step);
+    result
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StepsInside {
+    Timed,
+    Untimed,
 }
 
 struct RunningPart {
@@ -35,7 +65,7 @@ struct RunningPart {
 }
 
 impl RunningPart {
-    fn start(name: &'static str) -> Self {
+    fn start(name: &'static str, steps_inside: StepsInside) -> Self {
         let started = PART_TIMING_CLOCK.get()();
         RECORDER.with_borrow_mut(|recorder| {
             let inside = recorder
@@ -44,6 +74,9 @@ impl RunningPart {
                 .and_then(|&outer_index| recorder.parts.get(outer_index))
                 .map(|outer_part| outer_part.name);
             recorder.running_part_indexes.push(recorder.parts.len());
+            recorder
+                .running_parts_time_steps
+                .push(steps_inside == StepsInside::Timed);
             recorder.parts.push(TimedPart {
                 name,
                 inside,
@@ -56,7 +89,10 @@ impl RunningPart {
 
 impl Drop for RunningPart {
     fn drop(&mut self) {
-        let ended_index = RECORDER.with_borrow_mut(|recorder| recorder.running_part_indexes.pop());
+        let ended_index = RECORDER.with_borrow_mut(|recorder| {
+            recorder.running_parts_time_steps.pop();
+            recorder.running_part_indexes.pop()
+        });
         let took = PART_TIMING_CLOCK.get()().saturating_sub(self.started);
         RECORDER.with_borrow_mut(|recorder| {
             if let Some(timed) = ended_index.and_then(|index| recorder.parts.get_mut(index)) {
