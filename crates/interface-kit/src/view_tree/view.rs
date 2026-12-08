@@ -18,6 +18,7 @@ use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::wrapped::WrappedControl;
 
 mod describing_views;
+pub use describing_views::DescribedFocus;
 mod following_views;
 mod key_views;
 mod motion_views;
@@ -112,6 +113,7 @@ pub struct View<A> {
     pub(crate) keyed: Option<KeyedParts<A>>,
     pub(crate) shown_while_row_hovered: bool,
     pub(crate) focused_at_start: bool,
+    pub(crate) described_focus: DescribedFocus,
     pub(crate) clipping: Clipping,
     pub(crate) described_place: DescribedPlace,
     pub(crate) scope: ScopeId,
@@ -161,6 +163,7 @@ impl<A> View<A> {
             keyed: None,
             shown_while_row_hovered: false,
             focused_at_start: false,
+            described_focus: DescribedFocus::WithTheKeyboardFocus,
             clipping: Clipping::Free,
             described_place: DescribedPlace::IN_TREE,
             scope: current_scope_id(),

@@ -209,13 +209,13 @@ impl ControlDescriptions {
         own: Self,
         place: Point,
         parent: Option<ControlId>,
-        focused: ControlId,
+        focused: Option<ControlId>,
     ) {
         self.descriptions
             .extend(own.descriptions.into_iter().map(|description| {
                 let states = description
                     .states
-                    .with_if(ControlState::Focused, description.id == focused);
+                    .with_if(ControlState::Focused, Some(description.id) == focused);
                 ControlDescription {
                     rect: moved_to_place(description.rect, place),
                     parent: description.parent.or(parent),

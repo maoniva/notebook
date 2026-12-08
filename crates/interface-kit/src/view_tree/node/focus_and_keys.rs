@@ -6,6 +6,7 @@ use crate::keyboard_focus::presses_button;
 use crate::theme::Theme;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
+use crate::view_tree::view::DescribedFocus;
 
 /// Where a key offered along the path to the focused view ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,23 @@ pub enum Described {
     ViewsAndLeaves,
     /// The views', the leaves' and the wrapped controls'.
     Everything,
+}
+
+/// The control the kit's keyboard focus is on and whether the window has the keyboard's focus, which together say
+/// which control each view's description marks `Focused`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeyboardAndWindowFocus {
+    /// The control the kit's keyboard focus is on.
+    pub control: ControlId,
+    /// Whether the window has the keyboard's focus.
+    pub window_focused: bool,
+}
+
+impl KeyboardAndWindowFocus {
+    fn control_focused_in(self, described_focus: DescribedFocus) -> Option<ControlId> {
+        (self.window_focused || described_focus == DescribedFocus::WithTheKeyboardFocus)
+            .then_some(self.control)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -249,13 +267,42 @@ impl<A: Clone + 'static> Node<A> {
             .chain(self.children.iter().filter(after))
     }
 
+    fn describe_own(
+        &self,
+        parent: Option<ControlId>,
+        own_focused: Option<ControlId>,
+        descriptions: &mut ControlDescriptions,
+    ) {
+        let place = self.drawn_place;
+        let (Some(description), Some(id)) = (&self.description, self.control_id()) else {
+            return;
+        };
+        let states = description
+            .states_from
+            .as_ref()
+            .map_or(description.states, |states| {
+                states().union(description.states)
+            });
+        descriptions.push(ControlDescription {
+            id,
+            parent,
+            role: description.role,
+            label: (description.label)(),
+            value: description.value.as_ref().map(|value| value()),
+            rect: Rect::new(place, self.rect.size),
+            states: states.with_if(ControlState::Focused, Some(id) == own_focused),
+            place_in_set: None,
+            problem: None,
+        });
+    }
+
     /// Adds the descriptions of this view and every view inside it, in tree order but for views described before
     /// their siblings, each a part of the nearest described view around it, with the wrapped controls' for
     /// [`Described::Everything`].
     pub fn describe(
         &self,
         parent: Option<ControlId>,
-        focused: ControlId,
+        focused: KeyboardAndWindowFocus,
         described: Described,
         descriptions: &mut ControlDescriptions,
     ) {
@@ -265,30 +312,13 @@ impl<A: Clone + 'static> Node<A> {
         let place = self.drawn_place;
         let own_id = self.control_id();
         let parent = self.described_place.group.or(parent);
-        if let (Some(description), Some(id)) = (&self.description, own_id) {
-            let states = description
-                .states_from
-                .as_ref()
-                .map_or(description.states, |states| {
-                    states().union(description.states)
-                });
-            descriptions.push(ControlDescription {
-                id,
-                parent,
-                role: description.role,
-                label: (description.label)(),
-                value: description.value.as_ref().map(|value| value()),
-                rect: Rect::new(place, self.rect.size),
-                states: states.with_if(ControlState::Focused, id == focused),
-                place_in_set: None,
-                problem: None,
-            });
-        }
+        let own_focused = focused.control_focused_in(self.described_focus);
+        self.describe_own(parent, own_focused, descriptions);
         let parent_inside = own_id.or(parent);
         for overlay in &self.overlays {
             overlay.set_described_parent(parent_inside);
         }
-        descriptions.append_from_leaf(self.leaf_descriptions(), place, parent_inside, focused);
+        descriptions.append_from_leaf(self.leaf_descriptions(), place, parent_inside, own_focused);
         if described == Described::Everything
             && let Some(wrapped) = &self.wrapped
         {
@@ -309,7 +339,7 @@ impl<A: Clone + 'static> Node<A> {
         let region = Rect::new(place, self.rect.size);
         inside.edit(|description| description.rect = clipped_to(description.rect, region));
         if let Some(list) = &self.list {
-            list.describe_rows(own_id == Some(focused), &mut inside);
+            list.describe_rows(own_id == Some(focused.control), &mut inside);
             if let Some(scroller) = &self.scroller {
                 let content_origin = Point::new(
                     place.x,

@@ -2,6 +2,16 @@ use crate::describing::{ControlId, ControlState, ControlStates, Role};
 use crate::view_tree::property::Property;
 use crate::view_tree::view::{View, ViewDescription};
 
+/// When the control with the keyboard's focus is described `Focused`, if the view describes it, itself or through its
+/// leaf.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DescribedFocus {
+    /// While the control has the keyboard's focus.
+    WithTheKeyboardFocus,
+    /// While the control has the keyboard's focus and the window has it too.
+    WithTheWindowFocusToo,
+}
+
 impl<A> View<A> {
     /// The view described as a `role` labelled by a property's text, with the id of its name and part 0; a view
     /// described as a focus stop's role, such as a button, is one of the stops the keyboard's focus moves among.
@@ -14,6 +24,17 @@ impl<A> View<A> {
             states: ControlStates::NONE,
             states_from: None,
         });
+        self
+    }
+
+    /// The control with the keyboard's focus, when the view describes it, itself or through its leaf, marked `Focused`
+    /// by the kit only while the window has the keyboard's focus too, as a text area whose caret shows only then; a
+    /// `Focused` the view or its leaf sets itself stays, and the views inside it keep their own rule. The keyboard's
+    /// focus, its keys and its ring are as for any view. The kit follows the window's focus from the host's
+    /// `WindowFocus` events, without it until the first.
+    #[must_use]
+    pub const fn described_focused_with_window(mut self) -> Self {
+        self.described_focus = DescribedFocus::WithTheWindowFocusToo;
         self
     }
 
