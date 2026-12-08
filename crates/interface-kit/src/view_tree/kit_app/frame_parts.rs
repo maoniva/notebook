@@ -1,23 +1,81 @@
 use drawing::{DisplayItem, DisplayList, Group, PlatformViewSlot};
-use host_contract::{HostTime, PasteControl};
+use geometry::{Point, Rect};
+use host_contract::{Frame, FrameRequest, HostTime, PasteControl};
 use part_timing::time_part;
 use reactive_values::{CheckSwitch, check_derived_values, check_switch};
 
 use crate::animation::set_current_frame_time;
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::kit_app::timed_parts::DISPLAY_LIST;
+use crate::view_tree::kit_app::timed_parts::{
+    ADVANCE_WRAPPED_AND_SCROLLERS, CHECK_FRAME, DISPLAY_LIST, FOLLOW_TEXT_INPUT,
+    GATHER_DRAWN_AGAIN, HAND_OUT_KEPT_FRAME, KEEP_FRAME_COPY, SHOW_FOCUS,
+    TELL_WRAPPED_OF_VIEWS_AND_END_STALE_FOCUS_WAIT, WANT_FRAME_UNLESS_STILL,
+};
 use crate::view_tree::layer::{FrameDrawing, check_layer_keys};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn move_on_to_frame(&mut self, time: HostTime) {
+    pub(super) fn draw_and_keep_frame(&mut self, request: FrameRequest) -> Frame {
+        self.move_on_to_frame(request.time);
+        let state = self
+            .state
+            .expect("the host starts the app before asking for a frame");
+        if (self.keeps_last_frame)(self.model())
+            && let Some(last) = &self.last_frame
+        {
+            self.drawn_again.clear();
+            return time_part(HAND_OUT_KEPT_FRAME, || last.clone());
+        }
+        self.lay_out_and_start_focus(state.area);
+        time_part(FOLLOW_TEXT_INPUT, || self.follow_text_input());
+        time_part(TELL_WRAPPED_OF_VIEWS_AND_END_STALE_FOCUS_WAIT, || {
+            self.tell_wrapped_of_views_and_end_stale_focus_wait();
+        });
+        self.scale.set(state.area.scale.0);
+        let origin = Point::new(0.0, 0.0);
+        let frame = FrameDrawing {
+            scale: state.area.scale.0,
+            scale_stamp: self.scale.changed_at(),
+            shown_area: Rect::new(origin, state.area.size),
+            selection_views_leaf: state
+                .abilities
+                .draws_selection
+                .then(|| self.text_input_holder())
+                .flatten(),
+        };
+        time_part(SHOW_FOCUS, || self.show_focus());
+        let root_group = self.root_group_with_overlays(&frame, state.abilities.paste_control);
+        let mut display_list = DisplayList::new();
+        display_list.push(DisplayItem::Group(root_group));
+        self.drawn_again.clear();
+        time_part(GATHER_DRAWN_AGAIN, || {
+            self.tree.gather_drawn_again(&mut self.drawn_again);
+        });
+        time_part(CHECK_FRAME, || self.check_frame(&display_list));
+        time_part(WANT_FRAME_UNLESS_STILL, || {
+            if !self.tree.is_still() {
+                self.want_frame();
+            }
+        });
+        let frame = Frame {
+            size: state.area.size,
+            scale: state.area.scale,
+            display_list,
+        };
+        time_part(KEEP_FRAME_COPY, || self.last_frame = Some(frame.clone()));
+        frame
+    }
+
+    fn move_on_to_frame(&mut self, time: HostTime) {
         set_current_frame_time(self.frame_time, time);
         self.frame_time.set(time);
         self.now = time;
         if let Some(pending) = &mut self.actions_pending {
             self.actions_applied = std::mem::take(pending);
         }
-        self.tree.advance_wrapped(time);
-        self.tree.advance_scrollers(time);
+        time_part(ADVANCE_WRAPPED_AND_SCROLLERS, || {
+            self.tree.advance_wrapped(time);
+            self.tree.advance_scrollers(time);
+        });
         self.stamp();
     }
 
@@ -52,7 +110,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         root_group
     }
 
-    pub(super) fn check_frame(&mut self, display_list: &DisplayList) {
+    fn check_frame(&mut self, display_list: &DisplayList) {
         if check_switch() == CheckSwitch::On
             && let Err(failure) = check_layer_keys(display_list)
                 .and_then(|()| self.tree.check_layer_items(None))
