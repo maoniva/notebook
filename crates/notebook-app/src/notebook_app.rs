@@ -21,9 +21,9 @@ use notebook_notes_sidebar::{
 };
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
-use reactive_values::{Reactive, Readable, Worker};
+use reactive_values::{Reactive, Worker};
 
-use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
+use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event};
 use toolbar_values::ToolbarValues;
 
@@ -32,6 +32,7 @@ mod described_values;
 mod notebook_view_leaf;
 mod readers;
 mod sidebar_views;
+mod stamping;
 mod toolbar_values;
 
 type SharedShell = Rc<RefCell<NotebookShell>>;
@@ -132,38 +133,6 @@ fn make_values(shell: &SharedShell) -> RootValues {
         described: described_values::ShellDescriptionValues::of(&shell.borrow()),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
-}
-
-fn stamp_values(shell: &SharedShell, values: &RootValues) {
-    shell.borrow_mut().forget_overlays_of_openers_gone();
-    shell.borrow_mut().draw_notebook_view_when_due();
-    stamp_shell_values(&shell.borrow(), values);
-    values.notes_found.with(|_| ());
-    shell.borrow_mut().send_search_asked();
-}
-
-fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
-    stamp_interface_values(shell.interface_model(), &values.interface);
-    values.search_asked_again.set(shell.search_asked_again());
-    values.notes_sidebar.set(shell.notes_sidebar_look());
-    values.notebook_switcher.set(shell.notebook_switcher_look());
-    values.note_list.set(shell.note_list_look());
-    if values.note_rows_revision.get() != shell.note_rows_revision() {
-        values.note_rows_revision.set(shell.note_rows_revision());
-        values.note_rows.set(shell.note_rows());
-    }
-    values.marked_note_row.set(shell.marked_note_row());
-    values.revealed_note_row.set(shell.revealed_note_row());
-    values.glided_note_row.set(shell.glided_note_row());
-    values.info_sidebar_look.set(shell.info_sidebar_look());
-    values.info_sidebar_notes.set(shell.info_sidebar_notes());
-    values.sidebars_on_strip.set(shell.sidebars_on_strip());
-    values.sidebars_beside.set(shell.sidebars_beside());
-    values.side_panels_place.set(shell.side_panels_place());
-    values.toolbar.stamp(shell);
-    values.notebook_view.stamp(shell);
-    values.chrome.stamp(shell);
-    values.described.stamp(shell);
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -364,7 +333,7 @@ impl NotebookApp {
         let kit = KitApp::new(KitParts {
             model: Rc::clone(&shell),
             make_values,
-            stamp_values,
+            stamp_values: stamping::stamp_values,
             root,
             apply,
             other_events: app_events,

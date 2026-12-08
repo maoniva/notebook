@@ -37,7 +37,7 @@ impl Log {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Model {
-    log: Log,
+    pub log: Log,
 }
 
 #[derive(Clone, Copy)]
@@ -72,6 +72,14 @@ pub fn started(
     root: fn(&Values) -> View<Logged>,
     haptics: Haptics,
 ) -> KitApp<Model, Values, Logged> {
+    started_with(root, haptics, never_kept)
+}
+
+pub fn started_with(
+    root: fn(&Values) -> View<Logged>,
+    haptics: Haptics,
+    keeps_last_frame: fn(&Model) -> bool,
+) -> KitApp<Model, Values, Logged> {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
         model: Model::default(),
@@ -80,7 +88,7 @@ pub fn started(
         root,
         apply,
         other_events: app_keys,
-        keeps_last_frame: never_kept,
+        keeps_last_frame,
     });
     let mut host_state = state(Size::new(400.0, 300.0), 1.0);
     host_state.abilities.haptics = haptics;

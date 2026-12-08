@@ -5,12 +5,14 @@ use host_contract::{
     EventOutcome, HostRequest, HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase,
     TextCommand, TextInputDocument, TextInputRequest,
 };
+use part_timing::time_part;
 use reactive_values::revision;
 
 use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
@@ -162,6 +164,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if !document.written {
             return;
         }
+        time_part(WRITTEN_TEXT_INPUT, || {
+            self.apply_written_text_input(&document);
+        });
+    }
+
+    fn apply_written_text_input(&mut self, document: &LeafDocument<A>) {
         let revision_before = revision();
         document.leaf.text_input_written(&mut LeafContext::new(
             &mut self.requests,
@@ -182,13 +190,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(control) = self.text_input_control else {
             return;
         };
-        let changes = self
-            .leaf_of_input_control(control)
-            .and_then(|(leaf, _)| leaf.text_input_changed());
-        if let Some(changes) = changes {
-            self.requests
-                .request(HostRequest::TextInput(TextInputRequest::Changed(changes)));
-        }
+        time_part(TEXT_INPUT_CHANGES, || {
+            let changes = self
+                .leaf_of_input_control(control)
+                .and_then(|(leaf, _)| leaf.text_input_changed());
+            if let Some(changes) = changes {
+                self.requests
+                    .request(HostRequest::TextInput(TextInputRequest::Changed(changes)));
+            }
+        });
     }
 
     pub(super) fn text_input_holder(&self) -> Option<*const ()> {

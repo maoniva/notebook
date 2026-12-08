@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use geometry::Point;
 use host_contract::{
-    Key, KeyEvent, KeyState, ModifierKey, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase,
+    KeyState, ModifierKey, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
+    PointerPhase,
 };
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::{DriftLog, NotebookApp};
@@ -17,7 +17,7 @@ use notebook_test_support::{
     start_storage_that_answers_at_once,
 };
 
-use crate::support::{LAUNCH_TIME, WINDOW, new_test_folder, wheel};
+use crate::support::{LAUNCH_TIME, WINDOW, character_key, new_test_folder, wheel};
 
 #[derive(Clone, Default)]
 struct WrittenLines(Rc<RefCell<Vec<u8>>>);
@@ -182,15 +182,13 @@ fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
 
 fn press_make_bullets(host: &mut TestHost<DriftLog>) {
     for state in [KeyState::Pressed, KeyState::Released] {
-        host.send_key(KeyEvent {
-            key: Key::Character("8".to_owned()),
-            state,
-            repeat: false,
-            modifiers: Modifiers::NONE
+        host.send_key(character_key(
+            "8",
+            Modifiers::NONE
                 .with(ModifierKey::Control)
                 .with(ModifierKey::Shift),
-            text: None,
-        });
+            state,
+        ));
     }
 }
 

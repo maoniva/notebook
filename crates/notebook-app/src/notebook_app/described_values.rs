@@ -1,9 +1,15 @@
 use host_contract::KeyEvent;
 use interface_kit::{ControlDescription, ControlDescriptions, View, column};
+use part_timing::time_part;
 use reactive_values::Reactive;
 
 use super::{AppNews, WHOLE_AREA};
 use crate::shell::{NotebookShell, control_used_by_key};
+
+const NOTEBOOK_VIEW_DESCRIBED: &str = "notebook_view_described";
+const NEW_NOTE_CONTROL_DESCRIBED: &str = "new_note_control_described";
+const SIDEBARS_DESCRIBED: &str = "sidebars_described";
+const INFO_SIDEBAR_DESCRIBED: &str = "info_sidebar_described";
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ShellDescriptionValues {
@@ -30,11 +36,19 @@ impl ShellDescriptionValues {
     }
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
-        self.notebook_view.set(shell.notebook_view_described());
+        self.notebook_view
+            .set(time_part(NOTEBOOK_VIEW_DESCRIBED, || {
+                shell.notebook_view_described()
+            }));
         self.new_note_control
-            .set(shell.new_note_control_described());
-        self.sidebars.set(shell.sidebars_described());
-        self.info_sidebar.set(shell.info_sidebar_described());
+            .set(time_part(NEW_NOTE_CONTROL_DESCRIBED, || {
+                shell.new_note_control_described()
+            }));
+        self.sidebars
+            .set(time_part(SIDEBARS_DESCRIBED, || shell.sidebars_described()));
+        self.info_sidebar.set(time_part(INFO_SIDEBAR_DESCRIBED, || {
+            shell.info_sidebar_described()
+        }));
     }
 
     pub(super) fn notebook_view(self) -> View<AppNews> {

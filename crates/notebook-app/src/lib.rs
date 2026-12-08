@@ -19,7 +19,9 @@
 //!
 //! With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing`, which
 //! only `livetree task verify`'s run of its tests turns on, drawing the notebook view inside each stamp is timed as
-//! the part `draw_notebook_view_when_due` (`docs/architecture.md`, rule 29).
+//! the part `draw_notebook_view_when_due`, and nine values the stamp builds only to compare with the kept one, the
+//! toolbar's descriptions and the shell's four, the info sidebar's notes, the note list's look and the clones of the
+//! search text and the composition, each as a part named after it (`docs/architecture.md`, rule 29).
 
 mod block_layouts;
 mod caret_placing;
