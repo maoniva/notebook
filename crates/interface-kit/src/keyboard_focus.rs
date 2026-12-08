@@ -249,7 +249,7 @@ impl KeyboardFocus {
             .filter(|description| {
                 description.parent == Some(group)
                     && is_stop(description)
-                    && description.rect.size.width > 0.0
+                    && shows_some_area(description)
             })
             .map(|description| description.id)
             .collect();
@@ -302,12 +302,16 @@ impl KeyboardFocus {
                 description.parent.is_none_or(|parent| {
                     !group_stops.contains(&parent) && !text_fields.contains(&parent)
                 }) && (group_stops.contains(&description.id) || is_stop(description))
-                    && description.rect.size.width > 0.0
+                    && shows_some_area(description)
                     && within_dialog(description.id)
             })
             .map(|description| description.id)
             .collect()
     }
+}
+
+fn shows_some_area(description: &ControlDescription) -> bool {
+    description.rect.size.width > 0.0 && description.rect.size.height > 0.0
 }
 
 /// Adds the focus ring around `rect`, outside it by half the ring's width.

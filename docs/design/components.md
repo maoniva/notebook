@@ -197,8 +197,9 @@ own result. It holds exactly what its view shows.
   modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
   and nothing under it sees any of them. A view whose control another view describes through `describe_from` names that
   control with `describe_in`, and its overlays are described inside it; a view that describes itself, such as the
-  info sidebar's Note Actions button since #565, has its overlays described inside its own control. While an overlay takes the pointer, the views under it still follow where the pointer is for hovering. An overlay
-  opened inside another overlay is not laid out (`docs/not-yet.md`).
+  info sidebar's Note Actions button since #565, has its overlays described inside its own control. While an overlay
+  takes the pointer, the views under it still follow where the pointer is for hovering. An overlay opened inside
+  another overlay is not laid out (`docs/not-yet.md`).
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
   dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
@@ -350,9 +351,9 @@ blocks recorded to the glyphs the frame drew. Asked what lies under a point, the
 area and asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through
 the leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests
 in the app area (#342). Its pointer, scroll and keys stay with the wrapped screen `notebook view and sidebars screen`,
-which describes nothing; its description, the new note control's, the sidebars' and the info sidebar's are the shell's,
-stamped into values that views of the root describe from, at the places in the tree that keep the order the keyboard's
-focus moves in (#529, `docs/not-yet.md`). The view that describes the notebook view is marked `focused_at_start` and
+which describes nothing; its description, the new note control's and the sidebars' are the shell's, stamped into
+values that views of the root describe from, at the places in the tree that keep the order the keyboard's focus moves in
+(#529, `docs/not-yet.md`). The info sidebar's views describe its headers themselves since #565. The view that describes the notebook view is marked `focused_at_start` and
 `described_focused_with_window`, so the kit's focus starts on the notebook view once it opens, and the notebook view is
 described focused only while the window has the keyboard's focus too. The shell keeps no focus of its own (#526): it
 takes a key only while the kit's focus, as `ViewsSeen::focus` last told it, is on the notebook view, and leaves Ctrl+Tab

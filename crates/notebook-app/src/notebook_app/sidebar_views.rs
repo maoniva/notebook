@@ -19,7 +19,7 @@ use super::sidebar_chrome::FadedChrome;
 use super::{AppNews, RootValues, WHOLE_AREA};
 use crate::interface_values::InterfaceValues;
 use crate::shell::{
-    ControlUsedByKey, INFO_SIDEBAR_PANEL, SearchAsked, SearchRequestWaiting, ask_for_search,
+    ControlUsedByKey, INFO_SIDEBAR_CONTROL, SearchAsked, SearchRequestWaiting, ask_for_search,
 };
 
 #[derive(Clone, Copy)]
@@ -102,7 +102,7 @@ impl SidebarValues {
             note_actions_used_by_key: |note| {
                 AppNews::ControlUsedByKey(ControlUsedByKey::NoteActions(note))
             },
-            described_in: INFO_SIDEBAR_PANEL,
+            described_in: INFO_SIDEBAR_CONTROL,
             note_actions: NoteActionsEvents {
                 chosen: AppNews::NoteActionChose,
                 closed: || AppNews::NoteActionsClosed,

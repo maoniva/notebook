@@ -11,7 +11,7 @@ use interface_kit::{
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
-use super::sidebars::INFO_SIDEBAR_PANEL;
+use super::sidebars::INFO_SIDEBAR_CONTROL;
 use super::toolbar::theme_for;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
@@ -212,7 +212,7 @@ impl NotebookShell {
                 ControlId::new("notes sidebar", 0),
                 "Notes Sidebar",
             ),
-            (places.right, INFO_SIDEBAR_PANEL, "Info Sidebar"),
+            (places.right, INFO_SIDEBAR_CONTROL, "Info Sidebar"),
         ] {
             if place.shown.size.width > 0.0 {
                 descriptions.push(ControlDescription {
