@@ -1,11 +1,13 @@
 use std::ffi::OsStr;
 use std::time::Duration;
 
-use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers};
+use host_contract::{KeyState, ModifierKey, Modifiers};
 use notebook_app::fixed_launch_time;
 use notebook_model::Time;
 
-use crate::support::{LAUNCH_TIME, WINDOW, open_library_file, open_small_library_with};
+use crate::support::{
+    LAUNCH_TIME, WINDOW, character_key, open_library_file, open_small_library_with,
+};
 
 #[test]
 fn a_launch_time_given_in_milliseconds_is_the_time_the_program_launches_at() {
@@ -25,13 +27,11 @@ fn without_a_launch_time_that_reads_as_a_number_the_program_launches_at_the_wall
 
 fn press_new_note(host: &mut host_test::TestHost<notebook_app::NotebookApp>) {
     for state in [KeyState::Pressed, KeyState::Released] {
-        host.send_key(KeyEvent {
-            key: Key::Character("n".to_owned()),
+        host.send_key(character_key(
+            "n",
+            Modifiers::NONE.with(ModifierKey::Control),
             state,
-            repeat: false,
-            modifiers: Modifiers::NONE.with(ModifierKey::Control),
-            text: None,
-        });
+        ));
     }
 }
 
