@@ -1,10 +1,11 @@
 use super::wrapped::{FocusRequest, ViewsSeen};
 use crate::{ControlId, FocusCause};
 
-/// A wrapped control's own focus request, before and while the kit carries it out, with its keyboard raise.
+/// The own focus request of a wrapped control or of a leaf that follows the views, before and while the kit carries it
+/// out, with its keyboard raise.
 ///
-/// The raise asks for the on-screen keyboard once the focus reaches the text control the wrapped control runs text
-/// input for, and lives only as long as a request for that control.
+/// The raise asks for the on-screen keyboard once the focus reaches the text control it runs text input for, and lives
+/// only as long as a request for that control.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WrappedFocusRequest {
     text_control: ControlId,

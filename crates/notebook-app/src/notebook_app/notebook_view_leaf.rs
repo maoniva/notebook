@@ -5,8 +5,8 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, Vector};
 use host_contract::{HitKind, HostRequest, HostTime, TextInputDocument};
 use interface_kit::{
-    DrawContext, GroupNumbers, LayerKind, Leaf, Length, Role, Style, View, WrappedShared, column,
-    component, leaf, shown_when,
+    DrawContext, FocusRequest, GroupNumbers, LayerKind, Leaf, Length, Role, Style, View, ViewsSeen,
+    WrappedShared, column, component, leaf, shown_when,
 };
 use reactive_values::{Reactive, Readable};
 
@@ -135,6 +135,18 @@ impl Leaf<AppNews> for NotebookViewLeaf {
         Some(RefMut::map(self.document.borrow_mut(), |document| {
             document as &mut dyn TextInputDocument
         }))
+    }
+
+    fn follows_views(&self) -> bool {
+        true
+    }
+
+    fn follow_views(&self, views: &ViewsSeen) {
+        self.shell.borrow_mut().follow_kit_focus(views);
+    }
+
+    fn take_focus_request(&self) -> Option<FocusRequest> {
+        self.shell.borrow_mut().take_focus_request()
     }
 }
 
