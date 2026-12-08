@@ -262,6 +262,15 @@ fn a_finger_on_a_pressed_row_moving_left_pans_the_panes_and_never_presses_the_ro
     run.finger_at(PointerPhase::Up, Point::new(140.0, 20.0), 40);
     assert!(started.pan_started());
     assert_eq!(run.model.borrow().rows_pressed, Vec::<u64>::new());
+}
+
+#[test]
+fn a_pan_from_a_row_lets_go_of_the_row_s_hold_so_a_later_tap_presses_it_once() {
+    let mut run = started_with(panes_with_swiped_rows);
+    run.finger_at(PointerPhase::Down, Point::new(200.0, 20.0), 0);
+    run.finger_at(PointerPhase::Move, Point::new(180.0, 20.0), 20);
+    run.finger_at(PointerPhase::Move, Point::new(140.0, 20.0), 30);
+    run.finger_at(PointerPhase::Up, Point::new(140.0, 20.0), 40);
     run.ask(Asked::JumpTo(MIDDLE), 50);
     run.middle_at(50);
     run.finger_at(PointerPhase::Down, Point::new(200.0, 20.0), 60);
@@ -282,6 +291,20 @@ fn a_finger_held_on_a_row_until_its_menu_opens_then_moved_leaves_the_panes_where
     assert_eq!(up.settled(), None);
     assert_eq!(run.middle_at(3000), 0.0);
     assert_eq!(run.model.borrow().rows_pressed, Vec::<u64>::new());
+}
+
+#[test]
+fn a_finger_held_on_a_row_until_its_menu_opens_then_moved_right_neither_pans_nor_swipes_the_row() {
+    let mut run = started_with(panes_with_swiped_rows);
+    run.finger_at(PointerPhase::Down, Point::new(200.0, 20.0), 0);
+    run.app.handle_event(at(500, HostEventKind::Wake));
+    let moved = run.finger_at(PointerPhase::Move, Point::new(220.0, 20.0), 510);
+    let further = run.finger_at(PointerPhase::Move, Point::new(300.0, 20.0), 520);
+    run.finger_at(PointerPhase::Up, Point::new(300.0, 20.0), 530);
+    assert!(!moved.pan_started() && !further.pan_started());
+    assert_eq!(run.middle_at(3000), 0.0);
+    assert_eq!(run.model.borrow().row_swipes, 0);
+    assert_eq!(run.model.borrow().row_menus, [1]);
 }
 
 #[test]

@@ -720,7 +720,8 @@ by the ticket that builds it.
     has gone 12 from where it went down, further sideways than up or down. A finger that leans into a list row's swipe
     before the pan starts is the row's: the panes let go of its touch, as a row's swipe takes the finger from a
     wrapped control under its list. So is a finger held still on a row until the row's menu opens: the panes let go
-    of its touch as the menu's action is sent, and its later moves pan nothing (#564).
+    of its touch as the menu's action is sent, and its later moves pan nothing (#564). Panes that were settling when
+    the touch went down settle on under the menu, as after a lift without a pan.
   - From a pan's start the view takes the finger's events, and the kit cancels the finger for everything under it, as
     a row's swipe does for a wrapped control: a pointer a view holds or follows, a row held or swiped, and the finger
     of every scroll view in the tree, under the panes or not. The topmost wrapped control that takes the finger's
