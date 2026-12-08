@@ -40,7 +40,7 @@ fn all_described_with_focus_on(focused: ControlId) -> ViewsSeen {
     views_with_focus_on(focused, &[TEXT_AREA, FIELD, BUTTON])
 }
 
-fn held_for_text_area() -> HeldFocusRequest {
+const fn held_for_text_area() -> HeldFocusRequest {
     HeldFocusRequest::raising_keyboard_for(TEXT_AREA)
 }
 
