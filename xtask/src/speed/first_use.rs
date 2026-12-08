@@ -3,7 +3,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::Measurement;
-use super::logs::{LAUNCH_STARTED, Log, PresentedFrame, logs_starting};
+use super::logs::{LAUNCH_STARTED, Log, PresentedFrame, WALL_CLOCK, logs_starting};
 use super::measuring::{self, RunningProgram, VirtualScreen};
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
@@ -197,13 +197,13 @@ impl CompiledAfterTheWarmUp {
 }
 
 fn read_launch(log: &Log) -> Result<Launch, String> {
-    let launch_started = log.value(LAUNCH_STARTED, "unix_ms")?;
+    let launch_started = log.value(LAUNCH_STARTED, WALL_CLOCK)?;
     let frames = log.presented_frames()?;
     let first = frames
         .first()
         .ok_or_else(|| format!("{LAUNCH_STARTED} is followed by no frame presented"))?;
     let mut bounds: Vec<f64> = log
-        .values_of_every(STEP_STARTED, &["unix_ms"])?
+        .values_of_every(STEP_STARTED, &[WALL_CLOCK])?
         .into_iter()
         .flatten()
         .collect();
@@ -215,7 +215,7 @@ fn read_launch(log: &Log) -> Result<Launch, String> {
             STEPS.len()
         ));
     }
-    bounds.push(log.value(USE_ENDED, "unix_ms")?);
+    bounds.push(log.value(USE_ENDED, WALL_CLOCK)?);
     for (step, window) in STEPS.iter().zip(bounds.windows(2)) {
         let drew = frames
             .iter()

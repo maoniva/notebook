@@ -364,3 +364,23 @@ fn a_log_whose_parts_lines_while_typing_hold_no_key_says_the_parts_of_a_typed_ke
     ));
     assert!(outcome.succeeded);
 }
+
+#[test]
+fn a_parts_line_written_at_the_moment_typing_stopped_counts_as_typed() {
+    let log = typing_log_with_parts(
+        ONE_FRAME,
+        &(key_pressed(5010.0, 0.1) + &key_pressed(5020.0, 900.0)),
+        |_| "",
+        "",
+    )
+    .replace(
+        "typing stopped: unix_ms=3100.000\n",
+        &(parts_line(1, 3100.0, "apply_key_ms=0.400") + "typing stopped: unix_ms=3100.000\n"),
+    );
+    let outcome = Fixture::new("speed_typing_parts_at_the_stop")
+        .file("logs/typing/typing.log", &log)
+        .speed(&["typing", "--logs", "logs"]);
+
+    assert!(outcome.output.contains("| apply_key | 0.400 | 0.400 |\n"));
+    assert!(outcome.output.contains("Keys with timed parts: 1."));
+}

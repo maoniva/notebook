@@ -3,7 +3,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::Measurement;
-use super::logs::{Log, PresentedFrame};
+use super::logs::{Log, PresentedFrame, WALL_CLOCK};
 use super::measuring::{self, RunningProgram, VirtualScreen};
 use super::statistics::{Sorted, whole_count};
 use crate::speed_budgets::{
@@ -79,7 +79,7 @@ fn turn_wheel_to_the_start(
 
 fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
-    let wheel_started = log.value(WHEEL_STARTED, "unix_ms")?;
+    let wheel_started = log.value(WHEEL_STARTED, WALL_CLOCK)?;
     let clicks = log.value(WHEEL_STOPPED, "clicks")?;
     if log.value(WHEEL_STOPPED, "reached_start")? < 1.0 {
         return Err(format!(

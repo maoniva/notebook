@@ -188,7 +188,7 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   set again with frame layers (#319) and a keystroke's cost is #413's.
 - With a typed key's frame timed part by part (tickets #547, #548, #549 and #543), on 8 December 2026: three runs
   of `livetree task speed-typing` at one sitting on `phase-3.2-component-kit` with all three slices in, the build
-  switch `part-timing` on, at a load average of 6 to 13 from work outside `livetree`. Each part and what no part
+  switch `part-timing` on, under the quiet lease, at a load average of 6 to 13 from work outside `livetree`. Each part and what no part
   holds is in "The parts of a typed key", below.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
@@ -210,12 +210,20 @@ Measured on 8 December 2026 by ticket #543, three runs of `livetree task speed-t
 quiet lease, on `phase-3.2-component-kit` with the part timing of #547, #548 and #549 in and its build switch
 `part-timing` on, at a load average of 6.3 to 12.7 from work outside `livetree`. In each run 200 keys were typed and
 200 had timed parts, each presented in one frame, with 2 stamps per key at the median and for 95 in 100. The work for
-one keystroke took 95 in 100 within 4.72, 4.94 and 4.93 ms, over its budget of 3 ms as since #340, the median 4.23,
+one keystroke took 95 in 100 within 4.72, 4.94 and 4.93 ms, over its budget of 3 ms as measured in #340, the median 4.23,
 4.21 and 4.28 ms, and a key press to its frame 99 in 100 within 13.27, 12.59 and 11.18 ms against its 20.
 
-Each run's table as printed; each number is the sum of a part's runs for one key and holds the parts inside it:
+Each run's two tables as printed, the key times and the parts, with the lines printed under them:
 
 Run 1:
+
+| Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |
+|---|---|---|---|---|
+| Handling the key: the edit | 2.25 | 2.57 | 3.00 | 3.46 |
+| The frame's app part: layout and display list | 1.95 | 2.35 | 2.76 | 2.82 |
+| The work for one keystroke | 4.23 | 4.72 | 5.57 | 5.86 |
+| Drawing on the graphics card and presenting | 4.16 | 6.16 | 6.91 | 9.22 |
+| A key press to its frame | 8.51 | 10.89 | 13.27 | 15.68 |
 
 | Parts of a typed key, milliseconds | Median | 95 in 100 within |
 |---|---|---|
@@ -228,7 +236,19 @@ Run 1:
 | view_tree_update inside layout | 0.034 | 0.050 |
 | display_list | 0.305 | 0.443 |
 
+Each is the sum of a part's runs for one key, or 0 when it did not run, and holds the parts inside it; the parts of a frame after its last apply_key go to that key. Keys with timed parts: 200. Stamps per key: median 2.0, 95 in 100 within 2
+
+Keys: 200, of which 200 were presented in one frame each
+
 Run 2:
+
+| Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |
+|---|---|---|---|---|
+| Handling the key: the edit | 2.21 | 2.53 | 2.94 | 3.55 |
+| The frame's app part: layout and display list | 1.99 | 2.36 | 2.83 | 2.92 |
+| The work for one keystroke | 4.21 | 4.94 | 5.36 | 6.19 |
+| Drawing on the graphics card and presenting | 4.15 | 5.55 | 6.58 | 8.16 |
+| A key press to its frame | 8.43 | 9.99 | 12.59 | 17.56 |
 
 | Parts of a typed key, milliseconds | Median | 95 in 100 within |
 |---|---|---|
@@ -241,7 +261,19 @@ Run 2:
 | view_tree_update inside layout | 0.035 | 0.051 |
 | display_list | 0.300 | 0.418 |
 
+Each is the sum of a part's runs for one key, or 0 when it did not run, and holds the parts inside it; the parts of a frame after its last apply_key go to that key. Keys with timed parts: 200. Stamps per key: median 2.0, 95 in 100 within 2
+
+Keys: 200, of which 200 were presented in one frame each
+
 Run 3:
+
+| Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |
+|---|---|---|---|---|
+| Handling the key: the edit | 2.30 | 2.63 | 2.96 | 3.13 |
+| The frame's app part: layout and display list | 1.96 | 2.49 | 2.71 | 2.89 |
+| The work for one keystroke | 4.28 | 4.93 | 5.29 | 5.76 |
+| Drawing on the graphics card and presenting | 4.14 | 5.88 | 6.60 | 10.62 |
+| A key press to its frame | 8.52 | 10.47 | 11.18 | 14.92 |
 
 | Parts of a typed key, milliseconds | Median | 95 in 100 within |
 |---|---|---|
@@ -254,13 +286,17 @@ Run 3:
 | view_tree_update inside layout | 0.034 | 0.055 |
 | display_list | 0.299 | 0.415 |
 
+Each is the sum of a part's runs for one key, or 0 when it did not run, and holds the parts inside it; the parts of a frame after its last apply_key go to that key. Keys with timed parts: 200. Stamps per key: median 2.0, 95 in 100 within 2
+
+Keys: 200, of which 200 were presented in one frame each
+
 - **How to read the drawing's rows.** `draw_notebook_view_when_due` is recorded for every stamp, drawn or not, and
   summed per key. Of a key's 2 stamps, the one inside `apply_key` has no drawing due and returns at once, 0.001 ms;
   the one after it, in the frame, draws the notebook view, 0.187 to 0.190 ms at the median, three quarters of that
   stamp's 0.250 to 0.253 ms.
 - **What no part holds.** The four top rows, `apply_key`, `stamp_values`, `layout` and `display_list`, sum at their
-  medians to 1.403, 1.397 and 1.413 ms, against the work for one keystroke's median of 4.23, 4.21 and 4.28 ms from
-  the first table: 2.83, 2.81 and 2.87 ms of a key's work is in no part, two thirds of it. Of that, 1.68, 1.64 and
+  medians to 1.403, 1.397 and 1.413 ms, against the work for one keystroke's median of 4.23, 4.21 and 4.28 ms in
+  each run's table of key times: 2.83, 2.81 and 2.87 ms of a key's work is in no part, two thirds of it. Of that, 1.68, 1.64 and
   1.72 ms is in handling the key outside `apply_key` (its median 2.25, 2.21 and 2.30 ms against `apply_key`'s 0.574,
   0.574 and 0.582 ms), where on Linux the host drains the kit's requests and the typed text is taken; and 1.12, 1.17
   and 1.13 ms is in the frame's app part outside its stamp, layout and display list (its median 1.95, 1.99 and 1.96
@@ -268,11 +304,12 @@ Run 3:
   work for the frame. Medians do not add, so these are near and not exact. What no part times is in the row "Timing
   the parts of a keystroke's frame" of `docs/not-yet.md`.
 - **The Select All key.** The `apply_key` of over a second that #547's closing log held just before `select all
-  stopped` is there in each run, on a machine under the same load: it is the Select All key itself, whose handling
-  took 1081.5, 1129.5 and 1083.9 ms, the cost of Select All in the 8,200-block note that has no budget and took 1.02
-  to 1.08 s before (above). The third run's log shows it as `apply_key_ms=1081.223` on frame 232's parts line, with
-  the stamp inside it 0.029 ms, so that second is spent in handling the key, not in a stamp, layout or the
-  display list. The report leaves it out as not typed.
+  stopped` is there in each run. No quiet machine was to be had, so these runs were at a load average of 6.3 to
+  12.7, as #547's was; whether it is there on a quiet machine is not measured. It is the Select All key itself, whose
+  handling took 1081.5, 1129.5 and 1083.9 ms, near Select All's earlier cost in the 8,200-block note, 1.02 to 1.08 s
+  from the key to its frame (above), which has no budget. The third run's log shows it as `apply_key_ms=1081.223` on
+  frame 232's parts line, with the stamp inside it 0.029 ms, so that second is spent in handling the key, not in a
+  stamp, layout or the display list. The report leaves it out as not typed.
 
 ## A first use on Linux
 

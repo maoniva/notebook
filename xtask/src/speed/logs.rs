@@ -38,10 +38,8 @@ impl PresentedFrame {
 /// started and typing stopped.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WallClockStretch {
-    /// When the stretch started.
-    pub started: f64,
-    /// When the stretch stopped.
-    pub stopped: f64,
+    started: f64,
+    stopped: f64,
 }
 
 impl WallClockStretch {
@@ -53,14 +51,29 @@ impl WallClockStretch {
         })
     }
 
-    /// Whether `moment` is in the stretch, from its start up to and not with its stop.
+    /// Whether `moment` is in the stretch, from its start up to and not with its stop, as for a key pressed in it.
     pub fn holds(&self, moment: f64) -> bool {
         moment >= self.started && moment < self.stopped
     }
+
+    /// Whether `moment` is in the stretch, from its start up to and with its stop, as for a line written for a key
+    /// pressed in it.
+    pub fn holds_with_its_stop(&self, moment: f64) -> bool {
+        moment >= self.started && !self.has_stopped_by(moment)
+    }
+
+    /// Whether the stretch stopped before `moment`, as for a frame presented after it, whatever the start: the wall
+    /// clock can step back between a key and its frame.
+    pub fn has_stopped_by(&self, moment: f64) -> bool {
+        moment > self.stopped
+    }
 }
 
-const WALL_CLOCK: &str = "unix_ms";
-const PARTS_LINE_OWN_FIELDS: [&str; 2] = ["since_start_ms", WALL_CLOCK];
+/// The name of a line's moment on the wall clock, in milliseconds since the Unix epoch.
+pub const WALL_CLOCK: &str = "unix_ms";
+/// The name of a line's moment on the program's monotonic clock, in milliseconds since it started.
+pub const SINCE_START: &str = "since_start_ms";
+const PARTS_LINE_OWN_FIELDS: [&str; 2] = [SINCE_START, WALL_CLOCK];
 
 /// One part on a parts line.
 #[derive(Clone, Debug, PartialEq)]
@@ -157,7 +170,7 @@ impl Log {
             .map(|values| {
                 Ok(PresentedFrame {
                     presented_at: self.value_in(values, WALL_CLOCK)?,
-                    presented_since_start: self.value_in(values, "since_start_ms")?,
+                    presented_since_start: self.value_in(values, SINCE_START)?,
                     app: self.value_in(values, "app_ms")?,
                     drawing: self.value_in(values, "draw_ms")?,
                 })

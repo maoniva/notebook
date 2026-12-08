@@ -19,15 +19,15 @@ impl PlaceUnderParents {
     }
 
     fn name(&self) -> &str {
-        self.0.last().map_or("", String::as_str)
+        &self.0[self.0.len() - 1]
     }
 
-    fn parent(&self) -> &[String] {
-        &self.0[..self.0.len().saturating_sub(1)]
+    fn parent(&self) -> Option<Self> {
+        (self.0.len() > 1).then(|| Self(self.0[..self.0.len() - 1].to_vec()))
     }
 
-    fn is_under(&self, parent: &[String]) -> bool {
-        self.0.starts_with(parent)
+    fn is_under(&self, parent: &Self) -> bool {
+        self.0.starts_with(&parent.0)
     }
 
     fn label(&self) -> String {
@@ -103,16 +103,14 @@ fn rows_with_each_after_its_parent(keys: &[TimedPartsOfAKey]) -> Vec<&PlaceUnder
         if rows.contains(&&part.place) {
             continue;
         }
-        let parent = part.place.parent();
-        let place = if parent.is_empty() {
-            None
-        } else {
-            rows.iter().rposition(|row| row.is_under(parent))
-        }
-        .map_or(rows.len(), |last_under_the_parent| {
-            last_under_the_parent + 1
-        });
-        rows.insert(place, &part.place);
+        let row_index = part
+            .place
+            .parent()
+            .and_then(|parent| rows.iter().rposition(|row| row.is_under(&parent)))
+            .map_or(rows.len(), |last_under_the_parent| {
+                last_under_the_parent + 1
+            });
+        rows.insert(row_index, &part.place);
     }
     rows
 }
@@ -130,7 +128,7 @@ pub fn print_key_parts(log: &Log, typing: WallClockStretch) -> Result<(), String
     }
     let keys: Vec<TimedPartsOfAKey> = lines
         .iter()
-        .filter(|line| typing.holds(line.written_at))
+        .filter(|line| typing.holds_with_its_stop(line.written_at))
         .flat_map(keys_from_each_apply_key_to_the_next)
         .collect();
     if keys.is_empty() {

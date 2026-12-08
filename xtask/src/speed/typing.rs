@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::Measurement;
 use super::key_parts;
-use super::logs::{Log, PresentedFrame, WallClockStretch};
+use super::logs::{Log, PresentedFrame, SINCE_START, WALL_CLOCK, WallClockStretch};
 use super::measuring::{self, RunningProgram, VirtualScreen};
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
@@ -131,7 +131,7 @@ impl TypedKey {
 
 fn key_presses(log: &Log, stretch: WallClockStretch) -> Result<Vec<KeyPress>, String> {
     Ok(log
-        .values_of_every(KEY_PRESSED, &["unix_ms", "since_start_ms", "handled_ms"])?
+        .values_of_every(KEY_PRESSED, &[WALL_CLOCK, SINCE_START, "handled_ms"])?
         .into_iter()
         .map(|values| KeyPress {
             arrived_at: values[0],
@@ -142,11 +142,11 @@ fn key_presses(log: &Log, stretch: WallClockStretch) -> Result<Vec<KeyPress>, St
         .collect())
 }
 
-/// The keys pressed in `stretch`, each with its own frame: the first presented after it and
-/// before the next whose work started after the key arrived, and so after the app handled it, since the app handles
-/// a key and draws a frame on one thread. Frames presented before it were drawn before the key, and frames after it,
-/// such as those of the chrome fading, belong to other animations, and so do frames presented after the stretch
-/// stopped. A key is held to its frames on the program's monotonic clock.
+/// The keys pressed in `stretch`, each with its own frame: the first presented after it and before the next whose
+/// work started after the key arrived, and so after the app handled it, since the app handles a key and draws a frame
+/// on one thread. Frames presented before it were drawn before the key, and frames after it, such as those of the
+/// chrome fading, belong to other animations, and so do frames presented after the stretch stopped. A key is held to
+/// its frames on the program's monotonic clock.
 pub fn keys_between(log: &Log, stretch: WallClockStretch) -> Result<Vec<TypedKey>, String> {
     let presses = key_presses(log, stretch)?;
     let frames = log.presented_frames()?;
@@ -164,7 +164,7 @@ pub fn keys_between(log: &Log, stretch: WallClockStretch) -> Result<Vec<TypedKey
                 .filter(|frame| {
                     frame.presented_since_start > key.arrived_since_start
                         && next_key.is_none_or(|next| frame.presented_since_start <= next)
-                        && frame.presented_at <= stretch.stopped
+                        && !stretch.has_stopped_by(frame.presented_at)
                 })
                 .copied()
                 .collect();
