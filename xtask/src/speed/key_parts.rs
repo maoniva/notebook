@@ -4,8 +4,6 @@ use super::statistics::{Sorted, whole_count};
 const APPLY_KEY: &str = "apply_key";
 const STAMP_VALUES: &str = "stamp_values";
 
-/// The parts timed for one key: its `apply_key` and every part after it on its parts line up to the next
-/// `apply_key`, each as its place and time in milliseconds.
 struct KeyParts(Vec<(String, f64)>);
 
 impl KeyParts {
@@ -25,9 +23,7 @@ impl KeyParts {
     }
 }
 
-/// The keys on a parts line: a key for each `apply_key` placed inside no part, with the parts after it. The parts
-/// before the first belong to no key, such as those of a frame no key press led to.
-fn keys_on(line: &PartsLine) -> Vec<KeyParts> {
+fn keys_from_each_apply_key_to_the_next(line: &PartsLine) -> Vec<KeyParts> {
     let mut keys: Vec<KeyParts> = Vec::new();
     for (place, time) in &line.places_and_times {
         if place == APPLY_KEY {
@@ -55,7 +51,7 @@ pub fn print_key_parts(log: &Log, started: f64, stopped: f64) -> Result<(), Stri
         .parts_lines()?
         .iter()
         .filter(|line| line.written_at >= started && line.written_at <= stopped)
-        .flat_map(keys_on)
+        .flat_map(keys_from_each_apply_key_to_the_next)
         .collect();
     if keys.is_empty() {
         println!(
