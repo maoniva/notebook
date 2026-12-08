@@ -5,7 +5,9 @@ use notebook_test_support::{DrawnShape, drawn_items};
 
 use host_test::ios_state;
 
-use crate::support::{WINDOW, open_small_library, open_small_library_on};
+use crate::support::{
+    WINDOW, new_test_folder, open_library_file, open_small_library, open_small_library_on,
+};
 
 fn frame_of(display_list: &DisplayList) -> Frame {
     Frame {
@@ -222,7 +224,7 @@ fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costl
 }
 
 #[test]
-fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_control_and_only_the_looks_a_finger_shows()
+fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_control_only_the_looks_a_finger_shows_and_the_written_date_dialog_last()
  {
     let (mut host, _library_folder) = open_small_library_on(ios_state(WINDOW));
     host.refresh();
@@ -239,6 +241,7 @@ fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_contr
             (Some(448.0), vec![(38.0, 38.0, ON), (58.0, 38.0, HELD)]),
         ]
     );
+    assert_eq!(text_count(&views[27]) - text_count(&views[13]), 39);
 }
 
 #[test]
@@ -284,4 +287,15 @@ fn the_app_warms_up_with_the_toolbars_row_scrolled_by_a_control_and_by_part_of_o
         ]
     );
     assert_eq!(text_count(&views[31]) - text_count(&views[13]), 41);
+}
+
+#[test]
+fn a_library_not_read_warms_up_with_the_written_days_calendar_over_a_sample_notes_header() {
+    let test_folder = new_test_folder();
+    let mut host = open_library_file(test_folder.path(), WINDOW, |app| app);
+
+    let views = host.warm_up();
+
+    assert_eq!(views.len(), 32);
+    assert_eq!(text_count(&views[31]) - text_count(&views[13]), 44);
 }

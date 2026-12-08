@@ -17,10 +17,7 @@ const RELATIVE_DATES_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
 impl NotebookShell {
     pub(super) fn place_info_sidebar_for_frame(&mut self, state: HostState, time: HostTime) {
-        let place = self
-            .info_sidebar_place()
-            .filter(|place| place.shown.size.width > 0.0);
-        let (Some(place), Some(view)) = (place, self.view.as_ref()) else {
+        let (Some(_), Some(view)) = (self.info_sidebar_place_shown(), self.view.as_ref()) else {
             self.sidebars.info = None;
             self.sidebars.info_sidebar_notes = Vec::new();
             self.sidebars.info_sidebar_look = InfoSidebarLook::HIDDEN;
@@ -55,8 +52,21 @@ impl NotebookShell {
                 })
             })
             .collect();
+        self.place_info_sidebar_headers(state, time, notes, summaries.len());
+    }
+
+    pub(super) fn place_info_sidebar_headers(
+        &mut self,
+        state: HostState,
+        time: HostTime,
+        notes: Vec<HeaderNote>,
+        note_count: usize,
+    ) {
+        let Some(place) = self.info_sidebar_place_shown() else {
+            return;
+        };
         let look = self.info_sidebar_look_at(place, state, time);
-        self.sidebars.info = Some(InfoSidebar::new(&notes, &look, summaries.len()));
+        self.sidebars.info = Some(InfoSidebar::new(&notes, &look, note_count));
         self.sidebars.info_sidebar_notes = notes;
         let own = super::sidebars::place_in_own_coordinates(place);
         self.sidebars.info_sidebar_look = InfoSidebarLook {
@@ -70,6 +80,11 @@ impl NotebookShell {
                 .filter(|due| *due > time)
                 .unwrap_or(HostTime(time.0 + RELATIVE_DATES_AGAIN_AFTER))
         });
+    }
+
+    fn info_sidebar_place_shown(&self) -> Option<interface_kit::SidebarPlace> {
+        self.info_sidebar_place()
+            .filter(|place| place.shown.size.width > 0.0)
     }
 
     fn info_sidebar_look_at(

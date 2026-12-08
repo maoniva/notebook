@@ -8,18 +8,19 @@ use host_contract::{
 };
 use notebook_drawing::NEW_NOTE_PULL;
 use notebook_editor::{InterfaceModel, OpenSidebars, Sidebar};
-use notebook_model::{Formats, Id, NoteId, Time};
+use notebook_model::{Id, NoteId, Time};
 use notebook_store::NoteSummary;
-use notebook_toolbar::{SelectionHolds, Toolbar, ToolbarState};
 
-mod note_dialog;
+mod dialogs;
 mod toolbar_row_and_written_day;
+
+use toolbar_row_and_written_day::toolbar_control_rect;
 
 use super::{ShownSidebars, sides_of};
 use crate::shell::NotebookShell;
 use crate::shell::drawing::{LastFrame, NotebookViewDrawing};
 use crate::shell::kept_frame::KeptFrame;
-use crate::shell::toolbar::{theme_for, toolbar_width};
+use crate::shell::toolbar::toolbar_width;
 use crate::wakes::Wakes;
 
 const WHOLE_SLIDE: Duration = Duration::from_secs(5);
@@ -42,7 +43,7 @@ enum Opened {
 }
 
 const OPENED_OVER_THE_OPEN_NOTES_SIDEBAR: [Opened; 2] = [Opened::NoteOrderMenu, Opened::NoteDialog];
-const OPENED_LAST_OVER_THE_OPEN_INFO_SIDEBAR: [Opened; 1] = [Opened::WrittenDayCalendar];
+const OPENED_LAST: [Opened; 1] = [Opened::WrittenDayCalendar];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pointed {
@@ -193,6 +194,17 @@ enum Shown {
     ControlLook(ControlLook),
 }
 
+impl Shown {
+    const fn sidebar(self) -> Sidebar {
+        match self {
+            Self::Opened(Opened::WrittenDayCalendar) => Sidebar::Info,
+            Self::Opened(Opened::NoteOrderMenu | Opened::NoteDialog) | Self::ControlLook(_) => {
+                Sidebar::Notes
+            }
+        }
+    }
+}
+
 fn shown_over_an_open_sidebar(primary_pointer: PointerKind) -> impl Iterator<Item = Shown> {
     let opened = OPENED_OVER_THE_OPEN_NOTES_SIDEBAR
         .into_iter()
@@ -201,9 +213,7 @@ fn shown_over_an_open_sidebar(primary_pointer: PointerKind) -> impl Iterator<Ite
         .into_iter()
         .filter(move |(_, shown_with)| shown_with.holds_for(primary_pointer))
         .map(|(look, _)| Shown::ControlLook(look));
-    let opened_last = OPENED_LAST_OVER_THE_OPEN_INFO_SIDEBAR
-        .into_iter()
-        .map(Shown::Opened);
+    let opened_last = OPENED_LAST.into_iter().map(Shown::Opened);
     opened.chain(looks).chain(opened_last)
 }
 
@@ -271,12 +281,7 @@ impl NotebookShell {
             } else {
                 let shown = shown_over_an_open_sidebar(state.abilities.primary_pointer)
                     .nth(number - VIEWS.len())?;
-                let sidebar = if shown == Shown::Opened(Opened::WrittenDayCalendar) {
-                    Sidebar::Info
-                } else {
-                    Sidebar::Notes
-                };
-                (sidebar, Slide::Opening, WHOLE_SLIDE, Some(shown))
+                (shown.sidebar(), Slide::Opening, WHOLE_SLIDE, Some(shown))
             };
         let kept = KeptForWarmUp {
             sidebars: self.sidebars.clone(),
@@ -298,7 +303,7 @@ impl NotebookShell {
         self.place_info_sidebar_for_frame(state, time);
         let time = shown.map_or(time, |shown| {
             if let Shown::Opened(opened) = shown {
-                self.open_for_warm_up(opened);
+                self.open_for_warm_up(opened, time);
             }
             HostTime(time.0 + WHOLE_SLIDE)
         });
@@ -315,6 +320,11 @@ impl NotebookShell {
             match shown {
                 Some(Shown::Opened(Opened::NoteDialog)) => {
                     self.draw_note_dialog(state, time, display_list);
+                }
+                Some(Shown::Opened(Opened::WrittenDayCalendar))
+                    if state.abilities.primary_pointer == PointerKind::Finger =>
+                {
+                    self.draw_written_date_dialog(state, time, display_list);
                 }
                 Some(Shown::ControlLook(look)) => {
                     self.draw_control_look(look, state, time, display_list);
@@ -367,11 +377,11 @@ impl NotebookShell {
         drawn_at
     }
 
-    fn open_for_warm_up(&mut self, opened: Opened) {
+    fn open_for_warm_up(&mut self, opened: Opened, time: HostTime) {
         match opened {
             Opened::NoteOrderMenu => self.open_note_order_menu(false),
             Opened::NoteDialog => {}
-            Opened::WrittenDayCalendar => self.open_written_day_calendar_for_warm_up(),
+            Opened::WrittenDayCalendar => self.open_written_day_calendar_for_warm_up(time),
         }
     }
 }
@@ -425,31 +435,6 @@ impl NotebookShell {
             ControlLook::ToolbarRowScrolledByAControlAndByPartOfOne => {
                 self.draw_toolbar_row_scrolled(state, time, display_list);
             }
-        }
-    }
-
-    fn toolbar_on_for_warm_up(&mut self, state: HostState) -> Toolbar {
-        let mut toolbar = Toolbar::new(&mut self.fonts, theme_for(state), state.abilities);
-        toolbar.show_state(
-            &mut self.fonts,
-            ToolbarState {
-                formats: Formats::BOLD,
-                can_undo: true,
-                selection: SelectionHolds::Characters,
-                ..ToolbarState::default()
-            },
-        );
-        toolbar
-    }
-}
-
-fn toolbar_control_rect(toolbar: &Toolbar, control: ToolbarControl) -> Option<Rect> {
-    let in_the_bar = toolbar.control_rects();
-    let first = in_the_bar.first().map(|&(_, rect)| rect);
-    match control {
-        ToolbarControl::FirstShownOn => first,
-        ToolbarControl::SecondShownOffOrTheFirstWhenTheBarShowsOne => {
-            in_the_bar.get(1).map(|&(_, rect)| rect).or(first)
         }
     }
 }
