@@ -307,7 +307,8 @@ gives the request's id), or asks for something with no reply, such as a scroller
 moves from the leaf's own coordinates into the app area; no other request's places are moved. The kit gives its own
 services ids from 2³² up, leaving the lower ones to the wrapped controls, and keeps which leaf asked and where it was
 then: a reply to one of its ids goes to that leaf, if it is still mounted, with a context at that place, and is taken
-whether or not it is; any other host event goes on to the wrapped controls, the views and the app's
+whether or not it is; a reply to a service a leaf drained goes as the paragraph on the platform's events below says; any
+other host event goes on to the wrapped controls, the views and the app's
 `other_events`.
 
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
@@ -330,6 +331,18 @@ leaf's description is: a leaf whose control is a view around it, as the notebook
 reads whether the focus is on that view's control and asks to move the focus there by that control's id. The kit tells
 the followers only while the tree holds a wrapped control or a leaf that follows the views, since telling them
 describes the tree.
+
+The platform's editing events and the menu bar's choices reach the leaf the kit lends the host's text input (#569):
+the focused leaf that holds a text input document, else the first leaf that holds its own text input
+(`holds_own_text_input`), as "Text input" says. That leaf is offered, through `platform_event`, the edit menu wanted, the
+platform's selection drag started and ended, the keyboard caret float started and ended, the paste control pressed and
+a menu bar item chosen, after the wrapped controls over the views and before those under them, and says whether it used
+each. The rule follows the text input because each of these events is about the text the host edits, and the menu
+bar's choices, such as Bold or Paste, act on it too; an open overlay's leaf is still offered the edit menu and the
+paste control first. A leaf that puts a service on the requests it drains (`drain_requests`), with an id of its own
+below the kit's, takes the reply through `reply_to_drained`; the kit keeps which leaf drained each service, and a reply
+the leaf ignores, or whose leaf is gone, goes on to the wrapped controls, the views and `other_events`, so the notebook
+view's leaf, which drains the shell's requests, leaves their replies to the wrapped screen until it takes them.
 
 ### The notebook view's leaf
 

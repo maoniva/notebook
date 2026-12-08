@@ -18,6 +18,7 @@ pub struct KitRequests<A> {
     next_request_id: u64,
     plays_haptics: bool,
     askers: HashMap<RequestId, (Weak<dyn Leaf<A>>, Point)>,
+    drainers: HashMap<RequestId, (Weak<dyn Leaf<A>>, Point)>,
 }
 
 impl<A> KitRequests<A> {
@@ -28,6 +29,7 @@ impl<A> KitRequests<A> {
             next_request_id: FIRST_KIT_REQUEST_ID,
             plays_haptics: false,
             askers: HashMap::new(),
+            drainers: HashMap::new(),
         }
     }
 
@@ -89,8 +91,26 @@ impl<A> KitRequests<A> {
         id
     }
 
+    pub(crate) fn drained_by(
+        &mut self,
+        leaf: &Rc<dyn Leaf<A>>,
+        place: Point,
+        drained: &[HostRequest],
+    ) {
+        for request in drained {
+            if let HostRequest::Service { id, .. } = request {
+                self.drainers.insert(*id, (Rc::downgrade(leaf), place));
+            }
+        }
+    }
+
     pub(crate) const fn is_kit_request(id: RequestId) -> bool {
         id.0 >= FIRST_KIT_REQUEST_ID
+    }
+
+    pub(crate) fn take_drainer(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        let (drainer, place) = self.drainers.remove(&id)?;
+        drainer.upgrade().map(|drainer| (drainer, place))
     }
 
     pub(crate) fn take_asker(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {

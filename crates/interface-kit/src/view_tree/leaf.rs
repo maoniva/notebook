@@ -108,8 +108,11 @@ pub trait Leaf<A>: 'static {
         EventOutcome::Ignored
     }
 
-    /// Takes the platform's edit menu wanted or its paste control pressed, while it is an open overlay's.
-    fn platform_edit(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
+    /// Takes an event of the platform's editing or its menu bar: the edit menu wanted, the paste control pressed, the
+    /// selection drag's start and end, the keyboard caret float's start and end, and a menu bar item chosen. An open
+    /// overlay's leaf is offered the edit menu and the paste control first; then the leaf the kit lends the host's text
+    /// input is offered each one, while no wrapped control took it.
+    fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (event, context);
         EventOutcome::Ignored
     }
@@ -190,6 +193,19 @@ pub trait Leaf<A>: 'static {
     /// Takes the host's reply to a service it asked for with [`LeafContext::ask`].
     fn reply(&self, id: RequestId, result: &ServiceResult, context: &mut LeafContext<'_, A>) {
         let _ = (id, result, context);
+    }
+
+    /// Takes the host's reply to a service it put, with an id of its own, on the requests it drained, and says whether it
+    /// used it; a reply it ignores goes on to the wrapped controls, the views and the app's `other_events`. The kit keeps
+    /// which leaf drained each service while that leaf is mounted, at its place when it drained it.
+    fn reply_to_drained(
+        &self,
+        id: RequestId,
+        result: &ServiceResult,
+        context: &mut LeafContext<'_, A>,
+    ) -> EventOutcome {
+        let _ = (id, result, context);
+        EventOutcome::Ignored
     }
 
     /// Where the platform's paste control goes, for a leaf that places it, in the app area.

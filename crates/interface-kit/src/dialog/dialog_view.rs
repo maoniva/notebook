@@ -250,7 +250,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
         self.take(&event, context)
     }
 
-    fn platform_edit(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
+    fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         self.take(event, context)
     }
 

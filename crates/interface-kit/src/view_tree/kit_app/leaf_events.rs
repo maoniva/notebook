@@ -146,6 +146,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         ) == EventOutcome::Handled
     }
 
+    pub(super) fn route_platform_event(&mut self, event: &HostEvent) -> bool {
+        let Some((leaf, place)) = self.leaf_lending_text_input() else {
+            return false;
+        };
+        leaf.platform_event(
+            event,
+            &mut LeafContext::new(&mut self.requests, &leaf, place),
+        ) == EventOutcome::Handled
+    }
+
     pub(super) fn follow_text_input(&mut self) {
         let input_leaf = self.text_input_leaf();
         let content_type = input_leaf

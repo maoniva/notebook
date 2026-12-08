@@ -5,6 +5,7 @@ use host_contract::{
 };
 
 use crate::describing::moved_to_place;
+use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::node::Node;
 use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
 
@@ -159,9 +160,12 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Moves the leaves' and the wrapped controls' requests onto `requests`, a wrapped control's scroller's region moved
     /// into the app area.
-    pub fn drain_wrapped(&mut self, requests: &mut Vec<HostRequest>) {
+    /// Each leaf's service requests are kept in `askers`, so the reply goes back to the leaf that drained it.
+    pub fn drain_wrapped(&mut self, requests: &mut Vec<HostRequest>, askers: &mut KitRequests<A>) {
         if let Some(leaf) = self.leaf.as_ref().filter(|_| !self.is_hidden()) {
+            let first_new = requests.len();
             leaf.drain_requests(requests);
+            askers.drained_by(leaf, self.drawn_place, &requests[first_new..]);
         }
         if let Some(wrapped) = &mut self.wrapped {
             let first_new = requests.len();
@@ -173,7 +177,7 @@ impl<A: Clone + 'static> Node<A> {
             }
         }
         for child in &mut self.children {
-            child.drain_wrapped(requests);
+            child.drain_wrapped(requests, askers);
         }
     }
 
