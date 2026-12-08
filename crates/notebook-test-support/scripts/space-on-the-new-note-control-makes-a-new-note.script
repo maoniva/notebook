@@ -33,7 +33,6 @@ refresh
 expect viewport offset 1202
 expect notebook height 1802
 
-
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
 refresh

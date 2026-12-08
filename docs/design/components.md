@@ -357,18 +357,18 @@ description is the shell's too, stamped into a value its own view, `new note con
 notebook view's, and that view takes its keys (#528). The info sidebar's views describe its headers themselves since
 #565. The view that describes the notebook view is marked `focused_at_start` and `described_focused_with_window`, so the
 kit's focus starts on the notebook view once it opens, and the notebook view is described focused only while the window
-has the keyboard's focus
-too. The shell keeps no focus of its own (#526): it takes a key only while the kit's focus, as `ViewsSeen::focus` last
-told it, is on the notebook view, and leaves Ctrl+Tab and every key for another control to the kit. As the kit's focus
-moves onto or off the notebook view, the shell focuses or unfocuses the notebook view in its model and starts or stops
-its text input, or hands it to the search field. A press on note text, Escape in search, search text changed outside the
-field and the New Notebook dialog's answer ask the kit to move the focus with `take_focus_request`, as search opening
-asks for its field. A dialog opening asks for nothing: the dialog is an overlay that draws its own focus and holds the
-text input for its field, while the kit's focus stays on the control that opened it (`docs/not-yet.md`, "Dialogs and an
-app of views alone moving the keyboard's focus"). A raise of the keyboard asked while the shell's request for the
-notebook view is asked or under way is sent once its text input starts. The kit's `WrappedFocusRequest` holds the
-request with its raise (#551): an ask for another control drops the raise, and the first views after the take that
-describe the notebook view settle it, raising the keyboard only when they show the focus there.
+has the keyboard's focus too. The shell keeps no focus of its own (#526): it takes a key only while the kit's focus, as
+`ViewsSeen::focus` last told it, is on the notebook view, and leaves Ctrl+Tab and every key for another control to the
+kit. As the kit's focus moves onto or off the notebook view, the shell focuses or unfocuses the notebook view in its
+model and starts or stops its text input, or hands it to the search field. A press on note text, Escape in search,
+search text changed outside the field and the New Notebook dialog's answer ask the kit to move the focus with
+`take_focus_request`, as search opening asks for its field. A dialog opening asks for nothing: the dialog is an overlay
+that draws its own focus and holds the text input for its field, while the kit's focus stays on the control that opened
+it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus"). A raise of the keyboard asked
+while the shell's request for the notebook view is asked or under way is sent once its text input starts. The kit's
+`WrappedFocusRequest` holds the request with its raise (#551): an ask for another control drops the raise, and the first
+views after the take that describe the notebook view settle it, raising the keyboard only when they show the focus
+there.
 
 ## The node
 
@@ -612,12 +612,13 @@ function `keys` names, before a press by Return or Space, as a menu button's `op
 controls takes its own keys this way: the notebook switcher, the note order button and New Note in the notes sidebar's
 views, the notes sidebar button (#562) and the new note control (#528) on their own views, and each Note Actions button
 in the view that describes it, and each sends the control the key used as an action of the app. No view of the app uses
-`on_described_key` since the new note control left the shell's stand-in view (#528); it stays in the kit, with its
-tests, for a view that describes several controls from one property and takes their keys apart; the toolbar's input view
-describes several controls but takes no keys, so nothing uses the hook today (`docs/not-yet.md`). `on_keys` exists
-beside `on_key`, which takes a plain function, so that a component whose actions its user names, such as the notes
-sidebar, can send one of them for a key without a closure. Return or Space on the notes sidebar's New Note does what a
-press on it does, ending a composition and making the note list reveal the new note's row.
+`on_described_key` since the new note control left the view of the root that describes the notebook view (#528); it
+stays in the kit, with its tests, for a view that describes several controls from one property and takes their keys
+apart; the toolbar's input view describes several controls but takes no keys, so nothing uses the hook today
+(`docs/not-yet.md`). `on_keys` exists beside `on_key`, which takes a plain function, so that a component whose actions
+its user names, such as the notes sidebar, can send one of them for a key without a closure. Return or Space on the
+notes sidebar's New Note does what a press on it does, ending a composition and making the note list reveal the new
+note's row.
 
 ## The frame
 
