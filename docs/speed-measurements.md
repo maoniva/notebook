@@ -466,9 +466,39 @@ between the load and the new parts' own cost. The three reports and logs are kep
   run, 95 in 100 within 0.015, 0.016 and 0.016 ms; in the frame's app part 0.034, 0.032 and 0.031 ms; in the work for
   one keystroke 0.048, 0.045 and 0.044 ms, and the median of each key's own share of its work 1.03, 1.02 and 1.01 in
   100 (95 in 100 of keys within 1.21, 1.23 and 1.14 in 100), well under a tenth.
+- **What `type_over_selection` holds besides its steps**, the 0.03 ms above, is inside the part, timed as its
+  remainder: the part less its three steps. It is not untimed, and is not counted in the 0.013 ms left in no part
+  above.
 - **The input method's writing**, which reaches the same `replace_range`, has no host part of its own, since
   `speed-typing` does not go through it; the shell's three steps are timed there too, inside no host part, while the
   shell's `set_composing`, which the input method's composing text reaches, has no part.
+- **The part's name** `read_selection_and_find_positions` says "positions" bare, where the glossary's term is text
+  position. It is kept, since a new name would differ from the kept reports and logs this record quotes.
+
+### Which parts hold a typed key's work
+
+Closing ticket #555, from the records above: #543's "The parts of a typed key" found about 2.8 ms of a key's 4.2 to
+4.3 ms in no part, and #558's "Where a typed key's work outside the parts goes" and #559's "The edit of a typed key"
+timed it. No run was made for this summary; the medians are those of #558's and #559's runs, which do not add exactly.
+Each figure left in no part is from #559's runs, counted key by key as its record says.
+
+- **Of the 1.7 ms of handling outside `apply_key`**, the edit itself, `apply_typed_text` inside the Linux host's
+  `type_over_selection`, holds 1.43 to 1.50 ms, nearly all of it; then the event loop's `after_events` 0.14 to 0.15 ms,
+  the key's two `take_app_requests` of its handling about 0.05 ms, `wait_for_storage` about 0.04 ms,
+  `type_over_selection`'s remainder about 0.03 ms and `read_selection_and_find_positions` under 0.01 ms. 0.013 ms is
+  left in no part. These sum to about 1.76 ms, above #543's 1.7 ms, as #559's sitting ran 0.19 to 0.31 ms slower a key
+  than #558's.
+- **Of the 1.1 ms of the frame's app part outside its stamp, layout and display list**, the kit's
+  `advance_wrapped_and_scrollers` holds about 0.72 ms, `keep_frame_copy` about 0.12 ms,
+  `tell_wrapped_of_views_and_end_stale_focus_wait` about 0.09 ms, `show_focus` about 0.05 ms, the frame's
+  `take_app_requests` about 0.03 ms, and `gather_drawn_again`, `follow_text_input`, `want_frame_unless_still` and
+  `check_frame` together under 0.04 ms. 0.03 ms is left in no part.
+- **Left in no part** is 0.044 to 0.048 ms of a key's work at the median, about 1 in 100, under the tenth #555 aimed
+  at. What no part holds is listed in "What part timing leaves untimed" below.
+- **The instrument's own cost.** #558's runs were made before #546's timed views merged, so its `layout` and
+  `display_list`, 0.269 to 0.287 and 0.297 to 0.308 ms at the median, compare with #543's, 0.270 to 0.281 and 0.299 to
+  0.305 ms, with no check of the recorder in each view's visit; #546's 0.306 to 0.335 and 0.326 to 0.339 ms are likely
+  higher by that check or the load, which its record does not tell apart. #559's runs hold #546's timed views too.
 
 ### What part timing leaves untimed
 
@@ -544,8 +574,8 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
 - The warm-up's stamps, layouts and display list are recorded outside any key as a frame's are.
 - A list's rows updated inside `read_layout` count in `layout` but not in `view_tree_update`.
 - The Select All key's `apply_key` of over a second is not measured on a quiet machine, only on a loaded machine
-  (#543; "The parts of a typed key" above), and each run of `livetree task speed-typing`
-  writes over the last one's log, so only the last run's parts lines can be read.
+  (#543; "The parts of a typed key" above), and each run of `livetree task speed-typing` writes over the last one's
+  log, so only the last run's parts lines can be read.
 
 ### The values a stamp builds only to compare
 
@@ -596,18 +626,17 @@ half a microsecond:
 
 ### The hidden toolbar's views in a typed key's frame
 
-Measured on 8 December 2026 by ticket #546, three runs of `livetree task speed-typing` at one sitting under the
-quiet lease, on `phase-3.2-component-kit` with #543 in and the toolbar's views timed view by view (`View::timed`),
-the build switch `part-timing` on, at a load average of 6.26, 2.45 and 3.57 after each run; the toolbar's
-medians are the same in all three, so the first run's higher load did not move them. The measurement types before
-it selects anything, so the toolbar was never shown in these runs, nor in the test below: they measure a toolbar
-that is hidden from the start, not one a key hid. While it is hidden each typed key's frame still visits all seven
-of its views, `toolbar`, `toolbar animation`,
-`toolbar rows`, `toolbar bar`, `toolbar menu`, `paste control slot` and `shown when`, in each pass: the
-view tree's update and the reading of the layout of each of the frame's layouts, and the display list, as
-`a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing` in
-`notebook-app`'s tests holds. Its `toolbar input` is not mounted while hidden. The visits' time per key, summed over
-the key's runs of each pass, the median and 95 in 100, in milliseconds:
+Measured on 8 December 2026 by ticket #546, three runs of `livetree task speed-typing` at one sitting under the quiet
+lease, on `phase-3.2-component-kit` with #543 in and the toolbar's views timed view by view (`View::timed`), the build
+switch `part-timing` on, at a load average of 6.26, 2.45 and 3.57 after each run; the toolbar's medians are the same in
+all three, so the first run's higher load did not move them. The measurement types before it selects anything, so the
+toolbar was never shown in these runs, nor in the test below: they measure a toolbar that is hidden from the start, not
+one a key hid. While it is hidden a typed key's handling and frame still visit all seven of its views, `toolbar`,
+`toolbar animation`, `toolbar rows`, `toolbar bar`, `toolbar menu`, `paste control slot` and `shown when`, in each pass:
+the view tree's update and the reading of the layout of each of the frame's layouts, and the display list, as
+`a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing` in `notebook-app`'s
+tests holds. Its `toolbar input` is not mounted while hidden. The visits' time per key, summed over the key's runs of
+each pass, the median and 95 in 100, in milliseconds:
 
 | Run | In the view tree's update | In reading the layout | In the display list | All three, medians | The work for one keystroke, median |
 |---|---|---|---|---|---|
@@ -622,9 +651,12 @@ the key's runs of each pass, the median and 95 in 100, in milliseconds:
   0.306 to 0.335 ms and `display_list`'s 0.326 to 0.339 ms, the toolbar holds 0.013 and 0.010 ms. Skipping the
   hidden toolbar's views would not explain the growth of `TYPING_WORK` in Phase 3.2 or bring it near its budget, so
   no ticket is filed for it.
-- The rest of each run's table is in line with #543's runs above: the work for one keystroke 95 in 100 within 5.05, 5.46
-  and 5.20 ms, `apply_key` 0.569, 0.597 and 0.576 ms at the median, 2 stamps per key, and all 200 keys with timed
-  parts, each presented in one frame.
+- The rest of each run's table is above #543's runs: `layout`'s median is 0.306 to 0.335 ms against #543's 0.270
+  to 0.281 ms, `display_list`'s 0.326 to 0.339 ms against 0.299 to 0.305 ms, and the work for one keystroke 4.40 to
+  4.57 ms against 4.21 to 4.28 ms, 95 in 100 within 5.05, 5.46 and 5.20 ms. The likely causes are the instrument's
+  own cost, since in this build every view's visit checks the recorder and the seven timed views read the clock, and
+  the load, which these runs do not tell apart, so they are not a new baseline. `apply_key` took 0.569, 0.597 and
+  0.576 ms at the median, with 2 stamps per key and all 200 keys with timed parts, each presented in one frame.
 
 ## A first use on Linux
 

@@ -72,10 +72,10 @@ pub fn started(
     root: fn(&Values) -> View<Logged>,
     haptics: Haptics,
 ) -> KitApp<Model, Values, Logged> {
-    started_with(root, haptics, never_kept)
+    started_keeping_the_last_frame_when(root, haptics, never_kept)
 }
 
-pub fn started_with(
+pub fn started_keeping_the_last_frame_when(
     root: fn(&Values) -> View<Logged>,
     haptics: Haptics,
     keeps_last_frame: fn(&Model) -> bool,
