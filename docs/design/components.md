@@ -195,9 +195,9 @@ own result. It holds exactly what its view shows.
   caret floating, goes past it to what is under it (`docs/not-yet.md`). A menu or a calendar passes on what it does not
   take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is
   modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
-  and nothing under it sees any of them. A view whose control another view describes through `describe_from`, such as
-  the info sidebar's Note Actions button, names that control with `describe_in`, and its overlays are described inside
-  it. While an overlay takes the pointer, the views under it still follow where the pointer is for hovering. An overlay
+  and nothing under it sees any of them. A view whose control another view describes through `describe_from` names that
+  control with `describe_in`, and its overlays are described inside it; a view that describes itself, such as the
+  info sidebar's Note Actions button since #565, has its overlays described inside its own control. While an overlay takes the pointer, the views under it still follow where the pointer is for hovering. An overlay
   opened inside another overlay is not laid out (`docs/not-yet.md`).
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
   dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its

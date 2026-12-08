@@ -86,6 +86,7 @@ pub use screens::WrappedScreen;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
+pub use sidebars::INFO_SIDEBAR_PANEL;
 use sidebars::ShownSidebars;
 use text_input::InputStretch;
 use text_size::text_size_steps;

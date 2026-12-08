@@ -11,6 +11,7 @@ use interface_kit::{
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
+use super::sidebars::INFO_SIDEBAR_PANEL;
 use super::toolbar::theme_for;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
@@ -206,12 +207,16 @@ impl NotebookShell {
             return;
         };
         for (place, id, label) in [
-            (places.left, "notes sidebar", "Notes Sidebar"),
-            (places.right, "info sidebar", "Info Sidebar"),
+            (
+                places.left,
+                ControlId::new("notes sidebar", 0),
+                "Notes Sidebar",
+            ),
+            (places.right, INFO_SIDEBAR_PANEL, "Info Sidebar"),
         ] {
             if place.shown.size.width > 0.0 {
                 descriptions.push(ControlDescription {
-                    id: ControlId::new(id, 0),
+                    id,
                     parent: None,
                     role: Role::Group,
                     label: label.to_owned(),
