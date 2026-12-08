@@ -236,10 +236,8 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(mut view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
-        let (rows, looks) = (
-            view.rows.take().map(NodeRows::new),
-            Rc::new(std::mem::take(&mut view.looks)),
-        );
+        let rows = view.rows.take().map(NodeRows::new);
+        let looks = Rc::new(std::mem::take(&mut view.looks));
         let values =
             NodeValues::in_scope(ValuesOf::of(&mut view, frame_time, rows.as_ref(), &looks));
         Self {
