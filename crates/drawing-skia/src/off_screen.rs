@@ -14,8 +14,8 @@ use ganesh::EngineContext;
 #[cfg(any(feature = "graphite-vulkan", feature = "graphite-metal"))]
 use graphite::EngineContext;
 
+use crate::display_list_drawing::KeptForDrawing;
 use crate::display_list_drawing::draw_display_list;
-use crate::typefaces::Typefaces;
 #[cfg(feature = "vulkan-device")]
 use crate::vulkan::CardChoice;
 use crate::{Image, ImageSize};
@@ -35,7 +35,7 @@ pub struct OffScreenFrameTimes {
 /// `graphite-metal`. It keeps its texture while frames are of one size.
 pub struct OffScreenDrawing {
     surface: Option<(FrameSize, Surface)>,
-    typefaces: Typefaces,
+    kept_for_drawing: KeptForDrawing,
     engine: EngineContext,
 }
 
@@ -61,7 +61,7 @@ impl OffScreenDrawing {
     pub fn new(choice: CardChoice) -> Result<Self, String> {
         Ok(Self {
             surface: None,
-            typefaces: Typefaces::default(),
+            kept_for_drawing: KeptForDrawing::default(),
             engine: EngineContext::new(choice)?,
         })
     }
@@ -75,7 +75,7 @@ impl OffScreenDrawing {
     pub fn new() -> Result<Self, String> {
         Ok(Self {
             surface: None,
-            typefaces: Typefaces::of_the_platform(),
+            kept_for_drawing: KeptForDrawing::of_the_platform(),
             engine: EngineContext::new()?,
         })
     }
@@ -117,7 +117,7 @@ impl OffScreenDrawing {
         };
         let canvas = surface.canvas();
         canvas.clear(Color::TRANSPARENT);
-        draw_display_list(canvas, &mut self.typefaces, display_list, scale);
+        draw_display_list(canvas, &mut self.kept_for_drawing, display_list, scale);
         self.engine.record(surface)?;
         let recorded = Instant::now();
         self.engine.submit_and_wait()?;

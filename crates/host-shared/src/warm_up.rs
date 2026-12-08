@@ -8,11 +8,11 @@ use crate::FirstUse;
 /// Once the first frame is presented, it takes one display list a step, in order, each step while the app is idle,
 /// until the app has none left. Without this module a host warms up with nothing.
 ///
-/// A step blocks the main thread while the renderer draws its view and the graphics card's driver compiles what it
-/// needs: up to 124 ms for the first view on the Mac after an install, up to 494 ms for one view in the iOS simulator
-/// after an install, and up to 25 ms on Linux (`docs/speed-measurements.md`). Input that arrives
-/// during a step waits for it to end, though not for the steps after it, since the host takes each in a pass of
-/// its event loop of its own.
+/// A step blocks the main thread while the renderer draws its view, and on Linux while the graphics card's driver
+/// compiles what it needs; the macOS and iOS hosts draw each view first on a renderer of a thread of their own, so
+/// that Metal compiles there. `docs/speed-measurements.md` measures the steps on each host. Input that arrives during
+/// a step waits for it to end, though not for the steps after it, since the host takes each in a pass of its event
+/// loop of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WarmUp {
     next: Option<usize>,
@@ -64,6 +64,6 @@ pub struct AppActivity {
     /// Whether the app wants a frame drawn, or a layout pass on a host that lays out apart from drawing.
     pub frame_or_layout_wanted: bool,
     /// Whether the time the app asked to be woken at has come and it is not woken yet. A host whose timers fire on
-    /// their own between steps, as the macOS host's run loop timers do, never finds one due.
+    /// their own between steps never finds one due.
     pub wake_due: bool,
 }

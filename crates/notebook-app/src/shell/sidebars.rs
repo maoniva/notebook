@@ -412,6 +412,7 @@ const fn room(state: HostState) -> SidebarsRoom {
         window_growth: state.abilities.window_growth,
         reduce_motion: state.preferences.reduce_motion,
         window_buttons: state.area.window_buttons,
+        scale: state.area.scale,
     }
 }
 

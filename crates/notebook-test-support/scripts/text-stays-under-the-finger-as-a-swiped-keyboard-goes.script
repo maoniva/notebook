@@ -1,0 +1,113 @@
+# A swipe down the text that carries the on-screen keyboard away moves the text with the person's finger alone. The
+# finger drags the caret's line below the keyboard's top before it reaches the keyboard, and the keyboard then goes
+# down under it: a keyboard going down covers less, so the viewport does not move to reveal the caret, which would
+# throw the text away from under the finger (#507). The notebook view's room below the last note shrinks with the
+# keyboard, as `caret-clear-of-keyboard` shows. A keyboard that rises while the finger still drags the text does not
+# move it either, nor one that rises back over a caret the finger put under it, once the finger has let go. A caret
+# above the keyboard but within the toolbar's reach of it counts as under it too.
+#
+# The note is 24 blocks of 26 + 8 pixels. In the input text, which starts at Line 7, the end of Line 23 is at 132 + 7.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+# The viewport opens at the end, at 372. The caret's line is 948 to 974 in the notebook view. With a keyboard 336 tall
+# it is revealed above the keyboard and the toolbar's room, at 443 on screen, so the viewport goes to 531.
+refresh
+expect scroller moves notebook 372 of 1216 for jump
+platform selects 139 to 139
+expect caret at note 1 block 23 offset 7
+keyboard shows 336 pixels tall
+refresh
+expect viewport offset 531
+expect scroller moves notebook 531 of 1417 for animate
+
+# The finger drags the text down by 200, which puts the caret's line at 617 to 643 on screen, below the keyboard's top
+# at 508.
+move scroller notebook by -200 dragging
+refresh
+expect viewport offset 331
+
+# The keyboard follows the finger down, 16 and then 64 pixels: its room shrinks by as much, and the viewport stays
+# where the finger holds it.
+keyboard shows 320 pixels tall
+refresh
+expect viewport offset 331
+expect scroller moves notebook 331 of 1401 for keep motion
+keyboard shows 256 pixels tall
+refresh
+expect viewport offset 331
+expect scroller moves notebook 331 of 1337 for keep motion
+
+# The finger moves back up a little, and the keyboard rises 32 under it: while the finger drags the text, the
+# viewport stays where the finger holds it, though the keyboard rose over the caret.
+keyboard shows 288 pixels tall
+refresh
+expect viewport offset 331
+expect scroller moves notebook 331 of 1369 for keep motion
+
+# The finger lets go before the keyboard is half way down. Ending the drag moves nothing, and the keyboard rising back
+# over the caret the finger put under it moves nothing either: the text stays where the finger left it, rather than
+# moving the whole way to reveal the caret in one refresh while the keyboard rises a few pixels.
+move scroller notebook to 331 settled
+refresh
+expect viewport offset 331
+keyboard shows 304 pixels tall
+refresh
+expect viewport offset 331
+expect scroller moves notebook 331 of 1385 for keep motion
+keyboard shows 320 pixels tall
+refresh
+expect viewport offset 331
+expect scroller moves notebook 331 of 1401 for keep motion
+keyboard shows 336 pixels tall
+refresh
+expect viewport offset 331
+expect scroller moves notebook 331 of 1417 for keep motion
+
+# Typing then reveals the caret above the keyboard, as it does wherever the caret is.
+type "!"
+refresh
+expect viewport offset 531
+expect scroller moves notebook 531 of 1417 for animate
+
+# The keyboard goes down 16, to its top at 524, and the text is put at 481 with the finger, so the caret's line is at
+# 467 to 493 on screen: above the keyboard's top, but below the line the toolbar's reach leaves above it, 459. The
+# keyboard rising back to 336 leaves the text there too.
+keyboard shows 320 pixels tall
+refresh
+expect viewport offset 531
+expect scroller moves notebook 531 of 1401 for keep motion
+move scroller notebook to 481 settled
+refresh
+expect viewport offset 481
+keyboard shows 336 pixels tall
+refresh
+expect viewport offset 481
+expect scroller moves notebook 481 of 1417 for keep motion

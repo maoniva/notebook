@@ -19,7 +19,7 @@ press keys for show or hide notes sidebar
 expect handled
 wait 100 ms
 refresh
-expect notes sidebar shown 0 0 89.42 by 800 progress 0.36
+expect notes sidebar shown 0 0 89 by 800 progress 0.36
 expect text column 304 0 592 by 800
 wait 500 ms
 refresh
@@ -34,7 +34,7 @@ click button "Show Notes Sidebar"
 expect handled
 wait 100 ms
 refresh
-expect notes sidebar shown 0 0 160.59 by 800 progress 0.64
+expect notes sidebar shown 0 0 161 by 800 progress 0.64
 expect text column 304 0 592 by 800
 wait 500 ms
 refresh

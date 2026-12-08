@@ -21,7 +21,7 @@ refresh
 expect drawn again note list shown, column, shown when, shown when, note list, scrolled content, placed rows, note list row 2828957740646917777, shown when, shown when, shown when, note list delete, note list row 3106652444816801347, shown when, shown when, shown when, note list delete, note list row 13044919184488563087, shown when, shown when, shown when, note list delete, note list row 7417010288067969896, shown when, shown when, shown when, note list delete, shown when, shown when, shown when, shown when, note list over, notebook switcher drawing, notebook switcher, notes sidebar note order, notes sidebar new note, search field shown part, search field
 wait 50 ms
 refresh
-expect notes sidebar shown 0 0 160.58 by 800 progress 0.64
+expect notes sidebar shown 0 0 161 by 800 progress 0.64
 expect nothing drawn again
 wait 50 ms
 refresh

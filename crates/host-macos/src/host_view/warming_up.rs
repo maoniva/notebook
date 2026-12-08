@@ -5,7 +5,7 @@ use objc2::{DefinedClass, MainThreadOnly};
 
 use super::{HostContentView, Running};
 
-const NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN: bool = false;
+const RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN_BETWEEN_STEPS: bool = true;
 
 impl HostContentView {
     pub(super) fn warm_up_step_wake(&self) -> MainThreadWake {
@@ -24,7 +24,7 @@ impl HostContentView {
         let idle = running.host.as_ref().is_some_and(|host| {
             running.warm_up.steps_now(AppActivity {
                 frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
-                wake_due: NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN,
+                wake_due: !RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN_BETWEEN_STEPS,
             })
         });
         if idle && let Some(warm_up_step) = self.ivars().warm_up_step.get() {
@@ -48,37 +48,25 @@ impl HostContentView {
         };
         let app = AppActivity {
             frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
-            wake_due: NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN,
+            wake_due: !RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN_BETWEEN_STEPS,
         };
         if !warm_up.steps_now(app) {
             return;
         }
         let frame_log = timing.frame_log.as_ref();
-        match host.warm_up_display_list(warm_up) {
-            Some((number, display_list)) => {
-                let drawn = views.drawing.warm_up(
-                    &display_list,
-                    host.state().area.scale,
-                    host.frame_size(),
-                );
-                if let Some(frame_log) = frame_log {
-                    frame_log.warm_up_drawn(
-                        number,
-                        drawn.map_err(|not_presented| not_presented.reason()),
-                        None,
-                    );
-                }
+        let (scale, size) = (host.state().area.scale, host.frame_size());
+        let wake = self.ivars().warm_up_step.get();
+        let readied = move || {
+            if let Some(wake) = wake {
+                wake.wake();
             }
-            None => {
-                if let Some(frame_log) = frame_log {
-                    frame_log.happening("warm-up ended", "");
-                }
-            }
-        }
-        if warm_up.has_step_waiting()
-            && let Some(warm_up_step) = self.ivars().warm_up_step.get()
-        {
-            warm_up_step.wake();
+        };
+        let step =
+            views
+                .drawing
+                .warm_up_step(|| host.warm_up_display_list(warm_up), scale, size, readied);
+        if let Some(frame_log) = frame_log {
+            step.write_to(frame_log);
         }
     }
 }

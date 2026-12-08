@@ -1076,10 +1076,61 @@ later, alike in both arrangements.
 - Later, four launches with nothing and one with the warm-up drew one frame of 40 to 174 ms, each the frame in which the
   notes sidebar vanishes as it slides shut, the main thread drawing it while the graphics card took about 4 ms of it.
   In the launch with the warm-up every warm-up step took 0.6 to 4.5 ms, so Metal held all 20 views' pipelines, and yet
-  that frame took 79.4 ms; why is not found (`docs/not-yet.md`). The other two later frames over were 35.9 ms of the
+  that frame took 79.4 ms; why is in the next section. The other two later frames over were 35.9 ms of the
   app's own part, and 36.0 ms of drawing late in the trace.
 - Before the point at 350 ms joined the slivers, a build of 18 views drew that vanishing frame in 41 to 58 ms in all 15
   launches after an install of three runs; the build of 14 views, without the slivers, in 1 of 5 (78.0 ms).
+
+### The frame in which the notes sidebar vanishes, on the Mac
+
+Measured on 6 December 2026 by #497 with `tools/first-use-mac.sh nothing warm-up`, on the same Mac, display, library
+and launches as above, at a load average of 3.5 to 11 while the owner used the Mac. That frame's time was Metal
+compiling a program on the main thread inside Skia's flush: timed inside the frame, the flush took 107 ms of a 107 ms
+frame, and `sample` of later launches found `MTLCompilerScheduler::buildRequest` in 72 to 99 samples of each launch
+that stuttered and in none of the others. Each frame of the sidebar sliding shut cut its content with an antialiased
+clip at a new fractional edge, so Ganesh drew the edge with a coverage program for each kind of draw it crossed
+(`... + Blend + Rect`), which a launch needed or not by where its frames fell, so Metal's shader cache, filled by the
+launch before, often lacked one. A clip with square corners is now drawn without antialiasing, on whole device pixels,
+which Ganesh cuts with the scissor (0196f068 and the commit before it). Each cell lists each launch's slowest frame after
+the first, the app's part and the drawing on the main thread, in milliseconds.
+
+| Build | Run | Arrangement | After an install | Later |
+|---|---|---|---|---|
+| Before, 047ca2c7 | 1 | Nothing | 109.9, 106.6, 119.0, 118.1, 105.7 | 12.2, 12.1, 14.7, 40.6, 10.6 |
+| Before, 047ca2c7 | 1 | The warm-up | 9.4, 7.8, 7.4, 7.2, 8.7 | 6.3, 80.9, 7.2, 6.4, 8.2 |
+| Square clips without antialiasing | 1 | Nothing | 61.0, 111.2, 61.1, 85.9, 64.6 | 9.0, 123.4, 8.6, 8.2, 8.2 |
+| Square clips without antialiasing | 1 | The warm-up | 7.9, 10.7, 11.3, 11.8, 11.8 | 13.3, 6.8, 10.3, 13.7, 6.2 |
+| Square clips without antialiasing | 2 | Nothing | 73.3, 62.5, 63.3, 67.7, 62.1 | 6.5, 9.6, 14.6, 8.1, 8.1 |
+| Square clips without antialiasing | 2 | The warm-up | 10.2, 6.8, 8.1, 9.1, 10.5 | 10.3, 5.8, 13.0, 14.9, 12.2 |
+| Square clips without antialiasing | 3 | Nothing | 60.1, 59.8, 70.8, 59.7, 59.9 | 11.3, 12.6, 46.3, 7.0, 6.9 |
+| Square clips without antialiasing | 3 | The warm-up | 37.6, 13.6, 6.4, 6.6, 8.7 | 8.5, 10.2, 11.0, 7.5, 6.2 |
+| With the warm-up's new views, 44826f8d | 1 | Nothing | 69.9, 60.3, 59.8, 69.7, 60.9 | 7.3, 8.9, 7.7, 9.9, 11.4 |
+| With the warm-up's new views, 44826f8d | 1 | The warm-up | 8.0, 9.6, 6.5, 9.0, 10.1 | 10.3, 12.9, 82.2, 6.6, 10.3 |
+| With the warm-up's new views, 44826f8d | 2 | Nothing | 72.8, 127.0, 74.2, 93.8, 66.2 | 6.8, 6.7, 49.1, 10.4, 13.3 |
+| With the warm-up's new views, 44826f8d | 2 | The warm-up | 7.9, 9.6, 8.5, 6.6, 8.7 | 142.8, 8.1, 12.8, 6.1, 10.8 |
+| With the warm-up's new views, 44826f8d | 3 | Nothing | 69.6, 60.5, 61.4, 71.7, 61.7 | 13.4, 7.4, 10.7, 7.6, 7.9 |
+| With the warm-up's new views, 44826f8d | 3 | The warm-up | 6.1, 6.5, 10.6, 16.2, 14.8 | 6.8, 8.3, 9.6, 8.8, 9.4 |
+| Clips on whole device pixels, 0196f068 | 1 | Nothing | 95.7, 74.0, 89.3, 86.0, 84.5 | 12.7, 10.6, 9.8, 11.7, 13.5 |
+| Clips on whole device pixels, 0196f068 | 1 | The warm-up | 10.8, 8.9, 31.3, 8.2, 31.3 | 27.4, 10.3, 13.6, 20.7, 28.8 |
+| Clips on whole device pixels, 0196f068 | 2 | Nothing | 98.8, 86.0, 98.9, 80.2, 65.6 | 17.3, 11.2, 9.6, 25.3, 6.7 |
+| Clips on whole device pixels, 0196f068 | 2 | The warm-up | 9.8, 8.4, 8.4, 7.1, 14.9 | 9.6, 27.6, 38.4, 23.8, 16.5 |
+| Clips on whole device pixels, 0196f068 | 3 | Nothing | 61.6, 72.1, 60.7, 63.6, 66.8 | 6.1, 11.7, 46.8, 16.6, 13.9 |
+| Clips on whole device pixels, 0196f068 | 3 | The warm-up | 5.9, 13.6, 6.3, 6.6, 46.5 | 5.5, 79.5, 6.2, 13.4, 5.9 |
+
+- With nothing, the slowest frame after an install fell from 106 to 136 ms to 60 to 127 ms, the sidebar's first
+  opening asking for fewer programs.
+- Later launches over two refreshes: before, 4 of 15 with nothing and 1 of 15 with the warm-up in the runs above it and
+  1 and 1 of 5 here; in a loop of later launches with nothing, 1 of 8, 2 of 6, 1 of 6, 3 of 10 and 5 of 10, against
+  1 of 10 with square clips snapped to whole pixels. Since: 4 of 45 with nothing and 4 of 45 with the warm-up.
+- The frame still stalls on about one later launch in ten to fifteen. In a loop of 12 later launches of 0196f068 with
+  the warm-up under `sample`, the one launch with that frame over, 67.6 ms, spent 42 samples in
+  `MTLCompilerScheduler::buildRequest` under a `FillRectOp`'s pipeline and `newLibraryWithSource`; the other, 37.2 ms
+  in the sidebar's opening, compiled nothing. Which program it is is not known: Ganesh names its programs only on
+  Vulkan, where `livetree task warm-up-check` finds none compiled after the warm-up in the sidebar closing, at scale 1
+  or 2 (`docs/not-yet.md`).
+- On Linux, `livetree task speed-first-use` with 0196f068 held every budget: the cold open after an install 179.7 ms
+  (158.3 to 201.7), the slowest frame after the first 21.9 ms (21.7 to 24.0) after an install and 19.9 ms (18.3 to 21.2)
+  later, with no program compiled after the warm-up seen.
 
 ### With the sidebars, the strip and the toolbar on the component kit
 
@@ -1191,6 +1242,204 @@ notes sidebar, its first opening, was the slowest frame of every run after an in
   them are the sidebars' slides of Linux and the Mac, and whether those show on iOS what a pan of the strip shows is
   not checked. On a later launch the steps took 42 to 44 ms in all, the slowest 12.1 ms.
 - A simulator is not a phone: no run on the iPhone measured a first use, which the owner tries on the phone.
+
+### The warm-up's looks a step each in the simulator
+
+Measured on 6 December 2026 by #517, as above, with `NOTEBOOK_FIRST_USE` set to `warm-up`: three runs after an
+install and three later. The two costly views are now a step for each look a pointer of the host can show. Where the
+pointer is a finger, as on iOS, the warm-up draws the new note row fading and pulled on, which is what a finger's pull
+shows, and the toolbar with its controls on, in half its room and with a control held: 27 views. Elsewhere it draws
+the new note control wholly shown, fading, hovered and held, and the toolbar's looks with a control hovered too: 30
+views. Linux and the Mac were not measured again.
+
+| Launch | The notes sidebar's first opening | Slowest frame after the first | Cold open | The warm-up's steps in all |
+|---|---|---|---|---|
+| After an install | 49.7, 49.9, 46.3 ms | the same | 1345.6, 1027.0, 1028.2 ms | 621.3, 618.8, 596.7 ms |
+| Later | 6.1, 6.5, 7.7 ms | 10.8, 10.1, 8.5 ms | 552.0, 549.4, 561.0 ms | 48.4, 50.0, 48.9 ms |
+
+| Step after an install, in the three runs | Took | Its slowest draws, each alone, in three runs of the probe |
+|---|---|---|
+| The 22 views before: the sidebars' slides, the note order menu and a note dialog | 0.8 to 3.7 ms each | |
+| The new note row fading | 124.6, 131.8, 164.0 ms | its shadow 96.4, 99.2, 118.9 ms; its fill 32.0, 32.0, 30.2 ms |
+| The new note row pulled on | 38.7, 37.0, 40.3 ms | its control's fill, on, 42.6, 32.1, 28.5 ms, of items adding up to 46.9, 36.8, 33.3 ms |
+| The toolbar with its controls on | 420.5, 413.4, 356.0 ms | its shadow 336.7, 326.6, 283.8 ms; its edge 42.2, 41.9, 41.8 ms; one control's path 26.1, 26.7, 26.1 ms |
+| The toolbar in half its room | 5.2, 5.4, 4.0 ms | none over 0.9 ms |
+| The toolbar with a control held | 3.8, 3.5, 2.9 ms | none over 0.9 ms |
+
+- Every run held both of the simulator's frame budgets: 95 in 100 frames drew within 4.396 to 4.560 ms, and at most
+  19 of 2233 refreshes that wanted a frame got none.
+- The notes sidebar's first opening took 46.3 to 49.9 ms, against #508's 47.0 to 48.6 ms: two of the three runs
+  were above #508's range, the slowest by 1.3 ms. An earlier build of this ticket, with the held look and no pulled
+  one, took 44.9, 47.9 and 48.5 ms. Three runs cannot tell 1 ms from the spread between runs, so the opening is
+  judged about 48 ms as before, not shown to be no slower.
+- The steps after an install took 597 to 621 ms in all, between 1.2 and 2.2 s after the program started, against 615
+  to 670 ms before: splitting the views moved the time between steps but took none away. On a later launch no step
+  took over 9.6 ms, so the time after an install is Metal compiling programs, which it keeps in the app's container
+  for the next launch. A later launch's steps took 48 to 50 ms in all against 42 to 44 ms before, since each of the
+  three more steps draws the whole frame under its look again, 2 to 5 ms each.
+- The probe, commit `c51615a8` on the local branch `ios-warm-up-item-probe`, warmed each look up one item a step
+  before the steps above, in the same order. For each look a finger shows, past the 22 views, it drew the look's
+  display list into a list of its own and gave each item a step: an item alone, and an item inside a round clip or a
+  fade alone in a copy of that clip or fade, its own items split the same way. A look's items add up to about its
+  step, 136 to 157 ms for the row fading, 33 to 47 ms for the row pulled on, where the fill alone varied from 28.5 to
+  42.6 ms between runs, and 366 to 418 ms for the toolbar; every item of the 122 not in the table took under 3.1 ms.
+  Each step over one refresh, 16.7 ms, is so because of draws that each take over a refresh alone, so the cost is
+  the programs themselves: no split of the views can bring a step under a refresh. A split could take the toolbar's
+  edge and path into steps of their own, about 68 ms off its step, and the row fading's fill, about 30 ms off its;
+  but the toolbar's shadow, one draw of 284 to 337 ms, is the floor, and the gains were left for that reason.
+- Cheap views come first: the 22 views of 1 to 4 ms, then the new note row's looks, then the toolbar's. The
+  toolbar in half its room and with a control held are cheap because they come after the toolbar with its controls
+  on, which compiled the shadow and edge they share, and the row pulled on is cheaper than the row fading because the
+  fading step compiled the shadow both draw: inferences, since no run put them first. On iOS the toolbar is as wide as
+  its room, which nothing narrows on an iPhone, and the step in half its room compiled nothing new in the simulator,
+  so the warm-up leaves it out where the pointer is a finger (`docs/not-yet.md`).
+- An earlier probe on the build before the pulled look, which drew the toolbar's items before the new note
+  control's, measured the toolbar's shadow alone at 383.3 and 370.4 ms; its items added up to more than the toolbar's
+  step there, because they paid for programs that the new note control's steps had compiled before it in the real
+  order.
+
+#### The first opening against #508's warm-up, back to back
+
+Measured on 6 December 2026 by #517 on the same simulator, with `NOTEBOOK_FIRST_USE` set to `warm-up`, five runs
+after an install of `main` at `afc464b0`, #508's warm-up of 24 views, and straight after them five of this ticket's
+build at `08373f3c`, its 26 views, with the toolbar in half its room left out where the pointer is a finger. Two of
+the owner's programs held a core each throughout, at load averages of 5 to 10 when looked at.
+
+| Build | The notes sidebar's first opening | The warm-up's steps in all | Its steps over a refresh |
+|---|---|---|---|
+| `main`, 24 views | 55.0, 47.7, 46.9, 49.4, 47.4 ms | 625.5, 750.2, 611.2, 600.7, 623.7 ms | the new note control 135 to 154 ms; the controls hovered, held and on 439 to 565 ms |
+| #517, 26 views | 47.5, 49.4, 46.1, 47.6, 47.2 ms | 607.6, 695.7, 600.1, 601.3, 613.4 ms | the new note row fading 125 to 144 ms; pulled on 35 to 38 ms; the toolbar with its controls on 406 to 483 ms |
+
+- The first opening's middle run was 47.7 ms on `main` and 47.5 ms on #517, and each build's runs spread over more
+  than the 0.2 ms between them: 46.9 to 55.0 ms and 46.1 to 49.4 ms. The three runs above of 46.3 to 49.9 ms are
+  within that spread, so the opening is no slower than #508's: what differs between the builds is the noise between
+  runs. In five runs of this build just before these, while the Mac was busier, it took 48.8, 59.5, 56.8 and
+  47.3 ms, and the fifth sent no post in time: the slow runs come with load, on either build.
+- Every run held both of the simulator's frame budgets: 95 in 100 frames drew within 4.473 to 4.581 ms, and at most
+  19 of 2236 refreshes that wanted a frame got none.
+- Three steps of #517's warm-up still hold the main thread past a refresh, the same three looks as in the table
+  above; its slowest step was 32 to 82 ms shorter than `main`'s, run for run in the order they ran.
+  A later launch's steps took 43.8, 48.3 and 45.7 ms in all, none over 10.4 ms.
+
+### The shadow drawn from an image in the simulator
+
+Measured on 6 December 2026 by #521 on the same simulator, with `NOTEBOOK_FIRST_USE` set to `warm-up`, three runs
+after an install of this ticket's build at `498184d1`, whose shadows are drawn from an image blurred on the processor
+and kept (`drawing-skia`, `ShadowImages`). On Ganesh a rounded rectangle's blurred shadow compiled seven programs: a
+mask of the rectangle (`CircleGeometryProcessor + Coverage Set Op`), two passes of a Gaussian
+(`GaussianBlur1D`), two texture draws (`QuadPerEdgeAAGeometryProcessor + Blend + MatrixEffect + TextureEffect`,
+and the same without `Blend`) and the clip that keeps it outside its rectangle (`CircularRRect`). They were named on
+Linux's software driver, through Vulkan, and are taken to be the same on Metal, which draws the same Skia; no time was
+taken for each program. Drawn from an image the shadow compiles one, `QuadPerEdgeAAGeometryProcessor + Porter Duff`.
+The figures here and on the Mac below are of the first build of the image, before its later commits, which name its
+parts and leave its pixels as they were; the next section was measured at `b2ef6627`, and its last part at the head
+of the ticket.
+
+| Step after an install | #517, three runs | #521, three runs |
+|---|---|---|
+| The 22 views before | 0.8 to 3.7 ms each | 0.8 to 4.4 ms each |
+| The new note row fading | 124.6, 131.8, 164.0 ms | 361.3, 142.3, 138.8 ms |
+| The new note row pulled on | 38.7, 37.0, 40.3 ms | 29.6, 38.4, 42.9 ms |
+| The toolbar with its controls on | 420.5, 413.4, 356.0 ms | 118.4, 122.5, 145.7 ms |
+| The toolbar with a control held | 3.8, 3.5, 2.9 ms | 5.1, 3.9, 4.0 ms |
+| The steps in all | 621.3, 618.8, 596.7 ms | 554.9, 344.2, 363.5 ms |
+
+- The notes sidebar's first opening took 49.4, 44.6 and 41.4 ms, against 46.3 to 49.9 ms with #517; the cold opens
+  took 1764.1, 1633.1 and 1291.0 ms. Every run held both of the simulator's frame budgets: 95 in 100 frames drew
+  within 4.632 to 4.892 ms, and at most 12 of 2219 refreshes that wanted a frame got none.
+- Two runs of #517's probe on this build, one item a step, found the toolbar's shadow alone at 3.9 and 4.1 ms,
+  against 284 to 337 ms. What is left of the toolbar's step is two strokes, each a program Metal compiles: its edge,
+  59.5 and 90.1 ms alone, and a control's picture inside its round clip, 46.6 and 60.6 ms alone. So at `498184d1` the
+  toolbar's step was still over a refresh, 16.7 ms; the next section brings it under one.
+- The new note row fading draws the warm-up's first shadow, inside a fade: its shadow alone took 101.1 and 111.4 ms
+  in the probe, about what it took blurred (96 to 119 ms), since the first image drawn inside a fade compiles programs
+  of its own. The first run's 361.3 ms for the step was alone of its kind: that run's cold open, 1764.1 ms, was the
+  slowest too.
+
+#### On the Mac
+
+Measured the same day by `FIRST_USE_LAUNCHES=3 tools/first-use-mac.sh warm-up` on the M1 Mac's agent display, once
+for `main` at `d8018eb2` and once for this ticket's build at `8787a635`, straight after one another. The Mac draws the
+same shadows through Metal. Four of its warm-up's 30 steps were faster in every launch, and none slower by more than
+the spread between launches; which of the four draw a shadow first was not probed.
+
+| Step after an install, in three launches | `main` | #521 |
+|---|---|---|
+| The notes sidebar opening, the first view | 226.6, 173.0, 169.5 ms | 146.5, 98.4, 99.4 ms |
+| The notes sidebar sliding shut, at 200 ms | 53.2, 54.0, 51.6 ms | 3.1, 3.3, 5.2 ms |
+| The note order menu | 163.5, 123.4, 121.7 ms | 53.3, 51.4, 67.2 ms |
+| The new note control wholly shown | 56.1, 86.8, 54.6 ms | 2.9, 2.5, 3.4 ms |
+| The steps in all | 803.9, 692.6, 662.7 ms | 464.1, 405.4, 447.1 ms |
+
+- No launch drew a frame after the first over two refreshes, with either build: the slowest after an install were
+  8.4, 7.8 and 19.9 ms on `main` and 12.6, 6.9 and 6.8 ms with #521, and later 13.8, 7.2 and 8.4 ms against 6.9, 14.5
+  and 14.9 ms. The cold opens after an install had medians of 794.2 and 576.4 ms, each with one launch over 1.2 s.
+- The toolbar's steps took the same with both builds, 24 to 31 ms: on the Mac the new note control's steps draw a
+  shadow before the toolbar's, so the toolbar compiled nothing for its shadow on `main` either.
+
+### Each view readied on a thread of its own
+
+Measured on 7 December 2026 by #521 at `b2ef6627`, with the shadow drawn from its image and each warm-up view drawn
+first on a renderer of its own thread (`host-apple`, `LayerDrawing::warm_up_step`): each step gives the app's next
+view to that thread, and draws on the main thread only a view the thread has drawn, which Metal then finds compiled.
+A probe on the Mac beforehand drew a toolbar-like view, its shadow, edge and a picture in a round clip, on a fresh
+renderer in 654.2, 282.4 and 294.4 ms with Metal's caches emptied, and in 6.5, 7.2 and 6.4 ms when another thread's
+renderer had drawn it first.
+
+In the simulator, as above, three runs after an install:
+
+| Step after an install | The image alone, three runs | Readied on another thread, three runs |
+|---|---|---|
+| The 22 views before | 0.8 to 4.4 ms each | 0.8 to 5.6 ms each |
+| The new note row fading | 361.3, 142.3, 138.8 ms | 6.7, 8.1, 6.2 ms |
+| The new note row pulled on | 29.6, 38.4, 42.9 ms | 4.4, 4.6, 4.5 ms |
+| The toolbar with its controls on | 118.4, 122.5, 145.7 ms | 7.8, 7.8, 7.0 ms |
+| The toolbar with a control held | 5.1, 3.9, 4.0 ms | 3.6, 3.4, 3.2 ms |
+| The steps in all | 554.9, 344.2, 363.5 ms | 53.4, 55.2, 52.6 ms |
+
+- Every step on the main thread took under a refresh, 16.7 ms, the slowest 7.8, 8.1 and 7.0 ms. The warm-up ended
+  1.93, 1.77 and 1.62 s after the program started.
+- The notes sidebar's first opening took 38.3, 38.7 and 37.3 ms, against 41.4 to 49.4 ms with the image alone, still
+  over two refreshes. The cold opens took 1278.7, 1105.5 and 981.4 ms. Every run held both of the simulator's frame
+  budgets: 95 in 100 frames drew within 4.620 to 4.793 ms, and at most 17 of 2234 refreshes that wanted a frame got
+  none.
+
+On the Mac, `FIRST_USE_LAUNCHES=3 tools/first-use-mac.sh warm-up` as above: the 30 steps after an install took 97.0,
+124.6 and 125.5 ms in all, none over 9.7 ms, against 405 to 464 ms with the image alone and 663 to 804 ms on `main`.
+No launch drew a frame after the first over two refreshes: after an install the slowest were 9.1, 17.8 and 10.8 ms,
+and later 6.2, 8.0 and 12.7 ms. The cold opens after an install had a median of 425.7 ms, from 410.6 to 1478.0 ms.
+
+After `b2ef6627`, `ea12d660` changed how the shadow's image is kept and placed: the length drawn left its key where
+the rectangle stretches, a shadow dropped upward gained room above, and the image is blurred through the same code as
+the fallback. No stored image changed with it. The three runs below, at `ee6f1d3e`, record the warm-up again: its
+steps took 57.6, 79.6 and 100.5 ms in all, the toolbar with its controls on 9.7, 9.9 and 10.7 ms. One step went over
+a refresh: 27.8 ms in the third run, for a view with no shadow that took 0.9 and 1.1 ms in the other two, and its cause
+is not known. The new note row fading came close, at 16.0 ms in the second run against 7.7 and 11.2 ms. These runs are
+of the scenarios app on a generated library, not of the measuring build of the Mac launches above.
+
+#### The first keyboard opening after a launch
+
+The owner asked whether the first keyboard opening after a launch still moves the text with a step bigger than the
+keyboard's own, as #507 found in `tools/ios-scenarios`' keyboard-following scenario, where the text jumped 194 points
+in one step while the first frame took 504 to 535 ms. Measured on 7 December 2026 at `ee6f1d3e` in the same simulator:
+the scenarios app (`apps/ios-scenarios`), which now reads `NOTEBOOK_FIRST_USE` as the app does, installed afresh before
+each run on a generated library, launched, and tapped in the text a second after its first frame, so that the
+keyboard opens for the first time since the install. Each line is three runs; a step is between two frames presented.
+
+| Arrangement | First frame after the tap | Largest step of the keyboard | Largest step of the text |
+|---|---|---|---|
+| `nothing`, no warm-up, as #507 ran it | 203.0, 215.9, 211.7 ms | 205, 298, 305 points | 190, 189, 186 points |
+| `warm-up`, as the app launches | 33.6, 37.5, 30.5 ms | 135, 132, 92 points | 106, 116, 92 points |
+
+- With the warm-up no step of the text is bigger than the keyboard's own: each frame moves the text by what the
+  keyboard moved since the last, 2 to 76 points while the keyboard's positions come, and every frame after the first
+  drew within 3.2 to 9.9 ms. The warm-up had ended 2.5 to 2.7 s before the tap was sent.
+- The largest steps with the warm-up are not the app's: the simulator sent no keyboard position and asked for no
+  frame for 276, 350 and 267 ms in the middle of the slide, and its next position was the keyboard's last, 106, 116 and
+  92 points on, which the text then followed in one step. Whether a device pauses the same way was not checked.
+- Without the warm-up the first frame after the tap still takes about 200 ms, so the text waits for the keyboard and
+  then jumps, which the app never does now, since it always warms up. A keyboard opened before the warm-up has ended,
+  about 1.6 to 2.4 s after the program starts, was not measured.
 
 ### With the sidebars, the strip and the toolbar on the component kit
 

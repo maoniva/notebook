@@ -3,6 +3,7 @@ use host_contract::{Appearance, Frame, HostTime, Preferences};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, sel};
+use objc2_foundation::NSNotification;
 
 use objc2_ui_kit::{
     UIEdgeInsets, UIScrollView, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle,
@@ -12,7 +13,7 @@ use objc2_ui_kit::{
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
 use crate::edge_scrolling::SeenSpan;
-use crate::keyboard_following::KeyboardMove;
+use crate::keyboard_following::{AnnouncedMoveFollowing, KeyboardMove};
 use crate::text_input_view::TextInputView;
 use host_apple::{ScrollerHost, ViewSize};
 use host_shared::fallback_preferences;
@@ -81,6 +82,29 @@ impl HostScrollView {
     pub(super) fn start_following_keyboard(&self) {
         let target: &AnyObject = self.as_ref();
         self.ivars().keyboard.start(target, sel!(followKeyboard:));
+    }
+
+    pub(super) fn follow_announced_keyboard_move(&self, notification: &NSNotification) {
+        match self.ivars().keyboard.follow_announced_move(notification) {
+            AnnouncedMoveFollowing::Followed {
+                announced,
+                from_top,
+            } => {
+                let curve = announced
+                    .curve
+                    .map_or_else(|| "missing".to_owned(), |curve| curve.to_string());
+                self.note_happening(
+                    "keyboard move announced",
+                    &format!(
+                        "from={from_top:.1} end={:.1} seconds={:.3} curve={curve}",
+                        announced.end_top, announced.seconds
+                    ),
+                );
+            }
+            AnnouncedMoveFollowing::NotAnnounced { reason } => {
+                self.note_happening("keyboard move not announced", reason);
+            }
+        }
     }
 
     pub(super) fn report_keyboard(&self) {

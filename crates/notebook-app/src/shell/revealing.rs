@@ -9,7 +9,9 @@ impl NotebookShell {
         let Some((caret_top, caret_bottom)) = self.caret_extent(position) else {
             return;
         };
-        let seen_height = self.height_seen_above_keyboard();
+        let seen_height = self
+            .host_state
+            .map_or(0, |state| self.height_seen_above_keyboard(state));
         let covered_top = self.host_state.map_or(0, |state| {
             u64::from(whole_pixels_covering(state.area.covered.top))
         });
@@ -19,7 +21,8 @@ impl NotebookShell {
         let viewport_offset = view.viewport_offset();
         let revealed_offset = if caret_top < viewport_offset + covered_top {
             caret_top.saturating_sub(covered_top)
-        } else if caret_bottom > viewport_offset + seen_height {
+        } else if caret_below_height_seen_above_keyboard(caret_bottom, viewport_offset, seen_height)
+        {
             caret_bottom.saturating_sub(seen_height)
         } else {
             return;
@@ -34,16 +37,21 @@ impl NotebookShell {
         if before.map(|before| before.area.keyboard) == Some(state.area.keyboard) {
             return;
         }
-        let keyboard_room = state.area.keyboard.map_or(0, |keyboard| {
-            let covered = state.area.size.height - keyboard.origin.y;
-            whole_pixels_covering(covered) + self.toolbar_reach_below_caret(state)
+        let caret_was_under_keyboard = self.caret_under_keyboard(before);
+        let keyboard_room = state.area.keyboard.map_or(0, |_| {
+            whole_pixels_covering(keyboard_covered_height(state))
+                + self.toolbar_reach_below_caret(state)
         });
         self.keyboard_room = keyboard_room;
+        let notebook_is_dragged = self.notebook_is_dragged();
         let Some(view) = self.view.as_mut() else {
             return;
         };
         view.set_margins_held(state.area.keyboard.is_some());
         view.set_room_below_last_note(keyboard_room);
+        if !keyboard_rose(before, state) || notebook_is_dragged || caret_was_under_keyboard {
+            return;
+        }
         let viewport = view.viewport_offset()..view.viewport_bottom();
         let Some(head) = self.model.selection().map(|selection| selection.head) else {
             return;
@@ -56,10 +64,27 @@ impl NotebookShell {
         }
     }
 
-    fn height_seen_above_keyboard(&mut self) -> u64 {
-        let Some(state) = self.host_state else {
-            return 0;
+    fn caret_under_keyboard(&mut self, state: Option<HostState>) -> bool {
+        let Some(state) = state.filter(|state| state.area.keyboard.is_some()) else {
+            return false;
         };
+        let Some(head) = self.model.selection().map(|selection| selection.head) else {
+            return false;
+        };
+        let seen_height = self.height_seen_above_keyboard(state);
+        let Some((_, caret_bottom)) = self.caret_extent(head) else {
+            return false;
+        };
+        self.view.as_ref().is_some_and(|view| {
+            caret_below_height_seen_above_keyboard(
+                caret_bottom,
+                view.viewport_offset(),
+                seen_height,
+            )
+        })
+    }
+
+    fn height_seen_above_keyboard(&mut self, state: HostState) -> u64 {
         let viewport_height = u64::from(self.viewport_height());
         state.area.keyboard.map_or(viewport_height, |keyboard| {
             let keyboard_top = u64::try_from(whole_pixels_at_most(keyboard.origin.y)).unwrap_or(0);
@@ -77,4 +102,23 @@ impl NotebookShell {
             caret_top + whole_pixels_at_most_from_zero(caret.size.height),
         ))
     }
+}
+
+const fn caret_below_height_seen_above_keyboard(
+    caret_bottom: u64,
+    viewport_offset: u64,
+    seen_height: u64,
+) -> bool {
+    caret_bottom > viewport_offset + seen_height
+}
+
+fn keyboard_covered_height(state: HostState) -> f32 {
+    state
+        .area
+        .keyboard
+        .map_or(0.0, |keyboard| state.area.size.height - keyboard.origin.y)
+}
+
+fn keyboard_rose(before: Option<HostState>, state: HostState) -> bool {
+    before.is_none_or(|before| keyboard_covered_height(state) > keyboard_covered_height(before))
 }

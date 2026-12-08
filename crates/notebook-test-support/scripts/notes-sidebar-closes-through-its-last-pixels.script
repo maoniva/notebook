@@ -1,0 +1,29 @@
+# The notes sidebar closing on the spring is shown, on its last frames, a device pixel wide and then not at all, each
+# frame to a whole device pixel. The warm-up check runs this script for those frames, the last of a slide shut.
+library small
+host linux desktop
+app area 1200 by 900
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for show or hide notes sidebar
+expect handled
+wait 243 ms
+refresh
+expect notes sidebar shown 0 0 1 by 900 progress 0
+wait 1 ms
+refresh
+expect notes sidebar shown 0 0 1 by 900 progress 0
+wait 1 ms
+refresh
+expect notes sidebar shown 0 0 0 by 900 progress 0
+wait 1 ms
+refresh
+expect notes sidebar shown 0 0 0 by 900 progress 0
+wait 1 ms
+refresh
+expect no group "Notes Sidebar"
+
+wait 400 ms
+refresh

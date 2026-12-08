@@ -905,6 +905,7 @@ dependencies = [
 name = "host-ios"
 version = "0.0.0"
 dependencies = [
+ "block2",
  "drawing",
  "drawing-skia",
  "geometry",

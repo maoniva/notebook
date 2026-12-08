@@ -1,9 +1,13 @@
 use drawing::DisplayList;
-use geometry::Scale;
+use geometry::{Point, Scale};
 use host_contract::Frame;
 use notebook_test_support::{DrawnShape, drawn_items};
 
-use crate::support::{WINDOW, open_small_library};
+use host_test::ios_state;
+
+use crate::support::{
+    WINDOW, new_test_folder, open_library_file, open_small_library, open_small_library_on,
+};
 
 fn frame_of(display_list: &DisplayList) -> Frame {
     Frame {
@@ -45,7 +49,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         text_starts(&host.force_frame().display_list.clone()),
         notebook_view
     );
-    assert_eq!(views.len(), 24);
+    assert_eq!(views.len(), 32);
     let [notes_opening, notes_open, notes_closing, info_open] =
         [0, 3, 4, 13].map(|number| text_starts(&views[number]));
     assert_eq!(notes_opening, notebook_view);
@@ -72,12 +76,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
     );
     assert_eq!(
         [5, 6, 7, 8].map(|number| narrowest_fill_at_the_left_edge(&views[number])),
-        [
-            Some(8.345_92),
-            Some(4.658_181),
-            Some(1.460_796),
-            Some(0.418_568_82)
-        ]
+        [Some(8.0), Some(5.0), Some(1.0), Some(480.0)]
     );
     assert_eq!(info_open[..9], notebook_view);
     assert_eq!(info_open[9..], [266.5957, 320.5371, 266.8789, 320.5371]);
@@ -92,8 +91,7 @@ fn shadows(display_list: &DisplayList) -> Vec<DrawnShape> {
 }
 
 #[test]
-fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_open_notes_sidebar_last()
- {
+fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_open_notes_sidebar() {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
@@ -104,7 +102,7 @@ fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_ope
         drop: 6.0,
         blur_deviation: 16.0,
     };
-    assert_eq!(views.len(), 24);
+    assert_eq!(views.len(), 32);
     assert_eq!(shadows(&views[3]), [sidebar_shadow.clone(), sidebar_shadow]);
     assert_eq!(
         [20, 21].map(|number| shadows(&views[number])[2..].to_vec()),
@@ -124,56 +122,126 @@ fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_ope
 }
 
 #[test]
-fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_fading_last() {
+fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_then_fading() {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
     let views = host.warm_up();
 
-    assert_eq!(views.len(), 24);
+    let new_note_control_shadow = DrawnShape::Shadow {
+        corner_radius: 18.0,
+        drop: 6.0,
+        blur_deviation: 16.0,
+    };
+    assert_eq!(views.len(), 32);
     assert_eq!(
-        shadows(&views[22])[2..],
+        [22, 23].map(|number| shadows(&views[number])[2..].to_vec()),
         [
-            DrawnShape::Shadow {
-                corner_radius: 18.0,
-                drop: 6.0,
-                blur_deviation: 16.0
-            },
-            DrawnShape::Shadow {
-                corner_radius: 18.0,
-                drop: 6.0,
-                blur_deviation: 16.0
-            }
+            vec![new_note_control_shadow.clone()],
+            vec![new_note_control_shadow]
         ]
     );
 }
 
-fn control_fills(display_list: &DisplayList) -> Vec<(u8, u8, u8)> {
-    let mut fills: Vec<(u8, u8, u8)> = drawn_items(&frame_of(display_list))
+const SMALLEST_CONTROL_SIDE: f32 = 20.0;
+
+type ControlFill = (f32, f32, (u8, u8, u8));
+
+fn control_fills(display_list: &DisplayList) -> Vec<ControlFill> {
+    let mut fills: Vec<ControlFill> = drawn_items(&frame_of(display_list))
         .into_iter()
         .filter(|item| {
-            matches!(item.shape, DrawnShape::RoundedRect { corner_radius } if (12.0..=13.0).contains(&corner_radius))
+            matches!(item.shape, DrawnShape::RoundedRect { .. })
+                && item.colour.alpha == u8::MAX
+                && item.bounds.size.width >= SMALLEST_CONTROL_SIDE
+                && item.bounds.size.height >= SMALLEST_CONTROL_SIDE
         })
-        .map(|item| (item.colour.red, item.colour.green, item.colour.blue))
+        .map(|item| {
+            (
+                item.bounds.size.width,
+                item.bounds.size.height,
+                (item.colour.red, item.colour.green, item.colour.blue),
+            )
+        })
         .collect();
-    fills.sort_unstable();
+    fills.sort_by(|one, other| one.partial_cmp(other).expect("no fill is NaN"));
     fills.dedup();
     fills
 }
 
+fn bar_width_at_the_origin(display_list: &DisplayList) -> Option<f32> {
+    drawn_items(&frame_of(display_list))
+        .into_iter()
+        .filter(|item| {
+            matches!(item.shape, DrawnShape::RoundedRect { .. })
+                && item.bounds.origin == Point::new(0.0, 0.0)
+        })
+        .map(|item| item.bounds.size.width)
+        .max_by(f32::total_cmp)
+}
+
+fn bars_and_control_fills(views: &[DisplayList]) -> Vec<(Option<f32>, Vec<ControlFill>)> {
+    views
+        .iter()
+        .map(|view| (bar_width_at_the_origin(view), control_fills(view)))
+        .collect()
+}
+
+const HELD: (u8, u8, u8) = (223, 222, 219);
+const ON: (u8, u8, u8) = (229, 228, 225);
+const HOVERED: (u8, u8, u8) = (241, 240, 237);
+const SEGMENTS_TRACK_IN_THE_HOVERED_COLOUR: (u8, u8, u8) = HOVERED;
+
 #[test]
-fn the_app_warms_up_with_the_toolbar_and_the_new_note_control_hovered_held_and_on_last() {
+fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costlier_toolbar_a_step_each()
+ {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
     let views = host.warm_up();
 
-    let held = (223, 222, 219);
-    let on = (229, 228, 225);
-    let hovered = (241, 240, 237);
-    assert_eq!(views.len(), 24);
-    assert_eq!(control_fills(&views[22]), []);
-    assert_eq!(control_fills(&views[23]), [held, on, hovered]);
+    let track = (90.0, 24.0, SEGMENTS_TRACK_IN_THE_HOVERED_COLOUR);
+    assert_eq!(views.len(), 32);
+    assert_eq!(
+        bars_and_control_fills(&views[22..30]),
+        [
+            (Some(36.0), vec![]),
+            (Some(36.0), vec![]),
+            (Some(36.0), vec![(26.0, 26.0, HOVERED)]),
+            (Some(36.0), vec![(26.0, 26.0, HELD)]),
+            (Some(326.0), vec![(26.0, 26.0, ON), track]),
+            (Some(228.0), vec![(26.0, 26.0, ON)]),
+            (
+                Some(326.0),
+                vec![(26.0, 26.0, ON), (26.0, 26.0, HOVERED), track]
+            ),
+            (
+                Some(326.0),
+                vec![(26.0, 26.0, HELD), (26.0, 26.0, ON), track]
+            ),
+        ]
+    );
+}
+
+#[test]
+fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_control_only_the_looks_a_finger_shows_and_the_written_date_dialog_last()
+ {
+    let (mut host, _library_folder) = open_small_library_on(ios_state(WINDOW));
+    host.refresh();
+
+    let views = host.warm_up();
+
+    assert_eq!(views.len(), 28);
+    assert_eq!(
+        bars_and_control_fills(&views[22..26]),
+        [
+            (Some(36.0), vec![]),
+            (Some(36.0), vec![(26.0, 26.0, ON)]),
+            (Some(448.0), vec![(38.0, 38.0, ON)]),
+            (Some(448.0), vec![(38.0, 38.0, ON), (58.0, 38.0, HELD)]),
+        ]
+    );
+    assert_eq!(text_count(&views[27]) - text_count(&views[13]), 39);
 }
 
 #[test]
@@ -188,4 +256,46 @@ fn warming_up_leaves_the_app_as_it_was() {
     assert_eq!(host.take_requests(), Vec::new());
     assert_eq!(host.app().notes_sidebar_place(), notes_sidebar_before);
     assert_eq!(drawn_items(host.force_frame()), drawn_items(&before));
+}
+
+fn text_count(display_list: &DisplayList) -> usize {
+    drawn_items(&frame_of(display_list))
+        .iter()
+        .filter(|item| matches!(item.shape, DrawnShape::Text(_)))
+        .count()
+}
+
+#[test]
+fn the_app_warms_up_with_the_toolbars_row_scrolled_by_a_control_and_by_part_of_one_and_then_the_written_days_calendar_last()
+ {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    host.refresh();
+
+    let views = host.warm_up();
+
+    let behind = text_starts(&views[3]);
+    let toolbar_labels: Vec<f32> = text_starts(&views[30])
+        .into_iter()
+        .filter(|start| !behind.contains(start))
+        .collect();
+    assert_eq!(views.len(), 32);
+    assert_eq!(
+        toolbar_labels,
+        [
+            90.230_47, 120.594_73, 146.230_47, 173.792_97, 214.526_37, 112.230_47, 142.594_73,
+            168.230_47, 195.792_97
+        ]
+    );
+    assert_eq!(text_count(&views[31]) - text_count(&views[13]), 41);
+}
+
+#[test]
+fn a_library_not_read_warms_up_with_the_written_days_calendar_over_a_sample_notes_header() {
+    let test_folder = new_test_folder();
+    let mut host = open_library_file(test_folder.path(), WINDOW, |app| app);
+
+    let views = host.warm_up();
+
+    assert_eq!(views.len(), 32);
+    assert_eq!(text_count(&views[31]) - text_count(&views[13]), 44);
 }

@@ -32,6 +32,7 @@ mod not_presented;
 ))]
 mod off_screen;
 mod processor;
+mod shadow_images;
 mod typefaces;
 #[cfg(feature = "vulkan-device")]
 mod vulkan;
@@ -62,6 +63,8 @@ pub use processor::{ImageNotDrawable, ProcessorRenderer};
 #[cfg(feature = "graphite-vulkan")]
 pub use vulkan::CardChoice;
 #[cfg(feature = "vulkan")]
-pub use vulkan::{ProgramsBuiltFromMemory, ProgramsInMemory, ProgramsInMemoryBound};
+pub use vulkan::{
+    ProgramsBuiltFromMemory, ProgramsInMemory, ProgramsInMemoryBound, ProgramsKeptInMemory,
+};
 #[cfg(feature = "vulkan")]
 pub use warm_up::CompiledProgram;

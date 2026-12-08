@@ -37,19 +37,20 @@ pub fn open_small_library(size: Size) -> (TestHost<NotebookApp>, ScratchFolder) 
     open_small_library_with(size, |app| app)
 }
 
+/// As [`open_small_library`], on a host reporting `state`.
+pub fn open_small_library_on(state: HostState) -> (TestHost<NotebookApp>, ScratchFolder) {
+    open_small_library_on_with(state, |app| app)
+}
+
 /// As [`open_small_library`], with the app changed by `change` before the host opens it.
 pub fn open_small_library_with(
     size: Size,
     change: impl FnOnce(NotebookApp) -> NotebookApp,
 ) -> (TestHost<NotebookApp>, ScratchFolder) {
-    let test_folder = new_test_folder();
-    let path = test_folder.path().join("library.sqlite");
-    make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
-    (open_library_file(&path, size, change), test_folder)
+    open_small_library_on_with(linux_desktop_state(size), change)
 }
 
-/// As [`open_small_library_with`], on a host in `state` from the launch.
-pub fn open_small_library_on(
+fn open_small_library_on_with(
     state: HostState,
     change: impl FnOnce(NotebookApp) -> NotebookApp,
 ) -> (TestHost<NotebookApp>, ScratchFolder) {

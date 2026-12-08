@@ -4,7 +4,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use super::{GraphicsCardRenderer, GraphicsCardUnavailable, unavailable};
-use crate::typefaces::Typefaces;
+use crate::display_list_drawing::KeptForDrawing;
 use crate::vulkan::{CardChoice, ProgramsInMemoryBound, VulkanDevice, graphics_card_context};
 
 /// How long making the graphics card ready took.
@@ -121,7 +121,7 @@ impl RendererPreparation {
         .map_err(unavailable)?;
         Ok(GraphicsCardRenderer {
             context,
-            typefaces: Typefaces::default(),
+            kept_for_drawing: KeptForDrawing::default(),
             preparation_times: PreparationTimes {
                 device: device_time,
                 context: started.elapsed(),

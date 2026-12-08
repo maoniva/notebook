@@ -6,9 +6,9 @@ use drawing::{
 };
 use drawing_skia::{
     CardChoice, CompiledProgram, GraphicsCardRenderer, ProgramsInMemory, ProgramsInMemoryBound,
-    RendererPreparation,
+    ProgramsKeptInMemory, RendererPreparation,
 };
-use geometry::{Point, Rect, Scale, Scaling, Size};
+use geometry::{Point, Rect, Scale, Scaling, Size, Vector};
 
 use crate::every_kind_of_item::{EVERY_KIND_OF_ITEM_SIZE, every_kind_of_item, fonts};
 
@@ -203,7 +203,7 @@ fn a_frame_warmed_up_for_draws_with_no_pipeline_compiled_after_the_warm_up() {
     assert_eq!(files_in(&folder), after_the_warm_up);
     assert_eq!(renderer.take_compiled_programs(), Vec::new());
     assert!(
-        names_of(&compiled_by_the_warm_up).contains(&"BitmapText + Blend + Rect + Porter Duff"),
+        names_of(&compiled_by_the_warm_up).contains(&"BitmapText + Porter Duff"),
         "{compiled_by_the_warm_up:#?}"
     );
     drop(renderer);
@@ -225,6 +225,28 @@ fn a_warm_up_with_draws_whole_also_readies_them_cut_by_a_clip_on_whole_pixels() 
         rect: rect(40.0, 40.0, 100.0, 140.0),
         corner_radius: 0.0,
         items: rows.clone(),
+    });
+
+    renderer.draw_frame(&cut, Scale(2.0), &mut surface).unwrap();
+
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+}
+
+#[test]
+fn a_warm_up_with_draws_whole_also_readies_them_cut_by_a_clip_between_device_pixels() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    let rows = rows_crossing_the_edges(&fonts());
+    renderer.warm_up(&rows, Scale(2.0), &surface).unwrap();
+    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+    let mut cut = DisplayList::new();
+    cut.push(DisplayItem::Clip {
+        rect: rect(40.3, 40.15, 100.45, 139.7),
+        corner_radius: 0.0,
+        items: rows,
     });
 
     renderer.draw_frame(&cut, Scale(2.0), &mut surface).unwrap();
@@ -294,6 +316,48 @@ fn a_warm_up_readies_each_kind_of_draw_cut_by_a_clip_wherever_it_lies() {
     assert_eq!(renderer.take_compiled_programs(), Vec::new());
 }
 
+fn inside_a_rounded_clip(clip: Rect, items: DisplayList) -> DisplayList {
+    let mut clipped = DisplayList::new();
+    clipped.push(DisplayItem::Clip {
+        rect: clip,
+        corner_radius: 18.0,
+        items,
+    });
+    clipped
+}
+
+#[test]
+fn a_warm_up_readies_each_kind_of_draw_inside_a_rounded_clip_wherever_a_corner_of_the_clip_crosses_it()
+ {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    let rows = rows_crossing_the_edges(&fonts());
+    renderer
+        .warm_up(
+            &inside_a_rounded_clip(rect(-40.0, -40.0, 400.0, 320.0), rows.clone()),
+            Scale(2.0),
+            &surface,
+        )
+        .unwrap();
+    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+
+    for corner_at in [Point::new(60.0, 50.0), Point::new(150.0, 165.0)] {
+        let crossing = rect(corner_at.x, corner_at.y, 400.0, 320.0);
+        renderer
+            .draw_frame(
+                &inside_a_rounded_clip(crossing, rows.clone()),
+                Scale(2.0),
+                &mut surface,
+            )
+            .unwrap();
+    }
+
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+}
+
 #[test]
 fn a_pipeline_that_cannot_be_written_says_why() {
     let folder = emptied_folder("not-a-folder");
@@ -330,7 +394,7 @@ fn a_renderer_naming_its_programs_names_each_it_compiles_and_keeps_none() {
     let named = renderer.take_compiled_programs();
     assert!(renderer.names_compiled_programs());
     assert!(
-        names_of(&named).contains(&"BitmapText + Blend + Rect + Porter Duff"),
+        names_of(&named).contains(&"BitmapText + Porter Duff"),
         "{named:#?}"
     );
     assert_eq!(renderer.take_pipelines_not_kept(), Vec::<String>::new());
@@ -535,4 +599,194 @@ fn programs_in_memory_beyond_their_bytes_drop_the_oldest_first() {
             read: 0
         }
     );
+}
+
+#[test]
+fn a_renderer_prepared_for_a_warm_up_alone_keeps_programs_in_memory_and_names_none() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .for_warm_up()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+
+    renderer
+        .draw_frame(&stroked_curve(), Scale(1.0), &mut surface)
+        .unwrap();
+
+    assert!(!renderer.names_compiled_programs());
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+    assert_eq!(
+        renderer.programs_in_memory(),
+        ProgramsInMemory {
+            kept: 3,
+            bytes: 15_356,
+            read: 0
+        }
+    );
+}
+
+#[test]
+fn a_renderer_started_on_the_software_driver_from_anothers_settings_names_and_keeps_programs_alike()
+{
+    let warmed_up = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .for_warm_up()
+        .finish()
+        .unwrap();
+    let mut renderer = warmed_up
+        .settings()
+        .start(CardChoice::SoftwareDriver, None)
+        .finish()
+        .unwrap();
+    drop(warmed_up);
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+
+    renderer
+        .draw_frame(&stroked_curve(), Scale(1.0), &mut surface)
+        .unwrap();
+    renderer
+        .draw_frame(&curve_cut_by_a_scissor(), Scale(1.0), &mut surface)
+        .unwrap();
+
+    assert!(renderer.names_compiled_programs());
+    assert_eq!(
+        names_of(&renderer.take_compiled_programs()),
+        [
+            "tessellate_MiddleOutShader + Disable Color",
+            "QuadPerEdgeAAGeometryProcessor + Porter Duff",
+            "DrawAtlasPathShader + Porter Duff"
+        ]
+    );
+    assert_eq!(
+        renderer.programs_in_memory(),
+        ProgramsInMemory {
+            kept: 3,
+            bytes: 15_356,
+            read: 1
+        }
+    );
+}
+
+fn kept_apart_from_a_renderer_as_ganesh_never_stores_a_key_it_reads(
+    programs: usize,
+    bytes: usize,
+) -> ProgramsKeptInMemory {
+    ProgramsKeptInMemory::within(ProgramsInMemoryBound { programs, bytes })
+}
+
+#[test]
+fn a_program_over_the_bytes_of_its_bound_is_not_kept_and_leaves_those_kept_before_it() {
+    let mut kept = kept_apart_from_a_renderer_as_ganesh_never_stores_a_key_it_reads(8, 100);
+
+    kept.keep(b"first", &[1; 20]);
+    kept.keep(b"second", &[2; 30]);
+    kept.keep(b"too large", &[3; 100]);
+
+    assert_eq!(
+        kept.programs_in_memory(),
+        ProgramsInMemory {
+            kept: 2,
+            bytes: 61,
+            read: 0
+        }
+    );
+    assert_eq!(kept.read(b"first"), Some(vec![1; 20]));
+    assert_eq!(kept.read(b"too large"), None);
+}
+
+#[test]
+fn a_key_kept_again_in_memory_replaces_its_program_and_counts_its_bytes_once() {
+    let mut kept = kept_apart_from_a_renderer_as_ganesh_never_stores_a_key_it_reads(2, 1_000);
+
+    kept.keep(b"first", &[1; 20]);
+    kept.keep(b"second", &[2; 30]);
+    kept.keep(b"first", &[4; 10]);
+
+    assert_eq!(
+        kept.programs_in_memory(),
+        ProgramsInMemory {
+            kept: 2,
+            bytes: 51,
+            read: 0
+        }
+    );
+    assert_eq!(kept.read(b"first"), Some(vec![4; 10]));
+    assert_eq!(kept.read(b"second"), Some(vec![2; 30]));
+}
+
+fn toolbar_shadow() -> DisplayList {
+    let mut shadow = DisplayList::new();
+    shadow.push(DisplayItem::RoundedRectShadow(drawing::RoundedRectShadow {
+        rect: rect(12.0, 40.0, 280.0, 44.0),
+        corner_radius: 22.0,
+        drop: 4.0,
+        blur_deviation: 8.0,
+        colour: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 40,
+        },
+    }));
+    shadow
+}
+
+#[test]
+fn a_shadow_on_the_graphics_card_compiles_one_program_drawing_quads_and_no_blur() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+
+    renderer
+        .draw_frame(&toolbar_shadow(), Scale(3.0), &mut surface)
+        .unwrap();
+
+    assert_eq!(
+        names_of(&renderer.take_compiled_programs()),
+        ["QuadPerEdgeAAGeometryProcessor + Porter Duff"]
+    );
+}
+
+fn a_circle_moved_inside_a_rounded_clip(clip: Rect) -> DisplayList {
+    let mut circle = DisplayList::new();
+    circle.push(DisplayItem::FillRoundedRect {
+        rect: rect(10.0, 10.0, 26.0, 26.0),
+        corner_radius: 13.0,
+        colour: INK,
+    });
+    let mut moved = DisplayList::new();
+    moved.push(DisplayItem::Group(
+        Group::new(circle).moved(Vector::new(100.0, 80.0)),
+    ));
+    inside_a_rounded_clip(clip, moved)
+}
+
+#[test]
+fn a_warm_up_readies_a_draw_moved_by_a_group_inside_a_rounded_clip_where_a_corner_of_the_clip_crosses_it()
+ {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    renderer
+        .warm_up(
+            &a_circle_moved_inside_a_rounded_clip(rect(-40.0, -40.0, 400.0, 320.0)),
+            Scale(2.0),
+            &surface,
+        )
+        .unwrap();
+    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+
+    renderer
+        .draw_frame(
+            &a_circle_moved_inside_a_rounded_clip(rect(118.0, 88.0, 150.0, 100.0)),
+            Scale(2.0),
+            &mut surface,
+        )
+        .unwrap();
+
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
 }
