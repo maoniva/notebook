@@ -3,6 +3,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::Measurement;
+use super::key_parts;
 use super::logs::{Log, PresentedFrame};
 use super::measuring::{self, RunningProgram, VirtualScreen};
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
@@ -149,6 +150,15 @@ fn typed_keys(log: &Log) -> Result<Vec<TypedKey>, String> {
     )
 }
 
+fn print_typed_key_parts(log: &Log) -> Result<(), String> {
+    println!();
+    key_parts::print_key_parts(
+        log,
+        log.value(TYPING_STARTED, "unix_ms")?,
+        log.value(TYPING_STOPPED, "unix_ms")?,
+    )
+}
+
 /// The keys pressed between `started` and `stopped`, each with its own frame: the first presented after it and
 /// before the next whose work started after the key arrived, and so after the app handled it, since the app handles
 /// a key and draws a frame on one thread. Frames presented before it were drawn before the key, and frames after it,
@@ -230,6 +240,7 @@ fn report(folder: &Path) -> Result<measuring::Verdict, String> {
         log.value(TYPING_STARTED, "milliseconds_apart")?
     );
     print_key_times(&keys);
+    print_typed_key_parts(&log)?;
     let in_one_frame = keys.iter().filter(|key| key.in_one_frame()).count();
     println!(
         "\nKeys: {}, of which {in_one_frame} were presented in one frame each\n",

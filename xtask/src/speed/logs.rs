@@ -34,6 +34,15 @@ impl PresentedFrame {
     }
 }
 
+/// One `frame N parts` line of a frame log, in the format of `FrameLog::frame_parts_timed` in `host-shared`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PartsLine {
+    /// The wall clock when the line was written.
+    pub written_at: f64,
+    /// Each part's place, as `<name>` or `<parent>/<name>`, and its time in milliseconds, in the order written.
+    pub places_and_times: Vec<(String, f64)>,
+}
+
 /// A log of one run of a program, as lines of `<moment>: <name>=<number> ...`.
 pub struct Log {
     path: PathBuf,
@@ -118,6 +127,38 @@ impl Log {
                     presented_since_start: self.value_in(values, "since_start_ms")?,
                     app: self.value_in(values, "app_ms")?,
                     drawing: self.value_in(values, "draw_ms")?,
+                })
+            })
+            .collect()
+    }
+
+    /// Every `frame N parts` line, in order.
+    pub fn parts_lines(&self) -> Result<Vec<PartsLine>, String> {
+        self.text
+            .lines()
+            .filter_map(|line| {
+                let (moment, values) = line.split_once(": ")?;
+                let number = moment.strip_prefix("frame ")?.strip_suffix(" parts")?;
+                number.parse::<u64>().ok().map(|_| values)
+            })
+            .map(|values| {
+                let places_and_times = values
+                    .split_whitespace()
+                    .filter(|pair| !pair.starts_with("since_start_ms=") && !pair.starts_with("unix_ms="))
+                    .map(|pair| {
+                        pair.split_once("_ms=")
+                            .and_then(|(place, time)| Some((place.to_owned(), time.parse().ok()?)))
+                            .ok_or_else(|| {
+                                format!(
+                                    "{} has a parts line with a part not as <place>_ms=<number>: {values}",
+                                    self.path.display()
+                                )
+                            })
+                    })
+                    .collect::<Result<_, String>>()?;
+                Ok(PartsLine {
+                    written_at: self.value_in(values, "unix_ms")?,
+                    places_and_times,
                 })
             })
             .collect()
