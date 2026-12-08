@@ -53,7 +53,7 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
         inside_the_stamp("sidebars_described"),
         inside_the_stamp("info_sidebar_described"),
     ];
-    let a_stamp_in_a_frame = [
+    let a_stamp_outside_apply_key = [
         part(STAMP_VALUES, None, 21),
         inside_the_stamp("draw_notebook_view_when_due"),
         inside_the_stamp("composition"),
@@ -70,8 +70,8 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
         stamps_and_the_parts_inside_them(take_timed_parts()),
         [
             the_stamp_inside_apply_key,
-            a_stamp_in_a_frame,
-            a_stamp_in_a_frame
+            a_stamp_outside_apply_key,
+            a_stamp_outside_apply_key
         ]
         .concat()
     );

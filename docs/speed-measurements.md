@@ -341,7 +341,8 @@ half a microsecond:
   another's logs, so the split is from one run). That is under 0.03 ms a key of the 4.0 to 4.3 ms, nine tenths of it
   the note list's look and the sidebars' descriptions.
 - **The rest of a stamp** is the stamp less its timed parts, which no part holds: 0.068 ms inside `apply_key` and
-  0.051 ms in the frame at the median, 95 in 100 within 0.090 and 0.076 ms, from the same log. It holds the facts the
+  0.051 ms in the frame at the median, 95 in 100 within 0.090 and 0.076 ms, from the same log. Each is the median of
+  each stamp's difference, so it need not equal the difference of the table's medians, 0.055 ms for run 3's frame. It holds the facts the
   stamp only copies and compares, its other steps (forgetting the overlays of openers gone, reading the notes found
   and sending a search asked for), and values still built on every stamp that this ticket did not time: the notes
   sidebar's look, the notebook switcher's look, the info sidebar's look and the toolbar's four placed rows. So it is an
@@ -356,7 +357,8 @@ half a microsecond:
   skip would save is at most the rest of a stamp, about 0.05 to 0.07 ms at the median of a key's 4.0 to 4.3 ms, about
   1 in 60 to 1 in 80, and a quarter to a sixth of the 0.29 ms the median moved between these three runs, against a
   kit that would have to know nothing changed since the last stamp. This holds whichever stamp is taken. No ticket was
-  filed, and #540 stays closed.
+  filed, and #540 stays closed. The question comes up again if, after #539, the rest of a stamp grows past 0.3 ms
+  a key, a tenth of the keystroke's 3 ms budget, or the speed report counts more than two stamps a key.
 
 ## A first use on Linux
 
