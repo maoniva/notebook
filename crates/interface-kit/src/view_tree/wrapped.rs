@@ -32,8 +32,8 @@ pub enum FocusRequest {
         /// What moved it, which says whether the ring shows.
         cause: FocusCause,
     },
-    /// Back to the control the focus was on at start: the view marked focused at start, or else the main control. A
-    /// view focused at start that no view describes any more, or that is disabled, leaves the focus where it was.
+    /// Back to the control the focus was on at start, as Escape gives it back: the view marked focused at start while
+    /// it is described and not disabled, and the main control otherwise.
     BackToStart {
         /// What moved it, which says whether the ring shows.
         cause: FocusCause,

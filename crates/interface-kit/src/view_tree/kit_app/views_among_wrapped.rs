@@ -297,7 +297,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     }
                 }
                 FocusRequest::BackToStart { cause } => {
-                    self.move_focus_if_usable(self.focus_at_start, cause, &described);
+                    self.focus
+                        .move_to(self.focus.back_to_start(&described), cause);
                 }
             }
         }

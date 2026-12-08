@@ -26,15 +26,17 @@ struct EnteredDialog {
 
 /// Which one control has the keyboard's focus: where typed text and the keys that are not shortcuts go.
 ///
-/// The focus starts on the main control, the one that takes typing when nothing else does. Tab and Shift+Tab move
-/// it from stop to stop among the controls described, in their order and going round, except out of a text area,
-/// where Tab is the text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead; a control inside a text field, such as
-/// its clear button, is no stop. Escape gives it back to the main
-/// control. A dialog keeps it among its own controls until it closes, and then gives it back to where it was. It is
-/// drawn only after a key moved it, until the pointer next presses.
+/// The focus starts on the main control, the one that takes typing when nothing else does, or on the control the app
+/// starts it on. Tab and Shift+Tab move it from stop to stop among the controls described, in their order and going
+/// round, except out of a text area, where Tab is the text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead; a
+/// control inside a text field, such as its clear button, is no stop. Escape, and a focused control that is gone or
+/// disabled, give it back to the control it started on while that may have it, and to the main control otherwise. A
+/// dialog keeps it among its own controls until it closes, and then gives it back to where it was. It is drawn only
+/// after a key moved it, until the pointer next presses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyboardFocus {
     main: ControlId,
+    started_on: ControlId,
     focused: ControlId,
     shows: bool,
     dialogs: Vec<EnteredDialog>,
@@ -46,9 +48,28 @@ impl KeyboardFocus {
     pub const fn new(main: ControlId) -> Self {
         Self {
             main,
+            started_on: main,
             focused: main,
             shows: false,
             dialogs: Vec::new(),
+        }
+    }
+
+    /// Starts the focus on `control` rather than the main control, and makes it where Escape and a vanished focus give
+    /// the focus back to.
+    pub const fn start_on(&mut self, control: ControlId) {
+        self.started_on = control;
+        self.focused = control;
+    }
+
+    /// The control the focus goes back to among `controls`: the one it started on while that may have it, and the
+    /// main control otherwise.
+    #[must_use]
+    pub fn back_to_start(&self, controls: &ControlDescriptions) -> ControlId {
+        if self.may_focus(self.started_on, controls) {
+            self.started_on
+        } else {
+            self.main
         }
     }
 
@@ -88,9 +109,9 @@ impl KeyboardFocus {
                 self.move_within_group(controls, key.key == Key::Named(NamedKey::ArrowLeft))
             }
             Key::Named(NamedKey::Escape)
-                if self.dialogs.is_empty() && self.focused != self.main =>
+                if self.dialogs.is_empty() && self.focused != self.back_to_start(controls) =>
             {
-                self.return_to_main();
+                self.focused = self.back_to_start(controls);
                 true
             }
             _ => false,
@@ -126,11 +147,6 @@ impl KeyboardFocus {
         self.shows = false;
     }
 
-    /// Gives the focus back to the main control.
-    pub const fn return_to_main(&mut self) {
-        self.focused = self.main;
-    }
-
     /// A dialog opened: the focus goes to `first`, and stays among the dialog's controls until it closes.
     pub fn enter(&mut self, dialog: ControlId, first: ControlId) {
         self.dialogs.push(EnteredDialog {
@@ -154,10 +170,10 @@ impl KeyboardFocus {
     }
 
     /// Puts the focus right after the controls changed: a focused control that is gone or disabled gives the focus
-    /// to the main control.
+    /// back to the control it started on, or to the main control when that may not have it.
     pub fn keep_among(&mut self, controls: &ControlDescriptions) {
         if !self.may_focus(self.focused, controls) {
-            self.return_to_main();
+            self.focused = self.back_to_start(controls);
         }
     }
 

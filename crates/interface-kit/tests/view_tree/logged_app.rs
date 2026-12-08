@@ -21,6 +21,12 @@ pub enum Logged {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Log(Vec<Logged>);
 
+impl Log {
+    pub const fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Model {
     log: Log,
