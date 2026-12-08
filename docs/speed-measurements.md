@@ -322,8 +322,8 @@ Keys: 200, of which 200 were presented in one frame each
 ### Where a typed key's work outside the parts goes
 
 Measured on 8 December 2026 by ticket #558, three runs of `livetree task speed-typing` at one sitting, on
-`phase-3.2-component-kit` with the kit's parts of #555 and the Linux host's parts of #556 in and the build switch
-`part-timing` on, at a load average of 3.0 to 7.2 from work outside `livetree`: 3.02 before run 1 and 7.20 after,
+`phase-3.2-component-kit` with the kit's parts of #555 and the Linux host's parts of #556 in, before #546's timed views
+merged, and the build switch `part-timing` on, at a load average of 3.0 to 7.2 from work outside `livetree`: 3.02 before run 1 and 7.20 after,
 6.79 before run 2 and 4.82 after, 4.82 before run 3 and 3.35 after. In each run 200 keys were typed and 200 had timed
 parts, each presented in one frame, with 2 stamps per key. The work for one keystroke took 95 in 100 within 5.29, 5.14
 and 5.21 ms, the median 4.32, 4.26 and 4.19 ms, and a key press to its frame 99 in 100 within 12.16, 13.00 and 11.48
