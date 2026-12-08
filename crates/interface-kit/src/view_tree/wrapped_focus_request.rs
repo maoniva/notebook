@@ -4,8 +4,8 @@ use crate::{ControlId, FocusCause};
 /// The own focus request of a wrapped control or of a leaf that follows the views, before and while the kit carries it
 /// out, with its keyboard raise.
 ///
-/// The raise asks for the on-screen keyboard once the focus reaches the text control it runs text input for, and lives
-/// only as long as a request for that control.
+/// The raise asks for the on-screen keyboard once the focus reaches the text control the wrapped control or the leaf
+/// runs text input for, and lives only as long as a request for that control.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WrappedFocusRequest {
     text_control: ControlId,
@@ -26,7 +26,7 @@ enum AskedState {
 }
 
 impl WrappedFocusRequest {
-    /// Holds nothing yet, for a wrapped control whose text input runs while `text_control` has the focus.
+    /// Holds nothing yet, for a wrapped control or a leaf whose text input runs while `text_control` has the focus.
     #[must_use]
     pub const fn for_text_control(text_control: ControlId) -> Self {
         Self {

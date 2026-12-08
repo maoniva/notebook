@@ -152,12 +152,8 @@ fn a_dialog_settles_the_platform_s_paste_control_and_edit_menu_and_leaves_nothin
     );
 }
 
-#[test]
-fn a_dialog_with_a_field_leaves_the_menu_bar_s_choices_the_selection_drag_and_the_caret_float_to_the_app_under_it()
- {
-    let mut app = started_with(root_with_field_dialog);
-    LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
-    let passing = vec![
+fn passing_a_dialog() -> Vec<HostEventKind> {
+    vec![
         HostEventKind::MenuBarItemChosen {
             action: "new note".to_owned(),
         },
@@ -165,7 +161,15 @@ fn a_dialog_with_a_field_leaves_the_menu_bar_s_choices_the_selection_drag_and_th
         HostEventKind::PlatformSelectionDragEnded,
         HostEventKind::KeyboardCaretFloatStarted,
         HostEventKind::KeyboardCaretFloatEnded,
-    ];
+    ]
+}
+
+#[test]
+fn a_dialog_with_a_field_leaves_the_menu_bar_s_choices_the_selection_drag_and_the_caret_float_to_the_app_under_it()
+ {
+    let mut app = started_with(root_with_field_dialog);
+    LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
+    let passing = passing_a_dialog();
 
     let outcomes: Vec<EventOutcome> = passing
         .iter()
@@ -178,16 +182,6 @@ fn a_dialog_with_a_field_leaves_the_menu_bar_s_choices_the_selection_drag_and_th
         LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),
         passing
     );
-}
-
-fn passing_a_dialog() -> Vec<HostEventKind> {
-    vec![
-        HostEventKind::MenuBarItemChosen {
-            action: "new note".to_owned(),
-        },
-        HostEventKind::PlatformSelectionDragStarted,
-        HostEventKind::KeyboardCaretFloatEnded,
-    ]
 }
 
 #[test]
@@ -203,7 +197,7 @@ fn the_leaf_under_a_dialog_with_a_field_that_holds_its_own_text_input_takes_the_
         .map(|(kind, millis)| app.handle_event(at(millis, kind)))
         .collect();
 
-    assert_eq!(outcomes, vec![EventOutcome::Handled; 3]);
+    assert_eq!(outcomes, vec![EventOutcome::Handled; 5]);
     assert_eq!(TAKEN.with_borrow(Clone::clone), passing_a_dialog());
     assert_eq!(
         LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),

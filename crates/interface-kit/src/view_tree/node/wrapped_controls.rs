@@ -105,7 +105,8 @@ impl<A: Clone + 'static> Node<A> {
         self.leaf.as_ref().filter(|leaf| leaf.follows_views())
     }
 
-    /// Tells every wrapped control, and every leaf that follows the views, what the views describe and did.
+    /// Tells every wrapped control, and every leaf that follows the views, what the views describe and where the kit's
+    /// focus is.
     pub fn tell_views_followers(&mut self, views: &ViewsSeen) {
         if let Some(wrapped) = &mut self.wrapped {
             wrapped.follow_views(views);

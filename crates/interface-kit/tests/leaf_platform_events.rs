@@ -6,7 +6,7 @@ use host_contract::{
     App, EventOutcome, HostEvent, HostEventKind, HostRequest, RequestId, ServiceRequest,
     ServiceResult, TextInputDocument,
 };
-use interface_kit::{DrawContext, Leaf, LeafContext, View, column, leaf};
+use interface_kit::{DrawContext, Leaf, LeafContext, View, column, leaf, shown_when};
 
 use crate::own_text_input::OneWord;
 use crate::view_tree::{Action, Values, at, frame_at, started_app};
@@ -14,24 +14,24 @@ use crate::view_tree::{Action, Values, at, frame_at, started_app};
 thread_local! {
     pub static TAKEN: RefCell<Vec<HostEventKind>> = const { RefCell::new(Vec::new()) };
     static REPLIED: RefCell<Vec<(RequestId, ServiceResult)>> = const { RefCell::new(Vec::new()) };
-    static HOLDS: Cell<bool> = const { Cell::new(true) };
+    static HOLDS_OWN_TEXT_INPUT: Cell<bool> = const { Cell::new(true) };
 }
 
 const OWN_REQUEST: RequestId = RequestId(7);
 const REQUEST_LEFT_TO_OTHERS: RequestId = RequestId(9);
 
 pub struct PlatformTaker {
-    holds: bool,
+    holds_own_text_input: bool,
     document: RefCell<OneWord>,
-    asked: Cell<bool>,
+    has_drained: Cell<bool>,
 }
 
 impl PlatformTaker {
     pub fn holding_own_text_input() -> Self {
         Self {
-            holds: true,
+            holds_own_text_input: true,
             document: RefCell::new(OneWord::default()),
-            asked: Cell::new(true),
+            has_drained: Cell::new(true),
         }
     }
 }
@@ -44,7 +44,7 @@ impl<A: 'static> Leaf<A> for PlatformTaker {
     fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
 
     fn holds_own_text_input(&self) -> bool {
-        self.holds
+        self.holds_own_text_input
     }
 
     fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
@@ -59,7 +59,7 @@ impl<A: 'static> Leaf<A> for PlatformTaker {
     }
 
     fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
-        if !self.asked.replace(true) {
+        if !self.has_drained.replace(true) {
             requests.push(HostRequest::Service {
                 id: OWN_REQUEST,
                 service: ServiceRequest::ReadClipboard {
@@ -94,17 +94,17 @@ fn taker_alone(_: &Values) -> View<Action> {
     column((leaf(
         "platform taker",
         PlatformTaker {
-            holds: HOLDS.with(Cell::get),
+            holds_own_text_input: HOLDS_OWN_TEXT_INPUT.with(Cell::get),
             document: RefCell::new(OneWord::default()),
-            asked: Cell::new(false),
+            has_drained: Cell::new(false),
         },
     ),))
 }
 
-fn started(holds: bool) -> interface_kit::KitApp<crate::view_tree::Model, Values, Action> {
+fn started(holds_own_text_input: bool) -> interface_kit::KitApp<crate::view_tree::Model, Values, Action> {
     TAKEN.with_borrow_mut(Vec::clear);
     REPLIED.with_borrow_mut(Vec::clear);
-    HOLDS.with(|cell| cell.set(holds));
+    HOLDS_OWN_TEXT_INPUT.with(|cell| cell.set(holds_own_text_input));
     let mut app = started_app(taker_alone, Size::new(200.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
     app
@@ -215,4 +215,78 @@ fn a_reply_to_a_request_a_leaf_drained_and_ignores_goes_on_past_it() {
             ServiceResult::ClipboardChecked(false)
         )]
     );
+}
+
+struct DrainerThatHides {
+    has_drained: Cell<bool>,
+}
+
+impl Leaf<Action> for DrainerThatHides {
+    fn measure(&self) -> Size {
+        Size::new(100.0, 60.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn holds_own_text_input(&self) -> bool {
+        true
+    }
+
+    fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
+        if !self.has_drained.replace(true) {
+            requests.push(HostRequest::Service {
+                id: OWN_REQUEST,
+                service: ServiceRequest::CheckClipboard {
+                    formats: vec!["text/plain".to_owned()],
+                },
+            });
+        }
+    }
+
+    fn platform_event(&self, _: &HostEvent, context: &mut LeafContext<'_, Action>) -> EventOutcome {
+        context.send(Action::HideInner);
+        EventOutcome::Handled
+    }
+
+    fn reply_to_drained(
+        &self,
+        id: RequestId,
+        result: &ServiceResult,
+        _: &mut LeafContext<'_, Action>,
+    ) -> EventOutcome {
+        REPLIED.with_borrow_mut(|replied| replied.push((id, result.clone())));
+        EventOutcome::Handled
+    }
+}
+
+fn drainer_shown_while_inner(values: &Values) -> View<Action> {
+    column((shown_when(values.inner_shown, "drainer", (), |()| {
+        leaf(
+            "drainer that hides",
+            DrainerThatHides {
+                has_drained: Cell::new(false),
+            },
+        )
+    }),))
+}
+
+#[test]
+fn a_reply_to_a_request_drained_by_a_leaf_that_is_gone_goes_on() {
+    REPLIED.with_borrow_mut(Vec::clear);
+    let mut app = started_app(drainer_shown_while_inner, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+    app.drain_requests(&mut Vec::new());
+    app.handle_event(at(10, HostEventKind::PlatformSelectionDragStarted));
+    app.draw_frame(frame_at(20));
+
+    let outcome = app.handle_event(at(
+        30,
+        HostEventKind::ServiceReply {
+            id: OWN_REQUEST,
+            result: ServiceResult::ClipboardChecked(true),
+        },
+    ));
+
+    assert_eq!(outcome, EventOutcome::Ignored);
+    assert!(REPLIED.with_borrow(Vec::is_empty));
 }
