@@ -1,14 +1,11 @@
 use std::time::Duration;
 
-use geometry::Size;
 use host_contract::{Key, KeyEvent, KeyState, Modifiers};
 use part_timing::{
     TimedPart, part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts,
 };
 
-use crate::support::open_small_library;
-
-const WINDOW_SHOWING_THE_LAST_TWO_BLOCKS: Size = Size::new(480.0, 496.0);
+use crate::support::{WINDOW_SHOWING_THE_LAST_TWO_BLOCKS, open_small_library};
 
 const fn part(name: &'static str, inside: Option<&'static str>, millis: u64) -> TimedPart {
     TimedPart {
@@ -29,7 +26,7 @@ fn key_n(state: KeyState) -> KeyEvent {
 }
 
 #[test]
-fn a_typed_key_s_stamps_each_time_drawing_the_notebook_view_apart_from_the_rest_of_the_stamp() {
+fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart_from_the_rest_of_the_stamp() {
     let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
     host.refresh();
     set_part_timing_clock(part_timing_clock_counting_reads);

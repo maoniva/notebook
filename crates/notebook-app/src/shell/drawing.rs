@@ -12,6 +12,8 @@ use super::NotebookShell;
 use super::list_dragging::block_moves;
 use crate::caret_placing::NotesShift;
 
+const DRAW_NOTEBOOK_VIEW_WHEN_DUE: &str = "draw_notebook_view_when_due";
+
 #[derive(Clone, Debug, Default)]
 pub(super) struct NotebookViewDrawing {
     items: DisplayList,
@@ -101,7 +103,7 @@ impl NotebookShell {
     }
 
     pub(crate) fn draw_notebook_view_when_due(&mut self) {
-        part_timing::time_part("draw_notebook_view_when_due", || {
+        part_timing::time_part(DRAW_NOTEBOOK_VIEW_WHEN_DUE, || {
             self.untimed_draw_notebook_view_when_due();
         });
     }
