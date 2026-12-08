@@ -21,8 +21,8 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
 }
 
 /// Whether the app's other events take `event` for the app ([`NotebookShell::take_app_event`]): news about the app
-/// ([`is_app_event`]), a choice of a menu bar item the app knows, which acts whatever has the focus, and a reply to a
-/// service the shell asked for that no leaf took, as when the notebook view's leaf that drained the request is gone.
+/// ([`is_app_event`]), a choice of a menu bar item the app knows, which acts whatever has the focus, and any service
+/// reply no leaf or wrapped control took, as one whose request the notebook view's leaf drained before it was gone.
 pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
     is_app_event(event)
         || matches!(event.kind, HostEventKind::ServiceReply { .. })

@@ -277,7 +277,8 @@ fn a_reply_to_a_request_drained_by_a_leaf_that_is_gone_goes_on() {
     REPLIED.with_borrow_mut(Vec::clear);
     let mut app = started_app(drainer_shown_while_inner, Size::new(200.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
-    app.drain_requests(&mut Vec::new());
+    let mut drained = Vec::new();
+    app.drain_requests(&mut drained);
     app.handle_event(at(10, HostEventKind::PlatformSelectionDragStarted));
     app.draw_frame(frame_at(20));
 
@@ -289,6 +290,12 @@ fn a_reply_to_a_request_drained_by_a_leaf_that_is_gone_goes_on() {
         },
     ));
 
+    assert!(drained.contains(&HostRequest::Service {
+        id: OWN_REQUEST,
+        service: ServiceRequest::CheckClipboard {
+            formats: vec!["text/plain".to_owned()],
+        },
+    }));
     assert_eq!(outcome, EventOutcome::Ignored);
     assert!(REPLIED.with_borrow(Vec::is_empty));
 }
