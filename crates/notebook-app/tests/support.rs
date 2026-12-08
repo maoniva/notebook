@@ -9,6 +9,7 @@ use notebook_test_support::{
 
 pub const LAUNCH_TIME: Time = Time::from_unix_millis(1_790_000_000_000);
 pub const WINDOW: Size = Size::new(480.0, 360.0);
+pub const WINDOW_SHOWING_THE_LAST_TWO_BLOCKS: Size = Size::new(480.0, 496.0);
 pub const TESTS_WRITTEN_AT_TEXT_SIZE: u16 = 17;
 
 /// A new, empty folder for one test's files, removed when the test passes.

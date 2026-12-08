@@ -16,6 +16,10 @@
 //! into place when there is no library yet. [`program_words`] refuses a word starting `--` that a program does not
 //! take, so that no program takes `--help` for a file. [`ProgramApp`] opens the app from a program's arguments and environment, so that
 //! a program holds only its `main`.
+//!
+//! With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing`, which
+//! only `livetree task verify`'s run of its tests turns on, drawing the notebook view inside each stamp is timed as
+//! the part `draw_notebook_view_when_due` (`docs/architecture.md`, rule 29).
 
 mod block_layouts;
 mod caret_placing;
