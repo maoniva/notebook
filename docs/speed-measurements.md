@@ -191,10 +191,10 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   switch `part-timing` on, under the quiet lease, at a load average of 6.3 to 9.7 from work outside `livetree`.
   Each part and what no part holds is in "The parts of a typed key", below.
 - With the kit's frame parts (ticket #555) and the Linux host's parts (#556) timed too, on 8 December 2026: three
-  runs of `livetree task speed-typing` at one sitting by ticket #558, at a load average of 3.0 to 7.2 from work outside
-  `livetree`. The frame's app part is now in parts but for 0.03 ms; 1.4 to 1.5 ms of handling a typed key is still in
-  no part, likely the edit itself in the host's `type_over_selection`. This is in "Where a typed key's work outside
-  the parts goes", below.
+  runs of `livetree task speed-typing` at one sitting by ticket #558, under the quiet lease, at a load average of 3.0
+  to 7.2 from work outside `livetree`. The frame's app part is now in parts but for 0.03 ms; 1.4 to 1.5 ms of
+  handling a typed key is still in no part, likely the edit itself in the host's `type_over_selection`. This is in
+  "Where a typed key's work outside the parts goes", below.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
   libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
@@ -321,13 +321,13 @@ Keys: 200, of which 200 were presented in one frame each
 
 ### Where a typed key's work outside the parts goes
 
-Measured on 8 December 2026 by ticket #558, three runs of `livetree task speed-typing` at one sitting, on
-`phase-3.2-component-kit` with the kit's parts of #555 and the Linux host's parts of #556 in, before #546's timed views
-merged, and the build switch `part-timing` on, at a load average of 3.0 to 7.2 from work outside `livetree`: 3.02 before run 1 and 7.20 after,
-6.79 before run 2 and 4.82 after, 4.82 before run 3 and 3.35 after. In each run 200 keys were typed and 200 had timed
-parts, each presented in one frame, with 2 stamps per key. The work for one keystroke took 95 in 100 within 5.29, 5.14
-and 5.21 ms, the median 4.32, 4.26 and 4.19 ms, and a key press to its frame 99 in 100 within 12.16, 13.00 and 11.48
-ms against its 20.
+Measured on 8 December 2026 by ticket #558, three runs of `livetree task speed-typing` at one sitting under the quiet
+lease, on `phase-3.2-component-kit` with the kit's parts of #555 and the Linux host's parts of #556 in, before #546's
+timed views merged, and the build switch `part-timing` on, at a load average of 3.0 to 7.2 from work outside `livetree`:
+3.02 before run 1 and 7.20 after, 6.79 before run 2 and 4.82 after, 4.82 before run 3 and 3.35 after. In each run 200
+keys were typed and 200 had timed parts, each presented in one frame, with 2 stamps per key. The work for one keystroke
+took 95 in 100 within 5.29, 5.14 and 5.21 ms, the median 4.32, 4.26 and 4.19 ms, and a key press to its frame 99 in 100
+within 12.16, 13.00 and 11.48 ms against its 20.
 
 | Milliseconds, runs 1, 2 and 3 | Median | 95 in 100 within | 99 in 100 within | Slowest |
 |---|---|---|---|---|
@@ -366,23 +366,32 @@ values a stamp builds only to compare" below, and are left out here.
 Each is the sum of a part's runs for one key. A key's `take_app_requests` sums three: after the key's event is
 passed, after the text typed over the selection when the app ignores the key (`type_over_selection`), the one that
 holds `written_text_input`, and after the frame. `start_focus` and `pass_thread_wakes` ran but took under half a
-microsecond.
+microsecond. Two of #555's parts did not run while typing, and no log holds them: `text_input_changes`, which
+`drain_requests` times only while one of the kit's controls holds text input, and the notebook view holds its own text
+input (the tree's `leaf_holding_own_text_input`), so the kit's `text_input_control` stays empty; and
+`hand_out_kept_frame`, which runs only when the model keeps the last frame, and each typed key's frame is drawn anew.
 
 - **How no part's time was counted.** Medians do not add, so unlike #543's this is counted key by key, from each
   run's log (the speed report prints no such row, and was not changed): for each of the 200 keys, its handling time
   less the parts from its `apply_key` to its event's `after_events`, and its frame's app part less the parts after
   that, the frame's `take_app_requests` and `pass_thread_wakes` among them, since `WindowHost::frame` takes them
-  inside the app part's time. Each run's log was kept before the next run wrote over it.
+  inside the app part's time. Each run's log was kept before the next run wrote over it. From the frame log's lines,
+  in order: a key's handling time is the `handled_ms` of its `key pressed` line, its frame's app part the `app_ms` of
+  the `frame N presented` line before its parts line, and the key's parts are the top-level ones of a parts line with
+  one `apply_key`, from it on (a name with no `/`); a handling over 50 ms, Select All's, is left out. The figures in
+  the next two bullets are medians of these key-by-key differences, not differences of the table's medians, which sum
+  for the frame to about 1.89 ms against its 2.01.
 - **What no part holds.** In handling the key, 1.49, 1.48 and 1.41 ms at the median, 95 in 100 within 1.95, 1.89 and
   1.78 ms; in the frame's app part, 0.03 ms at the median, 95 in 100 within 0.04, 0.05 and 0.04 ms; in the work for
   one keystroke, 1.53, 1.51 and 1.44 ms at the median, 35, 35 and 35 in 100 of the key's work (95 in 100 of keys
   within 40, 40 and 39 in 100). That is more than the tenth this ticket aimed at.
 - **Which parts hold #543's 2.8 ms.** Of the 1.1 ms of the frame's app part that #543 found outside its stamp, layout
-  and display list, the kit's new frame parts now hold all but 0.03 ms: `advance_wrapped_and_scrollers` about 0.72
-  ms, `keep_frame_copy` about 0.12 ms, `tell_wrapped_of_views_and_end_stale_focus_wait` about 0.09 ms, `show_focus`
-  about 0.05 ms, the frame's `take_app_requests` about 0.02 ms and the smaller ones the rest. Of the 1.7 ms of
-  handling outside `apply_key`, the host's parts hold only about 0.2 ms: `after_events` about 0.14 ms and the two
-  `take_app_requests` of the key's handling about 0.05 ms, with `written_text_input` inside them 0.001 ms.
+  and display list, the kit's new frame parts now hold all but 0.03 ms: `advance_wrapped_and_scrollers` about 0.72 ms,
+  `keep_frame_copy` about 0.12 ms, `tell_wrapped_of_views_and_end_stale_focus_wait` about 0.09 ms, `show_focus` about
+  0.05 ms, the frame's `take_app_requests` 0.027, 0.028 and 0.027 ms at the median, counted key by key, and the smaller
+  ones the rest. Of the 1.7 ms of handling outside `apply_key`, the host's parts hold only about 0.2 ms: `after_events`
+  about 0.14 ms and the two `take_app_requests` of the key's handling 0.051, 0.050 and 0.050 ms, with
+  `written_text_input` inside them 0.001 ms.
 - **What is left in no part, and its likely holder.** The 1.4 to 1.5 ms left is in handling the key, between the
   host's timed parts. On a typed letter the kit ignores the key press, its `apply_key` returning `Ignored`, and the
   host then types the key's text over the selection in `type_over_selection` (`crates/host-linux/src/window_host.rs`):
