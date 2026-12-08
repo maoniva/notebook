@@ -23,7 +23,7 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
 - One glossary term is one type, or the types' names say what each adds to the term.
 - Test folders, fixtures and scratch paths are named after the crate or behaviour, never after a ticket.
 - A view timed with `View::timed`, and each view inside it, is named apart from every timed part and from the view
-  it sits in, since the speed report places a part under the latest part of its parent's name.
+  it sits in, since the speed report places each part under its parent by name alone.
 
 ## Where code sits
 
