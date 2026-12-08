@@ -15,6 +15,7 @@ use taffy::prelude::length;
 use crate::animation::set_current_frame_time;
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
+use crate::theme::Theme;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::layer::{FrameDrawing, LayerKind, ROOT_PATH};
 use crate::view_tree::leaf::Leaf;
@@ -299,8 +300,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn show_focus(&self) {
+        let ring_theme = self.state.as_ref().map_or(Theme::LIGHT, Theme::for_host);
         self.tree
-            .show_focus(self.focus.focused(), self.focus.ring_shows());
+            .show_focus(self.focus.focused(), self.focus.ring_shows(), &ring_theme);
     }
 
     fn lay_out(&mut self, area: Size, scale: f32) {

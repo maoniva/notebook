@@ -329,7 +329,7 @@ impl<A: Clone + 'static> Node<A> {
                         &self.looks,
                         self.leaf.as_ref(),
                         &context,
-                        self.focus_ring_shown,
+                        self.focus_ring_theme,
                     ),
                 };
                 if layer.unchanged
@@ -357,7 +357,7 @@ pub(super) fn draw_view<A: 'static>(
     looks: &[Look],
     leaf: Option<&Rc<dyn Leaf<A>>>,
     context: &DrawContext,
-    focus_ring_shown: Reactive<bool>,
+    focus_ring_theme: Reactive<Option<Theme>>,
 ) -> DisplayList {
     let mut display_list = DisplayList::new();
     for look in looks {
@@ -366,10 +366,10 @@ pub(super) fn draw_view<A: 'static>(
     if let Some(leaf) = leaf {
         leaf.draw(context, &mut display_list);
     }
-    if focus_ring_shown.get() {
+    if let Some(ring_theme) = focus_ring_theme.get() {
         draw_focus_ring(
             Rect::new(Point::new(0.0, 0.0), context.size()),
-            &Theme::LIGHT,
+            &ring_theme,
             &mut display_list,
         );
     }

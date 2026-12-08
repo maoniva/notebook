@@ -289,8 +289,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     }
 
     fn follow_host(&self, state: &HostState) {
-        let theme = Theme::for_appearance(state.preferences.appearance)
-            .for_pointer(state.abilities.primary_pointer);
+        let theme = Theme::for_host(state);
         self.host.set(Some(DialogHost {
             theme,
             field: FieldHost::from_state(state),

@@ -182,8 +182,7 @@ impl<A: 'static> Leaf<A> for CalendarLeaf<A> {
     }
 
     fn follow_host(&self, state: &HostState) {
-        let theme = Theme::for_appearance(state.preferences.appearance)
-            .for_pointer(state.abilities.primary_pointer);
+        let theme = Theme::for_host(state);
         let within = Rect::new(Point::new(0.0, 0.0), state.area.size);
         self.host.set(Some((theme, within)));
         drop(self.opened_panel());

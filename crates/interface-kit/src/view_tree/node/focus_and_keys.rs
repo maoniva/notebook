@@ -3,6 +3,7 @@ use host_contract::{EventOutcome, KeyEvent, ScrollEvent};
 
 use crate::describing::{ControlDescription, ControlDescriptions, ControlId, ControlState, Role};
 use crate::keyboard_focus::presses_button;
+use crate::theme::Theme;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
 
@@ -104,16 +105,17 @@ impl<A: Clone + 'static> Node<A> {
         self.role_of(control).is_some()
     }
 
-    /// Marks focused the view that describes `focused`, every other view not, and shows the ring around it when
-    /// `ring_shown`, unless it is a list, which draws its own ring around the row its keys are on.
-    pub fn show_focus(&self, focused: ControlId, ring_shown: bool) {
-        self.show_focus_with_keys_row(focused, ring_shown, None);
+    /// Marks focused the view that describes `focused`, every other view not, and shows the ring around it in
+    /// `ring_theme` when `ring_shown`, unless it is a list, which draws its own ring around the row its keys are on.
+    pub fn show_focus(&self, focused: ControlId, ring_shown: bool, ring_theme: &Theme) {
+        self.show_focus_with_keys_row(focused, ring_shown, ring_theme, None);
     }
 
     fn show_focus_with_keys_row(
         &self,
         focused: ControlId,
         ring_shown: bool,
+        ring_theme: &Theme,
         keys_row: Option<u64>,
     ) {
         let role = self.role_of(focused);
@@ -123,10 +125,10 @@ impl<A: Clone + 'static> Node<A> {
             .map_or(keys_row, |list| list.keys_row(role.is_some()));
         let on_keys_row = self.row_key.is_some() && self.row_key == keys_row;
         self.focused.set(role.is_some() || on_keys_row);
-        self.focus_ring_shown
-            .set(ring_shown && role.is_some_and(|role| role != Role::List) || on_keys_row);
+        let shown_here = ring_shown && role.is_some_and(|role| role != Role::List) || on_keys_row;
+        self.focus_ring_theme.set(shown_here.then_some(*ring_theme));
         for child in &self.children {
-            child.show_focus_with_keys_row(focused, ring_shown, keys_row);
+            child.show_focus_with_keys_row(focused, ring_shown, ring_theme, keys_row);
         }
     }
 

@@ -1,10 +1,10 @@
 use std::cell::Cell;
 
-use drawing::{DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Size, Vector};
 use host_contract::{
-    App, ClipboardContent, ClipboardRepresentation, EventOutcome, Haptic, Haptics, HostEvent,
-    HostEventKind, HostRequest, Key, KeyEvent, Modifiers, NamedKey, PLAIN_TEXT_FORMAT,
+    App, Appearance, ClipboardContent, ClipboardRepresentation, EventOutcome, Haptic, Haptics,
+    HostEvent, HostEventKind, HostRequest, Key, KeyEvent, Modifiers, NamedKey, PLAIN_TEXT_FORMAT,
     PointerPhase, RequestId, ScrollAxis, ScrollBar, ScrollDelta, ScrollEvent, ScrollPhase,
     Scroller, ScrollerMove, ScrollerName, ServiceRequest, ServiceResult,
 };
@@ -18,7 +18,7 @@ use crate::support::mouse;
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, letter, log_view, logged, press_key, started, tab,
 };
-use crate::view_tree::{at, frame_at, rect, sized};
+use crate::view_tree::{at, frame_at, rect, sized, state};
 
 fn press_pointer(app: &mut KitApp<Model, Values, Logged>, millis: u64, x: f32, y: f32) {
     app.handle_event(at(
@@ -613,10 +613,10 @@ fn two_described_views_of_one_name_fail_when_the_kit_gathers_the_focus_stops() {
     );
 }
 
-fn rings(display_list: &DisplayList, origin: Point, found: &mut Vec<Point>) {
+fn rings(display_list: &DisplayList, origin: Point, found: &mut Vec<(Point, Colour)>) {
     for item in display_list.items() {
         match item {
-            DisplayItem::StrokePath { .. } => found.push(origin),
+            DisplayItem::StrokePath { colour, .. } => found.push((origin, *colour)),
             DisplayItem::Group(group) => rings(
                 &group.items,
                 Point::new(origin.x + group.offset.x, origin.y + group.offset.y),
@@ -627,30 +627,91 @@ fn rings(display_list: &DisplayList, origin: Point, found: &mut Vec<Point>) {
     }
 }
 
+fn drawn_rings(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> Vec<(Point, Colour)> {
+    let mut found = Vec::new();
+    rings(
+        &app.draw_frame(frame_at(millis)).display_list,
+        Point::new(0.0, 0.0),
+        &mut found,
+    );
+    found
+}
+
+fn ring_places(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> Vec<Point> {
+    drawn_rings(app, millis)
+        .into_iter()
+        .map(|(place, _)| place)
+        .collect()
+}
+
+fn ring_colours(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> Vec<Colour> {
+    drawn_rings(app, millis)
+        .into_iter()
+        .map(|(_, colour)| colour)
+        .collect()
+}
+
 #[test]
 fn the_kit_draws_the_ring_around_the_view_a_key_focused_until_the_pointer_presses() {
     let mut app = started(three_buttons, Haptics::NotPlayed);
     press_key(&mut app, 10, tab());
     app.draw_frame(frame_at(15));
     press_key(&mut app, 20, tab());
-    let mut after_keys = Vec::new();
-    rings(
-        &app.draw_frame(frame_at(30)).display_list,
-        Point::new(0.0, 0.0),
-        &mut after_keys,
-    );
+    let after_keys = ring_places(&mut app, 30);
     let drawn_again_by_keys = app.drawn_again().to_vec();
 
     press_pointer(&mut app, 40, 300.0, 200.0);
-    let mut after_press = Vec::new();
-    rings(
-        &app.draw_frame(frame_at(50)).display_list,
-        Point::new(0.0, 0.0),
-        &mut after_press,
-    );
+    let after_press = ring_places(&mut app, 50);
 
     assert_eq!(after_keys, vec![Point::new(60.0, 0.0)]);
     assert_eq!(drawn_again_by_keys, vec!["a", "b"]);
     assert_eq!(after_press, vec![]);
     assert_eq!(focused(&app.control_descriptions()), vec!["b"]);
+}
+
+fn change_appearance(app: &mut KitApp<Model, Values, Logged>, millis: u64, appearance: Appearance) {
+    let mut host_state = state(Size::new(400.0, 300.0), 1.0);
+    host_state.preferences.appearance = appearance;
+    app.handle_event(at(millis, HostEventKind::StateChanged(host_state)));
+}
+
+#[test]
+fn the_ring_around_a_button_focused_by_tab_is_drawn_in_the_colour_of_the_host_s_appearance_mode() {
+    let mut light = started(three_buttons, Haptics::NotPlayed);
+    change_appearance(&mut light, 5, Appearance::Light);
+    light.draw_frame(frame_at(7));
+    press_key(&mut light, 10, tab());
+    let mut dark = started(three_buttons, Haptics::NotPlayed);
+    change_appearance(&mut dark, 5, Appearance::Dark);
+    dark.draw_frame(frame_at(7));
+    press_key(&mut dark, 10, tab());
+
+    assert_eq!(
+        ring_colours(&mut light, 20),
+        vec![Colour::opaque(135, 133, 127)]
+    );
+    assert_eq!(
+        ring_colours(&mut dark, 20),
+        vec![Colour::opaque(153, 151, 143)]
+    );
+}
+
+#[test]
+fn the_ring_shown_is_drawn_again_in_the_new_colour_when_the_appearance_mode_changes() {
+    let mut app = started(three_buttons, Haptics::NotPlayed);
+    change_appearance(&mut app, 5, Appearance::Light);
+    press_key(&mut app, 10, tab());
+    let light = ring_colours(&mut app, 20);
+
+    change_appearance(&mut app, 30, Appearance::Dark);
+    let dark = ring_colours(&mut app, 40);
+    let drawn_again_for_dark = app.drawn_again().to_vec();
+    change_appearance(&mut app, 50, Appearance::Light);
+    let light_again = ring_colours(&mut app, 60);
+
+    assert_eq!(light, vec![Colour::opaque(135, 133, 127)]);
+    assert_eq!(dark, vec![Colour::opaque(153, 151, 143)]);
+    assert_eq!(drawn_again_for_dark, vec!["a"]);
+    assert_eq!(light_again, vec![Colour::opaque(135, 133, 127)]);
+    assert_eq!(app.drawn_again(), ["a"]);
 }

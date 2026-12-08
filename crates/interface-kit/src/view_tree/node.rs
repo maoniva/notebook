@@ -10,6 +10,7 @@ use taffy::{NodeId, TaffyTree};
 
 use crate::animation::AnimatedState;
 use crate::describing::moved_from_place;
+use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
@@ -69,7 +70,7 @@ pub struct Node<A> {
     size: Reactive<Size>,
     hovered: Reactive<bool>,
     focused: Reactive<bool>,
-    focus_ring_shown: Reactive<bool>,
+    focus_ring_theme: Reactive<Option<Theme>>,
     frame_time: Reactive<HostTime>,
     path: u64,
     layering: NodeLayering,
@@ -110,7 +111,7 @@ struct NodeValues {
     size: Reactive<Size>,
     hovered: Reactive<bool>,
     focused: Reactive<bool>,
-    focus_ring_shown: Reactive<bool>,
+    focus_ring_theme: Reactive<Option<Theme>>,
     measured: Option<Derived<Size>>,
     drawing: Option<Derived<DisplayList>>,
     group_numbers: Option<Derived<GroupNumbers>>,
@@ -172,7 +173,7 @@ impl NodeValues {
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
         let hovered = Reactive::new_for_kit("view hovered", false);
         let focused = Reactive::new_for_kit("view focused", false);
-        let focus_ring_shown = Reactive::new_for_kit("view focus ring shown", false);
+        let focus_ring_theme = Reactive::new_for_kit("view focus ring theme", None);
         let measured = leaf
             .cloned()
             .map(|leaf| derived_for_kit(name, move || leaf.measure()))
@@ -192,7 +193,7 @@ impl NodeValues {
                     focused,
                     frame_time,
                 };
-                draw_view(&looks, drawn_leaf.as_ref(), &context, focus_ring_shown)
+                draw_view(&looks, drawn_leaf.as_ref(), &context, focus_ring_theme)
             })
         });
         Self {
@@ -200,7 +201,7 @@ impl NodeValues {
             size,
             hovered,
             focused,
-            focus_ring_shown,
+            focus_ring_theme,
             measured,
             drawing,
             group_numbers: group_numbers.map(|numbers| derived_for_kit("group numbers", numbers)),
@@ -233,7 +234,7 @@ impl<A: Clone + 'static> Node<A> {
             size: values.size,
             hovered: values.hovered,
             focused: values.focused,
-            focus_ring_shown: values.focus_ring_shown,
+            focus_ring_theme: values.focus_ring_theme,
             frame_time,
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
