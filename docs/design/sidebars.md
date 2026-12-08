@@ -555,12 +555,14 @@ moved sideways, and so are the rectangles the text input document gives the plat
   strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the
   finger holds a row and has moved to the right more than up or down, so a pan to the left from a row still moves the
   strip (#567). A row is held, not pressed, as the touch goes down, and sends its press on the lift, so it does not
-  refuse a pan as the sixth does. A menu and a dialog take every press first while they show (#129, #130). A pan
-  that starts also hides the toolbar, and on the strip a sidebar that opens hides it in the model, since the toolbar belongs to the
-  notebook view sliding aside. Text input starts again with the action that settles the pan, without raising the
-  keyboard.
+  refuse a pan as the sixth does. A finger held on a row until the row's menu opens is the menu's: the kit's panes
+  let go of its touch as the menu opens, so its later moves pan nothing, as the fifth says (#564). A menu and a dialog
+  take every press first while they show (#129, #130). A pan that starts also hides the toolbar, and on the strip a
+  sidebar that opens hides it in the model, since the toolbar belongs to the notebook view sliding aside. Text input
+  starts again with the action that settles the pan, without raising the keyboard.
 - **A touch while the strip settles holds it** where it is. A finger lifted without a pan lets it settle on to
-  where it was going.
+  where it was going, and so does a finger held on a note row until the row's menu opens: the strip settles on under
+  the menu with the finger still down (#564).
 - **What moves the strip without a finger.** A press on a note list row goes to the notebook view. Changing the
   notebook goes to the notes sidebar at once, with no spring, unless the info sidebar is open, which stays. A
   change of the app area's width puts the strip at its resting place for the new width at once.

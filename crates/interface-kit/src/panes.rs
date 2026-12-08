@@ -99,6 +99,21 @@ impl PanesPlace {
             .is_some_and(|touch| touch.pan.is_some())
     }
 
+    pub(crate) fn let_go_of_unpanned_touch(self, pointer: host_contract::PointerId) -> bool {
+        let unpanned = self
+            .touch_of(pointer)
+            .is_some_and(|touch| touch.pan.is_none());
+        if unpanned {
+            self.drop_unpanned_touch();
+        }
+        unpanned
+    }
+
+    fn drop_unpanned_touch(self) {
+        self.touch.set(None);
+        self.let_go_where_held();
+    }
+
     fn touch_of(self, pointer: host_contract::PointerId) -> Option<PaneTouch> {
         self.touch
             .get_untracked_for_kit()
@@ -183,11 +198,11 @@ impl PanesPlace {
         let Some(touch) = self.touch_of(pointer.pointer) else {
             return PanesResponse::default();
         };
-        self.touch.set(None);
         let Some(mut pan) = touch.pan else {
-            self.let_go_where_held();
+            self.drop_unpanned_touch();
             return PanesResponse::default();
         };
+        self.touch.set(None);
         let shift = if pointer.phase == PointerPhase::Up {
             pan.lift(pointer.position.x, time)
         } else {

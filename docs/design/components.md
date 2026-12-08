@@ -589,8 +589,8 @@ while it still draws over the siblings before it in the tree: the notes sidebar'
 the note list's rows on a phone's strip, and come before the list in the focus order.
 
 As built (#564): `.described_where_shown()` describes a described view at the part of its rectangle that the views
-around it leave showing, the app area cut by each clipping view and scroll view around it, its drawn rectangle on
-whole device pixels cut by that area as laid out (so not for a view inside a layer drawn elsewhere, such as a scroll
+around it leave showing, the app area cut by each clipping view and scroll view around it, its drawn rectangle,
+placed on a whole device pixel, cut by that area as laid out (so not for a view inside a layer drawn elsewhere, such as a scroll
 view's content), and not at all while that part has no width or height. The strip's sidebar panes are each a view
 described so, a group with the id and label the shell gave them before, so a pane panned partly out of sight is
 described where it shows. On the strip the views inside a sidebar's pane are now parts of its group, such as the info
@@ -715,10 +715,13 @@ by the ticket that builds it.
   - A touch going down on it may become a pan where the property `may_pan`, a value the app writes, says so and the
     hit kind at the point is not `Toolbar`, unless the views give the touch to a view's press, which sends its action
     as the touch goes down and stays held until the finger lifts: the panes then let go of the touch (#567). A row of a
-    list is held, not pressed, as the touch goes down, so a pan may start from it. A touch while the panes settle holds them. A pan starts once the finger
+    list is held, not pressed, as the touch goes down, so a pan may start from it. A touch while the panes settle
+    holds them, and a touch a press takes holds them only until the panes let go of it. A pan starts once the finger
     has gone 12 from where it went down, further sideways than up or down. A finger that leans into a list row's swipe
     before the pan starts is the row's: the panes let go of its touch, as a row's swipe takes the finger from a
-    wrapped control under its list.
+    wrapped control under its list. So is a finger held still on a row until the row's menu opens: the panes let go
+    of its touch as the menu's action is sent, and its later moves pan nothing (#564). Panes that were settling when
+    the touch went down settle on under the menu, as after a lift without a pan.
   - From a pan's start the view takes the finger's events, and the kit cancels the finger for everything under it, as
     a row's swipe does for a wrapped control: a pointer a view holds or follows, a row held or swiped, and the finger
     of every scroll view in the tree, under the panes or not. The topmost wrapped control that takes the finger's
@@ -729,7 +732,8 @@ by the ticket that builds it.
   - When the app shows or jumps to a pane, or lays the panes out at a new width, during a pan, the touch is dropped:
     the finger's later events go where any finger's do and no `on_settled` is sent. The view sends `on_pan_started` of
     the event that started the pan and its time, so the app stops what it runs for the touch, the kit having cancelled
-    the touch itself, and on the finger's lift `on_settled` of the pane the panes settle on and the lift's time. It knows nothing of sidebars.
+    the touch itself, and on the finger's lift `on_settled` of the pane the panes settle on and the lift's time. It
+    knows nothing of sidebars.
 - **The side panels** (#336): `side_panels(place, left, middle, right)` lays out a left and a right panel and a middle
   part each at its size and moves each to where a property of `SidePanelsPlace` says it lies by its group's offset, in a
   layer of the kind `Pane`. It knows nothing of what the panels hold nor what moves them.
