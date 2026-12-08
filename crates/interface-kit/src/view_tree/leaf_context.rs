@@ -17,7 +17,8 @@ pub struct KitRequests<A> {
     host_requests: Vec<HostRequest>,
     next_request_id: u64,
     plays_haptics: bool,
-    askers: HashMap<RequestId, (Weak<dyn Leaf<A>>, Point)>,
+    askers: LeavesByRequest<A>,
+    drainers: LeavesByRequest<A>,
 }
 
 impl<A> KitRequests<A> {
@@ -28,6 +29,7 @@ impl<A> KitRequests<A> {
             next_request_id: FIRST_KIT_REQUEST_ID,
             plays_haptics: false,
             askers: HashMap::new(),
+            drainers: HashMap::new(),
         }
     }
 
@@ -89,14 +91,47 @@ impl<A> KitRequests<A> {
         id
     }
 
+    pub(crate) fn drained_by(
+        &mut self,
+        leaf: &Rc<dyn Leaf<A>>,
+        place: Point,
+        drained: &[HostRequest],
+    ) {
+        if drained.is_empty() {
+            return;
+        }
+        self.drainers
+            .retain(|_, (drainer, _)| drainer.strong_count() > 0);
+        for request in drained {
+            if let HostRequest::Service { id, .. } = request
+                && !Self::is_kit_request(*id)
+            {
+                self.drainers.insert(*id, (Rc::downgrade(leaf), place));
+            }
+        }
+    }
+
     pub(crate) const fn is_kit_request(id: RequestId) -> bool {
         id.0 >= FIRST_KIT_REQUEST_ID
     }
 
-    pub(crate) fn take_asker(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        let (asker, place) = self.askers.remove(&id)?;
-        asker.upgrade().map(|asker| (asker, place))
+    pub(crate) fn take_drainer(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        live_leaf_of(&mut self.drainers, id)
     }
+
+    pub(crate) fn take_asker(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        live_leaf_of(&mut self.askers, id)
+    }
+}
+
+type LeavesByRequest<A> = HashMap<RequestId, (Weak<dyn Leaf<A>>, Point)>;
+
+fn live_leaf_of<A>(
+    leaves: &mut LeavesByRequest<A>,
+    id: RequestId,
+) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+    let (leaf, place) = leaves.remove(&id)?;
+    leaf.upgrade().map(|leaf| (leaf, place))
 }
 
 trait SentOn<A> {

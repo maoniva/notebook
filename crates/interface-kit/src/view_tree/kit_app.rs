@@ -3,8 +3,8 @@ use std::rc::Rc;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, PointerId, TextInputDocument,
-    ThreadWaker,
+    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, PointerId, RequestId, ServiceResult,
+    TextInputDocument, ThreadWaker,
 };
 use part_timing::time_part;
 use reactive_values::{
@@ -45,7 +45,7 @@ mod views_among_wrapped;
 mod warming_up;
 mod window_focus;
 
-use event_kinds::{is_about_the_host, is_key_press};
+use event_kinds::{is_about_the_host, is_key_press, is_platform_editing_or_menu_bar_choice};
 use timed_parts::{APPLY_KEY, DRAIN_REQUESTS, LAYOUT, VIEW_TREE_UPDATE};
 
 #[derive(Clone, Copy)]
@@ -275,12 +275,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    fn take_kit_reply(&mut self, event: &HostEvent) -> bool {
+    fn take_reply_of_a_leaf(&mut self, event: &HostEvent) -> bool {
         let HostEventKind::ServiceReply { id, result } = &event.kind else {
             return false;
         };
         if !KitRequests::<A>::is_kit_request(*id) {
-            return false;
+            return self.take_drained_reply(*id, result);
         }
         if let Some((leaf, place)) = self.requests.take_asker(*id) {
             leaf.reply(
@@ -292,6 +292,17 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         true
     }
 
+    fn take_drained_reply(&mut self, id: RequestId, result: &ServiceResult) -> bool {
+        let Some((leaf, place)) = self.requests.take_drainer(id) else {
+            return false;
+        };
+        leaf.reply_to_drained(
+            id,
+            result,
+            &mut LeafContext::new(&mut self.requests, &leaf, place),
+        ) == EventOutcome::Handled
+    }
+
     fn route_to_views(&mut self, event: &HostEvent, input_taken: bool) -> bool {
         match &event.kind {
             HostEventKind::Pointer(pointer) => self.route_pointer(pointer, event.time, input_taken),
@@ -301,6 +312,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             HostEventKind::Key(key) if !input_taken => self.route_key(key),
             HostEventKind::Scroll(scroll) if !input_taken => {
                 self.tree.scroll_at(scroll, &mut self.requests)
+            }
+            _ if is_platform_editing_or_menu_bar_choice(event) && !input_taken => {
+                self.route_platform_event(event)
             }
             _ => false,
         }

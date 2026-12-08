@@ -4,8 +4,9 @@ use std::rc::Rc;
 use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HitKind, HostRequest, HostState, HostTime, InputChanges, InputContentType,
-    KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
+    EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
+    InputContentType, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand,
+    TextInputDocument,
 };
 
 use crate::describing::ControlDescriptions;
@@ -17,6 +18,7 @@ use crate::view_tree::sent::{Sent, SentMap};
 use crate::view_tree::view::{
     Drag, OnDescribedKey, OnKey, OnPointer, OnSecondaryPress, ShownWhen, View, ViewMotion,
 };
+use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
 
 struct BoundaryLeaf<B, A> {
     inner: Rc<dyn Leaf<B>>,
@@ -98,6 +100,37 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
 
     fn reply(&self, id: RequestId, result: &ServiceResult, context: &mut LeafContext<'_, A>) {
         self.inner.reply(id, result, &mut context.mapped(&self.map));
+    }
+
+    fn reply_to_drained(
+        &self,
+        id: RequestId,
+        result: &ServiceResult,
+        context: &mut LeafContext<'_, A>,
+    ) -> EventOutcome {
+        self.inner
+            .reply_to_drained(id, result, &mut context.mapped(&self.map))
+    }
+
+    fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
+        self.inner
+            .platform_event(event, &mut context.mapped(&self.map))
+    }
+
+    fn holds_own_text_input(&self) -> bool {
+        self.inner.holds_own_text_input()
+    }
+
+    fn follows_views(&self) -> bool {
+        self.inner.follows_views()
+    }
+
+    fn follow_views(&self, views: &ViewsSeen) {
+        self.inner.follow_views(views);
+    }
+
+    fn take_focus_request(&self) -> Option<FocusRequest> {
+        self.inner.take_focus_request()
     }
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {

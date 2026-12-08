@@ -307,7 +307,8 @@ gives the request's id), or asks for something with no reply, such as a scroller
 moves from the leaf's own coordinates into the app area; no other request's places are moved. The kit gives its own
 services ids from 2³² up, leaving the lower ones to the wrapped controls, and keeps which leaf asked and where it was
 then: a reply to one of its ids goes to that leaf, if it is still mounted, with a context at that place, and is taken
-whether or not it is; any other host event goes on to the wrapped controls, the views and the app's
+whether or not it is; a reply to a service a leaf drained goes as the paragraph on the platform's events below says; any
+other host event goes on to the wrapped controls, the views and the app's
 `other_events`.
 
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
@@ -320,6 +321,36 @@ document through a `RefMut` (`text_input`), and is told through `text_input_writ
 wrote to it or the kit ended its composition. A leaf's `ScrollerMoved` still comes with the first leaf that sets a
 scroller (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through `text-layout` (ADR 0005) as a
 derived value, so a change of its words lays it out and measures it again.
+
+A leaf follows the kit's keyboard focus as a wrapped control does (#569). One that says it follows the views
+(`follows_views`) is told through `follow_views` what the views describe and where the kit's focus is, the same
+`ViewsSeen` a wrapped control is told, at the same times: after each event and before each frame. It asks the kit to
+move the focus through `take_focus_request`, taken and applied as a wrapped control's request is, with the leaves' and
+the wrapped controls' requests in one take in tree order, so the last usable one wins. The rule does not ask where the
+leaf's description is: a leaf whose control is a view around it, as the notebook view's column is around its component,
+reads whether the focus is on that view's control and asks to move the focus there by that control's id. The kit tells
+the followers only while the tree holds a wrapped control or a leaf that follows the views, since telling them
+describes the tree. Only the tree's leaves follow the views: a leaf of an overlay is neither told nor asked
+(`docs/not-yet.md`).
+
+The platform's editing events and the menu bar's choices reach the leaf outside the overlays that the kit lends the
+host's text input (#569): the focused leaf that holds a text input document, else the first leaf that holds its own
+text input (`holds_own_text_input`), as "Text input" says, even while an overlay holds the text input. An open overlay's
+first leaf is offered the edit menu wanted and the paste control pressed first, and a dialog settles them; every kind
+an overlay did not settle is offered to the wrapped controls in turn, since these events carry no point, until one
+settles it, used or not, and only while none settled it to that leaf through `platform_event`: the edit menu wanted, the platform's selection drag started and ended, the
+keyboard caret float started and ended, the paste control pressed and a menu bar item chosen. The leaf says whether it
+used each, and what it ignores goes on to `other_events`. The rule follows the text input because each of these events
+is about the text the host edits, and the menu bar's choices, such as Bold or Paste, act on it too; it skips the
+overlays so that a menu bar's choice, a selection drag and the caret float go past a dialog, with a field or without,
+as `docs/not-yet.md` says. A leaf that puts a service on the requests it drains (`drain_requests`), with an id of its
+own below the kit's, takes the reply through `reply_to_drained`; the kit keeps which leaf drained each service until
+the reply comes or the leaf is gone, and a reply the leaf ignores, or whose leaf is gone, goes on to the wrapped
+controls, the views and `other_events`, so the notebook view's leaf, which drains the shell's requests, leaves their
+replies to the wrapped screen until it takes them. A leaf not lent the text input, nor one that would be but for an
+overlay, gets none of these events, so a menu bar choice that must act whatever the focus, such as New Note, belongs in
+the app's `other_events`. Following the views, asking to move the focus and taking these events do not depend on the
+leaf being shown: a hidden leaf that follows the views is told and asked as a shown one is.
 
 ### The notebook view's leaf
 

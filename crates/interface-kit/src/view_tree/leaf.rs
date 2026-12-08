@@ -14,6 +14,7 @@ use crate::describing::ControlDescriptions;
 use crate::theme::Theme;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::property::Property;
+use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
 
 /// What a view's drawing may read about the view. Each read but the size, which the drawing is given, is tracked.
 #[derive(Clone, Copy, Debug)]
@@ -107,8 +108,12 @@ pub trait Leaf<A>: 'static {
         EventOutcome::Ignored
     }
 
-    /// Takes the platform's edit menu wanted or its paste control pressed, while it is an open overlay's.
-    fn platform_edit(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
+    /// Takes an event of the platform's editing or its menu bar: the edit menu wanted, the paste control pressed, the
+    /// selection drag's start and end, the keyboard caret float's start and end, and a menu bar item chosen. An open
+    /// overlay's first leaf is offered the edit menu and the paste control; every kind that no overlay settled is
+    /// offered to the wrapped controls in turn until one settles it, and then, while none settled it, to the leaf
+    /// outside the overlays that the kit lends the host's text input, or would while no overlay holds it.
+    fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (event, context);
         EventOutcome::Ignored
     }
@@ -191,8 +196,42 @@ pub trait Leaf<A>: 'static {
         let _ = (id, result, context);
     }
 
+    /// Takes the host's reply to a service it put, with an id of its own, on the requests it drained, and says whether it
+    /// used it; a reply it ignores goes on to the wrapped controls, the views and the app's `other_events`. The kit keeps
+    /// which leaf drained each service, at its place when it drained it, until the reply comes or that leaf is gone;
+    /// a later leaf that drains the same id takes its reply.
+    fn reply_to_drained(
+        &self,
+        id: RequestId,
+        result: &ServiceResult,
+        context: &mut LeafContext<'_, A>,
+    ) -> EventOutcome {
+        let _ = (id, result, context);
+        EventOutcome::Ignored
+    }
+
     /// Where the platform's paste control goes, for a leaf that places it, in the app area.
     fn paste_control(&self) -> Option<PlatformPasteControl> {
+        None
+    }
+
+    /// Whether it follows the views: the kit tells it what they describe and where the keyboard's focus is, and takes
+    /// its focus requests, as it does a wrapped control's, after each event and before each frame. The kit tells the
+    /// leaves that follow the views only while one does, since telling them describes the tree.
+    fn follows_views(&self) -> bool {
+        false
+    }
+
+    /// Takes what the views describe and where the kit's keyboard focus is, while it follows the views, wherever its
+    /// own description is, such as on a view around it.
+    fn follow_views(&self, views: &ViewsSeen) {
+        let _ = views;
+    }
+
+    /// Where it asks the kit to move the keyboard's focus, while it follows the views, taken and applied as a wrapped
+    /// control's is ([`crate::WrappedControl::take_focus_request`]), with the leaves' and the wrapped controls'
+    /// requests in tree order.
+    fn take_focus_request(&self) -> Option<FocusRequest> {
         None
     }
 

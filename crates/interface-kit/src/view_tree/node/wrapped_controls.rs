@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use geometry::Point;
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PlatformPasteControl,
@@ -5,6 +7,8 @@ use host_contract::{
 };
 
 use crate::describing::moved_to_place;
+use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::node::Node;
 use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
 
@@ -90,18 +94,33 @@ impl<A: Clone + 'static> Node<A> {
         self.wrapped.is_some() || self.children.iter().any(Self::holds_wrapped)
     }
 
-    /// Tells every wrapped control what the views beside it describe and did.
-    pub fn tell_wrapped(&mut self, views: &ViewsSeen) {
+    /// Whether it or a view inside it holds a wrapped control or a leaf that follows the views.
+    pub fn holds_views_follower(&self) -> bool {
+        self.wrapped.is_some()
+            || self.views_follower().is_some()
+            || self.children.iter().any(Self::holds_views_follower)
+    }
+
+    fn views_follower(&self) -> Option<&Rc<dyn Leaf<A>>> {
+        self.leaf.as_ref().filter(|leaf| leaf.follows_views())
+    }
+
+    /// Tells every wrapped control, and every leaf that follows the views, what the views describe and did.
+    pub fn tell_views_followers(&mut self, views: &ViewsSeen) {
         if let Some(wrapped) = &mut self.wrapped {
             wrapped.follow_views(views);
         }
+        if let Some(leaf) = self.views_follower() {
+            leaf.follow_views(views);
+        }
         for child in &mut self.children {
-            child.tell_wrapped(views);
+            child.tell_views_followers(views);
         }
     }
 
-    /// Takes every wrapped control's focus request, in tree order, onto `requests`.
-    pub fn take_wrapped_focus_requests(&mut self, requests: &mut Vec<FocusRequest>) {
+    /// Takes the focus request of every wrapped control and every leaf that follows the views, in tree order, onto
+    /// `requests`.
+    pub fn take_followers_focus_requests(&mut self, requests: &mut Vec<FocusRequest>) {
         if let Some(request) = self
             .wrapped
             .as_mut()
@@ -109,8 +128,14 @@ impl<A: Clone + 'static> Node<A> {
         {
             requests.push(request);
         }
+        if let Some(request) = self
+            .views_follower()
+            .and_then(|leaf| leaf.take_focus_request())
+        {
+            requests.push(request);
+        }
         for child in &mut self.children {
-            child.take_wrapped_focus_requests(requests);
+            child.take_followers_focus_requests(requests);
         }
     }
 
@@ -135,10 +160,16 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Moves the leaves' and the wrapped controls' requests onto `requests`, a wrapped control's scroller's region moved
-    /// into the app area.
-    pub fn drain_wrapped(&mut self, requests: &mut Vec<HostRequest>) {
+    /// into the app area, and keeps in `kit_requests` which leaf drained each service, so its reply goes back to it.
+    pub fn drain_wrapped(
+        &mut self,
+        requests: &mut Vec<HostRequest>,
+        kit_requests: &mut KitRequests<A>,
+    ) {
         if let Some(leaf) = self.leaf.as_ref().filter(|_| !self.is_hidden()) {
+            let first_new = requests.len();
             leaf.drain_requests(requests);
+            kit_requests.drained_by(leaf, self.drawn_place, &requests[first_new..]);
         }
         if let Some(wrapped) = &mut self.wrapped {
             let first_new = requests.len();
@@ -150,7 +181,7 @@ impl<A: Clone + 'static> Node<A> {
             }
         }
         for child in &mut self.children {
-            child.drain_wrapped(requests);
+            child.drain_wrapped(requests, kit_requests);
         }
     }
 

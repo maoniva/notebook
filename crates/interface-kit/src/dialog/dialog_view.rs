@@ -250,8 +250,13 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
         self.take(&event, context)
     }
 
-    fn platform_edit(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
-        self.take(event, context)
+    fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
+        match event.kind {
+            HostEventKind::EditMenuWanted { .. } | HostEventKind::PlatformPasteControlPressed => {
+                self.take(event, context)
+            }
+            _ => EventOutcome::Ignored,
+        }
     }
 
     fn is_modal(&self) -> bool {
