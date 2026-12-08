@@ -332,13 +332,13 @@ impl TextInputDocument for NotebookShell {
 
     fn replace_range(&mut self, range: InputRange, text: &str) {
         self.close_open_menu();
-        let Some(positions) = time_part(READ_SELECTION_AND_FIND_POSITIONS, || {
+        let Some(text_positions_of_range) = time_part(READ_SELECTION_AND_FIND_POSITIONS, || {
             self.input_range_after_reading_selection(range)
                 .map(|range| self.input_range_positions(range))
         }) else {
             return;
         };
-        let Some(over) = positions else {
+        let Some(over) = text_positions_of_range else {
             self.hide_toolbar();
             return;
         };

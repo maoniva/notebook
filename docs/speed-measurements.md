@@ -424,12 +424,13 @@ with 2 stamps per key. The work for one keystroke took 95 in 100 within 5.33, 5.
 | Drawing on the graphics card and presenting | 4.30, 4.19, 4.17 | 6.17, 5.81, 5.12 | 7.35, 7.18, 6.34 | 8.50, 9.03, 8.51 |
 | A key press to its frame | 8.93, 8.71, 8.64 | 11.17, 10.93, 9.91 | 12.90, 12.40, 11.83 | 16.26, 13.61, 14.00 |
 
-The parts of a key's handling, as the reports printed them, in the order they run; the new parts are #559's. Each of
-the frame's parts has its median within 0.08 ms of #558's in "Where a typed key's work outside the parts goes" above,
-`advance_wrapped_and_scrollers` and `layout` the most, but the frame's app part as a whole ran 0.13 to 0.22 ms slower
-at the median than in #558's sitting, and the work for one keystroke 0.19 to 0.31 ms, which these runs do not tell
-apart between the load and the new parts' own cost. The three reports and logs are kept in
-`/var/tmp/notebook-rust/t559` (`run1.txt` to `run3.txt` and `logs1` to `logs3`, with `run0.txt` the build run).
+The parts of a key's handling, as the reports printed them, in the order they run; the new parts are #559's. Each of the
+frame's parts has its median within 0.08 ms of #558's in "Where a typed key's work outside the parts goes" above,
+`advance_wrapped_and_scrollers` and `layout` the most, but the frame's app part as a whole ran 0.11 to 0.22 ms slower at
+the median than in #558's sitting, and the work for one keystroke 0.19 to 0.31 ms, which these runs do not tell apart
+between the load and the new parts' own cost. The three reports and logs are kept in
+`/var/tmp/notebook-rust/speed-typing-edit-of-a-typed-key` (`run1.txt` to `run3.txt` and `logs1` to `logs3`, with
+`run0.txt` the build run).
 
 | Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
 |---|---|---|---|---|---|---|---|
@@ -446,13 +447,13 @@ apart between the load and the new parts' own cost. The three reports and logs a
 
 `take_app_requests` sums the key's three, as in #558's record.
 
-- **Which step holds #558's 1.4 to 1.5 ms.** Applying `Action::Type`, the edit itself, `apply_typed_text`: 1.50,
-  1.43 and 1.44 ms at the median. Reading the selection and finding its positions takes under 0.01 ms and waiting
-  for storage about 0.04 ms, and `type_over_selection` holds about 0.03 ms besides its three steps: closing an open
-  menu, borrowing the text input document and reading its selection. No part runs inside `apply_typed_text`, in the
-real runs' logs or in `notebook-app`'s test; it holds, untimed apart,
-  applying the action over the loaded notebook (`apply_over_loaded_notebook` in `shell/applying.rs`, with the
-  editor's edit and the block's new layout) and carrying out what it gives back.
+- **Which step holds #558's 1.4 to 1.5 ms.** Applying `Action::Type`, the edit itself, `apply_typed_text`: 1.50, 1.43
+  and 1.44 ms at the median. Reading the selection and finding its positions takes under 0.01 ms and waiting for
+  storage about 0.04 ms, and `type_over_selection` holds about 0.03 ms besides its three steps: closing an open menu,
+  borrowing the text input document and reading its selection. No part runs inside `apply_typed_text`, in the real
+  runs' logs or in `notebook-app`'s test; it holds, untimed apart, applying the action over the loaded notebook
+  (`apply_over_loaded_notebook` in `shell/applying.rs`, with the editor's edit and the block's new layout) and
+  carrying out what it gives back.
 - **The steps inside the host's part.** No test runs the notebook app in the Linux host: `host-linux` is a kit crate,
   which may not depend on a `notebook-` crate, and `notebook-app`'s tests may not check the platform to reach the
   Linux host (rules 2 and 5). So `host-linux`'s test shows `type_over_selection` between `apply_key` and the
@@ -466,7 +467,8 @@ real runs' logs or in `notebook-app`'s test; it holds, untimed apart,
   one keystroke 0.048, 0.045 and 0.044 ms, and the median of each key's own share of its work 1.03, 1.02 and 1.01 in
   100 (95 in 100 of keys within 1.21, 1.23 and 1.14 in 100), well under a tenth.
 - **The input method's writing**, which reaches the same `replace_range`, has no host part of its own, since
-  `speed-typing` does not go through it; the shell's three steps are timed there too, inside no host part.
+  `speed-typing` does not go through it; the shell's three steps are timed there too, inside no host part, while the
+  shell's `set_composing`, which the input method's composing text reaches, has no part.
 
 ### What part timing leaves untimed
 
@@ -475,30 +477,31 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
 
 - The kit times its parts of a keystroke's frame, the requests the host drains from it (`drain_requests`, with
   `written_text_input` and `text_input_changes` inside, and taking the requests of the wrapped controls and scrollers
-  in no part of their own) and the larger steps of the rest of a frame's work, each a part of its own (#555), leaving
-  in no part the frame's smaller steps (moving on to the frame's time and its pending actions, asking the model
-  whether it keeps the last frame (handing out the kept frame is a part, `hand_out_kept_frame`), setting the scale,
-  finding the leaf that holds text input while building the frame's drawing, clearing the views drawn again, and
-  wrapping the root group in a display list and a frame), and timing `follow_text_input`, `show_focus` and telling the
-  wrapped controls of the views only in a frame, not while handling an event, and `start_focus` on each layout of a
-  frame, at the top level, and of an event's handling, inside `apply_key` when a key lays out, but not on the layout
-  after written text input or the warm-up's, while `written_text_input` and `text_input_changes` are recorded only
-  when a document was written or a control holds text input, so their counts differ from the frames', and ending a
-  leaving control's composition (`end_composition_of` in `kit_app/leaf_events.rs`) hands its written text to the leaf
-  in no part of its own, and the Linux host and `host-driving`'s Linux driven window write them to the frame log after
-  each frame they present, and `notebook-app` times `draw_notebook_view_when_due` inside each stamp, recorded for
-  every stamp whether it draws or not, since a stamp with no drawing due or with the drawn frame kept returns at once,
-  so a near-zero time there cannot be told from a fast drawing (#548), and each value the stamp builds only to compare
-  with the kept one, the toolbar's descriptions and the shell's four, the info sidebar's notes, the note list's look
-  and the clones of the search text and the composition (#544); the values it still builds on every stamp untimed (the
-  notes sidebar's look, the notebook switcher's look, the info sidebar's look and the toolbar's four placed rows), the
-  facts it only copies and compares, and the rest of the stamp are no part of their own, so their time is the stamp's
-  less its parts.
+  in no part of their own) and the larger steps of the rest of a frame's work, each a part of its own (#555).
+- The kit leaves in no part the frame's smaller steps: moving on to the frame's time and its pending actions, asking
+  the model whether it keeps the last frame (handing out the kept frame is a part, `hand_out_kept_frame`), setting the
+  scale, finding the leaf that holds text input while building the frame's drawing, clearing the views drawn again,
+  and wrapping the root group in a display list and a frame. Ending a leaving control's composition
+  (`end_composition_of` in `kit_app/leaf_events.rs`) hands its written text to the leaf in no part of its own.
+- The kit times `follow_text_input`, `show_focus` and telling the wrapped controls of the views only in a frame, not
+  while handling an event, and `start_focus` on each layout of a frame, at the top level, and of an event's handling,
+  inside `apply_key` when a key lays out, but not on the layout after written text input or the warm-up's.
+  `written_text_input` and `text_input_changes` are recorded only when a document was written or a control holds text
+  input, so their counts differ from the frames'.
+- The Linux host and `host-driving`'s Linux driven window write the parts to the frame log after each frame they
+  present.
+- `notebook-app` times `draw_notebook_view_when_due` inside each stamp, recorded for every stamp whether it draws or
+  not, since a stamp with no drawing due or with the drawn frame kept returns at once, so a near-zero time there
+  cannot be told from a fast drawing (#548), and each value the stamp builds only to compare with the kept one, the
+  toolbar's descriptions and the shell's four, the info sidebar's notes, the note list's look and the clones of the
+  search text and the composition (#544). The values it still builds on every stamp untimed (the notes sidebar's look,
+  the notebook switcher's look, the info sidebar's look and the toolbar's four placed rows), the facts it only copies
+  and compares, and the rest of the stamp are no part of their own, so their time is the stamp's less its parts.
 - The Linux host times its own work around the app, each a part of its own (#556): `take_app_requests` of `WindowHost`
   after each event it passes the app and each frame, and wherever else the host takes the app's requests (after typing
-  a key the app ignores, in `type_over_selection`, and in its input method's handling), its check for a wake from a
-  thread, `pass_thread_wakes`, with the app's handling of the wake and the requests taken after it outside that part,
-  and the event loop's `after_events` after a window event, before `FrameLog::key_pressed`.
+  a key the app ignores, after the part `type_over_selection`, and in its input method's handling), its check for a
+  wake from a thread, `pass_thread_wakes`, with the app's handling of the wake and the requests taken after it outside
+  that part, and the event loop's `after_events` after a window event, before `FrameLog::key_pressed`.
 - The `after_events` of a key's own event goes to the key; that of the redraw event that presents its frame runs after
   the frame's parts line is written, so it starts the next line ahead of its first `apply_key` and the report leaves
   it out.
@@ -529,12 +532,12 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
   taking written text input, following window focus, routing among the wrapped controls, showing focus and laying
   out), and a press nothing takes is recorded as `apply_key` too.
 - A store's own stamp of its values, inside applying an action, is not a part of its own.
-- Text written through the text input document is timed as `written_text_input`: inside `drain_requests` when the host drains the app's
-  requests first, inside `apply_key` when a key press comes first, inside no part when another event comes first (a
-  key's release, a pointer event or a wake from a thread), and inside `follow_text_input` when a frame finds the text
-  input control changed, and a key's stamps in the speed report count those of its written text input.
-- A keystroke the platform delivers as a text command (`HostEventKind::TextCommand`, such as a line break or a delete) is not a key
-  press, so it has no `apply_key` and its stamps and layout are recorded inside no part.
+- Text written through the text input document is timed as `written_text_input`: inside `drain_requests` when the host
+  drains the app's requests first, inside `apply_key` when a key press comes first, inside no part when another event
+  comes first (a key's release, a pointer event or a wake from a thread), and inside `follow_text_input` when a frame
+  finds the text input control changed, and a key's stamps in the speed report count those of its written text input.
+- A keystroke the platform delivers as a text command (`HostEventKind::TextCommand`, such as a line break or a delete)
+  is not a key press, so it has no `apply_key` and its stamps and layout are recorded inside no part.
 - A key's repeat is timed as a press.
 - A parts line holds every key since the frame before, so two keys with no frame between them share one line with two
   `apply_key`s.
