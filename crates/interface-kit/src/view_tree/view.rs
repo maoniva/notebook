@@ -5,7 +5,9 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{Haptic, HitKind, HostTime, KeyEvent, PointerEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
-use crate::describing::{ControlDescription, ControlDescriptions, ControlId, ControlStates, Role};
+use crate::describing::{
+    ControlDescription, ControlDescriptions, ControlId, ControlStates, PlaceInSet, Role,
+};
 use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
@@ -79,6 +81,7 @@ pub struct ViewDescription {
     pub value: Option<Box<dyn Fn() -> String>>,
     pub states: ControlStates,
     pub states_from: Option<Box<dyn Fn() -> ControlStates>>,
+    pub place_in_set_from: Option<Box<dyn Fn() -> Option<PlaceInSet>>>,
 }
 
 /// One part of the interface as a set-up returns it, before the kit mounts it into the view tree: its style, its

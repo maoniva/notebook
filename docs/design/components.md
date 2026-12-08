@@ -583,6 +583,10 @@ the note list's rows on a phone's strip, and come before the list in the focus o
 As built (#342): `.describe_from(descriptions)` adds a property's `ControlDescriptions` as a leaf adds its own, in the
 view's coordinates, for a view whose controls a plain model describes, such as the toolbar's.
 
+As built (#565): `.describe_place_in_set_from(source, place_in_set)` describes a view's place in a set of controls, the
+`PlaceInSet` a plain function gives of a property's value, for a set that is not the view's list, such as the info
+sidebar's note headers, each numbered by its note's place in the notebook.
+
 As built (#530): a key sent to a control a view describes through `describe_from` goes first to that view's
 `.on_described_key(function)`, which is given the control's description with the key, since one view may describe
 several controls; then on as a key to the view itself. `.on_keys(keys, action)` sends `action` for each key the plain
