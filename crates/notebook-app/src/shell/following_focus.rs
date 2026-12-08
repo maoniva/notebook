@@ -38,11 +38,11 @@ impl NotebookShell {
             .ask(control, cause, self.kit_focus);
     }
 
-    pub(super) fn take_focus_request(&mut self) -> Option<FocusRequest> {
+    pub(crate) fn take_focus_request(&mut self) -> Option<FocusRequest> {
         self.focus_request_with_raise.take()
     }
 
-    pub(super) fn follow_kit_focus(&mut self, views: &ViewsSeen) {
+    pub(crate) fn follow_kit_focus(&mut self, views: &ViewsSeen) {
         let keyboard_rises = self
             .focus_request_with_raise
             .keyboard_rises_as_views_settle(views);

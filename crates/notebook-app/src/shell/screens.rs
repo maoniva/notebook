@@ -4,7 +4,7 @@ use std::rc::Rc;
 use drawing::DisplayList;
 use geometry::Point;
 use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest};
-use interface_kit::{FocusRequest, ViewsSeen, WrappedControl};
+use interface_kit::WrappedControl;
 
 use super::NotebookShell;
 use super::screen_events::is_app_event;
@@ -17,8 +17,8 @@ use super::screen_events::is_app_event;
 /// the sideways swipe, a scroll the notebook view's scroll view leaves, which reaches `Sidebars` through the notebook
 /// view's scroll until #528, and a mouse's move without a press over them, for which the shell still shapes the pointer
 /// and holds the toolbar back from the sidebars' places (`docs/not-yet.md`); the side panels' views take their
-/// presses, drags and keys, and the strip's panes view takes the strip's pan. It draws nothing, describes nothing,
-/// follows the kit's keyboard focus and asks the kit to move it.
+/// presses, drags and keys, and the strip's panes view takes the strip's pan. It draws nothing and describes
+/// nothing; the notebook view's leaf follows the kit's keyboard focus and asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,
@@ -60,12 +60,4 @@ impl WrappedControl for WrappedScreen {
     }
 
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
-
-    fn follow_views(&mut self, views: &ViewsSeen) {
-        self.shell.borrow_mut().follow_kit_focus(views);
-    }
-
-    fn take_focus_request(&mut self) -> Option<FocusRequest> {
-        self.shell.borrow_mut().take_focus_request()
-    }
 }
