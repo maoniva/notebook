@@ -1,6 +1,6 @@
 # In the dark appearance, Return on the notebook switcher opens its menu with the ring still drawn once around the
-# switcher, and choosing another notebook in it leaves
-# the focus on the switcher, with the focus ring drawn once around it, in the dark appearance's colour.
+# switcher, and choosing another notebook in it leaves the focus on the switcher, with the focus ring drawn once
+# around it, in the dark appearance's colour.
 notebook "Journal"
 note
   body "Monday"
