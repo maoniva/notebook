@@ -9,7 +9,7 @@ use host_contract::{
     HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, Scroller, ScrollerMotion,
     ScrollerMove, ScrollerName, ServiceRequest, ServiceResult,
 };
-use host_shared::{ThreadWakes, thread_working_time};
+use host_shared::{ThreadWakes, offer_thread_working_time_to_time_limit};
 
 mod platform_requests;
 mod text_input;
@@ -153,7 +153,7 @@ impl<A: App> ScrollerHost<A> {
             text_input: TextInputFollowing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
         };
-        reactive_values::offer_time_limit_clock(thread_working_time);
+        offer_thread_working_time_to_time_limit();
         host.app.wake_from_threads_with(host.thread_wakes.waker());
         host.deliver(now, HostEventKind::Started(state));
         if window_focused {

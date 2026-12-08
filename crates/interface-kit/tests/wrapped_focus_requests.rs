@@ -563,7 +563,7 @@ const fn wake_opens_search_and_home_asks_for_the_other_button(
 
 fn search_started() -> KitApp<SearchModel, SearchValues, SearchAction> {
     set_time_limit_clock(stopped_clock);
-    let mut app = crate::support::kit_app_on_a_thread_timed_by_its_work(KitParts {
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: SearchModel { search_open: false },
         make_values: |_| SearchValues {
             search_fields: Reactive::new("search fields", Vec::new()),

@@ -49,11 +49,14 @@ Read from the source on 21 November 2026 (head `9b75b13`):
 
 ## The crates
 
+The rows of `host-shared`, `host-apple` and `host-linux` were read again on 8 December 2026 (head `0f900968`); the
+others are as read on 21 November.
+
 | Crate | Purpose | Source lines | Depends on | In `layers.toml` |
 |---|---|---|---|---|
-| `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, the wakes from another thread, and the time a thread itself has worked | about 420 | `host-contract`, rustix | adapter, kit |
-| `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the UTF-16 document, the key rule, child scroll views, drawing onto a Metal layer, the main thread's wake, the wake timer and the pasteboard's types | about 1,660 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia` (`metal`), objc2 with Metal | adapter, kit |
-| `host-linux` | The host for Linux, on winit: today's `desktop/` without its driven window | about 1,750 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia` (`vulkan`), winit, clipboard-rs | adapter, kit |
+| `host-shared` | What every host shares: the frame log, what a host does for a first use, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard, haptics and key store traits, input method events and wheel deltas, the wakes from another thread, and the time a thread itself has worked, with the one offer of it to the time limit on derived values | about 1,110 | `host-contract`, `drawing`, `part-timing`, `reactive-values`, rustix | adapter, kit |
+| `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the UTF-16 document, the key rule, child scroll views, drawing onto a Metal layer, the main thread's wake, the wake timer and the pasteboard's types | about 2,580 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia` (`metal`), objc2 with Metal | adapter, kit |
+| `host-linux` | The host for Linux, on winit: today's `desktop/` without its driven window | about 2,400 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia` (`vulkan`), `part-timing`, winit, clipboard-rs | adapter, kit |
 | `host-macos` | The host for macOS, on AppKit, without driving or tracing | about 3,050 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia`, objc2 with AppKit | adapter, kit |
 | `host-ios` | The host for iOS, on UIKit, without the scenario hooks | about 4,560 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia`, objc2 with UIKit | adapter, kit |
 | `host` | The one window of a desktop program on its platform's host: `host::window` names `host-linux` on Linux and `host-macos` on macOS | about 40 | `host-linux` on Linux, `host-macos` on macOS | adapter, kit |
@@ -107,7 +110,7 @@ Each item that crosses a crate boundary after the split, with what to do about i
 | `fallback_preferences` | crate-private, used by Linux, macOS, iOS and the Mac's driven window | Keep |
 | `PlatformClipboard`, `PlatformHaptics`, `service_result` | the traits public, the function crate-private | Keep |
 | `ThreadWakes` | crate-private, used by `ScrollerHost` and `WindowHost` | Keep |
-| `thread_working_time` | public, offered by `ScrollerHost`, `WindowHost` and the test host as their interface thread's clock for the time limit on derived values (#542) | Keep |
+| `thread_working_time`, `offer_thread_working_time_to_time_limit` | public; the offer is called by `ScrollerHost`, `WindowHost`, the test host and the kit's tests on their interface thread, as its clock for the time limit on derived values (#542, #554) | Keep |
 | `InputMethodEvent`, `WheelDelta` | public through `host::desktop` and `host::driven` | Keep. `WindowHost` takes them, and so does the Mac's driven window, which cannot reach `host-linux` |
 
 ### `host-apple`
@@ -399,11 +402,13 @@ from the note:
   lines, and an exception that matches nothing fails. Its row in `docs/not-yet.md` went in step 6, once the crate was
   split.
 - **`platform-crates` came in step 3**, with `host-apple`, the first crate besides `host` with a platform check.
-- **`host-shared` depends on `host-contract` alone.** The frame log took the renderer crate's `PreparationTimes`,
+- **`host-shared` took no crate of a host's renderer.** The frame log took the renderer crate's `PreparationTimes`,
   which existed only with the graphics card feature that a host turns on, so `host-shared` built alone failed; it
-  takes the two durations instead.
+  takes the two durations instead. At the split it depended on `host-contract` alone; it has since taken `drawing`,
+  `part-timing`, `reactive-values` for the offer of the thread's working time (#554) and `rustix`.
 - **`host-shared` has no platform check.** The two methods of the frame log that were built for Linux or macOS
-  alone are built everywhere, so the crate is plain Rust on every platform.
+  alone are built everywhere. It calls no platform library but the thread's processor clock, read through `rustix`
+  on every platform a host runs on, so the crate is built and tested on every platform.
 - **`host-linux` is built for Linux alone** (`#![cfg(target_os = "linux")]` on the crate), as its folder was, and
   `layers.toml` lists it among the crates that may see the Apple bindings: Cargo's graph has winit and clipboard-rs
   reach them through their code for Apple targets, which Linux never builds.

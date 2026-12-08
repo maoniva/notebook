@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use host_shared::thread_working_time;
 use reactive_values::{
-    CheckSwitch, Reactive, Readable, WorkerState, check_derived_values, derived,
-    offer_time_limit_clock, scope, set_check_switch, set_time_limit_clock, worker_on,
+    CheckSwitch, Derived, Reactive, Readable, ScopeOwner, WorkerState, check_derived_values,
+    derived, offer_time_limit_clock, scope, set_check_switch, set_time_limit_clock, worker_on,
 };
 
 thread_local! {
@@ -33,16 +33,26 @@ fn work_until_the_thread_has_worked_for_millis(millis: u64) -> bool {
     true
 }
 
+fn slow_derived_value() -> (Derived<bool>, ScopeOwner) {
+    scope("slow", || {
+        derived("slow on purpose", || {
+            work_until_the_thread_has_worked_for_millis(20)
+        })
+    })
+}
+
+fn on_a_thread_of_its_own<T: Send + 'static>(run: impl FnOnce() -> T + Send + 'static) -> T {
+    std::thread::spawn(run)
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
 #[cfg(debug_assertions)]
 #[test]
 fn a_derived_value_that_works_past_the_limit_by_the_thread_s_working_time_panics_naming_it_in_a_debug_build()
  {
     set_time_limit_clock(thread_working_time);
-    let (slow, _owner) = scope("slow", || {
-        derived("slow on purpose", || {
-            work_until_the_thread_has_worked_for_millis(20)
-        })
-    });
+    let (slow, _owner) = slow_derived_value();
 
     let message = crate::panic_message(|| {
         let _ = slow.get();
@@ -72,15 +82,12 @@ fn a_derived_value_that_waits_past_the_limit_without_working_is_not_held_to_it()
 #[cfg(debug_assertions)]
 #[test]
 fn a_thread_offered_its_working_time_is_held_to_the_limit_by_it() {
-    offer_time_limit_clock(thread_working_time);
-    let (slow, _owner) = scope("slow", || {
-        derived("slow on purpose", || {
-            work_until_the_thread_has_worked_for_millis(20)
+    let message = on_a_thread_of_its_own(|| {
+        offer_time_limit_clock(thread_working_time);
+        let (slow, _owner) = slow_derived_value();
+        crate::panic_message(|| {
+            let _ = slow.get();
         })
-    });
-
-    let message = crate::panic_message(|| {
-        let _ = slow.get();
     });
 
     assert_eq!(
@@ -94,11 +101,7 @@ fn a_thread_offered_its_working_time_is_held_to_the_limit_by_it() {
 fn a_clock_set_before_the_offer_of_the_thread_s_working_time_stays() {
     time_limit_reads_a_fixed_clock_to_compare_literal_millis();
     offer_time_limit_clock(thread_working_time);
-    let (slow, _owner) = scope("slow", || {
-        derived("slow on purpose", || {
-            work_until_the_thread_has_worked_for_millis(20)
-        })
-    });
+    let (slow, _owner) = slow_derived_value();
 
     assert!(slow.get());
 }
@@ -106,13 +109,12 @@ fn a_clock_set_before_the_offer_of_the_thread_s_working_time_stays() {
 #[cfg(debug_assertions)]
 #[test]
 fn a_thread_given_no_clock_times_nothing() {
-    let (slow, _owner) = scope("slow", || {
-        derived("slow on purpose", || {
-            work_until_the_thread_has_worked_for_millis(20)
-        })
+    let read = on_a_thread_of_its_own(|| {
+        let (slow, _owner) = slow_derived_value();
+        slow.get()
     });
 
-    assert!(slow.get());
+    assert!(read);
 }
 
 #[cfg(debug_assertions)]

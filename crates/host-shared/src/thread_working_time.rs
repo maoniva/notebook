@@ -20,3 +20,9 @@ pub fn thread_working_time() -> Duration {
         u32::try_from(worked.tv_nsec).expect("a reading's nanoseconds are under one second"),
     )
 }
+
+/// Offers the calling thread's working time to the time limit on derived values, as each host does for its interface
+/// thread as it starts; a clock a script or test set before stays.
+pub fn offer_thread_working_time_to_time_limit() {
+    reactive_values::offer_time_limit_clock(thread_working_time);
+}

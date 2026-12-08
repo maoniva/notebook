@@ -23,6 +23,6 @@ pub const fn take_timed_parts() -> Vec<TimedPart> {
     Vec::new()
 }
 
-/// Does nothing, since with part timing off no clock is read. It is here so that the crate has one interface with
-/// the switch on or off.
+/// Does nothing, since with part timing off no clock is read. It is here so that the crate has one interface for
+/// timing with the switch on or off; the clock its tests read is in the switched-on build alone.
 pub const fn set_part_timing_clock(_clock: fn() -> Duration) {}
