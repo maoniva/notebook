@@ -11,8 +11,13 @@ use notebook_model::{BlockId, Selection, TextPosition};
 use super::NotebookShell;
 use crate::caret_placing::NotesShift;
 use notebook_view::{NotebookView, PlacedBlock};
+use part_timing::time_part;
 
 mod composing;
+
+const READ_SELECTION_AND_FIND_POSITIONS: &str = "read_selection_and_find_positions";
+const WAIT_FOR_STORAGE: &str = "wait_for_storage";
+const APPLY_TYPED_TEXT: &str = "apply_typed_text";
 
 const NOTE_TEXT: InputContentType = InputContentType {
     multiline: true,
@@ -327,21 +332,26 @@ impl TextInputDocument for NotebookShell {
 
     fn replace_range(&mut self, range: InputRange, text: &str) {
         self.close_open_menu();
-        let Some(range) = self.input_range_after_reading_selection(range) else {
+        let Some(text_positions_of_range) = time_part(READ_SELECTION_AND_FIND_POSITIONS, || {
+            self.input_range_after_reading_selection(range)
+                .map(|range| self.input_range_positions(range))
+        }) else {
             return;
         };
-        let Some(over) = self.input_range_positions(range) else {
+        let Some(over) = text_positions_of_range else {
             self.hide_toolbar();
             return;
         };
-        self.wait_for_storage();
-        self.apply_action(
-            Action::Type {
-                over,
-                text: text.to_owned(),
-            },
-            self.last_event_time,
-        );
+        time_part(WAIT_FOR_STORAGE, || self.wait_for_storage());
+        time_part(APPLY_TYPED_TEXT, || {
+            self.apply_action(
+                Action::Type {
+                    over,
+                    text: text.to_owned(),
+                },
+                self.last_event_time,
+            )
+        });
     }
 
     fn set_composing(&mut self, composition: Composition) {

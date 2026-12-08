@@ -416,3 +416,35 @@ fn the_typing_report_gives_the_host_s_parts_of_a_key_and_its_frame_beside_the_ki
     ));
     assert!(outcome.succeeded);
 }
+
+#[test]
+fn the_typing_report_gives_typing_over_the_selection_and_the_shell_s_steps_inside_it() {
+    let outcome = Fixture::new("speed_typing_type_over_selection")
+        .file(
+            "logs/typing/typing.log",
+            &typing_log_with_parts(
+                ONE_FRAME,
+                &(key_pressed(5010.0, 0.1) + &key_pressed(5020.0, 900.0)),
+                |_| {
+                    "apply_key_ms=0.400 type_over_selection_ms=1.400 \
+                     type_over_selection/read_selection_and_find_positions_ms=0.100 \
+                     type_over_selection/wait_for_storage_ms=0.200 type_over_selection/apply_typed_text_ms=1.000 \
+                     take_app_requests_ms=0.200"
+                },
+                "",
+            ),
+        )
+        .speed(&["typing", "--logs", "logs"]);
+
+    assert!(outcome.output.contains(
+        "| Parts of a typed key, milliseconds | Median | 95 in 100 within |\n\
+         |---|---|---|\n\
+         | apply_key | 0.400 | 0.400 |\n\
+         | type_over_selection | 1.400 | 1.400 |\n\
+         | read_selection_and_find_positions inside type_over_selection | 0.100 | 0.100 |\n\
+         | wait_for_storage inside type_over_selection | 0.200 | 0.200 |\n\
+         | apply_typed_text inside type_over_selection | 1.000 | 1.000 |\n\
+         | take_app_requests | 0.200 | 0.200 |\n"
+    ));
+    assert!(outcome.succeeded);
+}
