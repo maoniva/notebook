@@ -167,35 +167,36 @@ impl FrameLog {
         ));
     }
 
-    /// Writes the parts this thread timed since the frame before the last one presented was presented, taken with
-    /// `part_timing::take_timed_parts`, as [`FrameLog::frame_parts`] writes them. With part timing switched off no part
-    /// is taken, so nothing is written.
-    pub fn frame_parts_taken(&self) {
-        self.frame_parts(&part_timing::take_timed_parts());
-    }
-
-    /// Writes `parts`, the parts timed for the frame last presented, as one line right after its `frame N presented`,
-    /// or nothing when there are none:
+    /// Writes the parts this thread finished timing since this was last called, or since the program started, taken
+    /// with `part_timing::take_timed_parts`, as one line right after the `frame N presented` of the frame last
+    /// presented, or nothing when there are none, as with part timing switched off:
     ///
     /// `frame N parts: since_start_ms=<ms> unix_ms=<ms> <place>_ms=<ms> <place>_ms=<ms> ...`
     ///
-    /// The parts of frame N are those timed since frame N-1 was presented, so they belong to the key handled between
-    /// the two, whose `key pressed` line comes before this one. They are written in the order they started, a part
-    /// that ran more than once, such as each `stamp_values`, once for each run. A part's place is its name as its
-    /// caller gave it, words joined by `_` and no spaces, and a part that ran inside another is placed after that
-    /// part's name and a `/`, such as `stamp_values/notebook_view_ms=0.120` for a named part inside a stamp. Each
-    /// time is in milliseconds with three decimals.
-    pub fn frame_parts(&self, parts: &[TimedPart]) {
+    /// A host calls it after each frame it presents, so the parts of frame N are those timed since frame N-1 was
+    /// presented, such as those of a key handled between the two, whose `key pressed` line comes before this one. A
+    /// frame not presented writes no line, so its parts are written with the next frame presented. They are written
+    /// in the order they started, a part that ran more than once, such as each `stamp_values`, once for each run. A
+    /// part's place is its name as its caller gave it, words joined by `_` and no spaces, after the name of the part
+    /// it ran directly inside and a `/` when there is one, such as `stamp_values/notebook_view` for a named part
+    /// inside a stamp: only the direct one, so a part two deep is placed after its parent alone, and its parent's
+    /// own place is read from the parts written before it. Each time is in milliseconds with three decimals.
+    pub fn frame_parts_timed(&self) {
+        self.frame_parts(&part_timing::take_timed_parts());
+    }
+
+    fn frame_parts(&self, parts: &[TimedPart]) {
         if parts.is_empty() {
             return;
         }
         let places_and_times: Vec<String> = parts
             .iter()
             .map(|part| {
-                let place = part
-                    .inside
-                    .map_or(String::new(), |inside| format!("{inside}/"));
-                format!("{place}{}_ms={:.3}", part.name, milliseconds(part.took))
+                let place = part.inside.map_or_else(
+                    || part.name.to_owned(),
+                    |inside| format!("{inside}/{}", part.name),
+                );
+                format!("{place}_ms={:.3}", milliseconds(part.took))
             })
             .collect();
         self.write_line(&format!(

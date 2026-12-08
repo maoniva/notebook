@@ -18,6 +18,9 @@ path = "tests/main.rs"
 [lints]
 workspace = true
 
+[features]
+part-timing = ["part-timing/on"]
+
 [dependencies]
 drawing = { path = "../drawing" }
 host-contract = { path = "../host-contract" }
