@@ -198,7 +198,7 @@ fn note_header<A: Clone + 'static>(
         let label = derived("note header line label", move || {
             data.with(|header| header.lines[index].label.to_owned())
         });
-        let date = derived("note header line date", move || {
+        let date_words = derived("note header line date", move || {
             data.with(|header| header.lines[index].date.clone())
         });
         column(())
@@ -212,20 +212,16 @@ fn note_header<A: Clone + 'static>(
             .hit_kind(HitKind::Control)
             .on_press((props.dates_pressed)())
             .describe(Role::Button, label)
-            .describe_value(date)
+            .describe_value(date_words)
     };
     let place_in_set = derived("note header place in set", move || PlaceInSet {
         number: data.with(|header| header.number),
         count: look.with(|look| look.note_count),
     });
-    column((
-        line(0),
-        line(1),
-        note_actions_button(data, note, props),
-    ))
-    .style_from(data, |header| placed_at(header.place))
-    .describe(Role::Group, HEADER_LABEL)
-    .describe_place_in_set_from(place_in_set, |place| Some(*place))
+    column((line(0), line(1), note_actions_button(data, note, props)))
+        .style_from(data, |header| placed_at(header.place))
+        .describe(Role::Group, HEADER_LABEL)
+        .describe_place_in_set_from(place_in_set, |place| Some(*place))
 }
 
 fn note_actions_button<A: Clone + 'static>(

@@ -1,8 +1,8 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{App, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
-    ControlId, ControlState, ControlStates, DescribesControls, KitApp, KitParts, Length, PlaceInSet,
-    Placing, Role, Style, View, button, column,
+    ControlId, ControlState, ControlStates, DescribesControls, KitApp, KitParts, Length,
+    PlaceInSet, Placing, Role, Style, View, button, column,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
