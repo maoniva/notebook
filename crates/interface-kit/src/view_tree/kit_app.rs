@@ -29,6 +29,7 @@ use crate::view_tree::view::View;
 
 mod applying;
 mod drag_events;
+mod draining_wrapped;
 mod event_kinds;
 mod following;
 mod frame_parts;
@@ -455,22 +456,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.take_written_text_input();
         self.tell_text_input_of_changes();
-        let mut wrapped_requests = Vec::new();
-        let mut wake = None;
-        self.tree.drain_wrapped(&mut wrapped_requests);
-        self.tree.drain_scrollers(&mut wrapped_requests, &mut wake);
-        for request in wrapped_requests {
-            match request {
-                HostRequest::Frame => self.want_frame(),
-                HostRequest::WakeAt(at) => {
-                    wake = Some(wake.map_or(at, |earlier: HostTime| earlier.min(at)));
-                }
-                request => self.requests.request(request),
-            }
-        }
-        if let Some(at) = wake {
-            self.requests.request(HostRequest::WakeAt(at));
-        }
+        self.take_requests_of_wrapped_and_scrollers();
         self.requests.drain_host_requests(requests);
     }
 
