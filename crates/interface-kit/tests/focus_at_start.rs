@@ -132,11 +132,15 @@ fn search_field_described_late(values: &Values) -> View<Logged> {
     .named("root")
 }
 
-struct FocusKeeper {
-    keeps_focus_on: ControlId,
+thread_local! {
+    static FOCUS_TOLD: Cell<Option<ControlId>> = const { Cell::new(None) };
 }
 
-impl WrappedControl for FocusKeeper {
+struct FocusFollower {
+    keeps_focus_on: Option<ControlId>,
+}
+
+impl WrappedControl for FocusFollower {
     fn handle_event(&mut self, _: &HostEvent) -> Option<EventOutcome> {
         None
     }
@@ -150,22 +154,23 @@ impl WrappedControl for FocusKeeper {
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
 
     fn follow_views(&mut self, views: &ViewsSeen) {
-        if let Some(control) = views.focused_by_views {
-            self.keeps_focus_on = control;
+        FOCUS_TOLD.set(Some(views.focus.focused));
+        if let (Some(_), Some(control)) = (self.keeps_focus_on, views.focused_by_views) {
+            self.keeps_focus_on = Some(control);
         }
     }
 
     fn keyboard_focus(&self) -> Option<ControlId> {
-        Some(self.keeps_focus_on)
+        self.keeps_focus_on
     }
 }
 
-fn text_area_described_late_beside_a_focus_keeper(values: &Values) -> View<Logged> {
+fn text_area_described_late_beside_a_focus_follower(values: &Values) -> View<Logged> {
     text_area_described_late_after(
         wrapped(
-            "focus keeper",
-            FocusKeeper {
-                keeps_focus_on: ControlId::new("root", 0),
+            "focus follower",
+            FocusFollower {
+                keeps_focus_on: Some(ControlId::new("root", 0)),
             },
         )
         .style(sized(10.0, 10.0)),
@@ -305,13 +310,17 @@ fn the_focus_starts_on_a_control_focused_at_start_once_an_event_describes_it() {
 }
 
 #[test]
-fn a_control_focused_at_start_described_after_a_key_moved_the_focus_leaves_the_focus_there() {
+fn a_control_focused_at_start_described_after_a_key_moved_the_focus_leaves_the_focus_there_until_escape()
+ {
     let mut app = started(text_area_described_late, Haptics::NotPlayed);
     press_key(&mut app, 10, tab());
 
     press_key(&mut app, 20, Key::Named(NamedKey::Enter));
+    let after_described = focused(&app);
+    press_key(&mut app, 30, Key::Named(NamedKey::Escape));
 
-    assert_eq!(focused(&app), [ControlId::new("button", 0)]);
+    assert_eq!(after_described, [ControlId::new("button", 0)]);
+    assert_eq!(focused(&app), [ControlId::new("text area", 0)]);
     assert_eq!(logged(&app), "Pressed(\"button\")");
 }
 
@@ -355,7 +364,7 @@ fn escape_gives_the_focus_back_to_a_control_focused_at_start_that_an_event_descr
 #[test]
 fn a_wrapped_control_that_keeps_the_focus_is_told_of_a_late_start_and_keeps_it_there() {
     let mut app = started(
-        text_area_described_late_beside_a_focus_keeper,
+        text_area_described_late_beside_a_focus_follower,
         Haptics::NotPlayed,
     );
 
@@ -390,60 +399,42 @@ fn the_host_s_text_input_starts_for_a_text_field_focused_at_start_that_an_event_
 }
 
 #[derive(Debug, Default)]
-struct WarmedModel {
+struct TextAreaShownByWarmUp {
     text_area_shown: Cell<bool>,
 }
 
-fn shown_values(model: &WarmedModel) -> Reactive<bool> {
+fn text_area_shown_value(model: &TextAreaShownByWarmUp) -> Reactive<bool> {
     Reactive::new("text area shown", model.text_area_shown.get())
 }
 
-fn stamp_shown(model: &WarmedModel, shown: &Reactive<bool>) {
+fn stamp_text_area_shown(model: &TextAreaShownByWarmUp, shown: &Reactive<bool>) {
     shown.set(model.text_area_shown.get());
-}
-
-thread_local! {
-    static FOCUS_TOLD: Cell<Option<ControlId>> = const { Cell::new(None) };
-}
-
-struct FocusWatcher;
-
-impl WrappedControl for FocusWatcher {
-    fn handle_event(&mut self, _: &HostEvent) -> Option<EventOutcome> {
-        None
-    }
-
-    fn draw(&mut self, _: &mut DisplayList) {}
-
-    fn hit_kind(&self, _: Point) -> HitKind {
-        HitKind::Background
-    }
-
-    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
-
-    fn follow_views(&mut self, views: &ViewsSeen) {
-        FOCUS_TOLD.set(Some(views.focus.focused));
-    }
 }
 
 fn text_area_shown_by_the_warm_up(shown: &Reactive<bool>) -> View<Logged> {
     column((
-        wrapped("focus watcher", FocusWatcher).style(sized(10.0, 10.0)),
+        wrapped(
+            "focus watcher",
+            FocusFollower {
+                keeps_focus_on: None,
+            },
+        )
+        .style(sized(10.0, 10.0)),
         shown_when(*shown, "warmed text area", NoProps, text_area),
     ))
     .named("root")
 }
 
-const fn no_other_events(_: &WarmedModel, _: &HostEvent) -> Option<Logged> {
+const fn no_other_events(_: &TextAreaShownByWarmUp, _: &HostEvent) -> Option<Logged> {
     None
 }
 
 #[test]
 fn a_warm_up_that_shows_a_view_focused_at_start_leaves_the_focus_on_the_main_control() {
     let mut app = KitApp::new(KitParts {
-        model: WarmedModel::default(),
-        make_values: shown_values,
-        stamp_values: stamp_shown,
+        model: TextAreaShownByWarmUp::default(),
+        make_values: text_area_shown_value,
+        stamp_values: stamp_text_area_shown,
         root: text_area_shown_by_the_warm_up,
         apply: |model, _| model,
         other_events: no_other_events,

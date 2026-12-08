@@ -11,9 +11,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn lay_out_and_start_focus(&mut self, area: AppArea) -> ControlId {
         self.lay_out(area.size, area.scale.0);
-        let focused_before_start = self.focus.focused();
+        let focus_before_late_start = self.focus.focused();
         self.start_focus_when_first_described();
-        focused_before_start
+        focus_before_late_start
     }
 
     fn start_focus_when_first_described(&mut self) {

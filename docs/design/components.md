@@ -390,7 +390,8 @@ app area's size.
   marked `focused_at_start` has the focus when the app starts. When no such view describes a control then, as the
   notebook view does only once the library is open, the first one described gets it after the event or frame in
   which it is first described, if the focus is on the main control then, however it got back there; a warm-up
-  starts nothing (#536). The host's text input follows, and the wrapped controls are told a view took the focus. Escape that no view takes, a focused control that is
+  starts nothing (#536). The host's text input follows, and the wrapped controls are told a view took the focus.
+  Escape that no view takes, a focused control that is
   gone or disabled when the next key comes, and `FocusRequest::BackToStart` share one rule
   (`KeyboardFocus::go_back_to_start`, #534): the focus goes back to the view focused at start while it is described
   and not disabled, and to the main control otherwise, Escape from the main control too, so in the notebook the

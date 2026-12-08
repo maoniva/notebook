@@ -384,9 +384,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         if self.tree.reads_changed_after(revision_before) || is_about_the_host(&event) {
             self.want_frame();
             if let Some(state) = self.state {
-                let focused_before_start = self.lay_out_and_start_focus(state.area);
+                let focus_before_late_start = self.lay_out_and_start_focus(state.area);
                 self.follow_text_input();
-                self.tell_wrapped_of_views(Some(focused_before_start));
+                self.tell_wrapped_of_views(Some(focus_before_late_start));
             }
         }
         if self.tree.take_reveals(event.time) {
@@ -406,9 +406,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             self.drawn_again.clear();
             return last.clone();
         }
-        let focused_before_start = self.lay_out_and_start_focus(state.area);
+        let focus_before_late_start = self.lay_out_and_start_focus(state.area);
         self.follow_text_input();
-        self.tell_wrapped_of_views_and_end_stale_focus_wait(focused_before_start);
+        self.tell_wrapped_of_views_and_end_stale_focus_wait(focus_before_late_start);
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {
