@@ -1,8 +1,8 @@
 use std::time::Duration;
 
-use host_contract::{HostTime, Key};
+use host_contract::{HostEventKind, HostRequest, HostTime, Key, TextInputRequest};
 use host_linux::{KeyPress, SurfaceSize, WindowHost};
-use host_test_apps::{ControlsApp, ControlsPage};
+use host_test_apps::{ControlsApp, ControlsPage, DocumentApp};
 use part_timing::{TimedPart, take_timed_parts};
 
 const SURFACE: SurfaceSize = SurfaceSize {
@@ -68,6 +68,30 @@ fn a_key_press_and_its_frame_time_the_host_s_parts_apart_and_beside_the_kit_s() 
             part("keep_frame_copy", None, 1),
             part("take_app_requests", None, 3),
             part("drain_requests", Some("take_app_requests"), 1),
+            part("pass_thread_wakes", None, 1),
+        ]
+    );
+}
+
+#[test]
+fn a_take_of_the_app_s_requests_that_ends_composing_is_one_part() {
+    let mut host = WindowHost::new(
+        DocumentApp::holding("ab", (2, 2)).responding(|kind| match kind {
+            HostEventKind::Key(_) => vec![HostRequest::TextInput(TextInputRequest::EndComposing)],
+            _ => Vec::new(),
+        }),
+        SURFACE,
+        at(0),
+    );
+    let _parts_of_the_start = take_timed_parts();
+    part_timing::set_part_timing_clock(part_timing::part_timing_clock_counting_reads);
+
+    host.press_key(letter_n(), at(10));
+
+    assert_eq!(
+        take_timed_parts(),
+        [
+            part("take_app_requests", None, 1),
             part("pass_thread_wakes", None, 1),
         ]
     );

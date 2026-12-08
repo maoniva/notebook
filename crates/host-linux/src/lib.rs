@@ -7,8 +7,8 @@
 //!
 //! With part timing's switch on, as in the speed measurement's build or through the crate's feature `part-timing` for
 //! its tests, the host times its own work around the app as parts of their own (rule 29): `take_app_requests` after
-//! each call of the app, `pass_thread_wakes`' check for a wake from a thread, and `after_events` after each window
-//! event.
+//! each event it passes the app and each frame, `pass_thread_wakes`' check for a wake from a thread, and
+//! `after_events` after each window event.
 //!
 //! The crate holds nothing on any other platform.
 #![cfg(target_os = "linux")]
