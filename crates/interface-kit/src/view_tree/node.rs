@@ -106,6 +106,7 @@ pub struct Node<A> {
     layout_children: Vec<NodeId>,
     rect: Rect,
     drawn_place: Point,
+    shown_area: Rect,
     visit_timing: VisitTiming,
     _scope_owners: Vec<ScopeOwner>,
 }
@@ -288,6 +289,7 @@ impl<A: Clone + 'static> Node<A> {
             layout_children: Vec::new(),
             rect: Rect::default(),
             drawn_place: Point::default(),
+            shown_area: Rect::default(),
             visit_timing: view.visit_timing,
             _scope_owners: view.scope_owners,
         }

@@ -1,5 +1,5 @@
 use interface_kit::{
-    DrawnSidebarPanel, Pane, PanesPlace, SidePanelsPlace, View, column, component, panes,
+    DrawnSidebarPanel, Pane, PanesPlace, Role, SidePanelsPlace, View, column, component, panes,
     side_panels,
 };
 use notebook_info_sidebar::{
@@ -155,7 +155,11 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             Pane {
                 name: "strip notes sidebar",
                 share: notes_share,
-                view: props.sidebars.notes_sidebar_views(),
+                view: described_side_pane(
+                    notebook_notes_sidebar::NOTES_SIDEBAR.control,
+                    "Notes Sidebar",
+                    props.sidebars.notes_sidebar_views(),
+                ),
             },
             Pane {
                 name: "strip notebook view",
@@ -169,10 +173,26 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             Pane {
                 name: "strip info sidebar",
                 share: info_share,
-                view: props.sidebars.info_sidebar_views(),
+                view: described_side_pane(
+                    crate::shell::INFO_SIDEBAR.control,
+                    "Info Sidebar",
+                    props.sidebars.info_sidebar_views(),
+                ),
             },
         ],
     )
+}
+
+fn described_side_pane(
+    name: &'static str,
+    label: &'static str,
+    sidebar_views: View<AppNews>,
+) -> View<AppNews> {
+    column((sidebar_views,))
+        .named(name)
+        .style(WHOLE_AREA)
+        .describe(Role::Group, label)
+        .described_where_shown()
 }
 
 pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {

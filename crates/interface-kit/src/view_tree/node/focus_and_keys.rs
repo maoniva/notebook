@@ -305,6 +305,13 @@ impl<A: Clone + 'static> Node<A> {
         let (Some(description), Some(id)) = (&self.description, self.control_id()) else {
             return;
         };
+        let mut rect = Rect::new(place, self.rect.size);
+        if description.where_shown {
+            let Some(shown) = rect.overlap(self.shown_area) else {
+                return;
+            };
+            rect = shown;
+        }
         let states = description
             .states_from
             .as_ref()
@@ -317,7 +324,7 @@ impl<A: Clone + 'static> Node<A> {
             role: description.role,
             label: (description.label)(),
             value: description.value.as_ref().map(|value| value()),
-            rect: Rect::new(place, self.rect.size),
+            rect,
             states: states.with_if(ControlState::Focused, Some(id) == own_focused),
             place_in_set: None,
             problem: None,

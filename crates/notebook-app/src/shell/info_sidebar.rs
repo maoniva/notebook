@@ -13,6 +13,9 @@ use notebook_model::NoteId;
 use super::NotebookShell;
 use super::toolbar::theme_for;
 
+/// The info sidebar as a group, which its note headers and buttons are parts of.
+pub const INFO_SIDEBAR: ControlId = ControlId::new("info sidebar", 0);
+
 const RELATIVE_DATES_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
 impl NotebookShell {
@@ -174,7 +177,7 @@ impl NotebookShell {
         let mut descriptions = ControlDescriptions::default();
         if let Some(info) = self.sidebars.info.as_ref() {
             info.describe(
-                ControlId::new("info sidebar", 0),
+                INFO_SIDEBAR,
                 (self.sidebars.note_actions.as_ref())
                     .filter(|open| !matches!(open.shows, NoteActionsShows::Dialog(_)))
                     .map(|open| open.note),

@@ -79,6 +79,7 @@ pub struct ViewDescription {
     pub value: Option<Box<dyn Fn() -> String>>,
     pub states: ControlStates,
     pub states_from: Option<Box<dyn Fn() -> ControlStates>>,
+    pub where_shown: bool,
 }
 
 /// One part of the interface as a set-up returns it, before the kit mounts it into the view tree: its style, its

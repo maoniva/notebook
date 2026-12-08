@@ -4,9 +4,8 @@ use host_contract::{
     PointerShape, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use interface_kit::{
-    ControlDescriptions, ControlId, DrawnSidebarButton, DrawnSidebarPanel,
-    OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars,
-    SidebarsRoom, SidebarsSizes,
+    ControlDescriptions, DrawnSidebarButton, DrawnSidebarPanel, OpenSidebars as OpenSides,
+    SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars, SidebarsRoom, SidebarsSizes,
 };
 use notebook_drawing::{
     INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, LONGEST_TEXT_WIDTH,
@@ -287,23 +286,19 @@ impl NotebookShell {
         response.taken
     }
 
-    /// The strip's two groups, or the desktop sidebars' panels.
+    /// The desktop sidebars' panels.
     #[must_use]
     pub fn sidebars_described(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
-        self.describe_strip(&mut descriptions);
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
             return descriptions;
         };
         for (side, sidebar) in [
             (
                 SidebarSide::Left,
-                (ControlId::new("notes sidebar", 0), "Notes Sidebar"),
+                (notebook_notes_sidebar::NOTES_SIDEBAR, "Notes Sidebar"),
             ),
-            (
-                SidebarSide::Right,
-                (ControlId::new("info sidebar", 0), "Info Sidebar"),
-            ),
+            (SidebarSide::Right, (super::INFO_SIDEBAR, "Info Sidebar")),
         ] {
             for description in sidebars.describe_side(side, sidebar) {
                 descriptions.push(description);
