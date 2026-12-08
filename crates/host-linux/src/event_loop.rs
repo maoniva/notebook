@@ -13,6 +13,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
 use super::file_key_store::FileKeyStore;
+use super::timed_parts::AFTER_EVENTS;
 use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{WheelDelta, WindowHost};
 use super::window_parts::{
@@ -24,8 +25,6 @@ use super::x11_clipboard::X11Clipboard;
 use super::{RunError, WindowOptions};
 use host_shared::{AppActivity, FrameLog, WarmUp};
 use part_timing::time_part;
-
-use crate::timed_parts::AFTER_EVENTS;
 
 mod keys;
 mod warming_up;

@@ -154,7 +154,7 @@ fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of
 const FIRST_STEP_OF_TYPING_OVER_A_RANGE: &str = "read_selection_and_find_positions";
 
 #[test]
-fn typing_a_letter_over_the_selection_times_reading_it_waiting_for_storage_and_applying_the_text_apart()
+fn typing_a_letter_over_the_selection_times_its_three_steps_apart_between_the_key_and_the_requests_drained_after_it()
  {
     let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
     host.refresh();
@@ -164,13 +164,13 @@ fn typing_a_letter_over_the_selection_times_reading_it_waiting_for_storage_and_a
     host.send_key(character_key("n", Modifiers::NONE, KeyState::Pressed));
 
     let parts_of_the_key = take_timed_parts();
-    let names_at_the_top: Vec<&str> = parts_of_the_key
+    let order_of_the_key_s_parts_at_the_top: Vec<&str> = parts_of_the_key
         .iter()
         .filter(|timed| timed.inside.is_none())
         .map(|timed| timed.name)
         .collect();
     assert_eq!(
-        names_at_the_top,
+        order_of_the_key_s_parts_at_the_top,
         [
             "apply_key",
             "drain_requests",

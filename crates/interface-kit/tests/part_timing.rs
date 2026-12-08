@@ -8,7 +8,8 @@ use part_timing::{
 
 use crate::text_field_views::{self, press, type_into_focused};
 use crate::view_tree::logged_app::{
-    Log, Logged, Model, Values, letter, log_view, logged, press_key, started, started_with,
+    Log, Logged, Model, Values, letter, log_view, logged, press_key, started,
+    started_keeping_the_last_frame_when,
 };
 use crate::view_tree::{at, frame_at, sized};
 
@@ -160,7 +161,7 @@ const fn kept_once_logged(model: &Model) -> bool {
 fn started_keeping_the_last_frame_once_logged(
     root: fn(&Values) -> View<Logged>,
 ) -> KitApp<Model, Values, Logged> {
-    started_with(root, Haptics::NotPlayed, kept_once_logged)
+    started_keeping_the_last_frame_when(root, Haptics::NotPlayed, kept_once_logged)
 }
 
 #[test]

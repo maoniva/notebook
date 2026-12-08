@@ -4,7 +4,7 @@ use winit::keyboard::{ModifiersState, NamedKey as WinitNamedKey};
 
 use crate::window_host::{KeyPress, WindowHost};
 
-pub fn modifiers_of(state: ModifiersState) -> Modifiers {
+pub(super) fn modifiers_of(state: ModifiersState) -> Modifiers {
     [
         (state.shift_key(), ModifierKey::Shift),
         (state.control_key(), ModifierKey::Control),
@@ -16,7 +16,7 @@ pub fn modifiers_of(state: ModifiersState) -> Modifiers {
     .fold(Modifiers::NONE, |modifiers, (_, key)| modifiers.with(key))
 }
 
-pub const fn is_key_press(event: &WindowEvent) -> bool {
+pub(super) const fn is_key_press(event: &WindowEvent) -> bool {
     matches!(
         event,
         WindowEvent::KeyboardInput {
@@ -30,7 +30,11 @@ pub const fn is_key_press(event: &WindowEvent) -> bool {
     )
 }
 
-pub fn pass_key<A: App>(host: &mut WindowHost<A>, event: &winit::event::KeyEvent, now: HostTime) {
+pub(super) fn pass_key<A: App>(
+    host: &mut WindowHost<A>,
+    event: &winit::event::KeyEvent,
+    now: HostTime,
+) {
     let key = key_of(&event.logical_key);
     match event.state {
         ElementState::Pressed => host.press_key(

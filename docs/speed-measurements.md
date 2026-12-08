@@ -480,6 +480,7 @@ between the load and the new parts' own cost. The three reports and logs are kep
 Closing ticket #555, from the records above: #543's "The parts of a typed key" found about 2.8 ms of a key's 4.2 to
 4.3 ms in no part, and #558's "Where a typed key's work outside the parts goes" and #559's "The edit of a typed key"
 timed it. No run was made for this summary; the medians are those of #558's and #559's runs, which do not add exactly.
+Each figure left in no part is from #559's runs, counted key by key as its record says.
 
 - **Of the 1.7 ms of handling outside `apply_key`**, the edit itself, `apply_typed_text` inside the Linux host's
   `type_over_selection`, holds 1.43 to 1.50 ms, nearly all of it; then the event loop's `after_events` 0.14 to 0.15
@@ -494,7 +495,7 @@ timed it. No run was made for this summary; the medians are those of #558's and 
 - **Left in no part** is 0.044 to 0.048 ms of a key's work at the median, about 1 in 100, under the tenth #555 aimed
   at. What no part holds is listed in "What part timing leaves untimed" below.
 - **The instrument's own cost.** #558's runs were made before #546's timed views merged, so its `layout` and
-  `display_list`, 0.269 to 0.287 and 0.297 to 0.308 ms at the median, compare with #543's, 0.274 to 0.281 and 0.299
+  `display_list`, 0.269 to 0.287 and 0.297 to 0.308 ms at the median, compare with #543's, 0.270 to 0.281 and 0.299
   to 0.305 ms, with no check of the recorder in each view's visit; #546's 0.306 to 0.335 and 0.326 to 0.339 ms are
   higher by that check and the load, as its record says. #559's runs hold #546's timed views too.
 
@@ -624,18 +625,17 @@ half a microsecond:
 
 ### The hidden toolbar's views in a typed key's frame
 
-Measured on 8 December 2026 by ticket #546, three runs of `livetree task speed-typing` at one sitting under the
-quiet lease, on `phase-3.2-component-kit` with #543 in and the toolbar's views timed view by view (`View::timed`),
-the build switch `part-timing` on, at a load average of 6.26, 2.45 and 3.57 after each run; the toolbar's
-medians are the same in all three, so the first run's higher load did not move them. The measurement types before
-it selects anything, so the toolbar was never shown in these runs, nor in the test below: they measure a toolbar
-that is hidden from the start, not one a key hid. While it is hidden a typed key's handling and frame still visit all seven
-of its views, `toolbar`, `toolbar animation`,
-`toolbar rows`, `toolbar bar`, `toolbar menu`, `paste control slot` and `shown when`, in each pass: the
-view tree's update and the reading of the layout of each of the frame's layouts, and the display list, as
-`a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing` in
-`notebook-app`'s tests holds. Its `toolbar input` is not mounted while hidden. The visits' time per key, summed over
-the key's runs of each pass, the median and 95 in 100, in milliseconds:
+Measured on 8 December 2026 by ticket #546, three runs of `livetree task speed-typing` at one sitting under the quiet
+lease, on `phase-3.2-component-kit` with #543 in and the toolbar's views timed view by view (`View::timed`), the build
+switch `part-timing` on, at a load average of 6.26, 2.45 and 3.57 after each run; the toolbar's medians are the same in
+all three, so the first run's higher load did not move them. The measurement types before it selects anything, so the
+toolbar was never shown in these runs, nor in the test below: they measure a toolbar that is hidden from the start, not
+one a key hid. While it is hidden a typed key's handling and frame still visit all seven of its views, `toolbar`,
+`toolbar animation`, `toolbar rows`, `toolbar bar`, `toolbar menu`, `paste control slot` and `shown when`, in each pass:
+the view tree's update and the reading of the layout of each of the frame's layouts, and the display list, as
+`a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing` in `notebook-app`'s
+tests holds. Its `toolbar input` is not mounted while hidden. The visits' time per key, summed over the key's runs of
+each pass, the median and 95 in 100, in milliseconds:
 
 | Run | In the view tree's update | In reading the layout | In the display list | All three, medians | The work for one keystroke, median |
 |---|---|---|---|---|---|
