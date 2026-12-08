@@ -313,6 +313,45 @@ Keys: 200, of which 200 were presented in one frame each
   with the stamp inside it 0.029 ms, so that second is spent in handling the key, not in a stamp, layout or the
   display list. The report leaves it out as not typed.
 
+### The values a stamp builds only to compare
+
+Measured on 8 December 2026 by ticket #544, three runs of `livetree task speed-typing` at one sitting, on
+`phase-3.2-component-kit` with each value `stamp_values` builds only to compare with the kept one timed as a part of
+its own, at a load average of 3.9 to 9.8 from work outside `livetree`: 9.75 before run 1 and 8.01 after, 8.65 before
+run 2 and 6.66 after, 6.66 before run 3 and 3.93 after. In each run 200 keys were typed and 200 had timed parts, 2
+stamps per key. The work for one keystroke took 95 in 100 within 4.82, 4.93 and 4.97 ms, the median 4.04, 4.06 and
+4.33 ms, and a key press to its frame 99 in 100 within 12.17, 10.83 and 12.91 ms.
+
+Each value's median and 95 in 100 for one key, in milliseconds, in the stamp inside `apply_key` and in the frame's
+stamp, from the three reports; the reports and the log print to the thousandth of a millisecond, so 0.000 is under
+half a microsecond:
+
+| Value built in a stamp | Inside `apply_key`, median | 95 in 100 | The frame's stamp, median | 95 in 100 |
+|---|---|---|---|---|
+| `note_list_look` | 0.008, 0.008, 0.008 | 0.010, 0.012, 0.013 | 0.007, 0.006, 0.007 | 0.010, 0.010, 0.011 |
+| `sidebars_described` | 0.005, 0.005, 0.005 | 0.006, 0.006, 0.006 | 0.004, 0.004, 0.004 | 0.006, 0.006, 0.006 |
+| `notebook_view_described` | 0.001, 0.001, 0.001 | 0.002, 0.002, 0.002 | 0.001, 0.001, 0.001 | 0.002, 0.002, 0.002 |
+| `composition` (a clone) | 0.000, 0.000, 0.000 | 0.001, 0.001, 0.001 | 0.000, 0.000, 0.000 | 0.000, 0.000, 0.000 |
+| `search_text` (a clone), `info_sidebar_notes`, `toolbar_descriptions`, `new_note_control_described`, `info_sidebar_described` | 0.000 each | 0.000 each | 0.000 each | 0.000 each |
+| The whole stamp | 0.082, 0.081, 0.083 | 0.117, 0.118, 0.112 | 0.238, 0.237, 0.263 | 0.351, 0.343, 0.363 |
+| `draw_notebook_view_when_due` | 0.001, 0.001, 0.001 | 0.001, 0.001, 0.001 | 0.177, 0.175, 0.196 | 0.260, 0.264, 0.267 |
+
+- **The built values** take about 0.015 ms of the stamp inside `apply_key` and 0.012 ms of the frame's at the median,
+  95 in 100 within 0.021 and 0.018 ms, summed for each stamp from the third run's log (the runs write over one
+  another's logs). That is under 0.03 ms a key of the 4.0 to 4.3 ms, two thirds of it the note list's look and the
+  sidebars' descriptions.
+- **The rest of a stamp** is the facts it only copies and compares and its other steps (forgetting the overlays of
+  openers gone, reading the notes found and sending a search asked for), which no part holds: the stamp less its
+  parts, 0.068 ms inside `apply_key` and 0.051 ms in the frame at the median, 95 in 100 within 0.090 and 0.076 ms,
+  from the same log.
+- **The stamp with nothing changed** is the frame's: it follows the stamp inside `apply_key` with only the frame's
+  time between them. Its drawing of the notebook view is the drawing the key made due, not work done twice; without
+  it the stamp is about 0.06 ms, 0.012 ms built and 0.051 ms copied, compared and the other steps.
+- **Skipping a stamp with nothing changed is not worth a ticket.** Once #539 stops building values to compare, what a
+  skip would save is the copied part, at most 0.05 ms of a key's 4.0 to 4.3 ms, about 1 in 80 and a sixth of the
+  0.29 ms the median moved between these three runs, against a kit that would have to know nothing changed since the
+  last stamp. No ticket was filed, and #540 stays closed.
+
 ## A first use on Linux
 
 Measured on 5 December 2026 by ticket #301 with `livetree task speed -- first-use-arrangements`, under the quiet
