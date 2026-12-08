@@ -51,6 +51,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.send_any_pointer(event);
             self.offer_to_wrapped_over(event, views_first)
         };
+        if settled.is_none() && self.offer_to_panes(event) {
+            return (EventOutcome::Handled, false);
+        }
         let mut taken_by_wrapped = settled.is_some();
         let taken_by_scroller =
             (!taken_by_wrapped || is_about_the_app(event)) && self.tree.offer_to_scrollers(event);

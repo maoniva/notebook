@@ -4,16 +4,19 @@ use std::rc::Rc;
 use drawing::{Colour, DisplayItem, DisplayList, Group, Layer};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
-    App, Frame, HostEvent, HostEventKind, HostTime, PointerEvent, PointerKind, PointerPhase,
+    App, EventOutcome, Frame, HostEvent, HostEventKind, HostTime, PointerEvent, PointerKind,
+    PointerPhase,
 };
 use interface_kit::{
-    DescribesControls, DrawContext, KitApp, KitParts, Length, Pane, PanePlace, Panes,
-    PanesResponse, PanesRoom, Role, Style, View, column, component, panes, panes_place,
+    DescribesControls, DrawContext, KitApp, KitParts, Length, Pane, PanePlace, Panes, PanesRoom,
+    Role, Style, View, column, component, panes, panes_place,
 };
-use reactive_values::{CheckSwitch, set_check_switch};
+use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
 use crate::support::pointer;
 use crate::view_tree::{at, frame_at, never_kept, state};
+
+mod fingers;
 
 const SHARES: [f64; 3] = [1.0, 1.0, 0.6];
 const FIRST: usize = 0;
@@ -25,6 +28,29 @@ enum Asked {
     Show(usize),
     JumpTo(usize),
     LayOut(PanesRoom),
+    MayPan(bool),
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct PanesSent {
+    pan_started: Option<(PointerPhase, HostTime)>,
+    settled: Option<usize>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Heard {
+    outcome: EventOutcome,
+    sent: PanesSent,
+}
+
+impl Heard {
+    const fn pan_started(&self) -> bool {
+        self.sent.pan_started.is_some()
+    }
+
+    const fn settled(&self) -> Option<usize> {
+        self.sent.settled
+    }
 }
 
 #[derive(Debug, Default)]
@@ -32,20 +58,24 @@ struct PanesUnderTest {
     panes: Option<Panes>,
     asked: Option<Asked>,
     may_pan: bool,
-    responses: Vec<PanesResponse>,
+    sent: PanesSent,
+    followed: Vec<(PointerPhase, HostTime)>,
 }
 
 type Model = Rc<RefCell<PanesUnderTest>>;
 
 #[derive(Clone, Copy, Debug)]
 enum Action {
-    Finger(PointerEvent, HostTime),
+    Followed(PointerEvent, HostTime),
+    PanStarted(PointerEvent, HostTime),
+    Settled(usize),
     Asked,
 }
 
 #[derive(Clone, Copy)]
 struct Values {
     place: interface_kit::PanesPlace,
+    may_pan: Reactive<bool>,
 }
 
 const fn room(width: f32) -> PanesRoom {
@@ -57,28 +87,41 @@ const fn room(width: f32) -> PanesRoom {
 
 fn make_values(model: &Model) -> Values {
     let place = panes_place("panes shift");
-    model.borrow_mut().panes = Some(Panes::new(place, &SHARES, room(400.0), MIDDLE));
-    Values { place }
+    let mut under_test = model.borrow_mut();
+    under_test.panes = Some(Panes::new(place, &SHARES, room(400.0), MIDDLE));
+    Values {
+        place,
+        may_pan: Reactive::new("panes may pan", under_test.may_pan),
+    }
 }
 
-const fn stamp_values(_: &Model, _: &Values) {}
+fn stamp_values(model: &Model, values: &Values) {
+    let may_pan = model.borrow().may_pan;
+    if values.may_pan.get_untracked_for_kit() != may_pan {
+        values.may_pan.set(may_pan);
+    }
+}
 
 fn apply(model: Model, action: Action) -> Model {
     {
         let mut under_test = model.borrow_mut();
-        let may_pan = under_test.may_pan;
         let asked = under_test.asked.take();
         let PanesUnderTest {
-            panes, responses, ..
+            panes,
+            sent,
+            may_pan,
+            followed,
+            ..
         } = &mut *under_test;
         let panes = panes.as_mut().expect("the panes are made at set-up");
         match (action, asked) {
-            (Action::Finger(finger, time), _) => {
-                responses.push(panes.handle_finger(&finger, may_pan, time));
-            }
+            (Action::Followed(finger, time), _) => followed.push((finger.phase, time)),
+            (Action::PanStarted(finger, time), _) => sent.pan_started = Some((finger.phase, time)),
+            (Action::Settled(pane), _) => sent.settled = Some(pane),
             (Action::Asked, Some(Asked::Show(pane))) => panes.show(pane),
             (Action::Asked, Some(Asked::JumpTo(pane))) => panes.jump_to(pane),
             (Action::Asked, Some(Asked::LayOut(room))) => panes.lay_out(room),
+            (Action::Asked, Some(Asked::MayPan(may))) => *may_pan = may,
             (Action::Asked, None) => {}
         }
     }
@@ -87,7 +130,6 @@ fn apply(model: Model, action: Action) -> Model {
 
 const fn other_events(_: &Model, event: &HostEvent) -> Option<Action> {
     match &event.kind {
-        HostEventKind::Pointer(finger) => Some(Action::Finger(*finger, event.time)),
         HostEventKind::Wake => Some(Action::Asked),
         _ => None,
     }
@@ -116,7 +158,7 @@ fn side_pane_content(label: &'static str) -> View<Action> {
         .described_where_shown()
 }
 
-fn panes_under_test(values: &Values) -> View<Action> {
+fn panes_with(values: &Values, middle: fn(()) -> View<Action>) -> View<Action> {
     panes(
         values.place,
         vec![
@@ -128,7 +170,7 @@ fn panes_under_test(values: &Values) -> View<Action> {
             Pane {
                 name: "middle pane",
                 share: SHARES[MIDDLE],
-                view: component("middle", (), pane_content),
+                view: component("middle", (), middle),
             },
             Pane {
                 name: "last pane",
@@ -137,6 +179,11 @@ fn panes_under_test(values: &Values) -> View<Action> {
             },
         ],
     )
+    .panned_by_finger(values.may_pan, Action::PanStarted, Action::Settled)
+}
+
+fn panes_under_test(values: &Values) -> View<Action> {
+    panes_with(values, pane_content)
 }
 
 struct Run {
@@ -169,6 +216,7 @@ fn described_panes_under_test(values: &Values) -> View<Action> {
             },
         ],
     )
+    .panned_by_finger(values.may_pan, Action::PanStarted, Action::Settled)
 }
 
 fn started_with(root: fn(&Values) -> View<Action>) -> Run {
@@ -195,11 +243,17 @@ fn started_with(root: fn(&Values) -> View<Action>) -> Run {
 }
 
 impl Run {
-    fn finger(&mut self, phase: PointerPhase, x: f32, millis: u64) -> PanesResponse {
-        let event = pointer(PointerKind::Finger, phase, x, 300.0);
-        self.app
+    fn finger(&mut self, phase: PointerPhase, x: f32, millis: u64) -> Heard {
+        self.finger_at(phase, Point::new(x, 300.0), millis)
+    }
+
+    fn finger_at(&mut self, phase: PointerPhase, position: Point, millis: u64) -> Heard {
+        let event = pointer(PointerKind::Finger, phase, position.x, position.y);
+        let outcome = self
+            .app
             .handle_event(at(millis, HostEventKind::Pointer(event)));
-        self.model.borrow_mut().responses.pop().unwrap_or_default()
+        let sent = std::mem::take(&mut self.model.borrow_mut().sent);
+        Heard { outcome, sent }
     }
 
     fn ask(&mut self, asked: Asked, millis: u64) {
@@ -263,7 +317,7 @@ fn a_moderate_swipe_of_240_a_second_to_120_changes_pane_as_its_momentum_would_ca
     run.finger(PointerPhase::Down, 100.0, 0);
     run.drag(finger_at(120.0, 10), finger_at(240.0, 510), 25);
     let up = run.finger(PointerPhase::Up, 240.0, 510);
-    assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(up.settled(), Some(FIRST));
     assert_eq!(run.middle_at(5000), 400.0);
 }
 
@@ -294,7 +348,7 @@ fn a_pan_starts_once_the_finger_moves_twelve_sideways_and_the_panes_follow_it_fr
     run.finger(PointerPhase::Down, 200.0, 0);
     let short = run.finger(PointerPhase::Move, 210.0, 10);
     let started = run.finger(PointerPhase::Move, 220.0, 20);
-    assert_eq!((short.pan_started, started.pan_started), (false, true));
+    assert_eq!((short.pan_started(), started.pan_started()), (false, true));
     assert_eq!(run.middle_at(20), 0.0);
     run.finger(PointerPhase::Move, 320.0, 40);
     let places = run.places();
@@ -310,7 +364,7 @@ fn a_slow_pan_let_go_goes_to_the_nearest_resting_place_on_the_settle() {
     run.finger(PointerPhase::Move, 320.0, 40);
     run.finger(PointerPhase::Move, 320.0, 300);
     let up = run.finger(PointerPhase::Up, 320.0, 300);
-    assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(up.settled(), Some(MIDDLE));
     assert_eq!(run.middle_at(350), 77.25);
     assert!(!run.is_still());
     assert_eq!(run.middle_at(1300), 0.0);
@@ -325,7 +379,7 @@ fn a_flick_goes_on_to_the_next_resting_place_at_the_fingers_speed() {
     run.finger(PointerPhase::Move, 170.0, 30);
     run.finger(PointerPhase::Move, 230.0, 50);
     let up = run.finger(PointerPhase::Up, 230.0, 50);
-    assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(up.settled(), Some(FIRST));
     assert_eq!(run.middle_at(100), 231.88);
 }
 
@@ -381,7 +435,7 @@ fn a_flick_against_the_end_of_its_reach_settles_there_from_rest() {
     run.finger(PointerPhase::Move, 80.0, 2010);
     run.finger(PointerPhase::Move, 40.0, 2020);
     let up = run.finger(PointerPhase::Up, 40.0, 2020);
-    assert_eq!(up.settled, Some(LAST));
+    assert_eq!(up.settled(), Some(LAST));
     assert_eq!(run.middle_at(2030), -240.0);
     assert!(run.is_still());
 }
@@ -393,10 +447,10 @@ fn a_touch_while_the_panes_settle_holds_them_where_they_show_and_a_lift_without_
     run.ask(Asked::Show(FIRST), 0);
     assert_eq!(run.middle_at(50), 91.01);
     let down = run.finger(PointerPhase::Down, 200.0, 50);
-    assert!(!down.taken);
+    assert_eq!(down.outcome, EventOutcome::Ignored);
     assert_eq!(run.middle_at(200), 91.01);
     let up = run.finger(PointerPhase::Up, 200.0, 200);
-    assert_eq!(up.settled, None);
+    assert_eq!(up.settled(), None);
     assert_eq!(run.middle_at(250), 161.31);
     assert_eq!(run.middle_at(2000), 400.0);
 }
@@ -404,10 +458,16 @@ fn a_touch_while_the_panes_settle_holds_them_where_they_show_and_a_lift_without_
 #[test]
 fn a_touch_that_may_not_pan_moves_nothing_however_far_it_goes() {
     let mut run = started();
-    run.model.borrow_mut().may_pan = false;
+    run.ask(Asked::MayPan(false), 0);
     run.finger(PointerPhase::Down, 200.0, 0);
     let moved = run.finger(PointerPhase::Move, 300.0, 20);
-    assert_eq!(moved, PanesResponse::default());
+    assert_eq!(
+        moved,
+        Heard {
+            outcome: EventOutcome::Ignored,
+            sent: PanesSent::default()
+        }
+    );
     assert_eq!(run.middle_at(20), 0.0);
 }
 
@@ -419,7 +479,7 @@ fn a_touch_that_goes_up_and_down_first_is_never_a_pan() {
     run.app
         .handle_event(at(10, HostEventKind::Pointer(upright)));
     let moved = run.finger(PointerPhase::Move, 300.0, 20);
-    assert!(!moved.pan_started);
+    assert!(!moved.pan_started());
     assert_eq!(run.middle_at(20), 0.0);
 }
 
@@ -554,7 +614,7 @@ fn a_swipe_lifted_where_its_last_move_left_the_finger_keeps_the_swipes_speed() {
     run.finger(PointerPhase::Down, 100.0, 0);
     run.drag(finger_at(120.0, 10), finger_at(200.0, 90), 10);
     let up = run.finger(PointerPhase::Up, 200.0, 98);
-    assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(up.settled(), Some(FIRST));
     assert_eq!(run.middle_at(5000), 400.0);
 }
 
@@ -564,7 +624,7 @@ fn a_finger_resting_more_than_50_ms_before_it_lifts_lets_go_at_rest() {
     run.finger(PointerPhase::Down, 100.0, 0);
     run.drag(finger_at(120.0, 10), finger_at(200.0, 90), 10);
     let up = run.finger(PointerPhase::Up, 200.0, 141);
-    assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(up.settled(), Some(MIDDLE));
     assert_eq!(run.middle_at(5000), 0.0);
 }
 
@@ -574,7 +634,7 @@ fn a_slow_drag_of_100_a_second_short_of_halfway_springs_back() {
     run.finger(PointerPhase::Down, 100.0, 0);
     run.drag(finger_at(120.0, 10), finger_at(220.0, 1010), 50);
     let up = run.finger(PointerPhase::Up, 220.0, 1010);
-    assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(up.settled(), Some(MIDDLE));
     assert_eq!(run.middle_at(5000), 0.0);
 }
 
@@ -584,7 +644,7 @@ fn a_slow_drag_past_halfway_let_go_at_rest_changes_pane() {
     run.finger(PointerPhase::Down, 100.0, 0);
     run.drag(finger_at(120.0, 10), finger_at(330.0, 2110), 50);
     let up = run.finger(PointerPhase::Up, 330.0, 2400);
-    assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(up.settled(), Some(FIRST));
     assert_eq!(run.middle_at(5000), 400.0);
 }
 
@@ -595,7 +655,7 @@ fn a_slow_drag_past_halfway_flicked_back_returns_to_the_pane_it_began_on() {
     run.drag(finger_at(120.0, 10), finger_at(330.0, 2110), 50);
     run.drag(finger_at(330.0, 2110), finger_at(300.0, 2170), 10);
     let up = run.finger(PointerPhase::Up, 300.0, 2170);
-    assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(up.settled(), Some(MIDDLE));
     assert_eq!(run.middle_at(5000), 0.0);
 }
 
@@ -606,7 +666,7 @@ fn a_fast_flick_from_the_left_pane_never_skips_the_middle_one() {
     run.finger(PointerPhase::Down, 380.0, 0);
     run.drag(finger_at(360.0, 10), finger_at(40.0, 50), 10);
     let up = run.finger(PointerPhase::Up, 40.0, 50);
-    assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(up.settled(), Some(MIDDLE));
     assert_eq!(run.middle_at(2000), 0.0);
 }
 
@@ -618,12 +678,12 @@ fn a_flick_that_begins_while_the_panes_settle_goes_no_further_than_the_pane_next
     run.finger(PointerPhase::Down, 100.0, 0);
     run.drag(finger_at(80.0, 10), finger_at(40.0, 30), 10);
     let first_flick = run.finger(PointerPhase::Up, 40.0, 30);
-    assert_eq!(first_flick.settled, Some(MIDDLE));
+    assert_eq!(first_flick.settled(), Some(MIDDLE));
     assert_eq!(run.middle_at(40), 338.12);
     run.finger(PointerPhase::Down, 200.0, 40);
     run.drag(finger_at(180.0, 50), finger_at(100.0, 90), 10);
     let second_flick = run.finger(PointerPhase::Up, 100.0, 90);
-    assert_eq!(second_flick.settled, Some(MIDDLE));
+    assert_eq!(second_flick.settled(), Some(MIDDLE));
     assert_eq!(run.middle_at(3000), 0.0);
 }
 
@@ -634,7 +694,7 @@ fn a_quick_flick_after_the_finger_held_still_mid_pan_is_measured_at_its_own_spee
     run.finger(PointerPhase::Move, 120.0, 10);
     run.drag(finger_at(130.0, 1000), finger_at(190.0, 1020), 10);
     let up = run.finger(PointerPhase::Up, 190.0, 1020);
-    assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(up.settled(), Some(FIRST));
     assert_eq!(run.middle_at(3000), 400.0);
 }
 
@@ -645,7 +705,7 @@ fn a_fast_flick_from_the_narrower_pane_never_skips_the_middle_one() {
     run.finger(PointerPhase::Down, 200.0, 0);
     run.drag(finger_at(220.0, 10), finger_at(560.0, 50), 10);
     let up = run.finger(PointerPhase::Up, 560.0, 50);
-    assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(up.settled(), Some(MIDDLE));
     assert_eq!(run.middle_at(3000), 0.0);
 }
 
@@ -655,7 +715,7 @@ fn a_finger_resting_50_ms_before_it_lifts_keeps_its_speed() {
     run.finger(PointerPhase::Down, 100.0, 0);
     run.drag(finger_at(120.0, 10), finger_at(200.0, 90), 10);
     let up = run.finger(PointerPhase::Up, 200.0, 140);
-    assert_eq!(up.settled, Some(FIRST));
+    assert_eq!(up.settled(), Some(FIRST));
     assert_eq!(run.middle_at(3000), 400.0);
 }
 
@@ -666,7 +726,7 @@ fn one_large_move_after_a_long_hold_is_measured_from_the_held_place() {
     run.finger(PointerPhase::Move, 120.0, 10);
     run.finger(PointerPhase::Move, 200.0, 1000);
     let up = run.finger(PointerPhase::Up, 200.0, 1000);
-    assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(up.settled(), Some(MIDDLE));
     assert_eq!(run.middle_at(5000), 0.0);
 }
 

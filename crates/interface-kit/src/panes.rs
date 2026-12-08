@@ -1,10 +1,12 @@
+use std::rc::Rc;
+
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{HostTime, PointerEvent, PointerPhase};
 use reactive_values::{Reactive, Readable, derived_for_kit};
 
 use crate::animation::{Animated, AnimatedState, Goal, Motion, SettleTimes, animated};
 use crate::scroll_view::momentum::momentum_distance;
-use crate::view_tree::{GroupNumbers, LayerKind, Length, Placing, Style, View, column};
+use crate::view_tree::{GroupNumbers, LayerKind, Length, PanesParts, Placing, Style, View, column};
 
 mod pane_touch;
 
@@ -42,13 +44,16 @@ pub struct PanePlace {
 
 /// Where the panes lie.
 ///
-/// It holds the width they are laid out at, and how far right of their laid-out place a finger or a settle has moved
-/// them, an animated value. It is made in a set-up, and read by the panes' view and moved by their [`Panes`].
+/// It holds the width they are laid out at, how far right of their laid-out place a finger or a settle has moved
+/// them, an animated value, the pane they rest on or head for, and the finger on them. It is made in a set-up, read and
+/// moved by the panes' view, which takes the finger, and moved by their [`Panes`].
 #[derive(Clone, Copy, Debug)]
 pub struct PanesPlace {
     width: Reactive<f32>,
     goal: Reactive<Goal>,
     shift: Animated,
+    shown: Reactive<usize>,
+    touch: Reactive<Option<PaneTouch>>,
 }
 
 const SETTLE: SettleTimes = SettleTimes { frequency: 18 };
@@ -71,12 +76,18 @@ pub fn panes_place(name: &'static str) -> PanesPlace {
         width: Reactive::new("panes width", 0.0),
         goal,
         shift: animated(name, goal, STILL_WITHIN),
+        shown: Reactive::new("panes shown", 0),
+        touch: Reactive::new("panes touch", None),
     }
 }
 
 impl PanesPlace {
     fn shift(self) -> f64 {
         self.shift.place()
+    }
+
+    fn shown(self) -> usize {
+        self.shown.get_untracked_for_kit()
     }
 
     fn jump_to(self, place: f64) {
@@ -90,6 +101,131 @@ impl PanesPlace {
             self.shift.let_go(self.shift.place(), 0.0);
         }
         self.goal.set(settling_at(place));
+    }
+
+    pub(crate) fn take_finger(
+        self,
+        shares: &[f64],
+        pointer: &PointerEvent,
+        may_pan: bool,
+        time: HostTime,
+    ) -> PanesResponse {
+        match pointer.phase {
+            PointerPhase::Down if self.touch.get_untracked_for_kit().is_none() => {
+                if self.shift.is_running() {
+                    self.shift.hold_at(self.shift());
+                }
+                self.touch.set(Some(PaneTouch::new(
+                    pointer.pointer,
+                    pointer.position,
+                    may_pan,
+                )));
+                PanesResponse::default()
+            }
+            PointerPhase::Move => self.move_finger(shares, pointer, time),
+            PointerPhase::Up | PointerPhase::Cancel => self.lift_finger(shares, pointer, time),
+            _ => PanesResponse::default(),
+        }
+    }
+
+    fn let_go_where_held(self) {
+        if self.shift.state() == AnimatedState::Held {
+            self.shift.let_go(self.shift(), 0.0);
+        }
+    }
+
+    fn move_finger(self, shares: &[f64], pointer: &PointerEvent, time: HostTime) -> PanesResponse {
+        let current = self.shift();
+        let reach = self.reach_from(shares, current);
+        let Some(mut touch) = self
+            .touch
+            .get_untracked_for_kit()
+            .filter(|touch| touch.pointer == pointer.pointer)
+        else {
+            return PanesResponse::default();
+        };
+        let x = pointer.position.x;
+        let pan_started = touch.starts_pan(pointer.position);
+        if pan_started {
+            touch.pan = Some(PanesPan::new(x, current, reach, time));
+        }
+        let shift = touch.pan.as_mut().map(|pan| pan.follow(x, time));
+        self.touch.set(Some(touch));
+        let Some(shift) = shift else {
+            return PanesResponse::default();
+        };
+        self.shift.hold_at(shift);
+        PanesResponse {
+            taken: true,
+            pan_started,
+            settled: None,
+        }
+    }
+
+    fn lift_finger(self, shares: &[f64], pointer: &PointerEvent, time: HostTime) -> PanesResponse {
+        let Some(touch) = self
+            .touch
+            .get_untracked_for_kit()
+            .filter(|touch| touch.pointer == pointer.pointer)
+        else {
+            return PanesResponse::default();
+        };
+        self.touch.set(None);
+        let Some(mut pan) = touch.pan else {
+            self.let_go_where_held();
+            return PanesResponse::default();
+        };
+        let shift = if pointer.phase == PointerPhase::Up {
+            pan.lift(pointer.position.x, time)
+        } else {
+            self.shift()
+        };
+        let speed = if pointer.phase == PointerPhase::Up && !pan.against_an_end {
+            pan.windowed_speed_at_lift(time)
+        } else {
+            0.0
+        };
+        let resting = self.resting_shifts(shares);
+        let goal = goal_after_pan(shift, speed, &pan, &resting);
+        let shown = resting
+            .iter()
+            .position(|place| same_place(*place, goal))
+            .unwrap_or_else(|| self.shown());
+        self.shown.set(shown);
+        self.goal.set(settling_at(goal));
+        self.shift.let_go(shift, speed);
+        PanesResponse {
+            taken: true,
+            pan_started: false,
+            settled: Some(shown),
+        }
+    }
+
+    fn resting_shifts(self, shares: &[f64]) -> Vec<f64> {
+        (0..shares.len())
+            .map(|pane| self.resting_shift(shares, pane))
+            .collect()
+    }
+
+    fn resting_shift(self, shares: &[f64], pane: usize) -> f64 {
+        let area_width = self.width.get_untracked_for_kit();
+        let width = f64::from(area_width);
+        let lefts = pane_lefts(shares, area_width);
+        let total = lefts.last().map_or(0.0, |(left, last)| left + last);
+        let left = lefts.get(pane).map_or(0.0, |(left, _)| *left);
+        (-left).max(width - total).min(0.0)
+    }
+
+    fn reach_from(self, shares: &[f64], current: f64) -> Reach {
+        let resting = self.resting_shifts(shares);
+        let shown = self.shown();
+        let final_pane = resting.len().saturating_sub(1);
+        let least = resting.get((shown + 1).min(final_pane)).copied();
+        let most = resting.get(shown.saturating_sub(1)).copied();
+        Reach {
+            least: least.unwrap_or(current).min(current),
+            most: most.unwrap_or(current).max(current),
+        }
     }
 }
 
@@ -105,16 +241,14 @@ impl PanesPlace {
 /// touch while they settle holds them where they show. The panes keep their widths, so nothing is laid out again as
 /// they move, and their view moves them by their groups' offsets alone.
 ///
-/// Its user makes the panes' [`PanesPlace`] in a set-up and hands it to the [`panes`] view, tells it the room and
-/// which pane to show, passes it a finger's events, saying of each touch as it goes down whether it may pan, and reads
-/// where each pane lies.
+/// Its user makes the panes' [`PanesPlace`] in a set-up and hands it to the [`panes`] view, which takes a finger's
+/// pan once it is [`View::panned_by_finger`], tells it the room and which pane to show, and reads where each pane
+/// lies.
 #[derive(Clone, Debug)]
 pub struct Panes {
     place: PanesPlace,
     shares: &'static [f64],
     room: PanesRoom,
-    shown: usize,
-    touch: Option<PaneTouch>,
 }
 
 impl Panes {
@@ -125,11 +259,9 @@ impl Panes {
             place,
             shares,
             room,
-            shown,
-            touch: None,
         };
         place.width.set(room.area.width);
-        place.jump_to(panes.resting_shift(shown));
+        panes.jump_to_pane(shown);
         panes
     }
 
@@ -137,55 +269,48 @@ impl Panes {
     pub fn lay_out(&mut self, room: PanesRoom) {
         let before = std::mem::replace(&mut self.room, room);
         if before.area.width.total_cmp(&room.area.width).is_ne() {
-            self.touch = None;
             self.place.width.set(room.area.width);
-            self.place.jump_to(self.resting_shift(self.shown));
+            self.jump_to_pane(self.place.shown());
         }
     }
 
     /// Shows the pane `pane`: the panes head for its resting place on the spring, or go there at once with less
     /// motion.
     pub fn show(&mut self, pane: usize) {
-        if pane == self.shown {
+        if pane == self.place.shown() {
             return;
         }
         if self.room.reduce_motion {
             self.jump_to(pane);
             return;
         }
-        self.shown = pane;
-        self.touch = None;
-        self.place.head_for(self.resting_shift(pane));
+        self.place.shown.set(pane);
+        self.place.touch.set(None);
+        self.place
+            .head_for(self.place.resting_shift(self.shares, pane));
     }
 
     /// Puts the panes at the resting place of the pane `pane` at once, with no spring.
     pub fn jump_to(&mut self, pane: usize) {
-        self.shown = pane;
-        self.touch = None;
-        self.place.jump_to(self.resting_shift(pane));
+        self.jump_to_pane(pane);
     }
 
-    /// Takes a finger's event at `time`. As a touch goes down, `may_pan` says whether it may become a pan, and a touch
-    /// while the panes settle holds them; a pan starts once the finger has gone 12 from there, further sideways than up
-    /// or down, and moves the panes with the finger until it lifts.
+    fn jump_to_pane(&self, pane: usize) {
+        self.place.shown.set(pane);
+        self.place.touch.set(None);
+        self.place
+            .jump_to(self.place.resting_shift(self.shares, pane));
+    }
+
+    /// Takes a finger's event at `time`, as the [`panes`] view does once it is [`View::panned_by_finger`]. As a touch
+    /// goes down, `may_pan` says whether it may become a pan.
     pub fn handle_finger(
         &mut self,
         pointer: &PointerEvent,
         may_pan: bool,
         time: HostTime,
     ) -> PanesResponse {
-        match pointer.phase {
-            PointerPhase::Down if self.touch.is_none() => {
-                if self.place.shift.is_running() {
-                    self.place.shift.hold_at(self.place.shift());
-                }
-                self.touch = Some(PaneTouch::new(pointer.pointer, pointer.position, may_pan));
-                PanesResponse::default()
-            }
-            PointerPhase::Move => self.move_finger(pointer, time),
-            PointerPhase::Up | PointerPhase::Cancel => self.lift_finger(pointer, time),
-            _ => PanesResponse::default(),
-        }
+        self.place.take_finger(self.shares, pointer, may_pan, time)
     }
 
     /// Whether nothing moves the panes without a finger.
@@ -215,102 +340,6 @@ impl Panes {
                 }
             })
             .collect()
-    }
-
-    fn let_go_where_held(&self) {
-        if self.place.shift.state() == AnimatedState::Held {
-            self.place.shift.let_go(self.place.shift(), 0.0);
-        }
-    }
-
-    fn move_finger(&mut self, pointer: &PointerEvent, time: HostTime) -> PanesResponse {
-        let current = self.place.shift();
-        let reach = self.reach_from(current);
-        let Some(touch) = self
-            .touch
-            .as_mut()
-            .filter(|touch| touch.pointer == pointer.pointer)
-        else {
-            return PanesResponse::default();
-        };
-        let x = pointer.position.x;
-        let pan_started = touch.starts_pan(pointer.position);
-        if pan_started {
-            touch.pan = Some(PanesPan::new(x, current, reach, time));
-        }
-        let Some(pan) = touch.pan.as_mut() else {
-            return PanesResponse::default();
-        };
-        let shift = pan.follow(x, time);
-        self.place.shift.hold_at(shift);
-        PanesResponse {
-            taken: true,
-            pan_started,
-            settled: None,
-        }
-    }
-
-    fn lift_finger(&mut self, pointer: &PointerEvent, time: HostTime) -> PanesResponse {
-        if self
-            .touch
-            .as_ref()
-            .is_none_or(|touch| touch.pointer != pointer.pointer)
-        {
-            return PanesResponse::default();
-        }
-        let touch = self.touch.take();
-        let Some(mut pan) = touch.and_then(|touch| touch.pan) else {
-            self.let_go_where_held();
-            return PanesResponse::default();
-        };
-        let shift = if pointer.phase == PointerPhase::Up {
-            pan.lift(pointer.position.x, time)
-        } else {
-            self.place.shift()
-        };
-        let speed = if pointer.phase == PointerPhase::Up && !pan.against_an_end {
-            pan.windowed_speed_at_lift(time)
-        } else {
-            0.0
-        };
-        let resting = self.resting_shifts();
-        let goal = goal_after_pan(shift, speed, &pan, &resting);
-        self.shown = resting
-            .iter()
-            .position(|place| same_place(*place, goal))
-            .unwrap_or(self.shown);
-        self.place.goal.set(settling_at(goal));
-        self.place.shift.let_go(shift, speed);
-        PanesResponse {
-            taken: true,
-            pan_started: false,
-            settled: Some(self.shown),
-        }
-    }
-
-    fn resting_shifts(&self) -> Vec<f64> {
-        (0..self.shares.len())
-            .map(|pane| self.resting_shift(pane))
-            .collect()
-    }
-
-    fn resting_shift(&self, pane: usize) -> f64 {
-        let width = f64::from(self.room.area.width);
-        let lefts = pane_lefts(self.shares, self.room.area.width);
-        let total = lefts.last().map_or(0.0, |(left, last)| left + last);
-        let left = lefts.get(pane).map_or(0.0, |(left, _)| *left);
-        (-left).max(width - total).min(0.0)
-    }
-
-    fn reach_from(&self, current: f64) -> Reach {
-        let resting = self.resting_shifts();
-        let final_pane = resting.len().saturating_sub(1);
-        let least = resting.get((self.shown + 1).min(final_pane)).copied();
-        let most = resting.get(self.shown.saturating_sub(1)).copied();
-        Reach {
-            least: least.unwrap_or(current).min(current),
-            most: most.unwrap_or(current).max(current),
-        }
     }
 }
 
@@ -398,6 +427,7 @@ fn shifted(shift: f64) -> GroupNumbers {
 /// their [`Panes`] moves them.
 #[must_use]
 pub fn panes<A: 'static>(place: PanesPlace, panes: Vec<Pane<A>>) -> View<A> {
+    let shares: Rc<[f64]> = panes.iter().map(|pane| pane.share).collect();
     let width = place.width;
     let mut left_share = 0.0;
     let children = panes
@@ -419,10 +449,16 @@ pub fn panes<A: 'static>(place: PanesPlace, panes: Vec<Pane<A>>) -> View<A> {
                 .layer(LayerKind::Pane)
         })
         .collect::<Vec<_>>();
-    column(children).named("panes").style(Style {
+    let mut view = column(children).named("panes").style(Style {
         width: Length::Fill,
         height: Length::Fill,
         placing: Placing::At(Point::new(0.0, 0.0)),
         ..Style::COLUMN
-    })
+    });
+    view.panes = Some(PanesParts {
+        place,
+        shares,
+        finger: None,
+    });
+    view
 }

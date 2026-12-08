@@ -15,8 +15,8 @@
 //! scroller where the host has scrollers and with momentum of its own where it has none. [`Sidebars`] divides the
 //! area between a middle part and a sidebar on each side, which open and close on a [`SpringValue`], drag wider and
 //! narrower by their inner edges, and ask the host for a wider window when there is no room; the views those sidebars
-//! hold lie in [`side_panels`], moved by their groups' offsets. [`panes`] lays panes side by side that [`Panes`] pans
-//! between with a finger and settles, moving only their group offset. A [`List`] shows rows of one
+//! hold lie in [`side_panels`], moved by their groups' offsets. [`panes`] lays panes side by side that a finger pans
+//! between and that settle, moving only their group offset, and [`Panes`] shows one of. A [`List`] shows rows of one
 //! height in a column that scrolls, builds only the rows on screen, marks one and reveals a row over an [`Eased`] scroll. A [`DrawnHeaderButton`] is
 //! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`Calendar`] shows a month to choose a day from, and a
 //! [`CalendarPanel`] holds one with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose

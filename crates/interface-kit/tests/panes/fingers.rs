@@ -1,0 +1,189 @@
+use std::cell::RefCell;
+
+use drawing::DisplayList;
+use geometry::Point;
+use host_contract::{
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, PointerKind,
+    PointerPhase,
+};
+use interface_kit::{Length, Style, View, ViewsSeen, WrappedControl, column, wrapped};
+
+use super::{Action, Values, fill_pane, panes_with, started, started_with};
+use crate::support::pointer;
+use crate::view_tree::at;
+
+fn toolbar_content(_: ()) -> View<Action> {
+    column((column(())
+        .named("toolbar")
+        .style(Style {
+            width: Length::Fill,
+            height: Length::Fixed(100.0),
+            ..Style::COLUMN
+        })
+        .hit_kind(HitKind::Toolbar),))
+    .named("pane content")
+    .draw(fill_pane)
+}
+
+fn followed_content(_: ()) -> View<Action> {
+    column(())
+        .named("followed")
+        .style(Style {
+            width: Length::Fill,
+            height: Length::Fill,
+            ..Style::COLUMN
+        })
+        .on_pointer(Action::Followed)
+}
+
+fn control_content(_: ()) -> View<Action> {
+    column(())
+        .named("control")
+        .style(Style {
+            width: Length::Fill,
+            height: Length::Fill,
+            ..Style::COLUMN
+        })
+        .hit_kind(HitKind::Control)
+}
+
+thread_local! {
+    static GROUND_HEARD: RefCell<Vec<PointerPhase>> = const { RefCell::new(Vec::new()) };
+}
+
+struct Ground;
+
+impl WrappedControl for Ground {
+    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        let HostEventKind::Pointer(pointer) = &event.kind else {
+            return None;
+        };
+        GROUND_HEARD.with_borrow_mut(|heard| heard.push(pointer.phase));
+        (pointer.phase != PointerPhase::Move).then_some(EventOutcome::Handled)
+    }
+
+    fn draw(&mut self, _: &mut DisplayList) {}
+
+    fn hit_kind(&self, _: Point) -> HitKind {
+        HitKind::Control
+    }
+
+    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
+
+    fn follow_views(&mut self, _: &ViewsSeen) {}
+}
+
+fn panes_with_a_toolbar(values: &Values) -> View<Action> {
+    panes_with(values, toolbar_content)
+}
+
+fn panes_with_a_followed_view(values: &Values) -> View<Action> {
+    panes_with(values, followed_content)
+}
+
+fn panes_over_a_wrapped_control(values: &Values) -> View<Action> {
+    column((
+        wrapped("ground", Ground),
+        panes_with(values, control_content),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_touch_that_starts_over_a_toolbar_never_pans() {
+    let mut run = started_with(panes_with_a_toolbar);
+    run.finger_at(PointerPhase::Down, Point::new(200.0, 50.0), 0);
+    let moved = run.finger_at(PointerPhase::Move, Point::new(300.0, 50.0), 20);
+    assert!(!moved.pan_started());
+    assert_eq!(run.middle_at(20), 0.0);
+    run.finger_at(PointerPhase::Up, Point::new(300.0, 50.0), 30);
+    run.finger(PointerPhase::Down, 200.0, 40);
+    let below = run.finger(PointerPhase::Move, 300.0, 60);
+    assert!(below.pan_started());
+}
+
+#[test]
+fn a_pans_start_sends_the_views_pan_started_action_with_the_finger_and_its_time_and_takes_the_moves()
+ {
+    let mut run = started();
+    let down = run.finger(PointerPhase::Down, 200.0, 0);
+    let short = run.finger(PointerPhase::Move, 210.0, 10);
+    let started = run.finger(PointerPhase::Move, 220.0, 20);
+    let panning = run.finger(PointerPhase::Move, 240.0, 30);
+    let up = run.finger(PointerPhase::Up, 240.0, 40);
+    assert_eq!(
+        [
+            down.outcome,
+            short.outcome,
+            started.outcome,
+            panning.outcome,
+            up.outcome
+        ],
+        [
+            EventOutcome::Ignored,
+            EventOutcome::Ignored,
+            EventOutcome::Handled,
+            EventOutcome::Handled,
+            EventOutcome::Handled
+        ]
+    );
+    assert_eq!(
+        started.sent.pan_started,
+        Some((
+            PointerPhase::Move,
+            HostTime(std::time::Duration::from_millis(20))
+        ))
+    );
+    assert_eq!(panning.sent.pan_started, None);
+}
+
+#[test]
+fn a_pans_start_cancels_the_finger_for_the_view_following_it_under_the_panes() {
+    let mut run = started_with(panes_with_a_followed_view);
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 210.0, 10);
+    run.finger(PointerPhase::Move, 220.0, 20);
+    run.finger(PointerPhase::Move, 260.0, 30);
+    run.finger(PointerPhase::Up, 260.0, 40);
+    let millis = |millis| HostTime(std::time::Duration::from_millis(millis));
+    assert_eq!(
+        run.model.borrow().followed,
+        [
+            (PointerPhase::Down, millis(0)),
+            (PointerPhase::Move, millis(10)),
+            (PointerPhase::Cancel, millis(20))
+        ]
+    );
+    assert_eq!(run.middle_at(40), 40.0);
+}
+
+#[test]
+fn a_pans_start_cancels_the_finger_for_the_wrapped_control_under_the_panes() {
+    GROUND_HEARD.with_borrow_mut(Vec::clear);
+    let mut run = started_with(panes_over_a_wrapped_control);
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 210.0, 10);
+    run.finger(PointerPhase::Move, 220.0, 20);
+    run.finger(PointerPhase::Move, 260.0, 30);
+    run.finger(PointerPhase::Up, 260.0, 40);
+    assert_eq!(
+        GROUND_HEARD.with_borrow(Clone::clone),
+        [PointerPhase::Down, PointerPhase::Move, PointerPhase::Cancel]
+    );
+    assert_eq!(run.middle_at(40), 40.0);
+}
+
+#[test]
+fn a_mouse_never_pans_the_panes() {
+    let mut run = started();
+    let mouse = |phase, x| pointer(PointerKind::Mouse, phase, x, 300.0);
+    run.app.handle_event(at(
+        0,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 200.0)),
+    ));
+    run.app.handle_event(at(
+        20,
+        HostEventKind::Pointer(mouse(PointerPhase::Move, 300.0)),
+    ));
+    assert_eq!(run.middle_at(20), 0.0);
+}

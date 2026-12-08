@@ -1,0 +1,104 @@
+use std::rc::Rc;
+
+use host_contract::{HostTime, PointerEvent};
+
+use crate::panes::PanesPlace;
+use crate::view_tree::property::Property;
+use crate::view_tree::sent::{Sent, SentMap};
+use crate::view_tree::view::{OnPointer, View};
+
+/// What the kit keeps of a panes view between its builder and its mounting: where the panes lie, their shares of the
+/// view's width, and what it does with a finger, once it is panned by one.
+pub struct PanesParts<A> {
+    pub place: PanesPlace,
+    pub shares: Rc<[f64]>,
+    pub finger: Option<PanesFinger<A>>,
+}
+
+/// What a panes view panned by a finger asks and sends: whether a touch going down may become a pan, what it sends as
+/// a pan starts, given the finger's event and its time, and what it sends as the panes settle on a pane.
+pub struct PanesFinger<A> {
+    pub may_pan: Rc<dyn Fn() -> bool>,
+    pub on_pan_started: OnPointer<A>,
+    pub on_settled: Rc<dyn Fn(usize) -> Sent<A>>,
+}
+
+impl<A> Clone for PanesParts<A> {
+    fn clone(&self) -> Self {
+        Self {
+            place: self.place,
+            shares: Rc::clone(&self.shares),
+            finger: self.finger.clone(),
+        }
+    }
+}
+
+impl<A> Clone for PanesFinger<A> {
+    fn clone(&self) -> Self {
+        Self {
+            may_pan: Rc::clone(&self.may_pan),
+            on_pan_started: Rc::clone(&self.on_pan_started),
+            on_settled: Rc::clone(&self.on_settled),
+        }
+    }
+}
+
+impl<B: 'static> PanesParts<B> {
+    /// The parts, what they send of type `B` mapped into `A` at a boundary.
+    pub fn across<A: 'static>(self, map: &SentMap<B, A>) -> PanesParts<A> {
+        PanesParts {
+            place: self.place,
+            shares: self.shares,
+            finger: self.finger.map(|finger| {
+                let PanesFinger {
+                    may_pan,
+                    on_pan_started,
+                    on_settled,
+                } = finger;
+                let (started_map, settled_map) = (map.clone(), map.clone());
+                PanesFinger {
+                    may_pan,
+                    on_pan_started: Rc::new(move |pointer, time| {
+                        started_map.sent(on_pan_started(pointer, time))
+                    }),
+                    on_settled: Rc::new(move |pane| settled_map.sent(on_settled(pane))),
+                }
+            }),
+        }
+    }
+}
+
+impl<A: 'static> View<A> {
+    /// The [`panes`](crate::panes) view taking a finger's pan itself, offered each of a finger's events before the views and wrapped
+    /// controls under it.
+    ///
+    /// A touch may become a pan as it goes down where `may_pan`, a value the app writes, says so, unless it goes down
+    /// on a view whose hit kind is [`host_contract::HitKind::Toolbar`]. A pan starts once the finger has gone 12 from
+    /// where it went down, further sideways than up or down; from then on the view takes the finger's events, moves the
+    /// panes with it, and sends `on_pan_started` of the event that started it. When the finger lifts, the panes head
+    /// for a resting place, as [`Panes`](crate::Panes) says, and the view sends `on_settled` of the pane they settle on. A touch
+    /// while the panes settle holds them.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a panes view.
+    #[must_use]
+    pub fn panned_by_finger(
+        mut self,
+        may_pan: impl Property<bool>,
+        on_pan_started: fn(PointerEvent, HostTime) -> A,
+        on_settled: fn(usize) -> A,
+    ) -> Self {
+        self.panes
+            .as_mut()
+            .expect("only a panes view is panned by a finger")
+            .finger = Some(PanesFinger {
+            may_pan: Rc::new(move || may_pan.read_with(|may| *may)),
+            on_pan_started: Rc::new(move |pointer, time| {
+                Sent::Action(on_pan_started(pointer, time))
+            }),
+            on_settled: Rc::new(move |pane| Sent::Action(on_settled(pane))),
+        });
+        self
+    }
+}
