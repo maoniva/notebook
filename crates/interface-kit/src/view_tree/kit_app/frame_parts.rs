@@ -7,13 +7,14 @@ use reactive_values::{CheckSwitch, check_derived_values, check_switch};
 use crate::animation::set_current_frame_time;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::timed_parts::{
-    ADVANCE_ANIMATIONS, CHECK_FRAME, COPY_LAST_FRAME, DISPLAY_LIST, FOLLOW_TEXT_INPUT,
-    GATHER_DRAWN_AGAIN, SHOW_FOCUS, TELL_WRAPPED_OF_VIEWS,
+    ADVANCE_WRAPPED_AND_SCROLLERS, CHECK_FRAME, DISPLAY_LIST, FOLLOW_TEXT_INPUT,
+    GATHER_DRAWN_AGAIN, HAND_OUT_KEPT_FRAME, KEEP_FRAME_COPY, SHOW_FOCUS,
+    TELL_WRAPPED_OF_VIEWS_AND_END_STALE_FOCUS_WAIT, TREE_IS_STILL,
 };
 use crate::view_tree::layer::{FrameDrawing, check_layer_keys};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn draw_frame_part_by_part(&mut self, request: FrameRequest) -> Frame {
+    pub(super) fn draw_and_keep_frame(&mut self, request: FrameRequest) -> Frame {
         self.move_on_to_frame(request.time);
         let state = self
             .state
@@ -22,11 +23,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             && let Some(last) = &self.last_frame
         {
             self.drawn_again.clear();
-            return time_part(COPY_LAST_FRAME, || last.clone());
+            return time_part(HAND_OUT_KEPT_FRAME, || last.clone());
         }
         self.lay_out_and_start_focus(state.area);
         time_part(FOLLOW_TEXT_INPUT, || self.follow_text_input());
-        time_part(TELL_WRAPPED_OF_VIEWS, || {
+        time_part(TELL_WRAPPED_OF_VIEWS_AND_END_STALE_FOCUS_WAIT, || {
             self.tell_wrapped_of_views_and_end_stale_focus_wait();
         });
         self.scale.set(state.area.scale.0);
@@ -50,15 +51,17 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.tree.gather_drawn_again(&mut self.drawn_again);
         });
         time_part(CHECK_FRAME, || self.check_frame(&display_list));
-        if !self.tree.is_still() {
-            self.want_frame();
-        }
+        time_part(TREE_IS_STILL, || {
+            if !self.tree.is_still() {
+                self.want_frame();
+            }
+        });
         let frame = Frame {
             size: state.area.size,
             scale: state.area.scale,
             display_list,
         };
-        self.last_frame = Some(time_part(COPY_LAST_FRAME, || frame.clone()));
+        time_part(KEEP_FRAME_COPY, || self.last_frame = Some(frame.clone()));
         frame
     }
 
@@ -69,7 +72,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(pending) = &mut self.actions_pending {
             self.actions_applied = std::mem::take(pending);
         }
-        time_part(ADVANCE_ANIMATIONS, || {
+        time_part(ADVANCE_WRAPPED_AND_SCROLLERS, || {
             self.tree.advance_wrapped(time);
             self.tree.advance_scrollers(time);
         });

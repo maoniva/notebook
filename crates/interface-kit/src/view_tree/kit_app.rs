@@ -401,7 +401,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
-        self.draw_frame_part_by_part(request)
+        self.draw_and_keep_frame(request)
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
