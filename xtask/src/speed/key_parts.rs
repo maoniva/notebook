@@ -26,7 +26,7 @@ impl PlaceUnderParents {
         (self.0.len() > 1).then(|| Self(self.0[..self.0.len() - 1].to_vec()))
     }
 
-    fn is_under(&self, parent: &Self) -> bool {
+    fn is_at_or_under(&self, parent: &Self) -> bool {
         self.0.starts_with(&parent.0)
     }
 
@@ -51,14 +51,14 @@ impl TimedPartsOfAKey {
     fn time_spent_in(&self, place: &PlaceUnderParents) -> f64 {
         self.0
             .iter()
-            .filter(|part| &part.place == place)
-            .fold(0.0, |sum, part| sum + part.took)
+            .filter(|run| &run.place == place)
+            .fold(0.0, |sum, run| sum + run.took)
     }
 
     fn stamp_count(&self) -> usize {
         self.0
             .iter()
-            .filter(|part| part.place.name() == STAMP_VALUES)
+            .filter(|run| run.place.name() == STAMP_VALUES)
             .count()
     }
 
@@ -99,18 +99,18 @@ fn keys_from_each_apply_key_to_the_next(line: &PartsLine) -> Vec<TimedPartsOfAKe
 
 fn rows_with_each_after_its_parent(keys: &[TimedPartsOfAKey]) -> Vec<&PlaceUnderParents> {
     let mut rows: Vec<&PlaceUnderParents> = Vec::new();
-    for part in keys.iter().flat_map(|key| &key.0) {
-        if rows.contains(&&part.place) {
+    for run in keys.iter().flat_map(|key| &key.0) {
+        if rows.contains(&&run.place) {
             continue;
         }
-        let row_index = part
+        let row_index = run
             .place
             .parent()
-            .and_then(|parent| rows.iter().rposition(|row| row.is_under(&parent)))
+            .and_then(|parent| rows.iter().rposition(|row| row.is_at_or_under(&parent)))
             .map_or(rows.len(), |last_under_the_parent| {
                 last_under_the_parent + 1
             });
-        rows.insert(row_index, &part.place);
+        rows.insert(row_index, &run.place);
     }
     rows
 }
