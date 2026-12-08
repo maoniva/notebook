@@ -4,14 +4,10 @@ use host_contract::{
     EventOutcome, HitKind, HostRequest, HostState, HostTime, PointerEvent, PointerKind,
     PointerPhase,
 };
-use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlStates, OpenSidebars, Panes,
-    PanesPlace, PanesRoom, Role, SidebarPlace, SidebarPlaces,
-};
+use interface_kit::{OpenSidebars, Panes, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
-use super::sidebars::INFO_SIDEBAR_CONTROL;
 use super::toolbar::theme_for;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
@@ -200,34 +196,6 @@ impl NotebookShell {
         self.strip_places().is_some_and(|places| {
             places.left.shown.contains(point) || places.right.shown.contains(point)
         })
-    }
-
-    pub(super) fn describe_strip(&self, descriptions: &mut ControlDescriptions) {
-        let Some(places) = self.strip_places() else {
-            return;
-        };
-        for (place, id, label) in [
-            (
-                places.left,
-                ControlId::new("notes sidebar", 0),
-                "Notes Sidebar",
-            ),
-            (places.right, INFO_SIDEBAR_CONTROL, "Info Sidebar"),
-        ] {
-            if place.shown.size.width > 0.0 {
-                descriptions.push(ControlDescription {
-                    id,
-                    parent: None,
-                    role: Role::Group,
-                    label: label.to_owned(),
-                    value: None,
-                    rect: place.shown,
-                    states: ControlStates::NONE,
-                    place_in_set: None,
-                    problem: None,
-                });
-            }
-        }
     }
 
     /// The paper fading in over the bottom of the strip's notebook view, below the part the host covers: none where

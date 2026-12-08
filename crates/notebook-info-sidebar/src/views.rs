@@ -73,7 +73,7 @@ impl<A> Copy for InfoSidebarProps<A> {}
 ///
 /// Each header is described as a group of its note's place in the notebook, holding a button for each date line whose
 /// value is the date in words, and its Note Actions menu button, expanded while its menu or calendar is open, which
-/// opens its menu on a key that opens a menu.
+/// opens its menu on a key that opens a menu. A header or a part of it the clip cuts away wholly is not described.
 ///
 /// Where the headers lie is a derived value of the notes' places on screen, which follow the notebook view's
 /// scrolling, so a scroll moves the headers and draws again only a header that comes into view or whose words change.
@@ -212,6 +212,7 @@ fn note_header<A: Clone + 'static>(
             .hit_kind(HitKind::Control)
             .on_press((props.dates_pressed)())
             .describe(Role::Button, label)
+            .described_where_shown()
             .describe_value(date_words)
     };
     let place_in_set = derived("note header place in set", move || PlaceInSet {
@@ -221,6 +222,7 @@ fn note_header<A: Clone + 'static>(
     column((line(0), line(1), note_actions_button(data, note, props)))
         .style_from(data, |header| placed_at(header.place))
         .describe(Role::Group, HEADER_LABEL)
+        .described_where_shown()
         .describe_place_in_set_from(place_in_set, |place| Some(*place))
 }
 
@@ -256,6 +258,7 @@ fn note_actions_button<A: Clone + 'static>(
             .on_press((props.note_actions_pressed)(note))
             .on_keys(opens_menu, (props.note_actions_used_by_key)(note))
             .describe(Role::MenuButton, NOTE_ACTIONS)
+            .described_where_shown()
             .describe_states_from(expanded, |expanded| {
                 ControlStates::NONE.with_if(ControlState::Expanded, *expanded)
             }),

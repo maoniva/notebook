@@ -7,8 +7,8 @@ use host_contract::{
     App, Frame, HostEvent, HostEventKind, HostTime, PointerEvent, PointerKind, PointerPhase,
 };
 use interface_kit::{
-    DrawContext, KitApp, KitParts, Pane, PanePlace, Panes, PanesResponse, PanesRoom, View, column,
-    component, panes, panes_place,
+    DescribesControls, DrawContext, KitApp, KitParts, Length, Pane, PanePlace, Panes,
+    PanesResponse, PanesRoom, Role, Style, View, column, component, panes, panes_place,
 };
 use reactive_values::{CheckSwitch, set_check_switch};
 
@@ -104,6 +104,18 @@ fn pane_content(_: ()) -> View<Action> {
     column(()).named("pane content").draw(fill_pane)
 }
 
+fn side_pane_content(label: &'static str) -> View<Action> {
+    column((component("side", (), pane_content),))
+        .named(label)
+        .style(Style {
+            width: Length::Fill,
+            height: Length::Fill,
+            ..Style::COLUMN
+        })
+        .describe(Role::Group, label.to_owned())
+        .described_where_shown()
+}
+
 fn panes_under_test(values: &Values) -> View<Action> {
     panes(
         values.place,
@@ -133,6 +145,33 @@ struct Run {
 }
 
 fn started() -> Run {
+    started_with(panes_under_test)
+}
+
+fn described_panes_under_test(values: &Values) -> View<Action> {
+    panes(
+        values.place,
+        vec![
+            Pane {
+                name: "first pane",
+                share: SHARES[FIRST],
+                view: component("first", "first described", side_pane_content),
+            },
+            Pane {
+                name: "middle pane",
+                share: SHARES[MIDDLE],
+                view: component("middle", (), pane_content),
+            },
+            Pane {
+                name: "last pane",
+                share: SHARES[LAST],
+                view: component("last", "last described", side_pane_content),
+            },
+        ],
+    )
+}
+
+fn started_with(root: fn(&Values) -> View<Action>) -> Run {
     set_check_switch(CheckSwitch::On);
     let model: Model = Rc::new(RefCell::new(PanesUnderTest {
         may_pan: true,
@@ -142,7 +181,7 @@ fn started() -> Run {
         model: Rc::clone(&model),
         make_values,
         stamp_values,
-        root: panes_under_test,
+        root,
         apply,
         other_events,
         keeps_last_frame: never_kept,
@@ -629,4 +668,33 @@ fn one_large_move_after_a_long_hold_is_measured_from_the_held_place() {
     let up = run.finger(PointerPhase::Up, 200.0, 1000);
     assert_eq!(up.settled, Some(MIDDLE));
     assert_eq!(run.middle_at(5000), 0.0);
+}
+
+fn described_side_panes(run: &Run) -> Vec<(&'static str, Rect)> {
+    run.app
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .filter(|description| description.label.ends_with("described"))
+        .map(|description| (description.id.control, description.rect))
+        .collect()
+}
+
+#[test]
+fn a_view_described_where_it_shows_is_described_at_the_part_that_shows_and_not_at_all_while_none_does()
+ {
+    let mut run = started_with(described_panes_under_test);
+    run.middle_at(0);
+    assert_eq!(described_side_panes(&run), []);
+    run.ask(Asked::Show(LAST), 0);
+    run.middle_at(50);
+    assert_eq!(
+        described_side_panes(&run),
+        [("last described", rect(345.0, 55.0))]
+    );
+    run.middle_at(2000);
+    assert_eq!(
+        described_side_panes(&run),
+        [("last described", rect(160.0, 240.0))]
+    );
 }

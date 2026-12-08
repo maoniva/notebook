@@ -23,9 +23,6 @@ use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 
 pub(super) const SHOW_NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
-/// The info sidebar described as one control, beside the notebook view or on a phone's strip, which its headers are
-/// described inside.
-pub const INFO_SIDEBAR_CONTROL: ControlId = ControlId::new("info sidebar", 0);
 const SHOW_INFO_SIDEBAR_BUTTON: ControlId = ControlId::new("info sidebar button", 0);
 
 /// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
@@ -294,23 +291,22 @@ impl NotebookShell {
         response.taken
     }
 
-    /// The strip's two groups, or the desktop sidebars' panels and buttons.
+    /// The desktop sidebars' panels and buttons.
     #[must_use]
     pub fn sidebars_described(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
-        self.describe_strip(&mut descriptions);
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
             return descriptions;
         };
         for (side, sidebar, button) in [
             (
                 SidebarSide::Left,
-                (ControlId::new("notes sidebar", 0), "Notes Sidebar"),
+                (notebook_notes_sidebar::NOTES_SIDEBAR, "Notes Sidebar"),
                 (SHOW_NOTES_SIDEBAR_BUTTON, "Show Notes Sidebar"),
             ),
             (
                 SidebarSide::Right,
-                (INFO_SIDEBAR_CONTROL, "Info Sidebar"),
+                (super::INFO_SIDEBAR, "Info Sidebar"),
                 (SHOW_INFO_SIDEBAR_BUTTON, "Show Info Sidebar"),
             ),
         ] {

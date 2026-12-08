@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use host_contract::{HostRequest, HostState, HostTime};
+use interface_kit::ControlId;
 use notebook_drawing::screen_y_anywhere;
 use notebook_editor::{Action, DatesRead, NamedAction};
 use notebook_info_sidebar::{
@@ -10,6 +11,9 @@ use notebook_model::NoteId;
 
 use super::NotebookShell;
 use super::toolbar::theme_for;
+
+/// The info sidebar as a group, which its note headers and buttons are parts of.
+pub const INFO_SIDEBAR: ControlId = ControlId::new("info sidebar", 0);
 
 const RELATIVE_DATES_AGAIN_AFTER: Duration = Duration::from_secs(60);
 

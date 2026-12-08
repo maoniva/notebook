@@ -154,6 +154,7 @@ impl<A: Clone + 'static> Node<A> {
             layout.location.y + numbers.offset.y,
         );
         self.rect = Rect::new(sum(parent.origin, location), size);
+        self.shown_area = parent.shown;
         let in_layer = sum(parent.in_layer, location);
         self.drawn_place = sum(
             parent.layer_drawn,
