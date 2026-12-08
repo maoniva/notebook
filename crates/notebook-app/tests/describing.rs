@@ -1,9 +1,9 @@
 use geometry::Size;
-use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers};
+use host_contract::{KeyState, ModifierKey, Modifiers};
 use interface_kit::DescribesControls;
 use notebook_editor::OpenSidebars;
 
-use crate::support::{open_small_library_on, open_small_library_with};
+use crate::support::{character_key, open_small_library_on, open_small_library_with};
 
 const WIDE_WINDOW: Size = Size::new(1200.0, 700.0);
 const PHONE_SCREEN: Size = Size::new(390.0, 844.0);
@@ -72,13 +72,11 @@ fn the_strip_in_an_unfocused_window_is_described_in_tree_order_with_the_notebook
         open_small_library_on(host_test::ios_state(PHONE_SCREEN), |app| app);
     host.refresh();
     for state in [KeyState::Pressed, KeyState::Released] {
-        host.send_key(KeyEvent {
-            key: Key::Character("1".to_owned()),
+        host.send_key(character_key(
+            "1",
+            Modifiers::NONE.with(ModifierKey::Command),
             state,
-            repeat: false,
-            modifiers: Modifiers::NONE.with(ModifierKey::Command),
-            text: None,
-        });
+        ));
     }
     host.advance_time(std::time::Duration::from_secs(2));
     host.refresh();

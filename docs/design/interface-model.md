@@ -467,9 +467,9 @@ and written again after every event and before every frame. That writing is the 
 - `InterfaceModel::fields` gives an `InterfaceFields`, a struct of a shared reference to every field, which both
   functions destructure without `..`. A field added to the model is added to `InterfaceFields`, and the compiler then
   refuses both functions until they name it.
-- The file builds on its own, against `notebook-editor`, `notebook-model` and `reactive-values`, so a test builds it
-  with a field left out of the pattern, and with a field read but not stamped, which unused variables refused make an
-  error, and sees each build fail.
+- The file builds on its own, against `notebook-editor`, `notebook-model`, `part-timing` and `reactive-values`, so a
+  test builds it with a field left out of the pattern, and with a field read but not stamped, which unused variables
+  refused make an error, and sees each build fail.
 - Every field and `AppNews` are `Send`, as a value's data and an action must be.
 - A value only changes when its field does, since a `Reactive` compares before it takes a new value; a value nothing
   in the tree reads asks for no frame. No view reads them yet: the screens are wrapped controls that read the shell

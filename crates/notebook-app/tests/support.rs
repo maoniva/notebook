@@ -1,5 +1,7 @@
 use geometry::{Point, Size, Vector};
-use host_contract::{Frame, HostState, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
+use host_contract::{
+    Frame, HostState, Key, KeyEvent, KeyState, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase,
+};
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::NotebookApp;
 use notebook_model::{BlockId, Time};
@@ -11,6 +13,18 @@ pub const LAUNCH_TIME: Time = Time::from_unix_millis(1_790_000_000_000);
 pub const WINDOW: Size = Size::new(480.0, 360.0);
 pub const WINDOW_SHOWING_THE_LAST_TWO_BLOCKS: Size = Size::new(480.0, 496.0);
 pub const TESTS_WRITTEN_AT_TEXT_SIZE: u16 = 17;
+
+/// A key event of the key for `character` in `state`, with `modifiers` held, writing the character only when no
+/// modifier is held.
+pub fn character_key(character: &str, modifiers: Modifiers, state: KeyState) -> KeyEvent {
+    KeyEvent {
+        key: Key::Character(character.to_owned()),
+        state,
+        repeat: false,
+        modifiers,
+        text: (modifiers == Modifiers::NONE).then(|| character.to_owned()),
+    }
+}
 
 /// A new, empty folder for one test's files, removed when the test passes.
 pub fn new_test_folder() -> ScratchFolder {
