@@ -1,4 +1,6 @@
-use host_contract::{EventOutcome, HostEvent, HostEventKind, HostTime, PointerEvent};
+use host_contract::{
+    EventOutcome, HostEvent, HostEventKind, HostTime, PointerEvent, RequestId, ServiceResult,
+};
 
 use super::NotebookShell;
 
@@ -50,6 +52,16 @@ impl NotebookShell {
         match &event.kind {
             HostEventKind::Key(key) => self.handle_key(key, time),
             HostEventKind::TextCommand(command) => self.handle_text_command(*command, time),
+            _ => EventOutcome::Ignored,
+        }
+    }
+
+    /// Takes one of the platform's editing events, which the kit offers the notebook view's leaf while it holds the
+    /// text input.
+    pub(crate) fn take_platform_edit(&mut self, event: &HostEvent) -> EventOutcome {
+        self.last_event_time = event.time;
+        let time = event.time;
+        let outcome = match &event.kind {
             HostEventKind::EditMenuWanted { after_tap_in_place } => {
                 self.take_edit_menu_wanted(*after_tap_in_place, time)
             }
@@ -64,10 +76,24 @@ impl NotebookShell {
             HostEventKind::PlatformPasteControlPressed => {
                 self.run_action(notebook_editor::NamedAction::Paste, time)
             }
-            HostEventKind::ServiceReply { id, result } => {
-                self.take_service_reply(*id, result.clone(), time)
-            }
-            other => self.take_menu_bar_choice(other, time),
+            _ => EventOutcome::Ignored,
+        };
+        if outcome == EventOutcome::Handled {
+            self.remember_selection_head_note();
         }
+        outcome
+    }
+
+    /// Takes the reply to a service the notebook view's leaf drained the request for.
+    pub(crate) fn take_drained_service_reply(
+        &mut self,
+        id: RequestId,
+        result: &ServiceResult,
+        time: HostTime,
+    ) -> EventOutcome {
+        self.last_event_time = time;
+        let outcome = self.take_service_reply(id, result.clone(), time);
+        self.remember_selection_head_note();
+        outcome
     }
 }

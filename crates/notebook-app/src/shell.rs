@@ -324,6 +324,9 @@ impl NotebookShell {
         self.last_event_time = event.time;
         let outcome = self.offer_event_first(event).unwrap_or_else(|| {
             match event.kind {
+                HostEventKind::MenuBarItemChosen { .. } => {
+                    return self.take_menu_bar_choice(&event.kind, event.time);
+                }
                 HostEventKind::Lifecycle(lifecycle) => self.follow_lifecycle(lifecycle, event.time),
                 HostEventKind::Started(state) => self.start(state),
                 HostEventKind::StateChanged(state) => self.change_state(state, event.time),

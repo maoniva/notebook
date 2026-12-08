@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use geometry::{Point, Rect};
 use host_contract::{
-    App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
+    App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest, HostTime,
     InputOffset, InputRange, InputSelection, PointerEvent, RangeRect, TextDirection,
     TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
 };
@@ -194,7 +194,14 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
 }
 
 fn app_events(_: &SharedShell, event: &HostEvent) -> Option<AppNews> {
-    is_app_event(event).then(|| AppNews::Event(event.clone()))
+    (is_app_event(event) || is_menu_bar_choice(event)).then(|| AppNews::Event(event.clone()))
+}
+
+fn is_menu_bar_choice(event: &HostEvent) -> bool {
+    matches!(
+        &event.kind,
+        HostEventKind::MenuBarItemChosen { action } if notebook_editor::action_named(action).is_some()
+    )
 }
 
 fn keeps_last_frame(shell: &SharedShell) -> bool {
