@@ -17,6 +17,7 @@ thread_local! {
 }
 
 const OWN_REQUEST: RequestId = RequestId(7);
+const REQUEST_LEFT_TO_OTHERS: RequestId = RequestId(9);
 
 struct PlatformTaker {
     holds: bool,
@@ -52,6 +53,12 @@ impl Leaf<Action> for PlatformTaker {
                 id: OWN_REQUEST,
                 service: ServiceRequest::ReadClipboard {
                     formats: vec!["text/plain".to_owned()],
+                },
+            });
+            requests.push(HostRequest::Service {
+                id: REQUEST_LEFT_TO_OTHERS,
+                service: ServiceRequest::ReadClipboard {
+                    formats: vec!["text/html".to_owned()],
                 },
             });
         }
@@ -184,4 +191,24 @@ fn a_reply_to_a_request_no_leaf_drained_goes_on() {
 
     assert_eq!(outcome, EventOutcome::Ignored);
     assert!(TAKEN.with_borrow(Vec::is_empty));
+}
+
+#[test]
+fn a_reply_to_a_request_a_leaf_drained_and_ignores_goes_on_past_it() {
+    let mut app = started(false);
+    app.drain_requests(&mut Vec::new());
+
+    let outcome = app.handle_event(at(
+        10,
+        HostEventKind::ServiceReply {
+            id: REQUEST_LEFT_TO_OTHERS,
+            result: ServiceResult::ClipboardChecked(false),
+        },
+    ));
+
+    assert_eq!(outcome, EventOutcome::Ignored);
+    assert_eq!(
+        TAKEN.with_borrow(Clone::clone),
+        vec!["reply 9 ClipboardChecked(false)"]
+    );
 }

@@ -17,8 +17,8 @@ pub struct KitRequests<A> {
     host_requests: Vec<HostRequest>,
     next_request_id: u64,
     plays_haptics: bool,
-    askers: HashMap<RequestId, (Weak<dyn Leaf<A>>, Point)>,
-    drainers: HashMap<RequestId, (Weak<dyn Leaf<A>>, Point)>,
+    askers: LeavesByRequest<A>,
+    drainers: LeavesByRequest<A>,
 }
 
 impl<A> KitRequests<A> {
@@ -109,14 +109,22 @@ impl<A> KitRequests<A> {
     }
 
     pub(crate) fn take_drainer(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        let (drainer, place) = self.drainers.remove(&id)?;
-        drainer.upgrade().map(|drainer| (drainer, place))
+        live_leaf_of(&mut self.drainers, id)
     }
 
     pub(crate) fn take_asker(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        let (asker, place) = self.askers.remove(&id)?;
-        asker.upgrade().map(|asker| (asker, place))
+        live_leaf_of(&mut self.askers, id)
     }
+}
+
+type LeavesByRequest<A> = HashMap<RequestId, (Weak<dyn Leaf<A>>, Point)>;
+
+fn live_leaf_of<A>(
+    leaves: &mut LeavesByRequest<A>,
+    id: RequestId,
+) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+    let (leaf, place) = leaves.remove(&id)?;
+    leaf.upgrade().map(|leaf| (leaf, place))
 }
 
 trait SentOn<A> {

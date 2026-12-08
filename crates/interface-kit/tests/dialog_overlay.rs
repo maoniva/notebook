@@ -40,11 +40,23 @@ fn left_under_the_dialog(_: &Model, event: &HostEvent) -> Option<Action> {
 }
 
 fn rename_dialog(_: RenameDialogProps) -> View<Action> {
-    let content = derived("rename dialog content", || DialogContent {
+    dialog_with_body(|| DialogBody::Nothing)
+}
+
+fn rename_field_dialog(_: RenameDialogProps) -> View<Action> {
+    dialog_with_body(|| DialogBody::TextField {
+        text: "Milk".to_owned(),
+        placeholder: "Name".to_owned(),
+        label: "Name".to_owned(),
+    })
+}
+
+fn dialog_with_body(body: fn() -> DialogBody) -> View<Action> {
+    let content = derived("rename dialog content", move || DialogContent {
         id: ControlId::new("rename dialog", 0),
         title: "Rename".to_owned(),
         message: None,
-        body: DialogBody::Nothing,
+        body: body(),
         buttons: vec![DialogButton {
             key: 1,
             label: "Cancel".to_owned(),
@@ -68,7 +80,20 @@ fn root(values: &Values) -> View<Action> {
     )
 }
 
+fn root_with_field_dialog(values: &Values) -> View<Action> {
+    column(()).named("root").overlay(
+        values.shown,
+        "rename dialog",
+        RenameDialogProps,
+        rename_field_dialog,
+    )
+}
+
 fn started() -> KitApp<Model, Values, Action> {
+    started_with(root)
+}
+
+fn started_with(root: fn(&Values) -> View<Action>) -> KitApp<Model, Values, Action> {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model,
@@ -109,5 +134,33 @@ fn a_dialog_settles_the_platform_s_paste_control_and_edit_menu_and_leaves_nothin
     assert_eq!(
         LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),
         Vec::new()
+    );
+}
+
+#[test]
+fn a_dialog_with_a_field_leaves_the_menu_bar_s_choices_and_the_platform_s_selection_drag_to_the_app_under_it()
+ {
+    let mut app = started_with(root_with_field_dialog);
+    LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
+    let passing = vec![
+        HostEventKind::MenuBarItemChosen {
+            action: "new note".to_owned(),
+        },
+        HostEventKind::PlatformSelectionDragStarted,
+        HostEventKind::PlatformSelectionDragEnded,
+        HostEventKind::KeyboardCaretFloatStarted,
+        HostEventKind::KeyboardCaretFloatEnded,
+    ];
+
+    let outcomes: Vec<EventOutcome> = passing
+        .iter()
+        .zip(10..)
+        .map(|(kind, millis)| app.handle_event(at(millis, kind.clone())))
+        .collect();
+
+    assert_eq!(outcomes, vec![EventOutcome::Ignored; 5]);
+    assert_eq!(
+        LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),
+        passing
     );
 }

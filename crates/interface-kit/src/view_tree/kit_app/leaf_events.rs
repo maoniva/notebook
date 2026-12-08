@@ -147,7 +147,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn route_platform_event(&mut self, event: &HostEvent) -> bool {
-        let Some((leaf, place)) = self.leaf_lending_text_input() else {
+        let Some((leaf, place)) = self.tree_leaf_lending_text_input() else {
             return false;
         };
         leaf.platform_event(
@@ -255,6 +255,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.text_input_leaf()
             .filter(|(_, leaf, _)| leaf.text_input_content_type().is_some())
             .map(|(_, leaf, place)| (leaf, place))
+            .or_else(|| self.tree.leaf_holding_own_text_input())
+    }
+
+    fn tree_leaf_lending_text_input(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.tree
+            .focused_leaf(self.focus.focused())
+            .filter(|(leaf, _)| leaf.text_input_content_type().is_some())
             .or_else(|| self.tree.leaf_holding_own_text_input())
     }
 

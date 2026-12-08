@@ -14,6 +14,19 @@ pub(super) const fn is_key_press(event: &HostEvent) -> bool {
     )
 }
 
+pub(super) const fn is_platform_editing(event: &HostEvent) -> bool {
+    matches!(
+        event.kind,
+        HostEventKind::EditMenuWanted { .. }
+            | HostEventKind::PlatformSelectionDragStarted
+            | HostEventKind::PlatformSelectionDragEnded
+            | HostEventKind::KeyboardCaretFloatStarted
+            | HostEventKind::KeyboardCaretFloatEnded
+            | HostEventKind::PlatformPasteControlPressed
+            | HostEventKind::MenuBarItemChosen { .. }
+    )
+}
+
 pub(super) const fn is_about_the_host(event: &HostEvent) -> bool {
     matches!(
         event.kind,

@@ -159,13 +159,16 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Moves the leaves' and the wrapped controls' requests onto `requests`, a wrapped control's scroller's region moved
-    /// into the app area.
-    /// Each leaf's service requests are kept in `askers`, so the reply goes back to the leaf that drained it.
-    pub fn drain_wrapped(&mut self, requests: &mut Vec<HostRequest>, askers: &mut KitRequests<A>) {
+    /// into the app area, and keeps in `kit_requests` which leaf drained each service, so its reply goes back to it.
+    pub fn drain_wrapped(
+        &mut self,
+        requests: &mut Vec<HostRequest>,
+        kit_requests: &mut KitRequests<A>,
+    ) {
         if let Some(leaf) = self.leaf.as_ref().filter(|_| !self.is_hidden()) {
             let first_new = requests.len();
             leaf.drain_requests(requests);
-            askers.drained_by(leaf, self.drawn_place, &requests[first_new..]);
+            kit_requests.drained_by(leaf, self.drawn_place, &requests[first_new..]);
         }
         if let Some(wrapped) = &mut self.wrapped {
             let first_new = requests.len();
@@ -177,7 +180,7 @@ impl<A: Clone + 'static> Node<A> {
             }
         }
         for child in &mut self.children {
-            child.drain_wrapped(requests, askers);
+            child.drain_wrapped(requests, kit_requests);
         }
     }
 

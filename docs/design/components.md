@@ -330,19 +330,24 @@ the wrapped controls' requests in one take in tree order, so the last usable one
 leaf's description is: a leaf whose control is a view around it, as the notebook view's column is around its component,
 reads whether the focus is on that view's control and asks to move the focus there by that control's id. The kit tells
 the followers only while the tree holds a wrapped control or a leaf that follows the views, since telling them
-describes the tree.
+describes the tree. Only the tree's leaves follow the views: a leaf of an overlay is neither told nor asked
+(`docs/not-yet.md`).
 
-The platform's editing events and the menu bar's choices reach the leaf the kit lends the host's text input (#569):
-the focused leaf that holds a text input document, else the first leaf that holds its own text input
-(`holds_own_text_input`), as "Text input" says. That leaf is offered, through `platform_event`, the edit menu wanted, the
-platform's selection drag started and ended, the keyboard caret float started and ended, the paste control pressed and
-a menu bar item chosen, after the wrapped controls over the views and before those under them, and says whether it used
-each. The rule follows the text input because each of these events is about the text the host edits, and the menu
-bar's choices, such as Bold or Paste, act on it too; an open overlay's leaf is still offered the edit menu and the
-paste control first. A leaf that puts a service on the requests it drains (`drain_requests`), with an id of its own
-below the kit's, takes the reply through `reply_to_drained`; the kit keeps which leaf drained each service, and a reply
-the leaf ignores, or whose leaf is gone, goes on to the wrapped controls, the views and `other_events`, so the notebook
-view's leaf, which drains the shell's requests, leaves their replies to the wrapped screen until it takes them.
+The platform's editing events and the menu bar's choices reach the leaf outside the overlays that the kit lends the
+host's text input (#569): the focused leaf that holds a text input document, else the first leaf that holds its own
+text input (`holds_own_text_input`), as "Text input" says, even while an overlay holds the text input. An open overlay's
+first leaf is offered the edit menu wanted and the paste control pressed first, and a dialog settles them; every kind
+an overlay did not settle goes to every wrapped control, since these events carry no point, and then, while none took
+it, to that leaf through `platform_event`: the edit menu wanted, the platform's selection drag started and ended, the
+keyboard caret float started and ended, the paste control pressed and a menu bar item chosen. The leaf says whether it
+used each, and what it ignores goes on to `other_events`. The rule follows the text input because each of these events
+is about the text the host edits, and the menu bar's choices, such as Bold or Paste, act on it too; it skips the
+overlays so that a menu bar's choice, a selection drag and the caret float go past a dialog, with a field or without,
+as `docs/not-yet.md` says. A leaf that puts a service on the requests it drains (`drain_requests`), with an id of its
+own below the kit's, takes the reply through `reply_to_drained`; the kit keeps which leaf drained each service until
+the reply comes or the leaf is gone, and a reply the leaf ignores, or whose leaf is gone, goes on to the wrapped
+controls, the views and `other_events`, so the notebook view's leaf, which drains the shell's requests, leaves their
+replies to the wrapped screen until it takes them.
 
 ### The notebook view's leaf
 
