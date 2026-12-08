@@ -178,11 +178,6 @@ impl NotebookShell {
         self.host_state.map(|state| self.picture(state).theme.paper)
     }
 
-    pub(super) fn draw_screen(&self, display_list: &mut DisplayList) {
-        let paper = self.bounced_picture(self.started_state()).theme.paper;
-        self.draw_sidebars(paper, display_list);
-    }
-
     fn draw_notebook_view(&mut self, state: HostState, display_list: &mut DisplayList) {
         let time = self.frame_time;
         let picture = self.bounced_picture(state);

@@ -1,4 +1,3 @@
-use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect};
 use host_contract::{HostRequest, HostTime, PointerEvent, PointerKind, PointerPhase};
 use interface_kit::{Eased, SidebarSide};
@@ -135,7 +134,9 @@ impl NotebookShell {
         }
     }
 
-    fn chrome_region_opacity(&self, region: ChromeRegion) -> u8 {
+    /// How opaque the chrome region is drawn now, from 0 to 255.
+    #[must_use]
+    pub fn chrome_region_opacity(&self, region: ChromeRegion) -> u8 {
         geometry::opacity_nearest(self.sidebars.chrome.opacity(region) * 255.0)
     }
 
@@ -144,24 +145,6 @@ impl NotebookShell {
             self.chrome_region_opacity(ChromeRegion::Sidebar(sidebar))
         } else {
             u8::MAX
-        }
-    }
-
-    pub(super) fn draw_faded_chrome(
-        &self,
-        region: ChromeRegion,
-        items: DisplayList,
-        display_list: &mut DisplayList,
-    ) {
-        let opacity = self.chrome_region_opacity(region);
-        match opacity {
-            0 => {}
-            u8::MAX => {
-                for item in items.items() {
-                    display_list.push(item.clone());
-                }
-            }
-            _ => display_list.push(DisplayItem::Group(Group::new(items).faded(opacity))),
         }
     }
 

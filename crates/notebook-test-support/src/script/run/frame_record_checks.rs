@@ -197,16 +197,21 @@ fn check_sidebars_against_frame(
             continue;
         }
         let paper_fills = fills_of(laid_out, paper);
-        let (filled, slack) = if strip_offset.is_some() {
-            (place.content, PANE_ROUNDED_WITHIN)
-        } else {
-            (place.shown, SAME_PLACE_SLACK)
-        };
-        if paper_fills.iter().any(|fill| fill.near(filled, slack)) {
+        let filled = place.content;
+        if paper_fills
+            .iter()
+            .any(|fill| fill.near(filled, PANE_ROUNDED_WITHIN))
+        {
             continue;
         }
         let record = strip_offset.map_or_else(
-            || format!("the {name} shown at {}", written_rect(place.shown)),
+            || {
+                format!(
+                    "the {name} shown at {}, which it lays out at {}",
+                    written_rect(place.shown),
+                    written_rect(place.content)
+                )
+            },
             |offset| {
                 format!(
                     "the strip at {}, which lays the {name} out at {}",

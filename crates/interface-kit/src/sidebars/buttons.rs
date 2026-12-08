@@ -5,7 +5,7 @@ use host_contract::{PointerButton, PointerEvent, PointerKind, PointerPhase};
 use super::{SidebarSide, Sidebars};
 use crate::header_button::{DrawnHeaderButton, HeaderButtonLook};
 use crate::{
-    ControlDescription, ControlId, ControlState, ControlStates, Picture, PictureStep, Role,
+    ControlDescription, ControlId, ControlState, ControlStates, Picture, PictureStep, Role, Theme,
 };
 
 const LEFT_SIDEBAR: Picture = Picture {
@@ -142,17 +142,11 @@ impl Sidebars {
         }
     }
 
-    pub(super) fn draw_buttons(&self, display_list: &mut DisplayList) {
-        for side in [SidebarSide::Left, SidebarSide::Right] {
-            self.draw_button(side, display_list);
-        }
-    }
-
-    /// Draws the button of `side`, if it is shown, so that its user may draw each button apart from the rest.
-    pub fn draw_button(&self, side: SidebarSide, display_list: &mut DisplayList) {
-        let Some(place) = self.button_place(side) else {
-            return;
-        };
+    /// The button of `side` as it is drawn now, if it is shown, so that its user may draw each button apart from the
+    /// rest.
+    #[must_use]
+    pub fn drawn_button(&self, side: SidebarSide) -> Option<DrawnSidebarButton> {
+        let place = self.button_place(side)?;
         let look = if self.buttons.held == Some(side) {
             HeaderButtonLook::Held
         } else if self.buttons.hovered == Some(side) {
@@ -164,12 +158,30 @@ impl Sidebars {
             SidebarSide::Left => LEFT_SIDEBAR,
             SidebarSide::Right => RIGHT_SIDEBAR,
         };
-        DrawnHeaderButton {
-            place,
-            picture,
-            look,
-        }
-        .draw(&self.theme, display_list);
+        Some(DrawnSidebarButton {
+            button: DrawnHeaderButton {
+                place,
+                picture,
+                look,
+            },
+            theme: self.theme,
+        })
+    }
+}
+
+/// A sidebar's button as it is drawn, with the theme that draws it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawnSidebarButton {
+    /// The button, where it lies in the area.
+    pub button: DrawnHeaderButton,
+    /// The theme that draws it.
+    pub theme: Theme,
+}
+
+impl DrawnSidebarButton {
+    /// Draws it where it lies in the area.
+    pub fn draw(&self, display_list: &mut DisplayList) {
+        self.button.draw(&self.theme, display_list);
     }
 }
 
