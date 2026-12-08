@@ -16,7 +16,9 @@ fn monotonic_clock() -> Duration {
 
 thread_local! {
     static PART_TIMING_CLOCK: Cell<fn() -> Duration> = const { Cell::new(monotonic_clock) };
-    static RECORDER: RefCell<Recorder> = const { RefCell::new(Recorder { parts: Vec::new(), running_parts: Vec::new() }) };
+    static RECORDER: RefCell<Recorder> = const {
+        RefCell::new(Recorder { parts: Vec::new(), running_parts: Vec::new() })
+    };
 }
 
 /// Runs `part`, recording how long it took under `name`, inside the part running when it started, if any.
@@ -27,7 +29,8 @@ pub fn time_part<R>(name: &'static str, part: impl FnOnce() -> R) -> R {
     time_running_part(name, StepsInside::Untimed, part)
 }
 
-/// Runs `part` as [`time_part`] does, and times each step it runs inside it through [`time_step`], and the steps inside each step.
+/// Runs `part` as [`time_part`] does, and also times each step run inside it through [`time_step`], with the steps
+/// run inside each step.
 pub fn time_part_and_its_steps<R>(name: &'static str, part: impl FnOnce() -> R) -> R {
     time_running_part(name, StepsInside::Timed, part)
 }

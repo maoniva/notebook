@@ -372,8 +372,8 @@ the sync engine.
     `notebook-app` with their features, each in a cargo call of its own. Those crates time their parts with the switch
     alone, not with their own features, so the speed measurement's build times them through `notebook-desktop`'s
     feature, which turns the switch on for every crate in the build. So no shipped build times a part, and with the
-    switch off `time_part` only calls the part. That no crate but these five has a feature that turns it on is left to
-    review.
+    switch off `time_part`, `time_part_and_its_steps` and `time_step` only call the part or the step. That no crate
+    but these five has a feature that turns it on is left to review.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
