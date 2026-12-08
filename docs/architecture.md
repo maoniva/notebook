@@ -367,10 +367,10 @@ the sync engine.
     its tests included, never turns on `part-timing`'s feature `on`. `notebook-desktop`'s feature `part-timing`
     turns it on, which the speed measurement's build (`build_programs` in `xtask/src/speed/measuring.rs`) turns on
     in a cargo call of its own. `interface-kit`'s and `host-shared`'s features `part-timing` turn it on too, for
-    their own tests alone, and only `livetree task verify` turns those on, each in a call of its own. `verify` runs
-    clippy and the tests of `part-timing` with `on`, and of `interface-kit` and `host-shared` with their features,
-    each in a cargo call of its own. So no shipped build times a part, and with the switch off `time_part` only calls the part. That no crate
-    but these three has a feature that turns it on is left to review.
+    their own tests alone, and only `livetree task verify` turns those on. `verify` runs clippy and the tests of
+    `part-timing` with `on`, and of `interface-kit` and `host-shared` with their features, each in a cargo call of
+    its own. So no shipped build times a part, and with the switch off `time_part` only calls the part. That no
+    crate but these three has a feature that turns it on is left to review.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

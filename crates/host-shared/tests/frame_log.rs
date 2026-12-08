@@ -191,7 +191,7 @@ fn a_frame_presented_with_part_timing_switched_off_writes_no_parts_line() {
 #[test]
 fn a_frames_parts_are_written_in_start_order_each_run_apart_with_their_place() {
     use part_timing::time_part;
-    part_timing::set_part_timing_clock(part_timing::clock_counting_reads_a_millisecond_each);
+    part_timing::set_part_timing_clock(part_timing::part_timing_clock_counting_reads);
     let written = WrittenLines::default();
     let (mut frame_log, clocks) = frame_log_on_hand_moved_clocks(&written);
     frame_log.frame_presented(clocks.now(), clocks.now());

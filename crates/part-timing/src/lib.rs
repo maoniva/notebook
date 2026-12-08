@@ -5,11 +5,11 @@
 //! still running, and every part started after it, waits for a later take.
 //!
 //! Only the build switch, the feature `on`, times anything. The speed measurement's build of `notebook-desktop`
-//! turns it on, and so does `livetree task verify`'s run of `interface-kit`'s tests, through the kit's feature
-//! `part-timing`. With it off, [`time_part`] runs the part and nothing else, no clock is read, and no part is
-//! recorded.
+//! turns it on, and so do `livetree task verify`'s runs of the tests of `part-timing`, `interface-kit` and
+//! `host-shared` (rule 29). With it off, [`time_part`] runs the part and nothing else, no clock is read, and no part
+//! is recorded. With it on, a test sets a fixed clock through [`set_part_timing_clock`], such as
+//! `part_timing_clock_counting_reads`, which only that build has.
 
-use std::cell::Cell;
 use std::time::Duration;
 
 #[cfg(feature = "on")]
@@ -18,7 +18,9 @@ mod recording;
 mod switched_off;
 
 #[cfg(feature = "on")]
-pub use recording::{set_part_timing_clock, take_timed_parts, time_part};
+pub use recording::{
+    part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts, time_part,
+};
 #[cfg(not(feature = "on"))]
 pub use switched_off::{set_part_timing_clock, take_timed_parts, time_part};
 
@@ -32,19 +34,4 @@ pub struct TimedPart {
     pub inside: Option<&'static str>,
     /// How long the part took, on the thread's part timing clock.
     pub took: Duration,
-}
-
-thread_local! {
-    static CLOCK_READS: Cell<u64> = const { Cell::new(0) };
-}
-
-/// A part timing clock for tests, to give [`set_part_timing_clock`].
-///
-/// Each read on a thread moves it on a millisecond, so a part with no part timed inside it takes 1 ms, and a part
-/// takes 1 ms more for each read inside it.
-#[must_use]
-pub fn clock_counting_reads_a_millisecond_each() -> Duration {
-    let reads = CLOCK_READS.get() + 1;
-    CLOCK_READS.set(reads);
-    Duration::from_millis(reads)
 }

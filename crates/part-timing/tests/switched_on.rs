@@ -3,8 +3,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Duration;
 
 use part_timing::{
-    TimedPart, clock_counting_reads_a_millisecond_each, set_part_timing_clock, take_timed_parts,
-    time_part,
+    TimedPart, part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts, time_part,
 };
 
 const fn part(name: &'static str, inside: Option<&'static str>, milliseconds: u64) -> TimedPart {
@@ -17,7 +16,7 @@ const fn part(name: &'static str, inside: Option<&'static str>, milliseconds: u6
 
 #[test]
 fn parts_are_recorded_in_the_order_they_started_each_inside_the_part_it_ran_in() {
-    set_part_timing_clock(clock_counting_reads_a_millisecond_each);
+    set_part_timing_clock(part_timing_clock_counting_reads);
 
     time_part("apply_key", || {});
     time_part("stamp_values", || {
@@ -40,7 +39,7 @@ fn parts_are_recorded_in_the_order_they_started_each_inside_the_part_it_ran_in()
 
 #[test]
 fn taking_the_parts_leaves_none_to_take_until_another_is_timed() {
-    set_part_timing_clock(clock_counting_reads_a_millisecond_each);
+    set_part_timing_clock(part_timing_clock_counting_reads);
     time_part("layout", || {});
 
     let first = take_timed_parts();
@@ -54,7 +53,7 @@ fn taking_the_parts_leaves_none_to_take_until_another_is_timed() {
 
 #[test]
 fn a_part_returns_what_it_ran() {
-    set_part_timing_clock(clock_counting_reads_a_millisecond_each);
+    set_part_timing_clock(part_timing_clock_counting_reads);
 
     assert_eq!(time_part("stamp_values", || "stamped"), "stamped");
 }
@@ -62,7 +61,7 @@ fn a_part_returns_what_it_ran() {
 #[test]
 fn taking_the_parts_while_one_runs_takes_only_those_that_ended_and_the_running_one_keeps_its_time()
 {
-    set_part_timing_clock(clock_counting_reads_a_millisecond_each);
+    set_part_timing_clock(part_timing_clock_counting_reads);
     time_part("apply_key", || {});
 
     let taken_while_running = time_part("stamp_values", || {
@@ -83,7 +82,7 @@ fn taking_the_parts_while_one_runs_takes_only_those_that_ended_and_the_running_o
 
 #[test]
 fn a_part_that_panics_is_recorded_and_the_next_part_runs_inside_no_other() {
-    set_part_timing_clock(clock_counting_reads_a_millisecond_each);
+    set_part_timing_clock(part_timing_clock_counting_reads);
 
     let unwound = catch_unwind(AssertUnwindSafe(|| {
         time_part("stamp_values", || panic!("the stamp fails"));
@@ -106,7 +105,7 @@ fn a_part_whose_clock_panics_is_not_recorded_and_the_next_part_runs_inside_no_ot
     set_part_timing_clock(clock_that_panics);
 
     let unwound = catch_unwind(AssertUnwindSafe(|| time_part("stamp_values", || {})));
-    set_part_timing_clock(clock_counting_reads_a_millisecond_each);
+    set_part_timing_clock(part_timing_clock_counting_reads);
     time_part("layout", || {});
 
     assert!(unwound.is_err());
@@ -129,7 +128,7 @@ fn a_part_whose_clock_panics_as_it_ends_keeps_no_time_and_the_next_part_runs_ins
     set_part_timing_clock(clock_that_panics_on_its_second_read);
 
     let unwound = catch_unwind(AssertUnwindSafe(|| time_part("stamp_values", || {})));
-    set_part_timing_clock(clock_counting_reads_a_millisecond_each);
+    set_part_timing_clock(part_timing_clock_counting_reads);
     time_part("layout", || {});
 
     assert!(unwound.is_err());

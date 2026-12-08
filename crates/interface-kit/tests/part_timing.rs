@@ -3,7 +3,7 @@ use std::time::Duration;
 use host_contract::{App, Haptics, HostEventKind, KeyEvent, KeyState, Modifiers};
 use interface_kit::{KitApp, View, column};
 use part_timing::{
-    TimedPart, clock_counting_reads_a_millisecond_each, set_part_timing_clock, take_timed_parts,
+    TimedPart, part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts,
 };
 
 use crate::view_tree::logged_app::{
@@ -21,7 +21,7 @@ const fn part(name: &'static str, inside: Option<&'static str>, millis: u64) -> 
 
 fn started_on_the_fixed_clock(root: fn(&Values) -> View<Logged>) -> KitApp<Model, Values, Logged> {
     let app = started(root, Haptics::NotPlayed);
-    set_part_timing_clock(clock_counting_reads_a_millisecond_each);
+    set_part_timing_clock(part_timing_clock_counting_reads);
     let _parts_of_the_start = take_timed_parts();
     app
 }
