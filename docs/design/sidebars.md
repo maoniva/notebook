@@ -810,8 +810,10 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
   sidebars' buttons rather than inside the panel's faded drawing. The button is filled only while the pointer is over
   it, so not while its menu or calendar, which the pointer moved onto, is open.
 - **What stays the shell's.** The shell keeps the same headers, worked out by the same function, as `InfoSidebar`: it
-  describes them, opens the Note Actions menu and calendar of a pressed header's note from the button's place, and moves
-  the keyboard's focus among them, as before. The menu, the calendar and the note dialogs are kit overlays of the Note
+  opens the Note Actions menu and calendar of a pressed header's note from the button's place, and closes them once the
+  header goes. Since #565 the views describe the headers, a group with its note's place in the notebook holding a button
+  for each date line and the Note Actions menu button, which takes the keys that open its menu, and the kit moves the
+  keyboard's focus among them. The menu, the calendar and the note dialogs are kit overlays of the Note
   Actions button (#339), so they close when its header goes.
 
 **Placing a header.** For a note whose text, its blocks without its margins, lies from `text_top` to `text_bottom`

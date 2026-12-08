@@ -1,12 +1,11 @@
 use std::time::Duration;
 
 use host_contract::{HostRequest, HostState, HostTime};
-use interface_kit::{ControlDescriptions, ControlId};
+use interface_kit::ControlId;
 use notebook_drawing::screen_y_anywhere;
 use notebook_editor::{Action, DatesRead, NamedAction};
 use notebook_info_sidebar::{
-    HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteActionsShows, NoteTextOnScreen,
-    PIN_TOP_WITH_A_MOUSE,
+    HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteTextOnScreen, PIN_TOP_WITH_A_MOUSE,
 };
 use notebook_model::NoteId;
 
@@ -68,8 +67,8 @@ impl NotebookShell {
         let Some(place) = self.info_sidebar_place_shown() else {
             return;
         };
-        let look = self.info_sidebar_look_at(place, state, time);
-        self.sidebars.info = Some(InfoSidebar::new(&notes, &look, note_count));
+        let look = self.info_sidebar_look_at(place, state, time, note_count);
+        self.sidebars.info = Some(InfoSidebar::new(&notes, &look));
         self.sidebars.info_sidebar_notes = notes;
         let own = super::sidebars::place_in_own_coordinates(place);
         self.sidebars.info_sidebar_look = InfoSidebarLook {
@@ -95,6 +94,7 @@ impl NotebookShell {
         place: interface_kit::SidebarPlace,
         state: HostState,
         time: HostTime,
+        note_count: usize,
     ) -> InfoSidebarLook {
         InfoSidebarLook {
             content: place.content,
@@ -110,6 +110,7 @@ impl NotebookShell {
                 .is_some()
                 .then(|| self.bounced_picture(state).theme.paper),
             note_actions: None,
+            note_count,
         }
     }
 
@@ -169,21 +170,5 @@ impl NotebookShell {
             .is_some_and(|due| due <= time)
             .then(|| self.wakes.relative_dates = None)
             .is_some()
-    }
-
-    /// The info sidebar's note headers, their lines and their Note Actions buttons.
-    #[must_use]
-    pub fn info_sidebar_described(&self) -> ControlDescriptions {
-        let mut descriptions = ControlDescriptions::default();
-        if let Some(info) = self.sidebars.info.as_ref() {
-            info.describe(
-                INFO_SIDEBAR,
-                (self.sidebars.note_actions.as_ref())
-                    .filter(|open| !matches!(open.shows, NoteActionsShows::Dialog(_)))
-                    .map(|open| open.note),
-                &mut descriptions,
-            );
-        }
-        descriptions
     }
 }

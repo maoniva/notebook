@@ -156,6 +156,41 @@ fn shift_tab_goes_back_and_a_disabled_button_is_no_stop() {
     assert_eq!(focus.focused(), NOTE_LIST);
 }
 
+fn cut_to_no_height(description: ControlDescription) -> ControlDescription {
+    ControlDescription {
+        rect: Rect::new(description.rect.origin, Size::new(20.0, 0.0)),
+        ..description
+    }
+}
+
+#[test]
+fn a_control_cut_to_no_height_is_no_stop_for_tab_nor_inside_its_group() {
+    let italic = ControlId::new("toolbar", 2);
+    let mut controls = ControlDescriptions::default();
+    for description in [
+        control(NOTEBOOK, None, Role::TextArea, ControlStates::NONE),
+        control(TOOLBAR, None, Role::Group, ControlStates::NONE),
+        control(BOLD, Some(TOOLBAR), Role::Button, ControlStates::NONE),
+        cut_to_no_height(control(
+            italic,
+            Some(TOOLBAR),
+            Role::Button,
+            ControlStates::NONE,
+        )),
+        cut_to_no_height(control(NEW_NOTE, None, Role::Button, ControlStates::NONE)),
+    ] {
+        controls.push(description);
+    }
+    let mut focus = KeyboardFocus::new(NOTEBOOK);
+    focus.move_to(BOLD, FocusCause::Key);
+
+    assert!(focus.handle_key(&key(NamedKey::ArrowRight, Modifiers::NONE), &controls));
+    let after_right = focus.focused();
+    assert!(focus.handle_key(&tab(), &controls));
+
+    assert_eq!((after_right, focus.focused()), (BOLD, NOTEBOOK));
+}
+
 #[test]
 fn escape_on_a_control_gives_the_focus_back_to_the_main_control() {
     let controls = app_controls(ControlStates::NONE);

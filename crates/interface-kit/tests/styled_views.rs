@@ -1,8 +1,8 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{App, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
-    ControlId, ControlState, ControlStates, DescribesControls, KitApp, KitParts, Length, Placing,
-    Role, Style, View, button, column,
+    ControlId, ControlState, ControlStates, DescribesControls, KitApp, KitParts, Length,
+    PlaceInSet, Placing, Role, Style, View, button, column,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -151,6 +151,56 @@ fn a_view_described_inside_a_named_parent_says_so_with_states_read_from_a_value(
     assert_eq!(
         box_of(&app),
         (parent, ControlStates::NONE.with(ControlState::Expanded))
+    );
+}
+
+fn place_by_where_it_lies(place: &Rect) -> Option<PlaceInSet> {
+    (place.origin.x > 50.0).then_some(PlaceInSet {
+        number: 2,
+        count: 3,
+    })
+}
+
+fn box_with_a_place_in_a_set(values: &Values) -> View<&'static str> {
+    column((
+        button("Move")
+            .style(BUTTON_STYLE)
+            .describe(Role::Button, "Move")
+            .on_press("move"),
+        column(())
+            .named("box")
+            .describe(Role::Group, "Box")
+            .describe_place_in_set_from(values.box_place, place_by_where_it_lies)
+            .style_from(values.box_place, box_style),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_view_described_with_its_place_in_a_set_reads_it_from_a_value() {
+    let mut app = started_with(box_with_a_place_in_a_set);
+    let place_of = |app: &KitApp<Model, Values, &'static str>| {
+        app.control_descriptions()
+            .as_slice()
+            .iter()
+            .find(|description| description.label == "Box")
+            .map(|description| description.place_in_set)
+            .expect("the box is described")
+    };
+    let before = place_of(&app);
+
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 10.0, 10.0)),
+    ));
+
+    assert_eq!(before, None);
+    assert_eq!(
+        place_of(&app),
+        Some(PlaceInSet {
+            number: 2,
+            count: 3
+        })
     );
 }
 

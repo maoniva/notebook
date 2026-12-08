@@ -18,7 +18,9 @@ use super::notebook_view_leaf::NotebookViewValues;
 use super::sidebar_chrome::FadedChrome;
 use super::{AppNews, RootValues, WHOLE_AREA};
 use crate::interface_values::InterfaceValues;
-use crate::shell::{ControlUsedByKey, SearchAsked, SearchRequestWaiting, ask_for_search};
+use crate::shell::{
+    ControlUsedByKey, INFO_SIDEBAR, SearchAsked, SearchRequestWaiting, ask_for_search,
+};
 
 #[derive(Clone, Copy)]
 struct SidebarValues {
@@ -97,6 +99,10 @@ impl SidebarValues {
             notes: self.info_sidebar_notes,
             dates_pressed: || AppNews::DatesPressed,
             note_actions_pressed: AppNews::NoteActionsPressed,
+            note_actions_used_by_key: |note| {
+                AppNews::ControlUsedByKey(ControlUsedByKey::NoteActions(note))
+            },
+            described_in: INFO_SIDEBAR,
             note_actions: NoteActionsEvents {
                 chosen: AppNews::NoteActionChose,
                 closed: || AppNews::NoteActionsClosed,

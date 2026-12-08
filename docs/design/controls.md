@@ -199,6 +199,9 @@ other new fields). While it does not, the notebook view draws no caret, as in an
 A list row, a menu item, a day, a button inside a row and a text field's clear button are not stops of their own: the
 pointer alone reaches the clear button, as on the platforms.
 
+A control described with no width or no height, such as one a clipping view cuts away wholly, is no stop, nor a part the
+arrow keys move to inside its group (#565).
+
 **Which keys move it.**
 
 | Key | Where | What it does |

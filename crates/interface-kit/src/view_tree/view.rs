@@ -79,6 +79,7 @@ pub struct ViewDescription {
     pub value: Option<Box<dyn Fn() -> String>>,
     pub states: ControlStates,
     pub states_from: Option<Box<dyn Fn() -> ControlStates>>,
+    pub place_in_set_from: Option<Box<dyn Fn() -> Option<crate::PlaceInSet>>>,
     pub where_shown: bool,
 }
 
