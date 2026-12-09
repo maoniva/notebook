@@ -84,21 +84,26 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn secondary_press_to_leaf(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
-        if pointer.button != Some(PointerButton::Secondary) || self.primary_button_holds(pointer) {
+        if pointer.button != Some(PointerButton::Secondary) || self.a_press_or_drag_is_held(pointer)
+        {
             return false;
         }
-        let Some((leaf, place)) = self.tree.leaf_at(pointer.position) else {
+        let Some((leaf, place)) = self
+            .tree
+            .leaf_at(pointer.position)
+            .filter(|(leaf, _)| leaf.takes_pointer())
+        else {
             return false;
         };
         self.pointer_to_leaf(&leaf, place, pointer, time)
     }
 
-    fn primary_button_holds(&self, pointer: &PointerEvent) -> bool {
+    fn a_press_or_drag_is_held(&self, pointer: &PointerEvent) -> bool {
         self.pointer_holder.is_some()
             || self.dragging.is_some()
             || self
                 .held_press
-                .is_some_and(|press| press.pointer == pointer.pointer)
+                .is_some_and(|press| press.holds(pointer.pointer))
             || self
                 .views_pointer
                 .is_some_and(|held| held.holds(pointer.pointer))
@@ -134,7 +139,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
             && self
                 .held_press
-                .is_some_and(|press| press.pointer == pointer.pointer)
+                .is_some_and(|press| press.holds(pointer.pointer))
         {
             self.let_go_of_held_press();
         }

@@ -54,6 +54,12 @@ pub(super) struct HeldPress {
     held: Reactive<bool>,
 }
 
+impl HeldPress {
+    fn holds(&self, pointer: PointerId) -> bool {
+        self.pointer == pointer
+    }
+}
+
 /// What an app gives the kit's app: its model and the plain functions around it.
 #[derive(Debug)]
 pub struct KitParts<M, V, A> {

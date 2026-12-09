@@ -40,18 +40,18 @@ pub struct PointerOfViews {
     shared: bool,
 }
 
+impl PointerOfViews {
+    pub fn holds(&self, pointer: PointerId) -> bool {
+        self.pointer == pointer
+    }
+}
+
 /// The Cancel of `pointer`'s touch, sent to whatever it began.
 pub const fn cancelled(pointer: &PointerEvent) -> PointerEvent {
     PointerEvent {
         phase: PointerPhase::Cancel,
         button: None,
         ..*pointer
-    }
-}
-
-impl PointerOfViews {
-    pub fn holds(&self, pointer: PointerId) -> bool {
-        self.pointer == pointer
     }
 }
 
@@ -133,7 +133,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 && self.following.holds(pointer.pointer);
         }
         self.views_pointer
-            .is_some_and(|held| held.pointer == pointer.pointer)
+            .is_some_and(|held| held.holds(pointer.pointer))
             || self
                 .row_hold
                 .is_some_and(|hold| hold.holds(pointer.pointer))
@@ -206,7 +206,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         let held = self
             .views_pointer
-            .filter(|held| held.pointer == pointer.pointer)?;
+            .filter(|held| held.holds(pointer.pointer))?;
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
             self.views_pointer = None;
         }
@@ -219,7 +219,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         let shared = self
             .views_pointer
-            .is_some_and(|held| held.pointer == pointer.pointer && held.shared);
+            .is_some_and(|held| held.holds(pointer.pointer) && held.shared);
         if !shared || !self.row_leans_into_swipe(pointer) {
             return;
         }

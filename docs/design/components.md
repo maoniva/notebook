@@ -422,18 +422,22 @@ scroll view's region, so none of them takes a scroll over the notebook view, and
 gesture a sidebar's list took stays with the list to its end even once its later events lie over the notebook view.
 It takes a mouse's primary press through `pointer` (#576), with the new note control's press and the list drag's, since
 it says it takes the pointer (`Leaf::takes_pointer`): the kit offers it a primary press on its rectangle that no view
-over it takes, and once it uses the press every pointer event of the primary button up to and including the release or
-a cancel, so a selection drag that leaves the notebook view, or scrolls it past the viewport, stays with it. It takes
-the secondary press the same way, which shows the toolbar and gives it the focus over note text (#577), but only the
-press: the kit offers it no secondary release, and no secondary press while the primary button holds a press of a view,
-a row, a drag or a leaf, so a right click then reaches nothing, shows no toolbar and moves no focus. A leaf that takes
-the pointer says itself whether it used a press, so a press it does not use, as where the platform runs the selection
-gestures, is ignored. `scroll around the notebook view` takes the pointer too, for a press in the band along the
-bottom, which no view takes; the strip's sidebar panes take the pointer themselves. The wrapped screen `notebook view
-screen`, which describes nothing, takes a mouse's move without a press, the secondary release, a finger's press with the toolbar hidden by it
-and the tap in the margin, the pull's input, and a host scroller's events. On the strip the notebook view's leaf lies in
-a child of the root over the wrapped screen, so there the views are offered a mouse's move before the wrapped screen,
-which takes it once no view did.
+over it takes, and once it uses the press every pointer event of the primary button up to and including the release or a
+cancel, so a selection drag that leaves the notebook view, or scrolls it past the viewport, stays with it. It takes the
+secondary press the same way, which shows the toolbar and gives it the focus over note text (#577), but only the press:
+once it used one, the views hold the pointer, so the moves with the secondary button held and its release reach nothing,
+neither the leaf nor the wrapped screen, and show no pointer shape. The kit offers a secondary press only to a leaf that
+takes the pointer, never to one that only takes the focus, such as a text field's, and none while a press of a view, a
+row or a leaf, or a drag, is held: a right click then shows no toolbar and moves no focus, and during a view's drag the
+drag keeps it. Only a primary or a secondary press on note text gives the notebook view the focus; another button's
+press, such as the middle one, moves none. A leaf that takes the pointer says itself whether it used a press, so a press
+it does not use, as where the platform runs the selection gestures, is ignored. `scroll around the notebook view` takes
+the pointer too, for a press in the band along the bottom, which no view takes; the strip's sidebar panes take the
+pointer themselves. The wrapped screen `notebook view screen`, which describes nothing, takes a mouse's move without a
+press, the secondary release after a press no view used, a finger's press with the toolbar hidden by it and the tap in
+the margin, the pull's input, and a host scroller's events. On the strip the notebook view's leaf lies in a child of the
+root over the wrapped screen, so there the views are offered a mouse's move before the wrapped screen, which takes it
+once no view did.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the

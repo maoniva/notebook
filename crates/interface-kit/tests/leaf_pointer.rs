@@ -5,7 +5,11 @@ use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, HostEventKind, HostTime, PointerButton, PointerEvent, PointerPhase,
 };
-use interface_kit::{DrawContext, KitApp, Leaf, LeafContext, Placing, Style, View, column, leaf};
+use interface_kit::{
+    CoastTimes, DragAxis, DrawContext, Goal, GroupNumbers, KitApp, Leaf, LeafContext, Motion,
+    Placing, Style, View, animated, animation, column, leaf,
+};
+use reactive_values::Reactive;
 
 use crate::support::{mouse, mouse_at};
 use crate::view_tree::{Action, Model, Values, at, sized, started_app};
@@ -41,6 +45,59 @@ impl Leaf<Action> for PointerTakingLeaf {
             EventOutcome::Ignored
         }
     }
+}
+
+struct FocusTakingLeaf;
+
+impl Leaf<Action> for FocusTakingLeaf {
+    fn measure(&self) -> Size {
+        Size::new(100.0, 60.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn takes_focus(&self) -> bool {
+        true
+    }
+
+    fn pointer(
+        &self,
+        pointer: &PointerEvent,
+        _: HostTime,
+        _: &mut LeafContext<'_, Action>,
+    ) -> EventOutcome {
+        POINTER_SEEN.with_borrow_mut(|seen| seen.push((pointer.phase, pointer.position)));
+        EventOutcome::Handled
+    }
+}
+
+fn focus_taker(_: &Values) -> View<Action> {
+    column((leaf("focus taker", FocusTakingLeaf),)).named("root")
+}
+
+const STILL: Goal = Goal {
+    place: 0.0,
+    motion: Motion::Coast(CoastTimes {
+        time_constant_millis: 300,
+    }),
+};
+
+fn pointer_taker_under_a_dragged_view(_: &Values) -> View<Action> {
+    let place = animated("dragged place", Reactive::new("dragged goal", STILL), 0.1);
+    column((
+        leaf("pointer taker", PointerTakingLeaf),
+        animation(
+            place,
+            |_| GroupNumbers::NONE,
+            column(()).named("dragged view").style(sized(40.0, 20.0)),
+        )
+        .style(Style {
+            placing: Placing::At(Point::new(0.0, 0.0)),
+            ..sized(40.0, 20.0)
+        })
+        .drag(place, DragAxis::X, |_| Action::PressedOuter),
+    ))
+    .named("root")
 }
 
 fn pointer_taker_under_a_spacer(_: &Values) -> View<Action> {
@@ -242,4 +299,27 @@ fn a_cancel_ends_a_leaf_s_hold_of_the_pointer() {
             (PointerPhase::Cancel, Point::new(20.0, 10.0)),
         ]
     );
+}
+
+#[test]
+fn a_secondary_press_on_a_leaf_that_takes_the_focus_but_not_the_pointer_does_not_reach_it() {
+    let mut app = started_with(focus_taker);
+
+    secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 20.0);
+    secondary_mouse_at(&mut app, 20, PointerPhase::Up, 20.0, 20.0);
+
+    assert_eq!(pointer_seen(), Vec::new());
+}
+
+#[test]
+fn a_secondary_press_on_a_leaf_that_takes_the_pointer_during_a_views_drag_stays_with_the_drag() {
+    let mut app = started_with(pointer_taker_under_a_dragged_view);
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    mouse_at(&mut app, 20, PointerPhase::Move, 30.0, 10.0);
+    let pressed = secondary_mouse_at(&mut app, 30, PointerPhase::Down, 80.0, 40.0);
+    secondary_mouse_at(&mut app, 40, PointerPhase::Up, 80.0, 40.0);
+
+    assert_eq!(pressed, EventOutcome::Handled);
+    assert_eq!(pointer_seen(), Vec::new());
 }
