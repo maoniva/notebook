@@ -1,4 +1,4 @@
-use host_contract::{EventOutcome, HostTime, KeyEvent, TextCommand};
+use host_contract::{EventOutcome, HostEvent, HostEventKind, HostTime, KeyEvent, TextCommand};
 use notebook_editor::{
     Action, CaretBlock, NamedAction, ReadFirst, action_for_key, action_for_text_command,
 };
@@ -10,17 +10,36 @@ use super::applying::caret_blocks;
 
 impl NotebookShell {
     pub(super) fn handle_key(&mut self, key: &KeyEvent, time: HostTime) -> EventOutcome {
-        let Some(state) = self.host_state else {
-            return EventOutcome::Ignored;
-        };
         if Self::leaves_key_to_kit(key) {
             return EventOutcome::Ignored;
         }
-        action_for_key(key, state.abilities.key_conventions)
+        self.action_of_key(key)
             .filter(|action| self.key_names_action_here(*action))
             .map_or(EventOutcome::Ignored, |action| {
-                self.run_named_action(action, Action::NamedByKey(action), time)
+                self.run_action_by_key(action, time)
             })
+    }
+
+    fn action_of_key(&self, key: &KeyEvent) -> Option<NamedAction> {
+        action_for_key(key, self.host_state?.abilities.key_conventions)
+    }
+
+    pub(crate) fn action_wherever_the_focus_is(&self, event: &HostEvent) -> Option<NamedAction> {
+        let HostEventKind::Key(key) = &event.kind else {
+            return None;
+        };
+        self.action_of_key(key).filter(|action| {
+            action.applies_wherever_the_focus_is() && !self.model.notebook_view_focused()
+        })
+    }
+
+    pub(crate) fn take_key_wherever_the_focus_is(&mut self, action: NamedAction, time: HostTime) {
+        let _ = self.run_action_by_key(action, time);
+        self.remember_selection_head_note();
+    }
+
+    fn run_action_by_key(&mut self, action: NamedAction, time: HostTime) -> EventOutcome {
+        self.run_named_action(action, Action::NamedByKey(action), time)
     }
 
     pub(super) fn handle_text_command(
@@ -29,7 +48,7 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         action_for_text_command(command).map_or(EventOutcome::Ignored, |action| {
-            self.run_named_action(action, Action::NamedByKey(action), time)
+            self.run_action_by_key(action, time)
         })
     }
 
@@ -37,7 +56,7 @@ impl NotebookShell {
         self.run_named_action(action, Action::Named(action), time)
     }
 
-    pub(super) fn run_named_action(
+    fn run_named_action(
         &mut self,
         action: NamedAction,
         applied: Action,

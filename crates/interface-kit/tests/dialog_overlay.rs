@@ -1,7 +1,9 @@
 use std::cell::RefCell;
 
 use geometry::Size;
-use host_contract::{App, EventOutcome, HostEvent, HostEventKind};
+use host_contract::{
+    App, EventOutcome, HostEvent, HostEventKind, Key, KeyEvent, KeyState, ModifierKey, Modifiers,
+};
 use interface_kit::{
     ControlId, DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent,
     DialogEvents, KitApp, KitParts, View, column, dialog, leaf,
@@ -224,4 +226,27 @@ fn a_dialog_with_a_field_settles_the_platform_s_paste_control_and_edit_menu_befo
         (EventOutcome::Handled, EventOutcome::Handled)
     );
     assert!(TAKEN.with_borrow(Vec::is_empty));
+}
+
+#[test]
+fn a_key_with_a_dialog_s_field_focused_reaches_nothing_under_it_not_even_the_app_s_other_events() {
+    let mut app = started_with(root_with_field_dialog);
+    LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
+
+    let outcome = app.handle_event(at(
+        10,
+        HostEventKind::Key(KeyEvent {
+            key: Key::Character("n".to_owned()),
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE.with(ModifierKey::Command),
+            text: None,
+        }),
+    ));
+
+    assert_eq!(outcome, EventOutcome::Handled);
+    assert_eq!(
+        LEFT_UNDER_THE_DIALOG.with(|left| left.borrow().clone()),
+        Vec::new()
+    );
 }

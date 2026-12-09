@@ -357,11 +357,12 @@ A key and a text command reach a leaf inside the focused view (#575). The focuse
 focused control; a leaf's own description makes its view that one, but a control described by a view around the leaf,
 as the notebook view's column is around its component, would leave the leaf no key and no text command. So the kit
 offers a key on such a view first to the leaves inside it, in tree order, until one takes it, and then to the view as
-"Events and the focus" says; and a text command that no leaf describing the focused control takes goes to those
-leaves the same way. A leaf inside is one under the view whose own view, and every view between, describes nothing:
-a view inside that describes a control is a control of its own, which the focus reaches by itself, so neither it nor
-any leaf in it is offered the focused view's keys. A key a leaf inside took counts as taken by the focused view, so
-it draws the focus as one does, and one every leaf inside leaves goes on to the view and the views around it.
+"Events and the focus" says; and a text command, when no leaf describes the focused control, goes to those leaves the
+same way. A leaf inside is one under the view whose own view, and every view between, describes nothing: a view
+inside that describes a control is a control of its own, which the focus reaches by itself, so neither it nor any leaf
+in it is offered the focused view's keys. A key a leaf inside took leaves whether the focus is drawn as it was, since
+typing in a text area draws no ring and should not make the next control the app moves the focus to draw one; a key
+every leaf inside leaves goes on to the view and the views around it.
 
 ### The notebook view's leaf
 
@@ -398,9 +399,11 @@ services the shell drains through `reply_to_drained` (#574); a reply whose drain
 view moves between the root and the strip's pane, goes on to the app's `other_events`, which take it for the shell. The
 menu bar's choices, New Note and showing or hiding each sidebar, act whatever the focus, and the leaf gets none while a
 kit text field has it, so they go to the app's `other_events` and not to the leaf. It takes the notebook view's keys
-and text commands as the leaf inside the focused view (#575), and a key for an action that applies wherever the focus
-is, such as New Note's, that no view took goes to the app's `other_events` too, so it acts with the focus on a sidebar
-or the search field. Its pointer and scroll, and a host scroller's events, stay with the wrapped screen
+and text commands as the leaf inside the focused view (#575), so a text command with the focus on another control,
+such as the note list, no longer acts on the notebook view. A key for an action that applies wherever the focus is,
+such as New Note's, that no view took goes with the focus off the notebook view to the app's `other_events` too, so it
+acts with the focus on a sidebar or the search field.
+Its pointer and scroll, and a host scroller's events, stay with the wrapped screen
 `notebook view screen`, which describes nothing.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
@@ -483,19 +486,19 @@ app area's size.
   whether the focus is drawn as it was, and Escape while the focus is already where it would go back to is not taken, so
   it goes on to `other_events`. An app with no view focused at start goes back to the main control. A dialog still gives
   the focus back to where it was when it opened. A control inside a text field, such as its clear button, is no stop of
-  the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the focus. A press of
-  the primary button stops drawing the focus, and when no wrapped control took it and the topmost view under it that
-  takes the pointer is a leaf that takes the focus, that leaf gets it. A scroll that no wrapped control takes goes to
-  the topmost leaf under its point that takes it. Each view's node holds whether it describes the focused control and
-  whether its ring shows, as reactive values that the kit writes after each event and before each frame; the ring shows
-  while the focus is drawn and off the main control, around the whole view, for any role but a list or a text area,
-  whose caret shows its focus, and is drawn after the view's own drawing, so moving the focus draws again only the two
-  views it moved between. For a control the view's leaf or a property describes, the ring goes around that control's
-  rectangle and not the whole view (#526). A view's drawing reads whether it is focused through `DrawContext::focused`,
-  and a view that takes a press whether the pointer's press on it, which sent its action, has yet to let go through
-  `DrawContext::held`, which only such a view keeps a value for (#562).
-  A press with `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics
-  are played to play it, and the reply is dropped. Two described views of one name, or a view inside the root with the
+  the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the focus, unless a
+  leaf inside it took it ("Leaves"). A press of the primary button stops drawing the focus, and when no wrapped control
+  took it and the topmost view under it that takes the pointer is a leaf that takes the focus, that leaf gets it. A
+  scroll that no wrapped control takes goes to the topmost leaf under its point that takes it. Each view's node holds
+  whether it describes the focused control and whether its ring shows, as reactive values that the kit writes after each
+  event and before each frame; the ring shows while the focus is drawn and off the main control, around the whole view,
+  for any role but a list or a text area, whose caret shows its focus, and is drawn after the view's own drawing, so
+  moving the focus draws again only the two views it moved between. For a control the view's leaf or a property
+  describes, the ring goes around that control's rectangle and not the whole view (#526). A view's drawing reads whether
+  it is focused through `DrawContext::focused`, and a view that takes a press whether the pointer's press on it, which
+  sent its action, has yet to let go through `DrawContext::held`, which only such a view keeps a value for (#562). A
+  press with `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics are
+  played to play it, and the reply is dropped. Two described views of one name, or a view inside the root with the
   root's name, panic in a debug build when the kit gathers the views' descriptions.
 - As built (#327): an event of the app as a whole (started, its state changed, its lifecycle, the window's focus or
   place, a wake) goes to every wrapped control. Any other event is offered to the wrapped controls, the topmost

@@ -8,7 +8,7 @@ use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
 
-type TakenByLeaf<'take, A> = dyn FnMut(&Rc<dyn Leaf<A>>, Point) -> bool + 'take;
+type OfferToLeaf<'take, A> = dyn FnMut(&Rc<dyn Leaf<A>>, Point) -> bool + 'take;
 
 impl<A: Clone + 'static> Node<A> {
     /// The leaf that describes `focused`, and its place in the app area.
@@ -44,7 +44,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn view_describing(&self, focused: ControlId) -> Option<&Self> {
-        if self.control_id() == Some(focused) {
+        if self.holds_control(focused) {
             return Some(self);
         }
         self.children
@@ -52,7 +52,7 @@ impl<A: Clone + 'static> Node<A> {
             .find_map(|child| child.view_describing(focused))
     }
 
-    pub(super) fn offer_to_leaves_inside(&self, take: &mut TakenByLeaf<'_, A>) -> bool {
+    pub(super) fn offer_to_leaves_inside(&self, take: &mut OfferToLeaf<'_, A>) -> bool {
         self.children
             .iter()
             .filter(|child| {
