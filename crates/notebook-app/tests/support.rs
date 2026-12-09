@@ -1,4 +1,4 @@
-use geometry::{Point, Size, Vector};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
     Frame, HostRequest, HostState, Key, KeyEvent, KeyState, Modifiers, PointerButton, PointerEvent,
     PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase,
@@ -128,6 +128,20 @@ pub fn items_in_groups(frame: &Frame) -> Vec<(drawing::DisplayItem, Vector)> {
     let mut items = Vec::new();
     gather(&frame.display_list, Vector::new(0.0, 0.0), &mut items);
     items
+}
+
+/// The rounded rectangles a frame draws, each moved by the offset of the groups around it, in drawing order.
+pub fn rounded_rects_drawn(frame: &Frame) -> Vec<Rect> {
+    items_in_groups(frame)
+        .into_iter()
+        .filter_map(|(item, offset)| match item {
+            drawing::DisplayItem::FillRoundedRect { rect, .. } => Some(Rect::new(
+                Point::new(rect.origin.x + offset.x, rect.origin.y + offset.y),
+                rect.size,
+            )),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The tops of the glyph runs a frame draws, top to bottom, with repeats left out.

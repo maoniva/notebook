@@ -58,5 +58,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 }
 
 pub(super) fn is_same_leaf<A>(leaf: &Rc<dyn Leaf<A>>, other: &Rc<dyn Leaf<A>>) -> bool {
-    Rc::as_ptr(leaf).cast::<()>() == Rc::as_ptr(other).cast::<()>()
+    leaf_identity(leaf) == leaf_identity(other)
+}
+
+pub(super) fn leaf_identity<A>(leaf: &Rc<dyn Leaf<A>>) -> *const () {
+    Rc::as_ptr(leaf).cast::<()>()
 }
