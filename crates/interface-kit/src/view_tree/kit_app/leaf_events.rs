@@ -14,7 +14,7 @@ use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::views_among_wrapped::cancelled;
 use crate::view_tree::kit_app::{HeldPress, KitApp, LeafHold};
-use crate::view_tree::leaf::{Leaf, is_same_leaf, leaf_identity};
+use crate::view_tree::leaf::{Leaf, LeafIdentity, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
 
@@ -362,7 +362,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         });
     }
 
-    pub(super) fn text_input_holder(&self) -> Option<*const ()> {
+    pub(super) fn text_input_holder(&self) -> Option<LeafIdentity> {
         self.leaf_lending_text_input()
             .map(|(leaf, _)| leaf_identity(&leaf))
     }

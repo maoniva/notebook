@@ -29,7 +29,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(parts) = self.touched_panes.clone() else {
             return false;
         };
-        if !self.panes_hold_a_touch() {
+        if self.panes_holding_a_touch().is_none() {
             self.touched_panes = None;
             return false;
         }
@@ -50,7 +50,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(pointer) = finger_going_down(event) else {
             return;
         };
-        if self.panes_hold_a_touch() {
+        if self.panes_holding_a_touch().is_some() {
             return;
         }
         self.touched_panes = self.tree.panned_panes_at(pointer.position);
@@ -85,10 +85,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let_go {
             self.touched_panes = None;
         }
-    }
-
-    fn panes_hold_a_touch(&self) -> bool {
-        self.panes_holding_a_touch().is_some()
     }
 
     fn panes_holding_a_touch(&self) -> Option<&PanesParts<A>> {

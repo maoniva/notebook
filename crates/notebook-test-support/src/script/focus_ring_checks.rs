@@ -40,21 +40,17 @@ pub(in crate::script) fn check_focus_drawn(
             ));
         }
     }
-    let rings_in_theme_colour: Vec<(Rect, f32)> = rings
-        .into_iter()
-        .filter(|&(_, _, colour)| colour == ring_colour)
-        .map(|(ring, width, _)| (ring, width))
+    let rings_in_theme_colour_in_words: Vec<String> = rings
+        .iter()
+        .filter(|ring| ring.colour == ring_colour)
+        .map(|ring| rect_words(ring.bounds))
         .collect();
-    if rings_in_theme_colour.is_empty() {
+    if rings_in_theme_colour_in_words.is_empty() {
         return Err(format!("{expected}, but the last frame drew none"));
     }
-    let drawn: Vec<String> = rings_in_theme_colour
-        .iter()
-        .map(|&(ring, _)| rect_words(ring))
-        .collect();
     Err(format!(
         "{expected}, but the last frame drew it around {}",
-        drawn.join(" and ")
+        rings_in_theme_colour_in_words.join(" and ")
     ))
 }
 
@@ -79,23 +75,33 @@ pub(in crate::script) fn check_focus_not_drawn(
     Ok(())
 }
 
-fn rings_in_either_appearance(frame: &Frame) -> Vec<(Rect, f32, Colour)> {
+struct DrawnRing {
+    bounds: Rect,
+    pen_width: f32,
+    colour: Colour,
+}
+
+fn rings_in_either_appearance(frame: &Frame) -> Vec<DrawnRing> {
     let ring_colours = [Appearance::Light, Appearance::Dark].map(|each| themes(each).1.focus_ring);
     drawn_items(frame)
         .into_iter()
         .filter(|item| ring_colours.contains(&item.colour))
         .filter_map(|item| match item.shape {
-            DrawnShape::Stroke { width } => Some((item.bounds, width, item.colour)),
+            DrawnShape::Stroke { width } => Some(DrawnRing {
+                bounds: item.bounds,
+                pen_width: width,
+                colour: item.colour,
+            }),
             _ => None,
         })
         .collect()
 }
 
-fn colours_of_rings_around(rings: &[(Rect, f32, Colour)], control: Rect) -> Vec<Colour> {
+fn colours_of_rings_around(rings: &[DrawnRing], control: Rect) -> Vec<Colour> {
     rings
         .iter()
-        .filter(|&&(ring, width, _)| ring_lies_within_its_pen_of(ring, width, control))
-        .map(|&(_, _, colour)| colour)
+        .filter(|ring| ring_lies_within_its_pen_of(ring.bounds, ring.pen_width, control))
+        .map(|ring| ring.colour)
         .collect()
 }
 

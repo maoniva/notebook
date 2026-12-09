@@ -11,7 +11,7 @@ use host_contract::{
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
     Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, column,
-    component, current_event_time, panes_place, shown_when, wrapped,
+    component, current_event_time, panes_place, shown_when,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
@@ -24,7 +24,7 @@ use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
-use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_taken_by_the_app};
+use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
 use sidebar_chrome::SidebarChromeValues;
 use toolbar_values::ToolbarValues;
 
@@ -226,7 +226,6 @@ fn root(values: &RootValues) -> View<AppNews> {
         values.notebook_view.scroll_around_the_notebook_view(),
         values.notebook_view.view_at_root(),
         values.new_note_control.view(),
-        wrapped(WrappedScreen::NAME, WrappedScreen).style(WHOLE_AREA),
         shown_when(
             values.sidebars_on_strip,
             "strip",
@@ -323,8 +322,8 @@ fn root(values: &RootValues) -> View<AppNews> {
 /// The host's question of where to open the window is answered with the place saved in the library file, and the place
 /// the host reports is saved with the next save.
 ///
-/// It runs on the kit's app (`docs/design/components.md`), whose root holds its views and, as wrapped controls, the
-/// screens not yet views; the model's values are stamped after each event, and news no view takes is an action.
+/// It runs on the kit's app (`docs/design/components.md`), whose root holds its views and the notebook view's leaf;
+/// the model's values are stamped after each event, and news no view takes is an action.
 #[derive(Debug)]
 pub struct NotebookApp {
     shell: SharedShell,

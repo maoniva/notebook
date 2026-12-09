@@ -104,7 +104,7 @@ interface and what the shell is told is the decision.
 
 #336 (spec #308, the component kit) made the two arrangements two views of the kit that know nothing of what they
 hold. `notebook-app`'s root shows one of them, as the arrangement is: each takes the notes sidebar's views and the info
-sidebar's views, each a component in a scope of its own, and an empty part where the wrapped notebook view shows
+sidebar's views, each a component in a scope of its own, and an empty part where the notebook view's leaf shows
 through.
 
 - **`panes(place, panes)`**, the strip: panes side by side over the whole app area, each `Pane { name, share, view }`
@@ -126,11 +126,11 @@ through.
   `Sidebars::drag_edge`, at `Sidebars::edge_place`: the resize handle while the edge drags, and the same size just left
   of the app area while it does not, so that it keeps its size and draws nothing again as the sidebar slides (#563).
   `Sidebars` still moves the sidebars, works out the widths from an edge's drag and gives each button and edge its
-  place, and the shell keeps the widths for saving and shapes the pointer. The wrapped screen `notebook view screen`
-  takes none of the sidebars' presses, drags or keys, and the strip's pan is its panes view's (#567), but a sideways
-  swipe still reaches `Sidebars` from the notebook view's scroll, which its leaf takes (#571), and a mouse's move
-  without a press over a sidebar still reaches the shell, which shapes the pointer from the sidebars' places
-  (`docs/not-yet.md`).
+  place, and the shell keeps the widths for saving and shapes the pointer. The strip's pan is its panes view's (#567),
+  a sideways swipe reaches `Sidebars` from the notebook view's scroll, which its leaf takes (#571), and a mouse's move
+  without a press over a desktop sidebar reaches the notebook view's leaf through the kit's hover, which passes over
+  the sidebar's views, and over a sidebar pane of the strip the root's news of every pointer; each shapes the pointer
+  from the sidebars' places (#573, #580). Nothing of the sidebars is wrapped.
 - **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own
@@ -234,7 +234,7 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
 
 Rewritten by #334 (spec #308, the component kit). `notebook-notes-sidebar`'s `notes_sidebar(props)` is a function
 that returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope,
-between the wrapped screen of the notebook view and the sidebars under it and the toolbar, the keyboard's focus
+between the notebook view's leaf and the sidebars under it and the toolbar, the keyboard's focus
 ring, the menus and the dialogs over it. The sections below say what each part shows; this one says how it is built.
 
 - **What it holds**, in the order it draws: the note list, which is the kit's list of rows by key with four lists
