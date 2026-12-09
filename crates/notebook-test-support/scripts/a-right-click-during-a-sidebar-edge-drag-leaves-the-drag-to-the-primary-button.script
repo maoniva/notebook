@@ -21,6 +21,7 @@ press at 250 400
 move pointer to 600 400
 refresh
 expect notes sidebar shown 0 0 400 by 800 progress 1
+expect text field "Search" is focused
 right click at 600 400
 refresh
 expect no toolbar
