@@ -1,0 +1,146 @@
+name: Checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container: ubuntu:resolute-20261123
+    timeout-minutes: 150
+    steps:
+      - name: Install git
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Install the toolchain and the system packages
+        run: tools/setup-ci-linux.sh
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: verify
+          save-if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+      - name: verify
+        run: tools/verify.sh
+
+  drive:
+    runs-on: ubuntu-latest
+    container: ubuntu:resolute-20261123
+    timeout-minutes: 90
+    steps:
+      - name: Install git
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+      - uses: actions/checkout@v5
+      - name: Install the toolchain and the system packages
+        run: tools/setup-ci-linux.sh
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: drive
+          save-if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+      - name: drive
+        env:
+          DRIVE_SCRIPTS_AT_ONCE: 4
+        run: tools/drive-linux.sh
+      - name: Keep the reports of the scripts that failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: driven
+          path: /var/tmp/notebook-rust/worktrees/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  end-to-end:
+    runs-on: ubuntu-latest
+    container: ubuntu:resolute-20261123
+    timeout-minutes: 90
+    steps:
+      - name: Install git
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+      - uses: actions/checkout@v5
+      - name: Install the toolchain and the system packages
+        run: tools/setup-ci-linux.sh
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: end-to-end
+          save-if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+      - name: end-to-end
+        run: tools/end-to-end-linux.sh
+      - name: Keep the run's frames and logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: end-to-end
+          path: /var/tmp/notebook-rust/worktrees/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  sync-worker:
+    runs-on: ubuntu-latest
+    container: ubuntu:resolute-20261123
+    timeout-minutes: 90
+    steps:
+      - name: Install git
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Install the toolchain and the system packages
+        run: tools/setup-ci-linux.sh
+      - name: Whether the pull request changes sync
+        id: touches
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE_SHA" ]; then
+            echo "touches=yes" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          answer=$(git diff --no-renames --name-only "$BASE_SHA" HEAD | cargo xtask touches-sync)
+          echo "touches-sync: $answer"
+          echo "touches=$answer" >>"$GITHUB_OUTPUT"
+      - uses: Swatinem/rust-cache@v2
+        if: steps.touches.outputs.touches == 'yes'
+        with:
+          shared-key: sync-worker
+          save-if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+      - uses: actions/setup-node@v5
+        if: steps.touches.outputs.touches == 'yes'
+        with:
+          node-version: 24
+      - name: sync-worker-network-client
+        if: steps.touches.outputs.touches == 'yes'
+        run: |
+          npm install --global --silent "pnpm@$(sed -n 's/.*"packageManager": "pnpm@\([0-9.]*\)".*/\1/p' services/sync/package.json)"
+          tools/sync-worker.sh network-client
+
+  commit-messages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Each commit's message
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [ -n "$BASE_SHA" ] || { echo "not a pull request: no commits to check"; exit 0; }
+          refused=0
+          for commit in $(git rev-list --reverse "$BASE_SHA..HEAD"); do
+            python3 tools/check-commit-message.py --commit "$commit" || refused=1
+          done
+          exit "$refused"

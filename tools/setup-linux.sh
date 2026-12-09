@@ -27,8 +27,7 @@ openssl
 curl
 "
 
-nextest_version=0.9.152
-nextest_sha256=d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
+. "$repository_root/tools/nextest-version.sh"
 mutants_version=27.1.0
 mutants_sha256=dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e
 rcodesign_version=0.29.0
@@ -153,8 +152,9 @@ echo "Build folders are trimmed every day at 04:00 (notebook-rust-trim-build-fol
 fetch_skia_binaries
 set_skia_binaries_url "${CARGO_HOME:-$HOME/.cargo}/config.toml"
 
-git -C "$repository_root" config core.hooksPath .githooks
-echo "Pushes to main and phase branches run livetree task verify first, or only the docs checks for a push of Markdown files, and the real Worker's tests of notebook-sync-net for a push that changes sync code (.githooks/pre-push)"
-echo "Commits are refused when the message keeps git's list of conflicted files, or when a stored image or a script's expect line changes without a line Expected value: saying why (.githooks/commit-msg)"
+if [ "$(git -C "$repository_root" config --get core.hooksPath || true)" = .githooks ]; then
+    git -C "$repository_root" config --unset core.hooksPath
+    echo "Git runs no hooks of this repository any more: GitHub checks every pull request (.github/workflows/checks.yml)"
+fi
 
 echo "Setup done"
