@@ -125,7 +125,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some((leaf, place)) = self.pointer_holder.clone() else {
             return false;
         };
-        if is_of_another_button_than_the_primary(pointer) {
+        if is_press_or_release_of_another_button(pointer) {
             return false;
         }
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
@@ -291,7 +291,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 }
 
-fn is_of_another_button_than_the_primary(pointer: &PointerEvent) -> bool {
+fn is_press_or_release_of_another_button(pointer: &PointerEvent) -> bool {
     matches!(pointer.phase, PointerPhase::Down | PointerPhase::Up)
         && pointer
             .button

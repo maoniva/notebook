@@ -5,11 +5,10 @@ use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, HostEventKind, HostTime, PointerButton, PointerEvent, PointerPhase,
 };
-use interface_kit::{DrawContext, KitApp, Leaf, LeafContext, View, column, leaf};
+use interface_kit::{DrawContext, KitApp, Leaf, LeafContext, Placing, Style, View, column, leaf};
 
 use crate::support::{mouse, mouse_at};
 use crate::view_tree::{Action, Model, Values, at, sized, started_app};
-use interface_kit::{Placing, Style};
 
 thread_local! {
     static POINTER_SEEN: RefCell<Vec<(PointerPhase, Point)>> = const { RefCell::new(Vec::new()) };
@@ -148,8 +147,7 @@ fn a_press_that_a_leaf_that_takes_the_pointer_does_not_use_is_not_taken() {
 }
 
 #[test]
-fn a_leaf_holding_the_pointer_gets_no_event_of_another_button_and_keeps_the_hold_to_the_primary_release()
- {
+fn a_leaf_holding_the_pointer_gets_no_other_buttons_events_until_the_primary_release() {
     let mut app = started();
 
     mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);

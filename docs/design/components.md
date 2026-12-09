@@ -312,8 +312,8 @@ other host event goes on to the wrapped controls, the views and the app's
 `other_events`.
 
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
-view under it that takes the pointer, and, once it used that press, every pointer event until the release or a cancel,
-so a drag stays with it; a press it uses sends no view's press. It takes an editing command from the platform while it
+view under it that takes the pointer, and, once it used that press, every pointer event until the release or a cancel
+but another button's press and release, so a drag stays with it; a press it uses sends no view's press. It takes an editing command from the platform while it
 has the focus or lies inside the focused view, as below, and the host's state (`follow_host`) when the host starts the
 app, when its state changes, and when the leaf is mounted after the app started, as inside `shown_when`. It may say what
 lies under a point (`hit_kind`), over the view's own. A leaf that holds a text input document says what it types
@@ -425,8 +425,8 @@ it says it takes the pointer (`Leaf::takes_pointer`): the kit offers it a primar
 over it takes, and once it uses the press every move until the release or a cancel, so a selection drag that leaves the
 notebook view, or scrolls it past the viewport, stays with it. A leaf that takes the pointer says itself whether it used
 a press, so a press it does not use, as where the platform runs the selection gestures, is ignored, and it is offered no
-other press. `scroll around the notebook view` takes the pointer too, for a press in the band along the bottom or over a
-sidebar pane of the strip that no view takes. The wrapped screen `notebook view screen`, which describes nothing, takes
+other press. `scroll around the notebook view` takes the pointer too, for a press in the band along the bottom, which no view
+takes; the strip's sidebar panes take the pointer themselves. The wrapped screen `notebook view screen`, which describes nothing, takes
 a mouse's move without a press, the secondary press, a finger's press with the toolbar hidden by it and the tap in the
 margin, and a host scroller's events. On the strip the notebook view's leaf lies in a child of the root over the
 wrapped screen, so there the views are offered a mouse's move and a secondary press before the wrapped screen, which
@@ -593,7 +593,7 @@ root that holds no wrapped control lies among the wrapped screens. So:
 - A pointer or scroll event over such a child, the topmost that takes the pointer there, goes first to the wrapped
   controls in the children above it, then to the views and scrollers, then to the wrapped controls in the children under
   it. A mouse's press, either button, on a view that takes the pointer there is the views' even when no view takes the
-  press itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does not reach the
+  press itself, but for a leaf that takes the pointer only through `Leaf::takes_pointer`, which says itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does not reach the
   notebook view (#563), nor a right click on the toolbar's bar; a finger's or a pen's press with nothing to take it
   still goes on to them, which on the desktop's sidebars only hides the toolbar, and no desktop host sends one. A
   pointer pressed on the views stays theirs until it is let go, with every other event going as before.
