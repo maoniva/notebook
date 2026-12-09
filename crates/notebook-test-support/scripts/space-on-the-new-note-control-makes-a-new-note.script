@@ -1,6 +1,7 @@
 # Space on the new note control does what Return on it does, as on any button: it adds a note and jumps the viewport
 # so that the new note's view starts at the top of the viewport. The mouse over its place, the last 64 pixels of the
 # last note view's bottom margin, fades it in, and Ctrl+Tab moves the keyboard's focus to it from the notebook view.
+# The caret goes to the new note, and the keyboard's focus stays on the control.
 
 note
   body "The oldest note."
@@ -29,7 +30,9 @@ press key space
 expect handled
 expect note count 3
 expect note 3 blocks body ""
+expect caret at note 3 block 1 offset 0
 refresh
+expect button "New Note" is focused
 expect viewport offset 1202
 expect notebook height 1802
 
