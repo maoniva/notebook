@@ -443,19 +443,21 @@ notebook view still pans it, and the pan's start cancels the leaf's hold, of tha
 margin places no caret. `scroll around the notebook view` takes the pointer too, for a press in the band along the
 bottom, which no view takes; the strip's sidebar panes take the pointer themselves. A mouse's move without a press
 reaches the leaf that takes the pointer under it, passing over the views that follow the pointer with every view inside
-them, such as the toolbar's input and a sidebar's edge, and a leave reaches that leaf when a later move goes off it or the mouse leaves the window
-(#579). So the notebook view's leaf, or `scroll around the notebook view` in the band, shapes the pointer, shows the
-toolbar for the move, hovers and fades the new note control and shows the list marker's grab, and where the notebook
-view lies under a sidebar's edge at the root it shows the edge's resize shape and holds the toolbar back. While a leaf
-holds any pointer, or a view or a row holds the mouse's press, no such move reaches a leaf, nor a leave, and the hover
-stays as it was, so a mouse moved over the notebook view during a finger's hold of it, or while a sidebar's row holds
-its press, reaches nothing and shapes no pointer. The wrapped screen `notebook
-view screen`, which describes nothing, takes a mouse's move without a press over the sidebars, where no leaf lies under
-it, and the mouse's leave of the window from there, a press of another button than the primary and the secondary, the secondary release after a press no view used with
-no hold on, the pull's input, and a host scroller's events, the toolbar row's among them, which it offers every event
-but a scroll first. It takes no other finger's or pen's event, but it hides the toolbar for a finger's press beside the
-notebook view that no view kept from the wrapped screen, on a sidebar pane of the strip or a desktop sidebar's bare
-fill, as for one on the notebook view.
+them, such as the toolbar's input and a sidebar's edge, and a leave reaches that leaf when a later move goes off it or a
+wrapped control takes it, or the mouse leaves the window or is cancelled (#579); a move no hold takes counts, so the
+moves after a press nothing holds hover too. So the notebook view's leaf, or `scroll around the notebook view` in the
+band, shapes the pointer, shows the toolbar for the move, hovers and fades the new note control and shows the list
+marker's grab, and where the notebook view lies under a sidebar's edge at the root it shows the edge's resize shape and
+holds the toolbar back. While a leaf holds any pointer, or a view or a row holds the mouse's press, no such move reaches
+a leaf, nor a leave, and the hover stays as it was, so a mouse moved over the notebook view during a finger's hold of
+it, or while a sidebar's row holds its press, reaches nothing and shapes no pointer. The wrapped screen `notebook view
+screen`, which describes nothing, takes a mouse's move without a press over the sidebars, where no leaf takes it, and
+every leave of the window, which the hovered leaf is also given, so the shell takes a leave from over the notebook view
+twice, harmlessly, a press of another button than the primary and the secondary, the secondary release after a press no
+view used with no hold on, the pull's input, and a host scroller's events, the toolbar row's among them, which it offers
+every event but a scroll first. It takes no other finger's or pen's event, but it hides the toolbar for a finger's press
+beside the notebook view that no view kept from the wrapped screen, on a sidebar pane of the strip or a desktop
+sidebar's bare fill, as for one on the notebook view.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the

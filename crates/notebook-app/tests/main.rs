@@ -9,6 +9,7 @@ mod drift_log;
 mod launch_time;
 mod library_file;
 mod loading;
+mod new_note_control_leave;
 #[cfg(feature = "part-timing")]
 mod part_timing;
 mod program_words;

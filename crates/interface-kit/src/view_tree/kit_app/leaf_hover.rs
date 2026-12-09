@@ -4,7 +4,7 @@ use geometry::Point;
 use host_contract::{HostTime, PointerEvent, PointerKind, PointerPhase};
 
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::kit_app::views_among_wrapped::left;
+use crate::view_tree::kit_app::views_among_wrapped::leave_of;
 use crate::view_tree::leaf::Leaf;
 
 pub(super) struct HoveredLeaf<A> {
@@ -53,7 +53,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(hover) = self.hovered_leaf.take() else {
             return false;
         };
-        self.pointer_to_leaf(&hover.leaf, hover.leaf_place, &left(pointer), time)
+        self.pointer_to_leaf(&hover.leaf, hover.leaf_place, &leave_of(pointer), time)
     }
 }
 

@@ -56,7 +56,7 @@ pub const fn cancelled(pointer: &PointerEvent) -> PointerEvent {
 }
 
 /// The Leave of `pointer`, sent to what it was over.
-pub const fn left(pointer: &PointerEvent) -> PointerEvent {
+pub const fn leave_of(pointer: &PointerEvent) -> PointerEvent {
     PointerEvent {
         phase: PointerPhase::Leave,
         button: None,
