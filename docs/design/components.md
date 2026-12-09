@@ -450,15 +450,19 @@ band, shapes the pointer, shows the toolbar for the move, hovers and fades the n
 marker's grab, and where the notebook view lies under a sidebar's edge at the root it shows the edge's resize shape and
 holds the toolbar back. While a leaf holds any pointer, or a view or a row holds the mouse's press, no such move reaches
 a leaf, nor a leave, and the hover stays as it was, so a mouse moved over the notebook view during a finger's hold of
-it, or while a sidebar's row holds its press, reaches nothing and shapes no pointer. The wrapped screen `notebook view
-screen`, which describes nothing, takes a mouse's enter or move without a press over the sidebars, where no leaf takes
-it, and every mouse's leave of the window and cancel with no hold on, for which the hovered leaf is given a leave too,
-so the shell may take one twice, which does no harm; it also takes a press of another button than the primary and the
-secondary, a release of any button with no hold on, as the secondary's after a press no view used or the primary's after
-a press the leaf did not use, which would end a selection still going for the primary's, the pull's input, and a host
-scroller's events, the toolbar row's among them, which it offers every input event but a scroll first. It takes no other
-finger's or pen's event, but it hides the toolbar for a finger's press beside the notebook view that no view kept from
-the wrapped screen, on a sidebar pane of the strip or a desktop sidebar's bare fill, as for one on the notebook view.
+it, or while a sidebar's row holds its press, reaches nothing and shapes no pointer. Each desktop sidebar's view and
+each sidebar's button follow the pointer (#573), so a mouse's enter or move over them, while the notebook view holds no
+selection drag or list drag, shapes the pointer and shows the toolbar, but over a sidebar's edge, which holds it back,
+and a finger's press that a desktop sidebar's view is given, where its contents leave it bare, hides the toolbar. The
+wrapped screen `notebook view screen`, which describes nothing, takes a mouse's enter or move without a press over a
+sidebar pane of the strip, where no leaf takes it, and every mouse's leave of the window and cancel with no hold on, for
+which the hovered leaf is given a leave too, so the shell may take one twice, which does no harm; it also takes a press
+of another button than the primary and the secondary, a release of any button with no hold on, as the secondary's after
+a press no view used or the primary's after a press the leaf did not use, which would end a selection still going for
+the primary's, the pull's input, and a host scroller's events, the toolbar row's among them, which it offers every input
+event but a scroll first. It takes no other finger's or pen's event, but it hides the toolbar for a finger's press
+beside the notebook view that no view kept from the wrapped screen, on a sidebar pane of the strip, as for one on the
+notebook view.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the

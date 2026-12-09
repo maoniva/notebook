@@ -230,6 +230,7 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
 
 fn described_desktop_sidebar(sidebar: Sidebar, sidebar_views: Vec<View<AppNews>>) -> View<AppNews> {
     described_sidebar(sidebar, column(sidebar_views).style(WHOLE_AREA))
+        .on_pointer(AppNews::SidebarsPointer)
 }
 
 pub(super) fn make_search(

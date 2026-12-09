@@ -77,6 +77,7 @@ enum AppNews {
     NotebookSwitcherPressed,
     SidebarButtonPressed(notebook_editor::Sidebar),
     SidebarEdgePointer(notebook_editor::Sidebar, PointerEvent, HostTime),
+    SidebarsPointer(PointerEvent, HostTime),
     ControlUsedByKey(crate::shell::ControlUsedByKey),
     NoteRowPressed(NoteRowPress),
     NotesSidebarMenuChose(NotesSidebarMenuItem),
@@ -167,6 +168,9 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
                 .borrow_mut()
                 .take_sidebar_edge_pointer(sidebar, &pointer, time);
         }
+        AppNews::SidebarsPointer(pointer, time) => {
+            shell.borrow_mut().take_sidebars_pointer(&pointer, time);
+        }
         AppNews::ControlUsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
         AppNews::NotesSidebarMenuChose(item) => {
@@ -218,10 +222,6 @@ const WHOLE_AREA: Style = Style {
     ..Style::COLUMN
 };
 
-fn wrapped_screen(shell: WrappedShared<NotebookShell>) -> View<AppNews> {
-    wrapped(WrappedScreen::NAME, WrappedScreen::new(shell.get())).style(WHOLE_AREA)
-}
-
 const ROOT_VIEW_AND_MAIN_CONTROL: &str = "notebook";
 
 fn root(values: &RootValues) -> View<AppNews> {
@@ -230,7 +230,9 @@ fn root(values: &RootValues) -> View<AppNews> {
         values.notebook_view.scroll_around_the_notebook_view(),
         values.notebook_view.view_at_root(),
         values.new_note_control.view(),
-        component(WrappedScreen::NAME, values.shell, wrapped_screen),
+        component(WrappedScreen::NAME, values.shell, |shell| {
+            wrapped(WrappedScreen::NAME, WrappedScreen::new(shell.get())).style(WHOLE_AREA)
+        }),
         shown_when(
             values.sidebars_on_strip,
             "strip",

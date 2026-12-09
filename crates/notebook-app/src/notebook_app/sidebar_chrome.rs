@@ -147,6 +147,7 @@ impl SidebarButtonValues {
                 placed_at(drawn.map(|drawn| drawn.place))
             })
             .hit_kind(HitKind::Control)
+            .on_pointer(AppNews::SidebarsPointer)
             .describe(Role::Button, names.label)
             .describe_states_from(self.open, |open| {
                 ControlStates::NONE.with_if(ControlState::On, *open)

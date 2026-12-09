@@ -43,10 +43,7 @@ impl NotebookShell {
         match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
                 if !self.drag_selection(pointer.position, time) {
-                    self.show_pointer_shape(pointer.position);
-                    if !self.sidebar_edge_holds(pointer.position) {
-                        self.show_toolbar_for_mouse_move(time);
-                    }
+                    self.follow_mouse_hover(pointer.position, time);
                 }
                 EventOutcome::Handled
             }
@@ -76,6 +73,30 @@ impl NotebookShell {
                 EventOutcome::Handled
             }
             _ => EventOutcome::Ignored,
+        }
+    }
+
+    /// Follows a pointer over a desktop sidebar or its button, given by the views there: a mouse's enter or move,
+    /// while the notebook view holds no press of its own, shapes the pointer and shows the toolbar but over a
+    /// sidebar's edge, and a finger's press hides the toolbar.
+    pub fn take_sidebars_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
+        self.last_event_time = time;
+        if is_finger_press(pointer) {
+            self.hide_toolbar_for_finger_pressed_beside_the_notebook_view(pointer.position);
+            return;
+        }
+        let hovering = pointer.kind == PointerKind::Mouse
+            && matches!(pointer.phase, PointerPhase::Enter | PointerPhase::Move);
+        if hovering && !self.pointer_selecting.is_pressed() && !self.list_drag.dragging.is_pressed()
+        {
+            self.follow_mouse_hover(pointer.position, time);
+        }
+    }
+
+    fn follow_mouse_hover(&mut self, point: Point, time: HostTime) {
+        self.show_pointer_shape(point);
+        if !self.sidebar_edge_holds(point) {
+            self.show_toolbar_for_mouse_move(time);
         }
     }
 
@@ -184,10 +205,6 @@ impl NotebookShell {
         self.desktop_sidebar_holds(point)
             || self.strip_side_panes_hold(point)
             || self.sidebar_button_holds(point)
-    }
-
-    pub(super) fn sidebar_or_its_edge_lies_at(&self, point: Point) -> bool {
-        self.sidebar_controls_lie_at(point) || self.sidebar_edge_holds(point)
     }
 
     pub(crate) fn kind_of_hit_on_notebook_view(&self, point: Point) -> HitKind {
