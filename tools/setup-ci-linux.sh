@@ -1,15 +1,17 @@
 #!/bin/sh
 # Installs what the checks of .github/workflows/checks.yml need into the Ubuntu container a job runs in, as root:
 # the system packages, the fonts this machine has, so that text falls back to the same faces as on the owner's
-# Linux machine, rustup with the toolchain of rust-toolchain.toml, and cargo-nextest. It prints the versions of
-# Mesa, FreeType and the fonts, which the stored images and the end-to-end frames depend on, and fails when Mesa or
-# FreeType is not the release the Linux machine has, named below, so an update of Ubuntu's archive shows here as a
-# failure naming the package rather than as frames that differ. Update the Linux machine and the release here
-# together.
+# Linux machine, rustup with the toolchain of rust-toolchain.toml, and cargo-nextest. The packages come from Ubuntu's
+# archive as it stood on archive_snapshot (snapshot.ubuntu.com), when it held the Linux machine's Mesa and FreeType,
+# since the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4 where the Linux machine has 26.0.8. It
+# prints the versions of Mesa, FreeType and the fonts, which the stored images and the end-to-end frames depend on,
+# and fails when Mesa or FreeType is not the release named below. Move the snapshot and the releases together with
+# the Linux machine's own update.
 #
 # Usage: tools/setup-ci-linux.sh
 set -eu
 
+archive_snapshot=20261201T000000Z
 mesa_release=26.0.8
 freetype_release=2.14.2
 
@@ -56,6 +58,14 @@ fonts-urw-base35
 "
 
 export DEBIAN_FRONTEND=noninteractive
+cat >/etc/apt/sources.list.d/ubuntu.sources <<SOURCES
+Types: deb
+URIs: https://snapshot.ubuntu.com/ubuntu/$archive_snapshot
+Suites: resolute resolute-updates resolute-security
+Components: main universe
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+SOURCES
+rm -f /etc/apt/sources.list
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends $system_packages >/dev/null
 echo "Versions the stored images depend on:"
