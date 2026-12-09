@@ -82,11 +82,9 @@ pub enum Step {
 }
 
 impl Step {
-    /// Whether only the test host can take the step: one that tells the app what a real platform decides itself, the
-    /// platform's appearance, how far its window can grow, its menu bar, when its own gestures drag the selection, and
-    /// a remote change from a scripted sync engine; a mouse's leave of the window or its cancel, which the Linux
-    /// host does not pass on from winit and no driven window has a call for; or a finger's touch or tap, which no
-    /// driven window passes.
+    /// Whether only the test host can take the step: one that tells the app what a real platform decides itself (its
+    /// appearance, window growth, menu bar, selection drags), a scripted sync engine's step, a mouse's leave of the
+    /// window or its cancel, or a finger's touch or tap, which no driven window passes.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(InputStep::Appearance(_) | InputStep::MouseLeaveOrCancel(..))
