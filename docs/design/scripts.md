@@ -547,10 +547,10 @@ Every step means what it means on the test host, with these differences:
   gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but
   leaves the window where it is, since it is the same window.
 - A script with a `finger` or `second finger` step, `tap at`, `tap <control>` or `finger down on <control>` is not run,
-  as one with a step only the test host can take: no driven window passes touches (`docs/not-yet.md`). `finger pans`
-  fails the step instead: it is the pan of a platform that owns its scrollers, so every script with it runs under
-  `host ios` and is not run for its host abilities before any step, and a driven window that came to run such a
-  script would pan with the platform's own scrollers, which a step that fails shows missing.
+  as one with a step only the test host can take: no driven window passes touches (`docs/not-yet.md`). Every script
+  with `finger pans` runs under `host ios`, so its host abilities keep it from running on a desktop driven window
+  before any step. The step fails rather than going unrun, so that a driven window that comes to run such a script
+  shows the missing pan as a failure and does not skip it quietly.
 - A script with `pointer leaves at` or `pointer cancelled at` is not run, as one with a step only the test host can
   take: the Linux host does not pass on winit's `CursorLeft`, and neither driven window has a call for a mouse's leave
   or cancel (`docs/not-yet.md`).

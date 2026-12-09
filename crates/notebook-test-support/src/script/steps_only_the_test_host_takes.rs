@@ -19,14 +19,14 @@ impl Step {
     ///   and neither driven window has a call for either.
     /// - It is a finger's touch: `finger` and `second finger`, `tap at`, `tap <control>` and
     ///   `finger down on <control>`. No driven window passes a touch.
+    ///
+    /// A repeat of steps, or a step on one device, is one only the test host takes when a step inside it is.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(InputStep::Appearance(_) | InputStep::MouseLeaveOrCancel(..))
             | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
             | Self::MenuBar(MenuBarStep::Choose(_))
             | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. })
-            | Self::Touch(TouchStep::Finger { .. } | TouchStep::Tap(_))
-            | Self::Described(DescribedStep::Tap(_) | DescribedStep::FingerDown(_))
             | Self::Sync(SyncStep::RemoteChangePutsText { .. } | SyncStep::EngineSendsStatus(_)) => {
                 true
             }
@@ -34,6 +34,20 @@ impl Step {
                 steps.iter().any(Self::only_the_test_host_takes)
             }
             Self::On { step, .. } => step.only_the_test_host_takes(),
+            Self::Touch(step) => match step {
+                TouchStep::Finger { .. } | TouchStep::Tap(_) => true,
+                TouchStep::Pan { .. }
+                | TouchStep::ExpectHitKind(..)
+                | TouchStep::ExpectTextInputRequests(_) => false,
+            },
+            Self::Described(step) => match step {
+                DescribedStep::Tap(_) | DescribedStep::FingerDown(_) => true,
+                DescribedStep::Mouse(..)
+                | DescribedStep::Expect(_)
+                | DescribedStep::ExpectFocusDrawn(_)
+                | DescribedStep::ExpectFocusNotDrawn(_)
+                | DescribedStep::ExpectFieldSelection { .. } => false,
+            },
             _ => false,
         }
     }
