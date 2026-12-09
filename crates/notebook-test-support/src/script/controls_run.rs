@@ -210,22 +210,7 @@ impl ControlsRun {
     }
 
     fn check_actions_applied(&self, expected: &[String]) -> Result<(), String> {
-        let applied = self.host.app().actions_applied();
-        if applied == expected {
-            return Ok(());
-        }
-        let said = |actions: &[String]| {
-            if actions.is_empty() {
-                "no actions applied".to_owned()
-            } else {
-                format!("the actions {} applied", actions.join(", "))
-            }
-        };
-        Err(format!(
-            "expected {}, but the last frame had {}",
-            said(expected),
-            said(applied)
-        ))
+        check_actions_applied(self.host.app().actions_applied(), expected)
     }
 
     fn check_layer_groups(&self, expected: &[Rect]) -> Result<(), String> {
@@ -465,5 +450,26 @@ pub(in crate::script) fn check_layer_groups_covering(
     Err(format!(
         "expected other layer groups, but the last frame's say: expect layer groups covering {}",
         written.join(", ")
+    ))
+}
+
+pub(in crate::script) fn check_actions_applied(
+    applied: &[String],
+    expected: &[String],
+) -> Result<(), String> {
+    if applied == expected {
+        return Ok(());
+    }
+    let said = |actions: &[String]| {
+        if actions.is_empty() {
+            "no actions applied".to_owned()
+        } else {
+            format!("the actions {} applied", actions.join(", "))
+        }
+    };
+    Err(format!(
+        "expected {}, but the last frame had {}",
+        said(expected),
+        said(applied)
     ))
 }

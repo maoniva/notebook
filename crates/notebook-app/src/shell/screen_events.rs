@@ -2,6 +2,7 @@ use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostTime, KeyEvent, PointerEvent, RequestId,
     ScrollEvent, ServiceResult, TextCommand,
 };
+use interface_kit::is_host_scroller_move;
 use notebook_editor::NamedAction;
 
 use super::NotebookShell;
@@ -23,10 +24,13 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
 }
 
 /// Whether the app's other events take `event` for the app ([`NotebookShell::take_app_event`]): news about the app
-/// ([`is_app_event`]), a choice of a menu bar item the app knows, which acts whatever has the focus, and any service
-/// reply no leaf or wrapped control took, as one whose request the notebook view's leaf drained before it was gone.
+/// ([`is_app_event`]), a move of a host's scroller no view's scroller took, which the toolbar row's scroll view and
+/// then the notebook view's scroller follow, with the new note pull, a choice of a menu bar item the app knows, which
+/// acts whatever has the focus, and any service reply no leaf or wrapped control took, as one whose request the
+/// notebook view's leaf drained before it was gone.
 pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
     is_app_event(event)
+        || is_host_scroller_move(event)
         || matches!(event.kind, HostEventKind::ServiceReply { .. })
         || chosen_menu_bar_action(&event.kind).is_some()
 }
@@ -75,18 +79,12 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_view_screen_takes(&mut self, event: &HostEvent) -> EventOutcome {
-        if matches!(event.kind, HostEventKind::Scroll(_)) {
-            return EventOutcome::Ignored;
-        }
-        if self.toolbar_row_scroll_view_takes(event) {
+        let offered_to_toolbar_row =
+            !matches!(event.kind, HostEventKind::Scroll(_)) && !is_host_scroller_move(event);
+        if offered_to_toolbar_row && self.toolbar_row_scroll_view_takes(event) {
             return EventOutcome::Handled;
         }
-        match &event.kind {
-            HostEventKind::Pointer(_) => EventOutcome::Ignored,
-            _ => self
-                .notebook_view_scroller_takes(event)
-                .unwrap_or(EventOutcome::Ignored),
-        }
+        EventOutcome::Ignored
     }
 
     pub(crate) fn take_notebook_view_scroll(

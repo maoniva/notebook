@@ -319,6 +319,21 @@ impl NotebookApp {
         self.changed(|shell| shell.with_emoji_font(emoji_font))
     }
 
+    /// The app, keeping a record of the actions applied for each frame from its first, for [`Self::actions_applied`].
+    #[must_use]
+    pub fn with_actions_applied_kept(mut self) -> Self {
+        self.kit.keep_actions_applied();
+        self
+    }
+
+    /// The actions applied for the last frame, since the frame before it, in the order they were applied, as `app:`
+    /// and the action, once [`Self::with_actions_applied_kept`] asked for them; a host's event the app's other events
+    /// took reads as `app: Event(HostEvent { .. })`.
+    #[must_use]
+    pub fn actions_applied(&self) -> &[String] {
+        self.kit.actions_applied()
+    }
+
     /// The text size blocks are laid out in, in whole pixels.
     ///
     /// A frame shows text as glyphs, so this is how a script sees which size the person chose.

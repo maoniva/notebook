@@ -126,8 +126,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
 | `shift click at <x> <y>` | The same with Shift held down |
 | `right click at <x> <y>` | A press and a release of the secondary button at the point; `expect handled` and `expect ignored` look at the press |
-| `right press at <x> <y>`, `right release at <x> <y>` | The mouse's secondary button goes down or up at the point, alone, as during another button's hold; a driven window moves the mouse there first, the test host does not |
-| `middle press at <x> <y>`, `middle release at <x> <y>` | The mouse's middle button goes down or up at the point; a driven window moves the mouse there first, the test host does not |
+| `right press at <x> <y>`, `right release at <x> <y>` | The mouse's secondary button goes down or up at the point, alone, as during another button's hold |
+| `middle press at <x> <y>`, `middle release at <x> <y>` | The mouse's middle button goes down or up at the point |
 | `press control for <action>`, `click control for <action>` | `press at` or `click at` the middle of the control the last frame drew that names the action, such as `bold`, or of the toolbar's `list` or `more` control, or the more menu's `open edit menu`. The runner finds the control where the app says it drew it, since a script presses a control by what it does; a frame that drew no control for the action fails the step, and so does a toolbar control scrolled so far that its middle is outside the bar. |
 | `press keys for <action>` | The first keys the action table gives the action named, such as `move word left`, under the host's key conventions, are pressed and released, with exactly their modifier keys held; `expect handled` and `expect ignored` look at the press. An action the table does not name fails the step. Since the keys come from the table the app reads, a wrong key in the table fails no script that presses keys this way; `format-and-heading-keys-with-control` and `format-and-heading-keys-with-command` press the formatting and heading keys of each key convention by `press key` instead, so a wrong key fails them. |
 | `type "<text>"` | Each character of the text is typed with a key of its own, pressed and released with its text: the app ignores the key, so the host types its text over the selection through the text input document. `expect handled` and `expect ignored` look at the last press. |
@@ -175,8 +175,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect drawn again <view>, <view> ...` | The views whose drawing ran for the last frame, in tree order, each named as its screen named it with `.named(...)`, or after its builder, such as `column`, when it has no name, and a list's row as its list's name, `row` and its key, such as `note list row 1310953775213783673`; a wrapped control is never named, since it draws in every frame. |
 | `expect nothing drawn again` | No view's drawing ran for the last frame, as after `force frame` with nothing changed |
 | `expect layer groups covering <x> <y> <w> by <h>, ...` | The layer groups of the last frame's display list, in drawing order, each written as the rectangle its layer covers, placed in the app area: the root's first, then each other, such as an animation view's while it runs, as the toolbar's while it fades (#337). |
-| `expect actions applied "<action>", "<action>" ...` | The actions applied for the last frame, since the frame before it, in the order they were applied, each in quotes as the kit records it: the store it went to, or `app` for the app's own, a colon, and the action as Rust writes it for debugging, with each `"` in it written `\"`, such as `"form: Done", "app: FormDone { name: \"Ann\", step: 2 }"` (`docs/design/components.md`, "Stores"). A store's action changes nothing a frame shows when no view reads what it changed, so this record, which `KitApp::actions_applied` keeps only for a page of controls, is how a script sees the order of the actions; a renamed variant of an action type changes what it reads. Only a page of controls takes it. |
-| `expect no actions applied` | No action was applied for the last frame. Only a page of controls takes it. |
+| `expect actions applied "<action>", "<action>" ...` | The actions applied for the last frame, since the frame before it, in the order they were applied, each in quotes as the kit records it: the store it went to, or `app` for the app's own, a colon, and the action as Rust writes it for debugging, with each `"` in it written `\"`, such as `"form: Done", "app: FormDone { name: \"Ann\", step: 2 }"` (`docs/design/components.md`, "Stores"). A store's action changes nothing a frame shows when no view reads what it changed, so this record, which `KitApp::actions_applied` keeps only for a page of controls and the notebook a script runs, is how a script sees the order of the actions; a renamed variant of an action type changes what it reads. On the notebook every action is the app's own, and a host's event the app's other events took reads as `app: Event(HostEvent { .. })` with its time and kind, as a move of a host's scroller does; the time is fixed only by the test host's clock, so such a line is for a script under a host only the test host plays, such as `host ios`. |
+| `expect no actions applied` | No action was applied for the last frame. |
 | `expect no frame` | The last `refresh` drew none, because the app asked for none |
 | `expect handled`, `expect ignored` | What the app answered to the last input it was sent |
 | `expect viewport offset <n>` | The viewport offset now, in whole pixels |
@@ -528,10 +528,11 @@ Every step means what it means on the test host, with these differences:
 - On the Mac, `type` and `press keys for` give the content view's key handling each key, and a key the text input
   system takes is turned into text or a command as `AppKit`'s standard key bindings do for a keyboard layout that
   composes nothing, not through the input source the person chose (`docs/not-yet.md`).
-- `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and
-  `click control for` give the host the modifier keys held, the pointer's place in device pixels and the primary
-  button going down or up there, and `right click at`, `right press at`, `right release at`, `middle press at` and
-  `middle release at` the secondary or the middle button; `window gains focus` and `window loses focus` give it the
+- `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and `click control
+  for` give the host the modifier keys held, the pointer's place in device pixels and the primary button going down
+  or up there, and `right click at`, `right press at`, `right release at`, `middle press at` and `middle release at`
+  the secondary or the middle button, each after moving the mouse to the point, which the test host does not do: it
+  sends the button's press or release alone at the point; `window gains focus` and `window loses focus` give it the
   focus. The Mac's content view passes the app no middle button, so on the Mac the middle button's steps send what no
   window of the real program there would.
 - `launch again` starts the new app in the same window, since a process keeps one event loop.
