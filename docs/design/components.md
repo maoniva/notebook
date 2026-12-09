@@ -312,16 +312,16 @@ other host event goes on to the wrapped controls, the views and the app's
 `other_events`.
 
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
-view under it that takes the pointer, and, once it used that press, every pointer event until the release or a cancel,
-so a drag stays with it; a press it uses sends no view's press. It takes an editing command from the platform while it
-has the focus or lies inside the focused view, as below, and the host's state (`follow_host`) when the host starts the
-app, when its state changes, and when the leaf is mounted after the app started, as inside `shown_when`. It may say what
-lies under a point (`hit_kind`), over the view's own. A leaf that holds a text input document says what it types
-(`text_input_content_type`), lends the document through a `RefMut` (`text_input`), and is told through
-`text_input_written`, with a context, when the host wrote to it or the kit ended its composition. A leaf's
-`ScrollerMoved` still comes with the first leaf that sets a scroller (`docs/not-yet.md`). The kit's text leaf lays its
-words out on one line through `text-layout` (ADR 0005) as a derived value, so a change of its words lays it out and
-measures it again.
+view under it that takes the pointer, and, once it used that press, every pointer event of the primary button up to and
+including the release or a cancel, so a drag stays with it; a press it uses sends no view's press. It takes an editing
+command from the platform while it has the focus or lies inside the focused view, as below, and the host's state
+(`follow_host`) when the host starts the app, when its state changes, and when the leaf is mounted after the app
+started, as inside `shown_when`. It may say what lies under a point (`hit_kind`), over the view's own. A leaf that holds
+a text input document says what it types (`text_input_content_type`), lends the document through a `RefMut`
+(`text_input`), and is told through `text_input_written`, with a context, when the host wrote to it or the kit ended its
+composition. A leaf's `ScrollerMoved` still comes with the first leaf that sets a scroller (`docs/not-yet.md`). The
+kit's text leaf lays its words out on one line through `text-layout` (ADR 0005) as a derived value, so a change of its
+words lays it out and measures it again.
 
 A leaf follows the kit's keyboard focus as a wrapped control does (#569). One that says it follows the views
 (`follows_views`) is told through `follow_views` what the views describe and where the kit's focus is, the same
@@ -418,10 +418,19 @@ pane of the strip or in that band. At the root the notebook view's leaf is offer
 `scroll around the notebook view` and always takes that, so the notebook view's leaf, not the leaf around it, takes a
 scroll over a desktop sidebar that the sidebar's views leave. The kit's scroll views are offered a scroll before these
 leaves, where the wrapped screen took one over the notebook view before them; a wheel and a gesture's start test a
-scroll view's region, so none of them takes a scroll over the notebook view, and where the app scrolls its own views a gesture a
-sidebar's list took stays with the list to its end even once its later events lie over the notebook view.
-Its pointer and a host scroller's events stay with the wrapped screen `notebook view screen`, which takes only these
-and describes nothing.
+scroll view's region, so none of them takes a scroll over the notebook view, and where the app scrolls its own views a
+gesture a sidebar's list took stays with the list to its end even once its later events lie over the notebook view.
+It takes a mouse's primary press through `pointer` (#576), with the new note control's press and the list drag's, since
+it says it takes the pointer (`Leaf::takes_pointer`): the kit offers it a primary press on its rectangle that no view
+over it takes, and once it uses the press every move until the release or a cancel, so a selection drag that leaves the
+notebook view, or scrolls it past the viewport, stays with it. A leaf that takes the pointer says itself whether it used
+a press, so a press it does not use, as where the platform runs the selection gestures, is ignored, and it is offered no
+other press. `scroll around the notebook view` takes the pointer too, for a press in the band along the bottom, which no
+view takes; the strip's sidebar panes take the pointer themselves. The wrapped screen `notebook view screen`, which
+describes nothing, takes a mouse's move without a press, the secondary press, a finger's press with the toolbar hidden
+by it and the tap in the margin, and a host scroller's events. On the strip the notebook view's leaf lies in a child of
+the root over the wrapped screen, so there the views are offered a mouse's move and a secondary press before the wrapped
+screen, which takes them once no view did.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the
@@ -584,10 +593,12 @@ root that holds no wrapped control lies among the wrapped screens. So:
 - A pointer or scroll event over such a child, the topmost that takes the pointer there, goes first to the wrapped
   controls in the children above it, then to the views and scrollers, then to the wrapped controls in the children under
   it. A mouse's press, either button, on a view that takes the pointer there is the views' even when no view takes the
-  press itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does not reach the
-  notebook view (#563), nor a right click on the toolbar's bar; a finger's or a pen's press with nothing to take it
+  press itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does not reach
+  the notebook view (#563), nor a right click on the toolbar's bar; a finger's or a pen's press with nothing to take it
   still goes on to them, which on the desktop's sidebars only hides the toolbar, and no desktop host sends one. A
-  pointer pressed on the views stays theirs until it is let go, with every other event going as before.
+  pointer pressed on the views stays theirs until it is let go, with every other event going as before. A press on a
+  leaf that takes the pointer only through `Leaf::takes_pointer` is the exception: the leaf says itself whether it used
+  it, and one it does not use goes on to the wrapped controls under.
 - A finger pressed on a list's row is offered to the wrapped controls under the list too, so that a pan the screen
   under the list follows still starts there: a move that screen takes lets go of the row, and once the row's swipe
   starts, every wrapped control is offered a `Cancel` of the finger.

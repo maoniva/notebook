@@ -12,7 +12,7 @@ use interface_kit::{
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
-use crate::support::mouse;
+use crate::support::{mouse, mouse_at};
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -165,16 +165,6 @@ fn app_with_root(
 
 fn sent() -> Vec<FollowAction> {
     SENT.with_borrow(Clone::clone)
-}
-
-fn mouse_at(
-    app: &mut KitApp<(), FollowValues, FollowAction>,
-    millis: u64,
-    phase: PointerPhase,
-    x: f32,
-    y: f32,
-) -> EventOutcome {
-    app.handle_event(at(millis, HostEventKind::Pointer(mouse(phase, x, y))))
 }
 
 #[test]

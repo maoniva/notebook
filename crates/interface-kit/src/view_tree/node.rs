@@ -32,6 +32,7 @@ mod laying_out;
 mod leaf_input;
 mod overlays;
 mod panned_panes;
+mod pointer_takers;
 mod pressing;
 mod row_gestures;
 mod rows;
@@ -358,35 +359,6 @@ impl<A: Clone + 'static> Node<A> {
         for (index, child) in self.children.iter().enumerate() {
             child.set_hovered(under.filter(|_| topmost == Some(index)), row_hovered);
         }
-    }
-
-    pub(super) fn takes_pointer_at(&self, point: Point) -> bool {
-        self.pointer_taken_at(point) == Some(true)
-    }
-
-    fn pointer_taken_at(&self, point: Point) -> Option<bool> {
-        if self.is_hidden() || !self.rect.contains(point) {
-            return None;
-        }
-        if self.hit_kind == Some(HitKind::Background) {
-            return Some(false);
-        }
-        if let Some(taken) = self
-            .children
-            .iter()
-            .rev()
-            .find_map(|child| child.pointer_taken_at(point))
-        {
-            return Some(taken);
-        }
-        (self.press.is_some()
-            || self.on_pointer.is_some()
-            || self.hit_kind.is_some()
-            || self.wrapped.as_ref().is_some_and(|wrapped| {
-                wrapped.hit_kind(self.in_own_coordinates(point)) != HitKind::Background
-            })
-            || self.leaf.as_ref().is_some_and(|leaf| leaf.takes_focus()))
-        .then_some(true)
     }
 
     /// What the topmost view under `point` that gives a hit kind says lies there. A wrapped control that answers the
