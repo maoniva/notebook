@@ -1,0 +1,31 @@
+# A right click on note text while the primary button holds a press on a button reaches nothing: it shows no toolbar
+# and moves no focus. The button acted at its press, which opened the info sidebar, and the release changes nothing.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+press keys for "search"
+refresh
+expect text field "Search" is focused
+press button "Show Info Sidebar"
+move pointer to 600 400
+refresh
+expect hit kind at 600 400 text
+right click at 600 400
+expect ignored
+refresh
+expect no toolbar
+expect button "Show Info Sidebar" is on
+release at 600 400
+refresh
+expect no toolbar
+expect button "Show Info Sidebar" is on
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

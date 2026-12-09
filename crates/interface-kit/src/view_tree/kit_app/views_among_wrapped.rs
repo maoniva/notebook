@@ -49,6 +49,12 @@ pub const fn cancelled(pointer: &PointerEvent) -> PointerEvent {
     }
 }
 
+impl PointerOfViews {
+    pub fn holds(&self, pointer: PointerId) -> bool {
+        self.pointer == pointer
+    }
+}
+
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_among_wrapped(&mut self, event: &HostEvent) -> (EventOutcome, bool) {
         if self.offer_finger_held_by_panes(event) {

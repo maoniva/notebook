@@ -1,4 +1,7 @@
-use host_contract::{HitKind, Key, KeyEvent, ModifierKey, NamedKey, PointerEvent, PointerPhase};
+use geometry::Point;
+use host_contract::{
+    HitKind, Key, KeyEvent, ModifierKey, NamedKey, PointerButton, PointerEvent, PointerPhase,
+};
 use interface_kit::{ControlId, FocusCause, FocusRequest, ViewsSeen};
 use notebook_editor::{Action, NamedAction};
 use notebook_notes_sidebar::SEARCH_FIELD;
@@ -22,9 +25,13 @@ impl NotebookShell {
     }
 
     pub(super) fn focus_follows_pointer(&mut self, pointer: &PointerEvent) {
-        if pointer.phase == PointerPhase::Down
-            && self.kind_of_hit(pointer.position) == HitKind::Text
-        {
+        if pointer.phase == PointerPhase::Down && pointer.button == Some(PointerButton::Primary) {
+            self.focus_follows_press_at(pointer.position);
+        }
+    }
+
+    pub(super) fn focus_follows_press_at(&mut self, point: Point) {
+        if self.kind_of_hit(point) == HitKind::Text {
             self.ask_for_focus(NOTEBOOK_VIEW, FocusCause::Pointer);
         }
     }

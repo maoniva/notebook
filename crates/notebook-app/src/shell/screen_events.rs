@@ -31,10 +31,13 @@ pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
         || chosen_menu_bar_action(&event.kind).is_some()
 }
 
-fn is_mouse_primary_press(pointer: &PointerEvent) -> bool {
+fn is_mouse_press(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Mouse
         && pointer.phase == PointerPhase::Down
-        && pointer.button == Some(PointerButton::Primary)
+        && matches!(
+            pointer.button,
+            Some(PointerButton::Primary | PointerButton::Secondary)
+        )
 }
 
 #[derive(Clone, Copy)]
@@ -78,9 +81,7 @@ impl NotebookShell {
             return EventOutcome::Handled;
         }
         match &event.kind {
-            HostEventKind::Pointer(pointer) if is_mouse_primary_press(pointer) => {
-                EventOutcome::Ignored
-            }
+            HostEventKind::Pointer(pointer) if is_mouse_press(pointer) => EventOutcome::Ignored,
             HostEventKind::Pointer(pointer) => {
                 self.handle_pointer_beside_the_screens(*pointer, event.time)
             }

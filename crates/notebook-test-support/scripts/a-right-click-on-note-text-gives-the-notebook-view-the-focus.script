@@ -1,0 +1,27 @@
+# A right click on note text, with the search field focused, reaches the notebook view through its leaf: it gives the
+# notebook view the keyboard's focus and shows the toolbar, as a primary press on note text gives it the focus.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+press keys for "search"
+expect handled
+refresh
+expect text field "Search" is focused
+move pointer to 600 400
+refresh
+expect hit kind at 600 400 text
+right click at 600 400
+expect handled
+refresh
+expect text area "Notebook" is focused
+expect toolbar at 12 762 226 by 28
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

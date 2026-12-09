@@ -68,6 +68,7 @@ impl NotebookShell {
                 EventOutcome::Handled
             }
             PointerPhase::Down if secondary => {
+                self.focus_follows_press_at(pointer.position);
                 if self.platform_runs_selection_gestures() {
                     EventOutcome::Ignored
                 } else {

@@ -122,12 +122,49 @@ fn a_leaf_that_takes_the_pointer_gets_no_press_beside_it() {
 }
 
 #[test]
-fn a_secondary_press_on_a_leaf_that_takes_the_pointer_is_not_taken() {
+fn a_secondary_press_on_a_leaf_that_takes_the_pointer_reaches_it_and_its_release_does_not() {
     let mut app = started();
 
-    let outcome = secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);
+    let pressed = secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);
+    secondary_mouse_at(&mut app, 20, PointerPhase::Up, 20.0, 50.0);
+    mouse_at(&mut app, 30, PointerPhase::Move, 250.0, 150.0);
 
-    assert_eq!(outcome, EventOutcome::Ignored);
+    assert_eq!(pressed, EventOutcome::Handled);
+    assert_eq!(
+        pointer_seen(),
+        vec![(PointerPhase::Down, Point::new(20.0, 10.0))]
+    );
+}
+
+#[test]
+fn a_secondary_press_that_a_leaf_that_takes_the_pointer_does_not_use_is_not_taken() {
+    let mut app = started();
+    PRESS_USED.set(false);
+
+    let pressed = secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);
+
+    assert_eq!(pressed, EventOutcome::Ignored);
+    assert_eq!(
+        pointer_seen(),
+        vec![(PointerPhase::Down, Point::new(20.0, 10.0))]
+    );
+}
+
+#[test]
+fn a_secondary_press_beside_a_leaf_that_takes_the_pointer_does_not_reach_it() {
+    let mut app = started();
+
+    secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 20.0);
+
+    assert_eq!(pointer_seen(), Vec::new());
+}
+
+#[test]
+fn a_secondary_press_on_a_view_over_a_leaf_that_takes_the_pointer_does_not_reach_the_leaf() {
+    let mut app = started_with(pointer_taker_under_a_pressable_view);
+
+    secondary_mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+
     assert_eq!(pointer_seen(), Vec::new());
 }
 
@@ -174,5 +211,18 @@ fn a_press_on_a_view_over_a_leaf_that_takes_the_pointer_goes_to_the_view() {
     mouse_at(&mut app, 20, PointerPhase::Up, 10.0, 10.0);
 
     assert_eq!(pressed, EventOutcome::Handled);
+    assert_eq!(pointer_seen(), Vec::new());
+}
+
+#[test]
+fn a_secondary_press_on_a_leaf_that_takes_the_pointer_while_a_view_holds_a_press_does_not_reach_it()
+{
+    let mut app = started_with(pointer_taker_under_a_pressable_view);
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    let pressed = secondary_mouse_at(&mut app, 20, PointerPhase::Down, 80.0, 40.0);
+    secondary_mouse_at(&mut app, 30, PointerPhase::Up, 80.0, 40.0);
+
+    assert_eq!(pressed, EventOutcome::Ignored);
     assert_eq!(pointer_seen(), Vec::new());
 }
