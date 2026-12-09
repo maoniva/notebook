@@ -84,6 +84,43 @@ impl NotebookViewValues {
     pub(super) fn view_in_pane(self) -> View<AppNews> {
         notebook_view(self.leaf_props)
     }
+
+    pub(super) fn scroll_beside_the_strip_pane_view(
+        self,
+        sidebars_on_strip: Reactive<bool>,
+    ) -> View<AppNews> {
+        shown_when(
+            sidebars_on_strip,
+            "scroll beside the strip's notebook view",
+            self.leaf_props.shell,
+            |shell| {
+                leaf(
+                    "scroll beside the strip's notebook view",
+                    ScrollBesideTheStripPaneLeaf { shell: shell.get() },
+                )
+                .style(FILLS_ITS_PLACE)
+            },
+        )
+        .style(WHOLE_AREA)
+    }
+}
+
+struct ScrollBesideTheStripPaneLeaf {
+    shell: Rc<RefCell<NotebookShell>>,
+}
+
+impl Leaf<AppNews> for ScrollBesideTheStripPaneLeaf {
+    fn measure(&self) -> Size {
+        Size::new(0.0, 0.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn scroll(&self, scroll: &ScrollEvent, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {
+        self.shell
+            .borrow_mut()
+            .take_notebook_view_scroll(*scroll, current_event_time())
+    }
 }
 
 const FILLS_ITS_PLACE: Style = Style {
@@ -132,11 +169,11 @@ impl Leaf<AppNews> for NotebookViewLeaf {
 
     fn scroll(&self, scroll: &ScrollEvent, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {
         let mut shell = self.shell.borrow_mut();
-        let in_area = ScrollEvent {
+        let scroll_in_app_area = ScrollEvent {
             position: scroll.position.moved_by(shell.notebook_view_place()),
             ..*scroll
         };
-        shell.take_notebook_view_scroll(in_area, current_event_time())
+        shell.take_notebook_view_scroll(scroll_in_app_area, current_event_time())
     }
 
     fn text_command(&self, command: TextCommand, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {

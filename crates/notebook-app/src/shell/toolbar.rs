@@ -289,7 +289,7 @@ impl NotebookShell {
             time,
             kind: HostEventKind::Wake,
         };
-        let toolbar_woken = self.toolbar_takes_scroll(&wake);
+        let toolbar_woken = self.toolbar_row_scroll_view_takes(&wake);
         let notebook_woken = self
             .notebook_view_scrolling
             .scroll_view_mut()
@@ -298,7 +298,7 @@ impl NotebookShell {
         toolbar_woken || notebook_woken
     }
 
-    pub(super) fn toolbar_takes_scroll(&mut self, event: &HostEvent) -> bool {
+    pub(super) fn toolbar_row_scroll_view_takes(&mut self, event: &HostEvent) -> bool {
         let Some(toolbar) = self
             .toolbar
             .toolbar

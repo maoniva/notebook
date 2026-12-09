@@ -19,8 +19,8 @@ use super::screen_events::is_app_event;
 /// that applies wherever the focus is with the focus off the notebook view, go to the app's other events. Of the
 /// sidebars' input it takes a mouse's move without a press over them, for which the shell still shapes the pointer and
 /// holds the toolbar back from the sidebars' places (`docs/not-yet.md`); the side panels' views take their presses,
-/// drags and keys, and the strip's panes view takes the strip's pan. It draws nothing and describes nothing; the notebook view's
-/// leaf follows the kit's keyboard focus and asks the kit to move it.
+/// drags and keys, and the strip's panes view takes the strip's pan. It draws nothing and describes nothing; the
+/// notebook view's leaf follows the kit's keyboard focus and asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,

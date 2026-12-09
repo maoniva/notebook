@@ -411,8 +411,9 @@ took (#571), moving the point back into the app area as it does for a hit kind. 
 row first, which keeps it while the row scrolls, then to the notebook view's scroll view, which hides the toolbar,
 rests the chrome, follows storage and moves the scroller, and what that leaves goes to `Sidebars` as the sideways
 swipe. At the root the leaf covers the app area, so a scroll over a sidebar that the sidebar's views leave, such as a
-sideways one, still reaches the swipe; on the strip it lies in the middle pane, so a scroll beside it reaches only the
-panes, and one nothing takes there is ignored.
+sideways one, still reaches the swipe. On the strip it lies in the middle pane, so a leaf of the app area under the
+strip, shown only there, takes a scroll over a sidebar pane that nothing there took for the notebook view's scroll, as
+the wrapped screen took every scroll wherever it lay.
 Its pointer and a host scroller's events stay with the wrapped screen `notebook view screen`, which takes only these
 and describes nothing.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the

@@ -65,13 +65,9 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_view_screen_takes(&mut self, event: &HostEvent) -> EventOutcome {
-        if matches!(event.kind, HostEventKind::Scroll(_)) {
-            return EventOutcome::Ignored;
-        }
-        if self.toolbar_takes_scroll(event) {
-            return EventOutcome::Handled;
-        }
         match &event.kind {
+            HostEventKind::Scroll(_) => EventOutcome::Ignored,
+            _ if self.toolbar_row_scroll_view_takes(event) => EventOutcome::Handled,
             HostEventKind::Pointer(pointer) => {
                 self.handle_pointer_beside_the_screens(*pointer, event.time)
             }
@@ -87,13 +83,7 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         self.take_notebook_view_input(time, |shell| {
-            let event = HostEvent {
-                time,
-                kind: HostEventKind::Scroll(scroll),
-            };
-            if !shell.toolbar_takes_scroll(&event) {
-                shell.scroll_the_notebook_view_or_swipe(scroll, time);
-            }
+            shell.scroll_the_toolbar_row_the_notebook_view_or_the_sidebars(scroll, time);
             EventOutcome::Handled
         })
     }
