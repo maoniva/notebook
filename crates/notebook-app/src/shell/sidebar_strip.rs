@@ -154,8 +154,8 @@ impl NotebookShell {
             && !self.model.selection_owns_the_drag()
     }
 
-    /// Follows the strip's pan starting at `time`, once the kit has cancelled the touch for the wrapped screen: the
-    /// toolbar hides and stops scrolling, and text input stops.
+    /// Follows the strip's pan starting at `time`, once the kit has cancelled the touch for the notebook view's leaf:
+    /// the toolbar hides and stops scrolling, and text input stops.
     pub fn start_strip_pan(&mut self, time: HostTime) {
         self.apply_action(Action::HideToolbar, time);
         self.stop_toolbar_scrolling();

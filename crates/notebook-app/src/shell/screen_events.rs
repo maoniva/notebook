@@ -61,7 +61,8 @@ impl NotebookShell {
     /// applies it after the wrapped screen, the views and the leaf have taken it. A finger's press on a sidebar, except
     /// on the toolbar, hides the toolbar, a mouse's enter or move over a sidebar pane of the strip with no mouse button
     /// held shapes the pointer and shows the toolbar, and a mouse's cancel with no mouse button held, or its primary
-    /// button's release, ends a selection still going.
+    /// button's release, ends a selection still going; after a release the held leaf took, the selection is already
+    /// ended and that does nothing.
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
         let button_held_before = self.mouse_button_held;

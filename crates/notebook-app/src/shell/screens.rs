@@ -30,9 +30,9 @@ use super::screen_events::is_app_event;
 /// its cancel, and the root's news of every pointer ends a selection still going for a cancel with no mouse button held
 /// (`docs/not-yet.md`). A press of a mouse button other than the primary and the secondary, and a release of any button
 /// with no hold on, reach nothing; the root's news of every pointer ends a selection still going for a mouse's primary
-/// release, as for a hold the kit dropped with no cancel to the leaf. The side panels' views take their presses, drags and keys, and the strip's
-/// panes view takes the strip's pan. It draws nothing and describes nothing; the notebook view's leaf follows the kit's
-/// keyboard focus and asks the kit to move it.
+/// release, as for a hold the kit dropped with no cancel to the leaf. The side panels' views take their presses, drags
+/// and keys, and the strip's panes view takes the strip's pan. It draws nothing and describes nothing; the notebook
+/// view's leaf follows the kit's keyboard focus and asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,

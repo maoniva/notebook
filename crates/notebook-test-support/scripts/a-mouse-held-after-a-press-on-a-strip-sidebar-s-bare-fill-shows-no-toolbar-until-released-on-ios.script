@@ -1,8 +1,8 @@
 # On an iPhone or an iPad with a mouse, a press on the part of the info sidebar on the strip that its contents leave
-# bare is held by nothing, and its release reaches nothing. The moves over the sidebar's pane while the button is held
-# follow no hover: they leave the pointer's shape as it was and show no toolbar hidden over a selection. The first
-# move after the release shapes the pointer and shows the toolbar, so a release with no hold on still ends the mouse
-# button held.
+# bare is taken by the views there but held by nothing, so its release reaches nothing. The moves over the sidebar's
+# pane while the button is held follow no hover: they leave the pointer's shape as it was and show no toolbar hidden
+# over a selection. The first move after the release shapes the pointer and shows the toolbar, so a release with no
+# hold on still ends the mouse button held.
 #
 # The strip and the toolbar are those of a-mouse-moved-over-the-strip-s-info-sidebar-shapes-the-pointer-and-shows-the-toolbar.
 
