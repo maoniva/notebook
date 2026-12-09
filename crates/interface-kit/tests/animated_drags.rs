@@ -7,7 +7,7 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
-use crate::support::finger_of;
+use crate::support::finger_event_of;
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,25 +124,25 @@ fn a_drag_whose_view_goes_away_is_dropped_and_sends_no_release() {
     app.draw_frame(frame_at(0));
     app.handle_event(at(
         10,
-        HostEventKind::Pointer(finger_of(1, PointerPhase::Down, 10.0, 30.0)),
+        HostEventKind::Pointer(finger_event_of(1, PointerPhase::Down, 10.0, 30.0)),
     ));
     app.handle_event(at(
         20,
-        HostEventKind::Pointer(finger_of(1, PointerPhase::Move, 40.0, 30.0)),
+        HostEventKind::Pointer(finger_event_of(1, PointerPhase::Move, 40.0, 30.0)),
     ));
     app.handle_event(at(
         30,
-        HostEventKind::Pointer(finger_of(2, PointerPhase::Down, 10.0, 10.0)),
+        HostEventKind::Pointer(finger_event_of(2, PointerPhase::Down, 10.0, 10.0)),
     ));
     app.draw_frame(frame_at(40));
 
     app.handle_event(at(
         50,
-        HostEventKind::Pointer(finger_of(1, PointerPhase::Move, 70.0, 30.0)),
+        HostEventKind::Pointer(finger_event_of(1, PointerPhase::Move, 70.0, 30.0)),
     ));
     app.handle_event(at(
         60,
-        HostEventKind::Pointer(finger_of(1, PointerPhase::Up, 90.0, 30.0)),
+        HostEventKind::Pointer(finger_event_of(1, PointerPhase::Up, 90.0, 30.0)),
     ));
     let frame = app.draw_frame(frame_at(70));
 

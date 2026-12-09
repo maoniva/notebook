@@ -16,7 +16,7 @@ use super::{
     Action, Asked, FIRST, FingerHeard, MIDDLE, Run, Values, fill_pane, pane_content, panes_with,
     started, started_with,
 };
-use crate::support::{finger_of, pointer};
+use crate::support::{finger_event_of, pointer};
 use crate::view_tree::at;
 
 fn toolbar_content(_: ()) -> View<Action> {
@@ -453,7 +453,7 @@ fn a_second_finger_going_down_mid_pan_leaves_the_pan_to_the_first_which_settles_
     run.finger(PointerPhase::Move, 300.0, 20);
     run.app.handle_event(at(
         30,
-        HostEventKind::Pointer(finger_of(1, PointerPhase::Down, 100.0, 300.0)),
+        HostEventKind::Pointer(finger_event_of(1, PointerPhase::Down, 100.0, 300.0)),
     ));
     let moved = run.finger(PointerPhase::Move, 320.0, 40);
     let up = run.finger(PointerPhase::Up, 320.0, 50);
@@ -520,10 +520,10 @@ fn panes_with_a_pointer_taking_leaf(values: &Values) -> View<Action> {
 }
 
 impl Run {
-    fn send_finger_of(&mut self, finger: u64, phase: PointerPhase, x: f32, millis: u64) {
+    fn send_finger_of(&mut self, pointer_id: u64, phase: PointerPhase, x: f32, millis: u64) {
         self.app.handle_event(at(
             millis,
-            HostEventKind::Pointer(finger_of(finger, phase, x, 300.0)),
+            HostEventKind::Pointer(finger_event_of(pointer_id, phase, x, 300.0)),
         ));
     }
 }
