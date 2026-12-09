@@ -1,0 +1,27 @@
+# On the iPhone a finger pressed on a row of the notes sidebar on the strip hides the toolbar, as one pressed on the
+# sidebar's bare fill or on the notebook view's paper does. The row holds the press, and the app's news of every
+# pointer hides the toolbar for it all the same.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body "Dinner with Alex."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+expect toolbar opacity 255
+finger down on list row 1
+refresh
+expect no toolbar
+finger cancelled at 200 165
+refresh
+expect strip offset 400

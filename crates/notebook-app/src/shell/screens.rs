@@ -23,15 +23,14 @@ use super::screen_events::is_app_event;
 /// (`docs/design/components.md`, "The kit's views"); its keys and text commands, its scroll with the toolbar row's and
 /// the sideways swipe, the platform's editing events and the replies to the services the shell drains, and views
 /// describe it. The menu bar's choices, and a key for an action that applies wherever the focus is with the focus off
-/// the notebook view, go to the app's other events. Of the sidebars' input it takes a mouse's enter or move without a
-/// press over a sidebar pane of the strip, for which the shell still shapes the pointer and shows the toolbar, while
-/// the notebook view's leaf takes one over the desktop sidebars and the sidebars' buttons through the kit's hover,
-/// since those views follow the pointer and the hover passes over them; it takes every mouse's leave of the window and
-/// cancel with no hold on too, for which the hovered leaf is given a leave too, so the shell may take one twice, and it
-/// hides the toolbar for a finger's press beside the notebook view that no view kept from it, though it takes no other
-/// finger's event (`docs/not-yet.md`); the side panels' views take their presses, drags and keys, and the strip's panes
-/// view takes the strip's pan. It draws nothing and describes nothing; the notebook view's leaf follows the kit's
-/// keyboard focus and asks the kit to move it.
+/// the notebook view, go to the app's other events. It takes no mouse's enter or move and no finger's or pen's event:
+/// the root's news of every pointer hides the toolbar for a finger's press over a sidebar, and shapes the pointer and
+/// shows the toolbar for a mouse's enter or move over a sidebar pane of the strip, while the notebook view's leaf takes
+/// one over the desktop sidebars and the sidebars' buttons through the kit's hover, since those views follow the
+/// pointer and the hover passes over them. It takes every mouse's leave of the window and cancel with no hold on, for
+/// which the hovered leaf is given a leave too, so the shell may take one twice (`docs/not-yet.md`); the side panels'
+/// views take their presses, drags and keys, and the strip's panes view takes the strip's pan. It draws nothing and
+/// describes nothing; the notebook view's leaf follows the kit's keyboard focus and asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,

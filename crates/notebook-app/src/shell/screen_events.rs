@@ -6,7 +6,7 @@ use notebook_editor::NamedAction;
 
 use super::NotebookShell;
 use super::menu_bar::chosen_menu_bar_action;
-use super::pointer::is_finger_press;
+use super::pointer::is_mouse_enter_or_move;
 
 /// Whether `event` is news about the app, and not input for the screens, which the kit offers to them the topmost
 /// first; the app takes it itself, among the events [`is_taken_by_the_app`] names.
@@ -41,11 +41,6 @@ fn is_mouse_press_the_notebook_view_leaf_takes(pointer: &PointerEvent) -> bool {
         )
 }
 
-fn is_mouse_enter_or_move(pointer: &PointerEvent) -> bool {
-    pointer.kind == PointerKind::Mouse
-        && matches!(pointer.phase, PointerPhase::Enter | PointerPhase::Move)
-}
-
 #[derive(Clone, Copy)]
 enum PlatformEdit {
     EditMenuWanted { after_tap_in_place: bool },
@@ -71,10 +66,11 @@ impl PlatformEdit {
 }
 
 impl NotebookShell {
-    /// Follows each of the pointer's events that no open menu or dialog takes, with the chrome's fading and the
-    /// keyboard's focus, after the wrapped screen and the views have taken it.
+    /// Follows each of the pointer's events that no open menu or dialog takes, with the chrome's fading, the keyboard's
+    /// focus and what the sidebars do for it, after the wrapped screen and the views have taken it.
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
+        self.follow_pointer_over_the_sidebars(pointer, time);
         self.follow_pointer_with_chrome(pointer, time);
         self.focus_follows_pointer(pointer);
     }
@@ -87,16 +83,10 @@ impl NotebookShell {
             return EventOutcome::Handled;
         }
         match &event.kind {
-            HostEventKind::Pointer(pointer) if pointer.kind != PointerKind::Mouse => {
-                if is_finger_press(pointer) {
-                    self.hide_toolbar_for_finger_pressed_beside_the_notebook_view(pointer.position);
-                }
-                EventOutcome::Ignored
-            }
             HostEventKind::Pointer(pointer)
-                if is_mouse_press_the_notebook_view_leaf_takes(pointer)
-                    || is_mouse_enter_or_move(pointer)
-                        && !self.strip_side_panes_hold(pointer.position) =>
+                if pointer.kind != PointerKind::Mouse
+                    || is_mouse_press_the_notebook_view_leaf_takes(pointer)
+                    || is_mouse_enter_or_move(pointer) =>
             {
                 EventOutcome::Ignored
             }
