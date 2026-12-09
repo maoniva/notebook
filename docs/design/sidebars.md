@@ -318,7 +318,7 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   it, and a press on a row, before the sidebars and the notebook view.
 - **A new note's row glides into its place** (#135): a note a patch puts in the notebook, as New Note and an undo
   that brings a note back do, has its row start one row's pitch below its place and rise into it over 180 ms,
-  easing out as a cubic, faded in as it comes (`List::glide_in`).
+  easing out as a cubic (`View::glided_row`; its fade in is in `docs/not-yet.md`).
 
 ### Blank notes
 

@@ -360,7 +360,7 @@ impl<A> Leaf<A> for CutTextLeaf {
             .unwrap_or(u16::MAX);
         let laid_out = self.shown.with(|text| {
             with_kit_fonts(|fonts| {
-                crate::list::cut_to_width(fonts, text, self.look.paragraph, width)
+                crate::one_line::cut_to_width(fonts, text, self.look.paragraph, width)
             })
         });
         laid_out.draw(
