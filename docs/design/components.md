@@ -464,26 +464,26 @@ whichever view takes it, a row that holds it shared among them, as for one on th
 toolbar where it floats over a sidebar; a mouse's or a pen's press over a sidebar does nothing. Over a sidebar pane of
 the strip, where no leaf lies, that news also shapes the pointer and shows the toolbar for a mouse's enter or move with
 no mouse button held, so that news hovers nothing while any mouse button is held, as when a press a row or the toolbar
-holds passes over a pane (#580). A mouse's leave of the window, and its
-cancel with no hold on, reach each part of the shell once: the leave the kit gives the hovered leaf clears the new note
-control's hover, and the root's news of every pointer fades the chrome for the leave; a mouse that leaves from over a
-sidebar pane of the strip, where no leaf lies, left the leaf when it moved onto the pane, so there is nothing hovered
-left to clear. A leave leaves the pointer's shape as it was, which the next move over the app area sets again. For a
-mouse's cancel with no mouse button held, the root's news of every pointer ends a selection still going, while when a
-leaf holds the pointer it is given the cancel itself (#581); the shell does not remember the selection's note for a
-cancel with no hold on, which changes no selection. A press of another button than the primary and the secondary, and a
-release of any button with no hold on, as the secondary's after a press no view used or the primary's after a press the
-leaf did not use, reach nothing and answer the host `Ignored` (#582). The root's news of every pointer ends a selection
-still going for a mouse's primary release, which matters only for a hold the kit dropped with no cancel to the leaf, as
-when an open overlay takes an event of the held pointer. So a right click during the leaf's hold of the primary press
-reaches nothing, its release too, and leaves the drag to the primary button. The wrapped screen `notebook view screen`
-describes nothing, takes no event and offers none to the toolbar row's scroll view (#584). A finger's drag over the
-toolbar's row, where the app scrolls its own views, goes to the toolbar's views, which lie over the notebook view and,
-while its more menu is closed, offer it to the row's scroll view before its controls. The row's scroll view hears only
-the presses the toolbar's views take, so a second finger's press over the notebook view leaves a first finger's drag on
-the row going. A host scroller's moves, with the new note pull that follows the notebook view's scroller, go to the
-app's other events, which offer them to the toolbar row's scroll view and then the notebook view's scroller (#583); a
-script sees one applied as the app's own action, `expect actions applied`.
+holds passes over a pane (#580). A mouse's leave of the window, and its cancel with no hold on, reach each part of the
+shell once: the leave the kit gives the hovered leaf clears the new note control's hover, and the root's news of every
+pointer fades the chrome for the leave; a mouse that leaves from over a sidebar pane of the strip, where no leaf lies,
+left the leaf when it moved onto the pane, so there is nothing hovered left to clear. A leave leaves the pointer's shape
+as it was, which the next move over the app area sets again. For a mouse's cancel with no mouse button held, the root's
+news of every pointer ends a selection still going, while when a leaf holds the pointer it is given the cancel itself
+(#581); the shell does not remember the selection's note for a cancel with no hold on, which changes no selection. A
+press of another button than the primary and the secondary, and a release of any button with no hold on, as the
+secondary's after a press no view used or the primary's after a press the leaf did not use, reach nothing and answer the
+host `Ignored` (#582). The root's news of every pointer ends a selection still going for a mouse's primary release,
+which matters only for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an event of the
+held pointer. So a right click during the leaf's hold of the primary press reaches nothing, its release too, and leaves
+the drag to the primary button. The wrapped screen `notebook view screen` describes nothing, takes no event and offers
+none to the toolbar row's scroll view (#584). A finger's drag over the toolbar's row, where the app scrolls its own
+views, goes to the toolbar's views, which lie over the notebook view and, while its more menu is closed, offer it to the
+row's scroll view before its controls. The row's scroll view hears only the presses the toolbar's views take, so a
+second finger's press over the notebook view leaves a first finger's drag on the row going. A host scroller's moves,
+with the new note pull that follows the notebook view's scroller, go to the app's other events, which offer them to the
+toolbar row's scroll view and then the notebook view's scroller (#583); a script sees one applied as the app's own
+action, `expect actions applied`.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the
