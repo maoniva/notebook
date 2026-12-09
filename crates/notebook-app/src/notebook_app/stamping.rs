@@ -6,7 +6,6 @@ use crate::interface_values::stamp_interface_values;
 use crate::shell::NotebookShell;
 
 const NOTE_LIST_LOOK: &str = "note_list_look";
-const INFO_SIDEBAR_NOTES: &str = "info_sidebar_notes";
 
 pub(super) fn stamp_values(shell: &SharedShell, values: &RootValues) {
     shell.borrow_mut().forget_overlays_of_openers_gone();
@@ -31,10 +30,14 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.marked_note_row.set(shell.marked_note_row());
     values.revealed_note_row.set(shell.revealed_note_row());
     values.glided_note_row.set(shell.glided_note_row());
-    values.info_sidebar_look.set(shell.info_sidebar_look());
-    values
-        .info_sidebar_notes
-        .set(time_part(INFO_SIDEBAR_NOTES, || shell.info_sidebar_notes()));
+    values.info_sidebar_look.set_when_changed(
+        |held| shell.info_sidebar_look_is(held),
+        || shell.info_sidebar_look(),
+    );
+    values.info_sidebar_notes.set_when_changed(
+        |held| held.as_slice() == shell.info_sidebar_notes(),
+        || shell.info_sidebar_notes().to_vec(),
+    );
     values.sidebars_on_strip.set(shell.sidebars_on_strip());
     values.strip_pan_may_start.set(shell.strip_pan_may_start());
     values.sidebars_beside.set(shell.sidebars_beside());

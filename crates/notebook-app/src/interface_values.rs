@@ -4,7 +4,6 @@ use notebook_editor::{
     ToolbarShowing, TypingFormat,
 };
 use notebook_model::{BlockId, NoteOrder, NotebookId};
-use part_timing::time_part;
 use reactive_values::Reactive;
 
 /// The interface model's reactive values, one per field, each named after its field, made in the root's scope and
@@ -12,7 +11,7 @@ use reactive_values::Reactive;
 ///
 /// [`make_interface_values`] and [`stamp_interface_values`] read the model through [`InterfaceModel::fields`] and name
 /// every field, so a field left out fails the build. The file builds on its own, against `notebook-editor`,
-/// `notebook-model`, `part-timing` and `reactive-values`, which is how a test shows that.
+/// `notebook-model` and `reactive-values`, which is how a test shows that.
 #[derive(Clone, Copy, Debug)]
 pub struct InterfaceValues {
     /// The model's `selection`.
@@ -102,11 +101,8 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
     }
 }
 
-const COMPOSITION: &str = "composition";
-const SEARCH_TEXT: &str = "search_text";
-
-/// Writes `model` into `values`, each value stamped only if its field changed, with the two values cloned to be
-/// compared timed as parts.
+/// Writes `model` into `values`, each value stamped only if its field changed, the two that are not `Copy` compared
+/// in place and cloned only when they differ.
 pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) {
     let InterfaceFields {
         selection,
@@ -133,7 +129,7 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
     values.typing_format.set(*typing_format);
     values
         .composition
-        .set(time_part(COMPOSITION, || composition.clone()));
+        .set_when_changed(|held| held == composition, || composition.clone());
     values.toolbar.set(*toolbar);
     values.dragged_list_item.set(*dragged_list_item);
     values.platform_selection_drag.set(*platform_selection_drag);
@@ -151,5 +147,5 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
     values.chrome.set(*chrome);
     values
         .search_text
-        .set(time_part(SEARCH_TEXT, || search_text.clone()));
+        .set_when_changed(|held| held == search_text, || search_text.clone());
 }

@@ -51,3 +51,32 @@ fn a_derived_value_gives_the_newest_stamp_among_the_values_its_last_run_read() {
     assert_eq!(sum.get(), 30);
     assert_eq!(sum.newest_read_stamp(), 3);
 }
+
+#[test]
+fn a_write_compared_in_place_builds_and_stamps_the_value_only_when_it_differs() {
+    let (words, _owner) = scope("words", || Reactive::new("words", String::from("kept")));
+    let kept = "kept";
+    let mut built = 0;
+
+    words.set_when_changed(
+        |held| held == kept,
+        || {
+            built += 1;
+            kept.to_owned()
+        },
+    );
+
+    assert_eq!((built, revision(), words.changed_at()), (0, 1, 1));
+
+    let changed = "changed";
+    words.set_when_changed(
+        |held| held == changed,
+        || {
+            built += 1;
+            changed.to_owned()
+        },
+    );
+
+    assert_eq!((built, revision(), words.changed_at()), (1, 2, 2));
+    assert_eq!(words.get_untracked_for_kit(), "changed");
+}

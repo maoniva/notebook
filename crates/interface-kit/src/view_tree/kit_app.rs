@@ -240,6 +240,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .expect("the model is back once its action is applied")
     }
 
+    /// The model's values, as made when the root was set up.
+    #[must_use]
+    pub const fn values(&self) -> &V {
+        &self.values
+    }
+
     /// The views whose drawing ran for the last frame, in tree order.
     #[must_use]
     pub fn drawn_again(&self) -> &[String] {

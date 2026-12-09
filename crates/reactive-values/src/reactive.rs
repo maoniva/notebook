@@ -124,6 +124,34 @@ impl<T: PartialEq + 'static> Reactive<T> {
         reactive.changed_at.set(next_stamp());
     }
 
+    /// Writes the value `changed` gives when `unchanged` says the value held is not already it, which lets a value kept
+    /// elsewhere be compared in place and built only when it changed. A write takes a new stamp.
+    ///
+    /// # Panics
+    ///
+    /// As [`Reactive::set`].
+    #[track_caller]
+    pub fn set_when_changed(self, unchanged: impl FnOnce(&T) -> bool, changed: impl FnOnce() -> T) {
+        let written_at = Location::caller();
+        let node = arena::arena_value(self.id, written_at);
+        let reactive = arena::arena_value_as::<ReactiveNode<T>>(&*node);
+        refuse_write_while_running(reactive.name, written_at);
+        let Ok(held) = reactive.value.try_borrow() else {
+            panic!(
+                "the value `{}` was written at {} while it was being read",
+                reactive.name,
+                file_and_line(written_at)
+            );
+        };
+        if unchanged(&held) {
+            return;
+        }
+        drop(held);
+        let value = changed();
+        *reactive.value.borrow_mut() = value;
+        reactive.changed_at.set(next_stamp());
+    }
+
     /// Whether the value is still held, its scope not dropped; a read of a value that is not panics.
     #[must_use]
     pub fn is_live(self) -> bool {
