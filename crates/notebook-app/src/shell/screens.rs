@@ -12,9 +12,10 @@ use super::screen_events::is_app_event;
 /// The last of today's screens, wrapped as one control of the view tree over the shell while the interface moves onto
 /// views (`docs/design/components.md`, "The kit's views").
 ///
-/// Of the notebook view's input it keeps only what no view or leaf takes yet: the pull's input and a host scroller's
-/// events, and it offers every input event but a scroll to the toolbar row's scroll view first. It takes no pointer
-/// event for itself. The notebook view's leaf draws it, holds its text input document, says what lies under a point of
+/// Of the notebook view's input it keeps only the offer of every input event but a scroll and a host scroller's move to
+/// the toolbar row's scroll view; it takes no event for itself. A host scroller's moves, with the new note pull that
+/// follows the notebook view's scroller, go to the app's other events, which offer them to the toolbar row's scroll
+/// view and then the notebook view's scroller. The notebook view's leaf draws it, holds its text input document, says what lies under a point of
 /// it and takes its pointer: a mouse's primary press and what follows it, with the new note control's and the list
 /// drag's, its secondary press, which shows the toolbar, a mouse's enter or move without a press over it, which shapes
 /// the pointer, shows the toolbar, hovers the new note control and shows the list marker's grab, and a finger's or a

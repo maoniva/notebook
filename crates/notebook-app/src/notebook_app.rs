@@ -342,6 +342,21 @@ impl NotebookApp {
         self.kit.drawn_again()
     }
 
+    /// The app, keeping a record of the actions applied for each frame from its first, for [`Self::actions_applied`].
+    #[must_use]
+    pub fn with_actions_applied_kept(mut self) -> Self {
+        self.kit.keep_actions_applied();
+        self
+    }
+
+    /// The actions applied for the last frame, since the frame before it, in the order they were applied, as `app:`
+    /// and the action, once [`Self::with_actions_applied_kept`] asked for them; a host's event the app's other events
+    /// took reads as `app: Event(HostEvent { .. })`.
+    #[must_use]
+    pub fn actions_applied(&self) -> &[String] {
+        self.kit.actions_applied()
+    }
+
     /// An app that opens the library file at `library_path` through `storage`, launched at `launch_time`, making
     /// the random part of new ids from `random_seed`.
     ///

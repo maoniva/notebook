@@ -109,7 +109,8 @@ pub(super) fn launched_app(
     .with_emoji_font(&EmojiFont {
         file: PathBuf::from(SUBSET_OF_LINUX_EMOJI_FONT),
         sizing: EmojiFontSizing::TextSize,
-    });
+    })
+    .with_actions_applied_kept();
     let app = match engine_end {
         Some(end) => app
             .with_sync_engine(end)

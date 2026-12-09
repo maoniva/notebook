@@ -1,0 +1,21 @@
+# A move of the host's scroller of the notebook reaches the shell through the app's other events, as an action of the
+# app's own, with no wrapped screen taking it on the way, and the notebook view follows it. The frame forced before the
+# move applies the wake of storage's reply to the first frame, so the move's frame applies the move alone. The action
+# holds the event's time, which only the test host's clock fixes, so it runs on the test host alone.
+
+library small
+host ios
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+expect scroller notebook at 5849 of 6209
+force frame
+expect actions applied "app: Event(HostEvent { time: HostTime(0ns), kind: WokenByThread })"
+
+move scroller notebook by -156 dragging
+expect handled
+refresh
+expect frame
+expect viewport offset 5693
+expect actions applied "app: Event(HostEvent { time: HostTime(0ns), kind: ScrollerMoved { scroller: ScrollerName(\"notebook\"), scroller_offset: 5693.0, motion: Dragging } })"

@@ -178,7 +178,7 @@ impl NotebookShell {
         self.notebook_view_scroller_takes(event)
     }
 
-    pub(super) fn notebook_view_scroller_takes(
+    fn notebook_view_scroller_takes(
         &mut self,
         event: &HostEvent,
     ) -> Option<EventOutcome> {

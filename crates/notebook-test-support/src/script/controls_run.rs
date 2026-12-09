@@ -204,28 +204,11 @@ impl ControlsRun {
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
-            Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
+            Expectation::ActionsApplied(expected) => {
+                check_actions_applied(self.host.app().actions_applied(), expected)
+            }
             _ => Err(not_on_a_page()),
         }
-    }
-
-    fn check_actions_applied(&self, expected: &[String]) -> Result<(), String> {
-        let applied = self.host.app().actions_applied();
-        if applied == expected {
-            return Ok(());
-        }
-        let said = |actions: &[String]| {
-            if actions.is_empty() {
-                "no actions applied".to_owned()
-            } else {
-                format!("the actions {} applied", actions.join(", "))
-            }
-        };
-        Err(format!(
-            "expected {}, but the last frame had {}",
-            said(expected),
-            said(applied)
-        ))
     }
 
     fn check_layer_groups(&self, expected: &[Rect]) -> Result<(), String> {
@@ -465,5 +448,24 @@ pub(in crate::script) fn check_layer_groups_covering(
     Err(format!(
         "expected other layer groups, but the last frame's say: expect layer groups covering {}",
         written.join(", ")
+    ))
+}
+
+/// Whether the actions `applied` for the last frame are the ones `expected`, in order.
+pub(crate) fn check_actions_applied(applied: &[String], expected: &[String]) -> Result<(), String> {
+    if applied == expected {
+        return Ok(());
+    }
+    let said = |actions: &[String]| {
+        if actions.is_empty() {
+            "no actions applied".to_owned()
+        } else {
+            format!("the actions {} applied", actions.join(", "))
+        }
+    };
+    Err(format!(
+        "expected {}, but the last frame had {}",
+        said(expected),
+        said(applied)
     ))
 }
