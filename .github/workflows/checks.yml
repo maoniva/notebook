@@ -101,6 +101,10 @@ jobs:
           fetch-depth: 0
       - name: Install the toolchain and the system packages
         run: tools/setup-ci-linux.sh
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: sync-worker
+          save-if: ${{ github.event_name != 'pull_request' }}
       - name: Whether the pull request changes sync
         id: touches
         env:
@@ -112,12 +116,10 @@ jobs:
           fi
           answer=$(git diff --no-renames --name-only "$BASE_SHA" HEAD | cargo xtask touches-sync)
           echo "touches-sync: $answer"
-          echo "touches=$answer" >>"$GITHUB_OUTPUT"
-      - uses: Swatinem/rust-cache@v2
-        if: steps.touches.outputs.touches == 'yes'
-        with:
-          shared-key: sync-worker
-          save-if: ${{ github.event_name != 'pull_request' }}
+          case "$answer" in
+            no) echo "touches=no" >>"$GITHUB_OUTPUT" ;;
+            *) echo "touches=yes" >>"$GITHUB_OUTPUT" ;;
+          esac
       - uses: actions/setup-node@v5
         if: steps.touches.outputs.touches == 'yes'
         with:

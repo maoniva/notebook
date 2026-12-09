@@ -54,7 +54,7 @@ use notebook_app::NotebookApp;
 use crate::scratch_folder::worktree_scratch_folder;
 use crate::script::controls_run::ControlsRun;
 use crate::script::run::{RunPlace, ScriptRun};
-use crate::script::scene::{Scene, SceneLibrary, SceneLines, ScriptDriver, is_scene_line};
+use crate::script::scene::{Scene, SceneLibrary, SceneLines, WhereItRuns, is_scene_line};
 use crate::script::steps::{Step, read_step};
 use crate::script::sync_steps::SyncStep;
 use crate::script::words::split_into_words;
@@ -358,7 +358,7 @@ fn take_steps(
             .map(|()| None)
             .map_err(FailedRun::from);
     }
-    if scene.script_driver == ScriptDriver::PassesOver && pages == PagesOfControls::PassedOver {
+    if scene.where_it_runs == WhereItRuns::TestHostOnly && pages == PagesOfControls::PassedOver {
         return Ok(Some(PassedOver::KeptOnTheTestHost));
     }
     scene.test_host_step = steps.iter().find_map(|(_, step)| match step {

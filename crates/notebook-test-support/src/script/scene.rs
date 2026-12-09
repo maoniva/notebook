@@ -75,15 +75,17 @@ pub struct Scene {
     pub sync_engine_scripted: bool,
     /// Whether the host's preferences ask for less motion.
     pub reduced_motion: bool,
-    /// Whether the script driver runs the script too, or only the test host does.
-    pub script_driver: ScriptDriver,
+    /// Whether every host runs the script, or only the test host, as the scene line `test host only` says.
+    pub where_it_runs: WhereItRuns,
 }
 
-/// Whether the script driver runs a script on the real program, or passes it over for the test host alone.
+/// Which hosts run a script.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ScriptDriver {
-    Runs,
-    PassesOver,
+pub enum WhereItRuns {
+    /// Every host whose abilities the script's scene names, the real program's among them.
+    EveryHost,
+    /// The test host alone: the script driver passes the script over.
+    TestHostOnly,
 }
 
 impl Scene {
@@ -343,10 +345,10 @@ impl SceneLines {
             test_host_step: None,
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
             reduced_motion: self.reduced_motion.is_some(),
-            script_driver: if self.test_host_only.is_some() {
-                ScriptDriver::PassesOver
+            where_it_runs: if self.test_host_only.is_some() {
+                WhereItRuns::TestHostOnly
             } else {
-                ScriptDriver::Runs
+                WhereItRuns::EveryHost
             },
         })
     }

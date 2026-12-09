@@ -247,8 +247,8 @@ the sync engine.
     not. A `--version` and the light commands, such as `fmt`, `vendor` and `metadata`, may run anywhere.
 14. No text file git tracks holds a conflict marker: a line that starts with seven `<`, `>` or `|` and then a space
     or nothing, or a line of exactly seven `=`. Such a line in a Markdown file right under a line of text underlines
-    a heading, so the check passes it there; the markers around it still fail. `cargo xtask check --docs` runs it,
-    so a push of only Markdown files is checked too.
+    a heading, so the check passes it there; the markers around it still fail. `cargo xtask check --docs` runs it
+    too, with the checks that read Markdown alone.
 15. Each task in `.ltconf` has its row in `docs/tasks.md`: a table row whose first cell names `livetree task
     <task>`, or, for a task named `<family>-<rest>`, the row of `livetree task <family>` naming the task in a code
     span, as the `speed` row names `speed-typing`. Each `livetree task <task>` that a table of `docs/tasks.md` or
@@ -275,9 +275,9 @@ the sync engine.
     which hold the owner's real notes. That file is the one list: `notebook-store` builds `app_data_folders_holding`
     from it, and the guards `tools/protected-data-folders.sh` and `tools/protected_data_folders.py` read it to refuse a
     path in a protected data folder by its text or through links; the shell guard also refuses a path with `..` in it.
-    The check `protected-data-folders` fails where code under `tools/`, `xtask/`, `crates/`, `apps/` or `.github/workflows/`,
-    outside comments and Markdown, names such a folder: any of the old apps' starts, or the start the app's identifier
-    shares written as a folder in a path. It also fails where a `.sh` or `.py` script under `tools/` names a data home,
+    The check `protected-data-folders` fails where code under `tools/`, `xtask/`, `crates/`, `apps/` or
+    `.github/workflows/`, outside comments and Markdown, names such a folder: any of the old apps' starts, or the start
+    the app's identifier shares written as a folder in a path. It also fails where a `.sh` or `.py` script under `tools/` names a data home,
     a data folder, a library file, a key store, the sync server's address file or a folder it is given with a
     default under `/var/tmp`, and neither sources the shell guard
     and calls it nor imports the Python one; whether it passes each path to the guard is left to review. A tool that

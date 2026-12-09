@@ -27,7 +27,7 @@ openssl
 curl
 "
 
-. "$repository_root/tools/nextest-version.sh"
+. "$repository_root/tools/install-nextest.sh"
 mutants_version=27.1.0
 mutants_sha256=dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e
 rcodesign_version=0.29.0
@@ -59,14 +59,7 @@ if [ "$installed_nextest" = "$nextest_version" ]; then
     echo "cargo-nextest $nextest_version: present"
 else
     echo "Installing cargo-nextest $nextest_version"
-    archive_name="cargo-nextest-$nextest_version-x86_64-unknown-linux-gnu.tar.gz"
-    download_folder=$(mktemp -d)
-    trap 'rm -rf "$download_folder"' EXIT
-    curl -sSfL -o "$download_folder/$archive_name" \
-        "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$nextest_version/$archive_name"
-    echo "$nextest_sha256  $download_folder/$archive_name" | sha256sum --check --quiet
-    tar -xzf "$download_folder/$archive_name" -C "$download_folder"
-    install -m 0755 "$download_folder/cargo-nextest" "$cargo_bin/cargo-nextest"
+    install_nextest "$cargo_bin"
 fi
 
 installed_mutants=$(cargo mutants --version 2>/dev/null | sed -n "s/^cargo-mutants //p" || true)

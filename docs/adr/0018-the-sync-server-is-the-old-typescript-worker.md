@@ -35,8 +35,9 @@ This part is the owner's decision of 23 November 2026, and replaces "outside `ve
 (`livetree task sync-worker-network-client`, about 40 s, with no display, and not the step of two real programs),
 when the pull request changes `services/sync`, a crate listed under `sync-engine` in `layers.toml`,
 `notebook-sync-contract`, or what runs those tests (`tools/sync-worker.sh`, `.config/nextest.toml`).
-`cargo xtask touches-sync` makes that choice, and has tests of its own. A pull request that changes none of these passes the job at once, and `verify` itself still leaves the Worker's toolchain out. When Node, pnpm or wrangler is missing,
-the step fails and names `tools/setup-linux.sh` rather than skipping.
+`cargo xtask touches-sync` makes that choice, and has tests of its own. A pull request that changes none of these
+passes the job at once, and `verify` itself still leaves the Worker's toolchain out. When Node, pnpm or wrangler is
+missing, the step fails and names `tools/setup-linux.sh` rather than skipping.
 
 - **Why.** Faults between the client and the Worker show only against the real Worker, and the scenarios of the
   in-memory server cannot find them. Tying the step to the paths keeps the toolchain off every other push, where it
