@@ -4,11 +4,12 @@
 # once, each on a virtual X screen of its own, longest first by the frame log of their last run. Each run writes to a
 # folder of its own, /var/tmp/notebook-rust/worktrees/<checkout>/driven/<time>-<process>/, with the screens' logs and a folder for each
 # script, which holds its frames, frame log and report; the frames of a script that passes are removed. A script
-# that runs under another platform's host abilities is not run, nor one of several devices. The run fails when more
-# scripts are not run than most_not_run or most_not_run_on_several_devices below allow, which a full run on Linux
-# set, so a change that quietly stops scripts from running on the real program fails it. Run it through
-# `livetree task drive`, with script names after `--`. DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of
-# the processors unless set.
+# that runs under another platform's host abilities is not run, nor one with a step only the test host takes, such as
+# input no driven window passes (a mouse's leave of the window or a finger's touch), nor one on a page of the kit's
+# controls, nor one of several devices. The run fails when more scripts are not run than most_not_run or
+# most_not_run_on_several_devices below allow, which a full run on Linux set, so a change that quietly stops scripts
+# from running on the real program fails it. Run it through `livetree task drive`, with script names after `--`.
+# DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of the processors unless set.
 #
 # Usage: tools/drive-linux.sh [script-name ...]
 set -eu
