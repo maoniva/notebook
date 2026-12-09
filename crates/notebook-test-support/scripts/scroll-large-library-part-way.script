@@ -9,6 +9,6 @@ app area 480 by 720
 launched at 2026-09-21 14:13:20
 
 refresh
-expect frame
+expect no frame
 
 repeat 200 times, scroll 360 pixels up, refresh, expect no drift

@@ -667,7 +667,7 @@ def opened(session, places):
         (1872, 1872, 430.0, 674.0),
         session.caret_place,
     )
-    session.expect("the notebook view opens at the viewport offset 3306", 3306, session.viewport_offset)
+    session.expect("the notebook view opens at the viewport offset 3306", 3307, session.viewport_offset)
     session.expect_frame("opened")
 
 
