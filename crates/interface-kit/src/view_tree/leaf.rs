@@ -374,12 +374,10 @@ impl<A> Leaf<A> for CutTextLeaf {
     }
 }
 
-/// Whether `leaf` and `other` are the same leaf.
-pub(crate) fn is_same_leaf<A>(leaf: &Rc<dyn Leaf<A>>, other: &Rc<dyn Leaf<A>>) -> bool {
+pub fn is_same_leaf<A>(leaf: &Rc<dyn Leaf<A>>, other: &Rc<dyn Leaf<A>>) -> bool {
     leaf_identity(leaf) == leaf_identity(other)
 }
 
-/// What tells `leaf` apart from every other leaf, as the text input's holder is kept.
-pub(crate) fn leaf_identity<A>(leaf: &Rc<dyn Leaf<A>>) -> *const () {
+pub fn leaf_identity<A>(leaf: &Rc<dyn Leaf<A>>) -> *const () {
     Rc::as_ptr(leaf).cast::<()>()
 }
