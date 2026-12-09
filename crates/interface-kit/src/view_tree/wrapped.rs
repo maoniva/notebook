@@ -58,7 +58,8 @@ pub struct ViewsSeen {
 /// input document's places are not, so its view must sit at the app area's origin while it has the keyboard's focus.
 ///
 /// It draws again in every frame, from plain fields that no graph tracks, so the check for missed reads passes over
-/// it. It goes, with the controls, once every screen is a view (`docs/design/components.md`, "The kit's views").
+/// it. No screen of the notebook is one; the kit's tests keep it until the deletion of the old controls (#342)
+/// (`docs/design/components.md`, "Running an app's screens as wrapped controls").
 pub trait WrappedControl: Any {
     /// Takes one host event, before the views under it, and says how the event ended if it settled it, used or not, as
     /// a dialog settles every input while it shows; `None` offers it on, to the controls and views under it.

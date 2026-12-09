@@ -95,7 +95,7 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         self.take_notebook_view_input(time, |shell| {
-            shell.handle_pointer_beside_the_screens(pointer, time)
+            shell.handle_notebook_view_pointer(pointer, time)
         })
     }
 

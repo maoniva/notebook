@@ -17,7 +17,7 @@ pub struct FingerInMargin {
 }
 
 impl NotebookShell {
-    pub(super) fn handle_pointer_beside_the_screens(
+    pub(super) fn handle_notebook_view_pointer(
         &mut self,
         pointer: PointerEvent,
         time: HostTime,

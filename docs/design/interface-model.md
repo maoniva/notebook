@@ -472,8 +472,8 @@ and written again after every event and before every frame. That writing is the 
   refused make an error, and sees each build fail.
 - Every field and `AppNews` are `Send`, as a value's data and an action must be.
 - A value only changes when its field does, since a `Reactive` compares before it takes a new value; a value nothing
-  in the tree reads asks for no frame. No view reads them yet: the screens are wrapped controls that read the shell
-  (`docs/not-yet.md`, "The interface kit").
+  in the tree reads asks for no frame. The app's views read them, as the sidebars' do; the notebook view's leaf reads
+  the shell (`docs/not-yet.md`, "The interface kit").
 
 A derive of our own could write the stamping; `docs/open-questions/0017-a-derive-for-the-stamping.md` weighs it.
 
@@ -650,7 +650,7 @@ focus when drawing.
   `NotebookShell::draw_notebook_view_when_due`. It gives back the frame and `LastFrame`: the blocks drawn with their
   tops, where each was drawn and where the lifted item was, the caret's rectangle, the bounce, the paper drawn
   in place of blocks and the scrolled distance. `App::draw_frame` advanced, drew and kept that record; since #331
-  the kit's app does, through the screens.
+  the kit's app does, through the shell and the notebook view's leaf.
 - **Where the controls were placed** stays with each control: the toolbar's place and whether it shows, and the
   rectangles of the new note control and the pull, are set in the step before drawing, which drawing then reads.
 - **The bounce.** `bounced_picture` gives the picture of the viewport with its bounce to drawing, to the rectangles
