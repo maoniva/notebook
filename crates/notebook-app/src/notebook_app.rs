@@ -21,7 +21,7 @@ use notebook_notes_sidebar::{
 };
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
-use reactive_values::{Reactive, Worker};
+use reactive_values::{Derived, Reactive, Readable, Worker, derived};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
@@ -45,8 +45,7 @@ struct RootValues {
     notes_sidebar: Reactive<NotesSidebarLook>,
     notebook_switcher: Reactive<SwitcherLook>,
     note_list: Reactive<NoteListLook>,
-    note_rows: Reactive<Vec<NoteRow>>,
-    note_rows_revision: Reactive<u64>,
+    note_rows: Derived<Vec<NoteRow>>,
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<RowReveal>>,
     glided_note_row: Reactive<Option<RowGlide>>,
@@ -108,6 +107,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let strip_place = panes_place("strip shift");
     shell.borrow_mut().keep_strip_place(strip_place);
     let toolbar = ToolbarValues::of(shell);
+    let note_rows = note_rows(shell);
     RootValues {
         interface,
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
@@ -116,11 +116,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             shell.borrow().notebook_switcher_look(),
         ),
         note_list: Reactive::new("note list look", shell.borrow().note_list_look()),
-        note_rows: Reactive::new("note rows", shell.borrow().note_rows()),
-        note_rows_revision: Reactive::new(
-            "note rows revision",
-            shell.borrow().note_rows_revision(),
-        ),
+        note_rows,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
         glided_note_row: Reactive::new("glided note row", shell.borrow().glided_note_row()),
@@ -146,6 +142,17 @@ fn make_values(shell: &SharedShell) -> RootValues {
         chrome: chrome_values::ChromeValues::of(&shell.borrow()),
         new_note_control: new_note_control_view::NewNoteControlValues::of(&shell.borrow()),
     }
+}
+
+const NOTE_ROWS: &str = "note rows";
+
+fn note_rows(shell: &SharedShell) -> Derived<Vec<NoteRow>> {
+    let revision = shell.borrow_mut().keep_note_rows_revision();
+    let shell = Rc::clone(shell);
+    derived(NOTE_ROWS, move || {
+        revision.with(|_| ());
+        shell.borrow().note_rows()
+    })
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -364,6 +371,18 @@ impl NotebookApp {
             keeps_last_frame,
         });
         Self { shell, kit }
+    }
+
+    /// How many times the app's derived value named `name` has run, or `None` when it has none of that name.
+    ///
+    /// A derived value runs only when a value it read changed, so this is how a test sees that it did not run for
+    /// nothing.
+    #[must_use]
+    pub fn derived_value_runs(&self, name: &str) -> Option<u64> {
+        let values = self.kit.values();
+        [(NOTE_ROWS, values.note_rows.runs())]
+            .into_iter()
+            .find_map(|(derived_name, runs)| (derived_name == name).then_some(runs))
     }
 
     fn shell(&self) -> Ref<'_, NotebookShell> {

@@ -24,10 +24,6 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values
         .note_list
         .set(time_part(NOTE_LIST_LOOK, || shell.note_list_look()));
-    if values.note_rows_revision.get() != shell.note_rows_revision() {
-        values.note_rows_revision.set(shell.note_rows_revision());
-        values.note_rows.set(shell.note_rows());
-    }
     values.marked_note_row.set(shell.marked_note_row());
     values.revealed_note_row.set(shell.revealed_note_row());
     values.glided_note_row.set(shell.glided_note_row());

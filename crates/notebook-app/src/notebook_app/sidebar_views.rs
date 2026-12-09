@@ -12,7 +12,7 @@ use notebook_notes_sidebar::{
 };
 use std::rc::Rc;
 
-use reactive_values::{Reactive, Readable, Worker, worker_on};
+use reactive_values::{Derived, Reactive, Readable, Worker, worker_on};
 
 use super::chrome_values::ChromeValues;
 use super::notebook_view_leaf::NotebookViewValues;
@@ -29,7 +29,7 @@ struct SidebarValues {
     search_text: Reactive<String>,
     notebook_switcher: Reactive<SwitcherLook>,
     note_list: Reactive<NoteListLook>,
-    note_rows: Reactive<Vec<NoteRow>>,
+    note_rows: Derived<Vec<NoteRow>>,
     notes_found: Worker<NotesFound>,
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<interface_kit::RowReveal>>,

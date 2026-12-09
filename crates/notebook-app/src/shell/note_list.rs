@@ -40,6 +40,19 @@ impl NotebookShell {
         offset
     }
 
+    /// The value its views read the note list's rows by, made for them, written each time the rows change.
+    pub fn keep_note_rows_revision(&mut self) -> Reactive<u64> {
+        let revision = Reactive::new("note rows revision", self.note_rows_revision());
+        self.note_rows_revision = Some(revision);
+        revision
+    }
+
+    fn write_note_rows_revision(&self) {
+        if let Some(revision) = self.note_rows_revision {
+            revision.set(self.note_rows_revision());
+        }
+    }
+
     pub(super) fn scrolled_note_list(&self) -> f64 {
         self.note_list_offset.map_or(0.0, |offset| offset.get())
     }
@@ -69,6 +82,7 @@ impl NotebookShell {
         sample_notes: Option<&[NoteSummary]>,
     ) {
         let marked_row_moved = self.place_note_list(time, sample_notes);
+        self.write_note_rows_revision();
         if marked_row_moved {
             self.requests.push(HostRequest::Frame);
         }
@@ -276,6 +290,7 @@ impl NotebookShell {
 
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
         let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time, None);
+        self.write_note_rows_revision();
     }
 
     fn draw_strip_list_fades(&self, paper: Colour, display_list: &mut DisplayList) {

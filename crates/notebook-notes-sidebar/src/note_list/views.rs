@@ -99,7 +99,7 @@ pub struct NoteListProps<A> {
     /// How it shows.
     pub look: Reactive<NoteListLook>,
     /// Its rows while it is not searched.
-    pub rows: Reactive<Vec<NoteRow>>,
+    pub rows: Derived<Vec<NoteRow>>,
     /// The search, holding the rows it shows while it is searched.
     pub found: Worker<NotesFound>,
     /// The key of the marked row.

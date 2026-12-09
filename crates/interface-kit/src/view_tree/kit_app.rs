@@ -246,6 +246,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         &self.drawn_again
     }
 
+    /// The model's values, as its parts made them in the root's scope.
+    #[must_use]
+    pub const fn values(&self) -> &V {
+        &self.values
+    }
+
     fn views_descriptions(&self) -> ControlDescriptions {
         let descriptions = self.describe_tree_and_overlays(Described::ViewsAndLeaves);
         let stops = descriptions.as_slice();
