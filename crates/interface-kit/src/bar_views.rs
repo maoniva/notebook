@@ -2,13 +2,13 @@ use geometry::{Insets, Point, Rect, Scale, Size};
 use host_contract::HitKind;
 
 use crate::plus::ControlPlace;
-use crate::row::{draw_control, draw_divider_line, draw_glass};
+use crate::row::{ShownControl, draw_control, draw_divider_line, draw_glass};
 use crate::view_tree::{Alignment, Length, Placing, Property, Style, View, column};
 use crate::{Button, ControlLook, ControlState, ControlStates, PointerLook, Theme};
 
-/// A bar of controls: `items`, button views and dividers from [`bar_button`] and [`bar_divider`], laid side by side
-/// from the leading end on a rounded bar of glass, its top left corner at the point a property gives.
+/// A bar of controls: `items` laid side by side on a rounded bar of glass, its top left corner at a property's point.
 ///
+/// The items are button views and dividers from [`bar_button`] and [`bar_divider`], from the leading end.
 /// The bar is as wide as its items with the theme's room at each end and between them, and as tall as a control with
 /// the theme's room above and below. It draws its glass under its items and cuts them to its capsule, and a press on
 /// it between its items is its own, so nothing under it takes the press.
@@ -38,20 +38,17 @@ pub fn bar<A>(theme: Theme, top_left: impl Property<Point>, items: Vec<View<A>>)
     }));
     column((glass,))
         .named("bar place")
-        .style_from(top_left, placed_at)
+        .style_from(top_left, |top_left| Style {
+            placing: Placing::At(*top_left),
+            align_children: Alignment::Start,
+            ..Style::ROW
+        })
 }
 
-const fn placed_at(top_left: &Point) -> Style {
-    Style {
-        placing: Placing::At(*top_left),
-        align_children: Alignment::Start,
-        ..Style::ROW
-    }
-}
-
-/// A button of a bar, which shows `button` and is shown on while a property's value is true: filled for what the
-/// pointer does to it, and described by the button's role and label, and as on while it is shown on. It sends its
-/// action with [`View::on_release`].
+/// A button of a bar, which shows `button` and is shown on while a property's value is true.
+///
+/// It is filled for what the pointer does to it, and described by the button's role and label, and as on while it is
+/// shown on. It sends its action with [`View::on_release`].
 #[must_use]
 pub fn bar_button<A>(theme: Theme, button: Button, on: impl Property<bool> + Copy) -> View<A> {
     let size = Size::new(button.width(&theme), f32::from(theme.sizes.control_size));
@@ -64,7 +61,7 @@ pub fn bar_button<A>(theme: Theme, button: Button, on: impl Property<bool> + Cop
             ..Style::COLUMN
         })
         .describe(button.role, button.label.clone())
-        .describe_states_from(on, on_states)
+        .describe_states_from(on, |on| ControlStates::NONE.with_if(ControlState::On, *on))
         .hit_kind(HitKind::Control);
     view.looks.push(Box::new(move |context, display_list| {
         let look = ControlLook {
@@ -84,13 +81,15 @@ pub fn bar_button<A>(theme: Theme, button: Button, on: impl Property<bool> + Cop
             rect,
             device_scale: Scale(1.0),
         };
-        draw_control(&theme, &button, place, rect, look, display_list);
+        let control = ShownControl {
+            button: &button,
+            place,
+            fill_rect: rect,
+            look,
+        };
+        draw_control(&theme, control, display_list);
     }));
     view
-}
-
-const fn on_states(on: &bool) -> ControlStates {
-    ControlStates::NONE.with_if(ControlState::On, *on)
 }
 
 /// A divider of a bar: a line between two groups of its buttons.

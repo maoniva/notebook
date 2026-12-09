@@ -11,8 +11,8 @@ use interface_kit::{
 };
 use reactive_values::Reactive;
 
-use crate::bar_page::{BarPageButton, BarPageValues, bar_page};
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
+use crate::bar_page::{BarPageButton, BarPageValues, bar_page};
 use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
 use crate::dialog_page::{Asking, DialogPageValues, answered, dialog_page};
 use crate::field_page::{field_page, finish_words_for};

@@ -110,12 +110,18 @@ impl Row {
             rect,
             device_scale: self.device_scale,
         };
-        draw_control(theme, button, place, fill_rect, look, display_list);
+        let control = ShownControl {
+            button,
+            place,
+            fill_rect,
+            look,
+        };
+        draw_control(theme, control, display_list);
     }
 }
 
 /// Adds a bar's glass to a display list: its shadow, see-through fill and hairline edge, rounded to a capsule.
-pub(crate) fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
+pub fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
     let radius = rect.size.height / 2.0;
     display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
         rect,
@@ -135,7 +141,7 @@ pub(crate) fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayLi
 
 /// Adds a divider's line to a display list, for a divider whose room starts at `start_and_middle`'s x, centred on its
 /// y.
-pub(crate) fn draw_divider_line(theme: &Theme, start_and_middle: Point, display_list: &mut DisplayList) {
+pub fn draw_divider_line(theme: &Theme, start_and_middle: Point, display_list: &mut DisplayList) {
     let sizes = &theme.sizes;
     let height = f32::from(sizes.divider_height);
     display_list.push(DisplayItem::FillRect {
@@ -150,16 +156,28 @@ pub(crate) fn draw_divider_line(theme: &Theme, start_and_middle: Point, display_
     });
 }
 
-/// Adds a control of a bar to a display list: its fill in `fill_rect` for how it looks, a ring if it is focused, and
-/// its label or picture in the middle of its place.
-pub(crate) fn draw_control(
-    theme: &Theme,
-    button: &Button,
-    place: ControlPlace,
-    fill_rect: Rect,
-    look: ControlLook,
-    display_list: &mut DisplayList,
-) {
+/// A control of a bar as it is drawn: its button, its place, where its fill goes and how it looks.
+#[derive(Clone, Copy, Debug)]
+pub struct ShownControl<'button> {
+    /// Its button.
+    pub button: &'button Button,
+    /// Where it is, and the device scale it is drawn for.
+    pub place: ControlPlace,
+    /// Where its fill goes: its place, or a segment's raised fill.
+    pub fill_rect: Rect,
+    /// How it looks.
+    pub look: ControlLook,
+}
+
+/// Adds a control of a bar to a display list: its fill for how it looks, a ring if it is focused, and its label or
+/// picture in the middle of its place.
+pub fn draw_control(theme: &Theme, control: ShownControl<'_>, display_list: &mut DisplayList) {
+    let ShownControl {
+        button,
+        place,
+        fill_rect,
+        look,
+    } = control;
     let radius = fill_rect.size.width.min(fill_rect.size.height) / 2.0;
     let fill = match (look.pointer, look.on, button.shape) {
         (PointerLook::Held, _, _) => Some(theme.held_fill),

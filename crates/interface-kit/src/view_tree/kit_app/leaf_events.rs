@@ -11,14 +11,14 @@ use reactive_values::revision;
 use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
+use crate::view_tree::kit_app::release_presses::ReleasePress;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::views_among_wrapped::cancelled;
-use crate::view_tree::kit_app::release_presses::ReleasePress;
 use crate::view_tree::kit_app::{HeldPress, KitApp, LeafHold};
-use crate::view_tree::view::PressSends;
 use crate::view_tree::leaf::{Leaf, LeafIdentity, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
+use crate::view_tree::view::PressSends;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_pointer(
@@ -36,11 +36,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 Some(pointer.position)
             }
         };
-        let pressing = self.holds_release_press() && pointer.phase != PointerPhase::Up;
-        self.tree.set_hovered(
-            point.filter(|_| pointer.kind != PointerKind::Finger && !pressing),
-            false,
-        );
+        self.hover_unless_a_release_press_is_held(pointer, point);
         let down = pointer.phase == PointerPhase::Down;
         if !down && self.follow_release_press(pointer) {
             return true;
@@ -91,6 +87,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return true;
         }
         self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer)
+    }
+
+    fn hover_unless_a_release_press_is_held(&self, pointer: &PointerEvent, point: Option<Point>) {
+        let pressing = self.holds_release_press() && pointer.phase != PointerPhase::Up;
+        self.tree.set_hovered(
+            point.filter(|_| pointer.kind != PointerKind::Finger && !pressing),
+            false,
+        );
     }
 
     fn press_leaf_at(&mut self, pointer: &PointerEvent, point: Point, time: HostTime) -> bool {

@@ -2,8 +2,8 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Size};
 use host_contract::{App, EventOutcome, Frame, PointerPhase};
 use interface_kit::{
-    Button, ControlState, DescribesControls, KitApp, Letters, Role, Row, RowItem, Theme, View,
-    bar, bar_button, bar_divider, column, with_kit_fonts,
+    Button, ControlState, DescribesControls, KitApp, Letters, Role, Row, RowItem, Theme, View, bar,
+    bar_button, bar_divider, column, with_kit_fonts,
 };
 use text_layout::TextStyle;
 

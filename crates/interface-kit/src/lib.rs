@@ -25,8 +25,8 @@
 
 mod animation;
 mod bar_coming;
-mod bar_views;
 mod bar_motion;
+mod bar_views;
 mod button;
 mod calendar;
 mod calendar_panel;
@@ -57,9 +57,9 @@ pub use animation::{
     Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleTimes, animated,
     current_event_time,
 };
-pub use bar_views::{bar, bar_button, bar_divider};
 pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
+pub use bar_views::{bar, bar_button, bar_divider};
 pub use button::{Button, ButtonShape, Letters};
 pub use calendar::{
     Calendar, CalendarContent, CalendarDay, CalendarResponse, CalendarWords, Weekday,

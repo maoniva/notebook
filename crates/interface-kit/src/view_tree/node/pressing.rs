@@ -30,11 +30,11 @@ impl<A: Clone + 'static> Node<A> {
                 self.press
                     .as_ref()
                     .zip(self.held)
-                    .map(|(action, held)| ViewPress {
-                        action,
+                    .map(|(press, held)| ViewPress {
+                        action: &press.sent,
                         haptic: self.haptic_on_press,
                         held,
-                        sends: self.press_sends,
+                        sends: press.sends,
                         rect: self.rect,
                     })
             })

@@ -41,6 +41,8 @@ mod leaf_hover;
 mod overlay_events;
 mod panes_fingers;
 mod release_presses;
+
+use release_presses::HeldPress;
 mod row_holds;
 mod timed_parts;
 mod views_among_wrapped;
@@ -69,18 +71,6 @@ impl<A> Clone for LeafHold<A> {
 impl<A> LeafHold<A> {
     fn holds(&self, pointer: PointerId) -> bool {
         self.last_event.pointer == pointer
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct HeldPress {
-    pointer: PointerId,
-    held: Reactive<bool>,
-}
-
-impl HeldPress {
-    fn holds(&self, pointer: PointerId) -> bool {
-        self.pointer == pointer
     }
 }
 

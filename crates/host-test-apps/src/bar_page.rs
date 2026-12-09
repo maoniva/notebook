@@ -1,7 +1,7 @@
 use geometry::{Insets, Point};
 use interface_kit::{
-    Button, Letters, Role, Style, TextLook, Theme, View, bar, bar_button, bar_divider, column, text,
-    with_kit_fonts,
+    Button, Letters, Role, Style, TextLook, Theme, View, bar, bar_button, bar_divider, column,
+    text, with_kit_fonts,
 };
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::TextStyle;
@@ -53,7 +53,9 @@ fn pressed_words(pressed: Option<BarPageButton>) -> String {
 pub fn bar_page(values: BarPageValues) -> View<ControlsAction> {
     let theme = Theme::LIGHT;
     let clear = with_kit_fonts(|fonts| Button::worded(fonts, "Clear", &theme));
-    let shown_words = derived("bar pressed words", move || pressed_words(values.pressed.get()));
+    let shown_words = derived("bar pressed words", move || {
+        pressed_words(values.pressed.get())
+    });
     column((
         bar(
             theme,
