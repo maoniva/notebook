@@ -1,12 +1,15 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
-use host_contract::{App, EventOutcome, Frame, HostEventKind, NamedKey, PointerPhase};
+use host_contract::{
+    App, EventOutcome, Frame, HostEventKind, NamedKey, PointerEvent, PointerPhase,
+};
 use interface_kit::{
     Button, ControlState, DescribesControls, KitApp, Letters, Role, Row, RowItem, Theme, View, bar,
     bar_button, bar_divider, column, with_kit_fonts,
 };
 use text_layout::TextStyle;
 
+use crate::support::finger_event_of;
 use crate::view_tree::{
     Action, Model, Values, at, drawn_presses, frame_at, pointer_at, presses, started_app,
 };
@@ -244,11 +247,8 @@ fn fills_in(frame: &Frame, colour: Colour) -> Vec<Rect> {
 const BOLD: Rect = Rect::new(Point::new(105.0, 55.0), Size::new(26.0, 26.0));
 const ITALIC: Rect = Rect::new(Point::new(133.0, 55.0), Size::new(26.0, 26.0));
 
-fn finger(app: &mut TestApp, millis: u64, finger: u64, phase: PointerPhase, x: f32, y: f32) {
-    app.handle_event(at(
-        millis,
-        HostEventKind::Pointer(crate::support::finger_event_of(finger, phase, x, y)),
-    ));
+fn finger(app: &mut TestApp, millis: u64, event: PointerEvent) {
+    app.handle_event(at(millis, HostEventKind::Pointer(event)));
 }
 
 #[test]
@@ -256,11 +256,27 @@ fn a_second_finger_s_press_lets_go_of_the_first_s_which_then_sends_nothing() {
     let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
 
-    finger(&mut app, 10, 1, PointerPhase::Down, 118.0, 68.0);
-    finger(&mut app, 20, 2, PointerPhase::Down, 146.0, 68.0);
+    finger(
+        &mut app,
+        10,
+        finger_event_of(1, PointerPhase::Down, 118.0, 68.0),
+    );
+    finger(
+        &mut app,
+        20,
+        finger_event_of(2, PointerPhase::Down, 146.0, 68.0),
+    );
     let both_down = app.draw_frame(frame_at(25));
-    finger(&mut app, 30, 1, PointerPhase::Up, 118.0, 68.0);
-    finger(&mut app, 40, 2, PointerPhase::Up, 146.0, 68.0);
+    finger(
+        &mut app,
+        30,
+        finger_event_of(1, PointerPhase::Up, 118.0, 68.0),
+    );
+    finger(
+        &mut app,
+        40,
+        finger_event_of(2, PointerPhase::Up, 146.0, 68.0),
+    );
     let frame = app.draw_frame(frame_at(50));
 
     assert_eq!(fills_in(&both_down, Theme::LIGHT.held_fill), vec![ITALIC]);
@@ -298,7 +314,11 @@ fn a_finger_s_held_press_leaves_the_mouse_hovering_another_button() {
     let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
 
-    finger(&mut app, 10, 1, PointerPhase::Down, 146.0, 68.0);
+    finger(
+        &mut app,
+        10,
+        finger_event_of(1, PointerPhase::Down, 146.0, 68.0),
+    );
     pointer_at(&mut app, 20, PointerPhase::Move, 118.0, 68.0);
     let frame = app.draw_frame(frame_at(30));
 
