@@ -43,6 +43,7 @@ fn git_command(folder: &Path, arguments: &[&str]) -> Command {
         .args(arguments)
         .current_dir(folder)
         .env("PATH", path)
+        .env_remove("NOTEBOOK_PUSH_REPLACES_REMOTE")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_AUTHOR_NAME", "Pre-push test")
