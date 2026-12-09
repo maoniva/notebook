@@ -54,7 +54,7 @@ use notebook_app::NotebookApp;
 use crate::scratch_folder::worktree_scratch_folder;
 use crate::script::controls_run::ControlsRun;
 use crate::script::run::{RunPlace, ScriptRun};
-use crate::script::scene::{Scene, SceneLibrary, SceneLines, is_scene_line};
+use crate::script::scene::{Scene, SceneLibrary, SceneLines, ScriptDriver, is_scene_line};
 use crate::script::steps::{Step, read_step};
 use crate::script::sync_steps::SyncStep;
 use crate::script::words::split_into_words;
@@ -227,6 +227,8 @@ pub enum PassedOver {
     PageOfControls,
     /// The scene names several devices, which only the test host runs side by side.
     SeveralDevices,
+    /// The scene keeps the script on the test host, as for a scroll too long for a real window.
+    KeptOnTheTestHost,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -355,6 +357,9 @@ fn take_steps(
         return take_steps_on_a_page(&scene, page, line, &steps)
             .map(|()| None)
             .map_err(FailedRun::from);
+    }
+    if scene.script_driver == ScriptDriver::PassesOver && pages == PagesOfControls::PassedOver {
+        return Ok(Some(PassedOver::KeptOnTheTestHost));
     }
     scene.test_host_step = steps.iter().find_map(|(_, step)| match step {
         StepOrStart::Step(step, text) if step.only_the_test_host_takes() => Some(text.clone()),

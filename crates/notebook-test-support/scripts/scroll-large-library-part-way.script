@@ -1,0 +1,14 @@
+# Scrolling the large generated library up from its end, 200 frames of half a viewport each, moves every block drawn
+# in two frames one after the other by exactly the scroll, as on the whole way to its start
+# (scroll-large-library-to-start, which stays on the test host). It runs on the real program too: 72,000 pixels of
+# notes laid out from estimates as they come into view.
+
+library large
+host linux desktop
+app area 480 by 720
+launched at 2026-09-21 14:13:20
+
+refresh
+expect frame
+
+repeat 200 times, scroll 360 pixels up, refresh, expect no drift
