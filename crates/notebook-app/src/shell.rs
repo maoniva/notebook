@@ -48,13 +48,12 @@ mod note_copying;
 mod note_deleting;
 mod note_list;
 mod note_order;
+mod notebook_view_events;
 mod notebook_view_scrolling;
 mod openers_gone;
 mod pointer;
 mod revealing;
 mod saving;
-mod screen_events;
-mod screens;
 mod search;
 mod selecting;
 mod selection_reading;
@@ -82,8 +81,7 @@ use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
 use notebook_view_scrolling::NotebookViewScrolling;
-pub use screen_events::is_taken_by_the_app;
-pub use screens::WrappedScreen;
+pub use notebook_view_events::is_taken_by_the_app;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
@@ -93,8 +91,8 @@ use text_size::text_size_steps;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
-/// What Notebook holds and does while its screens are wrapped controls of the view tree: the open library, the
-/// interface model and the actions that change it, the storage thread's replies, and every one of today's controls.
+/// What Notebook holds and does behind the kit's views and the notebook view's leaf: the open library, the interface
+/// model and the actions that change it, the storage thread's replies, and every one of today's controls.
 /// The notebook view's leaf reaches it through the shared handle it holds, and [`crate::NotebookApp`] gives the kit's
 /// app the events no view takes.
 #[derive(Debug)]
