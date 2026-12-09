@@ -362,7 +362,8 @@ same way. A leaf inside is one under the view whose own view, and every view bet
 inside that describes a control is a control of its own, which the focus reaches by itself, so neither it nor any leaf
 in it is offered the focused view's keys. A key a leaf inside took leaves whether the focus is drawn as it was, since
 typing in a text area draws no ring and should not make the next control the app moves the focus to draw one; a key
-every leaf inside leaves goes on to the view and the views around it.
+every leaf inside leaves goes on to the view and the views around it. Whether a leaf inside is shown is not
+checked: only the notebook view's leaf is one, and it is shown whenever its column is.
 
 ### The notebook view's leaf
 

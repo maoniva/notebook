@@ -71,7 +71,7 @@ struct RootValues {
 #[derive(Clone, Debug)]
 enum AppNews {
     Event(HostEvent),
-    KeyWhereverTheFocusIs(notebook_editor::NamedAction),
+    ActionWhereverTheFocusIs(notebook_editor::NamedAction),
     NewNoteInHeader,
     NoteOrderInHeader,
     NotebookSwitcherPressed,
@@ -155,9 +155,9 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::Event(event) => {
             let _ = shell.borrow_mut().take_app_event(&event);
         }
-        AppNews::KeyWhereverTheFocusIs(action) => shell
+        AppNews::ActionWhereverTheFocusIs(action) => shell
             .borrow_mut()
-            .take_key_wherever_the_focus_is(action, current_event_time()),
+            .run_action_wherever_the_focus_is(action, current_event_time()),
         AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
@@ -203,8 +203,8 @@ fn app_events(shell: &SharedShell, event: &HostEvent) -> Option<AppNews> {
     }
     shell
         .borrow()
-        .action_wherever_the_focus_is(event)
-        .map(AppNews::KeyWhereverTheFocusIs)
+        .action_of_key_off_the_notebook_view(event)
+        .map(AppNews::ActionWhereverTheFocusIs)
 }
 
 fn keeps_last_frame(shell: &SharedShell) -> bool {

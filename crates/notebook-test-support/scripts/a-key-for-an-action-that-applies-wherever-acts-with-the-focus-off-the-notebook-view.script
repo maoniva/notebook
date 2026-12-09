@@ -1,9 +1,9 @@
 # A key for an action that applies wherever the focus is acts with the keyboard's focus off the notebook view: with
-# the note list focused, Command+F gives the notes sidebar's search field the focus, and with the field focused, New
-# Note's Command+N makes a note and leaves the focus on the field.
+# the note list focused, search's keys give the notes sidebar's search field the focus, and with the field focused,
+# New Note's keys make a note and leave the focus on the field.
 note
   body "Eggs"
-host macos desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-11-22 09:00:00
 sidebars at first launch of the app
@@ -11,7 +11,7 @@ sidebars at first launch of the app
 refresh
 window gains focus
 refresh
-press key command "f"
+press keys for "search"
 expect handled
 refresh
 expect text field "Search" is focused
@@ -19,12 +19,12 @@ press key tab
 refresh
 expect list "Note List" is focused
 
-press key command "f"
+press keys for "search"
 expect handled
 refresh
 expect text field "Search" is focused
 
-press key command "n"
+press keys for "new note"
 expect handled
 expect note count 2
 expect note 2 blocks body ""

@@ -5,8 +5,8 @@ use notebook_editor::{
 use notebook_model::TextPosition;
 use notebook_store::Direction;
 
-use super::NotebookShell;
 use super::applying::caret_blocks;
+use super::{NOTEBOOK_VIEW, NotebookShell};
 
 impl NotebookShell {
     pub(super) fn handle_key(&mut self, key: &KeyEvent, time: HostTime) -> EventOutcome {
@@ -24,16 +24,19 @@ impl NotebookShell {
         action_for_key(key, self.host_state?.abilities.key_conventions)
     }
 
-    pub(crate) fn action_wherever_the_focus_is(&self, event: &HostEvent) -> Option<NamedAction> {
+    pub(crate) fn action_of_key_off_the_notebook_view(
+        &self,
+        event: &HostEvent,
+    ) -> Option<NamedAction> {
         let HostEventKind::Key(key) = &event.kind else {
             return None;
         };
         self.action_of_key(key).filter(|action| {
-            action.applies_wherever_the_focus_is() && !self.model.notebook_view_focused()
+            action.applies_wherever_the_focus_is() && !self.focus_is_on(NOTEBOOK_VIEW)
         })
     }
 
-    pub(crate) fn take_key_wherever_the_focus_is(&mut self, action: NamedAction, time: HostTime) {
+    pub(crate) fn run_action_wherever_the_focus_is(&mut self, action: NamedAction, time: HostTime) {
         let _ = self.run_action_by_key(action, time);
         self.remember_selection_head_note();
     }
