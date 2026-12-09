@@ -432,11 +432,18 @@ row or a leaf, or a drag, is held: a right click then shows no toolbar and moves
 row's hold and a view's held press, and during a view's drag the drag keeps it. Only a primary or a secondary press on
 note text gives the notebook view the focus; another button's press, such as the middle one, moves none. A leaf that
 takes the pointer says itself whether it used a press, so a press it does not use, as where the platform runs the
-selection gestures, is ignored. `scroll around the notebook view` takes the pointer too, for a press in the band along
-the bottom, which no view takes; the strip's sidebar panes take the pointer themselves. The wrapped screen `notebook
-view screen`, which describes nothing, takes a mouse's move without a press, a press of another button than the primary
-and the secondary, the secondary release after a press no view used with no hold on, a finger's press with the toolbar
-hidden by it and the tap in the margin, the pull's input, and a host scroller's events. On the strip the notebook view's
+selection gestures, is ignored. A finger's or a pen's press reaches it the same way (#578), with the toolbar hidden by
+a finger's press, the new note control's and the list drag's, and the tap in the margin, which the leaf uses so that
+its lift reaches it; the kit's hold of a leaf is of the pointer that pressed, so another finger's events do not reach
+the leaf, though another finger's press on it takes the hold. The strip's panes are offered a finger's press before the
+leaf, so a finger that pans the strip from the notebook view still pans it, and the pan's start cancels the leaf's
+hold, of that finger or another, so the tap in the margin places no caret. `scroll around the notebook view` takes the
+pointer too, for a press in the band along the bottom, which no view takes; the strip's sidebar panes take the pointer
+themselves. The wrapped screen `notebook view screen`, which describes nothing, takes a mouse's move without a press, a
+press of another button than the primary and the secondary, the secondary release after a press no view used with no
+hold on, the pull's input, and a host scroller's events. It takes no finger's or pen's event, but it hides the toolbar
+for a finger's press beside the notebook view that no view took, on a sidebar pane of the strip or a desktop sidebar's
+bare fill, as for one on the notebook view. On the strip the notebook view's
 leaf lies in a child of the root over the wrapped screen, so there the views are offered a mouse's move before the
 wrapped screen, which takes it once no view did.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
@@ -815,8 +822,8 @@ by the ticket that builds it.
     child that takes the pointer, even where the pane under the finger takes no pointer (#567). So the kit offers a
     touch going down on the panes to them after an open overlay and a wrapped control over them, and before the views
     and the wrapped controls under them, whatever a wrapped control under them answers: a pan that starts over a pane
-    whose views take no pointer, such as the strip's notebook view over the wrapped screen that takes its touches,
-    still pans. Once the panes hold a touch, every later event of that finger goes to them first, before an overlay
+    whose views take no pointer, or over a leaf that takes the finger's press, such as the strip's notebook view
+    (#578), still pans. Once the panes hold a touch, every later event of that finger goes to them first, before an overlay
     or any wrapped control, and a second finger's touch neither pans nor takes the first's place. The panes are
     offered a touch before a view laid over them that holds no panes, where the app's `may_pan`, the toolbar's hit
     kind and a view's press that takes the touch are what refuse a pan.

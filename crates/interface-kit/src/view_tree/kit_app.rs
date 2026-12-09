@@ -48,6 +48,28 @@ mod window_focus;
 use event_kinds::{is_about_the_host, is_key_press, is_platform_editing_or_menu_bar_choice};
 use timed_parts::{APPLY_KEY, DRAIN_REQUESTS, LAYOUT, VIEW_TREE_UPDATE};
 
+pub(super) struct LeafHold<A> {
+    leaf: Rc<dyn Leaf<A>>,
+    place: Point,
+    pointer: PointerId,
+}
+
+impl<A> Clone for LeafHold<A> {
+    fn clone(&self) -> Self {
+        Self {
+            leaf: Rc::clone(&self.leaf),
+            place: self.place,
+            pointer: self.pointer,
+        }
+    }
+}
+
+impl<A> LeafHold<A> {
+    fn holds(&self, pointer: PointerId) -> bool {
+        self.pointer == pointer
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct HeldPress {
     pointer: PointerId,
@@ -120,7 +142,7 @@ pub struct KitApp<M, V, A> {
     focus: KeyboardFocus,
     window_focused: bool,
     requests: KitRequests<A>,
-    pointer_holder: Option<(Rc<dyn Leaf<A>>, Point)>,
+    pointer_holder: Option<LeafHold<A>>,
     held_press: Option<HeldPress>,
     text_input_control: Option<ControlId>,
     lent_document: Option<LeafDocument<A>>,

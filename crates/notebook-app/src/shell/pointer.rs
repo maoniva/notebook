@@ -23,12 +23,7 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         let toolbar_shown_at_down = self.model.toolbar() == ToolbarShowing::Shown;
-        if pointer.kind == PointerKind::Finger
-            && pointer.phase == PointerPhase::Down
-            && !self.platform_takes_finger_on_text(pointer.position)
-        {
-            self.hide_toolbar();
-        }
+        self.hide_toolbar_for_finger_press(&pointer);
         if let Some(outcome) = self.new_note_control_takes_pointer(&pointer, time) {
             return outcome;
         }
@@ -84,6 +79,26 @@ impl NotebookShell {
         }
     }
 
+    pub(super) fn hide_toolbar_for_finger_pressed_beside_the_notebook_view(
+        &mut self,
+        pointer: &PointerEvent,
+    ) {
+        if self.desktop_sidebar_holds(pointer.position)
+            || self.strip_side_panes_hold(pointer.position)
+        {
+            self.hide_toolbar_for_finger_press(pointer);
+        }
+    }
+
+    fn hide_toolbar_for_finger_press(&mut self, pointer: &PointerEvent) {
+        if pointer.kind == PointerKind::Finger
+            && pointer.phase == PointerPhase::Down
+            && !self.platform_takes_finger_on_text(pointer.position)
+        {
+            self.hide_toolbar();
+        }
+    }
+
     fn tap_in_margin_takes_pointer(
         &mut self,
         pointer: &PointerEvent,
@@ -103,7 +118,7 @@ impl NotebookShell {
                         pointer: pointer.pointer,
                         toolbar_shown_at_down,
                     });
-                None
+                self.finger_in_margin.map(|_| EventOutcome::Handled)
             }
             PointerPhase::Up => {
                 let finger = finger_in_margin?;

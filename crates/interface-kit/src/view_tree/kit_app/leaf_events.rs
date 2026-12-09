@@ -12,7 +12,8 @@ use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
-use crate::view_tree::kit_app::{HeldPress, KitApp};
+use crate::view_tree::kit_app::views_among_wrapped::cancelled;
+use crate::view_tree::kit_app::{HeldPress, KitApp, LeafHold};
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
@@ -70,17 +71,29 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.dragging = Some(Dragging::start(drag, pointer.pointer, point, time));
             return true;
         }
-        if let Some((leaf, place)) = self.tree.leaf_at(point) {
-            self.pointer_holder = Some((leaf, place));
-            if self.pointer_to_holder(pointer, time) {
-                return true;
-            }
-            self.pointer_holder = None;
+        if self.press_leaf_at(pointer, point, time) {
+            return true;
         }
         if pointer.button == Some(PointerButton::Primary) && self.hold_row(pointer, point, time) {
             return true;
         }
         self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer)
+    }
+
+    fn press_leaf_at(&mut self, pointer: &PointerEvent, point: Point, time: HostTime) -> bool {
+        let Some((leaf, place)) = self.tree.leaf_at(point) else {
+            return false;
+        };
+        self.pointer_holder = Some(LeafHold {
+            leaf,
+            place,
+            pointer: pointer.pointer,
+        });
+        if self.pointer_to_holder(pointer, time) {
+            return true;
+        }
+        self.pointer_holder = None;
+        false
     }
 
     fn secondary_press_to_leaf(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
@@ -152,7 +165,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn pointer_to_holder(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
-        let Some((leaf, place)) = self.pointer_holder.clone() else {
+        let Some(hold) = self
+            .pointer_holder
+            .clone()
+            .filter(|hold| hold.holds(pointer.pointer))
+        else {
             return false;
         };
         if is_press_or_release_of_another_button(pointer) {
@@ -161,7 +178,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
             self.pointer_holder = None;
         }
-        self.pointer_to_leaf(&leaf, place, pointer, time)
+        self.pointer_to_leaf(&hold.leaf, hold.place, pointer, time)
+    }
+
+    pub(super) fn cancel_leaf_hold(&mut self, pointer: &PointerEvent, time: HostTime) {
+        let Some(hold) = self.pointer_holder.take() else {
+            return;
+        };
+        let cancel = PointerEvent {
+            pointer: hold.pointer,
+            ..cancelled(pointer)
+        };
+        let _ = self.pointer_to_leaf(&hold.leaf, hold.place, &cancel, time);
     }
 
     fn pointer_to_leaf(

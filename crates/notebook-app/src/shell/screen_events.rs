@@ -31,7 +31,7 @@ pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
         || chosen_menu_bar_action(&event.kind).is_some()
 }
 
-fn is_mouse_press_the_leaf_takes(pointer: &PointerEvent) -> bool {
+fn is_mouse_press_the_notebook_view_leaf_takes(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Mouse
         && pointer.phase == PointerPhase::Down
         && matches!(
@@ -81,7 +81,13 @@ impl NotebookShell {
             return EventOutcome::Handled;
         }
         match &event.kind {
-            HostEventKind::Pointer(pointer) if is_mouse_press_the_leaf_takes(pointer) => {
+            HostEventKind::Pointer(pointer) if pointer.kind != PointerKind::Mouse => {
+                self.hide_toolbar_for_finger_pressed_beside_the_notebook_view(pointer);
+                EventOutcome::Ignored
+            }
+            HostEventKind::Pointer(pointer)
+                if is_mouse_press_the_notebook_view_leaf_takes(pointer) =>
+            {
                 EventOutcome::Ignored
             }
             HostEventKind::Pointer(pointer) => {
@@ -109,9 +115,6 @@ impl NotebookShell {
         pointer: PointerEvent,
         time: HostTime,
     ) -> EventOutcome {
-        if pointer.kind != PointerKind::Mouse {
-            return EventOutcome::Ignored;
-        }
         self.take_notebook_view_input(time, |shell| {
             shell.handle_pointer_beside_the_screens(pointer, time)
         })

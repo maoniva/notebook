@@ -127,6 +127,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     fn cancel_finger_under_panes(&mut self, pointer: &PointerEvent, time: HostTime) {
         let cancel = cancelled(pointer);
         let _ = self.route_pointer(&cancel, time, false);
+        self.cancel_leaf_hold(pointer, time);
         self.views_pointer = None;
         let cancel_event = HostEvent {
             time,
