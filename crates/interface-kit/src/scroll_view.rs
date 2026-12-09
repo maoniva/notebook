@@ -14,8 +14,10 @@ use momentum::{MOMENTUM_REFRESH_INTERVAL, Momentum, SpeedTrack};
 /// How far a finger moves along a scroll view before its touch becomes a drag of the scroll view.
 pub const FINGER_DRAG_DISTANCE: f32 = 10.0;
 
-/// Whether `event` is the host's move of one of its scrollers, which only a scroll view of that scroller's name takes,
-/// so code above the kit can pass it on to its scroll views without naming the host's scrollers.
+/// Whether `event` is the host's move of one of its scrollers.
+///
+/// Only a scroll view of that scroller's name takes it, so code above the kit can pass it on to its scroll views
+/// without naming the host's scrollers.
 #[must_use]
 pub const fn is_host_scroller_move(event: &HostEvent) -> bool {
     matches!(event.kind, HostEventKind::ScrollerMoved { .. })
