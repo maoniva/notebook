@@ -128,8 +128,9 @@ through.
   `Sidebars` still moves the sidebars, works out the widths from an edge's drag and gives each button and edge its
   place, and the shell keeps the widths for saving and shapes the pointer. The wrapped screen `notebook view screen`
   takes none of the sidebars' presses, drags or keys, and the strip's pan is its panes view's (#567), but a sideways
-  swipe still reaches `Sidebars` from the notebook view's scroll, and a mouse's move without a press over a sidebar
-  still reaches the shell, which shapes the pointer from the sidebars' places (`docs/not-yet.md`).
+  swipe still reaches `Sidebars` from the notebook view's scroll, which its leaf takes (#571), and a mouse's move
+  without a press over a sidebar still reaches the shell, which shapes the pointer from the sidebars' places
+  (`docs/not-yet.md`).
 - **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own

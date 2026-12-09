@@ -1,6 +1,6 @@
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostTime, KeyEvent, PointerEvent, RequestId,
-    ServiceResult, TextCommand,
+    ScrollEvent, ServiceResult, TextCommand,
 };
 use notebook_editor::NamedAction;
 
@@ -65,22 +65,31 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_view_screen_takes(&mut self, event: &HostEvent) -> EventOutcome {
-        if self.toolbar_takes_scroll(event) {
+        if matches!(event.kind, HostEventKind::Scroll(_)) {
+            return EventOutcome::Ignored;
+        }
+        if self.toolbar_row_scroll_view_takes(event) {
             return EventOutcome::Handled;
         }
-        let time = event.time;
         match &event.kind {
             HostEventKind::Pointer(pointer) => {
-                self.handle_pointer_beside_the_screens(*pointer, time)
-            }
-            HostEventKind::Scroll(scroll) => {
-                self.scroll_beside_the_screens(*scroll, time);
-                EventOutcome::Handled
+                self.handle_pointer_beside_the_screens(*pointer, event.time)
             }
             _ => self
                 .notebook_view_scroller_takes(event)
                 .unwrap_or(EventOutcome::Ignored),
         }
+    }
+
+    pub(crate) fn take_notebook_view_scroll(
+        &mut self,
+        scroll: ScrollEvent,
+        time: HostTime,
+    ) -> EventOutcome {
+        self.take_notebook_view_input(time, |shell| {
+            shell.offer_scroll_to_toolbar_row_then_notebook_view_then_sidebars(scroll, time);
+            EventOutcome::Handled
+        })
     }
 
     pub(crate) fn take_notebook_view_key(

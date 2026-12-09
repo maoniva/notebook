@@ -4,8 +4,8 @@ use std::rc::Rc;
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, Vector};
 use host_contract::{
-    EventOutcome, HitKind, HostEvent, HostRequest, HostTime, KeyEvent, RequestId, ServiceResult,
-    TextCommand, TextInputDocument,
+    EventOutcome, HitKind, HostEvent, HostRequest, HostTime, KeyEvent, RequestId, ScrollEvent,
+    ServiceResult, TextCommand, TextInputDocument,
 };
 use interface_kit::{
     DrawContext, FocusRequest, GroupNumbers, LayerKind, Leaf, LeafContext, Length, Role, Style,
@@ -84,6 +84,36 @@ impl NotebookViewValues {
     pub(super) fn view_in_pane(self) -> View<AppNews> {
         notebook_view(self.leaf_props)
     }
+
+    pub(super) fn scroll_around_the_notebook_view(self) -> View<AppNews> {
+        leaf(
+            SCROLL_AROUND_THE_NOTEBOOK_VIEW,
+            ScrollAroundTheNotebookViewLeaf {
+                shell: self.leaf_props.shell.get(),
+            },
+        )
+        .style(WHOLE_AREA)
+    }
+}
+
+const SCROLL_AROUND_THE_NOTEBOOK_VIEW: &str = "scroll around the notebook view";
+
+struct ScrollAroundTheNotebookViewLeaf {
+    shell: Rc<RefCell<NotebookShell>>,
+}
+
+impl Leaf<AppNews> for ScrollAroundTheNotebookViewLeaf {
+    fn measure(&self) -> Size {
+        Size::new(0.0, 0.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn scroll(&self, scroll: &ScrollEvent, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {
+        self.shell
+            .borrow_mut()
+            .take_notebook_view_scroll(*scroll, current_event_time())
+    }
 }
 
 const FILLS_ITS_PLACE: Style = Style {
@@ -128,6 +158,15 @@ impl Leaf<AppNews> for NotebookViewLeaf {
         self.shell
             .borrow_mut()
             .take_notebook_view_key(key, current_event_time())
+    }
+
+    fn scroll(&self, scroll: &ScrollEvent, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {
+        let mut shell = self.shell.borrow_mut();
+        let scroll_in_app_area = ScrollEvent {
+            position: scroll.position.moved_by(shell.notebook_view_place()),
+            ..*scroll
+        };
+        shell.take_notebook_view_scroll(scroll_in_app_area, current_event_time())
     }
 
     fn text_command(&self, command: TextCommand, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {

@@ -406,8 +406,21 @@ view's keys and text commands as the leaf inside the focused view (#575), so a t
 control, such as the note list, no longer acts on the notebook view. A key for an action that applies wherever the focus
 is, such as New Note's, that no view took goes with the focus off the notebook view to the app's `other_events` too, so
 it acts with the focus on a sidebar or the search field.
-Its pointer and scroll, and a host scroller's events, stay with the wrapped screen `notebook view screen`, which
-takes only these and describes nothing.
+It takes the notebook view's scroll through `scroll`, a scroll whose point lies in its rectangle that no view over it
+took (#571), moving the point back into the app area as it does for a hit kind. The shell offers it to the toolbar's
+row first, which keeps it while the row scrolls, then to the notebook view's scroll view, which hides the toolbar,
+rests the chrome, follows storage and moves the scroller, and what that leaves goes to `Sidebars` as the sideways
+swipe. The leaf does not cover the whole app area: on the strip it lies in the middle pane, and at the root its group
+offset moves it up by the part of a point the host's scroller lies past a whole one, leaving that thin a band along the
+bottom. So a leaf of the whole app area under it, `scroll around the notebook view`, takes for the notebook view's
+scroll a scroll that no view over it took, as the wrapped screen took every scroll wherever it lay: one over a sidebar
+pane of the strip, in that band, or over a desktop sidebar that the sidebar's views leave, such as a sideways one. The
+kit's scroll views are offered a scroll before these leaves, where the wrapped screen took one over the notebook view
+before them; a wheel and a gesture's start test a scroll view's region, so none of them takes a scroll over the
+notebook view, and where the app scrolls its own views a gesture a sidebar's list took stays with the list to its end
+even once its later events lie over the notebook view.
+Its pointer and a host scroller's events stay with the wrapped screen `notebook view screen`, which takes only these
+and describes nothing.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the

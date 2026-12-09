@@ -172,7 +172,7 @@ impl NotebookShell {
         if matches!(event.kind, HostEventKind::Wake) {
             return None;
         }
-        if self.toolbar_takes_scroll(event) {
+        if self.toolbar_row_scroll_view_takes(event) {
             return Some(EventOutcome::Handled);
         }
         self.notebook_view_scroller_takes(event)
@@ -203,11 +203,18 @@ impl NotebookShell {
         Some(self.follow_new_note_pull(motion, event.time))
     }
 
-    pub(super) fn scroll_beside_the_screens(&mut self, scroll: ScrollEvent, time: HostTime) {
+    pub(super) fn offer_scroll_to_toolbar_row_then_notebook_view_then_sidebars(
+        &mut self,
+        scroll: ScrollEvent,
+        time: HostTime,
+    ) {
         let event = HostEvent {
             time,
             kind: HostEventKind::Scroll(scroll),
         };
+        if self.toolbar_row_scroll_view_takes(&event) {
+            return;
+        }
         if scroll.phase != ScrollPhase::FingerStart && !self.scroll_may_be_a_swipe(&scroll) {
             self.hide_toolbar();
             self.rest_chrome_for_scroll(time);
