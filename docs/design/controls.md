@@ -295,8 +295,8 @@ pub struct ListRow {
 - **The marked row** is drawn with its first line at weight 500 / 600 and a border one pixel wide in the hairline's
   colour, with corners of radius 7 / 9, open on its trailing side, where it runs out to the list's trailing edge
   and flares into it with the same radius above and below. The list's user draws a hairline down that edge, and the
-  list leaves that hairline out beside the marked row, so the row reads as a tab joined to what lies beside the list.
-  Marking is the user's: a press marks nothing by itself.
+  marked row's look (`ListRowLook`) covers that hairline with paper beside the row, so the row reads as a tab
+  joined to what lies beside the list. Marking is the user's: a press marks nothing by itself.
 - **A press** on a row sends its `on_press` action, unless a view inside the row takes the press. A finger that
   moves 10 along the list first is the scroll view's drag.
 - **Actions.** A row's actions are square buttons at its trailing end, 20 / 36, with a picture of 11 / 15 and 6
@@ -708,7 +708,6 @@ impl SpringValue {
 | A dialog and its scrim | `Theme::control_fade`: 150 ms in, 200 ms out, at one speed |
 | A list revealing a row (`Theme::list_reveal_millis`) | `Eased`, 180 ms, `CubicOut` |
 | A list's row gliding into its place from one pitch below (`View::glided_row`, #135) | `Eased`, 180 ms, `CubicOut` |
-| A row's hover action (`Theme::hover_action_fade_millis`) | `Eased`, 100 ms, `CubicOut` |
 
 Everything is worked out from the time of the frame about to be drawn, and a control asks for frames only while it
 moves. `BarAppearance` keeps its `Spring`, which starts still each time (`docs/not-yet.md`, "Carrying a spring's

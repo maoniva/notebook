@@ -6,11 +6,11 @@ use crate::one_line::{LineType, Weight, one_line};
 use crate::outline::QUARTER_CIRCLE_CONTROL;
 use crate::{ControlSizes, Picture, Theme};
 
-/// One row its user gives a list.
+/// A row's lines and actions, laid out and drawn by [`ListRowLines`] and [`ListRowLook`]: a ready-made row look a
+/// list's row views may use, as the note list's do. The kit's list itself takes any row data.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ListRow {
-    /// The part of the row's [`ControlId`], the same for as long as the row means the same thing, and never 0, which
-    /// is the list's own.
+    /// The row's key, the same for as long as the row means the same thing.
     pub key: u64,
     /// Its first line, which is its label.
     pub first_line: String,
@@ -32,8 +32,6 @@ pub enum RowActionShows {
 /// A button at a row's trailing end, such as the note list's delete.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowAction {
-    /// The name of the control its [`ControlId`] carries, with the row's key as its part.
-    pub control: &'static str,
     /// What it does, its label.
     pub label: String,
     /// What it shows.
@@ -64,7 +62,6 @@ impl ListRowLines {
         let room = line_width
             .saturating_sub(actions_room(&row.actions, &sizes))
             .max(1);
-        let sizes = &theme.sizes;
         let plain = LineType {
             style: sizes.list_first_line,
             weight: Weight::Plain,
@@ -88,7 +85,7 @@ impl ListRowLines {
     }
 }
 
-/// How a list's row shows, for a view of a row to draw it as a kit's list of rows of one height does.
+/// How a row shows, for a list's row view that draws itself with the kit's ready-made row look.
 #[derive(Clone, Copy, Debug)]
 pub struct ListRowLook<'a> {
     /// The row's lines.
