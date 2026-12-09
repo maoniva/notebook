@@ -389,6 +389,10 @@ impl ControlsRun {
                 send(PointerPhase::Up, secondary);
                 pressed
             }
+            PointerStep::LoneButton(phase) => {
+                let (phase, button) = phase.pointer_phase_and_button();
+                send(phase, button)
+            }
         }
     }
 

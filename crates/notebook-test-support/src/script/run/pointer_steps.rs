@@ -45,6 +45,7 @@ impl ScriptRun {
                     .send_mouse(MousePhase::SecondaryRelease, point, none);
                 pressed
             }
+            PointerStep::LoneButton(phase) => self.host.send_mouse(phase, point, none),
         })
     }
 
