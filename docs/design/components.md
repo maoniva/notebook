@@ -414,11 +414,12 @@ swipe. The leaf does not cover the whole app area: on the strip it lies in the m
 offset moves it up by the part of a point the host's scroller lies past a whole one, leaving that thin a band along the
 bottom. So a leaf of the whole app area under it, `scroll around the notebook view`, takes for the notebook view's
 scroll a scroll that no view over it took, as the wrapped screen took every scroll wherever it lay: one over a sidebar
-pane of the strip, in that band, or over a desktop sidebar that the sidebar's views leave, such as a sideways one. The
-kit's scroll views are offered a scroll before these leaves, where the wrapped screen took one over the notebook view
-before them; a wheel and a gesture's start test a scroll view's region, so none of them takes a scroll over the
-notebook view, and where the app scrolls its own views a gesture a sidebar's list took stays with the list to its end
-even once its later events lie over the notebook view.
+pane of the strip or in that band. At the root the notebook view's leaf is offered a scroll in its rectangle before
+`scroll around the notebook view` and always takes that, so the notebook view's leaf, not the leaf around it, takes a
+scroll over a desktop sidebar that the sidebar's views leave. The kit's scroll views are offered a scroll before these
+leaves, where the wrapped screen took one over the notebook view before them; a wheel and a gesture's start test a
+scroll view's region, so none of them takes a scroll over the notebook view, and where the app scrolls its own views a gesture a
+sidebar's list took stays with the list to its end even once its later events lie over the notebook view.
 Its pointer and a host scroller's events stay with the wrapped screen `notebook view screen`, which takes only these
 and describes nothing.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the

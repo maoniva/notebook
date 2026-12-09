@@ -1,5 +1,5 @@
-# The notebook view's leaf is drawn shifted up by the part of a device pixel the host's scroller lies past a whole
-# point, so it leaves a strip of the app area that thin along the bottom; a sideways wheel there still reaches the
+# The notebook view's leaf is drawn shifted up by the part of a point the host's scroller lies past a whole
+# point, so it leaves a band of the app area that thin along the bottom; a sideways wheel there still reaches the
 # notebook view's scroll and opens the notes sidebar.
 library small
 host macos desktop
