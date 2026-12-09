@@ -8,8 +8,8 @@ use host_contract::{
     PointerPhase,
 };
 use interface_kit::{
-    DescribesControls, DrawContext, KitApp, KitParts, Length, Pane, PanePlace, PanesPlace, PanesRoom,
-    Role, Style, View, column, component, panes, panes_place,
+    DescribesControls, DrawContext, KitApp, KitParts, Length, Pane, PanePlace, PanesPlace,
+    PanesRoom, Role, Style, View, column, component, panes, panes_place,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
@@ -288,10 +288,7 @@ impl Run {
     }
 
     fn is_still(&self) -> bool {
-        self.model
-            .borrow()
-            .panes
-            .is_some_and(PanesPlace::is_still)
+        self.model.borrow().panes.is_some_and(PanesPlace::is_still)
     }
 }
 

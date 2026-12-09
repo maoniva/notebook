@@ -343,11 +343,7 @@ impl NotebookShell {
             sidebars.drain_requests(&mut self.requests);
         }
         self.chrome_frames();
-        if self
-            .sidebars
-            .strip
-            .is_some_and(|strip| !strip.is_still())
-        {
+        if self.sidebars.strip.is_some_and(|strip| !strip.is_still()) {
             self.requests.push(HostRequest::Frame);
         }
         self.ask_for_menu_bar();

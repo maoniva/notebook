@@ -83,7 +83,7 @@ impl NotebookShell {
         self.make_note_list(time);
     }
 
-    pub(super) fn follow_room_with_strip(&mut self, state: HostState) {
+    pub(super) fn follow_room_with_strip(&self, state: HostState) {
         if let Some(strip) = self.sidebars.strip {
             strip.lay_out(strip_room(state));
         }
@@ -103,7 +103,7 @@ impl NotebookShell {
         true
     }
 
-    pub(super) fn jump_strip_to_open_sidebars(&mut self, open: OpenSidebars) {
+    pub(super) fn jump_strip_to_open_sidebars(&self, open: OpenSidebars) {
         if let Some(strip) = self.sidebars.strip {
             strip.jump_to(pane_of(open));
         }

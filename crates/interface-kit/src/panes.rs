@@ -412,13 +412,19 @@ fn shifted(shift: f64) -> GroupNumbers {
     }
 }
 
-/// The panes view: `panes` side by side over the whole of its parent, each as wide as its share of `place`'s shares
-/// of the view's width and holding its view, a component of the app's, in a layer of the kind [`LayerKind::Pane`].
+/// The panes view: `panes` side by side over the whole of its parent.
+///
+/// Each pane is as wide as its share of the view's width, the share of `place` in the same order, and holds its view,
+/// a component of the app's, in a layer of the kind [`LayerKind::Pane`].
 ///
 /// Each pane is laid out at its place from the view's left edge and moved by its group's offset, the shift of `place`,
 /// so that a pan or a settle moves the panes and draws nothing again. The view knows nothing of what its panes hold.
 /// Their [`PanesPlace`] moves them to a pane, and the view moves them itself with a finger once it is
 /// [`View::panned_by_finger`].
+///
+/// # Panics
+///
+/// Where `panes` and the shares of `place` differ in number.
 #[must_use]
 pub fn panes<A: 'static>(place: PanesPlace, panes: Vec<Pane<A>>) -> View<A> {
     assert_eq!(
