@@ -3,7 +3,9 @@
 # the system packages, the fonts this machine has, so that text falls back to the same faces as on the owner's
 # Linux machine, rustup with the toolchain of rust-toolchain.toml, and cargo-nextest. The packages come from Ubuntu's
 # archive as it stood on archive_snapshot (snapshot.ubuntu.com), when it held the Linux machine's Mesa and FreeType,
-# since the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4 where the Linux machine has 26.0.8. It
+# since the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4 where the Linux machine has 26.0.8. A
+# pin above every other source takes what the job installed from the archive of today, git before the checkout, back
+# to the snapshot's versions, so the two never mix. It
 # prints the versions of Mesa, FreeType and the fonts, which the stored images and the end-to-end frames depend on,
 # and fails when Mesa or FreeType is not the release named below. Move the snapshot and the releases together with
 # the Linux machine's own update.
@@ -66,7 +68,13 @@ Components: main universe
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 SOURCES
 rm -f /etc/apt/sources.list
+cat >/etc/apt/preferences.d/archive-snapshot <<PREFERENCES
+Package: *
+Pin: origin snapshot.ubuntu.com
+Pin-Priority: 1001
+PREFERENCES
 apt-get update -qq
+apt-get dist-upgrade -y -qq --allow-downgrades >/dev/null
 apt-get install -y -qq --no-install-recommends $system_packages >/dev/null
 echo "Versions the stored images depend on:"
 dpkg-query -W -f '  ${Package} ${Version}\n' mesa-vulkan-drivers libfreetype6 libfontconfig1 fonts-noto-color-emoji \
