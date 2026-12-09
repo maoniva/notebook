@@ -372,8 +372,8 @@ checked: only the notebook view's leaf is one, and it is shown whenever its colu
 The notebook view is a leaf in `notebook-app` (#340), with its content declared a layer of the kind `LeafContent`,
 the kind for a leaf that draws a long surface of its own, which the ticket calls the notebook view's. In the strip it
 is the middle pane, so a pan moves only the panes' group offsets and draws it again no more; on the desktop, where the
-side panels' middle part is still empty, it is set up under the sidebars and the toolbar at the root. It draws in its own
-coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
+side panels' middle part is still empty, it is set up under the sidebars and the toolbar at the root. It draws in its
+own coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
 by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
 fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a view after the leaf in
 the middle pane, named `strip bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
