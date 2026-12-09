@@ -93,7 +93,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn let_go_of_release_press_when_its_pointer_lifts(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind
-            && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
+            && (pointer.phase == PointerPhase::Cancel
+                || pointer.phase == PointerPhase::Up
+                    && pointer.button == Some(PointerButton::Primary))
             && self
                 .release_press
                 .as_ref()

@@ -1,7 +1,7 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, Frame, HostEventKind, NamedKey, PointerEvent, PointerPhase,
+    App, EventOutcome, Frame, HostEventKind, NamedKey, PointerButton, PointerEvent, PointerPhase,
 };
 use interface_kit::{
     Button, ControlState, DescribesControls, KitApp, Letters, Role, Row, RowItem, Theme, View, bar,
@@ -166,7 +166,10 @@ fn a_press_let_go_away_from_its_button_sends_nothing_and_shows_it_held_only_whil
     pointer_at(&mut app, 20, PointerPhase::Move, 115.0, 150.0);
     row.handle_pointer(&mouse(PointerPhase::Move, 115.0, 150.0));
     let frame = app.draw_frame(frame_at(30));
-    assert_eq!(drawn_bar(&frame), drawn_by_the_old_row(&row));
+    assert_eq!(
+        drawn_without_press_marks(&frame),
+        drawn_by_the_old_row(&row)
+    );
     pointer_at(&mut app, 40, PointerPhase::Up, 115.0, 150.0);
 
     assert_eq!(presses_drawn(&mut app, 50), Vec::new());
@@ -213,7 +216,7 @@ fn each_button_is_described_by_its_role_and_label_and_on_while_shown_on() {
     );
 }
 
-fn drawn_bar(frame: &Frame) -> DisplayList {
+fn drawn_without_press_marks(frame: &Frame) -> DisplayList {
     let mut bar_only = DisplayList::new();
     for item in drawn(frame).items() {
         if !matches!(item, DisplayItem::FillRect { rect, .. } if rect.size == Size::new(1.0, 1.0)) {
@@ -298,15 +301,41 @@ fn a_cancelled_press_sends_nothing_and_lets_go() {
 }
 
 #[test]
-fn a_press_whose_mouse_leaves_the_window_shows_its_button_unheld() {
+fn a_press_whose_mouse_leaves_the_window_shows_its_button_unheld_and_still_sends_when_let_go_over_it()
+ {
     let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
 
     pointer_at(&mut app, 10, PointerPhase::Down, 115.0, 60.0);
     pointer_at(&mut app, 20, PointerPhase::Leave, 115.0, 60.0);
-    let frame = app.draw_frame(frame_at(30));
+    let left = app.draw_frame(frame_at(30));
+    pointer_at(&mut app, 40, PointerPhase::Enter, 115.0, 60.0);
+    let back = app.draw_frame(frame_at(50));
+    pointer_at(&mut app, 60, PointerPhase::Up, 115.0, 60.0);
 
-    assert_eq!(fills_in(&frame, Theme::LIGHT.held_fill), Vec::new());
+    assert_eq!(fills_in(&left, Theme::LIGHT.held_fill), Vec::new());
+    assert_eq!(fills_in(&back, Theme::LIGHT.held_fill), vec![BOLD]);
+    assert_eq!(presses_drawn(&mut app, 70), vec![Action::PressedOuter]);
+}
+
+#[test]
+fn another_button_s_click_during_a_press_leaves_the_press_held() {
+    let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+    let secondary = |phase| PointerEvent {
+        button: Some(PointerButton::Secondary),
+        ..crate::support::mouse(phase, 115.0, 60.0)
+    };
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 115.0, 60.0);
+    app.handle_event(at(
+        20,
+        HostEventKind::Pointer(secondary(PointerPhase::Down)),
+    ));
+    app.handle_event(at(30, HostEventKind::Pointer(secondary(PointerPhase::Up))));
+    pointer_at(&mut app, 40, PointerPhase::Up, 115.0, 60.0);
+
+    assert_eq!(presses_drawn(&mut app, 50), vec![Action::PressedOuter]);
 }
 
 #[test]
