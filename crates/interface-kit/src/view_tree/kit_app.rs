@@ -267,7 +267,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 self.focus.key_used();
                 true
             }
-            KeyTaken::ByViewAround => true,
+            KeyTaken::ByViewAround | KeyTaken::ByLeafInside => true,
             KeyTaken::NotHere if self.focus.focused() == self.focus.main() => {
                 self.tree.take_key_as_focused(key, &mut self.requests)
             }

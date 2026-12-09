@@ -4,8 +4,8 @@ use std::rc::Rc;
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, Vector};
 use host_contract::{
-    EventOutcome, HitKind, HostEvent, HostRequest, HostTime, RequestId, ServiceResult,
-    TextInputDocument,
+    EventOutcome, HitKind, HostEvent, HostRequest, HostTime, KeyEvent, RequestId, ServiceResult,
+    TextCommand, TextInputDocument,
 };
 use interface_kit::{
     DrawContext, FocusRequest, GroupNumbers, LayerKind, Leaf, LeafContext, Length, Role, Style,
@@ -124,8 +124,20 @@ impl Leaf<AppNews> for NotebookViewLeaf {
         self.shell.borrow_mut().drain_requests(requests);
     }
 
+    fn key(&self, key: &KeyEvent, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {
+        self.shell
+            .borrow_mut()
+            .take_notebook_view_key(key, current_event_time())
+    }
+
+    fn text_command(&self, command: TextCommand, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {
+        self.shell
+            .borrow_mut()
+            .take_notebook_view_text_command(command, current_event_time())
+    }
+
     fn platform_event(&self, event: &HostEvent, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {
-        self.shell.borrow_mut().take_platform_edit(event)
+        self.shell.borrow_mut().take_platform_editing_event(event)
     }
 
     fn reply_to_drained(

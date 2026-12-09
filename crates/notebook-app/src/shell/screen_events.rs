@@ -1,6 +1,8 @@
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostTime, PointerEvent, RequestId, ServiceResult,
+    EventOutcome, HostEvent, HostEventKind, HostTime, KeyEvent, PointerEvent, RequestId,
+    ServiceResult, TextCommand,
 };
+use notebook_editor::NamedAction;
 
 use super::NotebookShell;
 use super::menu_bar::chosen_menu_bar_action;
@@ -29,6 +31,30 @@ pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
         || chosen_menu_bar_action(&event.kind).is_some()
 }
 
+#[derive(Clone, Copy)]
+enum PlatformEdit {
+    EditMenuWanted { after_tap_in_place: bool },
+    SelectionDrag { started: bool },
+    CaretFloat { started: bool },
+    PasteControlPressed,
+}
+
+impl PlatformEdit {
+    const fn of(kind: &HostEventKind) -> Option<Self> {
+        Some(match kind {
+            HostEventKind::EditMenuWanted { after_tap_in_place } => Self::EditMenuWanted {
+                after_tap_in_place: *after_tap_in_place,
+            },
+            HostEventKind::PlatformSelectionDragStarted => Self::SelectionDrag { started: true },
+            HostEventKind::PlatformSelectionDragEnded => Self::SelectionDrag { started: false },
+            HostEventKind::KeyboardCaretFloatStarted => Self::CaretFloat { started: true },
+            HostEventKind::KeyboardCaretFloatEnded => Self::CaretFloat { started: false },
+            HostEventKind::PlatformPasteControlPressed => Self::PasteControlPressed,
+            _ => return None,
+        })
+    }
+}
+
 impl NotebookShell {
     /// Follows each of the pointer's events that no open menu or dialog takes, with the chrome's fading and the
     /// keyboard's focus, after the wrapped screen and the views have taken it.
@@ -53,38 +79,54 @@ impl NotebookShell {
             }
             _ => self
                 .notebook_view_scroller_takes(event)
-                .unwrap_or_else(|| self.take_notebook_view_input(event)),
+                .unwrap_or(EventOutcome::Ignored),
         }
     }
 
-    fn take_notebook_view_input(&mut self, event: &HostEvent) -> EventOutcome {
-        let time = event.time;
-        match &event.kind {
-            HostEventKind::Key(key) => self.handle_key(key, time),
-            HostEventKind::TextCommand(command) => self.handle_text_command(*command, time),
-            _ => EventOutcome::Ignored,
-        }
+    pub(crate) fn take_notebook_view_key(
+        &mut self,
+        key: &KeyEvent,
+        time: HostTime,
+    ) -> EventOutcome {
+        self.take_notebook_view_input(time, |shell| shell.handle_key(key, time))
     }
 
-    pub(crate) fn take_platform_edit(&mut self, event: &HostEvent) -> EventOutcome {
-        self.last_event_time = event.time;
+    pub(crate) fn take_notebook_view_text_command(
+        &mut self,
+        command: TextCommand,
+        time: HostTime,
+    ) -> EventOutcome {
+        self.take_notebook_view_input(time, |shell| shell.handle_text_command(command, time))
+    }
+
+    fn take_notebook_view_input(
+        &mut self,
+        time: HostTime,
+        handle: impl FnOnce(&mut Self) -> EventOutcome,
+    ) -> EventOutcome {
+        self.last_event_time = time;
+        let outcome = handle(self);
+        if outcome == EventOutcome::Handled {
+            self.remember_selection_head_note();
+        }
+        outcome
+    }
+
+    pub(crate) fn take_platform_editing_event(&mut self, event: &HostEvent) -> EventOutcome {
+        let Some(edit) = PlatformEdit::of(&event.kind) else {
+            return EventOutcome::Ignored;
+        };
         let time = event.time;
-        let outcome = match &event.kind {
-            HostEventKind::EditMenuWanted { after_tap_in_place } => {
-                self.take_edit_menu_wanted(*after_tap_in_place, time)
+        self.last_event_time = time;
+        let outcome = match edit {
+            PlatformEdit::EditMenuWanted { after_tap_in_place } => {
+                self.take_edit_menu_wanted(after_tap_in_place, time)
             }
-            HostEventKind::PlatformSelectionDragStarted => {
-                self.take_platform_selection_drag(true, time)
+            PlatformEdit::SelectionDrag { started } => {
+                self.take_platform_selection_drag(started, time)
             }
-            HostEventKind::PlatformSelectionDragEnded => {
-                self.take_platform_selection_drag(false, time)
-            }
-            HostEventKind::KeyboardCaretFloatStarted => self.take_keyboard_caret_float(true, time),
-            HostEventKind::KeyboardCaretFloatEnded => self.take_keyboard_caret_float(false, time),
-            HostEventKind::PlatformPasteControlPressed => {
-                self.run_action(notebook_editor::NamedAction::Paste, time)
-            }
-            _ => EventOutcome::Ignored,
+            PlatformEdit::CaretFloat { started } => self.take_keyboard_caret_float(started, time),
+            PlatformEdit::PasteControlPressed => self.run_action(NamedAction::Paste, time),
         };
         self.remember_selection_head_note();
         outcome

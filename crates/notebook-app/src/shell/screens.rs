@@ -12,10 +12,11 @@ use super::screen_events::is_app_event;
 /// The last of today's screens, wrapped as one control of the view tree over the shell while the interface moves
 /// onto views (`docs/design/components.md`, "The kit's views").
 ///
-/// It is the notebook view's pointer, scroll, keys and text commands, with the new note control's input and the pull's.
-/// The notebook view's leaf draws it, holds its text input document, says what lies under a point of it and takes the
-/// platform's edits and the replies to the services the shell drains, and views describe it. The menu bar's choices go
-/// to the app's other events. Of the sidebars' input it takes the sideways swipe, a scroll the notebook view's scroll
+/// It is the notebook view's pointer and scroll and a host scroller's events, with the new note control's input and the
+/// pull's. The notebook view's leaf draws it, holds its text input document, says what lies under a point of it and
+/// takes its keys and text commands, the platform's editing events and the replies to the services the shell drains,
+/// and views describe it. The menu bar's choices and a key for an action that applies wherever the focus is go to the
+/// app's other events. Of the sidebars' input it takes the sideways swipe, a scroll the notebook view's scroll
 /// view leaves, which reaches `Sidebars` through the notebook view's scroll until #528, and a mouse's move without a
 /// press over them, for which the shell still shapes the pointer and holds the toolbar back from the sidebars' places
 /// (`docs/not-yet.md`); the side panels' views take their presses, drags and keys, and the strip's panes view takes the

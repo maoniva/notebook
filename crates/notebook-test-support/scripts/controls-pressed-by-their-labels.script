@@ -1,8 +1,8 @@
 # Every control names its role and its label (`docs/design/controls.md`, "Roles and labels"), and a script presses
-# a toolbar control by them, at the middle of where the app describes it. The notebook view is a text area labelled
-# "Notebook" over the whole app area, focused while the window is. With a mouse the toolbar is a group labelled
-# "Toolbar", floating at 12 242, 326 by 36 (`toolbar-every-control`), holding a button for the list control, the
-# indents and the formats, each labelled by what it does, and a segment for each heading; the list control keeps its
+# a toolbar control by them, at the middle of where the app describes it. At the root the notebook view is a text
+# area labelled "Notebook" over the whole app area, focused while the window is. With a mouse the toolbar is a group
+# labelled "Toolbar", floating at 12 242, 326 by 36 (`toolbar-every-control`), holding a button for the list control,
+# the indents and the formats, each labelled by what it does, and a segment for each heading; the list control keeps its
 # label "List" whichever kind a press gives next. Bold comes after the list control, a divider, the indents and
 # another divider: 17 + 26 + 11 + 26 + 2 + 26 + 11 = 119. The new note control is a button labelled "New Note", described
 # only while it is drawn, at 387 555, 26 by 26 (`new-note-control-press`).

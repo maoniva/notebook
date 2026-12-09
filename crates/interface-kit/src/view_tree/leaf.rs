@@ -77,7 +77,8 @@ pub trait Leaf<A>: 'static {
         true
     }
 
-    /// Takes a key that reached it, as the focused view or a parent of it, and says whether it used it.
+    /// Takes a key that reached it, as the focused view, a parent of it or a leaf that describes nothing inside the
+    /// focused view, and says whether it used it.
     fn key(&self, key: &KeyEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (key, context);
         EventOutcome::Ignored
@@ -102,7 +103,8 @@ pub trait Leaf<A>: 'static {
         EventOutcome::Ignored
     }
 
-    /// Takes an editing command from the platform, such as select all or copy, while it has the keyboard's focus.
+    /// Takes an editing command from the platform, such as select all or copy, while it has the keyboard's focus, or,
+    /// when no leaf describes the focused control, while it describes nothing and lies inside the focused view.
     fn text_command(&self, command: TextCommand, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (command, context);
         EventOutcome::Ignored
