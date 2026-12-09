@@ -1,6 +1,6 @@
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostTime, KeyEvent, PointerButton, PointerEvent,
-    PointerKind, PointerPhase, RequestId, ScrollEvent, ServiceResult, TextCommand,
+    EventOutcome, HostEvent, HostEventKind, HostTime, KeyEvent, PointerEvent, RequestId,
+    ScrollEvent, ServiceResult, TextCommand,
 };
 use notebook_editor::NamedAction;
 
@@ -29,21 +29,6 @@ pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
     is_app_event(event)
         || matches!(event.kind, HostEventKind::ServiceReply { .. })
         || chosen_menu_bar_action(&event.kind).is_some()
-}
-
-fn is_mouse_event_the_notebook_view_screen_takes(pointer: &PointerEvent) -> bool {
-    pointer.kind == PointerKind::Mouse
-        && match pointer.phase {
-            PointerPhase::Up => true,
-            PointerPhase::Down => !matches!(
-                pointer.button,
-                Some(PointerButton::Primary | PointerButton::Secondary)
-            ),
-            PointerPhase::Enter
-            | PointerPhase::Move
-            | PointerPhase::Leave
-            | PointerPhase::Cancel => false,
-        }
 }
 
 #[derive(Clone, Copy)]
@@ -79,7 +64,8 @@ impl NotebookShell {
     /// still going.
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
-        let button_held_before = self.record_mouse_button_held(pointer);
+        let button_held_before = self.mouse_button_held;
+        self.record_mouse_button_held(pointer);
         self.end_selection_for_mouse_cancel_with_no_button_held(pointer, button_held_before);
         self.follow_pointer_over_the_sidebars(pointer, time);
         self.follow_pointer_with_chrome(pointer, time);
@@ -94,11 +80,6 @@ impl NotebookShell {
             return EventOutcome::Handled;
         }
         match &event.kind {
-            HostEventKind::Pointer(pointer)
-                if is_mouse_event_the_notebook_view_screen_takes(pointer) =>
-            {
-                self.handle_pointer_beside_the_screens(*pointer, event.time)
-            }
             HostEventKind::Pointer(_) => EventOutcome::Ignored,
             _ => self
                 .notebook_view_scroller_takes(event)

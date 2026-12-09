@@ -67,7 +67,6 @@ impl NotebookShell {
                     self.show_toolbar_on_right_click(pointer.position, time)
                 }
             }
-            PointerPhase::Up if secondary => EventOutcome::Handled,
             PointerPhase::Cancel => {
                 self.cancel_selecting();
                 EventOutcome::Handled
@@ -113,8 +112,7 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn record_mouse_button_held(&mut self, pointer: &PointerEvent) -> bool {
-        let held_before = self.mouse_button_held;
+    pub(super) fn record_mouse_button_held(&mut self, pointer: &PointerEvent) {
         if pointer.kind == PointerKind::Mouse {
             match pointer.phase {
                 PointerPhase::Down => self.mouse_button_held = true,
@@ -122,7 +120,6 @@ impl NotebookShell {
                 PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => {}
             }
         }
-        held_before
     }
 
     fn follow_mouse_hover_over_the_strip_side_panes(

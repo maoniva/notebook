@@ -302,6 +302,14 @@ impl ScriptHost for DrivenHost {
                 self.window.release_button(PointerButton::Secondary),
                 " and DrivenWindow::release_button(Secondary)",
             ),
+            MousePhase::MiddlePress => (
+                self.window.press_button(PointerButton::Middle),
+                " and DrivenWindow::press_button(Middle)",
+            ),
+            MousePhase::MiddleRelease => (
+                self.window.release_button(PointerButton::Middle),
+                " and DrivenWindow::release_button(Middle)",
+            ),
             MousePhase::Move => (moved, ""),
         };
         self.write_report(&format!(

@@ -236,6 +236,30 @@ const STEPS: &[(&str, ReadStep)] = &[
             PointerPlace::At(point(values)?),
         )))
     }),
+    ("right press at", |values| {
+        Ok(Step::Input(InputStep::Pointer(
+            PointerStep::RightPress,
+            PointerPlace::At(point(values)?),
+        )))
+    }),
+    ("right release at", |values| {
+        Ok(Step::Input(InputStep::Pointer(
+            PointerStep::RightRelease,
+            PointerPlace::At(point(values)?),
+        )))
+    }),
+    ("middle press at", |values| {
+        Ok(Step::Input(InputStep::Pointer(
+            PointerStep::MiddlePress,
+            PointerPlace::At(point(values)?),
+        )))
+    }),
+    ("middle release at", |values| {
+        Ok(Step::Input(InputStep::Pointer(
+            PointerStep::MiddleRelease,
+            PointerPlace::At(point(values)?),
+        )))
+    }),
     ("window gains focus", |_| {
         Ok(Step::Input(InputStep::WindowFocus(true)))
     }),
