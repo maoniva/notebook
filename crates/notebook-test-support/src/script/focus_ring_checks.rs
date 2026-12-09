@@ -24,21 +24,8 @@ pub(in crate::script) fn check_focus_drawn(
         return Err(format!("{expected}, but no frame was drawn"));
     };
     let ring_colour = themes(appearance).1.focus_ring;
-    let ring_colours = [Appearance::Light, Appearance::Dark].map(|each| themes(each).1.focus_ring);
-    let rings: Vec<(Rect, f32, Colour)> = drawn_items(frame)
-        .into_iter()
-        .filter(|item| ring_colours.contains(&item.colour))
-        .filter_map(|item| match item.shape {
-            DrawnShape::Stroke { width } => Some((item.bounds, width, item.colour)),
-            _ => None,
-        })
-        .collect();
-    let around_control: Vec<Colour> = rings
-        .iter()
-        .filter(|&&(ring, width, _)| ring_lies_within_its_pen_of(ring, width, control))
-        .map(|&(_, _, colour)| colour)
-        .collect();
-    match around_control.as_slice() {
+    let rings = rings_in_either_appearance(frame);
+    match colours_of_rings_around(&rings, control).as_slice() {
         [colour] if *colour == ring_colour => return Ok(()),
         [_] => {
             return Err(format!(
@@ -83,18 +70,33 @@ pub(in crate::script) fn check_focus_not_drawn(
             "expected no focus ring drawn around {name}, but no frame was drawn"
         ));
     };
-    let ring_colours = [Appearance::Light, Appearance::Dark].map(|each| themes(each).1.focus_ring);
-    let ring_drawn = drawn_items(frame).into_iter().any(|item| {
-        ring_colours.contains(&item.colour)
-            && matches!(item.shape, DrawnShape::Stroke { width } if ring_lies_within_its_pen_of(item.bounds, width, control))
-    });
-    if ring_drawn {
+    if !colours_of_rings_around(&rings_in_either_appearance(frame), control).is_empty() {
         return Err(format!(
             "expected no focus ring drawn around {name} at {}, but the last frame drew one",
             rect_words(control)
         ));
     }
     Ok(())
+}
+
+fn rings_in_either_appearance(frame: &Frame) -> Vec<(Rect, f32, Colour)> {
+    let ring_colours = [Appearance::Light, Appearance::Dark].map(|each| themes(each).1.focus_ring);
+    drawn_items(frame)
+        .into_iter()
+        .filter(|item| ring_colours.contains(&item.colour))
+        .filter_map(|item| match item.shape {
+            DrawnShape::Stroke { width } => Some((item.bounds, width, item.colour)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn colours_of_rings_around(rings: &[(Rect, f32, Colour)], control: Rect) -> Vec<Colour> {
+    rings
+        .iter()
+        .filter(|&&(ring, width, _)| ring_lies_within_its_pen_of(ring, width, control))
+        .map(|&(_, _, colour)| colour)
+        .collect()
 }
 
 fn ring_lies_within_its_pen_of(ring: Rect, width: f32, control: Rect) -> bool {

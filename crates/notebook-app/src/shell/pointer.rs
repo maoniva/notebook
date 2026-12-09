@@ -79,7 +79,8 @@ impl NotebookShell {
     /// Takes a finger's press that a desktop sidebar's view is given where its contents leave it bare, which hides
     /// the toolbar. The view follows the pointer, and so does each sidebar's button, so that the notebook view's leaf
     /// under them takes a mouse's enter or move without a press through the kit's hover, which shapes the pointer and
-    /// shows the toolbar there; the mouse's events and a pen's press given here do nothing (`docs/not-yet.md`).
+    /// shows the toolbar there, so a mouse's events given here, the buttons' among them, need nothing more; a pen's
+    /// press does nothing (`docs/not-yet.md`).
     pub fn take_desktop_sidebar_pointer(&mut self, pointer: &PointerEvent) {
         if is_finger_press(pointer) {
             self.hide_toolbar_for_finger_pressed_beside_the_notebook_view(pointer.position);
