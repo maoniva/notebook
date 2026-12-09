@@ -31,8 +31,6 @@ pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
         || chosen_menu_bar_action(&event.kind).is_some()
 }
 
-/// Whether the notebook view's leaf, or the leaf around it, takes `pointer` and the wrapped screen does not: a mouse's
-/// primary press, after which the kit gives the leaf that took it every move until the release.
 fn is_taken_by_the_notebook_view_leaf(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Mouse
         && pointer.phase == PointerPhase::Down

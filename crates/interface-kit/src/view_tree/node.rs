@@ -32,6 +32,7 @@ mod laying_out;
 mod leaf_input;
 mod overlays;
 mod panned_panes;
+mod pointer_takers;
 mod pressing;
 mod row_gestures;
 mod rows;
@@ -112,14 +113,6 @@ pub struct Node<A> {
     shown_area: Rect,
     visit_timing: VisitTiming,
     _scope_owners: Vec<ScopeOwner>,
-}
-
-/// Which views are counted as taking the pointer: every one, or every one but a leaf that takes the pointer, which says
-/// itself whether it took a press it was offered and is offered no press but the primary one.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PointerTakers {
-    WithLeaves,
-    ViewsAlone,
 }
 
 struct NodeValues {
@@ -366,42 +359,6 @@ impl<A: Clone + 'static> Node<A> {
         for (index, child) in self.children.iter().enumerate() {
             child.set_hovered(under.filter(|_| topmost == Some(index)), row_hovered);
         }
-    }
-
-    pub(super) fn takes_pointer_at(&self, point: Point) -> bool {
-        self.pointer_taken_at(point, PointerTakers::WithLeaves) == Some(true)
-    }
-
-    /// Whether a view under `point` takes the pointer there, leaving out a leaf that takes the pointer.
-    pub(super) fn view_but_a_leaf_takes_pointer_at(&self, point: Point) -> bool {
-        self.pointer_taken_at(point, PointerTakers::ViewsAlone) == Some(true)
-    }
-
-    fn pointer_taken_at(&self, point: Point, counted: PointerTakers) -> Option<bool> {
-        if self.is_hidden() || !self.rect.contains(point) {
-            return None;
-        }
-        if self.hit_kind == Some(HitKind::Background) {
-            return Some(false);
-        }
-        if let Some(taken) = self
-            .children
-            .iter()
-            .rev()
-            .find_map(|child| child.pointer_taken_at(point, counted))
-        {
-            return Some(taken);
-        }
-        (self.press.is_some()
-            || self.on_pointer.is_some()
-            || self.hit_kind.is_some()
-            || self.wrapped.as_ref().is_some_and(|wrapped| {
-                wrapped.hit_kind(self.in_own_coordinates(point)) != HitKind::Background
-            })
-            || self.leaf.as_ref().is_some_and(|leaf| {
-                leaf.takes_focus() || counted == PointerTakers::WithLeaves && leaf.takes_pointer()
-            }))
-        .then_some(true)
     }
 
     /// What the topmost view under `point` that gives a hit kind says lies there. A wrapped control that answers the
