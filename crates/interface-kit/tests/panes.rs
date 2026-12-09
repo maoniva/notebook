@@ -95,8 +95,7 @@ const fn room(width: f32) -> PanesRoom {
 
 fn make_values(model: &Model) -> Values {
     let place = panes_place("panes shift", &SHARES);
-    place.lay_out(room(400.0));
-    place.jump_to(MIDDLE);
+    place.rest_in(room(400.0), MIDDLE);
     let mut under_test = model.borrow_mut();
     under_test.panes = Some(place);
     Values {
@@ -230,6 +229,28 @@ fn described_panes_under_test(values: &Values) -> View<Action> {
         ],
     )
     .panned_by_finger(values.may_pan, Action::PanStarted, Action::Settled)
+}
+
+fn two_panes_for_three_shares(values: &Values) -> View<Action> {
+    panes(
+        values.place,
+        vec![
+            Pane {
+                name: "first pane",
+                view: component("first", (), pane_content),
+            },
+            Pane {
+                name: "middle pane",
+                view: component("middle", (), pane_content),
+            },
+        ],
+    )
+}
+
+#[test]
+#[should_panic(expected = "a panes view has a pane for each of its place's shares")]
+fn a_panes_view_with_fewer_panes_than_its_place_has_shares_panics() {
+    started_with(two_panes_for_three_shares);
 }
 
 fn started_with(root: fn(&Values) -> View<Action>) -> Run {

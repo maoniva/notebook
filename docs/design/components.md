@@ -848,8 +848,8 @@ by the ticket that builds it.
   name, view }` as wide as its share of the width, holding a component of the app's in a layer of the kind `Pane`,
   and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
   `panes_place(name, shares)` while the app sets up its values. The place also holds the panes' shares, their room,
-  the pane they rest on and the finger on them, so that the view and the app, which tells the place the room
-  (`lay_out`), shows a pane (`show`), jumps to one (`jump_to`) and reads where each lies (`places`), move the same
+  the pane they rest on and the finger on them, so that the view and the app, which starts the place in its room
+  on a pane (`rest_in`), tells it a new room (`lay_out`), shows a pane (`show`), jumps to one (`jump_to`) and reads where each lies (`places`), move the same
   value (#605): set directly while the finger pans, let go at the finger's speed on
   `Motion::Settle`, and settled on the pane nearest where a scroll's momentum would bring them to rest, at most one
   from where the pan began (#513). A pan and a settle draw nothing again

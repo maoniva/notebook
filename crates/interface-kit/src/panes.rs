@@ -51,8 +51,8 @@ pub struct PanePlace {
 /// It holds the panes' shares, the room they have, the width they are laid out at, how far right of their laid-out
 /// place a finger or a settle has moved them, an animated value, the pane they rest on or head for, and the finger on
 /// them. Its user makes it in a set-up with [`panes_place`] and hands it to the [`panes`] view, which takes a finger's
-/// pan once it is [`View::panned_by_finger`]; the user tells it the room and which pane to show, and reads where each
-/// pane lies.
+/// pan once it is [`View::panned_by_finger`]; the user starts it with [`PanesPlace::rest_in`], tells it the room and
+/// which pane to show, and reads where each pane lies.
 #[derive(Clone, Copy, Debug)]
 pub struct PanesPlace {
     shares: &'static [f64],
@@ -111,6 +111,13 @@ impl PanesPlace {
         }
     }
 
+    /// Puts the panes in `room`, resting on the pane `pane` at once: how a user starts them.
+    pub fn rest_in(self, room: PanesRoom, pane: usize) {
+        self.room.set(room);
+        self.width.set(room.area.width);
+        self.jump_to(pane);
+    }
+
     /// Shows the pane `pane`: the panes head for its resting place on the spring, or go there at once with less
     /// motion.
     pub fn show(self, pane: usize) {
@@ -121,17 +128,17 @@ impl PanesPlace {
             self.jump_to(pane);
             return;
         }
-        let shift = self.rest_on(pane);
+        let shift = self.show_and_rest_shift(pane);
         self.head_for(shift);
     }
 
     /// Puts the panes at the resting place of the pane `pane` at once, with no spring.
     pub fn jump_to(self, pane: usize) {
-        let shift = self.rest_on(pane);
+        let shift = self.show_and_rest_shift(pane);
         self.jump_to_shift(shift);
     }
 
-    /// Whether nothing moves the panes without a finger.
+    /// Whether nothing moves the panes but a finger: they rest, or a finger holds or pans them.
     #[must_use]
     pub fn is_still(self) -> bool {
         !self.shift.is_running() || self.shift.state() == AnimatedState::Held
@@ -202,16 +209,16 @@ impl PanesPlace {
             .filter(|touch| touch.pointer == pointer)
     }
 
-    fn rest_on(self, pane: usize) -> f64 {
+    fn show_and_rest_shift(self, pane: usize) -> f64 {
         self.shown.set(pane);
         self.touch.set(None);
         self.resting_shift(pane)
     }
 
-    fn jump_to_shift(self, place: f64) {
-        self.goal.set(settling_at(place));
-        self.shift.hold_at(place);
-        self.shift.let_go(place, 0.0);
+    fn jump_to_shift(self, shift: f64) {
+        self.goal.set(settling_at(shift));
+        self.shift.hold_at(shift);
+        self.shift.let_go(shift, 0.0);
     }
 
     fn head_for(self, place: f64) {

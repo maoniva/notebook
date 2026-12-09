@@ -31,7 +31,7 @@ Every length is in pixels of the app area, which do not depend on the screen's d
 
 | Crate | Owns |
 |---|---|
-| `interface-kit` | `Sidebars`, one control for a middle part between a left and a right sidebar: where each lies, how wide, how far open, the spring, the swipe, the drag of an edge, and what it asks of the host's window. `PanesPlace`, the finger's pan between panes side by side. The two views those move, `panes` and `side_panels` ("The two views"). It holds no Notebook type, so it says left and right, or names no pane at all, never notes and info. |
+| `interface-kit` | `Sidebars`, one control for a middle part between a left and a right sidebar: where each lies, how wide, how far open, the spring, the swipe, the drag of an edge, and what it asks of the host's window. `PanesPlace`, the place of panes side by side: their shares, room and shown pane, and the finger's pan between them. The two views those move, `panes` and `side_panels` ("The two views"). It holds no Notebook type, so it says left and right, or names no pane at all, never notes and info. |
 | `notebook-notes-sidebar`, new, layer 4 | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the kit's controls, each naming an action, and since #334 a function returning the kit's views ("The notes sidebar as views"). |
 | `notebook-info-sidebar`, new, layer 4 | What the info sidebar shows: where each note's header sits beside its note, and the header's lines. |
 | `notebook-editor` | The fields this note adds to the interface model and the actions that change them. |
@@ -90,7 +90,8 @@ The names are a starting point for #126, which may change them as the code asks;
 
 **As built.** #126 made `Sidebars` the desktop's arrangement alone. #140 made the strip a kit control of its own,
 which shares no state with `Sidebars`, and #336 made it `Panes`, which knows no sidebar: it holds the finger's pan and
-its reach over panes of the shares it is given. #605 moved that into the panes view's `PanesPlace` and removed `Panes`. Since #567 the strip's panes view takes the finger's pan itself, as
+its reach over panes of the shares it is given. #605 moved that into the panes view's `PanesPlace` and removed
+`Panes`. Since #567 the strip's panes view takes the finger's pan itself, as
 `View::panned_by_finger(may_pan, on_pan_started, on_settled)` (`docs/design/components.md`, "The panes"): the shell
 writes whether a pan may start into a property, and hears a pan's start and the pane the strip settles on, with the
 lift's time, as actions. Its shift is the kit's animated value (`docs/design/components.md`, "Animation"), kept in a
