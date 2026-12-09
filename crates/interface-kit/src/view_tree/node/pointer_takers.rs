@@ -7,6 +7,7 @@ use crate::view_tree::node::Node;
 enum PointerTakers {
     WithPointerLeaves,
     WithoutPointerLeaves,
+    PassingFollowers,
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -21,8 +22,15 @@ impl<A: Clone + 'static> Node<A> {
         self.pointer_taken_at(point, PointerTakers::WithoutPointerLeaves) == Some(true)
     }
 
+    pub(in crate::view_tree) fn takes_hover_at(&self, point: Point) -> bool {
+        self.pointer_taken_at(point, PointerTakers::PassingFollowers) == Some(true)
+    }
+
     fn pointer_taken_at(&self, point: Point, takers: PointerTakers) -> Option<bool> {
-        if self.is_hidden() || !self.rect.contains(point) {
+        if self.is_hidden()
+            || !self.rect.contains(point)
+            || takers == PointerTakers::PassingFollowers && self.on_pointer.is_some()
+        {
             return None;
         }
         if self.hit_kind == Some(HitKind::Background) {
@@ -44,7 +52,7 @@ impl<A: Clone + 'static> Node<A> {
             })
             || self.leaf.as_ref().is_some_and(|leaf| {
                 leaf.takes_focus()
-                    || (takers == PointerTakers::WithPointerLeaves && leaf.takes_pointer())
+                    || (takers != PointerTakers::WithoutPointerLeaves && leaf.takes_pointer())
             }))
         .then_some(true)
     }

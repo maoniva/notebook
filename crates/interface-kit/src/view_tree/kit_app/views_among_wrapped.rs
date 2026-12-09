@@ -55,6 +55,15 @@ pub const fn cancelled(pointer: &PointerEvent) -> PointerEvent {
     }
 }
 
+/// The Leave of `pointer`, sent to what it was over.
+pub const fn leave_of(pointer: &PointerEvent) -> PointerEvent {
+    PointerEvent {
+        phase: PointerPhase::Leave,
+        button: None,
+        ..*pointer
+    }
+}
+
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_among_wrapped(&mut self, event: &HostEvent) -> (EventOutcome, bool) {
         if self.offer_finger_held_by_panes(event) {

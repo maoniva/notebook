@@ -83,6 +83,20 @@ impl<A: Clone + 'static> Node<A> {
 
     /// The leaf of the topmost view under `point` that takes the pointer there, and its place in the app area.
     pub fn leaf_at(&self, point: Point) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.leaf_of_topmost_taker_at(point, Self::takes_pointer_at)
+    }
+
+    /// The leaf of the topmost view under `point` that takes the pointer there, passing over the views that follow
+    /// the pointer, as a mouse's move without a press does, and its place in the app area.
+    pub fn leaf_hovered_at(&self, point: Point) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.leaf_of_topmost_taker_at(point, Self::takes_hover_at)
+    }
+
+    fn leaf_of_topmost_taker_at(
+        &self,
+        point: Point,
+        takes_at: fn(&Self, Point) -> bool,
+    ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         if !self.rect.contains(point) {
             return None;
         }
@@ -90,9 +104,9 @@ impl<A: Clone + 'static> Node<A> {
             .children
             .iter()
             .rev()
-            .find(|child| child.takes_pointer_at(point))
+            .find(|child| takes_at(child, point))
         {
-            return topmost.leaf_at(point);
+            return topmost.leaf_of_topmost_taker_at(point, takes_at);
         }
         self.leaf
             .as_ref()

@@ -3,6 +3,7 @@ use host_contract::{
 };
 
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::views_among_wrapped::leave_of;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::OnPointer;
 
@@ -79,13 +80,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if moving {
             self.tree.followers_under(pointer.position, &mut over);
         }
-        let left = PointerEvent {
-            phase: PointerPhase::Leave,
-            ..*pointer
-        };
+        let leave = leave_of(pointer);
         for (path, on_pointer) in &self.following.over {
             if !over.iter().any(|(still, _)| still == path) {
-                self.requests.send(on_pointer(left, time));
+                self.requests.send(on_pointer(leave, time));
             }
         }
         for (_, on_pointer) in &over {
