@@ -91,8 +91,8 @@ pub trait Leaf<A>: 'static {
     }
 
     /// Takes the pointer, in its own coordinates: a press whose point lies on it, when no view over it takes the
-    /// pointer there, and, once it took the press, every move until the pointer is released or cancelled. No other
-    /// button's press or release reaches it, not even while it holds the pointer. Says whether it used it; a press it
+    /// pointer there, and, once it took the press, every pointer event of the primary button up to and including the
+    /// release or a cancel. No other button's press or release reaches it, not even while it holds the pointer. Says whether it used it; a press it
     /// uses is the views' presses no more.
     fn pointer(
         &self,
@@ -127,8 +127,8 @@ pub trait Leaf<A>: 'static {
         false
     }
 
-    /// Whether a primary press on its rectangle reaches its [`Leaf::pointer`] where no view over it takes the pointer,
-    /// as on a view that runs its own selection.
+    /// Whether it takes a primary press on its rectangle, where no view over it takes the pointer, even when it takes
+    /// no focus and its view gives no hit kind, as a view that runs its own selection does.
     fn takes_pointer(&self) -> bool {
         false
     }
