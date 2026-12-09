@@ -16,8 +16,7 @@ use interface_kit::{
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
-    NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenuItem,
-    SwitcherLook,
+    NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenuItem, SwitcherLook,
 };
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;

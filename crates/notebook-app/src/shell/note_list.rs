@@ -1,5 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use drawing::{Colour, DisplayList};
 use host_contract::{HostRequest, HostTime};
 use interface_kit::{Eased, RowReveal, SidebarSide};
 use notebook_editor::NoteListShows;
@@ -7,9 +6,9 @@ use notebook_library::OpenLibrary;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     FoundNote, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow,
-    NoteRowMenu, NoteRowPress, NotebookSwitcher, NotesSidebarDialog, NotesSidebarMenu, NotesSidebarHeader, NotesSidebarHeaderPlace, NotesSidebarLook,
-    NotesSidebarMenuOpener, NotesSidebarOnStrip, SearchFieldPlace, SwitcherLook,
-    strip_trailing_gutter,
+    NoteRowMenu, NoteRowPress, NotebookSwitcher, NotesSidebarDialog, NotesSidebarHeader,
+    NotesSidebarHeaderPlace, NotesSidebarLook, NotesSidebarMenu, NotesSidebarMenuOpener,
+    NotesSidebarOnStrip, SearchFieldPlace, SwitcherLook, strip_trailing_gutter,
 };
 use notebook_store::NoteSummary;
 use reactive_values::{Reactive, Readable};
@@ -17,9 +16,7 @@ use reactive_values::{Reactive, Readable};
 use super::NotebookShell;
 
 use super::toolbar::theme_for;
-use crate::theme::{
-    FOOT_FOLLOWS_KEYBOARD, STRIP_FADE_ABOVE_COVERED_BOTTOM, STRIP_FADE_BELOW_COVERED_TOP,
-};
+use crate::theme::FOOT_FOLLOWS_KEYBOARD;
 
 impl NotebookShell {
     /// The note list's scrolled place, or `None` while the notes sidebar shows none of it.
@@ -233,7 +230,7 @@ impl NotebookShell {
         };
         let mut over_list = DisplayList::new();
         if let Some(fades) = sources.strip_fades {
-            draw_strip_list_fades(fades, paper, &mut over_list);
+            super::strip_list_fades::draw_strip_list_fades(fades, paper, &mut over_list);
         }
         let swipes = sources.primary_pointer == host_contract::PointerKind::Finger;
         let found_gone = self.search_found().map_or_else(Vec::new, |(_, gone)| gone);
@@ -242,22 +239,6 @@ impl NotebookShell {
             .with_row_menu(sources.row_menu)
             .with_menu(sources.menu)
             .with_dialog(sources.dialog)
-    }
-
-    /// Where the strip's fades lie over the note list, or `None` while it shows none.
-    #[must_use]
-    pub fn strip_list_fades(&self) -> Option<StripListFades> {
-        let state = self
-            .host_state
-            .filter(|_| self.sidebars.strip.is_some() && self.notes_sidebar_shows())?;
-        let place = self
-            .notes_sidebar_place()
-            .map(super::sidebars::place_in_own_coordinates)?;
-        Some(StripListFades {
-            room: place.content.overlap(place.shown)?,
-            content: place.content,
-            covered: state.area.covered,
-        })
     }
 
     /// The menu open on a row of the note list.
@@ -447,47 +428,13 @@ pub struct NoteListLookSources {
     /// The host's primary pointer, whose rows are swiped when it is a finger.
     pub primary_pointer: host_contract::PointerKind,
     /// Where the strip's fades lie over it.
-    pub strip_fades: Option<StripListFades>,
+    pub strip_fades: Option<super::StripListFades>,
     /// The menu open on a row.
     pub row_menu: Option<NoteRowMenu>,
     /// The menu open in the notes sidebar.
     pub menu: Option<NotesSidebarMenu>,
     /// The dialog open over the notes sidebar.
     pub dialog: Option<NotesSidebarDialog>,
-}
-
-/// Where the strip's fades lie over the note list: across the `room` the sidebar shows of its `content`, below the
-/// platform's band at the top and above its band at the bottom, as `covered` says.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StripListFades {
-    room: Rect,
-    content: Rect,
-    covered: geometry::Insets,
-}
-
-fn draw_strip_list_fades(fades: StripListFades, paper: Colour, display_list: &mut DisplayList) {
-    let StripListFades {
-        room,
-        content,
-        covered,
-    } = fades;
-    let top_depth = covered.top + STRIP_FADE_BELOW_COVERED_TOP;
-    let bottom_depth = covered.bottom + STRIP_FADE_ABOVE_COVERED_BOTTOM;
-    let (left, width) = (room.origin.x, room.size.width);
-    display_list.push(DisplayItem::FillRectFadingDown {
-        rect: Rect::new(
-            Point::new(left, content.origin.y),
-            Size::new(width, top_depth),
-        ),
-        colour: paper,
-    });
-    display_list.push(DisplayItem::FillRectFadingUp {
-        rect: Rect::new(
-            Point::new(left, content.origin.y + content.size.height - bottom_depth),
-            Size::new(width, bottom_depth),
-        ),
-        colour: paper,
-    });
 }
 
 pub(super) fn note_list_rows<'a>(

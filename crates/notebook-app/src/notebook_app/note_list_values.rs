@@ -13,8 +13,6 @@ use crate::shell::{NoteListLookSources, NotebookShell, StripListFades};
 const NOTE_LIST_LOOK: &str = "note list look";
 const NOTE_ROWS: &str = "note rows";
 
-/// The note list's look and rows, derived values worked out from the note list only when one of its revisions or
-/// another of their sources changed, and the sources the shell holds, stamped.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct NoteListValues {
     pub(super) look: Derived<NoteListLook>,
