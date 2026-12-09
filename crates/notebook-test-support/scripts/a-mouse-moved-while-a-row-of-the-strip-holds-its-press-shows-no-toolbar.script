@@ -1,0 +1,23 @@
+# On an iPhone or an iPad with a mouse, a mouse pressed on a row of the notes sidebar on the strip is held by the row,
+# so its moves over the sidebar's pane until the release follow no hover: they show no toolbar hidden over a selection.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body "Dinner with Alex."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+press list row 1
+platform selects 0 to 5
+refresh
+expect no toolbar
+move pointer to 200 500
+refresh
+expect no toolbar

@@ -456,17 +456,19 @@ notebook view's leaf under them, which shapes the pointer and shows the toolbar 
 holds the toolbar back over a sidebar's edge. A desktop sidebar's view takes a primary press where its contents leave it
 bare and holds it until the button lifts, so a drag begun there hovers nothing it passes over. A primary press that any
 view following the pointer takes, the toolbar's and a sidebar's edge's among them, hides the focus ring as any press
-does. The root's news of every pointer, which the kit sends before any view takes the event, hides the toolbar for a
-finger's press over any sidebar, desktop or on the strip, whichever view takes it, a row that holds it shared among
-them, as for one on the notebook view; a mouse's or a pen's press there does nothing. Over a sidebar pane of the strip,
-where no leaf lies, that news also shapes the pointer and shows the toolbar for a mouse's enter or move with no
-selection being dragged (#580). The wrapped screen `notebook view screen`, which describes nothing, takes every mouse's
+does. The root's news of every pointer, which the kit sends before any view takes the event and the shell applies
+after the wrapped screen, the views and the leaf have taken it, hides the toolbar for a finger's press over any
+sidebar, desktop or on the strip, whichever view takes it, a row that holds it shared among them, as for one on the
+notebook view, but for a press on the toolbar where it floats over a sidebar; a mouse's or a pen's press there does
+nothing. Over a sidebar pane of the strip, where no leaf lies, that news also shapes the pointer and shows the toolbar
+for a mouse's enter or move with no mouse button held, so a press a row, the toolbar or the leaf holds hovers nothing
+it passes over (#580). The wrapped screen `notebook view screen`, which describes nothing, takes every mouse's
 leave of the window and cancel with no hold on, for which the hovered leaf is given a leave too, so the shell may take
 one twice, which does no harm; it also takes a press of another button than the primary and the secondary, a release
 of any button with no hold on, as the secondary's after a press no view used or the primary's after a press the leaf
 did not use, which would end a selection still going for the primary's, the pull's input, and a host scroller's
-events, the toolbar row's among them, which it offers every input event but a scroll first. It takes no finger's or
-pen's event and no mouse's enter or move.
+events, the toolbar row's among them, which it offers every input event but a scroll first. It takes for itself no
+finger's or pen's event and no mouse's enter or move.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the
