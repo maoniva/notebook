@@ -250,7 +250,6 @@ fn a_second_button_pressed_and_released_while_a_view_holds_the_pointer_leaves_it
 #[test]
 fn a_second_button_pressed_off_a_view_holding_the_pointer_reaches_no_wrapped_control_under_it() {
     let mut app = app_with_root(pad_over_wrapped);
-    WRAPPED_POINTERS.with_borrow_mut(Vec::clear);
     let secondary = |phase| PointerEvent {
         button: Some(PointerButton::Secondary),
         ..mouse(phase, 250.0, 150.0)

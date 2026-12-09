@@ -79,23 +79,34 @@ pub(in crate::script) fn check_focus_not_drawn(
     Ok(())
 }
 
-fn rings_in_either_appearance(frame: &Frame) -> Vec<(Rect, f32, Colour)> {
+#[derive(Clone, Copy)]
+struct DrawnRing {
+    bounds: Rect,
+    pen_width: f32,
+    colour: Colour,
+}
+
+fn rings_in_either_appearance(frame: &Frame) -> Vec<DrawnRing> {
     let ring_colours = [Appearance::Light, Appearance::Dark].map(|each| themes(each).1.focus_ring);
     drawn_items(frame)
         .into_iter()
         .filter(|item| ring_colours.contains(&item.colour))
         .filter_map(|item| match item.shape {
-            DrawnShape::Stroke { width } => Some((item.bounds, width, item.colour)),
+            DrawnShape::Stroke { width } => Some(DrawnRing {
+                bounds: item.bounds,
+                pen_width: width,
+                colour: item.colour,
+            }),
             _ => None,
         })
         .collect()
 }
 
-fn colours_of_rings_around(rings: &[(Rect, f32, Colour)], control: Rect) -> Vec<Colour> {
+fn colours_of_rings_around(rings: &[DrawnRing], control: Rect) -> Vec<Colour> {
     rings
         .iter()
-        .filter(|&&(ring, width, _)| ring_lies_within_its_pen_of(ring, width, control))
-        .map(|&(_, _, colour)| colour)
+        .filter(|ring| ring_lies_within_its_pen_of(ring.bounds, ring.pen_width, control))
+        .map(|ring| ring.colour)
         .collect()
 }
 

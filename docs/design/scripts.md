@@ -254,8 +254,9 @@ the records the app keeps of what it meant to draw. These read the display list,
 `expect block tops`, `expect blocks drawn at`, `expect note … drawn at`, `expect lifted item drawn at`, `expect no
 drift`, `expect list numbers`, `expect caret drawn at`, `expect no caret drawn`, `expect selection drawn` and `expect
 no selection drawn`, `expect found word drawn` and `expect no found word drawn`, `expect focus on <control> drawn`
-and `expect focus on <control> not drawn`, and `expect toolbar at`. `expect frame like`, `expect over the selection like` and the device pixel expectations draw
-it into pixels. `expect blocks drawn` passes when the frame drew a glyph run labelled with a block.
+and `expect focus on <control> not drawn`, and `expect toolbar at`. `expect frame like`, `expect over the selection
+like` and the device pixel expectations draw it into pixels. `expect blocks drawn` passes when the frame drew a glyph
+run labelled with a block.
 `expect paper in place of blocks` and `expect chosen heading at` still read the app's records (`docs/not-yet.md`), and those
 that say a state rather than a drawing stay on the app: `expect viewport offset`, `expect bounce`, `expect no toolbar` (the toolbar is not shown
 taking presses, though it may still be drawn fading out), `expect
@@ -414,8 +415,8 @@ step the runner reads the descriptions, and a control described with an empty la
 the scene line `controls <page>` with the page `list`, `press key`, `reads` and `counts`. Built by #132: the page `calendar`. Built by #130: the pages
 `field` and `dialog`, `has problem`, `expect focus on` (without `drawn`), `expect field selection`, the rule for a
 dialog, and on a page of controls `type`, the input method's steps, `expect composing range` and `expect clipboard
-plain text`. Built by #360: `expect focus on <control> drawn`. Built by #573: `expect focus on <control> not drawn`. `finger moves` and `finger up` come with the tickets
-that need them.
+plain text`. Built by #360: `expect focus on <control> drawn`. Built by #573: `expect focus on <control> not drawn`.
+`finger moves` and `finger up` come with the tickets that need them.
 
 A control is written `<role> "<label>"`:
 
@@ -546,7 +547,7 @@ Every step means what it means on the test host, with these differences:
   gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but
   leaves the window where it is, since it is the same window.
 - A script with a `finger` or `second finger` step, or `tap at`, is not run, as one with a step only the test host can
-  take: no driven window passes touches. `finger pans` fails the step.
+  take: no driven window passes touches (`docs/not-yet.md`). `finger pans` fails the step.
 - A script with `pointer leaves at` or `pointer cancelled at` is not run, as one with a step only the test host can
   take: the Linux host does not pass on winit's `CursorLeft`, and neither driven window has a call for a mouse's leave
   or cancel (`docs/not-yet.md`).

@@ -378,6 +378,10 @@ pub fn is_same_leaf<A>(leaf: &Rc<dyn Leaf<A>>, other: &Rc<dyn Leaf<A>>) -> bool 
     leaf_identity(leaf) == leaf_identity(other)
 }
 
-pub fn leaf_identity<A>(leaf: &Rc<dyn Leaf<A>>) -> *const () {
-    Rc::as_ptr(leaf).cast::<()>()
+/// Which leaf a shared handle points to, compared by the pointer and kept apart from the handle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LeafIdentity(*const ());
+
+pub fn leaf_identity<A>(leaf: &Rc<dyn Leaf<A>>) -> LeafIdentity {
+    LeafIdentity(Rc::as_ptr(leaf).cast::<()>())
 }

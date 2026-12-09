@@ -413,11 +413,11 @@ rests the chrome, follows storage and moves the scroller, and what that leaves g
 swipe. The leaf does not cover the whole app area: on the strip it lies in the middle pane, and at the root its group
 offset moves it up by the part of a point the host's scroller lies past a whole one, leaving that thin a band along the
 bottom. So a leaf of the whole app area under it, `scroll around the notebook view`, takes for the notebook view's
-scroll a scroll that no view over it took, as the wrapped screen took every scroll wherever it lay: one over a sidebar
+scroll a scroll that no view over it took: one over a sidebar
 pane of the strip or in that band. At the root the notebook view's leaf is offered a scroll in its rectangle before
 `scroll around the notebook view` and always takes that, so the notebook view's leaf, not the leaf around it, takes a
 scroll over a desktop sidebar that the sidebar's views leave. The kit's scroll views are offered a scroll before these
-leaves, where the wrapped screen took one over the notebook view before them; a wheel and a gesture's start test a
+leaves; a wheel and a gesture's start test a
 scroll view's region, so none of them takes a scroll over the notebook view, and where the app scrolls its own views
 a gesture a sidebar's list took stays with the list to its end even once its later events lie over the notebook view.
 It takes a mouse's primary press through `pointer` (#576), with the new note control's press and the list drag's, since
@@ -426,7 +426,7 @@ over it takes, and once it uses the press every pointer event of the primary but
 cancel, so a selection drag that leaves the notebook view, or scrolls it past the viewport, stays with it. It takes the
 secondary press the same way, which shows the toolbar and gives it the focus over note text (#577), but only the press:
 once it used one, the views hold the pointer, so the moves with the secondary button held and its release reach nothing,
-neither the leaf nor the wrapped screen, and show no pointer shape. The kit offers a secondary press only to a leaf that
+not the leaf, and show no pointer shape. The kit offers a secondary press only to a leaf that
 takes the pointer, never to one that only takes the focus, such as a text field's, and none while a press of a view, a
 row or a leaf, or a drag, is held: a right click then shows no toolbar and moves no focus, though its release ends a
 row's hold and a view's held press, and during a view's drag the drag keeps it. Only a primary or a secondary press on
@@ -476,8 +476,8 @@ secondary's after a press no view used or the primary's after a press the leaf d
 host `Ignored` (#582). The root's news of every pointer ends a selection still going for a mouse's primary release,
 which matters only for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an event of the
 held pointer. So a right click during the leaf's hold of the primary press reaches nothing, its release too, and leaves
-the drag to the primary button. The wrapped screen `notebook view screen` describes nothing, takes no event and offers
-none to the toolbar row's scroll view (#584). A finger's drag over the toolbar's row, where the app scrolls its own
+the drag to the primary button. Nothing of the notebook is wrapped: the wrapped screen `notebook view screen`, the last
+of today's screens, took nothing once #584 moved its last input, and #573 removed it from the root. A finger's drag over the toolbar's row, where the app scrolls its own
 views, goes to the toolbar's views, which lie over the notebook view and, while its more menu is closed, offer it to the
 row's scroll view before its controls. The row's scroll view hears only the presses the toolbar's views take, so a
 second finger's press over the notebook view leaves a first finger's drag on the row going. A host scroller's moves,
@@ -618,8 +618,9 @@ and the wrapped controls'.
 **Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
 state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
 `WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. The notebook has
-one left until #528, `notebook view screen`, which holds nothing since #584; the notebook view's leaf holds the state
-through `WrappedShared`. So:
+none left since #573, which removed `notebook view screen`, the last, once it held nothing (#584); the notebook view's
+leaf holds the state through `WrappedShared`. What follows holds for any app with a wrapped control, and the kit's
+tests keep it. So:
 
 - A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
   settled event reaches no wrapped control under it, no view, and not `other_events`. The kit offers an event to the
@@ -649,7 +650,7 @@ root that holds no wrapped control lies among the wrapped screens. So:
   it. A mouse's press, either button, on a view that takes the pointer there is the views' even when no view takes the
   press itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does not reach
   the notebook view (#563), nor a right click on the toolbar's bar; a finger's or a pen's press with nothing to take it
-  still goes on to them, which on the desktop's sidebars only hides the toolbar, and no desktop host sends one. A
+  still goes on to them. A
   pointer pressed on the views stays theirs until it is let go, with every other event going as before. A press on a
   leaf that takes the pointer only through `Leaf::takes_pointer` is the exception: the leaf, offered a press of either
   button, says itself whether it used it, and one it does not use goes on to the wrapped controls under.

@@ -3,6 +3,8 @@ use std::collections::BTreeSet;
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
 
+use crate::view_tree::leaf::LeafIdentity;
+
 /// Which kind of part a view's layer is. The kit keeps it on the view that declares it; nothing reads which kind it
 /// is yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,7 +85,7 @@ pub struct FrameDrawing {
     pub scale: f32,
     pub scale_stamp: u64,
     pub shown_area: Rect,
-    pub selection_views_leaf: Option<*const ()>,
+    pub selection_views_leaf: Option<LeafIdentity>,
 }
 
 /// What one layer's views add up to while the frame is drawn: the newest stamp they read, what their items cover, in
