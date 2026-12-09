@@ -25,8 +25,8 @@ use super::screen_events::is_app_event;
 /// the toolbar row's and the sideways swipe, the platform's editing events and the replies to the services the shell
 /// drains, and views describe it. The menu bar's choices, and a key for an action that applies wherever the focus is
 /// with the focus off the notebook view, go to the app's other events. It takes for itself no mouse's enter or move and
-/// no finger's or pen's event: the root's news of every pointer hides the toolbar for a finger's press over a sidebar
-/// but on the toolbar, and shapes the pointer and shows the toolbar for a mouse's enter or move with no mouse button
+/// no finger's or pen's event: the root's news of every pointer hides the toolbar for a finger's press over a sidebar,
+/// except on the toolbar, and shapes the pointer and shows the toolbar for a mouse's enter or move with no mouse button
 /// held over a sidebar pane of the strip, while the notebook view's leaf takes one over the desktop sidebars and the
 /// sidebars' buttons through the kit's hover, since those views follow the pointer and the hover passes over them. It
 /// takes every mouse's leave of the window and cancel with no hold on, for which the hovered leaf is given a leave too,

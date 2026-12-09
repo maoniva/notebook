@@ -1,5 +1,7 @@
 # On the iPhone, with the strip panned to the info sidebar, the toolbar floats over the sidebar's pane. A finger's tap
-# on the toolbar there goes to the toolbar and keeps it shown, though a press on the pane beside it hides it.
+# on the toolbar there goes to the toolbar and keeps it shown, though a press on the pane beside it hides it. The
+# toolbar's tap shows it again even when the root's news of every pointer hides it at the press, so this script holds
+# the result and not the news leaving the toolbar's press out.
 
 note
   body "Lunch with Sam on March 14 at noon."

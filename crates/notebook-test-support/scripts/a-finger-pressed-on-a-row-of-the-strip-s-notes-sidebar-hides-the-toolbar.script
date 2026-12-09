@@ -1,5 +1,5 @@
 # On the iPhone a finger pressed on a row of the notes sidebar on the strip hides the toolbar, as one pressed on the
-# sidebar's bare fill or on the notebook view's paper does. The row holds the press, and the app's news of every
+# sidebar's bare fill or on the notebook view's paper does. The row holds the press, and the root's news of every
 # pointer hides the toolbar for it all the same.
 
 note

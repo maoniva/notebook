@@ -18,6 +18,7 @@ press list row 1
 platform selects 0 to 5
 refresh
 expect no toolbar
+expect strip offset 400
 move pointer to 200 500
 refresh
 expect no toolbar

@@ -88,6 +88,7 @@ impl NotebookShell {
         pointer: &PointerEvent,
         time: HostTime,
     ) {
+        self.track_mouse_button_held(pointer);
         self.hide_toolbar_for_finger_pressed_on_a_sidebar(pointer);
         self.follow_mouse_hover_over_the_strip_side_panes(pointer, time);
     }
@@ -100,23 +101,27 @@ impl NotebookShell {
         }
     }
 
-    fn follow_mouse_hover_over_the_strip_side_panes(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-    ) {
+    fn track_mouse_button_held(&mut self, pointer: &PointerEvent) {
         if pointer.kind != PointerKind::Mouse {
             return;
         }
         match pointer.phase {
             PointerPhase::Down => self.mouse_button_held = true,
             PointerPhase::Up | PointerPhase::Cancel => self.mouse_button_held = false,
-            PointerPhase::Enter | PointerPhase::Move
-                if !self.mouse_button_held && self.strip_side_panes_hold(pointer.position) =>
-            {
-                self.follow_mouse_hover(pointer.position, time);
-            }
             _ => {}
+        }
+    }
+
+    fn follow_mouse_hover_over_the_strip_side_panes(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) {
+        if is_mouse_enter_or_move(pointer)
+            && !self.mouse_button_held
+            && self.strip_side_panes_hold(pointer.position)
+        {
+            self.follow_mouse_hover(pointer.position, time);
         }
     }
 
@@ -273,4 +278,9 @@ impl NotebookShell {
 
 pub(super) fn is_finger_press(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down
+}
+
+pub(super) fn is_mouse_enter_or_move(pointer: &PointerEvent) -> bool {
+    pointer.kind == PointerKind::Mouse
+        && matches!(pointer.phase, PointerPhase::Enter | PointerPhase::Move)
 }

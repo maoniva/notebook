@@ -461,8 +461,8 @@ after the wrapped screen, the views and the leaf have taken it, hides the toolba
 sidebar, desktop or on the strip, whichever view takes it, a row that holds it shared among them, as for one on the
 notebook view, but for a press on the toolbar where it floats over a sidebar; a mouse's or a pen's press there does
 nothing. Over a sidebar pane of the strip, where no leaf lies, that news also shapes the pointer and shows the toolbar
-for a mouse's enter or move with no mouse button held, so a press a row, the toolbar or the leaf holds hovers nothing
-it passes over (#580). The wrapped screen `notebook view screen`, which describes nothing, takes every mouse's
+for a mouse's enter or move with no mouse button held, so that news hovers nothing while a press a row or the toolbar
+holds passes over a pane (#580). The wrapped screen `notebook view screen`, which describes nothing, takes every mouse's
 leave of the window and cancel with no hold on, for which the hovered leaf is given a leave too, so the shell may take
 one twice, which does no harm; it also takes a press of another button than the primary and the secondary, a release
 of any button with no hold on, as the secondary's after a press no view used or the primary's after a press the leaf
