@@ -25,7 +25,9 @@ use crate::script::input_method_steps::{
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
-use crate::script::mouse_leave_steps::{MOUSE_LEAVE_AND_CANCEL_STEPS, MouseGone};
+use crate::script::mouse_leave_and_cancel_steps::{
+    MOUSE_LEAVE_AND_CANCEL_STEPS, MouseLeaveOrCancel,
+};
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
@@ -79,12 +81,13 @@ pub enum Step {
 }
 
 impl Step {
-    /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
-    /// the platform's appearance, how far its window can grow, its menu bar, when its own gestures drag the
-    /// selection, and a remote change from a scripted sync engine.
+    /// Whether only the test host can take the step: one that tells the app what a real platform decides itself, the
+    /// platform's appearance, how far its window can grow, its menu bar, when its own gestures drag the selection, and
+    /// a remote change from a scripted sync engine; or a mouse's leave of the window or its cancel, which the Linux
+    /// host does not pass on from winit and no driven window has a call for.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
-            Self::Input(InputStep::Appearance(_) | InputStep::MouseGone(..))
+            Self::Input(InputStep::Appearance(_) | InputStep::MouseLeaveOrCancel(..))
             | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
             | Self::MenuBar(MenuBarStep::Choose(_))
             | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. })
@@ -117,7 +120,7 @@ pub enum InputStep {
     AppArea(Size),
     Wait(Duration),
     Pointer(PointerStep, PointerPlace),
-    MouseGone(MouseGone, Point),
+    MouseLeaveOrCancel(MouseLeaveOrCancel, Point),
     WindowFocus(bool),
     Appearance(Appearance),
     LaunchAgain(Option<SavedAnchor>),

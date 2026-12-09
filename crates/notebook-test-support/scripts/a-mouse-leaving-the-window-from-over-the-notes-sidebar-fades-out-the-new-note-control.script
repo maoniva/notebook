@@ -1,6 +1,7 @@
 # The new note control shown under the mouse over the open notes sidebar, whose place runs across the bottom of the
-# notebook view, fades out once the mouse leaves the window past the sidebar. The leave leaves the pointer's shape as
-# it was.
+# notebook view, fades out once the mouse leaves the window past the sidebar. The kit's hover passes over the
+# sidebar's view to the notebook view's leaf, so the leaf is hovered there and is given the leave, as over the notebook
+# view. The leave leaves the pointer's shape as it was.
 
 note
   body "Milk"

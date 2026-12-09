@@ -462,16 +462,19 @@ sidebar, desktop or on the strip, whichever view takes it, a row that holds it s
 notebook view, but for a press on the toolbar where it floats over a sidebar; a mouse's or a pen's press over a sidebar
 does nothing. Over a sidebar pane of the strip, where no leaf lies, that news also shapes the pointer and shows the
 toolbar for a mouse's enter or move with no mouse button held, so that news hovers nothing while any mouse button is
-held, as when a press a row or the toolbar holds passes over a pane (#580). A mouse's leave of the window, and its cancel with no hold on, reach the shell once,
-as the leave the kit gives the hovered leaf, which clears the new note control's hover; a mouse that leaves from over a
+held, as when a press a row or the toolbar holds passes over a pane (#580). A mouse's leave of the window, and its
+cancel with no hold on, reach each part of the shell once: the leave the kit gives the hovered leaf clears the new note
+control's hover, and the root's news of every pointer fades the chrome for the leave; a mouse that leaves from over a
 sidebar pane of the strip, where no leaf lies, left the leaf when it moved onto the pane, so there is nothing hovered
-left to clear. A leave leaves the pointer's shape as it was, which the next move over the app area sets again. The root's news of every pointer takes a mouse's cancel with no mouse button held and ends a selection
-still going, while with a button held the leaf that holds the pointer is given the cancel itself (#581). The wrapped
-screen `notebook view screen`, which describes nothing, takes a press of another button than the primary and the
-secondary, a release of any button with no hold on, as the secondary's after a press no view used or the primary's
-after a press the leaf did not use, which would end a selection still going for the primary's, the pull's input, and a
-host scroller's events, the toolbar row's among them, which it offers every input event but a scroll first. It takes
-for itself no finger's or pen's event and no mouse's enter, move, leave or cancel.
+left to clear. A leave leaves the pointer's shape as it was, which the next move over the app area sets again. The
+root's news of every pointer takes a mouse's cancel with no mouse button held and ends a selection still going, while
+with a button held the leaf that holds the pointer is given the cancel itself (#581); the shell no longer remembers the
+selection's note for a cancel with no hold on, which changes no selection. The wrapped screen `notebook view screen`,
+which describes nothing, takes a press of another button than the primary and the secondary, a release of any button
+with no hold on, as the secondary's after a press no view used or the primary's after a press the leaf did not use,
+which would end a selection still going for the primary's, the pull's input, and a host scroller's events, the toolbar
+row's among them, which it offers every input event but a scroll first. It takes for itself no finger's or pen's event
+and no mouse's enter, move, leave or cancel.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the

@@ -100,21 +100,29 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn follow_mouse_buttons(&mut self, pointer: &PointerEvent) {
-        if pointer.kind != PointerKind::Mouse {
-            return;
+    pub(super) fn end_selection_for_mouse_cancel_with_no_button_held(
+        &mut self,
+        pointer: &PointerEvent,
+    ) {
+        let button_held_before = self.record_mouse_button_held(pointer);
+        if pointer.kind == PointerKind::Mouse
+            && pointer.phase == PointerPhase::Cancel
+            && !button_held_before
+        {
+            self.cancel_selecting();
         }
-        match pointer.phase {
-            PointerPhase::Down => self.mouse_button_held = true,
-            PointerPhase::Up => self.mouse_button_held = false,
-            PointerPhase::Cancel => {
-                if !self.mouse_button_held {
-                    self.cancel_selecting();
-                }
-                self.mouse_button_held = false;
+    }
+
+    fn record_mouse_button_held(&mut self, pointer: &PointerEvent) -> bool {
+        let held_before = self.mouse_button_held;
+        if pointer.kind == PointerKind::Mouse {
+            match pointer.phase {
+                PointerPhase::Down => self.mouse_button_held = true,
+                PointerPhase::Up | PointerPhase::Cancel => self.mouse_button_held = false,
+                PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => {}
             }
-            PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => {}
         }
+        held_before
     }
 
     fn follow_mouse_hover_over_the_strip_side_panes(
