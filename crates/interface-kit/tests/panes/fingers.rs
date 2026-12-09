@@ -16,7 +16,7 @@ use super::{
     Action, Asked, FIRST, FingerHeard, MIDDLE, Run, Values, fill_pane, pane_content, panes_with,
     started, started_with,
 };
-use crate::support::pointer;
+use crate::support::{finger_of, pointer};
 use crate::view_tree::at;
 
 fn toolbar_content(_: ()) -> View<Action> {
@@ -445,10 +445,7 @@ fn a_mouse_never_pans_the_panes() {
 }
 
 fn second_finger(phase: PointerPhase, x: f32) -> PointerEvent {
-    PointerEvent {
-        pointer: PointerId(1),
-        ..pointer(PointerKind::Finger, phase, x, 300.0)
-    }
+    finger_of(1, phase, x, 300.0)
 }
 
 #[test]
@@ -528,12 +525,10 @@ fn panes_with_a_pointer_taking_leaf(values: &Values) -> View<Action> {
 
 impl Run {
     fn finger_of(&mut self, finger: u64, phase: PointerPhase, x: f32, millis: u64) {
-        let event = PointerEvent {
-            pointer: PointerId(finger),
-            ..pointer(PointerKind::Finger, phase, x, 300.0)
-        };
-        self.app
-            .handle_event(at(millis, HostEventKind::Pointer(event)));
+        self.app.handle_event(at(
+            millis,
+            HostEventKind::Pointer(finger_of(finger, phase, x, 300.0)),
+        ));
     }
 }
 

@@ -81,12 +81,10 @@ impl NotebookShell {
 
     pub(super) fn hide_toolbar_for_finger_pressed_beside_the_notebook_view(
         &mut self,
-        pointer: &PointerEvent,
+        point: Point,
     ) {
-        if self.desktop_sidebar_holds(pointer.position)
-            || self.strip_side_panes_hold(pointer.position)
-        {
-            self.hide_toolbar_for_finger_press(pointer);
+        if self.desktop_sidebar_holds(point) || self.strip_side_panes_hold(point) {
+            self.hide_toolbar();
         }
     }
 

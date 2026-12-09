@@ -1,16 +1,13 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
-use host_contract::{
-    App, HostEvent, HostEventKind, PointerButton, PointerEvent, PointerId, PointerKind,
-    PointerPhase,
-};
+use host_contract::{App, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
     CoastTimes, DragAxis, DrawContext, Goal, GroupNumbers, KitParts, Motion, View, animated,
     animation, column, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
-use crate::support::pointer;
+use crate::support::finger_of;
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,15 +102,6 @@ fn hide_button_and_box(values: &Values) -> View<Action> {
     ))
 }
 
-fn finger(id: u64, phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
-    PointerEvent {
-        pointer: PointerId(id),
-        button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
-            .then_some(PointerButton::Primary),
-        ..pointer(PointerKind::Finger, phase, x, y)
-    }
-}
-
 #[test]
 fn a_drag_whose_view_goes_away_is_dropped_and_sends_no_release() {
     set_check_switch(CheckSwitch::On);
@@ -136,25 +124,25 @@ fn a_drag_whose_view_goes_away_is_dropped_and_sends_no_release() {
     app.draw_frame(frame_at(0));
     app.handle_event(at(
         10,
-        HostEventKind::Pointer(finger(1, PointerPhase::Down, 10.0, 30.0)),
+        HostEventKind::Pointer(finger_of(1, PointerPhase::Down, 10.0, 30.0)),
     ));
     app.handle_event(at(
         20,
-        HostEventKind::Pointer(finger(1, PointerPhase::Move, 40.0, 30.0)),
+        HostEventKind::Pointer(finger_of(1, PointerPhase::Move, 40.0, 30.0)),
     ));
     app.handle_event(at(
         30,
-        HostEventKind::Pointer(finger(2, PointerPhase::Down, 10.0, 10.0)),
+        HostEventKind::Pointer(finger_of(2, PointerPhase::Down, 10.0, 10.0)),
     ));
     app.draw_frame(frame_at(40));
 
     app.handle_event(at(
         50,
-        HostEventKind::Pointer(finger(1, PointerPhase::Move, 70.0, 30.0)),
+        HostEventKind::Pointer(finger_of(1, PointerPhase::Move, 70.0, 30.0)),
     ));
     app.handle_event(at(
         60,
-        HostEventKind::Pointer(finger(1, PointerPhase::Up, 90.0, 30.0)),
+        HostEventKind::Pointer(finger_of(1, PointerPhase::Up, 90.0, 30.0)),
     ));
     let frame = app.draw_frame(frame_at(70));
 

@@ -14,7 +14,7 @@ use super::screen_events::is_app_event;
 ///
 /// It is the notebook view's pointer but a mouse's primary press and what follows it, a mouse's secondary press and
 /// the moves and release after one the leaf used, and a finger's or a pen's events, and a host scroller's events, with
-/// the pull's input. The notebook view's leaf draws it, holds its text input document, says what lies under a point
+/// the pull's input; it offers every event to the toolbar row's scroll view first. The notebook view's leaf draws it, holds its text input document, says what lies under a point
 /// of it and takes a mouse's primary press, with the new note control's and the list drag's, its secondary press,
 /// which shows the toolbar, and a finger's or a pen's press with what follows it, which hides the toolbar and taps in
 /// the margin (`docs/design/components.md`, "The kit's views"); its keys and text commands, its scroll with the

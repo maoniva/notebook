@@ -37,6 +37,13 @@ pub fn pointer(kind: PointerKind, phase: PointerPhase, x: f32, y: f32) -> Pointe
     }
 }
 
+pub fn finger_of(finger: u64, phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
+    PointerEvent {
+        pointer: PointerId(finger),
+        ..pointer(PointerKind::Finger, phase, x, y)
+    }
+}
+
 pub fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
     pointer(PointerKind::Mouse, phase, x, y)
 }

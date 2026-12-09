@@ -138,7 +138,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .row_hold
                 .is_some_and(|hold| hold.holds(pointer.pointer))
             || self
-                .pointer_holder
+                .leaf_hold
                 .as_ref()
                 .is_some_and(|hold| hold.holds(pointer.pointer))
             || self.following.holds(pointer.pointer)

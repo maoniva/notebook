@@ -56,7 +56,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     && (self.secondary_press_to_leaf(pointer, time)
                         || self.mouse_press_taken_at(pointer)));
         };
-        self.pointer_holder = None;
+        self.end_leaf_hold_for_press(pointer, point, taken_by_wrapped, time);
         self.focus.pointer_pressed();
         if taken_by_wrapped {
             return false;
@@ -84,15 +84,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some((leaf, place)) = self.tree.leaf_at(point) else {
             return false;
         };
-        self.pointer_holder = Some(LeafHold {
+        self.leaf_hold = Some(LeafHold {
             leaf,
             place,
-            pointer: pointer.pointer,
+            last_event: *pointer,
         });
         if self.pointer_to_holder(pointer, time) {
             return true;
         }
-        self.pointer_holder = None;
+        self.leaf_hold = None;
         false
     }
 
@@ -111,7 +111,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn a_press_is_held(&self, pointer: &PointerEvent) -> bool {
-        self.pointer_holder.is_some()
+        self.leaf_hold.is_some()
             || self
                 .held_press
                 .is_some_and(|press| press.holds(pointer.pointer))
@@ -166,7 +166,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn pointer_to_holder(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
         let Some(hold) = self
-            .pointer_holder
+            .leaf_hold
             .clone()
             .filter(|hold| hold.holds(pointer.pointer))
         else {
@@ -176,19 +176,52 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         }
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
-            self.pointer_holder = None;
+            self.leaf_hold = None;
+        } else if let Some(held) = &mut self.leaf_hold {
+            held.last_event = *pointer;
         }
         self.pointer_to_leaf(&hold.leaf, hold.place, pointer, time)
     }
 
-    pub(super) fn cancel_leaf_hold(&mut self, pointer: &PointerEvent, time: HostTime) {
-        let Some(hold) = self.pointer_holder.take() else {
+    fn end_leaf_hold_for_press(
+        &mut self,
+        pointer: &PointerEvent,
+        point: Point,
+        taken_by_wrapped: bool,
+        time: HostTime,
+    ) {
+        let Some(hold) = self.leaf_hold.take() else {
             return;
         };
-        let cancel = PointerEvent {
-            pointer: hold.pointer,
-            ..cancelled(pointer)
-        };
+        if hold.holds(pointer.pointer)
+            || self.press_reaches_leaf(&hold.leaf, point, taken_by_wrapped)
+        {
+            return;
+        }
+        self.cancel_hold(&hold, time);
+    }
+
+    fn press_reaches_leaf(
+        &self,
+        leaf: &Rc<dyn Leaf<A>>,
+        point: Point,
+        taken_by_wrapped: bool,
+    ) -> bool {
+        !taken_by_wrapped
+            && (self.dragging.is_some() || self.tree.drag_at(point).is_none())
+            && self.tree.leaf_at(point).is_some_and(|(pressed, _)| {
+                Rc::as_ptr(&pressed).cast::<()>() == Rc::as_ptr(leaf).cast::<()>()
+            })
+    }
+
+    pub(super) fn cancel_leaf_hold(&mut self, time: HostTime) {
+        if let Some(hold) = self.leaf_hold.take() {
+            self.cancel_hold(&hold, time);
+        }
+    }
+
+    fn cancel_hold(&mut self, hold: &LeafHold<A>, time: HostTime) {
+        let cancel = cancelled(&hold.last_event);
         let _ = self.pointer_to_leaf(&hold.leaf, hold.place, &cancel, time);
     }
 

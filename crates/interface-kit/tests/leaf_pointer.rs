@@ -4,7 +4,7 @@ use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, HostEventKind, HostTime, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase,
+    PointerPhase,
 };
 use interface_kit::{
     CoastTimes, DragAxis, DrawContext, Goal, GroupNumbers, KitApp, Leaf, LeafContext, Motion,
@@ -12,7 +12,7 @@ use interface_kit::{
 };
 use reactive_values::Reactive;
 
-use crate::support::{mouse, mouse_at, pointer};
+use crate::support::{finger_of, mouse, mouse_at};
 use crate::view_tree::{Action, Model, Values, at, sized, started_app};
 
 thread_local! {
@@ -143,13 +143,6 @@ fn secondary_mouse_at(
     let mut secondary = mouse(phase, x, y);
     secondary.button = Some(PointerButton::Secondary);
     app.handle_event(at(millis, HostEventKind::Pointer(secondary)))
-}
-
-fn finger(finger: u64, phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
-    PointerEvent {
-        pointer: PointerId(finger),
-        ..pointer(PointerKind::Finger, phase, x, y)
-    }
 }
 
 fn finger_at(app: &mut KitApp<Model, Values, Action>, millis: u64, finger: PointerEvent) {
@@ -337,15 +330,15 @@ fn a_secondary_press_on_a_leaf_that_takes_the_pointer_during_a_views_drag_stays_
 }
 
 #[test]
-fn a_leaf_holding_a_finger_is_given_that_finger_s_release_and_not_another_s() {
+fn another_finger_s_press_on_a_leaf_holding_a_finger_takes_the_hold_with_no_cancel() {
     let mut app = started();
 
-    finger_at(&mut app, 10, finger(1, PointerPhase::Down, 20.0, 50.0));
-    finger_at(&mut app, 20, finger(2, PointerPhase::Down, 60.0, 50.0));
-    finger_at(&mut app, 30, finger(1, PointerPhase::Move, 30.0, 50.0));
-    finger_at(&mut app, 40, finger(1, PointerPhase::Up, 30.0, 50.0));
-    finger_at(&mut app, 50, finger(2, PointerPhase::Move, 70.0, 50.0));
-    finger_at(&mut app, 60, finger(2, PointerPhase::Up, 70.0, 50.0));
+    finger_at(&mut app, 10, finger_of(1, PointerPhase::Down, 20.0, 50.0));
+    finger_at(&mut app, 20, finger_of(2, PointerPhase::Down, 60.0, 50.0));
+    finger_at(&mut app, 30, finger_of(1, PointerPhase::Move, 30.0, 50.0));
+    finger_at(&mut app, 40, finger_of(1, PointerPhase::Up, 30.0, 50.0));
+    finger_at(&mut app, 50, finger_of(2, PointerPhase::Move, 70.0, 50.0));
+    finger_at(&mut app, 60, finger_of(2, PointerPhase::Up, 70.0, 50.0));
 
     assert_eq!(
         pointer_seen(),
@@ -354,6 +347,48 @@ fn a_leaf_holding_a_finger_is_given_that_finger_s_release_and_not_another_s() {
             (PointerPhase::Down, Point::new(60.0, 10.0)),
             (PointerPhase::Move, Point::new(70.0, 10.0)),
             (PointerPhase::Up, Point::new(70.0, 10.0)),
+        ]
+    );
+}
+
+#[test]
+fn another_finger_s_press_on_a_view_cancels_a_leaf_s_hold_of_a_finger() {
+    let mut app = started_with(pointer_taker_under_a_pressable_view);
+
+    finger_at(&mut app, 10, finger_of(1, PointerPhase::Down, 60.0, 40.0));
+    finger_at(&mut app, 20, finger_of(1, PointerPhase::Move, 70.0, 40.0));
+    finger_at(&mut app, 30, finger_of(2, PointerPhase::Down, 10.0, 10.0));
+    finger_at(&mut app, 40, finger_of(1, PointerPhase::Move, 80.0, 40.0));
+    finger_at(&mut app, 50, finger_of(1, PointerPhase::Up, 80.0, 40.0));
+    finger_at(&mut app, 60, finger_of(2, PointerPhase::Up, 10.0, 10.0));
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Down, Point::new(60.0, 40.0)),
+            (PointerPhase::Move, Point::new(70.0, 40.0)),
+            (PointerPhase::Cancel, Point::new(70.0, 40.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_secondary_press_of_another_pointer_on_a_leaf_holding_a_finger_does_not_reach_it() {
+    let mut app = started();
+
+    finger_at(&mut app, 10, finger_of(1, PointerPhase::Down, 20.0, 50.0));
+    let mut secondary = mouse(PointerPhase::Down, 60.0, 50.0);
+    secondary.pointer = PointerId(2);
+    secondary.button = Some(PointerButton::Secondary);
+    let pressed = app.handle_event(at(20, HostEventKind::Pointer(secondary)));
+    finger_at(&mut app, 30, finger_of(1, PointerPhase::Up, 20.0, 50.0));
+
+    assert_eq!(pressed, EventOutcome::Ignored);
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Down, Point::new(20.0, 10.0)),
+            (PointerPhase::Up, Point::new(20.0, 10.0)),
         ]
     );
 }

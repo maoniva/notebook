@@ -82,7 +82,9 @@ impl NotebookShell {
         }
         match &event.kind {
             HostEventKind::Pointer(pointer) if pointer.kind != PointerKind::Mouse => {
-                self.hide_toolbar_for_finger_pressed_beside_the_notebook_view(pointer);
+                if pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down {
+                    self.hide_toolbar_for_finger_pressed_beside_the_notebook_view(pointer.position);
+                }
                 EventOutcome::Ignored
             }
             HostEventKind::Pointer(pointer)
