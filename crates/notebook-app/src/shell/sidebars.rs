@@ -48,7 +48,6 @@ pub struct ShownSidebars {
 }
 
 impl ShownSidebars {
-    /// The strip's panes' place once the strip is laid out, the sidebars lying on it with the notebook view.
     pub(super) const fn laid_out_strip(&self) -> Option<interface_kit::PanesPlace> {
         if self.strip_laid_out {
             self.strip_place
