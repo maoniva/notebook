@@ -106,10 +106,10 @@ pub use text_field::{
 };
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
-    Alignment, Children, Direction, DrawContext, FocusRequest, FocusSeen, GroupNumbers, KitApp,
-    KitParts, LayerKind, Leaf, LeafContext, Length, ListLook, ListRooms, ListRows, Placing,
-    Property, RowGlide, RowReveal, RowSwipe, ScrollViewOptions, Store, StoreParts, Style, TextLook,
-    View, ViewsSeen, WrappedControl, WrappedFocusRequest, WrappedShared, animation, animation_with,
+    Alignment, Children, Direction, DrawContext, FocusRequest, FocusRequestWithRaise, FocusSeen,
+    GroupNumbers, KitApp, KitParts, LayerKind, Leaf, LeafContext, Length, ListLook, ListRooms,
+    ListRows, Placing, Property, RowGlide, RowReveal, RowSwipe, ScrollViewOptions, SharedState,
+    Store, StoreParts, Style, TextLook, View, ViewsSeen, WrappedControl, animation, animation_with,
     button, column, component, cut_text, leaf, list, paste_control_slot, row, scroll_view,
     shown_when, store, text, views_by_key, with_kit_fonts, wrapped,
 };

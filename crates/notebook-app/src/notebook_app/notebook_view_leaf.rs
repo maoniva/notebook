@@ -8,8 +8,8 @@ use host_contract::{
     ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
 };
 use interface_kit::{
-    DrawContext, FocusRequest, GroupNumbers, LayerKind, Leaf, LeafContext, Length, Role, Style,
-    View, ViewsSeen, WrappedShared, column, component, current_event_time, leaf, shown_when,
+    DrawContext, FocusRequest, GroupNumbers, LayerKind, Leaf, LeafContext, Length, Role,
+    SharedState, Style, View, ViewsSeen, column, component, current_event_time, leaf, shown_when,
 };
 use reactive_values::{Reactive, Readable};
 
@@ -21,7 +21,7 @@ mod document;
 
 #[derive(Clone, Copy, Debug)]
 struct NotebookViewProps {
-    shell: WrappedShared<NotebookShell>,
+    shell: SharedState<NotebookShell>,
     drawing_number: Reactive<u64>,
     scroller_fraction: Reactive<f32>,
 }
@@ -38,7 +38,7 @@ impl NotebookViewValues {
         let shell = shared.borrow();
         Self {
             leaf_props: NotebookViewProps {
-                shell: WrappedShared::new("notebook view's shell", Rc::clone(shared)),
+                shell: SharedState::new("notebook view's shell", Rc::clone(shared)),
                 drawing_number: Reactive::new(
                     "notebook view drawing number",
                     shell.notebook_view_drawing_number(),

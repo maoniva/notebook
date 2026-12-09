@@ -1,5 +1,6 @@
 mod boundary;
 mod dragging;
+mod focus_request_with_raise;
 mod keyed;
 mod kit_app;
 mod layer;
@@ -13,12 +14,14 @@ mod property;
 mod row_swipe;
 mod scrolled;
 mod sent;
+mod shared_state;
 mod store;
 mod style;
 mod view;
+mod views_seen;
 mod wrapped;
-mod wrapped_focus_request;
 
+pub use focus_request_with_raise::FocusRequestWithRaise;
 pub use keyed::views_by_key;
 pub use kit_app::{KitApp, KitParts};
 pub use layer::{GroupNumbers, LayerKind};
@@ -30,11 +33,12 @@ pub use panned_panes::PanesParts;
 pub use property::Property;
 pub use row_swipe::RowSwipe;
 pub use scrolled::{ScrollViewOptions, scroll_view};
+pub use shared_state::SharedState;
 pub use store::{Store, StoreParts, store};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{
     Children, View, animation, animation_with, button, column, component, cut_text, leaf,
     paste_control_slot, row, shown_when, text, wrapped,
 };
-pub use wrapped::{FocusRequest, FocusSeen, ViewsSeen, WrappedControl, WrappedShared};
-pub use wrapped_focus_request::WrappedFocusRequest;
+pub use views_seen::{FocusRequest, FocusSeen, ViewsSeen};
+pub use wrapped::WrappedControl;

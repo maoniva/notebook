@@ -7,7 +7,7 @@ use crate::describing::{ControlDescriptions, ControlId};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::event_kinds::{is_about_the_app, is_scroll};
-use crate::view_tree::wrapped::{FocusRequest, FocusSeen, ViewsSeen};
+use crate::view_tree::views_seen::{FocusRequest, FocusSeen, ViewsSeen};
 
 /// Where the root's children split for an event while views lie among wrapped controls: the wrapped controls in the
 /// children from `views_at` up are offered it first, then the views, then the wrapped controls under them.
@@ -287,7 +287,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn tell_wrapped_of_views_and_end_stale_focus_wait(&mut self) {
+    pub(super) fn tell_followers_of_views_and_end_stale_focus_wait(&mut self) {
         self.focus_requests.frames_drawn += 1;
         self.tell_wrapped_of_views();
         self.focus_requests.end_wait_taken_before_this_frame();

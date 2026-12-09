@@ -1,55 +1,11 @@
 use std::any::Any;
-use std::cell::RefCell;
-use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::Point;
 use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest, HostTime, TextInputDocument};
-use reactive_values::Reactive;
 
-use crate::describing::{ControlDescriptions, ControlId};
-use crate::keyboard_focus::FocusCause;
-
-/// Where the kit's keyboard focus is, as a wrapped control or a leaf that follows the views is told after each event
-/// and before each frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FocusSeen {
-    /// The control that has the focus: the root's own id while it is on the main control.
-    pub focused: ControlId,
-    /// Whether the kit draws the ring around it: a key moved or used the focus since the pointer last pressed, and it
-    /// is not on the main control.
-    pub ring_shows: bool,
-}
-
-/// Where a wrapped control or a leaf that follows the views asks the kit to move the keyboard's focus, as the app
-/// moves it to a field when search opens.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FocusRequest {
-    /// To `control`, which a view describes or is about to: a control that no view describes yet waits for one that
-    /// does, and a control that is disabled leaves the focus where it was.
-    MoveTo {
-        /// The control the focus moves to.
-        control: ControlId,
-        /// What moved it, which says whether the ring shows.
-        cause: FocusCause,
-    },
-    /// Back to the control the focus was on at start, as Escape gives it back: the view marked focused at start while
-    /// it is described and not disabled, and the main control otherwise.
-    BackToStart {
-        /// What moved it, which says whether the ring shows.
-        cause: FocusCause,
-    },
-}
-
-/// What a wrapped control, or a leaf that follows the views, is told of the views after each event and before each
-/// frame.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ViewsSeen {
-    /// What the views describe, in tree order, in the app area.
-    pub descriptions: ControlDescriptions,
-    /// Where the kit's keyboard focus is and whether it shows, every time, wherever it moved from.
-    pub focus: FocusSeen,
-}
+use crate::describing::ControlDescriptions;
+use crate::view_tree::views_seen::{FocusRequest, ViewsSeen};
 
 /// One of today's controls, held by a view of the tree while the interface moves onto it.
 ///
@@ -106,63 +62,5 @@ pub trait WrappedControl: Any {
     /// one that first tries it.
     fn take_focus_request(&mut self) -> Option<FocusRequest> {
         None
-    }
-}
-
-struct SharedCell<T>(Rc<RefCell<T>>);
-
-impl<T> Clone for SharedCell<T> {
-    fn clone(&self) -> Self {
-        Self(Rc::clone(&self.0))
-    }
-}
-
-impl<T> PartialEq for SharedCell<T> {
-    fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
-    }
-}
-
-/// A handle to what an app's wrapped controls share with the app while its screens are wrapped: one of today's
-/// controls reaches the rest of the app's state through it, as it did before the tree.
-///
-/// It is made with the model's values, in the root's scope, and the root's set-up hands each wrapped control the
-/// shared state. A value of the graph holds data, not shared state, so it is the kit's own, and it goes with the
-/// wrapped control.
-pub struct WrappedShared<T: 'static> {
-    shared: Reactive<SharedCell<T>>,
-}
-
-impl<T> Clone for WrappedShared<T> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<T> Copy for WrappedShared<T> {}
-
-impl<T> std::fmt::Debug for WrappedShared<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("WrappedShared")
-            .field("shared", &self.shared)
-            .finish()
-    }
-}
-
-impl<T: 'static> WrappedShared<T> {
-    /// The handle named `name` to `shared`, made in the current scope. Panics outside a set-up.
-    #[track_caller]
-    #[must_use]
-    pub fn new(name: &'static str, shared: Rc<RefCell<T>>) -> Self {
-        Self {
-            shared: Reactive::new_for_kit(name, SharedCell(shared)),
-        }
-    }
-
-    /// The shared state, for a wrapped control to keep.
-    #[track_caller]
-    #[must_use]
-    pub fn get(self) -> Rc<RefCell<T>> {
-        self.shared.get_untracked_for_kit().0
     }
 }

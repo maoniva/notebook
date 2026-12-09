@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size};
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlStates, FocusCause, FocusRequest,
-    FocusSeen, Role, ViewsSeen, WrappedFocusRequest,
+    FocusRequestWithRaise, FocusSeen, Role, ViewsSeen,
 };
 
 const TEXT_AREA: ControlId = ControlId::new("text area", 0);
@@ -40,8 +40,8 @@ fn all_described_with_focus_on(focused: ControlId) -> ViewsSeen {
     views_with_focus_on(focused, &[TEXT_AREA, FIELD, BUTTON])
 }
 
-const fn request_for_text_area() -> WrappedFocusRequest {
-    WrappedFocusRequest::for_text_control(TEXT_AREA)
+const fn request_for_text_area() -> FocusRequestWithRaise {
+    FocusRequestWithRaise::for_text_control(TEXT_AREA)
 }
 
 #[test]
