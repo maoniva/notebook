@@ -314,14 +314,14 @@ other host event goes on to the wrapped controls, the views and the app's
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
 view under it that takes the pointer, and, once it used that press, every pointer event of the primary button up to and
 including the release or a cancel, so a drag stays with it; a press it uses sends no view's press. It takes an editing
-command from the platform while it has the focus or lies inside the focused view, as below, and the host's state (`follow_host`) when the host starts the
-app, when its state changes, and when the leaf is mounted after the app started, as inside `shown_when`. It may say what
-lies under a point (`hit_kind`), over the view's own. A leaf that holds a text input document says what it types
-(`text_input_content_type`), lends the document through a `RefMut` (`text_input`), and is told through
-`text_input_written`, with a context, when the host wrote to it or the kit ended its composition. A leaf's
-`ScrollerMoved` still comes with the first leaf that sets a scroller (`docs/not-yet.md`). The kit's text leaf lays its
-words out on one line through `text-layout` (ADR 0005) as a derived value, so a change of its words lays it out and
-measures it again.
+command from the platform while it has the focus or lies inside the focused view, as below, and the host's state
+(`follow_host`) when the host starts the app, when its state changes, and when the leaf is mounted after the app
+started, as inside `shown_when`. It may say what lies under a point (`hit_kind`), over the view's own. A leaf that holds
+a text input document says what it types (`text_input_content_type`), lends the document through a `RefMut`
+(`text_input`), and is told through `text_input_written`, with a context, when the host wrote to it or the kit ended its
+composition. A leaf's `ScrollerMoved` still comes with the first leaf that sets a scroller (`docs/not-yet.md`). The
+kit's text leaf lays its words out on one line through `text-layout` (ADR 0005) as a derived value, so a change of its
+words lays it out and measures it again.
 
 A leaf follows the kit's keyboard focus as a wrapped control does (#569). One that says it follows the views
 (`follows_views`) is told through `follow_views` what the views describe and where the kit's focus is, the same
@@ -425,12 +425,12 @@ it says it takes the pointer (`Leaf::takes_pointer`): the kit offers it a primar
 over it takes, and once it uses the press every move until the release or a cancel, so a selection drag that leaves the
 notebook view, or scrolls it past the viewport, stays with it. A leaf that takes the pointer says itself whether it used
 a press, so a press it does not use, as where the platform runs the selection gestures, is ignored, and it is offered no
-other press. `scroll around the notebook view` takes the pointer too, for a press in the band along the bottom, which
-no view takes; the strip's sidebar panes take the pointer themselves. The wrapped screen `notebook view screen`, which
-describes nothing, takes a mouse's move without a press, the secondary press, a finger's press with the toolbar hidden by it and the tap in the
-margin, and a host scroller's events. On the strip the notebook view's leaf lies in a child of the root over the
-wrapped screen, so there the views are offered a mouse's move and a secondary press before the wrapped screen, which
-takes them once no view did.
+other press. `scroll around the notebook view` takes the pointer too, for a press in the band along the bottom, which no
+view takes; the strip's sidebar panes take the pointer themselves. The wrapped screen `notebook view screen`, which
+describes nothing, takes a mouse's move without a press, the secondary press, a finger's press with the toolbar hidden
+by it and the tap in the margin, and a host scroller's events. On the strip the notebook view's leaf lies in a child of
+the root over the wrapped screen, so there the views are offered a mouse's move and a secondary press before the wrapped
+screen, which takes them once no view did.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the
