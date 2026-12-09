@@ -7,6 +7,7 @@ mod leaf;
 mod leaf_context;
 mod leaf_document;
 mod list;
+mod list_row;
 mod node;
 mod panned_panes;
 mod property;
@@ -25,7 +26,11 @@ pub use layer::{GroupNumbers, LayerKind};
 pub use leaf::with_kit_fonts;
 pub use leaf::{DrawContext, Leaf, TextLook};
 pub use leaf_context::LeafContext;
-pub use list::{ListLook, ListRooms, ListRows, RowGlide, RowReveal, list, rows_as_f64};
+pub use list::{ListLook, ListRooms, ListRows, RowGlide, RowReveal, list};
+pub use list_row::{
+    ListRow, ListRowLines, ListRowLook, RowAction, RowActionShows, draw_list_row_action,
+    list_row_action_places,
+};
 pub use panned_panes::PanesParts;
 pub use property::Property;
 pub use row_swipe::RowSwipe;
