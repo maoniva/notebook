@@ -114,6 +114,14 @@ pub struct Node<A> {
     _scope_owners: Vec<ScopeOwner>,
 }
 
+/// Which views are counted as taking the pointer: every one, or every one but a leaf that takes the pointer, which says
+/// itself whether it took a press it was offered and is offered no press but the primary one.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PointerTakers {
+    WithLeaves,
+    ViewsAlone,
+}
+
 struct NodeValues {
     hover_shown: Option<Reactive<bool>>,
     size: Reactive<Size>,
@@ -361,10 +369,15 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     pub(super) fn takes_pointer_at(&self, point: Point) -> bool {
-        self.pointer_taken_at(point) == Some(true)
+        self.pointer_taken_at(point, PointerTakers::WithLeaves) == Some(true)
     }
 
-    fn pointer_taken_at(&self, point: Point) -> Option<bool> {
+    /// Whether a view under `point` takes the pointer there, leaving out a leaf that takes the pointer.
+    pub(super) fn view_but_a_leaf_takes_pointer_at(&self, point: Point) -> bool {
+        self.pointer_taken_at(point, PointerTakers::ViewsAlone) == Some(true)
+    }
+
+    fn pointer_taken_at(&self, point: Point, counted: PointerTakers) -> Option<bool> {
         if self.is_hidden() || !self.rect.contains(point) {
             return None;
         }
@@ -375,7 +388,7 @@ impl<A: Clone + 'static> Node<A> {
             .children
             .iter()
             .rev()
-            .find_map(|child| child.pointer_taken_at(point))
+            .find_map(|child| child.pointer_taken_at(point, counted))
         {
             return Some(taken);
         }
@@ -385,7 +398,9 @@ impl<A: Clone + 'static> Node<A> {
             || self.wrapped.as_ref().is_some_and(|wrapped| {
                 wrapped.hit_kind(self.in_own_coordinates(point)) != HitKind::Background
             })
-            || self.leaf.as_ref().is_some_and(|leaf| leaf.takes_focus()))
+            || self.leaf.as_ref().is_some_and(|leaf| {
+                leaf.takes_focus() || counted == PointerTakers::WithLeaves && leaf.takes_pointer()
+            }))
         .then_some(true)
     }
 

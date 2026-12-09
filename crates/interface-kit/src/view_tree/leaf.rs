@@ -126,6 +126,12 @@ pub trait Leaf<A>: 'static {
         false
     }
 
+    /// Whether a primary press on its rectangle reaches its [`Leaf::pointer`] where no view over it takes the pointer,
+    /// as on a view that runs its own selection. A press other than the primary one does not reach it.
+    fn takes_pointer(&self) -> bool {
+        false
+    }
+
     /// Whether a press of the pointer on it gives it the keyboard's focus, as on a text field. The focus goes to the
     /// first control it describes.
     fn takes_focus(&self) -> bool {

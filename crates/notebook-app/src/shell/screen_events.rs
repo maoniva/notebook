@@ -1,6 +1,6 @@
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostTime, KeyEvent, PointerEvent, RequestId,
-    ScrollEvent, ServiceResult, TextCommand,
+    EventOutcome, HostEvent, HostEventKind, HostTime, KeyEvent, PointerButton, PointerEvent,
+    PointerKind, PointerPhase, RequestId, ScrollEvent, ServiceResult, TextCommand,
 };
 use notebook_editor::NamedAction;
 
@@ -29,6 +29,14 @@ pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
     is_app_event(event)
         || matches!(event.kind, HostEventKind::ServiceReply { .. })
         || chosen_menu_bar_action(&event.kind).is_some()
+}
+
+/// Whether the notebook view's leaf, or the leaf around it, takes `pointer` and the wrapped screen does not: a mouse's
+/// primary press, after which the kit gives the leaf that took it every move until the release.
+fn is_taken_by_the_notebook_view_leaf(pointer: &PointerEvent) -> bool {
+    pointer.kind == PointerKind::Mouse
+        && pointer.phase == PointerPhase::Down
+        && pointer.button == Some(PointerButton::Primary)
 }
 
 #[derive(Clone, Copy)]
@@ -72,6 +80,9 @@ impl NotebookShell {
             return EventOutcome::Handled;
         }
         match &event.kind {
+            HostEventKind::Pointer(pointer) if is_taken_by_the_notebook_view_leaf(pointer) => {
+                EventOutcome::Ignored
+            }
             HostEventKind::Pointer(pointer) => {
                 self.handle_pointer_beside_the_screens(*pointer, event.time)
             }
@@ -89,6 +100,19 @@ impl NotebookShell {
         self.take_notebook_view_input(time, |shell| {
             shell.offer_scroll_to_toolbar_row_then_notebook_view_then_sidebars(scroll, time);
             EventOutcome::Handled
+        })
+    }
+
+    pub(crate) fn take_notebook_view_pointer(
+        &mut self,
+        pointer: PointerEvent,
+        time: HostTime,
+    ) -> EventOutcome {
+        if pointer.kind != PointerKind::Mouse {
+            return EventOutcome::Ignored;
+        }
+        self.take_notebook_view_input(time, |shell| {
+            shell.handle_pointer_beside_the_screens(pointer, time)
         })
     }
 

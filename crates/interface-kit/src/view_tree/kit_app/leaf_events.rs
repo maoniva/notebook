@@ -81,7 +81,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn mouse_press_taken_at(&self, pointer: &PointerEvent) -> bool {
-        pointer.kind == PointerKind::Mouse && self.tree.takes_pointer_at(pointer.position)
+        pointer.kind == PointerKind::Mouse
+            && self.tree.view_but_a_leaf_takes_pointer_at(pointer.position)
     }
 
     fn press_view_at(&mut self, pointer: &PointerEvent, point: Point) -> bool {

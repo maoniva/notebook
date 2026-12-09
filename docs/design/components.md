@@ -418,10 +418,17 @@ pane of the strip or in that band. At the root the notebook view's leaf is offer
 `scroll around the notebook view` and always takes that, so the notebook view's leaf, not the leaf around it, takes a
 scroll over a desktop sidebar that the sidebar's views leave. The kit's scroll views are offered a scroll before these
 leaves, where the wrapped screen took one over the notebook view before them; a wheel and a gesture's start test a
-scroll view's region, so none of them takes a scroll over the notebook view, and where the app scrolls its own views a gesture a
-sidebar's list took stays with the list to its end even once its later events lie over the notebook view.
-Its pointer and a host scroller's events stay with the wrapped screen `notebook view screen`, which takes only these
-and describes nothing.
+scroll view's region, so none of them takes a scroll over the notebook view, and where the app scrolls its own views a
+gesture a sidebar's list took stays with the list to its end even once its later events lie over the notebook view.
+It takes a mouse's primary press through `pointer` (#576), with the new note control's press and the list drag's, since
+it says it takes the pointer (`Leaf::takes_pointer`): the kit offers it a primary press on its rectangle that no view
+over it takes, and once it uses the press every move until the release or a cancel, so a selection drag that leaves the
+notebook view, or scrolls it past the viewport, stays with it. A leaf that takes the pointer says itself whether it used
+a press, so a press it does not use, as where the platform runs the selection gestures, is ignored, and it is offered no
+other press. `scroll around the notebook view` takes the pointer too, for a press in the band along the bottom or over a
+sidebar pane of the strip that no view takes. The wrapped screen `notebook view screen`, which describes nothing, takes
+a mouse's move without a press, the secondary press, a finger's press with the toolbar hidden by it and the tap in the
+margin, and a host scroller's events.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the

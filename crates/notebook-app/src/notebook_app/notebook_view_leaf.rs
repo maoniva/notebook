@@ -4,8 +4,8 @@ use std::rc::Rc;
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, Vector};
 use host_contract::{
-    EventOutcome, HitKind, HostEvent, HostRequest, HostTime, KeyEvent, RequestId, ScrollEvent,
-    ServiceResult, TextCommand, TextInputDocument,
+    EventOutcome, HitKind, HostEvent, HostRequest, HostTime, KeyEvent, PointerEvent, RequestId,
+    ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
 };
 use interface_kit::{
     DrawContext, FocusRequest, GroupNumbers, LayerKind, Leaf, LeafContext, Length, Role, Style,
@@ -114,6 +114,21 @@ impl Leaf<AppNews> for ScrollAroundTheNotebookViewLeaf {
             .borrow_mut()
             .take_notebook_view_scroll(*scroll, current_event_time())
     }
+
+    fn takes_pointer(&self) -> bool {
+        true
+    }
+
+    fn pointer(
+        &self,
+        pointer: &PointerEvent,
+        time: HostTime,
+        _: &mut LeafContext<'_, AppNews>,
+    ) -> EventOutcome {
+        self.shell
+            .borrow_mut()
+            .take_notebook_view_pointer(*pointer, time)
+    }
 }
 
 const FILLS_ITS_PLACE: Style = Style {
@@ -167,6 +182,24 @@ impl Leaf<AppNews> for NotebookViewLeaf {
             ..*scroll
         };
         shell.take_notebook_view_scroll(scroll_in_app_area, current_event_time())
+    }
+
+    fn takes_pointer(&self) -> bool {
+        true
+    }
+
+    fn pointer(
+        &self,
+        pointer: &PointerEvent,
+        time: HostTime,
+        _: &mut LeafContext<'_, AppNews>,
+    ) -> EventOutcome {
+        let mut shell = self.shell.borrow_mut();
+        let pointer_in_app_area = PointerEvent {
+            position: pointer.position.moved_by(shell.notebook_view_place()),
+            ..*pointer
+        };
+        shell.take_notebook_view_pointer(pointer_in_app_area, time)
     }
 
     fn text_command(&self, command: TextCommand, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {
