@@ -16,11 +16,12 @@ expect text field "Search" is focused
 move pointer to 600 400
 refresh
 expect hit kind at 600 400 text
+expect no toolbar
 right click at 600 400
 expect handled
 refresh
 expect text area "Notebook" is focused
-expect toolbar at 12 762 226 by 28
+expect toolbar at 442 340 326 by 36
 
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms

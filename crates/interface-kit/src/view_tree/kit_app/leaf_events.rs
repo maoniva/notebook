@@ -84,8 +84,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn secondary_press_to_leaf(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
-        if pointer.button != Some(PointerButton::Secondary) || self.a_press_or_drag_is_held(pointer)
-        {
+        if pointer.button != Some(PointerButton::Secondary) || self.a_press_is_held(pointer) {
             return false;
         }
         let Some((leaf, place)) = self
@@ -98,7 +97,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.pointer_to_leaf(&leaf, place, pointer, time)
     }
 
-    fn a_press_or_drag_is_held(&self, pointer: &PointerEvent) -> bool {
+    fn a_press_is_held(&self, pointer: &PointerEvent) -> bool {
         self.pointer_holder.is_some()
             || self
                 .held_press

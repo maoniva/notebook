@@ -14,11 +14,11 @@ use super::screen_events::is_app_event;
 ///
 /// It is the notebook view's pointer but a mouse's primary press and what follows it and a mouse's secondary press,
 /// and a host scroller's events, with the pull's input. The notebook view's leaf draws it, holds its text input
-/// document, says what lies under a point of it and takes a mouse's primary press, with the new note control's and the
-/// list drag's, and a mouse's secondary press, which shows the toolbar, its keys and text
-/// commands, its scroll with the toolbar row's and the sideways swipe, the platform's editing events and
-/// the replies to the services the shell drains, and views describe it. The menu bar's choices, and a key for an action
-/// that applies wherever the focus is with the focus off the notebook view, go to the app's other events. Of the
+/// document, says what lies under a point of it and takes a mouse's primary press, with the new note control's and
+/// the list drag's, and its secondary press, which shows the toolbar; its keys and text commands, its scroll with
+/// the toolbar row's and the sideways swipe, the platform's editing events and the replies to the services the
+/// shell drains, and views describe it. The menu bar's choices, and a key for an action that applies wherever the
+/// focus is with the focus off the notebook view, go to the app's other events. Of the
 /// sidebars' input it takes a mouse's move without a press over them, for which the shell still shapes the pointer and
 /// holds the toolbar back from the sidebars' places (`docs/not-yet.md`); the side panels' views take their presses,
 /// drags and keys, and the strip's panes view takes the strip's pan. It draws nothing and describes nothing; the

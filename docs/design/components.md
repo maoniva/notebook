@@ -435,10 +435,10 @@ takes the pointer says itself whether it used a press, so a press it does not us
 selection gestures, is ignored. `scroll around the notebook view` takes the pointer too, for a press in the band along
 the bottom, which no view takes; the strip's sidebar panes take the pointer themselves. The wrapped screen `notebook
 view screen`, which describes nothing, takes a mouse's move without a press, a press of another button than the primary
-and the secondary, the secondary release after a press no view used, a finger's press with the toolbar hidden by it and
-the tap in the margin, the pull's input, and a host scroller's events. On the strip the notebook view's leaf lies in a
-child of the root over the wrapped screen, so there the views are offered a mouse's move before the wrapped screen,
-which takes it once no view did.
+and the secondary, the secondary release after a press no view used with no hold on, a finger's press with the toolbar
+hidden by it and the tap in the margin, the pull's input, and a host scroller's events. On the strip the notebook view's
+leaf lies in a child of the root over the wrapped screen, so there the views are offered a mouse's move before the
+wrapped screen, which takes it once no view did.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the

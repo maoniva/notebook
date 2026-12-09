@@ -1,7 +1,7 @@
 # A right click on note text while the primary button holds a press on a note list row reaches nothing: it shows no
 # toolbar and moves no focus. Its release ends the row's hold, so a second right click, with the primary button still
-# down, reaches the notebook view, shows the toolbar and gives it the focus, and the primary button's release goes to no
-# note.
+# down, reaches the notebook view, shows the toolbar and gives it the focus, and the primary button's release back on
+# the row goes to no note.
 library small
 host linux desktop
 app area 1200 by 800
@@ -29,7 +29,8 @@ expect handled
 refresh
 expect text area "Notebook" is focused
 expect toolbar at 442 340 326 by 36
-release at 600 400
+move pointer to list row 1
+release on list row 1
 refresh
 expect list row 1 is plain
 expect list row 4 is marked
