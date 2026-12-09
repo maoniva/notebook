@@ -7,7 +7,7 @@
 # so a build there waits for the copy and the copy is never of a build half done. It copies into a folder beside the
 # destination and renames that into place, so a copy that was stopped leaves no half folder behind; where a build in
 # this worktree made the folder during the copy, it keeps the build's folder and drops the copy. Two runs for the
-# same worktree, such as `livetree init` and `.githooks/post-checkout`, take turns: each holds a lock on
+# same worktree take turns: each holds a lock on
 # target/.warm-worktree-lock for its whole run, so a `*.warming` folder the lock's holder finds is left by a run that
 # stopped, and it removes it. Run again, it keeps each folder that is there and copies only those missing. Then it removes from the copies every build that the
 # latest builds of the checkout's own crates do not reach (tools/trim-build-folders.py), so the worktree starts lean.
