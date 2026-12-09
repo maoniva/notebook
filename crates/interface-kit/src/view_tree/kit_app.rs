@@ -40,6 +40,7 @@ mod leaf_events;
 mod leaf_hover;
 mod overlay_events;
 mod panes_fingers;
+mod reading;
 mod row_holds;
 mod timed_parts;
 mod views_among_wrapped;
@@ -238,18 +239,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.model
             .as_ref()
             .expect("the model is back once its action is applied")
-    }
-
-    /// The model's values, as made when the root was set up.
-    #[must_use]
-    pub const fn values(&self) -> &V {
-        &self.values
-    }
-
-    /// The views whose drawing ran for the last frame, in tree order.
-    #[must_use]
-    pub fn drawn_again(&self) -> &[String] {
-        &self.drawn_again
     }
 
     fn views_descriptions(&self) -> ControlDescriptions {

@@ -1,0 +1,29 @@
+use super::NotebookApp;
+
+/// The stamps of the last changes of the model's composition and search text and of the info sidebar's notes and
+/// look, each from its reactive value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeptValuesChangedAt {
+    /// The stamp of the model's `composition`.
+    pub composition: u64,
+    /// The stamp of the model's `search_text`.
+    pub search_text: u64,
+    /// The stamp of the info sidebar's notes.
+    pub info_sidebar_notes: u64,
+    /// The stamp of the info sidebar's look.
+    pub info_sidebar_look: u64,
+}
+
+impl NotebookApp {
+    /// The stamps of the last changes of the values stamped from fields the app keeps that are not `Copy`.
+    #[must_use]
+    pub fn kept_values_changed_at(&self) -> KeptValuesChangedAt {
+        let values = self.kit.values();
+        KeptValuesChangedAt {
+            composition: values.interface.composition.changed_at(),
+            search_text: values.interface.search_text.changed_at(),
+            info_sidebar_notes: values.info_sidebar_notes.changed_at(),
+            info_sidebar_look: values.info_sidebar_look.changed_at(),
+        }
+    }
+}

@@ -27,6 +27,7 @@ use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
 use sidebar_chrome::SidebarChromeValues;
 use toolbar_values::ToolbarValues;
+pub use value_stamps::KeptValuesChangedAt;
 
 mod chrome_values;
 mod new_note_control_view;
@@ -36,6 +37,7 @@ mod sidebar_chrome;
 mod sidebar_views;
 mod stamping;
 mod toolbar_values;
+mod value_stamps;
 
 type SharedShell = Rc<RefCell<NotebookShell>>;
 
@@ -252,20 +254,6 @@ fn root(values: &RootValues) -> View<AppNews> {
     })
 }
 
-/// The stamps of the last changes of the model's composition and search text and of the info sidebar's notes and
-/// look, each from its reactive value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct KeptValuesChangedAt {
-    /// The stamp of the model's `composition`.
-    pub composition: u64,
-    /// The stamp of the model's `search_text`.
-    pub search_text: u64,
-    /// The stamp of the info sidebar's notes.
-    pub info_sidebar_notes: u64,
-    /// The stamp of the info sidebar's look.
-    pub info_sidebar_look: u64,
-}
-
 /// Notebook, as an app any host can run.
 ///
 /// It is given the storage thread, the library file's path, its launch time and a random seed, as it reads no clock
@@ -349,18 +337,6 @@ impl NotebookApp {
     #[must_use]
     pub fn drawn_again(&self) -> &[String] {
         self.kit.drawn_again()
-    }
-
-    /// The stamps of the last changes of the values stamped from fields the app keeps that are not `Copy`.
-    #[must_use]
-    pub fn kept_values_changed_at(&self) -> KeptValuesChangedAt {
-        let values = self.kit.values();
-        KeptValuesChangedAt {
-            composition: values.interface.composition.changed_at(),
-            search_text: values.interface.search_text.changed_at(),
-            info_sidebar_notes: values.info_sidebar_notes.changed_at(),
-            info_sidebar_look: values.info_sidebar_look.changed_at(),
-        }
     }
 
     /// An app that opens the library file at `library_path` through `storage`, launched at `launch_time`, making
