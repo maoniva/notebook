@@ -203,7 +203,7 @@ impl NotebookShell {
         Some(self.follow_new_note_pull(motion, event.time))
     }
 
-    pub(super) fn scroll_the_toolbar_row_the_notebook_view_or_the_sidebars(
+    pub(super) fn offer_scroll_to_toolbar_row_then_notebook_view_then_sidebars(
         &mut self,
         scroll: ScrollEvent,
         time: HostTime,

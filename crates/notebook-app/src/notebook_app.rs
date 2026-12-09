@@ -229,7 +229,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         values.notebook_view.paper_view(),
         values
             .notebook_view
-            .scroll_beside_the_strip_pane_view(values.sidebars_on_strip),
+            .strip_sidebars_scroll_view(values.sidebars_on_strip),
         values.notebook_view.view_at_root(),
         values.new_note_control.view(),
         component(WrappedScreen::NAME, values.shell, wrapped_screen),

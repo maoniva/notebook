@@ -83,7 +83,7 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         self.take_notebook_view_input(time, |shell| {
-            shell.scroll_the_toolbar_row_the_notebook_view_or_the_sidebars(scroll, time);
+            shell.offer_scroll_to_toolbar_row_then_notebook_view_then_sidebars(scroll, time);
             EventOutcome::Handled
         })
     }

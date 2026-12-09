@@ -413,7 +413,9 @@ rests the chrome, follows storage and moves the scroller, and what that leaves g
 swipe. At the root the leaf covers the app area, so a scroll over a sidebar that the sidebar's views leave, such as a
 sideways one, still reaches the swipe. On the strip it lies in the middle pane, so a leaf of the app area under the
 strip, shown only there, takes a scroll over a sidebar pane that nothing there took for the notebook view's scroll, as
-the wrapped screen took every scroll wherever it lay.
+the wrapped screen took every scroll wherever it lay. The kit's scroll views are offered a scroll before these leaves,
+where the wrapped screen took one over the notebook view before them; a wheel and a gesture's start test a scroll
+view's region, so none of them takes a scroll over the notebook view.
 Its pointer and a host scroller's events stay with the wrapped screen `notebook view screen`, which takes only these
 and describes nothing.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the

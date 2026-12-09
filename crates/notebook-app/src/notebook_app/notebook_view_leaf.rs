@@ -85,18 +85,18 @@ impl NotebookViewValues {
         notebook_view(self.leaf_props)
     }
 
-    pub(super) fn scroll_beside_the_strip_pane_view(
+    pub(super) fn strip_sidebars_scroll_view(
         self,
         sidebars_on_strip: Reactive<bool>,
     ) -> View<AppNews> {
         shown_when(
             sidebars_on_strip,
-            "scroll beside the strip's notebook view",
+            STRIP_SIDEBARS_SCROLL,
             self.leaf_props.shell,
             |shell| {
                 leaf(
-                    "scroll beside the strip's notebook view",
-                    ScrollBesideTheStripPaneLeaf { shell: shell.get() },
+                    STRIP_SIDEBARS_SCROLL,
+                    StripSidebarsScrollLeaf { shell: shell.get() },
                 )
                 .style(FILLS_ITS_PLACE)
             },
@@ -105,11 +105,13 @@ impl NotebookViewValues {
     }
 }
 
-struct ScrollBesideTheStripPaneLeaf {
+const STRIP_SIDEBARS_SCROLL: &str = "scroll over the strip's sidebars";
+
+struct StripSidebarsScrollLeaf {
     shell: Rc<RefCell<NotebookShell>>,
 }
 
-impl Leaf<AppNews> for ScrollBesideTheStripPaneLeaf {
+impl Leaf<AppNews> for StripSidebarsScrollLeaf {
     fn measure(&self) -> Size {
         Size::new(0.0, 0.0)
     }
