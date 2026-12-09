@@ -65,9 +65,13 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_view_screen_takes(&mut self, event: &HostEvent) -> EventOutcome {
+        if matches!(event.kind, HostEventKind::Scroll(_)) {
+            return EventOutcome::Ignored;
+        }
+        if self.toolbar_row_scroll_view_takes(event) {
+            return EventOutcome::Handled;
+        }
         match &event.kind {
-            HostEventKind::Scroll(_) => EventOutcome::Ignored,
-            _ if self.toolbar_row_scroll_view_takes(event) => EventOutcome::Handled,
             HostEventKind::Pointer(pointer) => {
                 self.handle_pointer_beside_the_screens(*pointer, event.time)
             }
