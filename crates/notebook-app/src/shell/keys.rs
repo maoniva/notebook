@@ -16,7 +16,7 @@ impl NotebookShell {
         self.action_of_key(key)
             .filter(|action| self.key_names_action_here(*action))
             .map_or(EventOutcome::Ignored, |action| {
-                self.run_action_by_key(action, time)
+                self.run_action_named_by_input(action, time)
             })
     }
 
@@ -36,12 +36,12 @@ impl NotebookShell {
         })
     }
 
-    pub(crate) fn run_action_wherever_the_focus_is(&mut self, action: NamedAction, time: HostTime) {
-        let _ = self.run_action_by_key(action, time);
+    pub(crate) fn run_action_off_the_notebook_view(&mut self, action: NamedAction, time: HostTime) {
+        let _ = self.run_action_named_by_input(action, time);
         self.remember_selection_head_note();
     }
 
-    fn run_action_by_key(&mut self, action: NamedAction, time: HostTime) -> EventOutcome {
+    fn run_action_named_by_input(&mut self, action: NamedAction, time: HostTime) -> EventOutcome {
         self.run_named_action(action, Action::NamedByKey(action), time)
     }
 
@@ -51,7 +51,7 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         action_for_text_command(command).map_or(EventOutcome::Ignored, |action| {
-            self.run_action_by_key(action, time)
+            self.run_action_named_by_input(action, time)
         })
     }
 

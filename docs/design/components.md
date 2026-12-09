@@ -341,7 +341,9 @@ first leaf is offered the edit menu wanted and the paste control pressed first, 
 an overlay did not settle is offered to the wrapped controls in turn, since these events carry no point, until one
 settles it, used or not; only while none settled it does it go to that leaf through `platform_event`: the edit menu
 wanted, the platform's selection drag started and ended, the keyboard caret float started and ended, the paste control
-pressed and a menu bar item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`.
+pressed and a menu bar item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`;
+the notebook view's leaf ignores every menu bar item chosen, which the app's `other_events` take ("The notebook view's
+leaf").
 The rule follows the text input because each of these events is about the text the host edits, and the menu bar's
 choices, such as Bold or Paste, act on it too; it skips the overlays so that a menu bar's choice, a selection drag and
 the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. A leaf of the tree that puts a
@@ -395,17 +397,17 @@ blocks recorded to the glyphs the frame drew. Asked what lies under a point, the
 area and asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through
 the leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests
 in the app area (#342). The leaf follows the views (`follows_views`): it tells the shell where the kit's focus is and
-takes the shell's focus requests (#570). It takes the platform's edits through `platform_event` and the replies to the
-services the shell drains through `reply_to_drained` (#574); a reply whose draining leaf is gone, as when the notebook
-view moves between the root and the strip's pane, goes on to the app's `other_events`, which take it for the shell. The
-menu bar's choices, New Note and showing or hiding each sidebar, act whatever the focus, and the leaf gets none while a
-kit text field has it, so they go to the app's `other_events` and not to the leaf. It takes the notebook view's keys
-and text commands as the leaf inside the focused view (#575), so a text command with the focus on another control,
-such as the note list, no longer acts on the notebook view. A key for an action that applies wherever the focus is,
-such as New Note's, that no view took goes with the focus off the notebook view to the app's `other_events` too, so it
-acts with the focus on a sidebar or the search field.
-Its pointer and scroll, and a host scroller's events, stay with the wrapped screen
-`notebook view screen`, which describes nothing.
+takes the shell's focus requests (#570). It takes the platform's editing events through `platform_event` and the replies
+to the services the shell drains through `reply_to_drained` (#574); a reply whose draining leaf is gone, as when the
+notebook view moves between the root and the strip's pane, goes on to the app's `other_events`, which take it for the
+shell. The menu bar's choices, New Note and showing or hiding each sidebar, act whatever the focus, and the leaf gets
+none while a kit text field has it, so they go to the app's `other_events` and not to the leaf. It takes the notebook
+view's keys and text commands as the leaf inside the focused view (#575), so a text command with the focus on another
+control, such as the note list, no longer acts on the notebook view. A key for an action that applies wherever the focus
+is, such as New Note's, that no view took goes with the focus off the notebook view to the app's `other_events` too, so
+it acts with the focus on a sidebar or the search field.
+Its pointer and scroll, and a host scroller's events, stay with the wrapped screen `notebook view screen`, which
+takes only these and describes nothing.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the
@@ -459,10 +461,11 @@ app area's size.
 
 ## Events and the focus
 
-- A pointer is routed by hit testing down the tree, the topmost view that takes it first; a scroll likewise. A key
-  goes to the focused view, then up through its parents, then to the app's actions that apply wherever the focus is.
-  An open menu or dialog is offered everything first: the topmost open overlay's leaf takes each pointer, key, text
-  command and scroll before any view or wrapped control, and one it takes lets go of what held the pointer under it.
+- A pointer is routed by hit testing down the tree, the topmost view that takes it first; a scroll likewise. A key goes
+  to the leaves inside the focused view, then to the focused view, then up through its parents, then to the app's
+  actions that apply wherever the focus is. An open menu or dialog is offered everything first: the topmost open
+  overlay's leaf takes each pointer, key, text command and scroll before any view or wrapped control, and one it takes
+  lets go of what held the pointer under it.
 - The focus follows today's rules (`docs/design/controls.md`, "The keyboard's focus"), with the focus order read
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
@@ -595,13 +598,13 @@ root that holds no wrapped control lies among the wrapped screens. So:
 - As built (#533): the kit keeps a `MoveTo` whose control no view describes yet, so that a request for a field that an
   action of the same event shows, such as search's field when search opens, moves the focus once the actions are applied
   and the tree laid out, within that event. When a request starts to wait the kit asks for a frame, and it tries the
-  request again each time it tells the wrapped controls of the views. A newer request replaces a waiting one, and the
-  wait ends with the first frame drawn after the one the request was taken in, if that frame still shows no view that
-  describes the control. A request made while an event's actions are applied, in an event that does not lay the tree out
-  again, is first tried by the next frame, so its wait ends with the frame after that one. A frame handed out again
-  while `keeps_last_frame` holds is not drawn and does not end a wait. A request for a control that is described and
-  disabled is dropped, as `KeyboardFocus::keep_among` would drop it, and a `BackToStart` whose view focused at start
-  is not usable moves the focus to the main control, as Escape does (#534).
+  request again each time it tells the wrapped controls and the leaves that follow the views where the focus is. A newer
+  request replaces a waiting one, and the wait ends with the first frame drawn after the one the request was taken in,
+  if that frame still shows no view that describes the control. A request made while an event's actions are applied, in
+  an event that does not lay the tree out again, is first tried by the next frame, so its wait ends with the frame after
+  that one. A frame handed out again while `keeps_last_frame` holds is not drawn and does not end a wait. A request for
+  a control that is described and disabled is dropped, as `KeyboardFocus::keep_among` would drop it, and a `BackToStart`
+  whose view focused at start is not usable moves the focus to the main control, as Escape does (#534).
 - As built (#334, #526): the kit takes the wrapped controls' focus requests again after it applies the actions an event
   sent, so that an action that moves the focus, such as a press on a note row, stops a view's text input in the same
   requests as the wrapped control starts its own. A dialog the notebook opens over one of its controls holds the host's
