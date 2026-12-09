@@ -25,6 +25,9 @@ use crate::script::input_method_steps::{
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
+use crate::script::mouse_leave_and_cancel_steps::{
+    MOUSE_LEAVE_AND_CANCEL_STEPS, MouseLeaveOrCancel,
+};
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
@@ -35,7 +38,7 @@ use crate::script::sync_steps::{SYNC_STEPS, SyncStep};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
-use crate::script::words::{Values, Word, match_phrase};
+use crate::script::words::{Values, Word, match_phrase, point};
 
 pub use crate::script::expectations::{
     DrawnFill, Expectation, SavingExpectation, WindowExpectation,
@@ -78,12 +81,13 @@ pub enum Step {
 }
 
 impl Step {
-    /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
-    /// the platform's appearance, how far its window can grow, its menu bar, when its own gestures drag the
-    /// selection, and a remote change from a scripted sync engine.
+    /// Whether only the test host can take the step: one that tells the app what a real platform decides itself, the
+    /// platform's appearance, how far its window can grow, its menu bar, when its own gestures drag the selection, and
+    /// a remote change from a scripted sync engine; or a mouse's leave of the window or its cancel, which the Linux
+    /// host does not pass on from winit and no driven window has a call for.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
-            Self::Input(InputStep::Appearance(_))
+            Self::Input(InputStep::Appearance(_) | InputStep::MouseLeaveOrCancel(..))
             | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
             | Self::MenuBar(MenuBarStep::Choose(_))
             | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. })
@@ -116,6 +120,7 @@ pub enum InputStep {
     AppArea(Size),
     Wait(Duration),
     Pointer(PointerStep, PointerPlace),
+    MouseLeaveOrCancel(MouseLeaveOrCancel, Point),
     WindowFocus(bool),
     Appearance(Appearance),
     LaunchAgain(Option<SavedAnchor>),
@@ -387,6 +392,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         SAVING_STEPS,
         CLIPBOARD_STEPS,
         CONTROL_STEPS,
+        MOUSE_LEAVE_AND_CANCEL_STEPS,
         WINDOW_STEPS,
         TOOLBAR_STEPS,
         SLOT_STEPS,
@@ -400,12 +406,6 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
-}
-
-fn point(values: &mut Values) -> Result<Point, String> {
-    let x = values.number("an x in pixels")?;
-    let y = values.number("a y in pixels")?;
-    Ok(Point::new(x, y))
 }
 
 pub fn block_name(values: &mut Values) -> Result<BlockName, String> {

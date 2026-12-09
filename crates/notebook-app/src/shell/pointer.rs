@@ -88,28 +88,41 @@ impl NotebookShell {
         pointer: &PointerEvent,
         time: HostTime,
     ) {
-        self.track_mouse_button_held(pointer);
         self.hide_toolbar_for_finger_pressed_on_a_sidebar(pointer);
         self.follow_mouse_hover_over_the_strip_side_panes(pointer, time);
     }
 
     fn hide_toolbar_for_finger_pressed_on_a_sidebar(&mut self, pointer: &PointerEvent) {
         let point = pointer.position;
-        let on_a_sidebar = self.strip_side_panes_hold(point) || self.desktop_sidebar_holds(point);
-        if is_finger_press(pointer) && on_a_sidebar && !self.toolbar_contains(point) {
+        if is_finger_press(pointer) && self.a_sidebar_holds(point) && !self.toolbar_contains(point)
+        {
             self.hide_toolbar();
         }
     }
 
-    fn track_mouse_button_held(&mut self, pointer: &PointerEvent) {
-        if pointer.kind != PointerKind::Mouse {
-            return;
+    pub(super) fn end_selection_for_mouse_cancel_with_no_button_held(
+        &mut self,
+        pointer: &PointerEvent,
+        button_held_before: bool,
+    ) {
+        if pointer.kind == PointerKind::Mouse
+            && pointer.phase == PointerPhase::Cancel
+            && !button_held_before
+        {
+            self.cancel_selecting();
         }
-        match pointer.phase {
-            PointerPhase::Down => self.mouse_button_held = true,
-            PointerPhase::Up | PointerPhase::Cancel => self.mouse_button_held = false,
-            _ => {}
+    }
+
+    pub(super) fn record_mouse_button_held(&mut self, pointer: &PointerEvent) -> bool {
+        let held_before = self.mouse_button_held;
+        if pointer.kind == PointerKind::Mouse {
+            match pointer.phase {
+                PointerPhase::Down => self.mouse_button_held = true,
+                PointerPhase::Up | PointerPhase::Cancel => self.mouse_button_held = false,
+                PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => {}
+            }
         }
+        held_before
     }
 
     fn follow_mouse_hover_over_the_strip_side_panes(
@@ -218,9 +231,11 @@ impl NotebookShell {
     }
 
     fn sidebar_controls_lie_at(&self, point: Point) -> bool {
-        self.desktop_sidebar_holds(point)
-            || self.strip_side_panes_hold(point)
-            || self.sidebar_button_holds(point)
+        self.a_sidebar_holds(point) || self.sidebar_button_holds(point)
+    }
+
+    fn a_sidebar_holds(&self, point: Point) -> bool {
+        self.strip_side_panes_hold(point) || self.desktop_sidebar_holds(point)
     }
 
     pub(crate) fn kind_of_hit_on_notebook_view(&self, point: Point) -> HitKind {
@@ -280,7 +295,7 @@ pub(super) fn is_finger_press(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down
 }
 
-pub(super) fn is_mouse_enter_or_move(pointer: &PointerEvent) -> bool {
+fn is_mouse_enter_or_move(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Mouse
         && matches!(pointer.phase, PointerPhase::Enter | PointerPhase::Move)
 }

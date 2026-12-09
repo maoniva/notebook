@@ -12,6 +12,7 @@ use host_test::{TestHost, TestKeyStore, draw_device_image, draw_image, draw_over
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
+use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
 use crate::script::platform_steps::{change_appearance, press_platform_paste_control};
 
@@ -152,14 +153,19 @@ impl ScriptHost for TestHost<NotebookApp> {
             MousePhase::SecondaryPress => (PointerPhase::Down, Some(PointerButton::Secondary)),
             MousePhase::SecondaryRelease => (PointerPhase::Up, Some(PointerButton::Secondary)),
         };
-        self.send_pointer(PointerEvent {
-            pointer: PointerId(0),
-            kind: PointerKind::Mouse,
-            phase,
-            position,
-            button,
-            modifiers,
-        })
+        self.send_pointer(mouse_event(phase, position, button, modifiers))
+    }
+
+    fn send_mouse_leave_or_cancel(
+        &mut self,
+        leave_or_cancel: MouseLeaveOrCancel,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        let phase = match leave_or_cancel {
+            MouseLeaveOrCancel::Leave => PointerPhase::Leave,
+            MouseLeaveOrCancel::Cancel => PointerPhase::Cancel,
+        };
+        Ok(self.send_pointer(mouse_event(phase, position, None, Modifiers::NONE)))
     }
 
     fn send_finger(
@@ -327,5 +333,21 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn last_frame_device_image(&self) -> Result<Option<Image>, String> {
         Ok(self.last_frame().map(draw_device_image))
+    }
+}
+
+const fn mouse_event(
+    phase: PointerPhase,
+    position: Point,
+    button: Option<PointerButton>,
+    modifiers: Modifiers,
+) -> PointerEvent {
+    PointerEvent {
+        pointer: PointerId(0),
+        kind: PointerKind::Mouse,
+        phase,
+        position,
+        button,
+        modifiers,
     }
 }

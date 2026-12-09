@@ -2,10 +2,19 @@ use geometry::Point;
 use host_contract::{EventOutcome, ModifierKey, Modifiers};
 
 use super::ScriptRun;
+use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
 
 impl ScriptRun {
+    pub(super) fn leave_or_cancel_mouse(
+        &mut self,
+        step: MouseLeaveOrCancel,
+        at: Point,
+    ) -> Result<EventOutcome, String> {
+        self.host.send_mouse_leave_or_cancel(step, at)
+    }
+
     pub(super) fn use_mouse(
         &mut self,
         pointer_step: PointerStep,

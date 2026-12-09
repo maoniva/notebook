@@ -12,6 +12,7 @@ use notebook_app::NotebookApp;
 use stored_images::DrawnOn;
 
 use crate::script::input_method_steps::InputMethodInput;
+use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
 
 mod test_host;
@@ -131,6 +132,19 @@ pub trait ScriptHost {
         position: Point,
         modifiers: Modifiers,
     ) -> EventOutcome;
+
+    /// Sends the mouse leaving the window, or the platform taking it away, at the place given, with no button held.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, as for a driven window, which passes neither.
+    fn send_mouse_leave_or_cancel(
+        &mut self,
+        _leave_or_cancel: MouseLeaveOrCancel,
+        _position: Point,
+    ) -> Result<EventOutcome, String> {
+        Err("only the test host sends a mouse's leave of the window or its cancel".to_owned())
+    }
 
     /// Sends a finger, the pointer `pointer`, touching down at `position`, moving there, lifting there or taken
     /// away by the platform, as `phase` says.

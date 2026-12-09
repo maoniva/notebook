@@ -268,6 +268,7 @@ impl ScriptRun {
             }
             InputStep::AppArea(size) => self.host.resize_app_area(size),
             InputStep::Pointer(pointer_step, place) => self.use_mouse(pointer_step, place),
+            InputStep::MouseLeaveOrCancel(step, at) => self.leave_or_cancel_mouse(step, at),
             InputStep::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
             InputStep::Appearance(appearance) => self.host.change_appearance(appearance),
             InputStep::LaunchAgain(anchor) => return self.launch_again(anchor),
