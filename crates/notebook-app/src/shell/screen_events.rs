@@ -1,9 +1,12 @@
-use host_contract::{EventOutcome, HostEvent, HostEventKind, HostTime, PointerEvent};
+use host_contract::{
+    EventOutcome, HostEvent, HostEventKind, HostTime, PointerEvent, RequestId, ServiceResult,
+};
 
 use super::NotebookShell;
+use super::menu_bar::chosen_menu_bar_action;
 
-/// Whether `event` is news about the app, which the app takes itself ([`NotebookShell::take_app_event`]), and not
-/// input for the screens, which the kit offers to them the topmost first.
+/// Whether `event` is news about the app, and not input for the screens, which the kit offers to them the topmost
+/// first; the app takes it itself, among the events [`is_taken_by_the_app`] names.
 pub const fn is_app_event(event: &HostEvent) -> bool {
     matches!(
         event.kind,
@@ -15,6 +18,15 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
             | HostEventKind::WokenByThread
             | HostEventKind::WindowPlaced(_)
     )
+}
+
+/// Whether the app's other events take `event` for the app ([`NotebookShell::take_app_event`]): news about the app
+/// ([`is_app_event`]), a choice of a menu bar item the app knows, which acts whatever has the focus, and any service
+/// reply no leaf or wrapped control took, as one whose request the notebook view's leaf drained before it was gone.
+pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
+    is_app_event(event)
+        || matches!(event.kind, HostEventKind::ServiceReply { .. })
+        || chosen_menu_bar_action(&event.kind).is_some()
 }
 
 impl NotebookShell {
@@ -50,6 +62,14 @@ impl NotebookShell {
         match &event.kind {
             HostEventKind::Key(key) => self.handle_key(key, time),
             HostEventKind::TextCommand(command) => self.handle_text_command(*command, time),
+            _ => EventOutcome::Ignored,
+        }
+    }
+
+    pub(crate) fn take_platform_edit(&mut self, event: &HostEvent) -> EventOutcome {
+        self.last_event_time = event.time;
+        let time = event.time;
+        let outcome = match &event.kind {
             HostEventKind::EditMenuWanted { after_tap_in_place } => {
                 self.take_edit_menu_wanted(*after_tap_in_place, time)
             }
@@ -64,10 +84,31 @@ impl NotebookShell {
             HostEventKind::PlatformPasteControlPressed => {
                 self.run_action(notebook_editor::NamedAction::Paste, time)
             }
-            HostEventKind::ServiceReply { id, result } => {
-                self.take_service_reply(*id, result.clone(), time)
-            }
-            other => self.take_menu_bar_choice(other, time),
-        }
+            _ => EventOutcome::Ignored,
+        };
+        self.remember_selection_head_note();
+        outcome
+    }
+
+    pub(super) fn take_service_reply_left_by_the_leaves(
+        &mut self,
+        event: &HostEvent,
+    ) -> Option<EventOutcome> {
+        let HostEventKind::ServiceReply { id, result } = &event.kind else {
+            return None;
+        };
+        Some(self.take_service_reply(*id, result.clone(), event.time))
+    }
+
+    pub(crate) fn take_drained_service_reply(
+        &mut self,
+        id: RequestId,
+        result: &ServiceResult,
+        time: HostTime,
+    ) -> EventOutcome {
+        self.last_event_time = time;
+        let outcome = self.take_service_reply(id, result.clone(), time);
+        self.remember_selection_head_note();
+        outcome
     }
 }

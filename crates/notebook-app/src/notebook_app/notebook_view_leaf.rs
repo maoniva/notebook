@@ -3,10 +3,13 @@ use std::rc::Rc;
 
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, Vector};
-use host_contract::{HitKind, HostRequest, HostTime, TextInputDocument};
+use host_contract::{
+    EventOutcome, HitKind, HostEvent, HostRequest, HostTime, RequestId, ServiceResult,
+    TextInputDocument,
+};
 use interface_kit::{
-    DrawContext, FocusRequest, GroupNumbers, LayerKind, Leaf, Length, Role, Style, View, ViewsSeen,
-    WrappedShared, column, component, leaf, shown_when,
+    DrawContext, FocusRequest, GroupNumbers, LayerKind, Leaf, LeafContext, Length, Role, Style,
+    View, ViewsSeen, WrappedShared, column, component, current_event_time, leaf, shown_when,
 };
 use reactive_values::{Reactive, Readable};
 
@@ -119,6 +122,21 @@ impl Leaf<AppNews> for NotebookViewLeaf {
 
     fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
         self.shell.borrow_mut().drain_requests(requests);
+    }
+
+    fn platform_event(&self, event: &HostEvent, _: &mut LeafContext<'_, AppNews>) -> EventOutcome {
+        self.shell.borrow_mut().take_platform_edit(event)
+    }
+
+    fn reply_to_drained(
+        &self,
+        id: RequestId,
+        result: &ServiceResult,
+        _: &mut LeafContext<'_, AppNews>,
+    ) -> EventOutcome {
+        self.shell
+            .borrow_mut()
+            .take_drained_service_reply(id, result, current_event_time())
     }
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {

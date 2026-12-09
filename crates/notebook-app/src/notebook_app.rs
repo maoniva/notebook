@@ -24,7 +24,7 @@ use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
-use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_app_event};
+use crate::shell::{NotebookShell, SearchRequestWaiting, WrappedScreen, is_taken_by_the_app};
 use sidebar_chrome::SidebarChromeValues;
 use toolbar_values::ToolbarValues;
 
@@ -194,7 +194,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
 }
 
 fn app_events(_: &SharedShell, event: &HostEvent) -> Option<AppNews> {
-    is_app_event(event).then(|| AppNews::Event(event.clone()))
+    is_taken_by_the_app(event).then(|| AppNews::Event(event.clone()))
 }
 
 fn keeps_last_frame(shell: &SharedShell) -> bool {

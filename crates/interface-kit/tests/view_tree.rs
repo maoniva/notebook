@@ -81,7 +81,7 @@ pub struct Model {
 
 #[derive(Clone, Copy)]
 pub struct Values {
-    inner_shown: Reactive<bool>,
+    pub inner_shown: Reactive<bool>,
     pressed: Reactive<Vec<Action>>,
     leaf_width: Reactive<f32>,
 }

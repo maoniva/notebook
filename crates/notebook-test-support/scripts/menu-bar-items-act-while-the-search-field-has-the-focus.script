@@ -1,0 +1,33 @@
+# A menu bar choice acts whatever has the keyboard's focus: with the notes sidebar's search field focused, Show Note
+# Info opens the info sidebar, leaving the field the focus, and New Note makes a note.
+note
+  body "Eggs"
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+press key command "f"
+expect handled
+refresh
+expect text field "Search" is focused
+type "egg"
+refresh
+
+choose menu bar item "Show Note Info"
+expect handled
+wait 600 ms
+refresh
+expect info sidebar shown 970 0 230 by 800 progress 1
+expect text field "Search" is focused
+
+choose menu bar item "New Note"
+expect handled
+expect note count 2
+expect note 2 blocks body ""
+
+wait 400 ms
+refresh
