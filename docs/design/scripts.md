@@ -528,11 +528,11 @@ Every step means what it means on the test host, with these differences:
 - On the Mac, `type` and `press keys for` give the content view's key handling each key, and a key the text input
   system takes is turned into text or a command as `AppKit`'s standard key bindings do for a keyboard layout that
   composes nothing, not through the input source the person chose (`docs/not-yet.md`).
-- `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and
-  `click control for` give the host the modifier keys held, the pointer's place in device pixels and the primary
-  button going down or up there, and `right click at`, `right press at`, `right release at`, `middle press at` and
-  `middle release at` the secondary or the middle button, each after moving the mouse to the point, which the test
-  host does not do: it sends the button's press or release alone at the point; `window gains focus` and `window loses focus` give it the
+- `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and `click control
+  for` give the host the modifier keys held, the pointer's place in device pixels and the primary button going down
+  or up there, and `right click at`, `right press at`, `right release at`, `middle press at` and `middle release at`
+  the secondary or the middle button, each after moving the mouse to the point, which the test host does not do: it
+  sends the button's press or release alone at the point; `window gains focus` and `window loses focus` give it the
   focus. The Mac's content view passes the app no middle button, so on the Mac the middle button's steps send what no
   window of the real program there would.
 - `launch again` starts the new app in the same window, since a process keeps one event loop.
