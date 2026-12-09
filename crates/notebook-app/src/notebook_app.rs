@@ -16,12 +16,12 @@ use interface_kit::{
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
-    NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenuItem,
+    NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenuItem,
     SwitcherLook,
 };
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
-use reactive_values::{Derived, Reactive, Readable, Worker, derived};
+use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
@@ -30,6 +30,7 @@ use toolbar_values::ToolbarValues;
 
 mod chrome_values;
 mod new_note_control_view;
+mod note_list_values;
 mod notebook_view_leaf;
 mod readers;
 mod sidebar_chrome;
@@ -44,8 +45,7 @@ struct RootValues {
     interface: InterfaceValues,
     notes_sidebar: Reactive<NotesSidebarLook>,
     notebook_switcher: Reactive<SwitcherLook>,
-    note_list: Reactive<NoteListLook>,
-    note_rows: Derived<Vec<NoteRow>>,
+    note_list: note_list_values::NoteListValues,
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<RowReveal>>,
     glided_note_row: Reactive<Option<RowGlide>>,
@@ -107,7 +107,9 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let strip_place = panes_place("strip shift");
     shell.borrow_mut().keep_strip_place(strip_place);
     let toolbar = ToolbarValues::of(shell);
-    let note_rows = note_rows(shell);
+    let notebook_view = notebook_view_leaf::NotebookViewValues::of(shell);
+    let note_list =
+        note_list_values::NoteListValues::of(shell, notebook_view.paper(), interface.search_text);
     RootValues {
         interface,
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
@@ -115,8 +117,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "notebook switcher look",
             shell.borrow().notebook_switcher_look(),
         ),
-        note_list: Reactive::new("note list look", shell.borrow().note_list_look()),
-        note_rows,
+        note_list,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
         glided_note_row: Reactive::new("glided note row", shell.borrow().glided_note_row()),
@@ -138,21 +139,10 @@ fn make_values(shell: &SharedShell) -> RootValues {
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         sidebar_chrome: SidebarChromeValues::of(&shell.borrow()),
         toolbar,
-        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
+        notebook_view,
         chrome: chrome_values::ChromeValues::of(&shell.borrow()),
         new_note_control: new_note_control_view::NewNoteControlValues::of(&shell.borrow()),
     }
-}
-
-const NOTE_ROWS: &str = "note rows";
-
-fn note_rows(shell: &SharedShell) -> Derived<Vec<NoteRow>> {
-    let revision = shell.borrow_mut().keep_note_rows_revision();
-    let shell = Rc::clone(shell);
-    derived(NOTE_ROWS, move || {
-        revision.with(|_| ());
-        shell.borrow().note_rows()
-    })
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -379,10 +369,7 @@ impl NotebookApp {
     /// nothing.
     #[must_use]
     pub fn derived_value_runs(&self, name: &str) -> Option<u64> {
-        let values = self.kit.values();
-        [(NOTE_ROWS, values.note_rows.runs())]
-            .into_iter()
-            .find_map(|(derived_name, runs)| (derived_name == name).then_some(runs))
+        self.kit.values().note_list.runs_of(name)
     }
 
     fn shell(&self) -> Ref<'_, NotebookShell> {

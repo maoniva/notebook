@@ -80,6 +80,7 @@ use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
+pub use note_list::{NoteListLookSources, StripListFades};
 pub use notebook_view_events::is_taken_by_the_app;
 use notebook_view_scrolling::NotebookViewScrolling;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
@@ -136,7 +137,7 @@ pub struct NotebookShell {
     kit_focus: Option<interface_kit::ControlId>,
     focus_request_with_raise: interface_kit::WrappedFocusRequest,
     note_list_offset: Option<reactive_values::Reactive<f64>>,
-    note_rows_revision: Option<reactive_values::Reactive<u64>>,
+    note_list_revisions: Option<note_list::NoteListRevisions>,
     search: search::SearchKept,
     sidebars_at_first_launch: notebook_editor::OpenSidebars,
     keyboard_room: u32,
@@ -205,7 +206,7 @@ impl NotebookShell {
                 NOTEBOOK_VIEW,
             ),
             note_list_offset: None,
-            note_rows_revision: None,
+            note_list_revisions: None,
             search: search::SearchKept::default(),
             sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,
             keyboard_room: 0,

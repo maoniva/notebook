@@ -3,7 +3,7 @@ use interface_kit::{
     ControlId, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, View, menu,
 };
 use notebook_model::{NoteId, NotebookId, NotebookSummary};
-use reactive_values::{Reactive, Readable, derived};
+use reactive_values::{Derived, Readable, derived};
 
 use crate::note_list::{NoteListAsk, NoteListLook};
 use crate::sidebar_menus::NotesSidebarMenuItem;
@@ -116,7 +116,7 @@ impl NoteRowMenu {
 #[derive(Debug)]
 pub struct NoteRowMenuProps<A> {
     /// How the note list shows.
-    pub look: Reactive<NoteListLook>,
+    pub look: Derived<NoteListLook>,
     /// The action of an item chosen.
     pub chosen: fn(NotesSidebarMenuItem) -> A,
     /// The action of the menu closing.
