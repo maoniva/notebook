@@ -10,7 +10,7 @@ use interface_kit::WrappedControl;
 pub struct WrappedScreen;
 
 impl WrappedScreen {
-    /// The name of the view that wraps it, which a script and a failing check name it by.
+    /// The name of the view that wraps it.
     pub const NAME: &str = "notebook view screen";
 }
 

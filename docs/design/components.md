@@ -458,12 +458,13 @@ notebook view's leaf under them, which shapes the pointer and shows the toolbar 
 holds the toolbar back over a sidebar's edge. A desktop sidebar's view takes a primary press where its contents leave it
 bare and holds it until the button lifts, so a drag begun there hovers nothing it passes over. A primary press that any
 view following the pointer takes, the toolbar's and a sidebar's edge's among them, hides the focus ring as any press
-does. The root's news of every pointer, which the kit sends before any view takes the event and the shell applies
-after the views and the leaf have taken it, hides the toolbar for a finger's press over any sidebar, desktop or on the strip, whichever view takes it, a row that holds it shared among them, as for one on the
-notebook view, but for a press on the toolbar where it floats over a sidebar; a mouse's or a pen's press over a sidebar
-does nothing. Over a sidebar pane of the strip, where no leaf lies, that news also shapes the pointer and shows the
-toolbar for a mouse's enter or move with no mouse button held, so that news hovers nothing while any mouse button is
-held, as when a press a row or the toolbar holds passes over a pane (#580). A mouse's leave of the window, and its
+does. The root's news of every pointer, which the kit sends before any view takes the event and the shell applies after
+the views and the leaf have taken it, hides the toolbar for a finger's press over any sidebar, desktop or on the strip,
+whichever view takes it, a row that holds it shared among them, as for one on the notebook view, but for a press on the
+toolbar where it floats over a sidebar; a mouse's or a pen's press over a sidebar does nothing. Over a sidebar pane of
+the strip, where no leaf lies, that news also shapes the pointer and shows the toolbar for a mouse's enter or move with
+no mouse button held, so that news hovers nothing while any mouse button is held, as when a press a row or the toolbar
+holds passes over a pane (#580). A mouse's leave of the window, and its
 cancel with no hold on, reach each part of the shell once: the leave the kit gives the hovered leaf clears the new note
 control's hover, and the root's news of every pointer fades the chrome for the leave; a mouse that leaves from over a
 sidebar pane of the strip, where no leaf lies, left the leaf when it moved onto the pane, so there is nothing hovered
@@ -478,9 +479,11 @@ when an open overlay takes an event of the held pointer. So a right click during
 reaches nothing, its release too, and leaves the drag to the primary button. The wrapped screen `notebook view screen`
 describes nothing, takes no event and offers none to the toolbar row's scroll view (#584). A finger's drag over the
 toolbar's row, where the app scrolls its own views, goes to the toolbar's views, which lie over the notebook view and,
-while its more menu is closed, offer it to the row's scroll view before its controls. A host scroller's moves, with the
-new note pull that follows the notebook view's scroller, go to the app's other events, which offer them to the toolbar row's scroll view and then the notebook view's
-scroller (#583); a script sees one applied as the app's own action, `expect actions applied`.
+while its more menu is closed, offer it to the row's scroll view before its controls. The row's scroll view hears only
+the presses the toolbar's views take, so a second finger's press over the notebook view leaves a first finger's drag on
+the row going. A host scroller's moves, with the new note pull that follows the notebook view's scroller, go to the
+app's other events, which offer them to the toolbar row's scroll view and then the notebook view's scroller (#583); a
+script sees one applied as the app's own action, `expect actions applied`.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the
@@ -593,7 +596,7 @@ app area's size.
   cancelled, and each such event counts as taken. The toolbar's input views follow the pointer this way.
 - As built (#342): `.on_any_pointer(action)` on the root sends an action for every pointer event that no open menu or
   dialog takes, and takes nothing. The action is sent before the event is routed but, like every action, applied after
-  it, so the wrapped screen and the views take the event before the action is followed. The notebook's shell follows presses
+  it, so the views and the leaf take the event before the action is followed. The notebook's shell follows presses
   this way, asking the kit to focus the notebook view after a press on note text, and the pointer with its chrome's
   fading.
 
@@ -615,7 +618,7 @@ and the wrapped controls'.
 **Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
 state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
 `WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. The notebook has
-one left, `notebook view screen`, until #528, which holds nothing since #584; its notebook view's leaf holds the state
+one left until #528, `notebook view screen`, which holds nothing since #584; the notebook view's leaf holds the state
 through `WrappedShared`. So:
 
 - A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
