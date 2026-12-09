@@ -1,0 +1,25 @@
+# A click where an open desktop sidebar's contents leave it bare hides the focus ring that keys showed, as a press
+# anywhere else does, though the sidebar's view, which follows the pointer, takes the press. The focus stays where
+# it was.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+press key control tab
+refresh
+expect focus on button "Show Notes Sidebar" drawn
+
+click at 120 790
+expect handled
+refresh
+expect focus on button "Show Notes Sidebar" not drawn
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 600 ms
+refresh
+wait 400 ms
+refresh

@@ -13,7 +13,8 @@ impl<A: 'static> View<A> {
     /// mouse is over it, and a leave once the mouse moves off it, which take nothing from the views under it; and a
     /// primary press on it, unless a view over it takes the pointer there, and every event of that pointer after it,
     /// wherever it goes, until the primary button lifts or the press is cancelled, another button's press and release
-    /// among them, which it takes, as a bar of controls whose model holds its hover and its held control does.
+    /// among them, which it takes, as a bar of controls whose model holds its hover and its held control does. A press
+    /// it takes hides the focus ring, as any press does.
     #[must_use]
     pub fn on_pointer(mut self, on_pointer: fn(PointerEvent, HostTime) -> A) -> Self {
         self.on_pointer = Some(Rc::new(move |pointer, time| {

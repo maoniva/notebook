@@ -15,7 +15,7 @@ use crate::drawn_items::layer_groups_covering;
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::{check_drawn_in, written_rect};
-use crate::script::focus_ring_checks::check_focus_drawn;
+use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
@@ -144,6 +144,9 @@ impl ControlsRun {
                 self.host.last_frame(),
                 self.host.state().preferences.appearance,
             ),
+            DescribedStep::ExpectFocusNotDrawn(name) => {
+                check_focus_not_drawn(described, name, self.host.last_frame())
+            }
             DescribedStep::ExpectFieldSelection { anchor, head } => {
                 let selection = self.host.text_input().map(|document| document.selection());
                 check_field_selection(selection, *anchor, *head)

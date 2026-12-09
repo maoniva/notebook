@@ -71,6 +71,32 @@ pub(in crate::script) fn check_focus_drawn(
     ))
 }
 
+pub(in crate::script) fn check_focus_not_drawn(
+    described: &[ControlDescription],
+    name: &ControlName,
+    frame: Option<&Frame>,
+) -> Result<(), String> {
+    check_focus_on(described, name)?;
+    let control = one_control(described, name)?.rect;
+    let Some(frame) = frame else {
+        return Err(format!(
+            "expected no focus ring drawn around {name}, but no frame was drawn"
+        ));
+    };
+    let ring_colours = [Appearance::Light, Appearance::Dark].map(|each| themes(each).1.focus_ring);
+    let ring_drawn = drawn_items(frame).into_iter().any(|item| {
+        ring_colours.contains(&item.colour)
+            && matches!(item.shape, DrawnShape::Stroke { width } if ring_lies_within_its_pen_of(item.bounds, width, control))
+    });
+    if ring_drawn {
+        return Err(format!(
+            "expected no focus ring drawn around {name} at {}, but the last frame drew one",
+            rect_words(control)
+        ));
+    }
+    Ok(())
+}
+
 fn ring_lies_within_its_pen_of(ring: Rect, width: f32, control: Rect) -> bool {
     let near = |drawn: f32, edge: f32| (drawn - edge).abs() <= width + SAME_PLACE_SLACK;
     near(ring.origin.x, control.origin.x)
