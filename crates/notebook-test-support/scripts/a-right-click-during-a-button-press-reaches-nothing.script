@@ -1,5 +1,7 @@
-# A right click on note text while the primary button holds a press on a button reaches nothing: it shows no toolbar
-# and moves no focus. The button acted at its press, which opened the info sidebar, and the release changes nothing.
+# A right click on note text while the primary button holds a press on a button reaches nothing: it shows no toolbar and
+# moves no focus. The button acted at its press, which opened the info sidebar. The right click's release ends the
+# button's held press, so a second right click, with the primary button still down, reaches the notebook view, shows the
+# toolbar and gives it the focus, and the primary button's release changes nothing.
 library small
 host linux desktop
 app area 1200 by 800
@@ -21,9 +23,15 @@ expect ignored
 refresh
 expect no toolbar
 expect button "Show Info Sidebar" is on
+expect text field "Search" is focused
+right click at 600 400
+expect handled
+refresh
+expect text area "Notebook" is focused
+expect toolbar at 442 340 326 by 36
 release at 600 400
 refresh
-expect no toolbar
+expect toolbar at 442 340 326 by 36
 expect button "Show Info Sidebar" is on
 
 # The info sidebar finishes opening and the chrome fading, so that the script ends with the app at rest.

@@ -92,9 +92,10 @@ pub trait Leaf<A>: 'static {
 
     /// Takes the pointer, in its own coordinates: a press whose point lies on it, when no view over it takes the
     /// pointer there, and, once it took a press of the primary button, every pointer event of the primary button up
-    /// to and including the release or a cancel. A secondary press reaches a leaf that takes the pointer alone, without
-    /// its release, and only while no press of a view, a row or a leaf, and no drag, is held; no other button's press or
-    /// release reaches it while it holds the pointer. Says whether it used it; a press it uses is the views' presses no more.
+    /// to and including the release or a cancel. A secondary press reaches a leaf that takes the pointer alone,
+    /// without its release, and only while no press of a view, a row or a leaf, and no drag, is held; no other
+    /// button's press or release reaches it while it holds the pointer. Says whether it used it; a press it uses is
+    /// the views' presses no more.
     fn pointer(
         &self,
         pointer: &PointerEvent,

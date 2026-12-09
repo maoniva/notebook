@@ -100,7 +100,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn a_press_or_drag_is_held(&self, pointer: &PointerEvent) -> bool {
         self.pointer_holder.is_some()
-            || self.dragging.is_some()
             || self
                 .held_press
                 .is_some_and(|press| press.holds(pointer.pointer))
