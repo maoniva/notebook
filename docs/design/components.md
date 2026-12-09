@@ -845,11 +845,12 @@ by the ticket that builds it.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
   scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
 - **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane {
-  name, share, view }` as wide as its share of the width, holding a component of the app's in a layer of the kind
-  `Pane`, and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
-  `panes_place(name)` while the app sets up its values. The place also holds the pane the panes rest on and the finger
-  on them, so that the view and `Panes`, a plain type the app keeps to show a pane, jump to one, lay them out and
-  read where each lies, move the same value: set directly while the finger pans, let go at the finger's speed on
+  name, view }` as wide as its share of the width, holding a component of the app's in a layer of the kind `Pane`,
+  and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
+  `panes_place(name, shares)` while the app sets up its values. The place also holds the panes' shares, their room,
+  the pane they rest on and the finger on them, so that the view and the app, which tells the place the room
+  (`lay_out`), shows a pane (`show`), jumps to one (`jump_to`) and reads where each lies (`places`), move the same
+  value (#605): set directly while the finger pans, let go at the finger's speed on
   `Motion::Settle`, and settled on the pane nearest where a scroll's momentum would bring them to rest, at most one
   from where the pan began (#513). A pan and a settle draw nothing again
   (`docs/design/sidebars.md`, "The two views").

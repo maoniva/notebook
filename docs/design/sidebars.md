@@ -31,7 +31,7 @@ Every length is in pixels of the app area, which do not depend on the screen's d
 
 | Crate | Owns |
 |---|---|
-| `interface-kit` | `Sidebars`, one control for a middle part between a left and a right sidebar: where each lies, how wide, how far open, the spring, the swipe, the drag of an edge, and what it asks of the host's window. `Panes`, the finger's pan between panes side by side. The two views those move, `panes` and `side_panels` ("The two views"). It holds no Notebook type, so it says left and right, or names no pane at all, never notes and info. |
+| `interface-kit` | `Sidebars`, one control for a middle part between a left and a right sidebar: where each lies, how wide, how far open, the spring, the swipe, the drag of an edge, and what it asks of the host's window. `PanesPlace`, the finger's pan between panes side by side. The two views those move, `panes` and `side_panels` ("The two views"). It holds no Notebook type, so it says left and right, or names no pane at all, never notes and info. |
 | `notebook-notes-sidebar`, new, layer 4 | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the kit's controls, each naming an action, and since #334 a function returning the kit's views ("The notes sidebar as views"). |
 | `notebook-info-sidebar`, new, layer 4 | What the info sidebar shows: where each note's header sits beside its note, and the header's lines. |
 | `notebook-editor` | The fields this note adds to the interface model and the actions that change them. |
@@ -90,7 +90,7 @@ The names are a starting point for #126, which may change them as the code asks;
 
 **As built.** #126 made `Sidebars` the desktop's arrangement alone. #140 made the strip a kit control of its own,
 which shares no state with `Sidebars`, and #336 made it `Panes`, which knows no sidebar: it holds the finger's pan and
-its reach over panes of the shares it is given. Since #567 the strip's panes view takes the finger's pan itself, as
+its reach over panes of the shares it is given. #605 moved that into the panes view's `PanesPlace` and removed `Panes`. Since #567 the strip's panes view takes the finger's pan itself, as
 `View::panned_by_finger(may_pan, on_pan_started, on_settled)` (`docs/design/components.md`, "The panes"): the shell
 writes whether a pan may start into a property, and hears a pan's start and the pane the strip settles on, with the
 lift's time, as actions. Its shift is the kit's animated value (`docs/design/components.md`, "Animation"), kept in a
@@ -637,8 +637,8 @@ after an action. The ticket that adds a field adds it to the glossary's **Interf
 
 | Field | Type | What it holds | Changed by | The shell follows a change by |
 |---|---|---|---|---|
-| The open sidebars | `OpenSidebars { notes: bool, info: bool }` | Which sidebars are open: the goal, not the progress | `ToggleSidebar`, `SettleSidebars`, `GoToNote` and `SwitchNotebook` under the strip | `Sidebars::set_open`, and saving it, under `Beside`; `Panes::show`, or `Panes::jump_to` on a change of notebook, under `Strip` |
-| The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`, with both sidebars closed under `Strip` | making its `Sidebars` or its `Panes` |
+| The open sidebars | `OpenSidebars { notes: bool, info: bool }` | Which sidebars are open: the goal, not the progress | `ToggleSidebar`, `SettleSidebars`, `GoToNote` and `SwitchNotebook` under the strip | `Sidebars::set_open`, and saving it, under `Beside`; `PanesPlace::show`, or `PanesPlace::jump_to` on a change of notebook, under `Strip` |
+| The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`, with both sidebars closed under `Strip` | making its `Sidebars` or laying out its `PanesPlace` |
 | The current notebook | `NotebookId` | Which notebook the notebook view and the note list show | `SwitchNotebook`, and the actions that make and delete a notebook | reading that notebook in place of the loaded one, and saving it |
 | The note order | `NoteOrder`: `Written`, `Created`, `Modified` | The chosen note order | `SetNoteOrder` | saving what is unsaved and the choice, then sorting the notes it holds into the new order with no read, keeping the viewport anchor's block on screen (`docs/design/storage.md`, "The note order in every read") |
 | The search text | `String` | What the note list is searched for; empty when it is not | `Search`; `NewNote` and `ShowRecentlyDeleted` empty it. `SwitchNotebook` keeps it, so the notebook switched to is searched for it, as ticket #136 asks, where the Swift app emptied it | asking storage for the hits after saving what is unsaved, searching again after each save and switch, and dropping an answer to an older text |

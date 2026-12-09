@@ -26,7 +26,7 @@ use crate::environment::TextColumn;
 #[derive(Clone, Debug, Default)]
 pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
-    pub(super) strip: Option<interface_kit::Panes>,
+    pub(super) strip: Option<interface_kit::PanesPlace>,
     pub(super) strip_place: Option<interface_kit::PanesPlace>,
     pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
     pub(super) notes_sidebar_put_away: bool,
@@ -346,7 +346,6 @@ impl NotebookShell {
         if self
             .sidebars
             .strip
-            .as_ref()
             .is_some_and(|strip| !strip.is_still())
         {
             self.requests.push(HostRequest::Frame);

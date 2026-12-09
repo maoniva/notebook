@@ -1,7 +1,7 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
 use host_contract::{HostRequest, HostState, HostTime};
-use interface_kit::{OpenSidebars, Panes, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
+use interface_kit::{OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
@@ -51,7 +51,7 @@ impl NotebookShell {
     /// A host sees the frames but not the strip, so this is how a script reads where a pan has taken it.
     #[must_use]
     pub fn strip_offset(&self) -> Option<f32> {
-        let strip = self.sidebars.strip.as_ref()?;
+        let strip = self.sidebars.strip?;
         Some(strip.places()[STRIP_NOTEBOOK_VIEW].content.origin.x)
     }
 
@@ -75,19 +75,16 @@ impl NotebookShell {
         let place = self.sidebars.strip_place.expect(
             "the strip's place is made with the root's values, before the host starts the app",
         );
-        self.sidebars.strip = Some(Panes::new(
-            place,
-            &STRIP_SHARES,
-            strip_room(state),
-            STRIP_NOTEBOOK_VIEW,
-        ));
+        place.lay_out(strip_room(state));
+        place.jump_to(STRIP_NOTEBOOK_VIEW);
+        self.sidebars.strip = Some(place);
         self.note_text_column_laid_out(state);
         self.make_notebook_switcher();
         self.make_note_list(time);
     }
 
     pub(super) fn follow_room_with_strip(&mut self, state: HostState) {
-        if let Some(strip) = self.sidebars.strip.as_mut() {
+        if let Some(strip) = self.sidebars.strip {
             strip.lay_out(strip_room(state));
         }
     }
@@ -97,7 +94,7 @@ impl NotebookShell {
         open: OpenSidebars,
         time: HostTime,
     ) -> bool {
-        let Some(strip) = self.sidebars.strip.as_mut() else {
+        let Some(strip) = self.sidebars.strip else {
             return false;
         };
         strip.show(pane_of(open));
@@ -107,7 +104,7 @@ impl NotebookShell {
     }
 
     pub(super) fn jump_strip_to_open_sidebars(&mut self, open: OpenSidebars) {
-        if let Some(strip) = self.sidebars.strip.as_mut() {
+        if let Some(strip) = self.sidebars.strip {
             strip.jump_to(pane_of(open));
         }
     }
@@ -122,7 +119,7 @@ impl NotebookShell {
     }
 
     pub(super) fn strip_places(&self) -> Option<SidebarPlaces> {
-        let strip = self.sidebars.strip.as_ref()?;
+        let strip = self.sidebars.strip?;
         let places = strip.places();
         let (notes, notebook, info) = (
             places[STRIP_NOTES_SIDEBAR],

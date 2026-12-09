@@ -105,7 +105,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         let response = parts
             .place
-            .take_finger(&parts.shares, pointer, may_pan, time);
+            .take_finger(pointer, may_pan, time);
         if response.pan_started {
             self.cancel_finger_under_panes(pointer, time);
             self.requests

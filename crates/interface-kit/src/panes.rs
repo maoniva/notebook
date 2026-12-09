@@ -1,5 +1,3 @@
-use std::rc::Rc;
-
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{HostTime, PointerEvent, PointerPhase};
 use reactive_values::{Reactive, Readable, derived_for_kit};
@@ -38,13 +36,27 @@ pub struct PanePlace {
     pub shown: Rect,
 }
 
-/// Where the panes lie, and the finger on them.
+/// Where a [`panes`] view's panes lie, and the finger on them: panes side by side, of which the view shows one, or the
+/// last ones where they are narrower than it, and which a finger pans between.
 ///
-/// It holds the width they are laid out at, how far right of their laid-out place a finger or a settle has moved
-/// them, an animated value, the pane they rest on or head for, and the finger on them. It is made in a set-up, read and
-/// moved by the panes' view, which takes the finger, and moved by their [`Panes`].
+/// Each pane is as wide as its share of the view's width, from the left. The panes rest with a pane's left edge at the
+/// view's left edge, or with the last pane's right edge at the view's right edge where the panes after it are too
+/// narrow to fill the view. A finger's sideways pan moves them, one pane either way from the one they rested on, and on
+/// letting go they head, as a paged scroll view does, for the resting place nearest where a scroll's momentum would
+/// bring them at the finger's speed over its last 50 ms, at most one pane from where the pan began, on a spring of
+/// frequency 18 damped just enough not to overshoot, which carries on at the finger's speed ([`Motion::Settle`]). A
+/// touch while they settle holds them where they show. The panes keep their widths, so nothing is laid out again as
+/// they move, and their view moves them by their groups' offsets alone.
+///
+/// It holds the panes' shares, the room they have, the width they are laid out at, how far right of their laid-out
+/// place a finger or a settle has moved them, an animated value, the pane they rest on or head for, and the finger on
+/// them. Its user makes it in a set-up with [`panes_place`] and hands it to the [`panes`] view, which takes a finger's
+/// pan once it is [`View::panned_by_finger`]; the user tells it the room and which pane to show, and reads where each
+/// pane lies.
 #[derive(Clone, Copy, Debug)]
 pub struct PanesPlace {
+    shares: &'static [f64],
+    room: Reactive<PanesRoom>,
     width: Reactive<f32>,
     goal: Reactive<Goal>,
     shift: Animated,
@@ -63,12 +75,21 @@ const fn settling_at(place: f64) -> Goal {
     }
 }
 
-/// Makes the place of a set of panes, named `name`, in the current scope: laid out at no width, and still.
+/// Makes the place of a set of panes of `shares` of the view's width, named `name`, in the current scope: in no room,
+/// laid out at no width, resting on the first pane, and still.
 #[track_caller]
 #[must_use]
-pub fn panes_place(name: &'static str) -> PanesPlace {
+pub fn panes_place(name: &'static str, shares: &'static [f64]) -> PanesPlace {
     let goal = Reactive::new("panes goal", settling_at(0.0));
     PanesPlace {
+        shares,
+        room: Reactive::new(
+            "panes room",
+            PanesRoom {
+                area: Size::new(0.0, 0.0),
+                reduce_motion: false,
+            },
+        ),
         width: Reactive::new("panes width", 0.0),
         goal,
         shift: animated(name, goal, STILL_WITHIN),
@@ -78,6 +99,67 @@ pub fn panes_place(name: &'static str) -> PanesPlace {
 }
 
 impl PanesPlace {
+    /// The room, sent again whenever it changes. A new width puts the panes at their resting place at once.
+    pub fn lay_out(self, room: PanesRoom) {
+        let before = self.room.get_untracked_for_kit();
+        if before != room {
+            self.room.set(room);
+        }
+        if before.area.width.total_cmp(&room.area.width).is_ne() {
+            self.width.set(room.area.width);
+            self.jump_to(self.shown());
+        }
+    }
+
+    /// Shows the pane `pane`: the panes head for its resting place on the spring, or go there at once with less
+    /// motion.
+    pub fn show(self, pane: usize) {
+        if pane == self.shown() {
+            return;
+        }
+        if self.room.get_untracked_for_kit().reduce_motion {
+            self.jump_to(pane);
+            return;
+        }
+        let shift = self.rest_on(pane);
+        self.head_for(shift);
+    }
+
+    /// Puts the panes at the resting place of the pane `pane` at once, with no spring.
+    pub fn jump_to(self, pane: usize) {
+        let shift = self.rest_on(pane);
+        self.jump_to_shift(shift);
+    }
+
+    /// Whether nothing moves the panes without a finger.
+    #[must_use]
+    pub fn is_still(self) -> bool {
+        !self.shift.is_running() || self.shift.state() == AnimatedState::Held
+    }
+
+    /// Where each pane lies now, from the left.
+    #[must_use]
+    pub fn places(self) -> Vec<PanePlace> {
+        let area = self.room.get_untracked_for_kit().area;
+        let shift = geometry::pixels_from_f64(self.shift());
+        pane_lefts(self.shares, area.width)
+            .into_iter()
+            .map(|(left, width)| {
+                let left = geometry::pixels_from_f64(left) + shift;
+                let width = geometry::pixels_from_f64(width);
+                let shown_left = left.clamp(0.0, area.width);
+                let shown_right = (left + width).clamp(0.0, area.width);
+                PanePlace {
+                    content: Rect::new(Point::new(left, 0.0), Size::new(width, area.height)),
+                    shown: Rect::new(
+                        Point::new(shown_left, 0.0),
+                        Size::new(shown_right - shown_left, area.height),
+                    ),
+                }
+            })
+            .collect()
+    }
+
     fn shift(self) -> f64 {
         self.shift.place()
     }
@@ -120,13 +202,13 @@ impl PanesPlace {
             .filter(|touch| touch.pointer == pointer)
     }
 
-    fn rest_on(self, shares: &[f64], pane: usize) -> f64 {
+    fn rest_on(self, pane: usize) -> f64 {
         self.shown.set(pane);
         self.touch.set(None);
-        self.resting_shift(shares, pane)
+        self.resting_shift(pane)
     }
 
-    fn jump_to(self, place: f64) {
+    fn jump_to_shift(self, place: f64) {
         self.goal.set(settling_at(place));
         self.shift.hold_at(place);
         self.shift.let_go(place, 0.0);
@@ -141,7 +223,6 @@ impl PanesPlace {
 
     pub(crate) fn take_finger(
         self,
-        shares: &[f64],
         pointer: &PointerEvent,
         may_pan: bool,
         time: HostTime,
@@ -158,8 +239,8 @@ impl PanesPlace {
                 )));
                 PanesResponse::default()
             }
-            PointerPhase::Move => self.move_finger(shares, pointer, time),
-            PointerPhase::Up | PointerPhase::Cancel => self.lift_finger(shares, pointer, time),
+            PointerPhase::Move => self.move_finger(pointer, time),
+            PointerPhase::Up | PointerPhase::Cancel => self.lift_finger(pointer, time),
             _ => PanesResponse::default(),
         }
     }
@@ -170,9 +251,9 @@ impl PanesPlace {
         }
     }
 
-    fn move_finger(self, shares: &[f64], pointer: &PointerEvent, time: HostTime) -> PanesResponse {
+    fn move_finger(self, pointer: &PointerEvent, time: HostTime) -> PanesResponse {
         let current = self.shift();
-        let reach = self.reach_from(shares, current);
+        let reach = self.reach_from(current);
         let Some(mut touch) = self.touch_of(pointer.pointer) else {
             return PanesResponse::default();
         };
@@ -194,7 +275,7 @@ impl PanesPlace {
         }
     }
 
-    fn lift_finger(self, shares: &[f64], pointer: &PointerEvent, time: HostTime) -> PanesResponse {
+    fn lift_finger(self, pointer: &PointerEvent, time: HostTime) -> PanesResponse {
         let Some(touch) = self.touch_of(pointer.pointer) else {
             return PanesResponse::default();
         };
@@ -213,7 +294,7 @@ impl PanesPlace {
         } else {
             0.0
         };
-        let resting = self.resting_shifts(shares);
+        let resting = self.resting_shifts();
         let goal = goal_after_pan(shift, speed, &pan, &resting);
         let shown = resting
             .iter()
@@ -229,23 +310,23 @@ impl PanesPlace {
         }
     }
 
-    fn resting_shifts(self, shares: &[f64]) -> Vec<f64> {
-        (0..shares.len())
-            .map(|pane| self.resting_shift(shares, pane))
+    fn resting_shifts(self) -> Vec<f64> {
+        (0..self.shares.len())
+            .map(|pane| self.resting_shift(pane))
             .collect()
     }
 
-    fn resting_shift(self, shares: &[f64], pane: usize) -> f64 {
+    fn resting_shift(self, pane: usize) -> f64 {
         let area_width = self.width.get_untracked_for_kit();
         let width = f64::from(area_width);
-        let lefts = pane_lefts(shares, area_width);
+        let lefts = pane_lefts(self.shares, area_width);
         let total = lefts.last().map_or(0.0, |(left, last)| left + last);
         let left = lefts.get(pane).map_or(0.0, |(left, _)| *left);
         (-left).max(width - total).min(0.0)
     }
 
-    fn reach_from(self, shares: &[f64], current: f64) -> Reach {
-        let resting = self.resting_shifts(shares);
+    fn reach_from(self, current: f64) -> Reach {
+        let resting = self.resting_shifts();
         let shown = self.shown();
         let final_pane = resting.len().saturating_sub(1);
         let least = resting.get((shown + 1).min(final_pane)).copied();
@@ -254,101 +335,6 @@ impl PanesPlace {
             least: least.unwrap_or(current).min(current),
             most: most.unwrap_or(current).max(current),
         }
-    }
-}
-
-/// Panes side by side, of which the view shows one, or the last ones where they are narrower than it, and which a
-/// finger pans between.
-///
-/// Each pane is as wide as its share of the view's width, from the left. The panes rest with a pane's left edge at the
-/// view's left edge, or with the last pane's right edge at the view's right edge where the panes after it are too
-/// narrow to fill the view. A finger's sideways pan moves them, one pane either way from the one they rested on, and on
-/// letting go they head, as a paged scroll view does, for the resting place nearest where a scroll's momentum would
-/// bring them at the finger's speed over its last 50 ms, at most one pane from where the pan began, on a spring of
-/// frequency 18 damped just enough not to overshoot, which carries on at the finger's speed ([`Motion::Settle`]). A
-/// touch while they settle holds them where they show. The panes keep their widths, so nothing is laid out again as
-/// they move, and their view moves them by their groups' offsets alone.
-///
-/// Its user makes the panes' [`PanesPlace`] in a set-up and hands it to the [`panes`] view, which takes a finger's
-/// pan once it is [`View::panned_by_finger`]. The user tells the `Panes` the room and which pane to show, and reads
-/// where each pane lies.
-#[derive(Clone, Debug)]
-pub struct Panes {
-    place: PanesPlace,
-    shares: &'static [f64],
-    room: PanesRoom,
-}
-
-impl Panes {
-    /// Panes of `shares` of the view's width, at `place`, in `room`, resting on the pane `shown`.
-    #[must_use]
-    pub fn new(place: PanesPlace, shares: &'static [f64], room: PanesRoom, shown: usize) -> Self {
-        let mut panes = Self {
-            place,
-            shares,
-            room,
-        };
-        place.width.set(room.area.width);
-        panes.jump_to(shown);
-        panes
-    }
-
-    /// The room, sent again whenever it changes. A new width puts the panes at their resting place at once.
-    pub fn lay_out(&mut self, room: PanesRoom) {
-        let before = std::mem::replace(&mut self.room, room);
-        if before.area.width.total_cmp(&room.area.width).is_ne() {
-            self.place.width.set(room.area.width);
-            self.jump_to(self.place.shown());
-        }
-    }
-
-    /// Shows the pane `pane`: the panes head for its resting place on the spring, or go there at once with less
-    /// motion.
-    pub fn show(&mut self, pane: usize) {
-        if pane == self.place.shown() {
-            return;
-        }
-        if self.room.reduce_motion {
-            self.jump_to(pane);
-            return;
-        }
-        let shift = self.place.rest_on(self.shares, pane);
-        self.place.head_for(shift);
-    }
-
-    /// Puts the panes at the resting place of the pane `pane` at once, with no spring.
-    pub fn jump_to(&mut self, pane: usize) {
-        let shift = self.place.rest_on(self.shares, pane);
-        self.place.jump_to(shift);
-    }
-
-    /// Whether nothing moves the panes without a finger.
-    #[must_use]
-    pub fn is_still(&self) -> bool {
-        !self.place.shift.is_running() || self.place.shift.state() == AnimatedState::Held
-    }
-
-    /// Where each pane lies now, from the left.
-    #[must_use]
-    pub fn places(&self) -> Vec<PanePlace> {
-        let area = self.room.area;
-        let shift = geometry::pixels_from_f64(self.place.shift());
-        pane_lefts(self.shares, area.width)
-            .into_iter()
-            .map(|(left, width)| {
-                let left = geometry::pixels_from_f64(left) + shift;
-                let width = geometry::pixels_from_f64(width);
-                let shown_left = left.clamp(0.0, area.width);
-                let shown_right = (left + width).clamp(0.0, area.width);
-                PanePlace {
-                    content: Rect::new(Point::new(left, 0.0), Size::new(width, area.height)),
-                    shown: Rect::new(
-                        Point::new(shown_left, 0.0),
-                        Size::new(shown_right - shown_left, area.height),
-                    ),
-                }
-            })
-            .collect()
     }
 }
 
@@ -394,14 +380,12 @@ fn same_place(one: f64, other: f64) -> bool {
     (one - other).abs() < SAME_PLACE_WITHIN
 }
 
-/// One of the panes of a [`panes`] view: its name, which a script and a failing check name it by, its share of the
-/// view's width, and what it shows, a component the app sets up.
+/// One of the panes of a [`panes`] view: its name, which a script and a failing check name it by, and what it shows, a
+/// component the app sets up. Its share of the view's width is its place's, in order.
 #[derive(Debug)]
 pub struct Pane<A> {
     /// Its name.
     pub name: &'static str,
-    /// Its share of the view's width.
-    pub share: f64,
     /// What it shows.
     pub view: View<A>,
 }
@@ -428,22 +412,27 @@ fn shifted(shift: f64) -> GroupNumbers {
     }
 }
 
-/// The panes view: `panes` side by side over the whole of its parent, each as wide as its share of the view's width
-/// and holding its view, a component of the app's, in a layer of the kind [`LayerKind::Pane`].
+/// The panes view: `panes` side by side over the whole of its parent, each as wide as its share of `place`'s shares
+/// of the view's width and holding its view, a component of the app's, in a layer of the kind [`LayerKind::Pane`].
 ///
 /// Each pane is laid out at its place from the view's left edge and moved by its group's offset, the shift of `place`,
 /// so that a pan or a settle moves the panes and draws nothing again. The view knows nothing of what its panes hold.
-/// Their [`Panes`] moves them to a pane, and the view moves them itself with a finger once it is
+/// Their [`PanesPlace`] moves them to a pane, and the view moves them itself with a finger once it is
 /// [`View::panned_by_finger`].
 #[must_use]
 pub fn panes<A: 'static>(place: PanesPlace, panes: Vec<Pane<A>>) -> View<A> {
-    let shares: Rc<[f64]> = panes.iter().map(|pane| pane.share).collect();
+    assert_eq!(
+        panes.len(),
+        place.shares.len(),
+        "a panes view has a pane for each of its place's shares"
+    );
     let width = place.width;
     let mut left_share = 0.0;
     let children = panes
         .into_iter()
-        .map(|pane| {
-            let (left, share) = (left_share, pane.share);
+        .zip(place.shares)
+        .map(|(pane, &share)| {
+            let left = left_share;
             left_share += share;
             let laid_out = derived_for_kit("pane laid out", move || {
                 let width = f64::from(width.get());
@@ -467,7 +456,6 @@ pub fn panes<A: 'static>(place: PanesPlace, panes: Vec<Pane<A>>) -> View<A> {
     });
     view.panes = Some(PanesParts {
         place,
-        shares,
         finger_pan: None,
     });
     view
