@@ -41,6 +41,7 @@ mod sidebar_steps;
 mod slot_steps;
 mod steps;
 mod sync_steps;
+mod test_host_steps;
 mod toolbar_steps;
 mod touch_steps;
 mod window_steps;

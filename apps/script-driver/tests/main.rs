@@ -63,6 +63,50 @@ fn a_script_on_a_page_of_the_kits_controls_is_not_run_and_says_so() {
 }
 
 #[test]
+fn a_script_with_a_finger_step_is_not_run_as_one_only_the_test_host_takes() {
+    let output_folder = new_output_folder("finger-step");
+    let script = Path::new(SCRIPTS_FOLDER)
+        .join("a-finger-pressed-on-a-desktop-sidebar-s-bare-fill-hides-the-toolbar.script");
+
+    let output = run_driver(&[&script, &output_folder]);
+
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!(
+            "{}: not run: the script's step \"finger down at 1100 780\" is one only the test host can take\n",
+            script.display()
+        )
+    );
+    assert!(!output_folder.exists());
+}
+
+#[test]
+fn a_script_tapping_a_control_is_not_run_as_one_only_the_test_host_takes() {
+    let output_folder = new_output_folder("tap-a-control");
+    let script = output_folder.with_extension("script");
+    std::fs::create_dir_all(script.parent().expect("the scratch folder has a parent"))
+        .expect("the scratch folder is made");
+    std::fs::write(
+        &script,
+        "library small\nhost linux desktop\napp area 1200 by 800\nlaunched at 2026-11-22 09:00:00\n\nrefresh\ntap button \"Bold\"\n",
+    )
+    .expect("the script is written");
+
+    let output = run_driver(&[&script, &output_folder]);
+
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!(
+            "{}: not run: the script's step \"tap button \"Bold\"\" is one only the test host can take\n",
+            script.display()
+        )
+    );
+    assert!(!output_folder.exists());
+}
+
+#[test]
 fn a_script_asking_for_reduced_motion_is_not_run_and_says_so() {
     let output_folder = new_output_folder("reduced-motion");
     let script = Path::new(SCRIPTS_FOLDER)

@@ -81,29 +81,6 @@ pub enum Step {
     RepeatRounds(u32, Vec<Self>),
 }
 
-impl Step {
-    /// Whether only the test host can take the step: one that tells the app what a real platform decides itself (its
-    /// appearance, window growth, menu bar, selection drags), a scripted sync engine's step, a mouse's leave of the
-    /// window or its cancel, or a finger's touch or tap, which no driven window passes.
-    pub fn only_the_test_host_takes(&self) -> bool {
-        match self {
-            Self::Input(InputStep::Appearance(_) | InputStep::MouseLeaveOrCancel(..))
-            | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
-            | Self::MenuBar(MenuBarStep::Choose(_))
-            | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. })
-            | Self::Touch(TouchStep::Finger { .. } | TouchStep::Tap(_))
-            | Self::Sync(SyncStep::RemoteChangePutsText { .. } | SyncStep::EngineSendsStatus(_)) => {
-                true
-            }
-            Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
-                steps.iter().any(Self::only_the_test_host_takes)
-            }
-            Self::On { step, .. } => step.only_the_test_host_takes(),
-            _ => false,
-        }
-    }
-}
-
 /// A step of input to the app.
 #[derive(Clone, Debug, PartialEq)]
 pub enum InputStep {
