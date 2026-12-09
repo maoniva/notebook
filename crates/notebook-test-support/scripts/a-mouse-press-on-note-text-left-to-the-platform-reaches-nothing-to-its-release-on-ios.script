@@ -2,7 +2,8 @@
 # not use a mouse's press on note text, of the primary or the secondary button, so nothing holds it, and its release
 # reaches nothing either: each is ignored and leaves the selection as the platform set it. With nothing holding the
 # press, a move while the button is held hovers as a move without a press does, and shows the toolbar hidden over the
-# selection.
+# selection. Only on iOS does the platform run the selection gestures with a mouse, so on the desktops the leaf uses
+# such a press.
 
 note
   body "Lunch with Sam on March 14 at noon."
