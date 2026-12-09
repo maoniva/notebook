@@ -1,11 +1,11 @@
 use super::views_seen::{FocusRequest, ViewsSeen};
 use crate::{ControlId, FocusCause};
 
-/// The own focus request of a leaf that follows the views, before and while the kit carries it
-/// out, with its keyboard raise.
+/// The own focus request of a leaf that follows the views, before and while the kit carries it out, with its keyboard
+/// raise.
 ///
-/// The raise asks for the on-screen keyboard once the focus reaches the text control the leaf
-/// runs text input for, and lives only as long as a request for that control.
+/// The raise asks for the on-screen keyboard once the focus reaches the text control the leaf runs text input for, and lives
+/// only as long as a request for that control.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FocusRequestWithRaise {
     text_control: ControlId,

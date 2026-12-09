@@ -287,7 +287,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn tell_followers_of_views_and_end_stale_focus_wait(&mut self) {
+    pub(super) fn tell_views_followers_and_end_stale_focus_wait(&mut self) {
         self.focus_requests.frames_drawn += 1;
         self.tell_wrapped_of_views();
         self.focus_requests.end_wait_taken_before_this_frame();

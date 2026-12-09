@@ -59,7 +59,7 @@ fn a_key_press_and_its_frame_time_the_host_s_parts_apart_and_beside_the_kit_s() 
             part("view_tree_update", Some("layout"), 1),
             part("start_focus", None, 1),
             part("follow_text_input", None, 1),
-            part("tell_followers_of_views_and_end_stale_focus_wait", None, 1),
+            part("tell_views_followers_and_end_stale_focus_wait", None, 1),
             part("show_focus", None, 1),
             part("display_list", None, 1),
             part("gather_drawn_again", None, 1),

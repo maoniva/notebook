@@ -17,32 +17,32 @@ impl<T> PartialEq for SharedCell<T> {
     }
 }
 
-/// A handle to state an app shares with a leaf, such as the notebook's shell, which the notebook view's leaf reaches
-/// through it.
+/// A handle to state an app shares with what it builds in the tree, such as the notebook's shell, which the notebook
+/// view's leaf reaches through it.
 ///
-/// It is made with the model's values, in the root's scope, and a set-up passes it in a leaf's props, where it compares
-/// by the pointer. A value of the graph holds data, not shared state, so the handle is the kit's own.
-pub struct SharedState<T: 'static> {
+/// It is made with the model's values, in the root's scope, and a set-up passes it in its props, where it compares by
+/// the pointer. A value of the graph holds data, not shared state, so the handle is the kit's own.
+pub struct LeafSharedState<T: 'static> {
     shared: Reactive<SharedCell<T>>,
 }
 
-impl<T> Clone for SharedState<T> {
+impl<T> Clone for LeafSharedState<T> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<T> Copy for SharedState<T> {}
+impl<T> Copy for LeafSharedState<T> {}
 
-impl<T> std::fmt::Debug for SharedState<T> {
+impl<T> std::fmt::Debug for LeafSharedState<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SharedState")
+        f.debug_struct("LeafSharedState")
             .field("shared", &self.shared)
             .finish()
     }
 }
 
-impl<T: 'static> SharedState<T> {
+impl<T: 'static> LeafSharedState<T> {
     /// The handle named `name` to `shared`, made in the current scope. Panics outside a set-up.
     #[track_caller]
     #[must_use]
