@@ -123,15 +123,19 @@ impl NotebookShell {
         }
     }
 
-    /// Whether `look` is how the info sidebar shows, compared in place with the look last placed for a frame and what
-    /// is open over a note's Note Actions button.
+    /// Whether `look` is how the info sidebar shows, as [`NotebookShell::info_sidebar_look`] gives it, compared field by
+    /// field with the look last placed for a frame and what is open over a note's Note Actions button, cloning neither.
     #[must_use]
     pub fn info_sidebar_look_is(&self, look: &InfoSidebarLook) -> bool {
+        let placed = &self.sidebars.info_sidebar_look;
         look.note_actions == self.sidebars.note_actions
             && InfoSidebarLook {
                 note_actions: None,
                 ..*look
-            } == self.sidebars.info_sidebar_look
+            } == InfoSidebarLook {
+                note_actions: None,
+                ..*placed
+            }
     }
 
     pub(super) fn info_sidebar_shows(&self) -> bool {

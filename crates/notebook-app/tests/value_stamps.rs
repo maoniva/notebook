@@ -1,18 +1,25 @@
+//! A stamp is the one sign of a value written only when it changed: a frame looks the same whether an equal value was
+//! written again or not, so these tests read the stamps through `NotebookApp::kept_values_changed_at`.
+
 use geometry::Point;
-use host_contract::{InputOffset, InputRange, KeyState, ModifierKey, Modifiers, ScrollEvent};
+use host_contract::{InputOffset, InputRange, ModifierKey, Modifiers, ScrollEvent};
 use notebook_app::KeptValuesChangedAt;
 use notebook_editor::OpenSidebars;
 
-use crate::support::{WIDE_WINDOW, character_key, open_small_library_with, wheel};
+use crate::support::{WIDE_WINDOW, open_small_library_with, type_key, wheel};
 
-fn type_key(
-    host: &mut host_test::TestHost<notebook_app::NotebookApp>,
-    character: &str,
-    modifiers: Modifiers,
-) {
-    host.send_key(character_key(character, modifiers, KeyState::Pressed));
-    host.send_key(character_key(character, modifiers, KeyState::Released));
-    host.refresh();
+const fn stamps(
+    composition: u64,
+    search_text: u64,
+    info_sidebar_notes: u64,
+    info_sidebar_look: u64,
+) -> KeptValuesChangedAt {
+    KeptValuesChangedAt {
+        composition,
+        search_text,
+        info_sidebar_notes,
+        info_sidebar_look,
+    }
 }
 
 #[test]
@@ -25,14 +32,13 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
     });
     host.set_window_focus(true);
     host.refresh();
+    let control = Modifiers::NONE.with(ModifierKey::Control);
+    let mut seen = Vec::new();
 
     type_key(&mut host, "n", Modifiers::NONE);
+    seen.push(("a key typed", host.app().kept_values_changed_at()));
     type_key(&mut host, "o", Modifiers::NONE);
-    let after_typing = host.app().kept_values_changed_at();
-    type_key(&mut host, "t", Modifiers::NONE);
-
-    assert_eq!(host.app().kept_values_changed_at(), after_typing);
-
+    seen.push(("another key typed", host.app().kept_values_changed_at()));
     host.compose(
         "に",
         InputRange {
@@ -42,31 +48,34 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
         Vec::new(),
     );
     host.refresh();
-    let composing = host.app().kept_values_changed_at();
-    assert_eq!(
-        KeptValuesChangedAt {
-            composition: after_typing.composition,
-            ..composing
-        },
-        after_typing
-    );
-    assert!(composing.composition > after_typing.composition);
-
+    seen.push(("composing begun", host.app().kept_values_changed_at()));
     host.end_composing();
+    host.refresh();
+    seen.push(("composing ended", host.app().kept_values_changed_at()));
     host.send_scroll(ScrollEvent {
         position: Point::new(600.0, 350.0),
         ..wheel(-3.0)
     });
     host.refresh();
-    let scrolled = host.app().kept_values_changed_at();
-    assert!(scrolled.info_sidebar_notes > composing.info_sidebar_notes);
-
-    type_key(&mut host, "n", Modifiers::NONE.with(ModifierKey::Control));
-    let new_note = host.app().kept_values_changed_at();
-    assert!(new_note.info_sidebar_look > scrolled.info_sidebar_look);
-
-    type_key(&mut host, "f", Modifiers::NONE.with(ModifierKey::Control));
+    seen.push(("scrolled", host.app().kept_values_changed_at()));
+    type_key(&mut host, "n", control);
+    seen.push(("a new note made", host.app().kept_values_changed_at()));
+    type_key(&mut host, "f", control);
+    seen.push(("search started", host.app().kept_values_changed_at()));
     type_key(&mut host, "q", Modifiers::NONE);
-    let searching = host.app().kept_values_changed_at();
-    assert!(searching.search_text > new_note.search_text);
+    seen.push(("a letter searched for", host.app().kept_values_changed_at()));
+
+    assert_eq!(
+        seen,
+        [
+            ("a key typed", stamps(1, 1, 84, 68)),
+            ("another key typed", stamps(1, 1, 84, 68)),
+            ("composing begun", stamps(90, 1, 84, 68)),
+            ("composing ended", stamps(92, 1, 84, 68)),
+            ("scrolled", stamps(92, 1, 97, 68)),
+            ("a new note made", stamps(92, 1, 102, 101)),
+            ("search started", stamps(92, 1, 102, 101)),
+            ("a letter searched for", stamps(92, 122, 102, 101)),
+        ]
+    );
 }
