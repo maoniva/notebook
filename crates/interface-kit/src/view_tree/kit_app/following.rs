@@ -80,10 +80,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if moving {
             self.tree.followers_under(pointer.position, &mut over);
         }
-        let left = leave_of(pointer);
+        let leave = leave_of(pointer);
         for (path, on_pointer) in &self.following.over {
             if !over.iter().any(|(still, _)| still == path) {
-                self.requests.send(on_pointer(left, time));
+                self.requests.send(on_pointer(leave, time));
             }
         }
         for (_, on_pointer) in &over {

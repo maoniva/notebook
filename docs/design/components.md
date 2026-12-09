@@ -452,12 +452,12 @@ holds the toolbar back. While a leaf holds any pointer, or a view or a row holds
 a leaf, nor a leave, and the hover stays as it was, so a mouse moved over the notebook view during a finger's hold of
 it, or while a sidebar's row holds its press, reaches nothing and shapes no pointer. The wrapped screen `notebook view
 screen`, which describes nothing, takes a mouse's move without a press over the sidebars, where no leaf takes it, and
-every leave of the window, which the hovered leaf is also given, so the shell takes a leave from over the notebook view
-twice, harmlessly, a press of another button than the primary and the secondary, the secondary release after a press no
-view used with no hold on, the pull's input, and a host scroller's events, the toolbar row's among them, which it offers
-every event but a scroll first. It takes no other finger's or pen's event, but it hides the toolbar for a finger's press
-beside the notebook view that no view kept from the wrapped screen, on a sidebar pane of the strip or a desktop
-sidebar's bare fill, as for one on the notebook view.
+every mouse's leave of the window and cancel, which the hovered leaf is also given, so the shell takes them twice from
+over the notebook view, which does no harm; it also takes a press of another button than the primary and the secondary,
+the secondary release after a press no view used with no hold on, the pull's input, and a host scroller's events, the
+toolbar row's among them, which it offers every event but a scroll first. It takes no other finger's or pen's event, but
+it hides the toolbar for a finger's press beside the notebook view that no view kept from the wrapped screen, on a
+sidebar pane of the strip or a desktop sidebar's bare fill, as for one on the notebook view.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the

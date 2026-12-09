@@ -684,3 +684,20 @@ fn a_mouse_s_move_over_a_leaf_while_a_view_holds_its_press_does_not_reach_the_le
 
     assert_eq!(pointer_seen(), Vec::new());
 }
+
+#[test]
+fn a_mouse_s_cancel_while_it_hovers_a_leaf_sends_the_leaf_a_leave() {
+    let mut app = started();
+
+    mouse_at(&mut app, 10, PointerPhase::Move, 20.0, 50.0);
+    mouse_at(&mut app, 20, PointerPhase::Cancel, 20.0, 50.0);
+    mouse_at(&mut app, 30, PointerPhase::Cancel, 20.0, 50.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Move, Point::new(20.0, 10.0)),
+            (PointerPhase::Leave, Point::new(20.0, 10.0)),
+        ]
+    );
+}
