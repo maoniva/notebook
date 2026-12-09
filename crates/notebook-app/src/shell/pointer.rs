@@ -76,17 +76,6 @@ impl NotebookShell {
         }
     }
 
-    /// Takes a finger's press that a desktop sidebar's view is given where its contents leave it bare, which hides
-    /// the toolbar. The view follows the pointer, and so does each sidebar's button, so that the notebook view's leaf
-    /// under them takes a mouse's enter or move without a press through the kit's hover, which shapes the pointer and
-    /// shows the toolbar there, so a mouse's events given here, the buttons' among them, need nothing more; a pen's
-    /// press does nothing (`docs/not-yet.md`).
-    pub fn take_desktop_sidebar_pointer(&mut self, pointer: &PointerEvent) {
-        if is_finger_press(pointer) {
-            self.hide_toolbar_for_finger_pressed_beside_the_notebook_view(pointer.position);
-        }
-    }
-
     fn follow_mouse_hover(&mut self, point: Point, time: HostTime) {
         self.show_pointer_shape(point);
         if !self.sidebar_edge_holds(point) {
@@ -94,12 +83,45 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn hide_toolbar_for_finger_pressed_beside_the_notebook_view(
+    pub(super) fn follow_pointer_over_the_sidebars(
         &mut self,
-        point: Point,
+        pointer: &PointerEvent,
+        time: HostTime,
     ) {
-        if self.desktop_sidebar_holds(point) || self.strip_side_panes_hold(point) {
+        self.track_mouse_button_held(pointer);
+        self.hide_toolbar_for_finger_pressed_on_a_sidebar(pointer);
+        self.follow_mouse_hover_over_the_strip_side_panes(pointer, time);
+    }
+
+    fn hide_toolbar_for_finger_pressed_on_a_sidebar(&mut self, pointer: &PointerEvent) {
+        let point = pointer.position;
+        let on_a_sidebar = self.strip_side_panes_hold(point) || self.desktop_sidebar_holds(point);
+        if is_finger_press(pointer) && on_a_sidebar && !self.toolbar_contains(point) {
             self.hide_toolbar();
+        }
+    }
+
+    fn track_mouse_button_held(&mut self, pointer: &PointerEvent) {
+        if pointer.kind != PointerKind::Mouse {
+            return;
+        }
+        match pointer.phase {
+            PointerPhase::Down => self.mouse_button_held = true,
+            PointerPhase::Up | PointerPhase::Cancel => self.mouse_button_held = false,
+            _ => {}
+        }
+    }
+
+    fn follow_mouse_hover_over_the_strip_side_panes(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) {
+        if is_mouse_enter_or_move(pointer)
+            && !self.mouse_button_held
+            && self.strip_side_panes_hold(pointer.position)
+        {
+            self.follow_mouse_hover(pointer.position, time);
         }
     }
 
@@ -256,4 +278,9 @@ impl NotebookShell {
 
 pub(super) fn is_finger_press(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down
+}
+
+pub(super) fn is_mouse_enter_or_move(pointer: &PointerEvent) -> bool {
+    pointer.kind == PointerKind::Mouse
+        && matches!(pointer.phase, PointerPhase::Enter | PointerPhase::Move)
 }

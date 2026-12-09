@@ -233,8 +233,8 @@ fn described_desktop_sidebar(sidebar: Sidebar, sidebar_views: Vec<View<AppNews>>
         .on_pointer(desktop_sidebar_pointer)
 }
 
-pub(super) const fn desktop_sidebar_pointer(pointer: PointerEvent, _: HostTime) -> AppNews {
-    AppNews::DesktopSidebarPointer(pointer)
+pub(super) const fn desktop_sidebar_pointer(_: PointerEvent, _: HostTime) -> AppNews {
+    AppNews::DesktopSidebarFollowsPointer
 }
 
 pub(super) fn make_search(

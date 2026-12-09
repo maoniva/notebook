@@ -1,0 +1,25 @@
+# On an iPhone or an iPad with a mouse, a mouse moved from text in the notebook view over the info sidebar on the
+# strip shapes the pointer as an arrow, as over a desktop sidebar, and shows the toolbar hidden over a selection.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect block tops 346
+move pointer to 100 359
+expect pointer shape text
+finger pans 200 pixels left at 300 600
+wait 1000 ms
+refresh
+expect strip offset -240
+platform selects 0 to 5
+refresh
+expect no toolbar
+
+move pointer to 300 750
+expect pointer shape arrow
+refresh
+expect toolbar at 16 281 368 by 50

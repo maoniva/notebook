@@ -1,6 +1,6 @@
 # On the iPhone a finger pressed on the info sidebar of the strip, beside the notebook view, hides the toolbar, as one
-# pressed on the notebook view's paper does. No view takes the press, so it goes on to the notebook view's screen,
-# which hides the toolbar for it though it takes no finger's event.
+# pressed on the notebook view's paper does. The root's news of every pointer hides the toolbar for it, whatever view
+# takes the press.
 
 note
   body "Lunch with Sam on March 14 at noon."
