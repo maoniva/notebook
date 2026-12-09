@@ -60,7 +60,7 @@ When a scope is dropped, each of its values is marked dropped, which a reader se
 read one runs again at once, the next time it is read. A read of a dropped value panics with a message naming the
 value, where it was made, where it was read and the dropped scope:
 
-> the value `row data`, made at crates/interface-kit/src/list.rs:120, was read at
+> the value `row data`, made at crates/interface-kit/src/view_tree/list.rs:233, was read at
 > crates/notebook-notes-sidebar/src/note_row.rs:31 after its scope `note list row 240` was dropped
 
 Where its place has been taken by another value since, the message names where it was made and where it was read, and

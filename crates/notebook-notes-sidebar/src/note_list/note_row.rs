@@ -2,12 +2,11 @@ use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, OnceLock};
 
 use interface_kit::{
-    ListRow, ListRowLines, Picture, RowAction, RowActionShows, RowSwipeAction, Theme,
-    with_kit_fonts,
+    ListRow, ListRowLines, Picture, RowAction, RowActionShows, Theme, with_kit_fonts,
 };
 use notebook_model::NoteId;
 
-use super::DELETE_NOTE;
+use super::{DELETE_NOTE, DELETE_PERMANENTLY, RESTORE};
 use crate::note_list_rows::FoundNote;
 use crate::row_pictures::{ARROW_TURNING_BACK, CROSS, TRASH};
 
@@ -67,40 +66,19 @@ impl PartialEq for NoteRow {
 pub(super) fn row_actions(deleted: bool) -> Vec<RowAction> {
     if deleted {
         vec![
-            row_action(
-                "note list restore",
-                super::RESTORE,
-                ARROW_TURNING_BACK,
-                RowActionShows::Always,
-            ),
+            row_action(RESTORE, ARROW_TURNING_BACK, RowActionShows::Always),
             RowAction {
                 destructive: true,
-                ..row_action(
-                    "note list delete permanently",
-                    super::DELETE_PERMANENTLY,
-                    TRASH,
-                    RowActionShows::Always,
-                )
+                ..row_action(DELETE_PERMANENTLY, TRASH, RowActionShows::Always)
             },
         ]
     } else {
-        vec![row_action(
-            "note list delete",
-            super::DELETE_NOTE,
-            CROSS,
-            RowActionShows::OnHover,
-        )]
+        vec![row_action(DELETE_NOTE, CROSS, RowActionShows::OnHover)]
     }
 }
 
-fn row_action(
-    control: &'static str,
-    label: &str,
-    picture: Picture,
-    shows: RowActionShows,
-) -> RowAction {
+fn row_action(label: &str, picture: Picture, shows: RowActionShows) -> RowAction {
     RowAction {
-        control,
         label: label.to_owned(),
         picture,
         shows,
@@ -134,10 +112,6 @@ pub(super) fn note_list_row(
         first_line: preview.unwrap_or(BLANK_NOTE_ROW).to_owned(),
         second_line: Some(second_line),
         actions: row_actions(deleted),
-        swipe: (!deleted).then(|| RowSwipeAction {
-            label: DELETE_NOTE.to_owned(),
-            picture: TRASH,
-        }),
     }
 }
 
