@@ -11,7 +11,7 @@ pub enum ControlUsedByKey {
     ButtonOfNotesSidebar(NotesSidebarButton),
     /// The button that shows or hides the notes sidebar, which its own view sends.
     ShowNotesSidebarButton,
-    /// The new note control.
+    /// The new note control in the last note view's bottom margin, which its own view sends.
     NewNoteControl,
     /// The Note Actions button of a note's header in the info sidebar, by the header's note.
     NoteActions(NoteId),
