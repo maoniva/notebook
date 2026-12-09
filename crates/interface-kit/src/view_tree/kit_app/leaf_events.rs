@@ -13,7 +13,9 @@ use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::views_among_wrapped::cancelled;
+use crate::view_tree::kit_app::release_presses::ReleasePress;
 use crate::view_tree::kit_app::{HeldPress, KitApp, LeafHold};
+use crate::view_tree::view::PressSends;
 use crate::view_tree::leaf::{Leaf, LeafIdentity, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
@@ -34,9 +36,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 Some(pointer.position)
             }
         };
-        self.tree
-            .set_hovered(point.filter(|_| pointer.kind != PointerKind::Finger), false);
+        let pressing = self.holds_release_press() && pointer.phase != PointerPhase::Up;
+        self.tree.set_hovered(
+            point.filter(|_| pointer.kind != PointerKind::Finger && !pressing),
+            false,
+        );
         let down = pointer.phase == PointerPhase::Down;
+        if !down && self.follow_release_press(pointer) {
+            return true;
+        }
         if !down && self.follow_row_hold(pointer, time) {
             return true;
         }
@@ -121,6 +129,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .held_press
                 .is_some_and(|press| press.holds(pointer.pointer))
             || self
+                .release_press
+                .as_ref()
+                .is_some_and(|press| press.pointer == pointer.pointer)
+            || self
                 .views_pointer
                 .is_some_and(|held| held.holds(pointer.pointer))
             || self
@@ -140,9 +152,20 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         };
         let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
-        self.requests.press(action, haptic);
+        let (sends, rect) = (press.sends, press.rect);
         self.let_go_of_held_press();
         held.set(true);
+        if sends == PressSends::OnRelease {
+            self.release_press = Some(ReleasePress {
+                pointer: pointer.pointer,
+                action,
+                haptic,
+                held,
+                rect,
+            });
+            return true;
+        }
+        self.requests.press(action, haptic);
         self.held_press = Some(HeldPress {
             pointer: pointer.pointer,
             held,

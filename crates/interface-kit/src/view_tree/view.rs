@@ -33,12 +33,25 @@ pub use motion_views::{Drag, ViewMotion, animation, animation_with};
 pub use paste_control_views::paste_control_slot;
 
 /// Whether a view cuts what the views inside it show to its own rectangle.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Clipping {
     /// The views inside it show wherever they lie.
     Free,
-    /// They show, are described and are taken only inside its rectangle.
-    ToOwnRect,
+    /// They show, are described and are taken only inside its rectangle, which shows them with its corners rounded to
+    /// quarter circles of `corner_radius`.
+    ToOwnRect {
+        /// The radius of its rectangle's corners where it cuts what the views inside it show, 0 for square corners.
+        corner_radius: f32,
+    },
+}
+
+/// When a view's press sends its action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PressSends {
+    /// When the press goes down.
+    OnDown,
+    /// When the press is let go over the view: a press let go elsewhere, or cancelled, sends nothing.
+    OnRelease,
 }
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
@@ -96,6 +109,7 @@ pub struct View<A> {
     pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
     pub(crate) looks: Vec<Look>,
     pub(crate) press: Option<Sent<A>>,
+    pub(crate) press_sends: PressSends,
     pub(crate) haptic_on_press: Option<Haptic>,
     pub(crate) on_key: Option<OnKey<A>>,
     pub(crate) on_described_key: Option<OnDescribedKey<A>>,
@@ -149,6 +163,7 @@ impl<A> View<A> {
             wrapped: None,
             looks: Vec::new(),
             press: None,
+            press_sends: PressSends::OnDown,
             haptic_on_press: None,
             on_key: None,
             on_described_key: None,
@@ -292,6 +307,15 @@ impl<A> View<A> {
         self
     }
 
+    /// The view sending `action` when a press on it is let go over it, unless a view over it takes the press first. It
+    /// is held while the press stays over it; a press let go elsewhere, or cancelled, sends nothing.
+    #[must_use]
+    pub fn on_release(mut self, action: A) -> Self {
+        self.press = Some(Sent::Action(action));
+        self.press_sends = PressSends::OnRelease;
+        self
+    }
+
     /// The view asking the host to play `haptic` when its press sends its action, by the pointer or by Return or
     /// Space while it has the keyboard's focus, on a host that plays haptics.
     #[must_use]
@@ -314,7 +338,15 @@ impl<A> View<A> {
     /// does.
     #[must_use]
     pub const fn clips(mut self) -> Self {
-        self.clipping = Clipping::ToOwnRect;
+        self.clipping = Clipping::ToOwnRect { corner_radius: 0.0 };
+        self
+    }
+
+    /// The view cutting what the views inside it show, are described at and take to its own rectangle, as
+    /// [`Self::clips`] does, showing them with its corners rounded to quarter circles of `corner_radius`.
+    #[must_use]
+    pub const fn clips_rounded(mut self, corner_radius: f32) -> Self {
+        self.clipping = Clipping::ToOwnRect { corner_radius };
         self
     }
 

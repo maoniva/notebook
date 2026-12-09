@@ -208,6 +208,7 @@ impl<B: 'static> View<B> {
             wrapped: self.wrapped,
             looks: self.looks,
             press: self.press.map(|sent| map.sent(sent)),
+            press_sends: self.press_sends,
             haptic_on_press: self.haptic_on_press,
             on_key: self.on_key.map(|on_key| on_key_across(on_key, map)),
             on_described_key: self

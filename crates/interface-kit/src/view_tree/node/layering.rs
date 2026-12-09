@@ -301,7 +301,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         items.push(DisplayItem::Clip {
             rect: Rect::new(Point::new(0.0, 0.0), self.rect.size),
-            corner_radius: 0.0,
+            corner_radius: self.clip_corner_radius(),
             items: clipped_items,
         });
     }

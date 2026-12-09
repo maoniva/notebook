@@ -18,7 +18,7 @@ use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedFocus, DescribedFrom, DescribedPlace, Look, OnDescribedKey, OnKey,
+    Clipping, DescribedFocus, PressSends, DescribedFrom, DescribedPlace, Look, OnDescribedKey, OnKey,
     OnPointer, OnSecondaryPress, ShownWhen, View, ViewDescription, ViewMotion, VisitTiming,
 };
 use crate::view_tree::wrapped::WrappedControl;
@@ -80,6 +80,7 @@ pub struct Node<A> {
     path: u64,
     layering: NodeLayering,
     press: Option<Sent<A>>,
+    press_sends: PressSends,
     haptic_on_press: Option<Haptic>,
     on_key: Option<OnKey<A>>,
     on_described_key: Option<OnDescribedKey<A>>,
@@ -262,6 +263,7 @@ impl<A: Clone + 'static> Node<A> {
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
             press: view.press,
+            press_sends: view.press_sends,
             haptic_on_press: view.haptic_on_press,
             on_key: view.on_key,
             on_described_key: view.on_described_key,
@@ -396,7 +398,14 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     const fn clips_children(&self) -> bool {
-        self.scroller.is_some() || matches!(self.clipping, Clipping::ToOwnRect)
+        self.scroller.is_some() || matches!(self.clipping, Clipping::ToOwnRect { .. })
+    }
+
+    const fn clip_corner_radius(&self) -> f32 {
+        match self.clipping {
+            Clipping::ToOwnRect { corner_radius } if self.scroller.is_none() => corner_radius,
+            Clipping::Free | Clipping::ToOwnRect { .. } => 0.0,
+        }
     }
 
     fn is_hidden(&self) -> bool {

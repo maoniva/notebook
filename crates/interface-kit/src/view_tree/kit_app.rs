@@ -40,6 +40,7 @@ mod leaf_events;
 mod leaf_hover;
 mod overlay_events;
 mod panes_fingers;
+mod release_presses;
 mod row_holds;
 mod timed_parts;
 mod views_among_wrapped;
@@ -146,6 +147,7 @@ pub struct KitApp<M, V, A> {
     leaf_hold: Option<LeafHold<A>>,
     hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
     held_press: Option<HeldPress>,
+    release_press: Option<release_presses::ReleasePress<A>>,
     text_input_control: Option<ControlId>,
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<String>,
@@ -218,6 +220,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             leaf_hold: None,
             hovered_leaf: None,
             held_press: None,
+            release_press: None,
             text_input_control: None,
             lent_document: None,
             drawn_again: Vec::new(),
