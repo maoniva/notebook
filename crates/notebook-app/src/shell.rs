@@ -95,8 +95,8 @@ use toolbar::ShownToolbar;
 
 /// What Notebook holds and does while its screens are wrapped controls of the view tree: the open library, the
 /// interface model and the actions that change it, the storage thread's replies, and every one of today's controls.
-/// Each screen reaches it through the [`WrappedScreen`] that wraps it, and [`crate::NotebookApp`] gives the kit's app
-/// the events no screen takes.
+/// The notebook view's leaf reaches it through the shared handle it holds, and [`crate::NotebookApp`] gives the kit's
+/// app the events no view takes.
 #[derive(Debug)]
 pub struct NotebookShell {
     library: OpenLibrary,

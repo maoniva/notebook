@@ -459,8 +459,7 @@ holds the toolbar back over a sidebar's edge. A desktop sidebar's view takes a p
 bare and holds it until the button lifts, so a drag begun there hovers nothing it passes over. A primary press that any
 view following the pointer takes, the toolbar's and a sidebar's edge's among them, hides the focus ring as any press
 does. The root's news of every pointer, which the kit sends before any view takes the event and the shell applies
-after the wrapped screen, the views and the leaf have taken it, hides the toolbar for a finger's press over any
-sidebar, desktop or on the strip, whichever view takes it, a row that holds it shared among them, as for one on the
+after the views and the leaf have taken it, hides the toolbar for a finger's press over any sidebar, desktop or on the strip, whichever view takes it, a row that holds it shared among them, as for one on the
 notebook view, but for a press on the toolbar where it floats over a sidebar; a mouse's or a pen's press over a sidebar
 does nothing. Over a sidebar pane of the strip, where no leaf lies, that news also shapes the pointer and shows the
 toolbar for a mouse's enter or move with no mouse button held, so that news hovers nothing while any mouse button is
@@ -477,9 +476,10 @@ leaf did not use, reach nothing and answer the host `Ignored` (#582). The root's
 still going for a mouse's primary release, which matters only for a hold the kit dropped with no cancel to the leaf, as
 when an open overlay takes an event of the held pointer. So a right click during the leaf's hold of the primary press
 reaches nothing, its release too, and leaves the drag to the primary button. The wrapped screen `notebook view screen`
-describes nothing and takes no event (#584). A finger's drag over the toolbar's row, where the app scrolls its own views,
-goes to the toolbar's views, which lie over the notebook view and offer it to the row's scroll view before its controls. A host scroller's moves, with the new note pull that follows the notebook view's
-scroller, go to the app's other events, which offer them to the toolbar row's scroll view and then the notebook view's
+describes nothing, takes no event and offers none to the toolbar row's scroll view (#584). A finger's drag over the
+toolbar's row, where the app scrolls its own views, goes to the toolbar's views, which lie over the notebook view and,
+while its more menu is closed, offer it to the row's scroll view before its controls. A host scroller's moves, with the
+new note pull that follows the notebook view's scroller, go to the app's other events, which offer them to the toolbar row's scroll view and then the notebook view's
 scroller (#583); a script sees one applied as the app's own action, `expect actions applied`.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
@@ -614,8 +614,9 @@ and the wrapped controls'.
 
 **Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
 state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
-`WrappedShared`; the notebook has one left, `notebook view screen`, until #528. A screen is held through
-`WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. So:
+`WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. The notebook has
+one left, `notebook view screen`, until #528, which holds nothing since #584; its notebook view's leaf holds the state
+through `WrappedShared`. So:
 
 - A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
   settled event reaches no wrapped control under it, no view, and not `other_events`. The kit offers an event to the

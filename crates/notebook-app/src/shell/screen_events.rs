@@ -10,7 +10,7 @@ use super::menu_bar::chosen_menu_bar_action;
 
 /// Whether `event` is news about the app, and not input for the screens, which the kit offers to them the topmost
 /// first; the app takes it itself, among the events [`is_taken_by_the_app`] names.
-pub const fn is_app_event(event: &HostEvent) -> bool {
+const fn is_app_event(event: &HostEvent) -> bool {
     matches!(
         event.kind,
         HostEventKind::Started(_)
@@ -62,8 +62,8 @@ impl PlatformEdit {
 impl NotebookShell {
     /// Follows each of the pointer's events that no open menu or dialog takes, with the chrome's fading, the keyboard's
     /// focus and what the sidebars do for it: the kit sends the news before any view takes the event, and the shell
-    /// applies it after the wrapped screen, the views and the leaf have taken it. A finger's press on a sidebar, except
-    /// on the toolbar, hides the toolbar, a mouse's enter or move over a sidebar pane of the strip with no mouse button
+    /// applies it after the views and the leaf have taken it. A finger's press on a sidebar, except on the
+    /// toolbar, hides the toolbar, a mouse's enter or move over a sidebar pane of the strip with no mouse button
     /// held shapes the pointer and shows the toolbar, and a mouse's cancel with no mouse button held, or its primary
     /// button's release, ends a selection still going; after a release the held leaf took, the selection is already
     /// ended and that does nothing.
