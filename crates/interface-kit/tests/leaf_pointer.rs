@@ -621,3 +621,66 @@ fn a_mouse_s_move_without_a_press_over_a_view_following_the_pointer_reaches_the_
         vec![(PointerPhase::Move, Point::new(10.0, 10.0))]
     );
 }
+
+#[test]
+fn a_mouse_leaving_the_window_while_a_finger_holds_the_leaf_it_hovers_sends_no_leave() {
+    let mut app = started();
+
+    let mut hover = mouse(PointerPhase::Move, 60.0, 50.0);
+    hover.pointer = PointerId(2);
+    app.handle_event(at(10, HostEventKind::Pointer(hover)));
+    finger_at(
+        &mut app,
+        20,
+        finger_event_of(1, PointerPhase::Down, 20.0, 50.0),
+    );
+    hover.phase = PointerPhase::Leave;
+    app.handle_event(at(30, HostEventKind::Pointer(hover)));
+    finger_at(
+        &mut app,
+        40,
+        finger_event_of(1, PointerPhase::Up, 20.0, 50.0),
+    );
+    hover.phase = PointerPhase::Move;
+    app.handle_event(at(50, HostEventKind::Pointer(hover)));
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Move, Point::new(60.0, 10.0)),
+            (PointerPhase::Down, Point::new(20.0, 10.0)),
+            (PointerPhase::Up, Point::new(20.0, 10.0)),
+            (PointerPhase::Move, Point::new(60.0, 10.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_mouse_leaving_the_window_while_it_holds_the_leaf_it_hovers_sends_the_leaf_one_leave() {
+    let mut app = started();
+    PRESS_USED.set(true);
+
+    mouse_at(&mut app, 10, PointerPhase::Move, 20.0, 50.0);
+    mouse_at(&mut app, 20, PointerPhase::Down, 20.0, 50.0);
+    PRESS_USED.set(false);
+    mouse_at(&mut app, 30, PointerPhase::Leave, 20.0, 50.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Move, Point::new(20.0, 10.0)),
+            (PointerPhase::Down, Point::new(20.0, 10.0)),
+            (PointerPhase::Leave, Point::new(20.0, 10.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_mouse_s_move_over_a_leaf_while_a_view_holds_its_press_does_not_reach_the_leaf() {
+    let mut app = started_with(pointer_taker_under_a_pressable_view);
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    mouse_at(&mut app, 20, PointerPhase::Move, 60.0, 10.0);
+
+    assert_eq!(pointer_seen(), Vec::new());
+}

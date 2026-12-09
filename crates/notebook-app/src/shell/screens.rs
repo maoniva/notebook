@@ -24,11 +24,11 @@ use super::screen_events::is_app_event;
 /// scroll with the toolbar row's and the sideways swipe, the platform's editing events and the replies to the services
 /// the shell drains, and views describe it. The menu bar's choices, and a key for an action that applies wherever the
 /// focus is with the focus off the notebook view, go to the app's other events. Of the sidebars' input it takes a
-/// mouse's move without a press over them, for which the shell still shapes the pointer and holds the toolbar back from
-/// the sidebars' places, and it hides the toolbar for a finger's press beside the notebook view that no view kept from
-/// it, though it takes no other finger's event (`docs/not-yet.md`); the side panels' views take their presses, drags
-/// and keys, and the strip's panes view takes the strip's pan. It draws nothing and describes nothing; the notebook
-/// view's leaf follows the kit's keyboard focus and asks the kit to move it.
+/// mouse's move without a press over them and its leave of the window from there, for which the shell still shapes the
+/// pointer and holds the toolbar back from the sidebars' places, and it hides the toolbar for a finger's press beside
+/// the notebook view that no view kept from it, though it takes no other finger's event (`docs/not-yet.md`); the side
+/// panels' views take their presses, drags and keys, and the strip's panes view takes the strip's pan. It draws nothing
+/// and describes nothing; the notebook view's leaf follows the kit's keyboard focus and asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,

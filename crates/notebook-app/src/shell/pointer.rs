@@ -186,7 +186,7 @@ impl NotebookShell {
             || self.sidebar_button_holds(point)
     }
 
-    pub(super) fn sidebars_lie_at(&self, point: Point) -> bool {
+    pub(super) fn sidebar_or_its_edge_lies_at(&self, point: Point) -> bool {
         self.sidebar_controls_lie_at(point) || self.sidebar_edge_holds(point)
     }
 

@@ -4,6 +4,7 @@ use geometry::Point;
 use host_contract::{HostTime, PointerEvent, PointerKind, PointerPhase};
 
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::views_among_wrapped::left;
 use crate::view_tree::leaf::Leaf;
 
 pub(super) struct HoveredLeaf<A> {
@@ -18,7 +19,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         time: HostTime,
         taken_by_wrapped: bool,
     ) -> bool {
-        if pointer.kind != PointerKind::Mouse {
+        if pointer.kind != PointerKind::Mouse || self.a_press_is_held(pointer) {
             return false;
         }
         match pointer.phase {
@@ -27,9 +28,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 return self.leave_hovered_leaf(pointer, time);
             }
             PointerPhase::Down | PointerPhase::Up => return false,
-        }
-        if self.a_press_is_held(pointer) {
-            return false;
         }
         let under = self
             .tree
@@ -55,12 +53,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(hover) = self.hovered_leaf.take() else {
             return false;
         };
-        let left = PointerEvent {
-            phase: PointerPhase::Leave,
-            button: None,
-            ..*pointer
-        };
-        self.pointer_to_leaf(&hover.leaf, hover.leaf_place, &left, time)
+        self.pointer_to_leaf(&hover.leaf, hover.leaf_place, &left(pointer), time)
     }
 }
 

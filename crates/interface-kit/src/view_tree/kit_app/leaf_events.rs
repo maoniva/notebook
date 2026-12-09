@@ -51,8 +51,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         let pressed = down && pointer.button == Some(PointerButton::Primary);
         let Some(point) = point.filter(|_| pressed) else {
+            let held_by_leaf = self
+                .leaf_hold
+                .as_ref()
+                .is_some_and(|hold| hold.holds(pointer.pointer));
             return self.pointer_to_held_leaf(pointer, time)
-                || self.hover_leaf(pointer, time, taken_by_wrapped)
+                || (!held_by_leaf && self.hover_leaf(pointer, time, taken_by_wrapped))
                 || (down
                     && !taken_by_wrapped
                     && (self.secondary_press_to_leaf(pointer, time)

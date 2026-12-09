@@ -97,9 +97,10 @@ pub trait Leaf<A>: 'static {
     /// to it in its place. A secondary press, the press alone without its release, reaches a leaf that takes the
     /// pointer, and only while no press of a view, a row or a leaf, and no drag, is held; no other button's press or
     /// release reaches it while it holds the pointer. A leaf that takes the pointer is also given a mouse's move without
-    /// a press over it, passing over the views that follow the pointer, and a leave once a later move goes off it or the
-    /// mouse leaves the window, but none while a leaf holds any pointer or a view or a row holds the mouse's press. Says
-    /// whether it used it; a press it uses is the views' presses no more.
+    /// a press over it, passing over the views that follow the pointer with every view inside them, and a leave once a
+    /// later move goes off it or the mouse leaves the window; while a leaf holds any pointer or a view or a row holds the
+    /// mouse's press, no such move and no leave reaches a leaf, and the hover stays as it was. Says whether it used it;
+    /// a press it uses is the views' presses no more.
     fn pointer(
         &self,
         pointer: &PointerEvent,
