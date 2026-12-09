@@ -32,8 +32,12 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
     let control = Modifiers::NONE.with(ModifierKey::Control);
     let mut seen = Vec::new();
 
+    seen.push(("before typing", host.app().kept_values_changed_at()));
     type_key(&mut host, "n", Modifiers::NONE);
-    seen.push(("a key typed", host.app().kept_values_changed_at()));
+    seen.push((
+        "a key typed, dating its note anew",
+        host.app().kept_values_changed_at(),
+    ));
     type_key(&mut host, "o", Modifiers::NONE);
     seen.push(("another key typed", host.app().kept_values_changed_at()));
     host.compose(
@@ -65,7 +69,8 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
     assert_eq!(
         seen,
         [
-            ("a key typed", stamps(1, 1, 84, 68)),
+            ("before typing", stamps(1, 1, 69, 68)),
+            ("a key typed, dating its note anew", stamps(1, 1, 84, 68)),
             ("another key typed", stamps(1, 1, 84, 68)),
             ("composing begun", stamps(90, 1, 84, 68)),
             ("composing ended", stamps(92, 1, 84, 68)),

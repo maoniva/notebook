@@ -121,7 +121,7 @@ impl<T: PartialEq + 'static> Reactive<T> {
     /// # Panics
     ///
     /// As [`Reactive::set`]. `unchanged` and `build` run while the value is held for the write, so either reading
-    /// the same value panics.
+    /// the same value panics too, with the cell's own message, which names neither the value nor the line.
     #[track_caller]
     pub fn set_when_changed(self, unchanged: impl FnOnce(&T) -> bool, build: impl FnOnce() -> T) {
         self.write_at(Location::caller(), |held| {
