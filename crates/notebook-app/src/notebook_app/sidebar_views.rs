@@ -1,4 +1,4 @@
-use host_contract::HitKind;
+use host_contract::{HitKind, HostTime, PointerEvent};
 use interface_kit::{
     Pane, PanesPlace, Role, SidePanelsPlace, View, column, component, panes, side_panels,
 };
@@ -230,6 +230,11 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
 
 fn described_desktop_sidebar(sidebar: Sidebar, sidebar_views: Vec<View<AppNews>>) -> View<AppNews> {
     described_sidebar(sidebar, column(sidebar_views).style(WHOLE_AREA))
+        .on_pointer(desktop_sidebar_pointer)
+}
+
+pub(super) const fn desktop_sidebar_pointer(pointer: PointerEvent, _: HostTime) -> AppNews {
+    AppNews::DesktopSidebarPointer(pointer)
 }
 
 pub(super) fn make_search(

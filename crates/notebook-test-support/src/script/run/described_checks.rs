@@ -6,7 +6,7 @@ use super::ScriptRun;
 use crate::script::described_steps::{
     ControlName, DescribedExpectation, DescribedStep, HeldControl, role_word, state_word,
 };
-use crate::script::focus_ring_checks::check_focus_drawn;
+use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
 use crate::script::pointer_place::PointerPlace;
 use crate::script::touch_steps::{Finger, TouchStep};
 
@@ -40,6 +40,9 @@ impl ScriptRun {
                 self.host.last_frame(),
                 self.host.state().preferences.appearance,
             ),
+            DescribedStep::ExpectFocusNotDrawn(name) => {
+                check_focus_not_drawn(described, name, self.host.last_frame())
+            }
             DescribedStep::ExpectFieldSelection { anchor, head } => {
                 check_field_selection(self.host.app().dialog_field_selection(), *anchor, *head)
             }

@@ -66,6 +66,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(on_pointer) = self.tree.follower_at(pointer.position) else {
             return false;
         };
+        self.focus.pointer_pressed();
         self.requests.send(on_pointer(*pointer, time));
         self.following.pressed = Some((pointer.pointer, on_pointer));
         true

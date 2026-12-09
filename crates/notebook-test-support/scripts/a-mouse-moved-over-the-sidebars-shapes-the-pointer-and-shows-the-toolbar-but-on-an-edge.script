@@ -1,0 +1,36 @@
+# A mouse moved from text in the notebook view over an open sidebar's inner edge and over the sidebar shapes the
+# pointer for what lies there, a sideways resize on the edge and an arrow on the sidebar. The move over the sidebar
+# shows the toolbar hidden over a selection made with keys, as a move over the notebook view does, and the move over
+# the edge holds it back.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+click at 600 60
+move pointer to 600 61
+expect pointer shape text
+press keys for extend selection word left
+refresh
+expect no toolbar
+
+move pointer to 250 400
+expect pointer shape resize sideways
+refresh
+expect no toolbar
+
+move pointer to 1100 400
+expect pointer shape arrow
+refresh
+expect toolbar at 408 16 326 by 36
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 600 ms
+refresh
+wait 400 ms
+refresh

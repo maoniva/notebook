@@ -50,6 +50,7 @@ pub enum DescribedStep {
     FingerDown(ControlName),
     Expect(DescribedExpectation),
     ExpectFocusDrawn(ControlName),
+    ExpectFocusNotDrawn(ControlName),
     ExpectFieldSelection { anchor: usize, head: usize },
 }
 
@@ -120,6 +121,11 @@ pub const DESCRIBED_STEPS: &[(&str, ReadStep)] = &[
         if values.next_is("drawn") {
             values.exactly("drawn")?;
             return Ok(Step::Described(DescribedStep::ExpectFocusDrawn(name)));
+        }
+        if values.next_is("not") {
+            values.exactly("not")?;
+            values.exactly("drawn")?;
+            return Ok(Step::Described(DescribedStep::ExpectFocusNotDrawn(name)));
         }
         Ok(Step::Described(DescribedStep::Expect(
             DescribedExpectation::FocusOn(name),
