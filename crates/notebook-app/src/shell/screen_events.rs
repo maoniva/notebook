@@ -10,7 +10,7 @@ use super::menu_bar::chosen_menu_bar_action;
 
 /// Whether `event` is news about the app, and not input for the screens, which the kit offers to them the topmost
 /// first; the app takes it itself, among the events [`is_taken_by_the_app`] names.
-const fn is_app_event(event: &HostEvent) -> bool {
+pub const fn is_app_event(event: &HostEvent) -> bool {
     matches!(
         event.kind,
         HostEventKind::Started(_)
