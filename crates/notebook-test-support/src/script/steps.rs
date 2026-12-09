@@ -25,6 +25,7 @@ use crate::script::input_method_steps::{
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
+use crate::script::mouse_button_steps::MOUSE_BUTTON_STEPS;
 use crate::script::mouse_leave_and_cancel_steps::{
     MOUSE_LEAVE_AND_CANCEL_STEPS, MouseLeaveOrCancel,
 };
@@ -236,30 +237,6 @@ const STEPS: &[(&str, ReadStep)] = &[
             PointerPlace::At(point(values)?),
         )))
     }),
-    ("right press at", |values| {
-        Ok(Step::Input(InputStep::Pointer(
-            PointerStep::RightPress,
-            PointerPlace::At(point(values)?),
-        )))
-    }),
-    ("right release at", |values| {
-        Ok(Step::Input(InputStep::Pointer(
-            PointerStep::RightRelease,
-            PointerPlace::At(point(values)?),
-        )))
-    }),
-    ("middle press at", |values| {
-        Ok(Step::Input(InputStep::Pointer(
-            PointerStep::MiddlePress,
-            PointerPlace::At(point(values)?),
-        )))
-    }),
-    ("middle release at", |values| {
-        Ok(Step::Input(InputStep::Pointer(
-            PointerStep::MiddleRelease,
-            PointerPlace::At(point(values)?),
-        )))
-    }),
     ("window gains focus", |_| {
         Ok(Step::Input(InputStep::WindowFocus(true)))
     }),
@@ -417,6 +394,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         CLIPBOARD_STEPS,
         CONTROL_STEPS,
         MOUSE_LEAVE_AND_CANCEL_STEPS,
+        MOUSE_BUTTON_STEPS,
         WINDOW_STEPS,
         TOOLBAR_STEPS,
         SLOT_STEPS,

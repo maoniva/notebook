@@ -146,15 +146,11 @@ impl ScriptHost for TestHost<NotebookApp> {
         position: Point,
         modifiers: Modifiers,
     ) -> EventOutcome {
-        let (phase, button) = match phase {
-            MousePhase::Move => (PointerPhase::Move, None),
-            MousePhase::Press => (PointerPhase::Down, Some(PointerButton::Primary)),
-            MousePhase::Release => (PointerPhase::Up, Some(PointerButton::Primary)),
-            MousePhase::SecondaryPress => (PointerPhase::Down, Some(PointerButton::Secondary)),
-            MousePhase::SecondaryRelease => (PointerPhase::Up, Some(PointerButton::Secondary)),
-            MousePhase::MiddlePress => (PointerPhase::Down, Some(PointerButton::Middle)),
-            MousePhase::MiddleRelease => (PointerPhase::Up, Some(PointerButton::Middle)),
-        };
+        let (phase, button) = phase
+            .pressed_or_released()
+            .map_or((PointerPhase::Move, None), |(phase, button)| {
+                (phase, Some(button))
+            });
         self.send_pointer(mouse_event(phase, position, button, modifiers))
     }
 

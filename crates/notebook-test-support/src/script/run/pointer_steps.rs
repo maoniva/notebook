@@ -45,7 +45,10 @@ impl ScriptRun {
                     .send_mouse(MousePhase::SecondaryRelease, point, none);
                 pressed
             }
-            PointerStep::RightPress => self.host.send_mouse(MousePhase::SecondaryPress, point, none),
+            PointerStep::RightPress => {
+                self.host
+                    .send_mouse(MousePhase::SecondaryPress, point, none)
+            }
             PointerStep::RightRelease => {
                 self.host
                     .send_mouse(MousePhase::SecondaryRelease, point, none)

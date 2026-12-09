@@ -8,7 +8,7 @@ use drawing_skia::Image;
 use geometry::{Point, Scale, Size};
 use host_contract::{
     EventOutcome, Frame, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle,
-    Modifiers, PointerButton, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
+    Modifiers, PointerPhase, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
     ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_driving::driven::{
@@ -285,32 +285,16 @@ impl ScriptHost for DrivenHost {
         let (x, y) = (f64::from(position.x * scale), f64::from(position.y * scale));
         self.window.set_modifiers(modifiers);
         let moved = self.window.move_pointer(x, y);
-        let (outcome, call) = match phase {
-            MousePhase::Press => (
-                self.window.press_button(PointerButton::Primary),
-                " and DrivenWindow::press_button(Primary)",
+        let (outcome, call) = match phase.pressed_or_released() {
+            Some((PointerPhase::Down, button)) => (
+                self.window.press_button(button),
+                format!(" and DrivenWindow::press_button({button:?})"),
             ),
-            MousePhase::Release => (
-                self.window.release_button(PointerButton::Primary),
-                " and DrivenWindow::release_button(Primary)",
+            Some((_, button)) => (
+                self.window.release_button(button),
+                format!(" and DrivenWindow::release_button({button:?})"),
             ),
-            MousePhase::SecondaryPress => (
-                self.window.press_button(PointerButton::Secondary),
-                " and DrivenWindow::press_button(Secondary)",
-            ),
-            MousePhase::SecondaryRelease => (
-                self.window.release_button(PointerButton::Secondary),
-                " and DrivenWindow::release_button(Secondary)",
-            ),
-            MousePhase::MiddlePress => (
-                self.window.press_button(PointerButton::Middle),
-                " and DrivenWindow::press_button(Middle)",
-            ),
-            MousePhase::MiddleRelease => (
-                self.window.release_button(PointerButton::Middle),
-                " and DrivenWindow::release_button(Middle)",
-            ),
-            MousePhase::Move => (moved, ""),
+            None => (moved, String::new()),
         };
         self.write_report(&format!(
             "  input: DrivenWindow::set_modifiers({modifiers:?}), DrivenWindow::move_pointer({x}, {y}){call}, in device \

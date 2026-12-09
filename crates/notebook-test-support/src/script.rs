@@ -24,6 +24,7 @@ mod library_file_saves;
 mod library_names;
 mod list_drag_steps;
 mod menu_bar_steps;
+mod mouse_button_steps;
 mod mouse_leave_and_cancel_steps;
 mod mouse_phase;
 mod platform_steps;
