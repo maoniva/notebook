@@ -83,17 +83,19 @@ impl NotebookShell {
         }
     }
 
-    /// Follows a pointer over a sidebar, whatever view takes it, a sidebar's view, a button or a row holding a
-    /// finger's press among them: a finger's press there hides the toolbar, as one on the notebook view's paper does.
-    /// Over a sidebar pane of the strip, which no leaf lies under, a mouse's enter or move with no selection being
-    /// dragged also shapes the pointer and shows the toolbar; over a desktop sidebar the notebook view's leaf under it
-    /// does that through the kit's hover.
-    pub(super) fn follow_pointer_over_the_sidebars(&mut self, pointer: &PointerEvent, time: HostTime) {
+    pub(super) fn follow_pointer_over_the_sidebars(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) {
         let over_the_strip = self.strip_side_panes_hold(pointer.position);
-        if is_finger_press(pointer) && (over_the_strip || self.desktop_sidebar_holds(pointer.position)) {
+        if is_finger_press(pointer)
+            && (over_the_strip || self.desktop_sidebar_holds(pointer.position))
+        {
             self.hide_toolbar();
         }
-        if over_the_strip && is_mouse_enter_or_move(pointer) && !self.pointer_selecting.is_pressed() {
+        if over_the_strip && is_mouse_enter_or_move(pointer) && !self.pointer_selecting.is_pressed()
+        {
             self.follow_mouse_hover(pointer.position, time);
         }
     }

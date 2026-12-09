@@ -233,9 +233,6 @@ fn described_desktop_sidebar(sidebar: Sidebar, sidebar_views: Vec<View<AppNews>>
         .on_pointer(desktop_sidebar_pointer)
 }
 
-/// The news of a pointer a desktop sidebar's view or a sidebar's button follows, which asks nothing of the shell: the
-/// root's news of every pointer hides the toolbar for a finger's press there, and the notebook view's leaf under them
-/// takes a mouse's move through the kit's hover.
 pub(super) const fn desktop_sidebar_pointer(_: PointerEvent, _: HostTime) -> AppNews {
     AppNews::DesktopSidebarPointer
 }
