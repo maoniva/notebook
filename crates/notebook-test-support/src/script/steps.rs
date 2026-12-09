@@ -201,18 +201,6 @@ const STEPS: &[(&str, ReadStep)] = &[
             PointerPlace::At(point(values)?),
         )))
     }),
-    ("pointer leaves at", |values| {
-        Ok(Step::Input(InputStep::Pointer(
-            PointerStep::Leave,
-            PointerPlace::At(point(values)?),
-        )))
-    }),
-    ("pointer cancelled at", |values| {
-        Ok(Step::Input(InputStep::Pointer(
-            PointerStep::Cancel,
-            PointerPlace::At(point(values)?),
-        )))
-    }),
     ("press at", |values| {
         Ok(Step::Input(InputStep::Pointer(
             PointerStep::Press,
@@ -399,6 +387,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         SAVING_STEPS,
         CLIPBOARD_STEPS,
         CONTROL_STEPS,
+        crate::script::pointer_place::MOUSE_GONE_STEPS,
         WINDOW_STEPS,
         TOOLBAR_STEPS,
         SLOT_STEPS,
@@ -414,7 +403,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
 }
 
-fn point(values: &mut Values) -> Result<Point, String> {
+pub fn point(values: &mut Values) -> Result<Point, String> {
     let x = values.number("an x in pixels")?;
     let y = values.number("a y in pixels")?;
     Ok(Point::new(x, y))
