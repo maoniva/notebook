@@ -50,7 +50,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         let pressed = down && pointer.button == Some(PointerButton::Primary);
         let Some(point) = point.filter(|_| pressed) else {
-            return self.pointer_to_holder(pointer, time)
+            return self.pointer_to_held_leaf(pointer, time)
                 || (down
                     && !taken_by_wrapped
                     && (self.secondary_press_to_leaf(pointer, time)
@@ -86,10 +86,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         self.leaf_hold = Some(LeafHold {
             leaf,
-            place,
+            leaf_place: place,
             last_event: *pointer,
         });
-        if self.pointer_to_holder(pointer, time) {
+        if self.pointer_to_held_leaf(pointer, time) {
             return true;
         }
         self.leaf_hold = None;
@@ -164,7 +164,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    fn pointer_to_holder(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
+    fn pointer_to_held_leaf(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
         let Some(hold) = self
             .leaf_hold
             .clone()
@@ -180,7 +180,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         } else if let Some(held) = &mut self.leaf_hold {
             held.last_event = *pointer;
         }
-        self.pointer_to_leaf(&hold.leaf, hold.place, pointer, time)
+        self.pointer_to_leaf(&hold.leaf, hold.leaf_place, pointer, time)
     }
 
     fn end_leaf_hold_for_press(
@@ -198,7 +198,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         {
             return;
         }
-        self.cancel_hold(&hold, time);
+        self.send_cancel_to_leaf(&hold, time);
     }
 
     fn press_reaches_leaf(
@@ -216,13 +216,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn cancel_leaf_hold(&mut self, time: HostTime) {
         if let Some(hold) = self.leaf_hold.take() {
-            self.cancel_hold(&hold, time);
+            self.send_cancel_to_leaf(&hold, time);
         }
     }
 
-    fn cancel_hold(&mut self, hold: &LeafHold<A>, time: HostTime) {
+    fn send_cancel_to_leaf(&mut self, hold: &LeafHold<A>, time: HostTime) {
         let cancel = cancelled(&hold.last_event);
-        let _ = self.pointer_to_leaf(&hold.leaf, hold.place, &cancel, time);
+        let _ = self.pointer_to_leaf(&hold.leaf, hold.leaf_place, &cancel, time);
     }
 
     fn pointer_to_leaf(

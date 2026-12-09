@@ -444,10 +444,6 @@ fn a_mouse_never_pans_the_panes() {
     assert_eq!(run.middle_at(20), 0.0);
 }
 
-fn second_finger(phase: PointerPhase, x: f32) -> PointerEvent {
-    finger_of(1, phase, x, 300.0)
-}
-
 #[test]
 fn a_second_finger_going_down_mid_pan_leaves_the_pan_to_the_first_which_settles_the_panes_on_its_lift()
  {
@@ -457,7 +453,7 @@ fn a_second_finger_going_down_mid_pan_leaves_the_pan_to_the_first_which_settles_
     run.finger(PointerPhase::Move, 300.0, 20);
     run.app.handle_event(at(
         30,
-        HostEventKind::Pointer(second_finger(PointerPhase::Down, 100.0)),
+        HostEventKind::Pointer(finger_of(1, PointerPhase::Down, 100.0, 300.0)),
     ));
     let moved = run.finger(PointerPhase::Move, 320.0, 40);
     let up = run.finger(PointerPhase::Up, 320.0, 50);
@@ -524,7 +520,7 @@ fn panes_with_a_pointer_taking_leaf(values: &Values) -> View<Action> {
 }
 
 impl Run {
-    fn finger_of(&mut self, finger: u64, phase: PointerPhase, x: f32, millis: u64) {
+    fn send_finger_of(&mut self, finger: u64, phase: PointerPhase, x: f32, millis: u64) {
         self.app.handle_event(at(
             millis,
             HostEventKind::Pointer(finger_of(finger, phase, x, 300.0)),
@@ -557,11 +553,11 @@ fn a_pan_from_a_leaf_that_takes_the_finger_s_press_pans_the_panes_and_cancels_th
 fn a_pan_cancels_a_leaf_s_hold_of_another_finger() {
     HEARD_BY_LEAF.with_borrow_mut(Vec::clear);
     let mut run = started_with(panes_with_a_pointer_taking_leaf);
-    run.finger_of(1, PointerPhase::Down, 200.0, 0);
-    run.finger_of(2, PointerPhase::Down, 100.0, 5);
-    run.finger_of(1, PointerPhase::Move, 210.0, 10);
-    run.finger_of(1, PointerPhase::Move, 220.0, 20);
-    run.finger_of(2, PointerPhase::Up, 100.0, 30);
+    run.send_finger_of(1, PointerPhase::Down, 200.0, 0);
+    run.send_finger_of(2, PointerPhase::Down, 100.0, 5);
+    run.send_finger_of(1, PointerPhase::Move, 210.0, 10);
+    run.send_finger_of(1, PointerPhase::Move, 220.0, 20);
+    run.send_finger_of(2, PointerPhase::Up, 100.0, 30);
     assert_eq!(
         HEARD_BY_LEAF.with_borrow(Clone::clone),
         [

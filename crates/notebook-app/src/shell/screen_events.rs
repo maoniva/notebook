@@ -6,6 +6,7 @@ use notebook_editor::NamedAction;
 
 use super::NotebookShell;
 use super::menu_bar::chosen_menu_bar_action;
+use super::pointer::is_finger_press;
 
 /// Whether `event` is news about the app, and not input for the screens, which the kit offers to them the topmost
 /// first; the app takes it itself, among the events [`is_taken_by_the_app`] names.
@@ -82,7 +83,7 @@ impl NotebookShell {
         }
         match &event.kind {
             HostEventKind::Pointer(pointer) if pointer.kind != PointerKind::Mouse => {
-                if pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down {
+                if is_finger_press(pointer) {
                     self.hide_toolbar_for_finger_pressed_beside_the_notebook_view(pointer.position);
                 }
                 EventOutcome::Ignored

@@ -435,19 +435,20 @@ takes the pointer says itself whether it used a press, so a press it does not us
 selection gestures, is ignored. A finger's or a pen's press reaches it the same way (#578), with the toolbar hidden by a
 finger's press, the new note control's and the list drag's, and the tap in the margin, which the leaf uses so that its
 lift reaches it; the kit's hold of a leaf is of the pointer that pressed, so another finger's moves and lift do not
-reach the leaf. Another finger's press that reaches something else, such as a sidebar's row, ends the hold with a cancel
-to the leaf, so a lifted list item goes back; one on the leaf is given to it with no cancel, and the shell drops the
-list drag or the tap in the margin for it itself, and it takes the hold if the leaf uses it. The strip's panes are
-offered a finger's press before the leaf, so a finger that pans the strip from the notebook view still pans it, and the
-pan's start cancels the leaf's hold, of that finger or another, so the tap in the margin places no caret. `scroll around
-the notebook view` takes the pointer too, for a press in the band along the bottom, which no view takes; the strip's
-sidebar panes take the pointer themselves. The wrapped screen `notebook view screen`, which describes nothing, takes a
-mouse's move without a press, a press of another button than the primary and the secondary, the secondary release after
-a press no view used with no hold on, the pull's input, and a host scroller's events, the toolbar row's among them,
-which it offers any event first. It takes no other finger's or pen's event, but it hides the toolbar for a finger's
-press beside the notebook view that no view took, on a sidebar pane of the strip or a desktop sidebar's bare fill, as
-for one on the notebook view. On the strip the notebook view's leaf lies in a child of the root over the wrapped screen,
-so there the views are offered a mouse's move before the wrapped screen, which takes it once no view did.
+reach the leaf. Another finger's press that reaches something else, such as a sidebar's row, but no view that follows
+the pointer, ends the hold with a cancel to the leaf, so a lifted list item goes back; one on the leaf is given to it
+with no cancel, and the shell drops the list drag or the tap in the margin for it itself, and it takes the hold if the
+leaf uses it. The strip's panes are offered a finger's press before the leaf, so a finger that pans the strip from the
+notebook view still pans it, and the pan's start cancels the leaf's hold, of that finger or another, so the tap in the
+margin places no caret. `scroll around the notebook view` takes the pointer too, for a press in the band along the
+bottom, which no view takes; the strip's sidebar panes take the pointer themselves. The wrapped screen `notebook view
+screen`, which describes nothing, takes a mouse's move without a press, a press of another button than the primary and
+the secondary, the secondary release after a press no view used with no hold on, the pull's input, and a host scroller's
+events, the toolbar row's among them, which it offers any event first. It takes no other finger's or pen's event, but it
+hides the toolbar for a finger's press beside the notebook view that no view took, on a sidebar pane of the strip or a
+desktop sidebar's bare fill, as for one on the notebook view. On the strip the notebook view's leaf lies in a child of
+the root over the wrapped screen, so there the views are offered a mouse's move before the wrapped screen, which takes
+it once no view did.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the
@@ -824,11 +825,11 @@ by the ticket that builds it.
     child that takes the pointer, even where the pane under the finger takes no pointer (#567). So the kit offers a
     touch going down on the panes to them after an open overlay and a wrapped control over them, and before the views
     and the wrapped controls under them, whatever a wrapped control under them answers: a pan that starts over a pane
-    whose views take no pointer, or over a leaf that takes the finger's press, such as the strip's notebook view
-    (#578), still pans. Once the panes hold a touch, every later event of that finger goes to them first, before an overlay
-    or any wrapped control, and a second finger's touch neither pans nor takes the first's place. The panes are
-    offered a touch before a view laid over them that holds no panes, where the app's `may_pan`, the toolbar's hit
-    kind and a view's press that takes the touch are what refuse a pan.
+    whose views take no pointer, or over a leaf that takes the finger's press, such as the strip's notebook view (#578),
+    still pans. Once the panes hold a touch, every later event of that finger goes to them first, before an overlay or
+    any wrapped control, and a second finger's touch neither pans nor takes the first's place. The panes are offered a
+    touch before a view laid over them that holds no panes, where the app's `may_pan`, the toolbar's hit kind and a
+    view's press that takes the touch are what refuse a pan.
   - A touch going down on it may become a pan where the property `may_pan`, a value the app writes, says so and the
     hit kind at the point is not `Toolbar`, unless the views give the touch to a view's press, which sends its action
     as the touch goes down and stays held until the finger lifts: the panes then let go of the touch (#567). A row of a

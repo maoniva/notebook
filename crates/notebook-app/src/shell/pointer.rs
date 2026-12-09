@@ -89,10 +89,7 @@ impl NotebookShell {
     }
 
     fn hide_toolbar_for_finger_press(&mut self, pointer: &PointerEvent) {
-        if pointer.kind == PointerKind::Finger
-            && pointer.phase == PointerPhase::Down
-            && !self.platform_takes_finger_on_text(pointer.position)
-        {
+        if is_finger_press(pointer) && !self.platform_takes_finger_on_text(pointer.position) {
             self.hide_toolbar();
         }
     }
@@ -237,4 +234,8 @@ impl NotebookShell {
             self.requests.push(HostRequest::PointerShape(shape));
         }
     }
+}
+
+pub(super) fn is_finger_press(pointer: &PointerEvent) -> bool {
+    pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down
 }

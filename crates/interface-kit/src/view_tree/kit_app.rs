@@ -50,7 +50,7 @@ use timed_parts::{APPLY_KEY, DRAIN_REQUESTS, LAYOUT, VIEW_TREE_UPDATE};
 
 pub(super) struct LeafHold<A> {
     leaf: Rc<dyn Leaf<A>>,
-    place: Point,
+    leaf_place: Point,
     last_event: PointerEvent,
 }
 
@@ -58,7 +58,7 @@ impl<A> Clone for LeafHold<A> {
     fn clone(&self) -> Self {
         Self {
             leaf: Rc::clone(&self.leaf),
-            place: self.place,
+            leaf_place: self.leaf_place,
             last_event: self.last_event,
         }
     }
