@@ -1,0 +1,30 @@
+# On the strip the notebook view takes a scroll through its leaf, which lies in the strip's middle pane, so a sideways
+# scroll over the notes sidebar that no scroller takes reaches nothing and is ignored, and one over the notebook view
+# is taken.
+
+note
+  body "The first note."
+note
+  body "The second note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+scroll 3 lines right at 200 400
+expect ignored
+
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+expect strip offset 0
+
+scroll 3 lines right at 200 400
+expect handled
+wait 1000 ms
+refresh

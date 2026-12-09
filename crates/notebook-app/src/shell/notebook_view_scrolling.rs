@@ -203,7 +203,11 @@ impl NotebookShell {
         Some(self.follow_new_note_pull(motion, event.time))
     }
 
-    pub(super) fn scroll_beside_the_screens(&mut self, scroll: ScrollEvent, time: HostTime) {
+    pub(super) fn scroll_the_notebook_view_or_swipe(
+        &mut self,
+        scroll: ScrollEvent,
+        time: HostTime,
+    ) {
         let event = HostEvent {
             time,
             kind: HostEventKind::Scroll(scroll),
