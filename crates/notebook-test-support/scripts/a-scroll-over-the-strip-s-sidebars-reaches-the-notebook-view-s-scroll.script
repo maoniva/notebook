@@ -26,5 +26,7 @@ expect strip offset 0
 
 scroll 3 lines right at 200 400
 expect handled
+
+# The scroll comes to rest, so that the script ends with the app at rest.
 wait 1000 ms
 refresh
