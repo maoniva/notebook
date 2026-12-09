@@ -1,19 +1,14 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use drawing::DisplayList;
 use geometry::Point;
 use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest};
 use interface_kit::WrappedControl;
 
-use super::NotebookShell;
-use super::screen_events::is_app_event;
-
-/// The last of today's screens, wrapped as one control of the view tree over the shell while the interface moves onto
-/// views (`docs/design/components.md`, "The kit's views").
+/// The last of today's screens, wrapped as one control of the view tree while the interface moves onto views
+/// (`docs/design/components.md`, "The kit's views").
 ///
-/// Of the notebook view's input it keeps only the offer of every input event but a scroll and a host scroller's move to
-/// the toolbar row's scroll view; it takes no event for itself. A host scroller's moves, with the new note pull that
+/// It keeps none of the notebook view's input, takes no event and offers none on: a finger's drag over the toolbar's
+/// row, where the app scrolls its own views, goes to the toolbar's views, which offer it to the row's scroll view before
+/// its controls. A host scroller's moves, with the new note pull that
 /// follows the notebook view's scroller, go to the app's other events, which offer them to the toolbar row's scroll
 /// view and then the notebook view's scroller. The notebook view's leaf draws it, holds its text input document, says
 /// what lies under a point of it and takes its pointer: a mouse's primary press and what follows it, with the new note
@@ -36,37 +31,16 @@ use super::screen_events::is_app_event;
 /// nothing and describes nothing; the notebook view's leaf follows the kit's keyboard focus and asks the kit to move
 /// it.
 #[derive(Debug)]
-pub struct WrappedScreen {
-    shell: Rc<RefCell<NotebookShell>>,
-}
+pub struct WrappedScreen;
 
 impl WrappedScreen {
     /// The name of the view that wraps it, which a script and a failing check name it by.
     pub const NAME: &str = "notebook view screen";
-
-    /// The screen of `shell`.
-    pub const fn new(shell: Rc<RefCell<NotebookShell>>) -> Self {
-        Self { shell }
-    }
-
-    fn take_input(&self, event: &HostEvent) -> Option<EventOutcome> {
-        let mut shell = self.shell.borrow_mut();
-        shell.last_event_time = event.time;
-        let settled = Some(shell.notebook_view_screen_takes(event))
-            .filter(|outcome| *outcome == EventOutcome::Handled);
-        if settled.is_some() {
-            shell.remember_selection_head_note();
-        }
-        settled
-    }
 }
 
 impl WrappedControl for WrappedScreen {
-    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        if is_app_event(event) {
-            return None;
-        }
-        self.take_input(event)
+    fn handle_event(&mut self, _: &HostEvent) -> Option<EventOutcome> {
+        None
     }
 
     fn draw(&mut self, _: &mut DisplayList) {}

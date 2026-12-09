@@ -10,8 +10,8 @@ use host_contract::{
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared,
-    column, component, current_event_time, panes_place, shown_when, wrapped,
+    Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, column,
+    component, current_event_time, panes_place, shown_when, wrapped,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
@@ -65,7 +65,6 @@ struct RootValues {
     notebook_view: notebook_view_leaf::NotebookViewValues,
     chrome: chrome_values::ChromeValues,
     new_note_control: new_note_control_view::NewNoteControlValues,
-    shell: WrappedShared<NotebookShell>,
 }
 
 #[derive(Clone, Debug)]
@@ -146,7 +145,6 @@ fn make_values(shell: &SharedShell) -> RootValues {
         notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
         chrome: chrome_values::ChromeValues::of(&shell.borrow()),
         new_note_control: new_note_control_view::NewNoteControlValues::of(&shell.borrow()),
-        shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
 
@@ -228,9 +226,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         values.notebook_view.scroll_around_the_notebook_view(),
         values.notebook_view.view_at_root(),
         values.new_note_control.view(),
-        component(WrappedScreen::NAME, values.shell, |shell| {
-            wrapped(WrappedScreen::NAME, WrappedScreen::new(shell.get())).style(WHOLE_AREA)
-        }),
+        wrapped(WrappedScreen::NAME, WrappedScreen).style(WHOLE_AREA),
         shown_when(
             values.sidebars_on_strip,
             "strip",

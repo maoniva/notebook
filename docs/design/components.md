@@ -476,9 +476,9 @@ release of any button with no hold on, as the secondary's after a press no view 
 leaf did not use, reach nothing and answer the host `Ignored` (#582). The root's news of every pointer ends a selection
 still going for a mouse's primary release, which matters only for a hold the kit dropped with no cancel to the leaf, as
 when an open overlay takes an event of the held pointer. So a right click during the leaf's hold of the primary press
-reaches nothing, its release too, and leaves the drag to the primary button. The wrapped screen `notebook view screen`,
-which describes nothing, offers every input event but a scroll and a host scroller's move to the toolbar row's scroll
-view, and takes no event for itself. A host scroller's moves, with the new note pull that follows the notebook view's
+reaches nothing, its release too, and leaves the drag to the primary button. The wrapped screen `notebook view screen`
+describes nothing and takes no event (#584). A finger's drag over the toolbar's row, where the app scrolls its own views,
+goes to the toolbar's views, which lie over the notebook view and offer it to the row's scroll view before its controls. A host scroller's moves, with the new note pull that follows the notebook view's
 scroller, go to the app's other events, which offer them to the toolbar row's scroll view and then the notebook view's
 scroller (#583); a script sees one applied as the app's own action, `expect actions applied`.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the

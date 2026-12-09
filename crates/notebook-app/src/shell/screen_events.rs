@@ -78,15 +78,6 @@ impl NotebookShell {
         self.focus_follows_pointer(pointer);
     }
 
-    pub(super) fn notebook_view_screen_takes(&mut self, event: &HostEvent) -> EventOutcome {
-        let offered_to_toolbar_row =
-            !matches!(event.kind, HostEventKind::Scroll(_)) && !is_host_scroller_move(event);
-        if offered_to_toolbar_row && self.toolbar_row_scroll_view_takes(event) {
-            return EventOutcome::Handled;
-        }
-        EventOutcome::Ignored
-    }
-
     pub(crate) fn take_notebook_view_scroll(
         &mut self,
         scroll: ScrollEvent,

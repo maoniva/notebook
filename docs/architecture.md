@@ -83,8 +83,7 @@ These are words for how the code is built. They are defined here and kept out of
   after the last, with the groups and clips around it; a list with no slot is one stretch.
 - **Style**: how a view asks to be laid out, in the kit's own type.
 - **Screen**: a part of Notebook's interface that is not views yet, wrapped as one control under the kit's root. One
-  is left, `notebook view screen`, which takes no event for itself and only offers every input event but a scroll and
-  a host scroller's move to the toolbar row's scroll view; the word goes with it (#528).
+  is left, `notebook view screen`, which takes no event and offers none on (#584); the word goes with it (#528).
 - **Shell**: `NotebookShell` in `notebook-app`, what is left of the app from before the kit's app: the state and the
   code every screen shares, behind one shared cell. It shrinks as each screen becomes views.
 

@@ -1,0 +1,35 @@
+# On Linux the app makes the scrolling itself, so a finger's drag that starts on the toolbar's row and goes mostly
+# sideways scrolls the row once it has moved 10 along it. At 320 wide the bar of a mouse is 296 wide and floats at
+# 12 212 above "Lunch" (`toolbar-row-scrolls-on-linux`), and its row of 326 scrolls inside it by at most 30. Bold starts
+# 107 along the row, at 119, and moves left by as far as the row scrolls. The toolbar's views take the drag, and offer
+# it to the row's scroll view before its controls, so the control under the finger is not pressed and the toolbar
+# stays shown.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop
+app area 320 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+click at 60 268
+click at 60 268
+refresh
+expect toolbar at 12 212 296 by 36
+expect control for bold at 119 217, 26 by 26
+
+finger down at 150 230
+expect handled
+finger moves to 145 230
+refresh
+expect control for bold at 119 217, 26 by 26
+finger moves to 130 230
+expect handled
+refresh
+expect toolbar at 12 212 296 by 36
+expect control for bold at 99 217, 26 by 26
+finger up at 130 230
+refresh
+expect toolbar at 12 212 296 by 36
+expect control for bold at 99 217, 26 by 26
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
