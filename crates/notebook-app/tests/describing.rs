@@ -73,8 +73,7 @@ fn assert_each_control_once(descriptions: &interface_kit::ControlDescriptions) {
 }
 
 #[test]
-fn the_strip_in_an_unfocused_window_describes_the_notebook_view_plain_at_its_pane_after_the_notes_sidebar()
- {
+fn the_strip_describes_the_notebook_view_plain_at_its_pane_after_the_notes_sidebar() {
     let (mut host, _library_folder) = open_small_library_on(host_test::ios_state(PHONE_SCREEN));
     host.refresh();
     press_with(&mut host, ModifierKey::Command, "1");

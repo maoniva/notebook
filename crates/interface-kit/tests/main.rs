@@ -18,6 +18,7 @@ mod keys_of_views;
 mod layers;
 mod leaf_focus;
 mod leaf_frames;
+mod leaf_inside_focused_view;
 mod leaf_platform_events;
 mod list_rooms;
 mod menu;

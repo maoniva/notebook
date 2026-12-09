@@ -1,6 +1,6 @@
-# The notebook view is described as a text area over the whole app area however far the scroll view is scrolled. At a
-# scale of 2 the Mac's scroll view stops on half points, and the notebook view's drawing moves by the half point past a
-# whole one, but its description stays at 0 0.
+# At the root the notebook view is described as a text area over the whole app area however far the scroll view is
+# scrolled. At a scale of 2 the Mac's scroll view stops on half points, and the notebook view's drawing moves by the
+# half point past a whole one, but its description stays at 0 0.
 
 library small
 host macos desktop

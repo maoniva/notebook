@@ -193,8 +193,9 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
     shell
 }
 
-fn app_events(_: &SharedShell, event: &HostEvent) -> Option<AppNews> {
-    is_taken_by_the_app(event).then(|| AppNews::Event(event.clone()))
+fn app_events(shell: &SharedShell, event: &HostEvent) -> Option<AppNews> {
+    (is_taken_by_the_app(event) || shell.borrow().action_wherever_the_focus_is(event).is_some())
+        .then(|| AppNews::Event(event.clone()))
 }
 
 fn keeps_last_frame(shell: &SharedShell) -> bool {

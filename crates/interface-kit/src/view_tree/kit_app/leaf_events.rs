@@ -137,8 +137,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn route_text_command(&mut self, command: TextCommand) -> bool {
-        let Some((leaf, place)) = self.tree.focused_leaf(self.focus.focused()) else {
-            return false;
+        let focused = self.focus.focused();
+        let Some((leaf, place)) = self.tree.focused_leaf(focused) else {
+            return self
+                .tree
+                .text_command_taken_inside(focused, command, &mut self.requests);
         };
         leaf.text_command(
             command,

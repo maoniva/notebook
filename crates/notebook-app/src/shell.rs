@@ -343,6 +343,7 @@ impl NotebookShell {
         self.take_scroller_move(event)
             .or_else(|| self.take_menu_bar_choice(event))
             .or_else(|| self.take_service_reply_left_by_the_leaves(event))
+            .or_else(|| self.take_key_wherever_the_focus_is(event))
     }
 
     pub(crate) fn notebook_view_holds_text_input(&self) -> bool {

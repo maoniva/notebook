@@ -1,11 +1,14 @@
 use std::rc::Rc;
 
 use geometry::Point;
-use host_contract::HostState;
+use host_contract::{EventOutcome, HostState, TextCommand};
 
 use crate::describing::ControlId;
 use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
+
+type TakenByLeaf<'take, A> = dyn FnMut(&Rc<dyn Leaf<A>>, Point) -> bool + 'take;
 
 impl<A: Clone + 'static> Node<A> {
     /// The leaf that describes `focused`, and its place in the app area.
@@ -22,6 +25,46 @@ impl<A: Clone + 'static> Node<A> {
         self.children
             .iter()
             .find_map(|child| child.focused_leaf(focused))
+    }
+
+    /// Offers a text command to the leaves inside the view that describes `focused`, as
+    /// [`Self::offer_to_leaves_inside`] does, and says whether one took it.
+    pub fn text_command_taken_inside(
+        &self,
+        focused: ControlId,
+        command: TextCommand,
+        requests: &mut KitRequests<A>,
+    ) -> bool {
+        self.view_describing(focused).is_some_and(|view| {
+            view.offer_to_leaves_inside(&mut |leaf, place| {
+                leaf.text_command(command, &mut LeafContext::new(requests, leaf, place))
+                    == EventOutcome::Handled
+            })
+        })
+    }
+
+    fn view_describing(&self, focused: ControlId) -> Option<&Self> {
+        if self.control_id() == Some(focused) {
+            return Some(self);
+        }
+        self.children
+            .iter()
+            .find_map(|child| child.view_describing(focused))
+    }
+
+    pub(super) fn offer_to_leaves_inside(&self, take: &mut TakenByLeaf<'_, A>) -> bool {
+        self.children
+            .iter()
+            .filter(|child| {
+                child.description.is_none() && child.leaf_descriptions().as_slice().is_empty()
+            })
+            .any(|child| {
+                child
+                    .leaf
+                    .as_ref()
+                    .is_some_and(|leaf| take(leaf, child.drawn_place))
+                    || child.offer_to_leaves_inside(take)
+            })
     }
 
     /// The leaf that holds its own text input, and its place in the app area.

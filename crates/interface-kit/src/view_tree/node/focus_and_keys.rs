@@ -200,7 +200,8 @@ impl<A: Clone + 'static> Node<A> {
             }
             Some(taken) => taken,
             None if self.holds_control(focused) => {
-                if self.take_described_key(focused, key, requests)
+                if self.key_taken_by_leaves_inside(key, requests)
+                    || self.take_described_key(focused, key, requests)
                     || self.take_key(key, KeyReach::Focused, requests)
                 {
                     KeyTaken::ByFocused
@@ -210,6 +211,12 @@ impl<A: Clone + 'static> Node<A> {
             }
             None => KeyTaken::NotHere,
         }
+    }
+
+    fn key_taken_by_leaves_inside(&self, key: &KeyEvent, requests: &mut KitRequests<A>) -> bool {
+        self.offer_to_leaves_inside(&mut |leaf, place| {
+            leaf.key(key, &mut LeafContext::new(requests, leaf, place)) == EventOutcome::Handled
+        })
     }
 
     fn take_described_key(

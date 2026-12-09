@@ -314,13 +314,14 @@ other host event goes on to the wrapped controls, the views and the app's
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
 view under it that takes the pointer, and, once it used that press, every pointer event until the release or a cancel,
 so a drag stays with it; a press it uses sends no view's press. It takes an editing command from the platform while it
-has the focus, and the host's state (`follow_host`) when the host starts the app, when its state changes, and when the
-leaf is mounted after the app started, as inside `shown_when`. It may say what lies under a point (`hit_kind`), over
-the view's own. A leaf that holds a text input document says what it types (`text_input_content_type`), lends the
-document through a `RefMut` (`text_input`), and is told through `text_input_written`, with a context, when the host
-wrote to it or the kit ended its composition. A leaf's `ScrollerMoved` still comes with the first leaf that sets a
-scroller (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through `text-layout` (ADR 0005) as a
-derived value, so a change of its words lays it out and measures it again.
+has the focus or lies inside the focused view, as below, and the host's state (`follow_host`) when the host starts the
+app, when its state changes, and when the leaf is mounted after the app started, as inside `shown_when`. It may say what
+lies under a point (`hit_kind`), over the view's own. A leaf that holds a text input document says what it types
+(`text_input_content_type`), lends the document through a `RefMut` (`text_input`), and is told through
+`text_input_written`, with a context, when the host wrote to it or the kit ended its composition. A leaf's
+`ScrollerMoved` still comes with the first leaf that sets a scroller (`docs/not-yet.md`). The kit's text leaf lays its
+words out on one line through `text-layout` (ADR 0005) as a derived value, so a change of its words lays it out and
+measures it again.
 
 A leaf follows the kit's keyboard focus as a wrapped control does (#569). One that says it follows the views
 (`follows_views`) is told through `follow_views` what the views describe and where the kit's focus is, the same
@@ -351,6 +352,16 @@ the text input nor would be but for an overlay gets none of these events, so a m
 the focus, such as New Note, belongs in the app's `other_events`. Following the views, asking to move the focus and
 taking these events do not depend on the leaf being shown: a hidden leaf that follows the views is told and asked as a
 shown one is.
+
+A key and a text command reach a leaf inside the focused view (#575). The focused view is the one that describes the
+focused control; a leaf's own description makes its view that one, but a control described by a view around the leaf,
+as the notebook view's column is around its component, would leave the leaf no key and no text command. So the kit
+offers a key on such a view first to the leaves inside it, in tree order, until one takes it, and then to the view as
+"Events and the focus" says; and a text command that no leaf describing the focused control takes goes to those
+leaves the same way. A leaf inside is one under the view whose own view, and every view between, describes nothing:
+a view inside that describes a control is a control of its own, which the focus reaches by itself, so neither it nor
+any leaf in it is offered the focused view's keys. A key a leaf inside took counts as taken by the focused view, so
+it draws the focus as one does, and one every leaf inside leaves goes on to the view and the views around it.
 
 ### The notebook view's leaf
 
@@ -386,8 +397,11 @@ takes the shell's focus requests (#570). It takes the platform's edits through `
 services the shell drains through `reply_to_drained` (#574); a reply whose draining leaf is gone, as when the notebook
 view moves between the root and the strip's pane, goes on to the app's `other_events`, which take it for the shell. The
 menu bar's choices, New Note and showing or hiding each sidebar, act whatever the focus, and the leaf gets none while a
-kit text field has it, so they go to the app's `other_events` and not to the leaf. Its pointer, scroll, keys and text
-commands, and a host scroller's events, stay with the wrapped screen `notebook view screen`, which describes nothing.
+kit text field has it, so they go to the app's `other_events` and not to the leaf. It takes the notebook view's keys
+and text commands as the leaf inside the focused view (#575), and a key for an action that applies wherever the focus
+is, such as New Note's, that no view took goes to the app's `other_events` too, so it acts with the focus on a sidebar
+or the search field. Its pointer and scroll, and a host scroller's events, stay with the wrapped screen
+`notebook view screen`, which describes nothing.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the
@@ -402,8 +416,8 @@ the shell's, stamped into a value its own view, `new note control`, describes fr
 root, and that view takes its keys (#528). The info sidebar's views describe its headers themselves since #565. The
 column is marked `focused_at_start` and `described_focused_with_window`, so the kit's focus starts on the notebook view,
 and the notebook view is described focused only while the window has the keyboard's focus too. The shell keeps no focus
-of its own (#526): it takes a key only while the kit's focus, as `ViewsSeen::focus` last told it, is on the notebook
-view, and leaves Ctrl+Tab and every key for another control to the kit. As the kit's focus moves onto or off the
+of its own (#526): the kit offers its leaf a key only while the kit's focus is on the notebook view, after the focus's
+own keys, and the shell leaves Ctrl+Tab to the kit. As the kit's focus moves onto or off the
 notebook view, the shell focuses or unfocuses the notebook view in its model and starts or stops its text input, or
 hands it to the search field. A press on note text, Escape in search, search text changed outside the field and the New
 Notebook dialog's answer ask the kit to move the focus through the leaf's `take_focus_request`, as search opening asks
@@ -453,8 +467,9 @@ app area's size.
   whose stops are the views' and leaves' descriptions in tree order, without the wrapped controls'. Tab from a main
   control that is not described moves as from any control but the text area, and Tab with no stop to move to is not
   taken. A key that no wrapped control takes goes to the focus's own keys, then to the view that describes the focused
-  control, or the root while the focus is on an undescribed main control: its leaf, then its `on_key`, then, for Return
-  or Space, its press; then up through the views around it, each its leaf and then its `on_key`; then to `other_events`.
+  control, or the root while the focus is on an undescribed main control: for a described view the leaves inside it
+  that describe nothing (#575, "Leaves"), then its leaf, then its `on_key`, then, for Return or Space, its press;
+  then up through the views around it, each its leaf and then its `on_key`; then to `other_events`.
   Since the focus's own keys come first, a focused leaf never sees Tab or Left and Right in a group of buttons. Escape
   is the exception: it goes to the views first, and gives the focus back only when none took it, so a text field cancels
   with it and keeps the focus. A view marked `focused_at_start` has the focus when the app starts. When no such view

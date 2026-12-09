@@ -1,5 +1,5 @@
 # A menu bar choice acts whatever has the keyboard's focus: with the notes sidebar's search field focused, Show Note
-# Info opens the info sidebar, leaving the field the focus, and New Note makes a note.
+# Info opens the info sidebar, leaving the field the focus, and New Note makes a note, which takes the focus.
 note
   body "Eggs"
 host macos desktop
@@ -31,3 +31,4 @@ expect note 2 blocks body ""
 
 wait 400 ms
 refresh
+expect text area "Notebook" is focused
