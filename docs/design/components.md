@@ -761,11 +761,10 @@ function `keys` names, before a press by Return or Space, as a menu button's `op
 controls takes its own keys this way: the notebook switcher, the note order button and New Note in the notes sidebar's
 views, the notes sidebar button (#562) and the new note control (#528) on their own views, and each Note Actions button
 in the view that describes it, and each sends the control the key used as an action of the app. No view of the app uses
-`on_described_key` since the new note control's view takes its keys with `on_keys` (#528), and the hook stays in the kit
-with its tests (`docs/not-yet.md`). `on_keys` exists beside `on_key`, which takes a plain function, so that a component
-whose actions its user names, such as the notes sidebar, can send one of them for a key without a closure. Return or
-Space on the notes sidebar's New Note does what a press on it does, ending a composition and making the note list reveal
-the new note's row.
+`on_described_key` now; the hook stays in the kit with its tests (`docs/not-yet.md`). `on_keys` exists beside `on_key`,
+which takes a plain function, so that a component whose actions its user names, such as the notes sidebar, can send one
+of them for a key without a closure. Return or Space on the notes sidebar's New Note does what a press on it does,
+ending a composition and making the note list reveal the new note's row.
 
 ## The frame
 
