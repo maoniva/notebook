@@ -41,7 +41,7 @@ fn is_mouse_press_the_notebook_view_leaf_takes(pointer: &PointerEvent) -> bool {
         )
 }
 
-fn is_mouse_move(pointer: &PointerEvent) -> bool {
+fn is_mouse_enter_or_move(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Mouse
         && matches!(pointer.phase, PointerPhase::Enter | PointerPhase::Move)
 }
@@ -95,7 +95,7 @@ impl NotebookShell {
             }
             HostEventKind::Pointer(pointer)
                 if is_mouse_press_the_notebook_view_leaf_takes(pointer)
-                    || is_mouse_move(pointer)
+                    || is_mouse_enter_or_move(pointer)
                         && !self.sidebar_or_its_edge_lies_at(pointer.position) =>
             {
                 EventOutcome::Ignored

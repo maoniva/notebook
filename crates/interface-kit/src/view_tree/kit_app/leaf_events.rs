@@ -11,11 +11,10 @@ use reactive_values::revision;
 use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
-use crate::view_tree::kit_app::leaf_hover::is_same_leaf;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::views_among_wrapped::cancelled;
 use crate::view_tree::kit_app::{HeldPress, KitApp, LeafHold};
-use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf::{Leaf, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
 
@@ -365,7 +364,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn text_input_holder(&self) -> Option<*const ()> {
         self.leaf_lending_text_input()
-            .map(|(leaf, _)| Rc::as_ptr(&leaf).cast::<()>())
+            .map(|(leaf, _)| leaf_identity(&leaf))
     }
 
     fn leaf_lending_text_input(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {

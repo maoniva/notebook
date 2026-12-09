@@ -6,7 +6,7 @@ use reactive_values::{Derived, Reactive};
 
 use crate::keyboard_focus::draw_focus_ring;
 use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LastDrawn, LayerContent, LayerKind};
-use crate::view_tree::leaf::{DrawContext, Leaf};
+use crate::view_tree::leaf::{DrawContext, Leaf, leaf_identity};
 use crate::view_tree::node::Node;
 use crate::view_tree::node::ShownFocusRing;
 use crate::view_tree::view::Look;
@@ -206,7 +206,7 @@ impl<A: Clone + 'static> Node<A> {
         let holds_selection = frame.selection_views_leaf.is_some_and(|holder| {
             self.leaf
                 .as_ref()
-                .is_some_and(|leaf| std::ptr::addr_eq(Rc::as_ptr(leaf), holder))
+                .is_some_and(|leaf| leaf_identity(leaf) == holder)
         });
         if !holds_selection {
             return;

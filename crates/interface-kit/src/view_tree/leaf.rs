@@ -1,4 +1,5 @@
 use std::cell::{RefCell, RefMut};
+use std::rc::Rc;
 
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, pixels_from_whole_u32};
@@ -371,4 +372,12 @@ impl<A> Leaf<A> for CutTextLeaf {
             display_list,
         );
     }
+}
+
+pub fn is_same_leaf<A>(leaf: &Rc<dyn Leaf<A>>, other: &Rc<dyn Leaf<A>>) -> bool {
+    leaf_identity(leaf) == leaf_identity(other)
+}
+
+pub fn leaf_identity<A>(leaf: &Rc<dyn Leaf<A>>) -> *const () {
+    Rc::as_ptr(leaf).cast::<()>()
 }
