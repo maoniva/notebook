@@ -152,9 +152,11 @@ echo "Build folders are trimmed every day at 04:00 (notebook-rust-trim-build-fol
 fetch_skia_binaries
 set_skia_binaries_url "${CARGO_HOME:-$HOME/.cargo}/config.toml"
 
-if [ "$(git -C "$repository_root" config --get core.hooksPath || true)" = .githooks ]; then
-    git -C "$repository_root" config --unset core.hooksPath
-    echo "Git runs no hooks of this repository any more: GitHub checks every pull request (.github/workflows/checks.yml)"
-fi
+case "$(git -C "$repository_root" config --get core.hooksPath || true)" in
+    .githooks | */.githooks)
+        git -C "$repository_root" config --unset core.hooksPath
+        echo "Git runs no hooks of this repository: GitHub checks every pull request (.github/workflows/checks.yml)"
+        ;;
+esac
 
 echo "Setup done"

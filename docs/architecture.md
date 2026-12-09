@@ -237,7 +237,7 @@ the sync engine.
     which make the engine and hand the app its end, and by the test-only crates, in tests too. So the app, the
     library, the editor and the sidebars cannot name the engine's server, its merge or its tables, and another
     engine can take its place without changing them (ADR 0019).
-13. A script under `tools/` or `.githooks/` runs a heavy cargo command (`build`, `check`, `clippy`, `doc`, `run`,
+13. A script under `tools/` runs a heavy cargo command (`build`, `check`, `clippy`, `doc`, `run`,
     `test`, `bench`, `nextest`, `xtask`, `rustc`, `rustdoc`, `fix`, `install`, `miri`, and their one-letter
     forms) only inside livetree's queue, so no build of a script takes the machine from the other agents. A command
     is inside it when it is given to `livetree task ... --`, when its script is the command of a task in `.ltconf`
@@ -277,7 +277,7 @@ the sync engine.
     which hold the owner's real notes. That file is the one list: `notebook-store` builds `app_data_folders_holding`
     from it, and the guards `tools/protected-data-folders.sh` and `tools/protected_data_folders.py` read it to refuse a
     path in a protected data folder by its text or through links; the shell guard also refuses a path with `..` in it.
-    The check `protected-data-folders` fails where code under `tools/`, `.githooks/`, `xtask/`, `crates/` or `apps/`,
+    The check `protected-data-folders` fails where code under `tools/`, `xtask/`, `crates/`, `apps/` or `.github/workflows/`,
     outside comments and Markdown, names such a folder: any of the old apps' starts, or the start the app's identifier
     shares written as a folder in a path. It also fails where a `.sh` or `.py` script under `tools/` names a data home,
     a data folder, a library file, a key store, the sync server's address file or a folder it is given with a

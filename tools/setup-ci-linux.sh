@@ -56,6 +56,8 @@ echo "Versions the stored images depend on:"
 dpkg-query -W -f '  ${Package} ${Version}\n' mesa-vulkan-drivers libfreetype6 libfontconfig1 fonts-noto-color-emoji \
     fonts-noto-cjk fonts-noto-core fonts-dejavu-core
 
+git config --global --add safe.directory "$repository_root"
+
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
 if ! command -v rustup >/dev/null 2>&1; then
     curl -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none

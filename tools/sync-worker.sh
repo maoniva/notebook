@@ -6,8 +6,8 @@
 # the tests of `notebook-sync-net` that need it (the scenarios through the network client, and its sync threads), and,
 # when it is given no arguments to pass on, two real desktop programs syncing through it
 # (tools/sync-two-programs-linux.sh); `network-client` starts one Worker the same way and runs against it only the
-# tests of `notebook-sync-net` that need it, with no display, which a push that changes sync code runs
-# (.githooks/pre-push).
+# tests of `notebook-sync-net` that need it, with no display, which a pull request that changes sync code runs
+# (.github/workflows/checks.yml).
 # Run it through `livetree task sync-worker-test`, `sync-worker-dev`, `sync-worker` and `sync-worker-network-client`.
 #
 # Usage: tools/sync-worker.sh test [vitest argument ...]

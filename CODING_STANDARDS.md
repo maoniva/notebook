@@ -48,8 +48,8 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
   `docs/architecture.md`) catches a record named with `drawn`; a reviewer catches the rest, such as a record named
   otherwise.
 - A change to what an existing test, script or stored image expects is a finding unless its commit holds a line
-  `Expected value:` saying why the old value was wrong, and the reason given is a good one. `.githooks/commit-msg`
-  asks for the line when a stored image, a script's `expect` line or an assertion in a test changes; a reviewer
+  `Expected value:` saying why the old value was wrong, and the reason given is a good one. The pull request's
+  check `commit-messages` asks for the line when a stored image, a script's `expect` line or an assertion in a test changes; a reviewer
   judges whether the reason is good. A test that fails is fixed in the code it tests, or shown to have expected the wrong thing.
 
 ## Style

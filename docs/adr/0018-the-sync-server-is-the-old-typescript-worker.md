@@ -29,13 +29,13 @@ app, not about a small service the app talks to over HTTP.
 
 ## A push that changes sync code
 
-This part is the owner's decision of 23 November 2026, and replaces "outside `verify`" for such a push. The
-pre-push hook (`.githooks/pre-push`) runs, after `verify`, the tests of `notebook-sync-net` against one local Worker
+This part is the owner's decision of 23 November 2026, and replaces "outside `verify`" for such a push. Since
+9 December 2026 GitHub checks every pull request in place of the pre-push hook, and its job `sync-worker`
+(`.github/workflows/checks.yml`) runs, beside `verify`, the tests of `notebook-sync-net` against one local Worker
 (`livetree task sync-worker-network-client`, about 40 s, with no display, and not the step of two real programs),
-when the commits pushed change `services/sync`, a crate listed under `sync-engine` in `layers.toml`,
+when the pull request changes `services/sync`, a crate listed under `sync-engine` in `layers.toml`,
 `notebook-sync-contract`, or what runs those tests (`tools/sync-worker.sh`, `.config/nextest.toml`).
-`cargo xtask touches-sync` makes that choice, and has tests of its own. A push that changes none of these runs what
-it ran before, and `verify` itself still leaves the Worker's toolchain out. When Node, pnpm or wrangler is missing,
+`cargo xtask touches-sync` makes that choice, and has tests of its own. A pull request that changes none of these passes the job at once, and `verify` itself still leaves the Worker's toolchain out. When Node, pnpm or wrangler is missing,
 the step fails and names `tools/setup-linux.sh` rather than skipping.
 
 - **Why.** Faults between the client and the Worker show only against the real Worker, and the scenarios of the

@@ -27,8 +27,8 @@ fn a_protected_data_folder_named_in_code_fails_but_not_in_comments_docs_or_the_l
             "# net.old.notes is refused\nFOLDERS = (\"net.old.notes2\",)\n",
         )
         .file(
-            ".githooks/pre-push",
-            "#!/bin/sh\ncase $1 in *net.old.*) exit 1 ;; esac\n",
+            ".github/workflows/checks.yml",
+            "# net.old. is refused\nenv:\n  FOLDER: net.old.\n",
         )
         .file("docs/notes.md", "net.old.notes\n")
         .file("tools/notes.md", "net.old.notes\n")
@@ -42,8 +42,9 @@ fn a_protected_data_folder_named_in_code_fails_but_not_in_comments_docs_or_the_l
              code reads the list",
             "protected-data-folders | tools/copy.py | rule 19: tools/copy.py:2 names net.old.notes2, a protected \
              data folder; only tools/protected-data-folders.txt names one, and code reads the list",
-            "protected-data-folders | .githooks/pre-push | rule 19: .githooks/pre-push:2 names net.old., a \
-             protected data folder; only tools/protected-data-folders.txt names one, and code reads the list",
+            "protected-data-folders | .github/workflows/checks.yml | rule 19: .github/workflows/checks.yml:3 names \
+             net.old., a protected data folder; only tools/protected-data-folders.txt names one, and code reads the \
+             list",
         ]
     );
     assert!(!outcome.succeeded);
