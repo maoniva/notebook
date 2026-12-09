@@ -541,8 +541,8 @@ Every step means what it means on the test host, with these differences:
   leaves the window where it is, since it is the same window.
 - The finger steps and `tap at` fail the step: the Linux host passes no touches.
 - A script with `pointer leaves at` or `pointer cancelled at` is not run, as one with a step only the test host can
-  take: the Linux host does not pass on winit's `CursorLeft`, and neither driven window has a call for a mouse's leave or
-  cancel (`docs/not-yet.md`).
+  take: the Linux host does not pass on winit's `CursorLeft`, and neither driven window has a call for a mouse's leave
+  or cancel (`docs/not-yet.md`).
 - `platform selects`, `platform asks for edit menu`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
   gestures itself and has no covered parts and no on-screen keyboard.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1. The driven window

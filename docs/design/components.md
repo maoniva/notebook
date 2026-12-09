@@ -468,13 +468,13 @@ control's hover, and the root's news of every pointer fades the chrome for the l
 sidebar pane of the strip, where no leaf lies, left the leaf when it moved onto the pane, so there is nothing hovered
 left to clear. A leave leaves the pointer's shape as it was, which the next move over the app area sets again. The
 root's news of every pointer takes a mouse's cancel with no mouse button held and ends a selection still going, while
-with a button held the leaf that holds the pointer is given the cancel itself (#581); the shell no longer remembers the
-selection's note for a cancel with no hold on, which changes no selection. The wrapped screen `notebook view screen`,
-which describes nothing, takes a press of another button than the primary and the secondary, a release of any button
-with no hold on, as the secondary's after a press no view used or the primary's after a press the leaf did not use,
-which would end a selection still going for the primary's, the pull's input, and a host scroller's events, the toolbar
-row's among them, which it offers every input event but a scroll first. It takes for itself no finger's or pen's event
-and no mouse's enter, move, leave or cancel.
+when a leaf holds the pointer it is given the cancel itself (#581); the shell does not remember the selection's note for
+a cancel with no hold on, which changes no selection. The wrapped screen `notebook view screen`, which describes
+nothing, takes a press of another button than the primary and the secondary, a release of any button with no hold on, as
+the secondary's after a press no view used or the primary's after a press the leaf did not use, which would end a
+selection still going for the primary's, the pull's input, and a host scroller's events, the toolbar row's among them,
+which it offers every input event but a scroll first. It takes for itself no finger's or pen's event and no mouse's
+enter, move, leave or cancel.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the

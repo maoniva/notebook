@@ -103,8 +103,8 @@ impl NotebookShell {
     pub(super) fn end_selection_for_mouse_cancel_with_no_button_held(
         &mut self,
         pointer: &PointerEvent,
+        button_held_before: bool,
     ) {
-        let button_held_before = self.record_mouse_button_held(pointer);
         if pointer.kind == PointerKind::Mouse
             && pointer.phase == PointerPhase::Cancel
             && !button_held_before
@@ -113,7 +113,7 @@ impl NotebookShell {
         }
     }
 
-    fn record_mouse_button_held(&mut self, pointer: &PointerEvent) -> bool {
+    pub(super) fn record_mouse_button_held(&mut self, pointer: &PointerEvent) -> bool {
         let held_before = self.mouse_button_held;
         if pointer.kind == PointerKind::Mouse {
             match pointer.phase {

@@ -79,7 +79,8 @@ impl NotebookShell {
     /// still going.
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
-        self.end_selection_for_mouse_cancel_with_no_button_held(pointer);
+        let button_held_before = self.record_mouse_button_held(pointer);
+        self.end_selection_for_mouse_cancel_with_no_button_held(pointer, button_held_before);
         self.follow_pointer_over_the_sidebars(pointer, time);
         self.follow_pointer_with_chrome(pointer, time);
         self.focus_follows_pointer(pointer);
