@@ -226,3 +226,20 @@ fn a_secondary_press_on_a_leaf_that_takes_the_pointer_while_a_view_holds_a_press
     assert_eq!(pressed, EventOutcome::Ignored);
     assert_eq!(pointer_seen(), Vec::new());
 }
+
+#[test]
+fn a_cancel_ends_a_leaf_s_hold_of_the_pointer() {
+    let mut app = started();
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);
+    mouse_at(&mut app, 20, PointerPhase::Cancel, 20.0, 50.0);
+    mouse_at(&mut app, 30, PointerPhase::Move, 250.0, 150.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Down, Point::new(20.0, 10.0)),
+            (PointerPhase::Cancel, Point::new(20.0, 10.0)),
+        ]
+    );
+}

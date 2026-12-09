@@ -26,6 +26,6 @@ refresh
 expect no toolbar
 expect button "Show Info Sidebar" is on
 
-# The chrome finishes fading, so that the script ends with the app at rest.
-wait 400 ms
+# The info sidebar finishes opening and the chrome fading, so that the script ends with the app at rest.
+wait 1000 ms
 refresh
