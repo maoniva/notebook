@@ -5,9 +5,7 @@ use super::NotebookShell;
 use crate::theme::{STRIP_FADE_ABOVE_COVERED_BOTTOM, STRIP_FADE_BELOW_COVERED_TOP};
 
 impl NotebookShell {
-    /// Where the strip's fades lie over the note list, or `None` while it shows none.
-    #[must_use]
-    pub fn strip_list_fades(&self) -> Option<StripListFades> {
+    pub(super) fn strip_list_fades(&self) -> Option<StripListFades> {
         let state = self
             .host_state
             .filter(|_| self.sidebars.strip.is_some() && self.notes_sidebar_shows())?;

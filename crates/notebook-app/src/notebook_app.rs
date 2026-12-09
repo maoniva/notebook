@@ -106,9 +106,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let strip_place = panes_place("strip shift");
     shell.borrow_mut().keep_strip_place(strip_place);
     let toolbar = ToolbarValues::of(shell);
-    let notebook_view = notebook_view_leaf::NotebookViewValues::of(shell);
-    let note_list =
-        note_list_values::NoteListValues::of(shell, notebook_view.paper(), interface.search_text);
+    let note_list = note_list_values::NoteListValues::of(shell, interface.search_text);
     RootValues {
         interface,
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
@@ -138,7 +136,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         sidebar_chrome: SidebarChromeValues::of(&shell.borrow()),
         toolbar,
-        notebook_view,
+        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
         chrome: chrome_values::ChromeValues::of(&shell.borrow()),
         new_note_control: new_note_control_view::NewNoteControlValues::of(&shell.borrow()),
     }
@@ -362,10 +360,11 @@ impl NotebookApp {
         Self { shell, kit }
     }
 
-    /// How many times the app's derived value named `name` has run, or `None` when it has none of that name.
+    /// How many times the derived value named `name` among the note list's look and rows has run, or `None` for any
+    /// other name.
     ///
-    /// A derived value runs only when a value it read changed, so this is how a test sees that it did not run for
-    /// nothing.
+    /// A derived value that runs again to the same result changes no frame, so this is how a test sees that it did not
+    /// run for nothing.
     #[must_use]
     pub fn derived_value_runs(&self, name: &str) -> Option<u64> {
         self.kit.values().note_list.runs_of(name)

@@ -527,8 +527,9 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
   cannot be told from a fast drawing (#548), and each value the stamp builds only to compare with the kept one, the
   toolbar's descriptions and the shell's four, the info sidebar's notes and the clones of the search text and the
   composition (#544); the note list's look is a derived value since #595, worked out outside the stamp. The values it
-  still builds on every stamp untimed (the notes sidebar's look, the notebook switcher's look, the info sidebar's look
-  and the toolbar's four placed rows), the facts it only copies and compares, and the rest of the stamp are no part of
+  still builds on every stamp untimed (the notes sidebar's look, the notebook switcher's look, the info sidebar's look,
+  the toolbar's four placed rows and the note list's look's sources, the strip's fades over it and clones of its open
+  menus and dialog), the facts it only copies and compares, and the rest of the stamp are no part of
   their own, so their time is the stamp's less its parts.
 - The Linux host times its own work around the app, each a part of its own (#556): `take_app_requests` of `WindowHost`
   after each event it passes the app and each frame, and wherever else the host takes the app's requests (after typing

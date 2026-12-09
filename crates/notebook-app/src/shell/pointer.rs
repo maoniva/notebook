@@ -268,9 +268,7 @@ impl NotebookShell {
         }
     }
 
-    /// The host's primary pointer, a mouse before the host's first state.
-    #[must_use]
-    pub fn primary_pointer(&self) -> PointerKind {
+    pub(super) fn primary_pointer(&self) -> PointerKind {
         self.host_state
             .map_or(PointerKind::Mouse, |state| state.abilities.primary_pointer)
     }

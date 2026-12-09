@@ -27,7 +27,8 @@ fn open_with_the_notes_sidebar() -> (TestHost<NotebookApp>, notebook_test_suppor
 }
 
 #[test]
-fn the_note_rows_run_again_only_when_the_rows_change() {
+fn the_note_rows_run_again_only_when_the_rows_change_counted_by_the_app_since_a_run_to_the_same_rows_changes_no_frame()
+ {
     let (mut host, _library_folder) = open_with_the_notes_sidebar();
     let runs_at_the_start = host.app().derived_value_runs(NOTE_ROWS);
 
@@ -48,7 +49,8 @@ fn the_note_rows_run_again_only_when_the_rows_change() {
 }
 
 #[test]
-fn the_note_list_look_runs_again_only_when_a_source_of_it_changes() {
+fn the_note_list_look_runs_again_only_when_a_source_of_it_changes_counted_by_the_app_since_a_run_to_the_same_look_changes_no_frame()
+ {
     let (mut host, _library_folder) = open_with_the_notes_sidebar();
     let runs_at_the_start = host.app().derived_value_runs(NOTE_LIST_LOOK);
 

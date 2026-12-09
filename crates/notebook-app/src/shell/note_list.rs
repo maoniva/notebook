@@ -37,8 +37,8 @@ impl NotebookShell {
         offset
     }
 
-    /// The values the note list's rows and look are worked out again by, made for them, each written as soon as what it
-    /// counts changes.
+    /// The values the note list's rows and look are worked out again by, made for them, both written each time the note
+    /// list is placed, which is the only time its rows and look change.
     pub fn keep_note_list_revisions(&mut self) -> NoteListRevisions {
         let revisions = NoteListRevisions {
             rows: Reactive::new("note rows revision", self.note_rows_revision()),
@@ -84,13 +84,22 @@ impl NotebookShell {
         sample_notes: Option<&[NoteSummary]>,
     ) {
         let marked_row_moved = self.place_note_list(time, sample_notes);
-        self.write_note_list_revisions();
         if marked_row_moved {
             self.requests.push(HostRequest::Frame);
         }
     }
 
     fn place_note_list(&mut self, time: HostTime, sample_notes: Option<&[NoteSummary]>) -> bool {
+        let marked_row_moved = self.place_note_list_and_its_rows(time, sample_notes);
+        self.write_note_list_revisions();
+        marked_row_moved
+    }
+
+    fn place_note_list_and_its_rows(
+        &mut self,
+        time: HostTime,
+        sample_notes: Option<&[NoteSummary]>,
+    ) -> bool {
         let shows = self.notes_sidebar_shows();
         let stays_put_away =
             !shows && !self.model.open_sidebars().notes && self.sidebars.strip.is_none();
@@ -223,7 +232,7 @@ impl NotebookShell {
 
     /// How the note list shows from `sources`, for its views, with the strip's fades drawn over it.
     #[must_use]
-    pub fn note_list_look(&self, sources: NoteListLookSources) -> NoteListLook {
+    pub fn note_list_look(&self, sources: &NoteListLookSources) -> NoteListLook {
         let (Some(note_list), Some(paper)) = (self.sidebars.note_list.as_ref(), sources.paper)
         else {
             return NoteListLook::not_started();
@@ -236,27 +245,22 @@ impl NotebookShell {
         let found_gone = self.search_found().map_or_else(Vec::new, |(_, gone)| gone);
         note_list
             .look(paper, swipes, over_list, found_gone)
-            .with_row_menu(sources.row_menu)
-            .with_menu(sources.menu)
-            .with_dialog(sources.dialog)
+            .with_row_menu(sources.row_menu.clone())
+            .with_menu(sources.notes_sidebar_menu.clone())
+            .with_dialog(sources.notes_sidebar_dialog.clone())
     }
 
-    /// The menu open on a row of the note list.
+    /// What the note list's look is made from besides the note list itself, as the shell holds it now.
     #[must_use]
-    pub fn note_row_menu(&self) -> Option<NoteRowMenu> {
-        self.sidebars.note_row_menu.clone()
-    }
-
-    /// The menu open in the notes sidebar.
-    #[must_use]
-    pub fn notes_sidebar_menu(&self) -> Option<NotesSidebarMenu> {
-        self.sidebars.notes_sidebar_menu.clone()
-    }
-
-    /// The dialog open over the notes sidebar.
-    #[must_use]
-    pub fn notes_sidebar_dialog(&self) -> Option<NotesSidebarDialog> {
-        self.sidebars.notes_sidebar_dialog.clone()
+    pub fn note_list_look_sources(&self) -> NoteListLookSources {
+        NoteListLookSources {
+            paper: self.paper(),
+            primary_pointer: self.primary_pointer(),
+            strip_fades: self.strip_list_fades(),
+            row_menu: self.sidebars.note_row_menu.clone(),
+            notes_sidebar_menu: self.sidebars.notes_sidebar_menu.clone(),
+            notes_sidebar_dialog: self.sidebars.notes_sidebar_dialog.clone(),
+        }
     }
 
     /// Runs the press of New Note in the notes sidebar's header, which its views sent.
@@ -316,7 +320,6 @@ impl NotebookShell {
 
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
         let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time, None);
-        self.write_note_list_revisions();
     }
 
     fn place_notes_header_and_search_field(
@@ -432,9 +435,9 @@ pub struct NoteListLookSources {
     /// The menu open on a row.
     pub row_menu: Option<NoteRowMenu>,
     /// The menu open in the notes sidebar.
-    pub menu: Option<NotesSidebarMenu>,
+    pub notes_sidebar_menu: Option<NotesSidebarMenu>,
     /// The dialog open over the notes sidebar.
-    pub dialog: Option<NotesSidebarDialog>,
+    pub notes_sidebar_dialog: Option<NotesSidebarDialog>,
 }
 
 pub(super) fn note_list_rows<'a>(

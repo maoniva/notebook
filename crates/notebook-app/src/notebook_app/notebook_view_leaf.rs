@@ -64,10 +64,6 @@ impl NotebookViewValues {
             .set(shell.notebook_scroller_fraction());
     }
 
-    pub(super) const fn paper(self) -> Reactive<Option<Colour>> {
-        self.paper
-    }
-
     pub(super) fn paper_view(self) -> View<AppNews> {
         column(Vec::new())
             .named("paper")
