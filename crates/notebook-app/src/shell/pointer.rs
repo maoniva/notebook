@@ -112,6 +112,19 @@ impl NotebookShell {
         }
     }
 
+    pub(super) fn end_selection_for_mouse_primary_release(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) {
+        if pointer.kind == PointerKind::Mouse
+            && pointer.phase == PointerPhase::Up
+            && pointer.button == Some(PointerButton::Primary)
+        {
+            self.stop_selecting(time);
+        }
+    }
+
     pub(super) fn record_mouse_button_held(&mut self, pointer: &PointerEvent) {
         if pointer.kind == PointerKind::Mouse {
             match pointer.phase {

@@ -450,9 +450,9 @@ use, since the kit knows a button only through what holds its press (#582). So t
 `scroll around the notebook view` in the band, shapes the pointer, shows the toolbar for the move, hovers and fades the
 new note control and shows the list marker's grab, and where the notebook view lies under a sidebar's edge at the root
 it shows the edge's resize shape and holds the toolbar back. While a leaf holds any pointer, or a view or a row holds
-the mouse's press, no such move reaches
-a leaf, nor a leave, and the hover stays as it was, so a mouse moved over the notebook view or a desktop sidebar during
-a finger's hold of the notebook view, or while a sidebar's row holds its press, reaches nothing and shapes no pointer.
+the mouse's press, no such move reaches a leaf, nor a leave, and the hover stays as it was, so a mouse moved over the
+notebook view or a desktop sidebar during a finger's hold of the notebook view, or while a sidebar's row holds its
+press, reaches nothing and shapes no pointer.
 Each desktop sidebar's view and each sidebar's button follow the pointer (#573), so the hover passes over them to the
 notebook view's leaf under them, which shapes the pointer and shows the toolbar there as over the notebook view, and
 holds the toolbar back over a sidebar's edge. A desktop sidebar's view takes a primary press where its contents leave it
@@ -473,11 +473,12 @@ mouse's cancel with no mouse button held, the root's news of every pointer ends 
 leaf holds the pointer it is given the cancel itself (#581); the shell does not remember the selection's note for a
 cancel with no hold on, which changes no selection. A press of another button than the primary and the secondary, and a
 release of any button with no hold on, as the secondary's after a press no view used or the primary's after a press the
-leaf did not use, reach nothing and answer the host `Ignored` (#582): no selection is going then, since only a press the
-leaf uses starts one and the leaf holds that press to its release or cancel. So a right click during the leaf's hold of
-the primary press reaches nothing, its release too, and leaves the drag to the primary button. The wrapped screen
-`notebook view screen`, which describes nothing, takes the pull's input and a host scroller's events, the toolbar row's
-among them, which it offers every input event but a scroll first. It takes no pointer event for itself.
+leaf did not use, reach nothing and answer the host `Ignored` (#582). The root's news of every pointer ends a selection
+still going for a mouse's primary release, which matters only for a hold the kit dropped with no cancel to the leaf, as
+when an open overlay takes an event of the held pointer. So a right click during the leaf's hold of the primary press
+reaches nothing, its release too, and leaves the drag to the primary button. The wrapped screen `notebook view screen`,
+which describes nothing, takes the pull's input and a host scroller's events, the toolbar row's among them, which it
+offers every input event but a scroll first. It takes no pointer event for itself.
 The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
 shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
 own because a component adds none, so a description on the component would sit on the leaf's node and move with the

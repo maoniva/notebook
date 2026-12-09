@@ -389,10 +389,10 @@ impl ControlsRun {
                 send(PointerPhase::Up, secondary);
                 pressed
             }
-            PointerStep::RightPress => send(PointerPhase::Down, Some(PointerButton::Secondary)),
-            PointerStep::RightRelease => send(PointerPhase::Up, Some(PointerButton::Secondary)),
-            PointerStep::MiddlePress => send(PointerPhase::Down, Some(PointerButton::Middle)),
-            PointerStep::MiddleRelease => send(PointerPhase::Up, Some(PointerButton::Middle)),
+            PointerStep::LoneButton(phase) => {
+                let (phase, button) = phase.pointer_phase_and_button();
+                send(phase, button)
+            }
         }
     }
 

@@ -1,7 +1,7 @@
 # A right click while the primary button drags a selection on the note's text reaches nothing and leaves the drag going:
 # its press and its release are ignored, it shows no toolbar, the moves after it go on moving the selection head, and
-# the primary button's release ends the drag with the selection kept. That the notebook view's leaf, holding the drag, is given none of the secondary button's
-# events is the kit's test `a_leaf_holding_the_pointer_gets_no_other_buttons_events_until_the_primary_release`.
+# the primary button's release ends the drag with the selection kept. That the notebook view's leaf, holding the drag,
+# is given none of the secondary button's events is the kit's test `a_leaf_holding_the_pointer_gets_no_other_buttons_events_until_the_primary_release`.
 #
 # The note is that of click-places-caret: the text starts 128 from the left, and the blocks' tops are 219, 277 and
 # 337 (a large heading, a body block of two lines and a bullet).

@@ -146,11 +146,7 @@ impl ScriptHost for TestHost<NotebookApp> {
         position: Point,
         modifiers: Modifiers,
     ) -> EventOutcome {
-        let (phase, button) = phase
-            .pressed_or_released()
-            .map_or((PointerPhase::Move, None), |(phase, button)| {
-                (phase, Some(button))
-            });
+        let (phase, button) = phase.pointer_phase_and_button();
         self.send_pointer(mouse_event(phase, position, button, modifiers))
     }
 

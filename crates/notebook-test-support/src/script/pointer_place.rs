@@ -3,6 +3,7 @@ use notebook_editor::action_named;
 use notebook_toolbar::OWN_CONTROL_NAMES;
 
 use crate::script::expectations::DevicePixelRect;
+use crate::script::mouse_phase::MousePhase;
 use crate::script::steps::{Expectation, InputStep, ReadStep, Step};
 use crate::script::words::Values;
 
@@ -16,10 +17,7 @@ pub enum PointerStep {
     Click,
     ShiftClick,
     RightClick,
-    RightPress,
-    RightRelease,
-    MiddlePress,
-    MiddleRelease,
+    LoneButton(MousePhase),
 }
 
 /// Where a pointer step puts the pointer: a point of the app area, or the middle of the control the last frame

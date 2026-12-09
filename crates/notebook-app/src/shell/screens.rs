@@ -29,8 +29,8 @@ use super::screen_events::is_app_event;
 /// the pointer and the hover passes over them. The hovered leaf is given a leave for a mouse's leave of the window and
 /// its cancel, and the root's news of every pointer ends a selection still going for a cancel with no mouse button held
 /// (`docs/not-yet.md`). A press of a mouse button other than the primary and the secondary, and a release of any button
-/// with no hold on, reach nothing: no selection is going then, since only a press the leaf uses starts one, and the leaf
-/// holds that press to its release or cancel. The side panels' views take their presses, drags and keys, and the strip's
+/// with no hold on, reach nothing; the root's news of every pointer ends a selection still going for a mouse's primary
+/// release, as for a hold the kit dropped with no cancel to the leaf. The side panels' views take their presses, drags and keys, and the strip's
 /// panes view takes the strip's pan. It draws nothing and describes nothing; the notebook view's leaf follows the kit's
 /// keyboard focus and asks the kit to move it.
 #[derive(Debug)]

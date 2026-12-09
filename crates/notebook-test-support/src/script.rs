@@ -66,7 +66,7 @@ pub use crate::script::generated_undo_run::{GeneratedUndoRun, GeneratedUndoRunFa
 pub use crate::script::input_method_steps::InputMethodInput;
 pub use crate::script::library_file_saves::{save_note_order, save_viewport_anchor};
 pub use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
-pub use crate::script::mouse_phase::MousePhase;
+pub use crate::script::mouse_phase::{ButtonGoing, MousePhase};
 pub use crate::script::recorded_storage::start_storage_that_answers_at_once;
 pub use crate::script::script_host::ScriptHost;
 pub use crate::script::slot_steps::LaidSlots;

@@ -8,15 +8,16 @@ use drawing_skia::Image;
 use geometry::{Point, Scale, Size};
 use host_contract::{
     EventOutcome, Frame, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle,
-    Modifiers, PointerPhase, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
-    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    Modifiers, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion,
+    ScrollerName, ServiceResult, WindowPlace,
 };
 use host_driving::driven::{
     DrivenWindow, DrivenWindowOptions, InputMethodEvent, STORED_IMAGES_COMPARED, WheelDelta,
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::{
-    DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost, WatchedApp, WatchedNotebook,
+    ButtonGoing, DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost, WatchedApp,
+    WatchedNotebook,
 };
 
 use crate::driven_report::DrivenReport;
@@ -285,12 +286,12 @@ impl ScriptHost for DrivenHost {
         let (x, y) = (f64::from(position.x * scale), f64::from(position.y * scale));
         self.window.set_modifiers(modifiers);
         let moved = self.window.move_pointer(x, y);
-        let (outcome, call) = match phase.pressed_or_released() {
-            Some((PointerPhase::Down, button)) => (
+        let (outcome, call) = match phase.button_going() {
+            Some(ButtonGoing::Down(button)) => (
                 self.window.press_button(button),
                 format!(" and DrivenWindow::press_button({button:?})"),
             ),
-            Some((_, button)) => (
+            Some(ButtonGoing::Up(button)) => (
                 self.window.release_button(button),
                 format!(" and DrivenWindow::release_button({button:?})"),
             ),
