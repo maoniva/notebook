@@ -9,24 +9,26 @@ use interface_kit::WrappedControl;
 use super::NotebookShell;
 use super::screen_events::is_app_event;
 
-/// The last of today's screens, wrapped as one control of the view tree over the shell while the interface moves
-/// onto views (`docs/design/components.md`, "The kit's views").
+/// The last of today's screens, wrapped as one control of the view tree over the shell while the interface moves onto
+/// views (`docs/design/components.md`, "The kit's views").
 ///
 /// It is the notebook view's pointer but a mouse's primary press and what follows it, a mouse's secondary press and the
-/// moves and release after one the leaf used, and a finger's or a pen's events, and a host scroller's events, with the
-/// pull's input; it offers every event to the toolbar row's scroll view first. The notebook view's leaf draws it, holds
-/// its text input document, says what lies under a point of it and takes a mouse's primary press, with the new note
-/// control's and the list drag's, its secondary press, which shows the toolbar, and a finger's or a pen's press with
-/// what follows it, which reaches the new note control and the list drag and, a finger's only, hides the toolbar and
-/// taps in the margin (`docs/design/components.md`, "The kit's views"); its keys and text commands, its scroll with the
-/// toolbar row's and the sideways swipe, the platform's editing events and the replies to the services the shell
-/// drains, and views describe it. The menu bar's choices, and a key for an action that applies wherever the focus is
-/// with the focus off the notebook view, go to the app's other events. Of the sidebars' input it takes a mouse's move
-/// without a press over them, for which the shell still shapes the pointer and holds the toolbar back from the
-/// sidebars' places, and it hides the toolbar for a finger's press beside the notebook view that no view took, though
-/// it takes no finger's event (`docs/not-yet.md`); the side panels' views take their presses, drags and keys, and the
-/// strip's panes view takes the strip's pan. It draws nothing and describes nothing; the notebook view's leaf follows
-/// the kit's keyboard focus and asks the kit to move it.
+/// moves and release after one the leaf used, a mouse's move without a press over the notebook view and its leave, and
+/// a finger's or a pen's events, and a host scroller's events, with the pull's input; it offers every event but a
+/// scroll to the toolbar row's scroll view first. The notebook view's leaf draws it, holds its text input document,
+/// says what lies under a point of it and takes a mouse's primary press, with the new note control's and the list
+/// drag's, its secondary press, which shows the toolbar, a mouse's move without a press over it, which shapes the
+/// pointer, shows the toolbar, hovers the new note control and shows the list marker's grab, and a finger's or a pen's
+/// press with what follows it, which reaches the new note control and the list drag and, a finger's only, hides the
+/// toolbar and taps in the margin (`docs/design/components.md`, "The kit's views"); its keys and text commands, its
+/// scroll with the toolbar row's and the sideways swipe, the platform's editing events and the replies to the services
+/// the shell drains, and views describe it. The menu bar's choices, and a key for an action that applies wherever the
+/// focus is with the focus off the notebook view, go to the app's other events. Of the sidebars' input it takes a
+/// mouse's move without a press over them, for which the shell still shapes the pointer and holds the toolbar back from
+/// the sidebars' places, and it hides the toolbar for a finger's press beside the notebook view that no view kept from
+/// it, though it takes no other finger's event (`docs/not-yet.md`); the side panels' views take their presses, drags
+/// and keys, and the strip's panes view takes the strip's pan. It draws nothing and describes nothing; the notebook
+/// view's leaf follows the kit's keyboard focus and asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,

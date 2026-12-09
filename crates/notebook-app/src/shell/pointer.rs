@@ -174,13 +174,20 @@ impl NotebookShell {
         if self.toolbar_contains(point) {
             return HitKind::Toolbar;
         }
-        if self.desktop_sidebar_holds(point)
-            || self.strip_side_panes_hold(point)
-            || self.sidebar_button_holds(point)
-        {
+        if self.sidebar_controls_lie_at(point) {
             return HitKind::Control;
         }
         self.kind_of_hit_on_notebook_view(point)
+    }
+
+    fn sidebar_controls_lie_at(&self, point: Point) -> bool {
+        self.desktop_sidebar_holds(point)
+            || self.strip_side_panes_hold(point)
+            || self.sidebar_button_holds(point)
+    }
+
+    pub(super) fn sidebars_lie_at(&self, point: Point) -> bool {
+        self.sidebar_controls_lie_at(point) || self.sidebar_edge_holds(point)
     }
 
     pub(crate) fn kind_of_hit_on_notebook_view(&self, point: Point) -> HitKind {

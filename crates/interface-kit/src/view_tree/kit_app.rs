@@ -37,6 +37,7 @@ mod focus_at_start;
 mod following;
 mod frame_parts;
 mod leaf_events;
+mod leaf_hover;
 mod overlay_events;
 mod panes_fingers;
 mod row_holds;
@@ -143,6 +144,7 @@ pub struct KitApp<M, V, A> {
     window_focused: bool,
     requests: KitRequests<A>,
     leaf_hold: Option<LeafHold<A>>,
+    hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
     held_press: Option<HeldPress>,
     text_input_control: Option<ControlId>,
     lent_document: Option<LeafDocument<A>>,
@@ -214,6 +216,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             window_focused: false,
             requests: KitRequests::new(),
             leaf_hold: None,
+            hovered_leaf: None,
             held_press: None,
             text_input_control: None,
             lent_document: None,

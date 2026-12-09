@@ -3,7 +3,7 @@ use std::cell::{Cell, RefCell};
 use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
-    App, EventOutcome, HostEventKind, HostTime, PointerButton, PointerEvent, PointerId,
+    App, EventOutcome, HitKind, HostEventKind, HostTime, PointerButton, PointerEvent, PointerId,
     PointerPhase,
 };
 use interface_kit::{
@@ -119,6 +119,25 @@ fn pointer_taker_under_a_pressable_view(_: &Values) -> View<Action> {
                 ..sized(40.0, 20.0)
             })
             .on_press(Action::PressedOuter),
+    ))
+    .named("root")
+}
+
+const fn followed(_: PointerEvent, _: HostTime) -> Action {
+    Action::PressedOuter
+}
+
+fn pointer_taker_under_a_view_following_the_pointer(_: &Values) -> View<Action> {
+    column((
+        leaf("pointer taker", PointerTakingLeaf),
+        column(())
+            .named("following view")
+            .style(Style {
+                placing: Placing::At(Point::new(0.0, 0.0)),
+                ..sized(40.0, 20.0)
+            })
+            .hit_kind(HitKind::Toolbar)
+            .on_pointer(followed),
     ))
     .named("root")
 }
@@ -446,5 +465,159 @@ fn a_secondary_press_of_another_pointer_on_a_leaf_holding_a_finger_does_not_reac
             (PointerPhase::Down, Point::new(20.0, 10.0)),
             (PointerPhase::Up, Point::new(20.0, 10.0)),
         ]
+    );
+}
+
+#[test]
+fn another_finger_s_press_that_starts_a_drag_cancels_a_leaf_s_hold_of_a_finger() {
+    let mut app = started_with(pointer_taker_under_a_dragged_view);
+
+    finger_at(
+        &mut app,
+        10,
+        finger_event_of(1, PointerPhase::Down, 60.0, 40.0),
+    );
+    finger_at(
+        &mut app,
+        20,
+        finger_event_of(2, PointerPhase::Down, 10.0, 10.0),
+    );
+    finger_at(
+        &mut app,
+        30,
+        finger_event_of(1, PointerPhase::Up, 60.0, 40.0),
+    );
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Down, Point::new(60.0, 40.0)),
+            (PointerPhase::Cancel, Point::new(60.0, 40.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_mouse_s_move_without_a_press_reaches_the_leaf_under_it_and_a_leave_when_it_moves_off() {
+    let mut app = started();
+
+    let moved = mouse_at(&mut app, 10, PointerPhase::Move, 20.0, 50.0);
+    mouse_at(&mut app, 20, PointerPhase::Move, 30.0, 60.0);
+    let moved_off = mouse_at(&mut app, 30, PointerPhase::Move, 20.0, 20.0);
+    mouse_at(&mut app, 40, PointerPhase::Move, 25.0, 20.0);
+
+    assert_eq!(
+        (moved, moved_off),
+        (EventOutcome::Handled, EventOutcome::Ignored)
+    );
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Move, Point::new(20.0, 10.0)),
+            (PointerPhase::Move, Point::new(30.0, 20.0)),
+            (PointerPhase::Leave, Point::new(20.0, -20.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_mouse_leaving_the_window_from_over_a_leaf_sends_the_leaf_a_leave() {
+    let mut app = started();
+
+    mouse_at(&mut app, 10, PointerPhase::Enter, 20.0, 50.0);
+    mouse_at(&mut app, 20, PointerPhase::Leave, 20.0, 50.0);
+    mouse_at(&mut app, 30, PointerPhase::Leave, 20.0, 50.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Enter, Point::new(20.0, 10.0)),
+            (PointerPhase::Leave, Point::new(20.0, 10.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_mouse_s_move_onto_a_view_over_a_leaf_sends_the_leaf_a_leave() {
+    let mut app = started_with(pointer_taker_under_a_pressable_view);
+
+    mouse_at(&mut app, 10, PointerPhase::Move, 60.0, 10.0);
+    mouse_at(&mut app, 20, PointerPhase::Move, 10.0, 10.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Move, Point::new(60.0, 10.0)),
+            (PointerPhase::Leave, Point::new(10.0, 10.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_mouse_s_move_without_a_press_does_not_reach_a_leaf_that_does_not_take_the_pointer() {
+    let mut app = started_with(focus_taker);
+
+    mouse_at(&mut app, 10, PointerPhase::Move, 20.0, 20.0);
+
+    assert_eq!(pointer_seen(), Vec::new());
+}
+
+#[test]
+fn a_mouse_s_move_without_a_press_does_not_reach_a_leaf_while_a_finger_holds_it() {
+    let mut app = started();
+
+    finger_at(
+        &mut app,
+        10,
+        finger_event_of(1, PointerPhase::Down, 20.0, 50.0),
+    );
+    let mut moved = mouse(PointerPhase::Move, 60.0, 50.0);
+    moved.pointer = PointerId(2);
+    app.handle_event(at(20, HostEventKind::Pointer(moved)));
+    finger_at(
+        &mut app,
+        30,
+        finger_event_of(1, PointerPhase::Up, 20.0, 50.0),
+    );
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Down, Point::new(20.0, 10.0)),
+            (PointerPhase::Up, Point::new(20.0, 10.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_mouse_s_move_after_its_release_off_the_leaf_holding_it_sends_the_leaf_a_leave() {
+    let mut app = started();
+
+    mouse_at(&mut app, 10, PointerPhase::Move, 20.0, 50.0);
+    mouse_at(&mut app, 20, PointerPhase::Down, 20.0, 50.0);
+    mouse_at(&mut app, 30, PointerPhase::Up, 20.0, 20.0);
+    mouse_at(&mut app, 40, PointerPhase::Move, 25.0, 20.0);
+    mouse_at(&mut app, 50, PointerPhase::Move, 30.0, 20.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Move, Point::new(20.0, 10.0)),
+            (PointerPhase::Down, Point::new(20.0, 10.0)),
+            (PointerPhase::Up, Point::new(20.0, -20.0)),
+            (PointerPhase::Leave, Point::new(25.0, -20.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_mouse_s_move_without_a_press_over_a_view_following_the_pointer_reaches_the_leaf_under_it() {
+    let mut app = started_with(pointer_taker_under_a_view_following_the_pointer);
+
+    mouse_at(&mut app, 10, PointerPhase::Move, 10.0, 10.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![(PointerPhase::Move, Point::new(10.0, 10.0))]
     );
 }

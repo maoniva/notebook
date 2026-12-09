@@ -11,6 +11,7 @@ use reactive_values::revision;
 use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
+use crate::view_tree::kit_app::leaf_hover::is_same_leaf;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::views_among_wrapped::cancelled;
 use crate::view_tree::kit_app::{HeldPress, KitApp, LeafHold};
@@ -51,6 +52,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let pressed = down && pointer.button == Some(PointerButton::Primary);
         let Some(point) = point.filter(|_| pressed) else {
             return self.pointer_to_held_leaf(pointer, time)
+                || self.hover_leaf(pointer, time, taken_by_wrapped)
                 || (down
                     && !taken_by_wrapped
                     && (self.secondary_press_to_leaf(pointer, time)
@@ -110,7 +112,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.pointer_to_leaf(&leaf, place, pointer, time)
     }
 
-    fn a_press_is_held(&self, pointer: &PointerEvent) -> bool {
+    pub(super) fn a_press_is_held(&self, pointer: &PointerEvent) -> bool {
         self.leaf_hold.is_some()
             || self
                 .held_press
@@ -209,9 +211,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     ) -> bool {
         !taken_by_wrapped
             && (self.dragging.is_some() || self.tree.drag_at(point).is_none())
-            && self.tree.leaf_at(point).is_some_and(|(pressed, _)| {
-                Rc::as_ptr(&pressed).cast::<()>() == Rc::as_ptr(leaf).cast::<()>()
-            })
+            && self
+                .tree
+                .leaf_at(point)
+                .is_some_and(|(pressed, _)| is_same_leaf(&pressed, leaf))
     }
 
     pub(super) fn cancel_leaf_hold(&mut self, time: HostTime) {
@@ -225,7 +228,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let _ = self.pointer_to_leaf(&hold.leaf, hold.leaf_place, &cancel, time);
     }
 
-    fn pointer_to_leaf(
+    pub(super) fn pointer_to_leaf(
         &mut self,
         leaf: &Rc<dyn Leaf<A>>,
         place: Point,

@@ -41,6 +41,10 @@ fn is_mouse_press_the_notebook_view_leaf_takes(pointer: &PointerEvent) -> bool {
         )
 }
 
+const fn is_mouse_move(pointer: &PointerEvent) -> bool {
+    matches!(pointer.phase, PointerPhase::Enter | PointerPhase::Move)
+}
+
 #[derive(Clone, Copy)]
 enum PlatformEdit {
     EditMenuWanted { after_tap_in_place: bool },
@@ -89,7 +93,8 @@ impl NotebookShell {
                 EventOutcome::Ignored
             }
             HostEventKind::Pointer(pointer)
-                if is_mouse_press_the_notebook_view_leaf_takes(pointer) =>
+                if is_mouse_press_the_notebook_view_leaf_takes(pointer)
+                    || is_mouse_move(pointer) && !self.sidebars_lie_at(pointer.position) =>
             {
                 EventOutcome::Ignored
             }
