@@ -372,7 +372,7 @@ checked: only the notebook view's leaf is one, and it is shown whenever its colu
 The notebook view is a leaf in `notebook-app` (#340), with its content declared a layer of the kind `LeafContent`,
 the kind for a leaf that draws a long surface of its own, which the ticket calls the notebook view's. In the strip it
 is the middle pane, so a pan moves only the panes' group offsets and draws it again no more; on the desktop, where the
-side panels' middle part is still empty, it is set up under every other screen at the root. It draws in its own
+side panels' middle part is still empty, it is set up under the sidebars and the toolbar at the root. It draws in its own
 coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
 by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
 fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a view after the leaf in
@@ -407,52 +407,50 @@ control, such as the note list, no longer acts on the notebook view. A key for a
 is, such as New Note's, that no view took goes with the focus off the notebook view to the app's `other_events` too, so
 it acts with the focus on a sidebar or the search field.
 It takes the notebook view's scroll through `scroll`, a scroll whose point lies in its rectangle that no view over it
-took (#571), moving the point back into the app area as it does for a hit kind. The shell offers it to the toolbar's
-row first, which keeps it while the row scrolls, then to the notebook view's scroll view, which hides the toolbar,
-rests the chrome, follows storage and moves the scroller, and what that leaves goes to `Sidebars` as the sideways
-swipe. The leaf does not cover the whole app area: on the strip it lies in the middle pane, and at the root its group
-offset moves it up by the part of a point the host's scroller lies past a whole one, leaving that thin a band along the
-bottom. So a leaf of the whole app area under it, `scroll around the notebook view`, takes for the notebook view's
-scroll a scroll that no view over it took: one over a sidebar
-pane of the strip or in that band. At the root the notebook view's leaf is offered a scroll in its rectangle before
-`scroll around the notebook view` and always takes that, so the notebook view's leaf, not the leaf around it, takes a
-scroll over a desktop sidebar that the sidebar's views leave. The kit's scroll views are offered a scroll before these
-leaves; a wheel and a gesture's start test a
-scroll view's region, so none of them takes a scroll over the notebook view, and where the app scrolls its own views
-a gesture a sidebar's list took stays with the list to its end even once its later events lie over the notebook view.
+took (#571), moving the point back into the app area as it does for a hit kind. The shell offers it to the toolbar's row
+first, which keeps it while the row scrolls, then to the notebook view's scroll view, which hides the toolbar, rests the
+chrome, follows storage and moves the scroller, and what that leaves goes to `Sidebars` as the sideways swipe. The leaf
+does not cover the whole app area: on the strip it lies in the middle pane, and at the root its group offset moves it up
+by the part of a point the host's scroller lies past a whole one, leaving that thin a band along the bottom. So a leaf
+of the whole app area under it, `scroll around the notebook view`, takes for the notebook view's scroll a scroll that no
+view over it took: one over a sidebar pane of the strip or in that band. At the root the notebook view's leaf is offered
+a scroll in its rectangle before `scroll around the notebook view` and always takes that, so the notebook view's leaf,
+not the leaf around it, takes a scroll over a desktop sidebar that the sidebar's views leave. The kit's scroll views are
+offered a scroll before these leaves; a wheel and a gesture's start test a scroll view's region, so none of them takes a
+scroll over the notebook view, and where the app scrolls its own views a gesture a sidebar's list took stays with the
+list to its end even once its later events lie over the notebook view.
 It takes a mouse's primary press through `pointer` (#576), with the new note control's press and the list drag's, since
 it says it takes the pointer (`Leaf::takes_pointer`): the kit offers it a primary press on its rectangle that no view
 over it takes, and once it uses the press every pointer event of the primary button up to and including the release or a
 cancel, so a selection drag that leaves the notebook view, or scrolls it past the viewport, stays with it. It takes the
 secondary press the same way, which shows the toolbar and gives it the focus over note text (#577), but only the press:
 once it used one, the views hold the pointer, so the moves with the secondary button held and its release reach nothing,
-not the leaf, and show no pointer shape. The kit offers a secondary press only to a leaf that
-takes the pointer, never to one that only takes the focus, such as a text field's, and none while a press of a view, a
-row or a leaf, or a drag, is held: a right click then shows no toolbar and moves no focus, though its release ends a
-row's hold and a view's held press, and during a view's drag the drag keeps it. Only a primary or a secondary press on
-note text gives the notebook view the focus; another button's press, such as the middle one, moves none. A leaf that
-takes the pointer says itself whether it used a press, so a press it does not use, as where the platform runs the
-selection gestures, is ignored. A finger's or a pen's press reaches it the same way (#578), with the toolbar hidden by a
-finger's press, the new note control's and the list drag's, and the tap in the margin, which the leaf uses so that its
-lift reaches it; the kit's hold of a leaf is of the pointer that pressed, so another finger's moves and lift do not
-reach the leaf. Another finger's press that reaches something else, such as a sidebar's row, but no view that follows
-the pointer, ends the hold with a cancel to the leaf, so a lifted list item goes back; one on the leaf is given to it
-with no cancel, and the shell drops the list drag or the tap in the margin for it itself, and it takes the hold if the
-leaf uses it. The strip's panes are offered a finger's press before the leaf, so a finger that pans the strip from the
-notebook view still pans it, and the pan's start cancels the leaf's hold, of that finger or another, so the tap in the
-margin places no caret. `scroll around the notebook view` takes the pointer too, for a press in the band along the
-bottom, which no view takes; the strip's sidebar panes take the pointer themselves. A mouse's move without a press
-reaches the leaf that takes the pointer under it, passing over the views that follow the pointer with every view inside
-them, such as the toolbar's input and a sidebar's edge, and a leave reaches that leaf when a later move goes off it or a
-wrapped control takes it, or the mouse leaves the window or is cancelled (#579); a move no hold takes counts, so the
-moves after a press nothing holds hover too, as with the middle button held or after a primary press the leaf did not
-use, since the kit knows a button only through what holds its press (#582). So the notebook view's leaf, or
-`scroll around the notebook view` in the band, shapes the pointer, shows the toolbar for the move, hovers and fades the
-new note control and shows the list marker's grab, and where the notebook view lies under a sidebar's edge at the root
-it shows the edge's resize shape and holds the toolbar back. While a leaf holds any pointer, or a view or a row holds
-the mouse's press, no such move reaches a leaf, nor a leave, and the hover stays as it was, so a mouse moved over the
-notebook view or a desktop sidebar during a finger's hold of the notebook view, or while a sidebar's row holds its
-press, reaches nothing and shapes no pointer.
+and show no pointer shape. The kit offers a secondary press only to a leaf that takes the pointer, never to one that
+only takes the focus, such as a text field's, and none while a press of a view, a row or a leaf, or a drag, is held: a
+right click then shows no toolbar and moves no focus, though its release ends a row's hold and a view's held press, and
+during a view's drag the drag keeps it. Only a primary or a secondary press on note text gives the notebook view the
+focus; another button's press, such as the middle one, moves none. A leaf that takes the pointer says itself whether it
+used a press, so a press it does not use, as where the platform runs the selection gestures, is ignored. A finger's or a
+pen's press reaches it the same way (#578), with the toolbar hidden by a finger's press, the new note control's and the
+list drag's, and the tap in the margin, which the leaf uses so that its lift reaches it; the kit's hold of a leaf is of
+the pointer that pressed, so another finger's moves and lift do not reach the leaf. Another finger's press that reaches
+something else, such as a sidebar's row, but no view that follows the pointer, ends the hold with a cancel to the leaf,
+so a lifted list item goes back; one on the leaf is given to it with no cancel, and the shell drops the list drag or the
+tap in the margin for it itself, and it takes the hold if the leaf uses it. The strip's panes are offered a finger's
+press before the leaf, so a finger that pans the strip from the notebook view still pans it, and the pan's start cancels
+the leaf's hold, of that finger or another, so the tap in the margin places no caret. `scroll around the notebook view`
+takes the pointer too, for a press in the band along the bottom, which no view takes; the strip's sidebar panes take the
+pointer themselves. A mouse's move without a press reaches the leaf that takes the pointer under it, passing over the
+views that follow the pointer with every view inside them, such as the toolbar's input and a sidebar's edge, and a leave
+reaches that leaf when a later move goes off it or a wrapped control takes it, or the mouse leaves the window or is
+cancelled (#579); a move no hold takes counts, so the moves after a press nothing holds hover too, as with the middle
+button held or after a primary press the leaf did not use, since the kit knows a button only through what holds its
+press (#582). So the notebook view's leaf, or `scroll around the notebook view` in the band, shapes the pointer, shows
+the toolbar for the move, hovers and fades the new note control and shows the list marker's grab, and where the notebook
+view lies under a sidebar's edge at the root it shows the edge's resize shape and holds the toolbar back. While a leaf
+holds any pointer, or a view or a row holds the mouse's press, no such move reaches a leaf, nor a leave, and the hover
+stays as it was, so a mouse moved over the notebook view or a desktop sidebar during a finger's hold of the notebook
+view, or while a sidebar's row holds its press, reaches nothing and shapes no pointer.
 Each desktop sidebar's view and each sidebar's button follow the pointer (#573), so the hover passes over them to the
 notebook view's leaf under them, which shapes the pointer and shows the toolbar there as over the notebook view, and
 holds the toolbar back over a sidebar's edge. A desktop sidebar's view takes a primary press where its contents leave it
@@ -477,38 +475,38 @@ host `Ignored` (#582). The root's news of every pointer ends a selection still g
 which matters only for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an event of the
 held pointer. So a right click during the leaf's hold of the primary press reaches nothing, its release too, and leaves
 the drag to the primary button. Nothing of the notebook is wrapped: the wrapped screen `notebook view screen`, the last
-of today's screens, took nothing once #584 moved its last input, and #573 removed it from the root. A finger's drag over the toolbar's row, where the app scrolls its own
-views, goes to the toolbar's views, which lie over the notebook view and, while its more menu is closed, offer it to the
-row's scroll view before its controls. The row's scroll view hears only the presses the toolbar's views take, so a
-second finger's press over the notebook view leaves a first finger's drag on the row going. A host scroller's moves,
-with the new note pull that follows the notebook view's scroller, go to the app's other events, which offer them to the
-toolbar row's scroll view and then the notebook view's scroller (#583); a script sees one applied as the app's own
-action, `expect actions applied`.
-The notebook view describes itself since #568: a column named `notebook view` around its component, whose name is the
-shell's `NOTEBOOK_VIEW`, is described as a text area labelled "Notebook" at its own place. The column is a view of its
-own because a component adds none, so a description on the component would sit on the leaf's node and move with the
-group offset the leaf takes from the scroller's fraction, half a point at a scale of 2 on the Mac. At the root that is
-the app area. On the strip it is the middle pane's place, in tree order after the notes sidebar's pane, because a
-described view is described where it is laid out and in the tree's order, as the strip's sidebar panes are (#564).
-Unlike those panes it is not described only where it shows: with the notes sidebar open across a phone's strip it is
-described wholly off the screen's right edge, so that it stays a control the kit's focus rests on and returns to, as the
-control the focus starts on. It is described from the start, before the library opens and while a notebook switch or a
-change of text size has no notebook open, and the kit's focus starts on it then. The new note control's description is
-the shell's, stamped into a value its own view, `new note control`, describes from, after the notebook view's at the
-root, and that view takes its keys (#528). The info sidebar's views describe its headers themselves since #565. The
-column is marked `focused_at_start` and `described_focused_with_window`, so the kit's focus starts on the notebook view,
-and the notebook view is described focused only while the window has the keyboard's focus too. The shell keeps no focus
-of its own (#526): the kit offers its leaf a key only while the kit's focus is on the notebook view, after the focus's
-own keys, and the shell leaves Ctrl+Tab to the kit. As the kit's focus moves onto or off the
-notebook view, the shell focuses or unfocuses the notebook view in its model and starts or stops its text input, or
-hands it to the search field. A press on note text, Escape in search, search text changed outside the field and the New
-Notebook dialog's answer ask the kit to move the focus through the leaf's `take_focus_request`, as search opening asks
-for its field. A dialog opening asks for nothing: the dialog is an overlay that draws its own focus and holds the text
-input for its field, while the kit's focus stays on the control that opened it (`docs/not-yet.md`, "Dialogs and an app
-of views alone moving the keyboard's focus"). A raise of the keyboard asked while the shell's request for the notebook
-view is asked or under way is sent once its text input starts. The kit's `WrappedFocusRequest` holds the request with
-its raise (#551): an ask for another control drops the raise, and the first views after the take that describe the
-notebook view settle it, raising the keyboard only when they show the focus there.
+of today's screens, took nothing once #584 moved its last input, and #573 removed it from the root. A finger's drag over
+the toolbar's row, where the app scrolls its own views, goes to the toolbar's views, which lie over the notebook view
+and, while its more menu is closed, offer it to the row's scroll view before its controls. The row's scroll view hears
+only the presses the toolbar's views take, so a second finger's press over the notebook view leaves a first finger's
+drag on the row going. A host scroller's moves, with the new note pull that follows the notebook view's scroller, go to
+the app's other events, which offer them to the toolbar row's scroll view and then the notebook view's scroller (#583);
+a script sees one applied as the app's own action, `expect actions applied`. The notebook view describes itself since
+#568: a column named `notebook view` around its component, whose name is the shell's `NOTEBOOK_VIEW`, is described as a
+text area labelled "Notebook" at its own place. The column is a view of its own because a component adds none, so a
+description on the component would sit on the leaf's node and move with the group offset the leaf takes from the
+scroller's fraction, half a point at a scale of 2 on the Mac. At the root that is the app area. On the strip it is the
+middle pane's place, in tree order after the notes sidebar's pane, because a described view is described where it is
+laid out and in the tree's order, as the strip's sidebar panes are (#564). Unlike those panes it is not described only
+where it shows: with the notes sidebar open across a phone's strip it is described wholly off the screen's right edge,
+so that it stays a control the kit's focus rests on and returns to, as the control the focus starts on. It is described
+from the start, before the library opens and while a notebook switch or a change of text size has no notebook open, and
+the kit's focus starts on it then. The new note control's description is the shell's, stamped into a value its own view,
+`new note control`, describes from, after the notebook view's at the root, and that view takes its keys (#528). The info
+sidebar's views describe its headers themselves since #565. The column is marked `focused_at_start` and
+`described_focused_with_window`, so the kit's focus starts on the notebook view, and the notebook view is described
+focused only while the window has the keyboard's focus too. The shell keeps no focus of its own (#526): the kit offers
+its leaf a key only while the kit's focus is on the notebook view, after the focus's own keys, and the shell leaves
+Ctrl+Tab to the kit. As the kit's focus moves onto or off the notebook view, the shell focuses or unfocuses the notebook
+view in its model and starts or stops its text input, or hands it to the search field. A press on note text, Escape in
+search, search text changed outside the field and the New Notebook dialog's answer ask the kit to move the focus through
+the leaf's `take_focus_request`, as search opening asks for its field. A dialog opening asks for nothing: the dialog is
+an overlay that draws its own focus and holds the text input for its field, while the kit's focus stays on the control
+that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus"). A raise of the
+keyboard asked while the shell's request for the notebook view is asked or under way is sent once its text input starts.
+The kit's `WrappedFocusRequest` holds the request with its raise (#551): an ask for another control drops the raise, and
+the first views after the take that describe the notebook view settle it, raising the keyboard only when they show the
+focus there.
 
 ## The node
 
@@ -606,7 +604,7 @@ app area's size.
 model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action, each event and each frame's advance, `root`,
 the root's set-up, `apply`, and `other_events`, which turns a host event no view takes into an action. `stamp_values`
 and `root` are given the values by reference, since a model's values grow with its fields. An action is applied at once and the values stamped after it, so the model changes only in `apply`, but for a model
-that wrapped controls share and change themselves, as the notebook's screens do (below).
+that wrapped controls share and change themselves, as the notebook's screens did until #573 (below).
 
 The kit asks the host for a frame when the host's state changes, when an event changed a value that a view's measuring,
 drawing, group numbers or shown-when value read, and after a frame while any leaf is not still or any animated value a
@@ -642,18 +640,19 @@ tests keep it. So:
   record and decides whether to keep the frame while a far place is read; that drawing changes neither the interface
   model nor the library is held by a test (`notebook-app`'s `tests/drawing.rs`), not by the drawing's type (ADR 0014).
 
-**Views among wrapped screens (#334).** While a screen moves onto views and the others stay wrapped, a child of the
-root that holds no wrapped control lies among the wrapped screens. So:
+**Views among wrapped screens (#334).** In an app whose screens are wrapped controls, as the notebook's were until
+#573 and the kit's tests' pages still are, a child of the root that holds no wrapped control lies among the wrapped
+screens. So:
 
 - A pointer or scroll event over such a child, the topmost that takes the pointer there, goes first to the wrapped
   controls in the children above it, then to the views and scrollers, then to the wrapped controls in the children under
   it. A mouse's press, either button, on a view that takes the pointer there is the views' even when no view takes the
-  press itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does not reach
-  the notebook view (#563), nor a right click on the toolbar's bar; a finger's or a pen's press with nothing to take it
-  still goes on to them. A
-  pointer pressed on the views stays theirs until it is let go, with every other event going as before. A press on a
-  leaf that takes the pointer only through `Leaf::takes_pointer` is the exception: the leaf, offered a press of either
-  button, says itself whether it used it, and one it does not use goes on to the wrapped controls under.
+  press itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does not reach the
+  notebook view (#563), nor a right click on the toolbar's bar; a finger's or a pen's press with nothing to take it
+  still goes on to them. A pointer pressed on the views stays theirs until it is let go, with every other event going as
+  before. A press on a leaf that takes the pointer only through `Leaf::takes_pointer` is the exception: the leaf,
+  offered a press of either button, says itself whether it used it, and one it does not use goes on to the wrapped
+  controls under.
 - A finger pressed on a list's row is offered to the wrapped controls under the list too, so that a pan the screen
   under the list follows still starts there: a move that screen takes lets go of the row, and once the row's swipe
   starts, every wrapped control is offered a `Cancel` of the finger.

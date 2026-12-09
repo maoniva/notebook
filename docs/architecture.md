@@ -83,8 +83,8 @@ These are words for how the code is built. They are defined here and kept out of
   after the last, with the groups and clips around it; a list with no slot is one stretch.
 - **Style**: how a view asks to be laid out, in the kit's own type.
 - **Shell**: `NotebookShell` in `notebook-app`, what is left of the app from before the kit's app: the state and the
-  code the notebook view's leaf and the app's views share, behind one shared cell. Nothing of it is a wrapped control
-  since #573 removed the last screen, `notebook view screen`; it shrinks as the views and the leaf take its state.
+  code the notebook view's leaf and the app's views share, behind one shared cell. None of it is a wrapped control; it
+  shrinks as the views and the leaf take its state.
 
 The glossary's **notebook view** is a view of the tree: a leaf, in `notebook-app`. A **note view** is not a view of the
 tree: it is drawn inside the notebook view's leaf.

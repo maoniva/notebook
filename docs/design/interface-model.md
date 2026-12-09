@@ -472,8 +472,8 @@ and written again after every event and before every frame. That writing is the 
   refused make an error, and sees each build fail.
 - Every field and `AppNews` are `Send`, as a value's data and an action must be.
 - A value only changes when its field does, since a `Reactive` compares before it takes a new value; a value nothing
-  in the tree reads asks for no frame. No view reads them yet: the screens are wrapped controls that read the shell
-  (`docs/not-yet.md`, "The interface kit").
+  in the tree reads asks for no frame. The app's views read them, as the sidebars' do; the notebook view's leaf reads
+  the shell (`docs/not-yet.md`, "The interface kit").
 
 A derive of our own could write the stamping; `docs/open-questions/0017-a-derive-for-the-stamping.md` weighs it.
 

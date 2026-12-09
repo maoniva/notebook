@@ -378,7 +378,8 @@ pub fn is_same_leaf<A>(leaf: &Rc<dyn Leaf<A>>, other: &Rc<dyn Leaf<A>>) -> bool 
     leaf_identity(leaf) == leaf_identity(other)
 }
 
-/// Which leaf a shared handle points to, compared by the pointer and kept apart from the handle.
+/// Which leaf a shared handle points to, compared by the pointer and kept apart from the handle, so that it can be
+/// compared once the handle is dropped, as the frame's leaf of the platform's selection views is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LeafIdentity(*const ());
 

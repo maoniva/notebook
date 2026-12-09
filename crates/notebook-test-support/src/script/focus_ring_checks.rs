@@ -40,17 +40,17 @@ pub(in crate::script) fn check_focus_drawn(
             ));
         }
     }
-    let drawn: Vec<String> = rings
+    let rings_in_theme_colour_in_words: Vec<String> = rings
         .iter()
         .filter(|ring| ring.colour == ring_colour)
         .map(|ring| rect_words(ring.bounds))
         .collect();
-    if drawn.is_empty() {
+    if rings_in_theme_colour_in_words.is_empty() {
         return Err(format!("{expected}, but the last frame drew none"));
     }
     Err(format!(
         "{expected}, but the last frame drew it around {}",
-        drawn.join(" and ")
+        rings_in_theme_colour_in_words.join(" and ")
     ))
 }
 
@@ -75,7 +75,6 @@ pub(in crate::script) fn check_focus_not_drawn(
     Ok(())
 }
 
-#[derive(Clone, Copy)]
 struct DrawnRing {
     bounds: Rect,
     pen_width: f32,
