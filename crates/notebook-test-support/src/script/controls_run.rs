@@ -376,6 +376,8 @@ impl ControlsRun {
         let primary = Some(PointerButton::Primary);
         match step {
             PointerStep::Move => send(PointerPhase::Move, None),
+            PointerStep::Leave => send(PointerPhase::Leave, None),
+            PointerStep::Cancel => send(PointerPhase::Cancel, None),
             PointerStep::Press => send(PointerPhase::Down, primary),
             PointerStep::Release => send(PointerPhase::Up, primary),
             PointerStep::Click | PointerStep::ShiftClick => {

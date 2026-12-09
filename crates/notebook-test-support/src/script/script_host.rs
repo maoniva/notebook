@@ -123,8 +123,8 @@ pub trait ScriptHost {
     /// What the app answered when the host last asked where to open the window, at launch or launch again.
     fn window_place_at_open(&self) -> Option<WindowPlace>;
 
-    /// Sends the mouse moving to `position`, or its primary button going down or up there, as `phase` says, with
-    /// `modifiers` held down.
+    /// Sends the mouse moving to `position`, a button of it going down or up there, or the mouse leaving the window or
+    /// taken away there, as `phase` says, with `modifiers` held down.
     fn send_mouse(
         &mut self,
         phase: MousePhase,

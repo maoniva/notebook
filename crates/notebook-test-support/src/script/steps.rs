@@ -201,6 +201,18 @@ const STEPS: &[(&str, ReadStep)] = &[
             PointerPlace::At(point(values)?),
         )))
     }),
+    ("pointer leaves at", |values| {
+        Ok(Step::Input(InputStep::Pointer(
+            PointerStep::Leave,
+            PointerPlace::At(point(values)?),
+        )))
+    }),
+    ("pointer cancelled at", |values| {
+        Ok(Step::Input(InputStep::Pointer(
+            PointerStep::Cancel,
+            PointerPlace::At(point(values)?),
+        )))
+    }),
     ("press at", |values| {
         Ok(Step::Input(InputStep::Pointer(
             PointerStep::Press,

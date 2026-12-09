@@ -151,6 +151,8 @@ impl ScriptHost for TestHost<NotebookApp> {
             MousePhase::Release => (PointerPhase::Up, Some(PointerButton::Primary)),
             MousePhase::SecondaryPress => (PointerPhase::Down, Some(PointerButton::Secondary)),
             MousePhase::SecondaryRelease => (PointerPhase::Up, Some(PointerButton::Secondary)),
+            MousePhase::Leave => (PointerPhase::Leave, None),
+            MousePhase::Cancel => (PointerPhase::Cancel, None),
         };
         self.send_pointer(PointerEvent {
             pointer: PointerId(0),

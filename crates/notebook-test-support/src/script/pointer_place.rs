@@ -16,6 +16,8 @@ pub enum PointerStep {
     Click,
     ShiftClick,
     RightClick,
+    Leave,
+    Cancel,
 }
 
 /// Where a pointer step puts the pointer: a point of the app area, or the middle of the control the last frame

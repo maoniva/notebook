@@ -121,6 +121,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
 | `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
 | `move pointer to <x> <y>` | The mouse moves to the point `x`, `y` of the app area, in pixels |
+| `pointer leaves at <x> <y>`, `pointer cancelled at <x> <y>` | The mouse leaves the window at the point `x`, `y`, which may lie outside the app area (`Leave`), or the platform takes it away there (`Cancel`), with no button |
 | `press at <x> <y>`, `release at <x> <y>` | The mouse moves to the point, and its primary button goes down or up there |
 | `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
 | `shift click at <x> <y>` | The same with Shift held down |

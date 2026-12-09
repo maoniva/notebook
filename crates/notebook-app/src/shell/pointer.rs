@@ -88,6 +88,7 @@ impl NotebookShell {
         pointer: &PointerEvent,
         time: HostTime,
     ) {
+        self.cancel_selecting_for_mouse_cancelled_with_no_button_held(pointer);
         self.track_mouse_button_held(pointer);
         self.hide_toolbar_for_finger_pressed_on_a_sidebar(pointer);
         self.follow_mouse_hover_over_the_strip_side_panes(pointer, time);
@@ -98,6 +99,15 @@ impl NotebookShell {
         let on_a_sidebar = self.strip_side_panes_hold(point) || self.desktop_sidebar_holds(point);
         if is_finger_press(pointer) && on_a_sidebar && !self.toolbar_contains(point) {
             self.hide_toolbar();
+        }
+    }
+
+    fn cancel_selecting_for_mouse_cancelled_with_no_button_held(&mut self, pointer: &PointerEvent) {
+        if pointer.kind == PointerKind::Mouse
+            && pointer.phase == PointerPhase::Cancel
+            && !self.mouse_button_held
+        {
+            self.cancel_selecting();
         }
     }
 
@@ -280,7 +290,7 @@ pub(super) fn is_finger_press(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Finger && pointer.phase == PointerPhase::Down
 }
 
-pub(super) fn is_mouse_enter_or_move(pointer: &PointerEvent) -> bool {
+fn is_mouse_enter_or_move(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Mouse
         && matches!(pointer.phase, PointerPhase::Enter | PointerPhase::Move)
 }

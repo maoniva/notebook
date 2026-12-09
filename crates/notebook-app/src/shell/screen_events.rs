@@ -6,7 +6,6 @@ use notebook_editor::NamedAction;
 
 use super::NotebookShell;
 use super::menu_bar::chosen_menu_bar_action;
-use super::pointer::is_mouse_enter_or_move;
 
 /// Whether `event` is news about the app, and not input for the screens, which the kit offers to them the topmost
 /// first; the app takes it itself, among the events [`is_taken_by_the_app`] names.
@@ -32,13 +31,19 @@ pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
         || chosen_menu_bar_action(&event.kind).is_some()
 }
 
-fn is_mouse_press_the_notebook_view_leaf_takes(pointer: &PointerEvent) -> bool {
+fn is_mouse_event_the_notebook_view_screen_keeps(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Mouse
-        && pointer.phase == PointerPhase::Down
-        && matches!(
-            pointer.button,
-            Some(PointerButton::Primary | PointerButton::Secondary)
-        )
+        && match pointer.phase {
+            PointerPhase::Up => true,
+            PointerPhase::Down => !matches!(
+                pointer.button,
+                Some(PointerButton::Primary | PointerButton::Secondary)
+            ),
+            PointerPhase::Enter
+            | PointerPhase::Move
+            | PointerPhase::Leave
+            | PointerPhase::Cancel => false,
+        }
 }
 
 #[derive(Clone, Copy)]
@@ -69,8 +74,9 @@ impl NotebookShell {
     /// Follows each of the pointer's events that no open menu or dialog takes, with the chrome's fading, the keyboard's
     /// focus and what the sidebars do for it: the kit sends the news before any view takes the event, and the shell
     /// applies it after the wrapped screen, the views and the leaf have taken it. A finger's press on a sidebar, except
-    /// on the toolbar hides the toolbar, and a mouse's enter or move over a sidebar pane of the strip with no mouse
-    /// button held shapes the pointer and shows the toolbar.
+    /// on the toolbar hides the toolbar, a mouse's enter or move over a sidebar pane of the strip with no mouse
+    /// button held shapes the pointer and shows the toolbar, and a mouse's cancel with no mouse button held ends a
+    /// selection still going.
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
         self.follow_pointer_over_the_sidebars(pointer, time);
@@ -87,15 +93,11 @@ impl NotebookShell {
         }
         match &event.kind {
             HostEventKind::Pointer(pointer)
-                if pointer.kind != PointerKind::Mouse
-                    || is_mouse_press_the_notebook_view_leaf_takes(pointer)
-                    || is_mouse_enter_or_move(pointer) =>
+                if is_mouse_event_the_notebook_view_screen_keeps(pointer) =>
             {
-                EventOutcome::Ignored
-            }
-            HostEventKind::Pointer(pointer) => {
                 self.handle_pointer_beside_the_screens(*pointer, event.time)
             }
+            HostEventKind::Pointer(_) => EventOutcome::Ignored,
             _ => self
                 .notebook_view_scroller_takes(event)
                 .unwrap_or(EventOutcome::Ignored),

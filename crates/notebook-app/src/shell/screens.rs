@@ -29,9 +29,9 @@ use super::screen_events::is_app_event;
 /// except on the toolbar, and shapes the pointer and shows the toolbar for a mouse's enter or move with no mouse button
 /// held over a sidebar pane of the strip, while the notebook view's leaf takes one over the desktop sidebars and the
 /// sidebars' buttons through the kit's hover, since those views follow the pointer and the hover passes over them. It
-/// takes every mouse's leave of the window and cancel with no hold on, for which the hovered leaf is given a leave too,
-/// so the shell may take one twice (`docs/not-yet.md`); the side panels' views take their presses, drags and keys, and
-/// the strip's panes view takes the strip's pan. It draws nothing and describes nothing; the notebook view's leaf
+/// takes no mouse's leave of the window or cancel either: the hovered leaf is given a leave for each, and the root's
+/// news of every pointer ends a selection still going for a cancel with no mouse button held (`docs/not-yet.md`); the
+/// side panels' views take their presses, drags and keys, and the strip's panes view takes the strip's pan. It draws nothing and describes nothing; the notebook view's leaf
 /// follows the kit's keyboard focus and asks the kit to move it.
 #[derive(Debug)]
 pub struct WrappedScreen {
