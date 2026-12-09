@@ -5,6 +5,7 @@
 //! one page of the interface kit's controls, for each control's own scripts.
 
 mod animation_page;
+mod bar_page;
 mod calendar_page;
 mod controls_app;
 mod dialog_page;
@@ -16,6 +17,7 @@ mod recording_app;
 mod store_page;
 mod views_page;
 
+pub use bar_page::{BAR_PAGE_BAR, BarPageButton};
 pub use animation_page::{AnimationAction, BOX_TRAVEL, EASED_MOVE_MILLIS, MoveKind};
 pub use calendar_page::CALENDAR_BUTTON;
 pub use controls_app::{
