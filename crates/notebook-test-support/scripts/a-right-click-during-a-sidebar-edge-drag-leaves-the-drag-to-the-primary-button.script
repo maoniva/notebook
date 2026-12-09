@@ -1,8 +1,9 @@
 # A right click while the primary button drags the notes sidebar's inner edge leaves the drag going and shows no toolbar
 # over the notebook view under it: the moves after it go on setting the width, the primary button's release ends it, and
-# moves over the edge after that only hover it. The right click lands on note text, so it gives the notebook view the
-# keyboard's focus from the search field, as a right click on note text does outside a drag. That is the behaviour
-# found today, not a decision: whether such a press should move the focus is still open.
+# moves over the edge after that only hover it. The press on the edge gives the notebook view the keyboard's focus
+# from the search field; with the field given the focus again mid-drag, the right click lands on note text and gives
+# the notebook view the focus, as a right click on note text does outside a drag. That is the behaviour found today,
+# not a decision: whether such a press should move the focus is still open.
 library small
 host linux desktop
 app area 1200 by 800
@@ -18,9 +19,14 @@ refresh
 expect text field "Search" is focused
 move pointer to 250 400
 press at 250 400
+refresh
+expect text area "Notebook" is focused
 move pointer to 600 400
 refresh
 expect notes sidebar shown 0 0 400 by 800 progress 1
+press keys for "search"
+expect handled
+refresh
 expect text field "Search" is focused
 right click at 600 400
 refresh
