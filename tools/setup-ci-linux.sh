@@ -5,7 +5,8 @@
 # archive as it stood on archive_snapshot (snapshot.ubuntu.com), when it held the Linux machine's Mesa and FreeType,
 # since the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4 where the Linux machine has 26.0.8. A
 # pin above every other source takes what the job installed from the archive of today, git before the checkout, back
-# to the snapshot's versions, so the two never mix. It
+# to the snapshot's versions, so the two never mix. The snapshot service answers some requests with 500 or 502, so
+# every fetch is tried again. It
 # prints the versions of Mesa, FreeType and the fonts, which the stored images and the end-to-end frames depend on,
 # and fails when Mesa or FreeType is not the release named below. Move the snapshot and the releases together with
 # the Linux machine's own update.
@@ -73,7 +74,17 @@ Package: *
 Pin: origin snapshot.ubuntu.com
 Pin-Priority: 1001
 PREFERENCES
-apt-get update -qq
+cat >/etc/apt/apt.conf.d/80-snapshot-retries <<RETRIES
+Acquire::Retries "8";
+Acquire::Retries::Delay::Maximum "30";
+RETRIES
+index_tries=0
+until apt-get update -qq; do
+    index_tries=$((index_tries + 1))
+    [ "$index_tries" -lt 4 ] || { echo "the snapshot's package lists could not be read" >&2; exit 1; }
+    echo "snapshot.ubuntu.com failed to serve a package list; trying again" >&2
+    sleep 20
+done
 apt-get dist-upgrade -y -qq --allow-downgrades >/dev/null
 apt-get install -y -qq --no-install-recommends $system_packages >/dev/null
 echo "Versions the stored images depend on:"
