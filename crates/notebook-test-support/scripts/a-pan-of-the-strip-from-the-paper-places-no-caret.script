@@ -1,0 +1,40 @@
+# On the iPhone a finger that goes down on the paper below a note and pans the strip sideways places no caret and asks
+# for no keyboard when it lifts, though the pan stops and starts the text input: the notebook view's leaf takes the
+# finger's press, and the strip's pan cancels the leaf's hold of it, where a tap there puts the caret at the note's end
+# (tap-beside-a-note-raises-the-keyboard-on-ios).
+#
+# Both notes are shorter than the viewport, so each note view is as tall as the viewport, 600 pixels, as in
+# tap-beside-a-note-raises-the-keyboard-on-ios.
+
+note
+  body "The first note ends here."
+note
+  small heading "Second"
+  body "The second note starts above and ends here."
+host ios
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect viewport offset 601
+expect strip offset 0
+expect text input requests start, changed text and selection and geometry
+tap at 400 20
+expect caret at note 2 block 1 offset 0
+expect text input requests changed selection, raise keyboard
+
+finger down at 400 580
+expect handled
+wait 10 ms
+finger moves to 410 580
+wait 10 ms
+finger moves to 420 580
+wait 10 ms
+finger moves to 460 580
+expect strip offset 40
+wait 100 ms
+finger up at 460 580
+expect caret at note 2 block 1 offset 0
+expect text input requests stop, start, changed geometry
+repeat until no frame, wait 100 ms, refresh
+expect strip offset 0

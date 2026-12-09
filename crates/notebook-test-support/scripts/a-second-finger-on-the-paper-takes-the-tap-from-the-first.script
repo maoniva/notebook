@@ -1,0 +1,36 @@
+# On the iPhone a second finger that goes down on the paper while the first rests there takes the tap: whichever lifts
+# first, the second finger's lift puts the caret where it went down, and the first finger's lift puts it nowhere. The
+# notebook view's leaf holds the finger that pressed last, and is given only that finger's lift.
+#
+# The notes are those of tap-beside-a-note-raises-the-keyboard-on-ios: a tap on the paper above the second note puts
+# the caret at its start, and one below it at its end.
+
+note
+  body "The first note ends here."
+note
+  small heading "Second"
+  body "The second note starts above and ends here."
+host ios
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect viewport offset 601
+expect text input requests start, changed text and selection and geometry
+
+finger down at 400 580
+second finger down at 400 20
+finger up at 400 580
+expect text input requests none
+second finger up at 400 20
+expect caret at note 2 block 1 offset 0
+expect text input requests changed selection, raise keyboard
+
+finger down at 400 20
+second finger down at 400 580
+second finger up at 400 580
+expect caret at note 2 block 2 offset 43
+expect text input requests changed selection, raise keyboard
+finger up at 400 20
+expect caret at note 2 block 2 offset 43
+expect text input requests none

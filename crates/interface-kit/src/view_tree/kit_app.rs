@@ -3,8 +3,8 @@ use std::rc::Rc;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, PointerId, RequestId, ServiceResult,
-    TextInputDocument, ThreadWaker,
+    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerId, RequestId,
+    ServiceResult, TextInputDocument, ThreadWaker,
 };
 use part_timing::time_part;
 use reactive_values::{
@@ -47,6 +47,28 @@ mod window_focus;
 
 use event_kinds::{is_about_the_host, is_key_press, is_platform_editing_or_menu_bar_choice};
 use timed_parts::{APPLY_KEY, DRAIN_REQUESTS, LAYOUT, VIEW_TREE_UPDATE};
+
+pub(super) struct LeafHold<A> {
+    leaf: Rc<dyn Leaf<A>>,
+    leaf_place: Point,
+    last_event: PointerEvent,
+}
+
+impl<A> Clone for LeafHold<A> {
+    fn clone(&self) -> Self {
+        Self {
+            leaf: Rc::clone(&self.leaf),
+            leaf_place: self.leaf_place,
+            last_event: self.last_event,
+        }
+    }
+}
+
+impl<A> LeafHold<A> {
+    fn holds(&self, pointer: PointerId) -> bool {
+        self.last_event.pointer == pointer
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct HeldPress {
@@ -120,7 +142,7 @@ pub struct KitApp<M, V, A> {
     focus: KeyboardFocus,
     window_focused: bool,
     requests: KitRequests<A>,
-    pointer_holder: Option<(Rc<dyn Leaf<A>>, Point)>,
+    leaf_hold: Option<LeafHold<A>>,
     held_press: Option<HeldPress>,
     text_input_control: Option<ControlId>,
     lent_document: Option<LeafDocument<A>>,
@@ -191,7 +213,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             focus,
             window_focused: false,
             requests: KitRequests::new(),
-            pointer_holder: None,
+            leaf_hold: None,
             held_press: None,
             text_input_control: None,
             lent_document: None,

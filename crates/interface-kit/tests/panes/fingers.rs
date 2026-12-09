@@ -1,14 +1,14 @@
 use std::cell::RefCell;
 
 use drawing::DisplayList;
-use geometry::Point;
+use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, PointerButton,
     PointerEvent, PointerId, PointerKind, PointerPhase,
 };
 use interface_kit::{
-    ControlSizes, DescribesControls, Length, ListLook, ListRows, Picture, Role, RowSwipe, Style,
-    View, ViewsSeen, WrappedControl, column, list, wrapped,
+    ControlSizes, DescribesControls, DrawContext, Leaf, LeafContext, Length, ListLook, ListRows,
+    Picture, Role, RowSwipe, Style, View, ViewsSeen, WrappedControl, column, leaf, list, wrapped,
 };
 use reactive_values::Reactive;
 
@@ -16,7 +16,7 @@ use super::{
     Action, Asked, FIRST, FingerHeard, MIDDLE, Run, Values, fill_pane, pane_content, panes_with,
     started, started_with,
 };
-use crate::support::pointer;
+use crate::support::{finger_event_of, pointer};
 use crate::view_tree::at;
 
 fn toolbar_content(_: ()) -> View<Action> {
@@ -444,13 +444,6 @@ fn a_mouse_never_pans_the_panes() {
     assert_eq!(run.middle_at(20), 0.0);
 }
 
-fn second_finger(phase: PointerPhase, x: f32) -> PointerEvent {
-    PointerEvent {
-        pointer: PointerId(1),
-        ..pointer(PointerKind::Finger, phase, x, 300.0)
-    }
-}
-
 #[test]
 fn a_second_finger_going_down_mid_pan_leaves_the_pan_to_the_first_which_settles_the_panes_on_its_lift()
  {
@@ -460,7 +453,7 @@ fn a_second_finger_going_down_mid_pan_leaves_the_pan_to_the_first_which_settles_
     run.finger(PointerPhase::Move, 300.0, 20);
     run.app.handle_event(at(
         30,
-        HostEventKind::Pointer(second_finger(PointerPhase::Down, 100.0)),
+        HostEventKind::Pointer(finger_event_of(1, PointerPhase::Down, 100.0, 300.0)),
     ));
     let moved = run.finger(PointerPhase::Move, 320.0, 40);
     let up = run.finger(PointerPhase::Up, 320.0, 50);
@@ -484,4 +477,93 @@ fn a_hosts_cancel_mid_pan_over_a_wrapped_control_settles_the_panes() {
     run.finger(PointerPhase::Down, 200.0, 3000);
     let again = run.finger(PointerPhase::Move, 240.0, 3010);
     assert!(again.pan_started());
+}
+
+thread_local! {
+    static HEARD_BY_LEAF: RefCell<Vec<(PointerPhase, PointerId)>> = const { RefCell::new(Vec::new()) };
+}
+
+struct PointerTakingLeaf;
+
+impl Leaf<Action> for PointerTakingLeaf {
+    fn measure(&self) -> Size {
+        Size::new(0.0, 0.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn takes_pointer(&self) -> bool {
+        true
+    }
+
+    fn pointer(
+        &self,
+        pointer: &PointerEvent,
+        _: HostTime,
+        _: &mut LeafContext<'_, Action>,
+    ) -> EventOutcome {
+        HEARD_BY_LEAF.with_borrow_mut(|heard| heard.push((pointer.phase, pointer.pointer)));
+        EventOutcome::Handled
+    }
+}
+
+fn pointer_taking_leaf_content(_: ()) -> View<Action> {
+    leaf("pointer taker", PointerTakingLeaf).style(Style {
+        width: Length::Fill,
+        height: Length::Fill,
+        ..Style::COLUMN
+    })
+}
+
+fn panes_with_a_pointer_taking_leaf(values: &Values) -> View<Action> {
+    panes_with(values, pointer_taking_leaf_content)
+}
+
+impl Run {
+    fn send_finger_of(&mut self, pointer_id: u64, phase: PointerPhase, x: f32, millis: u64) {
+        self.app.handle_event(at(
+            millis,
+            HostEventKind::Pointer(finger_event_of(pointer_id, phase, x, 300.0)),
+        ));
+    }
+}
+
+#[test]
+fn a_pan_from_a_leaf_that_takes_the_finger_s_press_pans_the_panes_and_cancels_the_leaf_s_hold() {
+    HEARD_BY_LEAF.with_borrow_mut(Vec::clear);
+    let mut run = started_with(panes_with_a_pointer_taking_leaf);
+    let pressed = run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 210.0, 10);
+    run.finger(PointerPhase::Move, 220.0, 20);
+    run.finger(PointerPhase::Move, 260.0, 30);
+    run.finger(PointerPhase::Up, 260.0, 40);
+    assert_eq!(pressed.outcome, EventOutcome::Handled);
+    assert_eq!(
+        HEARD_BY_LEAF.with_borrow(Clone::clone),
+        [
+            (PointerPhase::Down, PointerId(0)),
+            (PointerPhase::Move, PointerId(0)),
+            (PointerPhase::Cancel, PointerId(0))
+        ]
+    );
+    assert_eq!(run.middle_at(40), 40.0);
+}
+
+#[test]
+fn a_pan_cancels_a_leaf_s_hold_of_another_finger() {
+    HEARD_BY_LEAF.with_borrow_mut(Vec::clear);
+    let mut run = started_with(panes_with_a_pointer_taking_leaf);
+    run.send_finger_of(1, PointerPhase::Down, 200.0, 0);
+    run.send_finger_of(2, PointerPhase::Down, 100.0, 5);
+    run.send_finger_of(1, PointerPhase::Move, 210.0, 10);
+    run.send_finger_of(1, PointerPhase::Move, 220.0, 20);
+    run.send_finger_of(2, PointerPhase::Up, 100.0, 30);
+    assert_eq!(
+        HEARD_BY_LEAF.with_borrow(Clone::clone),
+        [
+            (PointerPhase::Down, PointerId(1)),
+            (PointerPhase::Down, PointerId(2)),
+            (PointerPhase::Cancel, PointerId(2))
+        ]
+    );
 }
