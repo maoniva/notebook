@@ -157,7 +157,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         }
         AppNews::ActionWhereverTheFocusIs(action) => shell
             .borrow_mut()
-            .run_action_wherever_the_focus_is(action, current_event_time()),
+            .run_action_off_the_notebook_view(action, current_event_time()),
         AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),

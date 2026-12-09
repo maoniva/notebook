@@ -15,8 +15,8 @@ use super::screen_events::is_app_event;
 /// It is the notebook view's pointer and scroll and a host scroller's events, with the new note control's input and the
 /// pull's. The notebook view's leaf draws it, holds its text input document, says what lies under a point of it and
 /// takes its keys and text commands, the platform's editing events and the replies to the services the shell drains,
-/// and views describe it. The menu bar's choices and a key for an action that applies wherever the focus is go to the
-/// app's other events. Of the sidebars' input it takes the sideways swipe, a scroll the notebook view's scroll
+/// and views describe it. The menu bar's choices, and a key for an action that applies wherever the focus is with the
+/// focus off the notebook view, go to the app's other events. Of the sidebars' input it takes the sideways swipe, a scroll the notebook view's scroll
 /// view leaves, which reaches `Sidebars` through the notebook view's scroll until #528, and a mouse's move without a
 /// press over them, for which the shell still shapes the pointer and holds the toolbar back from the sidebars' places
 /// (`docs/not-yet.md`); the side panels' views take their presses, drags and keys, and the strip's panes view takes the

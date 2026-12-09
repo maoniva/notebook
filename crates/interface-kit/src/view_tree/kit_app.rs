@@ -80,9 +80,9 @@ pub struct KitParts<M, V, A> {
 ///
 /// It holds the keyboard's focus, whose main control is the root view, by its name with part 0, and whose stops are
 /// the views described in tree order, unless a view is marked to have it at the start. A key goes to every wrapped
-/// control first, the topmost first, then to the focus's own keys, then to the focused view, or the root while the
-/// focus is on the main control, and up through the views around it, then to the app's `other_events`; Escape goes to
-/// the focus's own keys only once the views did not take it. Escape, and a focused view that is gone or disabled,
+/// control first, the topmost first, then to the focus's own keys, then to the leaves inside the focused view, then to
+/// the focused view, or the root while the focus is on the main control, and up through the views around it, then to
+/// the app's `other_events`; Escape goes to the focus's own keys only once the views did not take it. Escape, and a focused view that is gone or disabled,
 /// give the focus back to the view marked to have it at the start while that may have it, else to the main control.
 ///
 /// While a leaf that holds a text input document has the focus, the kit starts the host's text input with it and
