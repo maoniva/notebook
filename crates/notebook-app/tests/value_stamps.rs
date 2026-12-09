@@ -1,6 +1,3 @@
-//! A stamp is the one sign of a value written only when it changed: a frame looks the same whether an equal value was
-//! written again or not, so these tests read the stamps through `NotebookApp::kept_values_changed_at`.
-
 use geometry::Point;
 use host_contract::{InputOffset, InputRange, ModifierKey, Modifiers, ScrollEvent};
 use notebook_app::KeptValuesChangedAt;

@@ -15,7 +15,9 @@ pub struct KeptValuesChangedAt {
 }
 
 impl NotebookApp {
-    /// The stamps of the last changes of the values stamped from fields the app keeps that are not `Copy`.
+    /// The stamps of the last changes of the values stamped from fields the app keeps that are not `Copy`. Only tests
+    /// call it: a frame looks the same whether an equal value was written again or not, so only a stamp shows that a
+    /// value is written only when it changed.
     #[must_use]
     pub fn kept_values_changed_at(&self) -> KeptValuesChangedAt {
         let values = self.kit.values();
