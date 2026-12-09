@@ -1,0 +1,41 @@
+# A right click on note text while the primary button holds a press on a note list row reaches nothing: it shows no
+# toolbar and moves no focus. Its release ends the row's hold, so a second right click, with the primary button still
+# down, reaches the notebook view, shows the toolbar and gives it the focus, and the primary button's release back on
+# the row goes to no note.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+press keys for "search"
+refresh
+expect text field "Search" is focused
+expect list row 4 is marked
+press list row 1
+move pointer to 600 400
+refresh
+expect hit kind at 600 400 text
+right click at 600 400
+expect ignored
+refresh
+expect no toolbar
+expect text field "Search" is focused
+right click at 600 400
+expect handled
+refresh
+expect text area "Notebook" is focused
+expect toolbar at 442 340 326 by 36
+move pointer to list row 1
+release on list row 1
+refresh
+expect list row 1 is plain
+expect list row 4 is marked
+expect toolbar at 442 340 326 by 36
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

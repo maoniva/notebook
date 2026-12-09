@@ -91,9 +91,11 @@ pub trait Leaf<A>: 'static {
     }
 
     /// Takes the pointer, in its own coordinates: a press whose point lies on it, when no view over it takes the
-    /// pointer there, and, once it took the press, every pointer event of the primary button up to and including the
-    /// release or a cancel. No other button's press or release reaches it, not even while it holds the pointer. Says whether it used it; a press it
-    /// uses is the views' presses no more.
+    /// pointer there, and, once it took a press of the primary button, every pointer event of the primary button up
+    /// to and including the release or a cancel. A secondary press reaches a leaf that takes the pointer alone,
+    /// without its release, and only while no press of a view, a row or a leaf, and no drag, is held; no other
+    /// button's press or release reaches it while it holds the pointer. Says whether it used it; a press it uses is
+    /// the views' presses no more.
     fn pointer(
         &self,
         pointer: &PointerEvent,
@@ -127,8 +129,10 @@ pub trait Leaf<A>: 'static {
         false
     }
 
-    /// Whether it takes a primary press on its rectangle, where no view over it takes the pointer, even when it takes
-    /// no focus and its view gives no hit kind, as a view that runs its own selection does.
+    /// Whether it takes a press of either button on its rectangle, where no view over it takes the pointer, even when
+    /// it takes no focus and its view gives no hit kind, as a view that runs its own selection does. Its node then
+    /// takes the pointer, so a move, a press and a scroll over it are offered to the views before the wrapped
+    /// controls under them.
     fn takes_pointer(&self) -> bool {
         false
     }

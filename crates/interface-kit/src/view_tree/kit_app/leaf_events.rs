@@ -50,7 +50,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let pressed = down && pointer.button == Some(PointerButton::Primary);
         let Some(point) = point.filter(|_| pressed) else {
             return self.pointer_to_holder(pointer, time)
-                || (down && !taken_by_wrapped && self.mouse_press_taken_at(pointer));
+                || (down
+                    && !taken_by_wrapped
+                    && (self.secondary_press_to_leaf(pointer, time)
+                        || self.mouse_press_taken_at(pointer)));
         };
         self.pointer_holder = None;
         self.focus.pointer_pressed();
@@ -80,6 +83,33 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer)
     }
 
+    fn secondary_press_to_leaf(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
+        if pointer.button != Some(PointerButton::Secondary) || self.a_press_is_held(pointer) {
+            return false;
+        }
+        let Some((leaf, place)) = self
+            .tree
+            .leaf_at(pointer.position)
+            .filter(|(leaf, _)| leaf.takes_pointer())
+        else {
+            return false;
+        };
+        self.pointer_to_leaf(&leaf, place, pointer, time)
+    }
+
+    fn a_press_is_held(&self, pointer: &PointerEvent) -> bool {
+        self.pointer_holder.is_some()
+            || self
+                .held_press
+                .is_some_and(|press| press.holds(pointer.pointer))
+            || self
+                .views_pointer
+                .is_some_and(|held| held.holds(pointer.pointer))
+            || self
+                .row_hold
+                .is_some_and(|hold| hold.holds(pointer.pointer))
+    }
+
     fn mouse_press_taken_at(&self, pointer: &PointerEvent) -> bool {
         pointer.kind == PointerKind::Mouse
             && self
@@ -107,7 +137,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
             && self
                 .held_press
-                .is_some_and(|press| press.pointer == pointer.pointer)
+                .is_some_and(|press| press.holds(pointer.pointer))
         {
             self.let_go_of_held_press();
         }
@@ -131,6 +161,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
             self.pointer_holder = None;
         }
+        self.pointer_to_leaf(&leaf, place, pointer, time)
+    }
+
+    fn pointer_to_leaf(
+        &mut self,
+        leaf: &Rc<dyn Leaf<A>>,
+        place: Point,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) -> bool {
         let own_pointer = PointerEvent {
             position: moved_from_place(pointer.position, place),
             ..*pointer
@@ -138,7 +178,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         leaf.pointer(
             &own_pointer,
             time,
-            &mut LeafContext::new(&mut self.requests, &leaf, place),
+            &mut LeafContext::new(&mut self.requests, leaf, place),
         ) == EventOutcome::Handled
     }
 

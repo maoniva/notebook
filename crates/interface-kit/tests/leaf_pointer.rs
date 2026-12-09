@@ -5,7 +5,11 @@ use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, HostEventKind, HostTime, PointerButton, PointerEvent, PointerPhase,
 };
-use interface_kit::{DrawContext, KitApp, Leaf, LeafContext, Placing, Style, View, column, leaf};
+use interface_kit::{
+    CoastTimes, DragAxis, DrawContext, Goal, GroupNumbers, KitApp, Leaf, LeafContext, Motion,
+    Placing, Style, View, animated, animation, column, leaf,
+};
+use reactive_values::Reactive;
 
 use crate::support::{mouse, mouse_at};
 use crate::view_tree::{Action, Model, Values, at, sized, started_app};
@@ -41,6 +45,59 @@ impl Leaf<Action> for PointerTakingLeaf {
             EventOutcome::Ignored
         }
     }
+}
+
+struct FocusTakingLeaf;
+
+impl Leaf<Action> for FocusTakingLeaf {
+    fn measure(&self) -> Size {
+        Size::new(100.0, 60.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn takes_focus(&self) -> bool {
+        true
+    }
+
+    fn pointer(
+        &self,
+        pointer: &PointerEvent,
+        _: HostTime,
+        _: &mut LeafContext<'_, Action>,
+    ) -> EventOutcome {
+        POINTER_SEEN.with_borrow_mut(|seen| seen.push((pointer.phase, pointer.position)));
+        EventOutcome::Handled
+    }
+}
+
+fn focus_taker(_: &Values) -> View<Action> {
+    column((leaf("focus taker", FocusTakingLeaf),)).named("root")
+}
+
+const STILL: Goal = Goal {
+    place: 0.0,
+    motion: Motion::Coast(CoastTimes {
+        time_constant_millis: 300,
+    }),
+};
+
+fn pointer_taker_under_a_dragged_view(_: &Values) -> View<Action> {
+    let place = animated("dragged place", Reactive::new("dragged goal", STILL), 0.1);
+    column((
+        leaf("pointer taker", PointerTakingLeaf),
+        animation(
+            place,
+            |_| GroupNumbers::NONE,
+            column(()).named("dragged view").style(sized(40.0, 20.0)),
+        )
+        .style(Style {
+            placing: Placing::At(Point::new(0.0, 0.0)),
+            ..sized(40.0, 20.0)
+        })
+        .drag(place, DragAxis::X, |_| Action::PressedOuter),
+    ))
+    .named("root")
 }
 
 fn pointer_taker_under_a_spacer(_: &Values) -> View<Action> {
@@ -122,12 +179,49 @@ fn a_leaf_that_takes_the_pointer_gets_no_press_beside_it() {
 }
 
 #[test]
-fn a_secondary_press_on_a_leaf_that_takes_the_pointer_is_not_taken() {
+fn a_secondary_press_on_a_leaf_that_takes_the_pointer_reaches_it_and_its_release_does_not() {
     let mut app = started();
 
-    let outcome = secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);
+    let pressed = secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);
+    secondary_mouse_at(&mut app, 20, PointerPhase::Up, 20.0, 50.0);
+    mouse_at(&mut app, 30, PointerPhase::Move, 250.0, 150.0);
 
-    assert_eq!(outcome, EventOutcome::Ignored);
+    assert_eq!(pressed, EventOutcome::Handled);
+    assert_eq!(
+        pointer_seen(),
+        vec![(PointerPhase::Down, Point::new(20.0, 10.0))]
+    );
+}
+
+#[test]
+fn a_secondary_press_that_a_leaf_that_takes_the_pointer_does_not_use_is_not_taken() {
+    let mut app = started();
+    PRESS_USED.set(false);
+
+    let pressed = secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);
+
+    assert_eq!(pressed, EventOutcome::Ignored);
+    assert_eq!(
+        pointer_seen(),
+        vec![(PointerPhase::Down, Point::new(20.0, 10.0))]
+    );
+}
+
+#[test]
+fn a_secondary_press_beside_a_leaf_that_takes_the_pointer_does_not_reach_it() {
+    let mut app = started();
+
+    secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 20.0);
+
+    assert_eq!(pointer_seen(), Vec::new());
+}
+
+#[test]
+fn a_secondary_press_on_a_view_over_a_leaf_that_takes_the_pointer_does_not_reach_the_leaf() {
+    let mut app = started_with(pointer_taker_under_a_pressable_view);
+
+    secondary_mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+
     assert_eq!(pointer_seen(), Vec::new());
 }
 
@@ -172,6 +266,59 @@ fn a_press_on_a_view_over_a_leaf_that_takes_the_pointer_goes_to_the_view() {
 
     let pressed = mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
     mouse_at(&mut app, 20, PointerPhase::Up, 10.0, 10.0);
+
+    assert_eq!(pressed, EventOutcome::Handled);
+    assert_eq!(pointer_seen(), Vec::new());
+}
+
+#[test]
+fn a_secondary_press_on_a_leaf_that_takes_the_pointer_while_a_view_holds_a_press_does_not_reach_it()
+{
+    let mut app = started_with(pointer_taker_under_a_pressable_view);
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    let pressed = secondary_mouse_at(&mut app, 20, PointerPhase::Down, 80.0, 40.0);
+    secondary_mouse_at(&mut app, 30, PointerPhase::Up, 80.0, 40.0);
+
+    assert_eq!(pressed, EventOutcome::Ignored);
+    assert_eq!(pointer_seen(), Vec::new());
+}
+
+#[test]
+fn a_cancel_ends_a_leaf_s_hold_of_the_pointer() {
+    let mut app = started();
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);
+    mouse_at(&mut app, 20, PointerPhase::Cancel, 20.0, 50.0);
+    mouse_at(&mut app, 30, PointerPhase::Move, 250.0, 150.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Down, Point::new(20.0, 10.0)),
+            (PointerPhase::Cancel, Point::new(20.0, 10.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_secondary_press_on_a_leaf_that_takes_the_focus_but_not_the_pointer_does_not_reach_it() {
+    let mut app = started_with(focus_taker);
+
+    secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 20.0);
+    secondary_mouse_at(&mut app, 20, PointerPhase::Up, 20.0, 20.0);
+
+    assert_eq!(pointer_seen(), Vec::new());
+}
+
+#[test]
+fn a_secondary_press_on_a_leaf_that_takes_the_pointer_during_a_views_drag_stays_with_the_drag() {
+    let mut app = started_with(pointer_taker_under_a_dragged_view);
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    mouse_at(&mut app, 20, PointerPhase::Move, 30.0, 10.0);
+    let pressed = secondary_mouse_at(&mut app, 30, PointerPhase::Down, 80.0, 40.0);
+    secondary_mouse_at(&mut app, 40, PointerPhase::Up, 80.0, 40.0);
 
     assert_eq!(pressed, EventOutcome::Handled);
     assert_eq!(pointer_seen(), Vec::new());
