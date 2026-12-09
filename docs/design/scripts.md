@@ -545,7 +545,8 @@ Every step means what it means on the test host, with these differences:
 - `window placed` asks the platform to move the window and to give its inside that size, or to maximise it, and
   gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but
   leaves the window where it is, since it is the same window.
-- The finger steps and `tap at` fail the step: the Linux host passes no touches.
+- A script with a `finger` or `second finger` step, or `tap at`, is not run, as one with a step only the test host can
+  take: no driven window passes touches. `finger pans` fails the step.
 - A script with `pointer leaves at` or `pointer cancelled at` is not run, as one with a step only the test host can
   take: the Linux host does not pass on winit's `CursorLeft`, and neither driven window has a call for a mouse's leave
   or cancel (`docs/not-yet.md`).
