@@ -3,7 +3,7 @@ use notebook_editor::action_named;
 use notebook_toolbar::OWN_CONTROL_NAMES;
 
 use crate::script::expectations::DevicePixelRect;
-use crate::script::steps::{Expectation, InputStep, ReadStep, Step, point};
+use crate::script::steps::{Expectation, InputStep, ReadStep, Step};
 use crate::script::words::Values;
 
 /// What a mouse does in a step, at a point of the app area: moves, or presses or releases its primary button, or
@@ -16,8 +16,6 @@ pub enum PointerStep {
     Click,
     ShiftClick,
     RightClick,
-    Leave,
-    Cancel,
 }
 
 /// Where a pointer step puts the pointer: a point of the app area, or the middle of the control the last frame
@@ -27,21 +25,6 @@ pub enum PointerPlace {
     At(Point),
     OnControlFor(&'static str),
 }
-
-pub const MOUSE_GONE_STEPS: &[(&str, ReadStep)] = &[
-    ("pointer leaves at", |values| {
-        Ok(Step::Input(InputStep::Pointer(
-            PointerStep::Leave,
-            PointerPlace::At(point(values)?),
-        )))
-    }),
-    ("pointer cancelled at", |values| {
-        Ok(Step::Input(InputStep::Pointer(
-            PointerStep::Cancel,
-            PointerPlace::At(point(values)?),
-        )))
-    }),
-];
 
 pub const CONTROL_STEPS: &[(&str, ReadStep)] = &[
     ("press control for", |values| {

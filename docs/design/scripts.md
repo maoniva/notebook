@@ -121,7 +121,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
 | `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
 | `move pointer to <x> <y>` | The mouse moves to the point `x`, `y` of the app area, in pixels |
-| `pointer leaves at <x> <y>`, `pointer cancelled at <x> <y>` | The mouse leaves the window at the point `x`, `y`, which may lie outside the app area (`Leave`), or the platform takes it away there (`Cancel`), with no button |
+| `pointer leaves at <x> <y>`, `pointer cancelled at <x> <y>` | The mouse leaves the window at the point `x`, `y`, which may lie outside the app area (`Leave`), or the platform takes it away there (`Cancel`), with no button; only the test host can ("On the script driver") |
 | `press at <x> <y>`, `release at <x> <y>` | The mouse moves to the point, and its primary button goes down or up there |
 | `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
 | `shift click at <x> <y>` | The same with Shift held down |
@@ -540,6 +540,9 @@ Every step means what it means on the test host, with these differences:
   gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but
   leaves the window where it is, since it is the same window.
 - The finger steps and `tap at` fail the step: the Linux host passes no touches.
+- A script with `pointer leaves at` or `pointer cancelled at` is not run, as one with a step only the test host can
+  take: the Linux host passes winit's no `CursorLeft`, and neither driven window has a call for a mouse's leave or
+  cancel (`docs/not-yet.md`).
 - `platform selects`, `platform asks for edit menu`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
   gestures itself and has no covered parts and no on-screen keyboard.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1. The driven window

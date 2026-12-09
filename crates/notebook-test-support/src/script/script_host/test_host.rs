@@ -12,6 +12,7 @@ use host_test::{TestHost, TestKeyStore, draw_device_image, draw_image, draw_over
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
+use crate::script::mouse_leave_steps::MouseGone;
 use crate::script::mouse_phase::MousePhase;
 use crate::script::platform_steps::{change_appearance, press_platform_paste_control};
 
@@ -151,8 +152,6 @@ impl ScriptHost for TestHost<NotebookApp> {
             MousePhase::Release => (PointerPhase::Up, Some(PointerButton::Primary)),
             MousePhase::SecondaryPress => (PointerPhase::Down, Some(PointerButton::Secondary)),
             MousePhase::SecondaryRelease => (PointerPhase::Up, Some(PointerButton::Secondary)),
-            MousePhase::Leave => (PointerPhase::Leave, None),
-            MousePhase::Cancel => (PointerPhase::Cancel, None),
         };
         self.send_pointer(PointerEvent {
             pointer: PointerId(0),
@@ -162,6 +161,25 @@ impl ScriptHost for TestHost<NotebookApp> {
             button,
             modifiers,
         })
+    }
+
+    fn send_mouse_gone(
+        &mut self,
+        gone: MouseGone,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        let phase = match gone {
+            MouseGone::Leave => PointerPhase::Leave,
+            MouseGone::Cancel => PointerPhase::Cancel,
+        };
+        Ok(self.send_pointer(PointerEvent {
+            pointer: PointerId(0),
+            kind: PointerKind::Mouse,
+            phase,
+            position,
+            button: None,
+            modifiers: Modifiers::NONE,
+        }))
     }
 
     fn send_finger(

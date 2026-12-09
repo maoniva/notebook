@@ -12,6 +12,7 @@ use notebook_app::NotebookApp;
 use stored_images::DrawnOn;
 
 use crate::script::input_method_steps::InputMethodInput;
+use crate::script::mouse_leave_steps::MouseGone;
 use crate::script::mouse_phase::MousePhase;
 
 mod test_host;
@@ -123,14 +124,29 @@ pub trait ScriptHost {
     /// What the app answered when the host last asked where to open the window, at launch or launch again.
     fn window_place_at_open(&self) -> Option<WindowPlace>;
 
-    /// Sends the mouse moving to `position`, a button of it going down or up there, or the mouse leaving the window or
-    /// taken away there, as `phase` says, with `modifiers` held down.
+    /// Sends the mouse moving to `position`, or its primary button going down or up there, as `phase` says, with
+    /// `modifiers` held down.
     fn send_mouse(
         &mut self,
         phase: MousePhase,
         position: Point,
         modifiers: Modifiers,
     ) -> EventOutcome;
+
+    /// Sends the mouse leaving the window at `position`, or the platform taking it away there, as `gone` says, with no
+    /// button held.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, as for a driven window, which passes neither.
+    fn send_mouse_gone(
+        &mut self,
+        gone: MouseGone,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        let _ = (gone, position);
+        Err("only the test host sends a mouse's leave of the window or its cancel".to_owned())
+    }
 
     /// Sends a finger, the pointer `pointer`, touching down at `position`, moving there, lifting there or taken
     /// away by the platform, as `phase` says.

@@ -4,7 +4,7 @@ use geometry::{Point, Vector};
 use host_contract::{HitKind, InputChanges, PointerId, PointerPhase, TextInputRequest};
 
 use crate::script::steps::{DIRECTIONS, ReadStep, Step};
-use crate::script::words::Values;
+use crate::script::words::{Values, point};
 
 /// A step about fingers on the screen, what lies under a point and the requests the app makes of text input.
 #[derive(Clone, Debug, PartialEq)]
@@ -102,12 +102,6 @@ fn read_finger_pans(values: &mut Values) -> Result<Step, String> {
         at: point(values)?,
         movement: Vector::new(direction.x * distance, direction.y * distance),
     }))
-}
-
-fn point(values: &mut Values) -> Result<Point, String> {
-    let x = values.number("an x in pixels")?;
-    let y = values.number("a y in pixels")?;
-    Ok(Point::new(x, y))
 }
 
 fn read_expect_text_input_requests(values: &mut Values) -> Result<Step, String> {

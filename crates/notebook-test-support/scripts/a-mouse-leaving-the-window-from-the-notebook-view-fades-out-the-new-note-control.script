@@ -1,6 +1,6 @@
-# The new note control shown under the mouse fades out once the mouse leaves the window from over the notebook view,
-# and the pointer takes the shape of what it moves over when it comes back. The place is as in
-# `new-note-control-fades-in-under-the-pointer`.
+# The new note control shown under the mouse fades out once the mouse leaves the window from over the notebook view.
+# The leave leaves the pointer's shape as it was, and the next move shapes it for what lies under the mouse. The place
+# is as in `new-note-control-fades-in-under-the-pointer`.
 
 note
   body "The oldest note."
@@ -19,6 +19,7 @@ refresh
 expect control for new note at 387 555, 26 by 26
 
 pointer leaves at 600 601
+expect pointer shape arrow
 wait 200 ms
 refresh
 expect no control for new note

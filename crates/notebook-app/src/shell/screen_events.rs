@@ -31,7 +31,7 @@ pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
         || chosen_menu_bar_action(&event.kind).is_some()
 }
 
-fn is_mouse_event_the_notebook_view_screen_keeps(pointer: &PointerEvent) -> bool {
+fn is_mouse_event_the_notebook_view_screen_takes(pointer: &PointerEvent) -> bool {
     pointer.kind == PointerKind::Mouse
         && match pointer.phase {
             PointerPhase::Up => true,
@@ -74,11 +74,12 @@ impl NotebookShell {
     /// Follows each of the pointer's events that no open menu or dialog takes, with the chrome's fading, the keyboard's
     /// focus and what the sidebars do for it: the kit sends the news before any view takes the event, and the shell
     /// applies it after the wrapped screen, the views and the leaf have taken it. A finger's press on a sidebar, except
-    /// on the toolbar hides the toolbar, a mouse's enter or move over a sidebar pane of the strip with no mouse
-    /// button held shapes the pointer and shows the toolbar, and a mouse's cancel with no mouse button held ends a
-    /// selection still going.
+    /// on the toolbar, hides the toolbar, a mouse's enter or move over a sidebar pane of the strip with no mouse button
+    /// held shapes the pointer and shows the toolbar, and a mouse's cancel with no mouse button held ends a selection
+    /// still going.
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
+        self.follow_mouse_buttons(pointer);
         self.follow_pointer_over_the_sidebars(pointer, time);
         self.follow_pointer_with_chrome(pointer, time);
         self.focus_follows_pointer(pointer);
@@ -93,7 +94,7 @@ impl NotebookShell {
         }
         match &event.kind {
             HostEventKind::Pointer(pointer)
-                if is_mouse_event_the_notebook_view_screen_keeps(pointer) =>
+                if is_mouse_event_the_notebook_view_screen_takes(pointer) =>
             {
                 self.handle_pointer_beside_the_screens(*pointer, event.time)
             }

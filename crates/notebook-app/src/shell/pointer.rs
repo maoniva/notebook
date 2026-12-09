@@ -88,37 +88,32 @@ impl NotebookShell {
         pointer: &PointerEvent,
         time: HostTime,
     ) {
-        self.cancel_selecting_for_mouse_cancelled_with_no_button_held(pointer);
-        self.track_mouse_button_held(pointer);
         self.hide_toolbar_for_finger_pressed_on_a_sidebar(pointer);
         self.follow_mouse_hover_over_the_strip_side_panes(pointer, time);
     }
 
     fn hide_toolbar_for_finger_pressed_on_a_sidebar(&mut self, pointer: &PointerEvent) {
         let point = pointer.position;
-        let on_a_sidebar = self.strip_side_panes_hold(point) || self.desktop_sidebar_holds(point);
-        if is_finger_press(pointer) && on_a_sidebar && !self.toolbar_contains(point) {
+        if is_finger_press(pointer) && self.a_sidebar_holds(point) && !self.toolbar_contains(point)
+        {
             self.hide_toolbar();
         }
     }
 
-    fn cancel_selecting_for_mouse_cancelled_with_no_button_held(&mut self, pointer: &PointerEvent) {
-        if pointer.kind == PointerKind::Mouse
-            && pointer.phase == PointerPhase::Cancel
-            && !self.mouse_button_held
-        {
-            self.cancel_selecting();
-        }
-    }
-
-    fn track_mouse_button_held(&mut self, pointer: &PointerEvent) {
+    pub(super) fn follow_mouse_buttons(&mut self, pointer: &PointerEvent) {
         if pointer.kind != PointerKind::Mouse {
             return;
         }
         match pointer.phase {
             PointerPhase::Down => self.mouse_button_held = true,
-            PointerPhase::Up | PointerPhase::Cancel => self.mouse_button_held = false,
-            _ => {}
+            PointerPhase::Up => self.mouse_button_held = false,
+            PointerPhase::Cancel => {
+                if !self.mouse_button_held {
+                    self.cancel_selecting();
+                }
+                self.mouse_button_held = false;
+            }
+            PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => {}
         }
     }
 
@@ -228,9 +223,11 @@ impl NotebookShell {
     }
 
     fn sidebar_controls_lie_at(&self, point: Point) -> bool {
-        self.desktop_sidebar_holds(point)
-            || self.strip_side_panes_hold(point)
-            || self.sidebar_button_holds(point)
+        self.a_sidebar_holds(point) || self.sidebar_button_holds(point)
+    }
+
+    fn a_sidebar_holds(&self, point: Point) -> bool {
+        self.strip_side_panes_hold(point) || self.desktop_sidebar_holds(point)
     }
 
     pub(crate) fn kind_of_hit_on_notebook_view(&self, point: Point) -> HitKind {

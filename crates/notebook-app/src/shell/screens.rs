@@ -31,8 +31,9 @@ use super::screen_events::is_app_event;
 /// sidebars' buttons through the kit's hover, since those views follow the pointer and the hover passes over them. It
 /// takes no mouse's leave of the window or cancel either: the hovered leaf is given a leave for each, and the root's
 /// news of every pointer ends a selection still going for a cancel with no mouse button held (`docs/not-yet.md`); the
-/// side panels' views take their presses, drags and keys, and the strip's panes view takes the strip's pan. It draws nothing and describes nothing; the notebook view's leaf
-/// follows the kit's keyboard focus and asks the kit to move it.
+/// side panels' views take their presses, drags and keys, and the strip's panes view takes the strip's pan. It draws
+/// nothing and describes nothing; the notebook view's leaf follows the kit's keyboard focus and asks the kit to move
+/// it.
 #[derive(Debug)]
 pub struct WrappedScreen {
     shell: Rc<RefCell<NotebookShell>>,

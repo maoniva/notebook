@@ -459,13 +459,13 @@ view following the pointer takes, the toolbar's and a sidebar's edge's among the
 does. The root's news of every pointer, which the kit sends before any view takes the event and the shell applies
 after the wrapped screen, the views and the leaf have taken it, hides the toolbar for a finger's press over any
 sidebar, desktop or on the strip, whichever view takes it, a row that holds it shared among them, as for one on the
-notebook view, but for a press on the toolbar where it floats over a sidebar; a mouse's or a pen's press there does
-nothing. Over a sidebar pane of the strip, where no leaf lies, that news also shapes the pointer and shows the toolbar
-for a mouse's enter or move with no mouse button held, so that news hovers nothing while a press a row or the toolbar
-holds passes over a pane (#580). A mouse's leave of the window, and its cancel with no hold on, reach the shell once,
+notebook view, but for a press on the toolbar where it floats over a sidebar; a mouse's or a pen's press over a sidebar
+does nothing. Over a sidebar pane of the strip, where no leaf lies, that news also shapes the pointer and shows the
+toolbar for a mouse's enter or move with no mouse button held, so that news hovers nothing while any mouse button is
+held, as when a press a row or the toolbar holds passes over a pane (#580). A mouse's leave of the window, and its cancel with no hold on, reach the shell once,
 as the leave the kit gives the hovered leaf, which clears the new note control's hover; a mouse that leaves from over a
 sidebar pane of the strip, where no leaf lies, left the leaf when it moved onto the pane, so there is nothing hovered
-left to clear. The root's news of every pointer takes a mouse's cancel with no mouse button held and ends a selection
+left to clear. A leave leaves the pointer's shape as it was, which the next move over the app area sets again. The root's news of every pointer takes a mouse's cancel with no mouse button held and ends a selection
 still going, while with a button held the leaf that holds the pointer is given the cancel itself (#581). The wrapped
 screen `notebook view screen`, which describes nothing, takes a press of another button than the primary and the
 secondary, a release of any button with no hold on, as the secondary's after a press no view used or the primary's

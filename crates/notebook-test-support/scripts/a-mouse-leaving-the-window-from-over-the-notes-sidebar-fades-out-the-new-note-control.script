@@ -1,6 +1,6 @@
 # The new note control shown under the mouse over the open notes sidebar, whose place runs across the bottom of the
-# notebook view, fades out once the mouse leaves the window past the sidebar, and the pointer takes the shape of what it
-# moves over when it comes back.
+# notebook view, fades out once the mouse leaves the window past the sidebar. The leave leaves the pointer's shape as
+# it was.
 
 note
   body "Milk"
@@ -12,17 +12,13 @@ sidebars at first launch of the app
 
 refresh
 move pointer to 100 670
-expect pointer shape arrow
 wait 300 ms
 refresh
 expect control for new note at 587 655, 26 by 26
 
 pointer leaves at -1 670
+expect pointer shape arrow
 wait 300 ms
 refresh
 expect no control for new note
-
-move pointer to 100 670
-expect pointer shape arrow
-wait 400 ms
-refresh
+expect drawn in 582 650 36 by 36 fill paper 0 0 1200 by 700 and no others

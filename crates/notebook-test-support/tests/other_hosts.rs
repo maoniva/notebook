@@ -13,7 +13,7 @@ use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 use notebook_model::BlockId;
 use notebook_test_support::{
-    DrawnOn, InputMethodInput, MousePhase, PassedOver, ScriptHost, run_script_on,
+    DrawnOn, InputMethodInput, MouseGone, MousePhase, PassedOver, ScriptHost, run_script_on,
 };
 
 use crate::support::remove_kept_library;
@@ -157,6 +157,14 @@ impl ScriptHost for WatchedHost {
         modifiers: Modifiers,
     ) -> EventOutcome {
         ScriptHost::send_mouse(&mut self.host, phase, position, modifiers)
+    }
+
+    fn send_mouse_gone(
+        &mut self,
+        gone: MouseGone,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        ScriptHost::send_mouse_gone(&mut self.host, gone, position)
     }
 
     fn pan_platform_finger(

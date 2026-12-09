@@ -16,8 +16,6 @@ impl ScriptRun {
         let shift = Modifiers::NONE.with(ModifierKey::Shift);
         Ok(match pointer_step {
             PointerStep::Move => self.host.send_mouse(MousePhase::Move, point, none),
-            PointerStep::Leave => self.host.send_mouse(MousePhase::Leave, point, none),
-            PointerStep::Cancel => self.host.send_mouse(MousePhase::Cancel, point, none),
             PointerStep::Press => self.host.send_mouse(MousePhase::Press, point, none),
             PointerStep::Release => self.host.send_mouse(MousePhase::Release, point, none),
             PointerStep::Click | PointerStep::ShiftClick => {

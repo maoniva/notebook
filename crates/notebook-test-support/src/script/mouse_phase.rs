@@ -1,5 +1,4 @@
-/// What a script's mouse does: moves, presses or releases its primary or its secondary button, leaves the window or is
-/// taken away.
+/// What a script's mouse does: moves, or presses or releases its primary or its secondary button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MousePhase {
     /// The mouse moves.
@@ -12,8 +11,4 @@ pub enum MousePhase {
     SecondaryPress,
     /// The secondary button goes up.
     SecondaryRelease,
-    /// The mouse leaves the window.
-    Leave,
-    /// The platform takes the mouse away.
-    Cancel,
 }
