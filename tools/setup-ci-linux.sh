@@ -1,20 +1,21 @@
 #!/bin/sh
 # Installs what the checks of .github/workflows/checks.yml need into the Ubuntu container a job runs in, as root:
 # the system packages, the fonts this machine has, so that text falls back to the same faces as on the owner's
-# Linux machine, rustup with the toolchain of rust-toolchain.toml, and cargo-nextest. The packages come from Ubuntu's
-# archive as it stood on archive_snapshot (snapshot.ubuntu.com), when it held the Linux machine's Mesa and FreeType,
-# since the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4 where the Linux machine has 26.0.8. A
-# pin above every other source takes what the job installed from the archive of today, git before the checkout, back
-# to the snapshot's versions, so the two never mix. The snapshot service answers some requests with 500 or 502, so
-# every fetch is tried again. It
-# prints the versions of Mesa, FreeType and the fonts, which the stored images and the end-to-end frames depend on,
-# and fails when Mesa or FreeType is not the release named below. Move the snapshot and the releases together with
-# the Linux machine's own update.
+# Linux machine, rustup with the toolchain of rust-toolchain.toml, and cargo-nextest. Mesa's packages come at the
+# Linux machine's version, mesa_version, from Ubuntu's archive as it stood on archive_snapshot (snapshot.ubuntu.com),
+# since the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4 where the Linux machine has 26.0.8.
+# Everything else comes from the archive of today, since the snapshot service is slow and answers some requests with
+# 500, 502 or 503: on 9 December 2026 fetching every package from it took an hour and failed. A failed fetch is
+# tried again. It prints the versions of Mesa, FreeType and the fonts, which the stored images and the end-to-end
+# frames depend on, and fails when Mesa or FreeType is not the release named below. Move them together with the
+# Linux machine's own update.
 #
 # Usage: tools/setup-ci-linux.sh
 set -eu
 
 archive_snapshot=20261201T000000Z
+mesa_version=26.0.8-1ubuntu0.3
+mesa_packages="mesa-vulkan-drivers mesa-libgallium libgl1-mesa-dri libegl-mesa0 libglx-mesa0 libgbm1"
 mesa_release=26.0.8
 freetype_release=2.14.2
 
@@ -61,32 +62,37 @@ fonts-urw-base35
 "
 
 export DEBIAN_FRONTEND=noninteractive
-cat >/etc/apt/sources.list.d/ubuntu.sources <<SOURCES
+cat >/etc/apt/sources.list.d/archive-snapshot.sources <<SOURCES
 Types: deb
 URIs: https://snapshot.ubuntu.com/ubuntu/$archive_snapshot
-Suites: resolute resolute-updates resolute-security
-Components: main universe
+Suites: resolute-updates
+Components: main
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 SOURCES
-rm -f /etc/apt/sources.list
-cat >/etc/apt/preferences.d/archive-snapshot <<PREFERENCES
-Package: *
-Pin: origin snapshot.ubuntu.com
-Pin-Priority: 1001
-PREFERENCES
-cat >/etc/apt/apt.conf.d/80-snapshot-retries <<RETRIES
+{
+    echo "Package: *"
+    echo "Pin: origin snapshot.ubuntu.com"
+    echo "Pin-Priority: 100"
+    echo
+    echo "Package: $mesa_packages"
+    echo "Pin: version $mesa_version"
+    echo "Pin-Priority: 1001"
+} >/etc/apt/preferences.d/mesa-of-the-linux-machine
+cat >/etc/apt/apt.conf.d/80-retries <<RETRIES
 Acquire::Retries "8";
 Acquire::Retries::Delay::Maximum "30";
 RETRIES
-index_tries=0
-until apt-get update -qq; do
-    index_tries=$((index_tries + 1))
-    [ "$index_tries" -lt 4 ] || { echo "the snapshot's package lists could not be read" >&2; exit 1; }
-    echo "snapshot.ubuntu.com failed to serve a package list; trying again" >&2
-    sleep 20
-done
-apt-get dist-upgrade -y -qq --allow-downgrades >/dev/null
-apt-get install -y -qq --no-install-recommends $system_packages >/dev/null
+try_apt() {
+    apt_tries=0
+    until apt-get "$@"; do
+        apt_tries=$((apt_tries + 1))
+        [ "$apt_tries" -lt 4 ] || { echo "apt-get $1 failed $apt_tries times" >&2; exit 1; }
+        echo "apt-get $1 failed; trying again with what it fetched" >&2
+        sleep 20
+    done
+}
+try_apt update -qq
+try_apt install -y -qq --no-install-recommends $system_packages >/dev/null
 echo "Versions the stored images depend on:"
 dpkg-query -W -f '  ${Package} ${Version}\n' mesa-vulkan-drivers libfreetype6 libfontconfig1 fonts-noto-color-emoji \
     fonts-noto-cjk fonts-noto-core fonts-dejavu-core
