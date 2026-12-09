@@ -6,9 +6,7 @@ use notebook_app::NotebookApp;
 use notebook_editor::OpenSidebars;
 use notebook_test_support::{make_library_file, notes_of_lines};
 
-use crate::support::{
-    WIDE_WINDOW, mouse, new_test_folder, open_library_file, rounded_rects_drawn,
-};
+use crate::support::{WIDE_WINDOW, mouse, new_test_folder, open_library_file, rounded_rects_drawn};
 
 const NEW_NOTE_CONTROL: Rect = Rect::new(Point::new(582.0, 650.0), Size::new(36.0, 36.0));
 
@@ -43,5 +41,8 @@ fn the_new_note_control_fades_out_when_the_mouse_leaves_the_window_past_an_open_
     host.refresh();
 
     assert_eq!(shown, vec![NEW_NOTE_CONTROL]);
-    assert_eq!(rounded_rects_drawn_on_the_new_note_control(&mut host), vec![]);
+    assert_eq!(
+        rounded_rects_drawn_on_the_new_note_control(&mut host),
+        vec![]
+    );
 }
