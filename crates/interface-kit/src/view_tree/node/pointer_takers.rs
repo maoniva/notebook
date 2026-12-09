@@ -5,20 +5,23 @@ use crate::view_tree::node::Node;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PointerTakers {
-    WithLeaves,
-    ViewsAlone,
+    WithPointerLeaves,
+    WithoutPointerLeaves,
 }
 
 impl<A: Clone + 'static> Node<A> {
     pub(in crate::view_tree) fn takes_pointer_at(&self, point: Point) -> bool {
-        self.pointer_taken_at(point, PointerTakers::WithLeaves) == Some(true)
+        self.pointer_taken_at(point, PointerTakers::WithPointerLeaves) == Some(true)
     }
 
-    pub(in crate::view_tree) fn view_but_a_leaf_takes_pointer_at(&self, point: Point) -> bool {
-        self.pointer_taken_at(point, PointerTakers::ViewsAlone) == Some(true)
+    pub(in crate::view_tree) fn takes_pointer_at_but_for_pointer_leaves(
+        &self,
+        point: Point,
+    ) -> bool {
+        self.pointer_taken_at(point, PointerTakers::WithoutPointerLeaves) == Some(true)
     }
 
-    fn pointer_taken_at(&self, point: Point, counted: PointerTakers) -> Option<bool> {
+    fn pointer_taken_at(&self, point: Point, takers: PointerTakers) -> Option<bool> {
         if self.is_hidden() || !self.rect.contains(point) {
             return None;
         }
@@ -29,7 +32,7 @@ impl<A: Clone + 'static> Node<A> {
             .children
             .iter()
             .rev()
-            .find_map(|child| child.pointer_taken_at(point, counted))
+            .find_map(|child| child.pointer_taken_at(point, takers))
         {
             return Some(taken);
         }
@@ -40,7 +43,8 @@ impl<A: Clone + 'static> Node<A> {
                 wrapped.hit_kind(self.in_own_coordinates(point)) != HitKind::Background
             })
             || self.leaf.as_ref().is_some_and(|leaf| {
-                leaf.takes_focus() || counted == PointerTakers::WithLeaves && leaf.takes_pointer()
+                leaf.takes_focus()
+                    || (takers == PointerTakers::WithPointerLeaves && leaf.takes_pointer())
             }))
         .then_some(true)
     }

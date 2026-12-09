@@ -1,5 +1,8 @@
 use geometry::Point;
-use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
+use host_contract::{
+    App, EventOutcome, HostEventKind, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase,
+};
 use host_shared::offer_thread_working_time_to_time_limit;
 use interface_kit::{Button, KitApp, KitParts, Letters, Row, Theme};
 use text_layout::{Fonts, TextStyle};
@@ -36,6 +39,19 @@ pub fn pointer(kind: PointerKind, phase: PointerPhase, x: f32, y: f32) -> Pointe
 
 pub fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
     pointer(PointerKind::Mouse, phase, x, y)
+}
+
+pub fn mouse_at<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static>(
+    app: &mut KitApp<M, V, A>,
+    millis: u64,
+    phase: PointerPhase,
+    x: f32,
+    y: f32,
+) -> EventOutcome {
+    app.handle_event(crate::view_tree::at(
+        millis,
+        HostEventKind::Pointer(mouse(phase, x, y)),
+    ))
 }
 
 pub fn kit_app_offered_its_thread_s_working_time<

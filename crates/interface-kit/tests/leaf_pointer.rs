@@ -7,17 +7,18 @@ use host_contract::{
 };
 use interface_kit::{DrawContext, KitApp, Leaf, LeafContext, View, column, leaf};
 
-use crate::support::mouse;
+use crate::support::{mouse, mouse_at};
 use crate::view_tree::{Action, Model, Values, at, sized, started_app};
+use interface_kit::{Placing, Style};
 
 thread_local! {
     static POINTER_SEEN: RefCell<Vec<(PointerPhase, Point)>> = const { RefCell::new(Vec::new()) };
     static PRESS_USED: Cell<bool> = const { Cell::new(true) };
 }
 
-struct PointerTaker;
+struct PointerTakingLeaf;
 
-impl Leaf<Action> for PointerTaker {
+impl Leaf<Action> for PointerTakingLeaf {
     fn measure(&self) -> Size {
         Size::new(100.0, 60.0)
     }
@@ -46,29 +47,49 @@ impl Leaf<Action> for PointerTaker {
 fn pointer_taker_under_a_spacer(_: &Values) -> View<Action> {
     column((
         column(()).named("spacer").style(sized(100.0, 40.0)),
-        leaf("pointer taker", PointerTaker),
+        leaf("pointer taker", PointerTakingLeaf),
+    ))
+    .named("root")
+}
+
+fn pointer_taker_under_a_pressable_view(_: &Values) -> View<Action> {
+    column((
+        leaf("pointer taker", PointerTakingLeaf),
+        column(())
+            .named("pressable view")
+            .style(Style {
+                placing: Placing::At(Point::new(0.0, 0.0)),
+                ..sized(40.0, 20.0)
+            })
+            .on_press(Action::PressedOuter),
     ))
     .named("root")
 }
 
 fn started() -> KitApp<Model, Values, Action> {
+    started_with(pointer_taker_under_a_spacer)
+}
+
+fn started_with(root: fn(&Values) -> View<Action>) -> KitApp<Model, Values, Action> {
     POINTER_SEEN.with_borrow_mut(Vec::clear);
     PRESS_USED.set(true);
-    started_app(pointer_taker_under_a_spacer, Size::new(300.0, 200.0), 1.0)
+    started_app(root, Size::new(300.0, 200.0), 1.0)
 }
 
-fn pointer_seen() -> Vec<(PointerPhase, Point)> {
-    POINTER_SEEN.with_borrow(Clone::clone)
-}
-
-fn mouse_at(
+fn secondary_mouse_at(
     app: &mut KitApp<Model, Values, Action>,
     millis: u64,
     phase: PointerPhase,
     x: f32,
     y: f32,
 ) -> EventOutcome {
-    app.handle_event(at(millis, HostEventKind::Pointer(mouse(phase, x, y))))
+    let mut secondary = mouse(phase, x, y);
+    secondary.button = Some(PointerButton::Secondary);
+    app.handle_event(at(millis, HostEventKind::Pointer(secondary)))
+}
+
+fn pointer_seen() -> Vec<(PointerPhase, Point)> {
+    POINTER_SEEN.with_borrow(Clone::clone)
 }
 
 #[test]
@@ -105,9 +126,7 @@ fn a_leaf_that_takes_the_pointer_gets_no_press_beside_it() {
 fn a_secondary_press_on_a_leaf_that_takes_the_pointer_is_not_taken() {
     let mut app = started();
 
-    let mut secondary = mouse(PointerPhase::Down, 20.0, 50.0);
-    secondary.button = Some(PointerButton::Secondary);
-    let outcome = app.handle_event(at(10, HostEventKind::Pointer(secondary)));
+    let outcome = secondary_mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);
 
     assert_eq!(outcome, EventOutcome::Ignored);
     assert_eq!(pointer_seen(), Vec::new());
@@ -126,4 +145,36 @@ fn a_press_that_a_leaf_that_takes_the_pointer_does_not_use_is_not_taken() {
         pointer_seen(),
         vec![(PointerPhase::Down, Point::new(20.0, 10.0))]
     );
+}
+
+#[test]
+fn a_leaf_holding_the_pointer_gets_no_event_of_another_button_and_keeps_the_hold_to_the_primary_release()
+ {
+    let mut app = started();
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 50.0);
+    secondary_mouse_at(&mut app, 20, PointerPhase::Down, 30.0, 50.0);
+    secondary_mouse_at(&mut app, 30, PointerPhase::Up, 30.0, 50.0);
+    mouse_at(&mut app, 40, PointerPhase::Move, 250.0, 150.0);
+    mouse_at(&mut app, 50, PointerPhase::Up, 250.0, 150.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Down, Point::new(20.0, 10.0)),
+            (PointerPhase::Move, Point::new(250.0, 110.0)),
+            (PointerPhase::Up, Point::new(250.0, 110.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_press_on_a_view_over_a_leaf_that_takes_the_pointer_goes_to_the_view() {
+    let mut app = started_with(pointer_taker_under_a_pressable_view);
+
+    let pressed = mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    mouse_at(&mut app, 20, PointerPhase::Up, 10.0, 10.0);
+
+    assert_eq!(pressed, EventOutcome::Handled);
+    assert_eq!(pointer_seen(), Vec::new());
 }

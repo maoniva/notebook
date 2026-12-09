@@ -1,6 +1,8 @@
 # The notebook view's leaf is drawn shifted up by the part of a point the host's scroller lies past a whole
 # point, so it leaves a band of the app area that thin along the bottom; a press there still reaches the notebook
-# view and places the caret, and the drag from it up onto the text stays with the notebook view and selects.
+# view and places the caret, and the drag from it up onto the text stays with the notebook view and selects. It runs
+# as the Mac at a scale of 2, where the scroller can lie half a point past a whole one; the script driver on Linux
+# passes it over.
 library small
 host macos desktop
 app area 1200 by 800 at scale 2

@@ -127,7 +127,8 @@ pub trait Leaf<A>: 'static {
     }
 
     /// Whether a primary press on its rectangle reaches its [`Leaf::pointer`] where no view over it takes the pointer,
-    /// as on a view that runs its own selection. A press other than the primary one does not reach it.
+    /// as on a view that runs its own selection. No event of another button reaches it, not even while it holds the
+    /// pointer.
     fn takes_pointer(&self) -> bool {
         false
     }

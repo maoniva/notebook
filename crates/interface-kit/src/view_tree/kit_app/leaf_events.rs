@@ -82,7 +82,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn mouse_press_taken_at(&self, pointer: &PointerEvent) -> bool {
         pointer.kind == PointerKind::Mouse
-            && self.tree.view_but_a_leaf_takes_pointer_at(pointer.position)
+            && self
+                .tree
+                .takes_pointer_at_but_for_pointer_leaves(pointer.position)
     }
 
     fn press_view_at(&mut self, pointer: &PointerEvent, point: Point) -> bool {
@@ -123,6 +125,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some((leaf, place)) = self.pointer_holder.clone() else {
             return false;
         };
+        if is_of_another_button_than_the_primary(pointer) {
+            return false;
+        }
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
             self.pointer_holder = None;
         }
@@ -284,4 +289,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         });
         Some(document)
     }
+}
+
+fn is_of_another_button_than_the_primary(pointer: &PointerEvent) -> bool {
+    matches!(pointer.phase, PointerPhase::Down | PointerPhase::Up)
+        && pointer
+            .button
+            .is_some_and(|button| button != PointerButton::Primary)
 }
