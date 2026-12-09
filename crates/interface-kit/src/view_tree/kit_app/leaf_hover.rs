@@ -5,7 +5,7 @@ use host_contract::{HostTime, PointerEvent, PointerKind, PointerPhase};
 
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::views_among_wrapped::leave_of;
-use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf::{Leaf, is_same_leaf};
 
 pub(super) struct HoveredLeaf<A> {
     leaf: Rc<dyn Leaf<A>>,
@@ -55,12 +55,4 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         self.pointer_to_leaf(&hover.leaf, hover.leaf_place, &leave_of(pointer), time)
     }
-}
-
-pub(super) fn is_same_leaf<A>(leaf: &Rc<dyn Leaf<A>>, other: &Rc<dyn Leaf<A>>) -> bool {
-    leaf_identity(leaf) == leaf_identity(other)
-}
-
-pub(super) fn leaf_identity<A>(leaf: &Rc<dyn Leaf<A>>) -> *const () {
-    Rc::as_ptr(leaf).cast::<()>()
 }

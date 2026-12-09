@@ -10,7 +10,7 @@ use crate::support::{WIDE_WINDOW, mouse, new_test_folder, open_library_file, rou
 
 const NEW_NOTE_CONTROL: Rect = Rect::new(Point::new(582.0, 650.0), Size::new(36.0, 36.0));
 
-fn rounded_rects_drawn_on_the_new_note_control(
+fn rounded_rects_starting_in_the_new_note_control(
     host: &mut host_test::TestHost<NotebookApp>,
 ) -> Vec<Rect> {
     rounded_rects_drawn(host.force_frame())
@@ -34,7 +34,7 @@ fn the_new_note_control_fades_out_when_the_mouse_leaves_the_window_past_an_open_
     host.send_pointer(mouse(PointerPhase::Move, 100.0, 670.0));
     host.advance_time(Duration::from_millis(300));
     host.refresh();
-    let shown = rounded_rects_drawn_on_the_new_note_control(&mut host);
+    let shown = rounded_rects_starting_in_the_new_note_control(&mut host);
 
     host.send_pointer(mouse(PointerPhase::Leave, -1.0, 670.0));
     host.advance_time(Duration::from_millis(300));
@@ -42,7 +42,7 @@ fn the_new_note_control_fades_out_when_the_mouse_leaves_the_window_past_an_open_
 
     assert_eq!(shown, vec![NEW_NOTE_CONTROL]);
     assert_eq!(
-        rounded_rects_drawn_on_the_new_note_control(&mut host),
+        rounded_rects_starting_in_the_new_note_control(&mut host),
         vec![]
     );
 }

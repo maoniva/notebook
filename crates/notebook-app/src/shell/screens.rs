@@ -13,8 +13,9 @@ use super::screen_events::is_app_event;
 /// views (`docs/design/components.md`, "The kit's views").
 ///
 /// Of the notebook view's input it keeps only what no view or leaf takes yet: a press of a mouse button other than the
-/// primary and the secondary, a secondary release after a press no view used with no hold on, the pull's input and a
-/// host scroller's events, and it offers every event but a scroll to the toolbar row's scroll view first. The notebook
+/// primary and the secondary, a release of any button with no hold on, as the secondary's after a press no view used
+/// or the primary's after a press the leaf did not use, which ends a selection, the pull's input and a host scroller's
+/// events, and it offers every event but a scroll to the toolbar row's scroll view first. The notebook
 /// view's leaf draws it, holds its text input document, says what lies under a point of it and takes its pointer: a
 /// mouse's primary press and what follows it, with the new note control's and the list drag's, its secondary press,
 /// which shows the toolbar, a mouse's enter or move without a press over it, which shapes the pointer, shows the
