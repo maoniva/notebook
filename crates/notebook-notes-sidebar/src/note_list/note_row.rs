@@ -2,8 +2,7 @@ use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, OnceLock};
 
 use interface_kit::{
-    ListRow, ListRowLines, Picture, RowAction, RowActionShows, RowSwipeAction, Theme,
-    with_kit_fonts,
+    ListRow, ListRowLines, Picture, RowAction, RowActionShows, Theme, with_kit_fonts,
 };
 use notebook_model::NoteId;
 
@@ -85,7 +84,7 @@ pub(super) fn row_actions(deleted: bool) -> Vec<RowAction> {
     } else {
         vec![row_action(
             "note list delete",
-            super::DELETE_NOTE,
+            DELETE_NOTE,
             CROSS,
             RowActionShows::OnHover,
         )]
@@ -133,10 +132,6 @@ pub(super) fn note_list_row(
         first_line: preview.unwrap_or(BLANK_NOTE_ROW).to_owned(),
         second_line: Some(second_line),
         actions: row_actions(deleted),
-        swipe: (!deleted).then(|| RowSwipeAction {
-            label: DELETE_NOTE.to_owned(),
-            picture: TRASH,
-        }),
     }
 }
 
