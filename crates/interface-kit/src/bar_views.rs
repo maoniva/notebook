@@ -45,15 +45,21 @@ pub fn bar<A>(theme: Theme, top_left: impl Property<Point>, items: Vec<View<A>>)
         })
 }
 
-/// A button of a bar, which shows `button` and is shown on while a property's value is true.
+/// A button of a bar named `name`, which shows `button` and is shown on while a property's value is true.
 ///
+/// Its name is its own among the views described around it, since it is described by it.
 /// It is filled for what the pointer does to it, and described by the button's role and label, and as on while it is
 /// shown on. It sends its action with [`View::on_release`].
 #[must_use]
-pub fn bar_button<A>(theme: Theme, button: Button, on: impl Property<bool> + Copy) -> View<A> {
+pub fn bar_button<A>(
+    name: &'static str,
+    theme: Theme,
+    button: Button,
+    on: impl Property<bool> + Copy,
+) -> View<A> {
     let size = Size::new(button.width(&theme), f32::from(theme.sizes.control_size));
     let mut view = column(())
-        .named("bar button")
+        .named(name)
         .style(Style {
             width: Length::Fixed(size.width),
             height: Length::Fixed(size.height),

@@ -123,7 +123,7 @@ impl<A: Clone + 'static> Node<A> {
             .or_else(|| {
                 self.press.as_ref().map(|press| PressTarget {
                     path: self.path,
-                    action: &press.sent,
+                    action: &press.action,
                     haptic: self.haptic_on_press,
                     is_row: self.row_key.is_some(),
                 })

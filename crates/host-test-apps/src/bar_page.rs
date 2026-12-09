@@ -19,6 +19,18 @@ pub enum BarPageButton {
     Clear,
 }
 
+impl BarPageButton {
+    /// The word for the button, as the page shows it.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Bold => "Bold",
+            Self::Italic => "Italic",
+            Self::Clear => "Clear",
+        }
+    }
+}
+
 /// Where the bar page's bar has its top left corner.
 pub const BAR_PAGE_BAR: Point = Point::new(20.0, 20.0);
 
@@ -44,7 +56,7 @@ fn lettered(label: &str, letters: &str) -> Button {
 fn pressed_words(pressed: Option<BarPageButton>) -> String {
     pressed.map_or_else(
         || "Nothing Pressed".to_owned(),
-        |button| format!("Pressed {button:?}"),
+        |button| format!("Pressed {}", button.word()),
     )
 }
 
@@ -61,15 +73,12 @@ pub fn bar_page(values: BarPageValues) -> View<ControlsAction> {
             theme,
             BAR_PAGE_BAR,
             vec![
-                bar_button(theme, lettered("Bold", "B"), values.bold_on)
-                    .named("bold button")
+                bar_button("bold button", theme, lettered("Bold", "B"), values.bold_on)
                     .on_release(ControlsAction::BarPressed(BarPageButton::Bold)),
-                bar_button(theme, lettered("Italic", "I"), false)
-                    .named("italic button")
+                bar_button("italic button", theme, lettered("Italic", "I"), false)
                     .on_release(ControlsAction::BarPressed(BarPageButton::Italic)),
                 bar_divider(theme),
-                bar_button(theme, clear, false)
-                    .named("clear button")
+                bar_button("clear button", theme, clear, false)
                     .on_release(ControlsAction::BarPressed(BarPageButton::Clear)),
             ],
         ),

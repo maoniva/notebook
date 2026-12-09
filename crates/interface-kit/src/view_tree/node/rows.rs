@@ -373,9 +373,9 @@ impl<A: Clone + 'static> Node<A> {
     ) -> Self {
         let mut view = set_up_in_scope_for_kit(self.scope, || source.set_up_row(index));
         if view.press.is_none() {
-            view.press = source.press(key).map(|sent| ViewPressParts {
-                sent,
-                sends: PressSends::OnDown,
+            view.press = source.press(key).map(|action| ViewPressParts {
+                action,
+                sends_when: PressSends::OnDown,
             });
         }
         view.name = source.list_name();

@@ -269,8 +269,8 @@ fn press_across<B: 'static, A: 'static>(
     map: &SentMap<B, A>,
 ) -> ViewPressParts<A> {
     ViewPressParts {
-        sent: map.sent(press.sent),
-        sends: press.sends,
+        action: map.sent(press.action),
+        sends_when: press.sends_when,
     }
 }
 

@@ -29,9 +29,9 @@ pub enum PressSends {
 #[derive(Clone, Debug)]
 pub struct ViewPressParts<A> {
     /// What it sends.
-    pub sent: Sent<A>,
+    pub action: Sent<A>,
     /// When it sends it.
-    pub sends: PressSends,
+    pub sends_when: PressSends,
 }
 
 impl<A> View<A> {
@@ -39,8 +39,8 @@ impl<A> View<A> {
     #[must_use]
     pub fn on_press(mut self, action: A) -> Self {
         self.press = Some(ViewPressParts {
-            sent: Sent::Action(action),
-            sends: PressSends::OnDown,
+            action: Sent::Action(action),
+            sends_when: PressSends::OnDown,
         });
         self
     }
@@ -50,8 +50,8 @@ impl<A> View<A> {
     #[must_use]
     pub fn on_release(mut self, action: A) -> Self {
         self.press = Some(ViewPressParts {
-            sent: Sent::Action(action),
-            sends: PressSends::OnRelease,
+            action: Sent::Action(action),
+            sends_when: PressSends::OnRelease,
         });
         self
     }

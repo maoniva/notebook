@@ -36,13 +36,11 @@ mod event_kinds;
 mod focus_at_start;
 mod following;
 mod frame_parts;
+mod held_presses;
 mod leaf_events;
 mod leaf_hover;
 mod overlay_events;
 mod panes_fingers;
-mod release_presses;
-
-use release_presses::HeldPress;
 mod row_holds;
 mod timed_parts;
 mod views_among_wrapped;
@@ -136,8 +134,8 @@ pub struct KitApp<M, V, A> {
     requests: KitRequests<A>,
     leaf_hold: Option<LeafHold<A>>,
     hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
-    held_press: Option<HeldPress>,
-    release_press: Option<release_presses::ReleasePress<A>>,
+    held_press: Option<held_presses::HeldPress>,
+    release_press: Option<held_presses::ReleasePress<A>>,
     text_input_control: Option<ControlId>,
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<String>,

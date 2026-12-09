@@ -11,10 +11,10 @@ use reactive_values::revision;
 use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
-use crate::view_tree::kit_app::release_presses::ReleasePress;
+use crate::view_tree::kit_app::held_presses::{HeldPress, ReleasePress};
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::views_among_wrapped::cancelled;
-use crate::view_tree::kit_app::{HeldPress, KitApp, LeafHold};
+use crate::view_tree::kit_app::{KitApp, LeafHold};
 use crate::view_tree::leaf::{Leaf, LeafIdentity, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
@@ -90,7 +90,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn hover_unless_a_release_press_is_held(&self, pointer: &PointerEvent, point: Option<Point>) {
-        let pressing = self.holds_release_press() && pointer.phase != PointerPhase::Up;
+        let pressing =
+            self.release_press_held_by(pointer.pointer) && pointer.phase != PointerPhase::Up;
         self.tree.set_hovered(
             point.filter(|_| pointer.kind != PointerKind::Finger && !pressing),
             false,
@@ -132,10 +133,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             || self
                 .held_press
                 .is_some_and(|press| press.holds(pointer.pointer))
-            || self
-                .release_press
-                .as_ref()
-                .is_some_and(|press| press.pointer == pointer.pointer)
+            || self.release_press_held_by(pointer.pointer)
             || self
                 .views_pointer
                 .is_some_and(|held| held.holds(pointer.pointer))
@@ -156,8 +154,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         };
         let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
-        let (sends, rect) = (press.sends, press.rect);
+        let (sends, path) = (press.sends, press.path);
         self.let_go_of_held_press();
+        self.let_go_of_release_press();
         held.set(true);
         if sends == PressSends::OnRelease {
             self.release_press = Some(ReleasePress {
@@ -165,7 +164,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 action,
                 haptic,
                 held,
-                rect,
+                path,
             });
             return true;
         }
@@ -189,10 +188,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn let_go_of_held_press(&mut self) {
-        if let Some(press) = self.held_press.take()
-            && press.held.is_live()
-        {
-            press.held.set(false);
+        if let Some(press) = self.held_press.take() {
+            press.let_go();
         }
     }
 

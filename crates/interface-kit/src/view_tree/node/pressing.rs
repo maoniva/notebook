@@ -13,7 +13,7 @@ pub struct ViewPress<'tree, A> {
     pub haptic: Option<Haptic>,
     pub held: Reactive<bool>,
     pub sends: PressSends,
-    pub rect: Rect,
+    pub path: u64,
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -31,12 +31,25 @@ impl<A: Clone + 'static> Node<A> {
                     .as_ref()
                     .zip(self.held)
                     .map(|(press, held)| ViewPress {
-                        action: &press.sent,
+                        action: &press.action,
                         haptic: self.haptic_on_press,
                         held,
-                        sends: press.sends,
-                        rect: self.rect,
+                        sends: press.sends_when,
+                        path: self.path,
                     })
             })
+    }
+
+    /// Where the view of the path `path` lies in the app area, while it is mounted and not hidden.
+    pub fn shown_rect_of_path(&self, path: u64) -> Option<Rect> {
+        if self.is_hidden() {
+            return None;
+        }
+        if self.path == path {
+            return Some(self.rect);
+        }
+        self.children
+            .iter()
+            .find_map(|child| child.shown_rect_of_path(path))
     }
 }

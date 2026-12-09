@@ -1,6 +1,6 @@
-use drawing::{DisplayItem, DisplayList};
-use geometry::{Point, Size};
-use host_contract::{App, EventOutcome, Frame, PointerPhase};
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
+use host_contract::{App, EventOutcome, Frame, HostEventKind, NamedKey, PointerPhase};
 use interface_kit::{
     Button, ControlState, DescribesControls, KitApp, Letters, Role, Row, RowItem, Theme, View, bar,
     bar_button, bar_divider, column, with_kit_fonts,
@@ -8,8 +8,9 @@ use interface_kit::{
 use text_layout::TextStyle;
 
 use crate::view_tree::{
-    Action, Model, Values, drawn_presses, frame_at, pointer_at, presses, started_app,
+    Action, Model, Values, at, drawn_presses, frame_at, pointer_at, presses, started_app,
 };
+use crate::views_among_wrapped::key;
 
 fn lettered(label: &str) -> Button {
     with_kit_fonts(|fonts| {
@@ -21,18 +22,25 @@ fn lettered(label: &str) -> Button {
     })
 }
 
+fn worded(word: &str) -> Button {
+    with_kit_fonts(|fonts| Button::worded(fonts, word, &Theme::LIGHT))
+}
+
 fn three_buttons_and_a_divider(_: &Values) -> View<Action> {
     bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
         vec![
-            bar_button(Theme::LIGHT, lettered("B"), false).on_release(Action::PressedOuter),
-            bar_button(Theme::LIGHT, lettered("I"), true).on_release(Action::PressedInner),
+            bar_button("b button", Theme::LIGHT, lettered("B"), false)
+                .on_release(Action::PressedOuter),
+            bar_button("i button", Theme::LIGHT, lettered("I"), true)
+                .on_release(Action::PressedInner),
             bar_divider(Theme::LIGHT),
-            bar_button(Theme::LIGHT, lettered("U"), false).on_release(Action::Widen),
+            bar_button("u button", Theme::LIGHT, lettered("U"), false).on_release(Action::Widen),
+            bar_button("clear button", Theme::LIGHT, worded("Clear"), false)
+                .on_release(Action::HideInner),
         ],
     )
-    .named("bar")
 }
 
 fn old_row() -> Row {
@@ -42,6 +50,7 @@ fn old_row() -> Row {
             RowItem::Control(lettered("I")),
             RowItem::Divider,
             RowItem::Control(lettered("U")),
+            RowItem::Control(worded("Clear")),
         ],
         Theme::LIGHT,
     );
@@ -144,7 +153,7 @@ fn a_button_sends_its_action_when_let_go_over_it_and_not_when_pressed() {
 
 #[test]
 fn a_press_let_go_away_from_its_button_sends_nothing_and_shows_it_held_only_while_over_it() {
-    let mut app = started_app(three_buttons_and_a_divider, Size::new(400.0, 200.0), 1.0);
+    let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
     let mut row = old_row();
     let mouse = crate::support::mouse;
@@ -153,10 +162,8 @@ fn a_press_let_go_away_from_its_button_sends_nothing_and_shows_it_held_only_whil
     row.handle_pointer(&mouse(PointerPhase::Down, 115.0, 60.0));
     pointer_at(&mut app, 20, PointerPhase::Move, 115.0, 150.0);
     row.handle_pointer(&mouse(PointerPhase::Move, 115.0, 150.0));
-    assert_eq!(
-        drawn(&app.draw_frame(frame_at(30))),
-        drawn_by_the_old_row(&row)
-    );
+    let frame = app.draw_frame(frame_at(30));
+    assert_eq!(drawn_bar(&frame), drawn_by_the_old_row(&row));
     pointer_at(&mut app, 40, PointerPhase::Up, 115.0, 150.0);
 
     assert_eq!(presses_drawn(&mut app, 50), Vec::new());
@@ -198,6 +205,123 @@ fn each_button_is_described_by_its_role_and_label_and_on_while_shown_on() {
             (Role::Button, "B".to_owned(), false),
             (Role::Button, "I".to_owned(), true),
             (Role::Button, "U".to_owned(), false),
+            (Role::Button, "Clear".to_owned(), false),
         ]
     );
+}
+
+fn drawn_bar(frame: &Frame) -> DisplayList {
+    let mut bar_only = DisplayList::new();
+    for item in drawn(frame).items() {
+        if !matches!(item, DisplayItem::FillRect { rect, .. } if rect.size == Size::new(1.0, 1.0)) {
+            bar_only.push(item.clone());
+        }
+    }
+    bar_only
+}
+
+fn fills_in(frame: &Frame, colour: Colour) -> Vec<Rect> {
+    fn gather(items: &DisplayList, colour: Colour, rects: &mut Vec<Rect>) {
+        for item in items.items() {
+            match item {
+                DisplayItem::FillRoundedRect {
+                    rect,
+                    colour: filled,
+                    ..
+                } if *filled == colour => {
+                    rects.push(*rect);
+                }
+                DisplayItem::Clip { items, .. } => gather(items, colour, rects),
+                _ => {}
+            }
+        }
+    }
+    let mut rects = Vec::new();
+    gather(&drawn(frame), colour, &mut rects);
+    rects
+}
+
+const BOLD: Rect = Rect::new(Point::new(105.0, 55.0), Size::new(26.0, 26.0));
+const ITALIC: Rect = Rect::new(Point::new(133.0, 55.0), Size::new(26.0, 26.0));
+
+fn finger(app: &mut TestApp, millis: u64, finger: u64, phase: PointerPhase, x: f32, y: f32) {
+    app.handle_event(at(
+        millis,
+        HostEventKind::Pointer(crate::support::finger_event_of(finger, phase, x, y)),
+    ));
+}
+
+#[test]
+fn a_second_finger_s_press_lets_go_of_the_first_s_which_then_sends_nothing() {
+    let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    finger(&mut app, 10, 1, PointerPhase::Down, 118.0, 68.0);
+    finger(&mut app, 20, 2, PointerPhase::Down, 146.0, 68.0);
+    let both_down = app.draw_frame(frame_at(25));
+    finger(&mut app, 30, 1, PointerPhase::Up, 118.0, 68.0);
+    finger(&mut app, 40, 2, PointerPhase::Up, 146.0, 68.0);
+    let frame = app.draw_frame(frame_at(50));
+
+    assert_eq!(fills_in(&both_down, Theme::LIGHT.held_fill), vec![ITALIC]);
+    assert_eq!(fills_in(&frame, Theme::LIGHT.held_fill), Vec::new());
+    assert_eq!(drawn_presses(&frame), vec![Action::PressedInner]);
+}
+
+#[test]
+fn a_cancelled_press_sends_nothing_and_lets_go() {
+    let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 115.0, 60.0);
+    pointer_at(&mut app, 20, PointerPhase::Cancel, 115.0, 60.0);
+    let frame = app.draw_frame(frame_at(30));
+
+    assert_eq!(fills_in(&frame, Theme::LIGHT.held_fill), Vec::new());
+    assert_eq!(drawn_presses(&frame), Vec::new());
+}
+
+#[test]
+fn a_press_whose_mouse_leaves_the_window_shows_its_button_unheld() {
+    let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 115.0, 60.0);
+    pointer_at(&mut app, 20, PointerPhase::Leave, 115.0, 60.0);
+    let frame = app.draw_frame(frame_at(30));
+
+    assert_eq!(fills_in(&frame, Theme::LIGHT.held_fill), Vec::new());
+}
+
+#[test]
+fn a_finger_s_held_press_leaves_the_mouse_hovering_another_button() {
+    let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    finger(&mut app, 10, 1, PointerPhase::Down, 146.0, 68.0);
+    pointer_at(&mut app, 20, PointerPhase::Move, 118.0, 68.0);
+    let frame = app.draw_frame(frame_at(30));
+
+    assert_eq!(fills_in(&frame, Theme::LIGHT.hovered_fill), vec![BOLD]);
+    assert_eq!(fills_in(&frame, Theme::LIGHT.held_fill), vec![ITALIC]);
+}
+
+#[test]
+fn tab_gives_a_button_the_focus_and_return_sends_its_action() {
+    let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    key(&mut app, 10, NamedKey::Tab);
+    app.draw_frame(frame_at(15));
+    let focused: Vec<String> = app
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .filter(|control| control.states.contains(ControlState::Focused))
+        .map(|control| control.label.clone())
+        .collect();
+    key(&mut app, 20, NamedKey::Enter);
+
+    assert_eq!(focused, vec!["B".to_owned()]);
+    assert_eq!(presses_drawn(&mut app, 30), vec![Action::PressedOuter]);
 }

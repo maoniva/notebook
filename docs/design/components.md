@@ -956,8 +956,11 @@ by the ticket that builds it.
   picture as the old row draws them, so a bar draws as the old row of the same items draws; it is described by the
   button's role and label, and as on while its property is true, so a script finds it as it found the old one. A button
   sends its action with `on_release(action)`: the kit holds it while a primary press on it stays over it, sends the
-  action when that press is let go over it and nothing when it is let go elsewhere or cancelled, and shows no view
-  hovered while such a press is held. Still to come: disabled buttons, the finger's press on the nearest button,
+  action when that press is let go over the view's place then, while the view is still there, and nothing when it is
+  let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a press hovers no
+  view while it does. To match, the old row now draws its dividers among its controls in item order rather than all
+  before them, which changes no pixel since they never overlap. A button takes the keyboard's focus as any described
+  view does, so it needs a name of its own. Still to come: disabled buttons, the finger's press on the nearest button,
   scrolling sideways, segmented controls with their sliding raised fill, and the bar's fade (`docs/not-yet.md`).
 - **The paste control's slot** (#337, #341): `paste_control_slot(place)`, a leaf of no size that emits the slot of
   the platform's paste control where a property says, on a host whose paste control is the platform's, through the
