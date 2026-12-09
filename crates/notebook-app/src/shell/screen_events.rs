@@ -2,6 +2,7 @@ use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostTime, KeyEvent, PointerEvent, RequestId,
     ScrollEvent, ServiceResult, TextCommand,
 };
+use interface_kit::is_host_scroller_move;
 use notebook_editor::NamedAction;
 
 use super::NotebookShell;
@@ -29,10 +30,8 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
 /// notebook view's leaf drained before it was gone.
 pub fn is_taken_by_the_app(event: &HostEvent) -> bool {
     is_app_event(event)
-        || matches!(
-            event.kind,
-            HostEventKind::ScrollerMoved { .. } | HostEventKind::ServiceReply { .. }
-        )
+        || is_host_scroller_move(event)
+        || matches!(event.kind, HostEventKind::ServiceReply { .. })
         || chosen_menu_bar_action(&event.kind).is_some()
 }
 
@@ -80,10 +79,8 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_view_screen_takes(&mut self, event: &HostEvent) -> EventOutcome {
-        let offered_to_toolbar_row = !matches!(
-            event.kind,
-            HostEventKind::Scroll(_) | HostEventKind::ScrollerMoved { .. }
-        );
+        let offered_to_toolbar_row =
+            !matches!(event.kind, HostEventKind::Scroll(_)) && !is_host_scroller_move(event);
         if offered_to_toolbar_row && self.toolbar_row_scroll_view_takes(event) {
             return EventOutcome::Handled;
         }

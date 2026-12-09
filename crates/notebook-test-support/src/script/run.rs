@@ -12,7 +12,7 @@ use stored_images::{DrawnImage, StoredImages};
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
-use crate::script::controls_run::{check_actions_applied, check_every_value};
+use crate::script::controls_run::check_every_value;
 use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
@@ -368,9 +368,7 @@ impl ScriptRun {
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
-            Expectation::ActionsApplied(expected) => {
-                check_actions_applied(self.host.app().actions_applied(), expected)
-            }
+            Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
             Expectation::Saving(saving) => self.check_saving(saving),
             Expectation::NoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Expectation::Window(window) => self.check_window(window),

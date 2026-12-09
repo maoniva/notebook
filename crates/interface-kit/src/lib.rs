@@ -91,7 +91,9 @@ pub use outline::rounded_path;
 pub use panes::{Pane, PanePlace, Panes, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PlacedRow, PointerLook, Row, RowItem, RowResponse, bar_row};
-pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};
+pub use scroll_view::{
+    FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView, is_host_scroller_move,
+};
 pub use side_panels::{SidePanelsPlace, side_panels};
 pub use sidebars::{
     DrawnSidebarButton, DrawnSidebarPanel, OpenSidebars, SidebarPlace, SidebarPlaces, SidebarSide,
