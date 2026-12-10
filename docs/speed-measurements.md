@@ -857,6 +857,37 @@ each was presented in one frame. The after reports are kept in
   nothing outside the kit shows it and so no test can. #560 waits for the slices split out of it.
 - **The Mac** was not measured: no conclusion here waits on it.
 
+### A typed key with the unchanged branches left out of the frame's walks
+
+Measured on 10 December 2026 by ticket #668, on Linux with the build switch `part-timing` on, at one sitting at load
+averages of 5 to 6 over five minutes falling to 4.9. "Before" is `9e3dfbb5`, two runs of `livetree task speed-typing`;
+"after" is `965d349c`, three runs. In every run 200 keys were typed and each was presented in one frame. The reports
+are kept in `/var/tmp/notebook-rust/speed-typing-branches-668`.
+
+| Milliseconds | Before | After |
+|---|---|---|
+| Handling the key: the edit, median | 1.86, 1.88 | 1.84, 1.86, 1.85 |
+| The frame's app part, median | 1.31, 1.29 | 0.75, 0.76, 0.74 |
+| The work for one keystroke, median | 3.21, 3.25 | 2.59, 2.65, 2.62 |
+| The work for one keystroke, 95 in 100 within | 3.68, 3.58 | 3.17, 2.94, 2.99 |
+
+| Part, median in milliseconds | Before | After |
+|---|---|---|
+| `layout` | 0.395, 0.381 | 0.066, 0.066, 0.066 |
+| `view_tree_update` inside it | 0.076, 0.074 | 0.043, 0.043, 0.043 |
+| `display_list` | 0.238, 0.233 | 0.040, 0.040, 0.040 |
+| `keep_frame_copy` | 0.062, 0.060 | 0.022, 0.023, 0.022 |
+| `show_focus` | 0.073, 0.072 | 0.080, 0.081, 0.079 |
+| `gather_drawn_again` | 0.018, 0.018 | 0.025, 0.025, 0.024 |
+
+- **What was cut.** The walks of the layout and of drawing leave out each branch of the tree nothing changed
+  (`docs/design/components.md`, "The frame"). Keeping the frame takes less too, since freeing the one before it frees
+  only the groups drawn again. The two parts that still visit every view, `show_focus` and `gather_drawn_again`, take a
+  little longer, likely because the walks that ran before them brought the views into the processor's cache.
+- **What is left.** Two of the three runs were within the budget of 3 ms for 95 in 100 keys and one 0.17 ms over it.
+  #560 measures the whole once #669 has merged.
+- **The Mac** was not measured: no conclusion here waits on it.
+
 ## Instruction counts on the test host
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind

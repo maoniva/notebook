@@ -71,6 +71,7 @@ pub struct KeptBranch {
     updated_at: u64,
     placed_at: u64,
     drawn_at: u64,
+    reads_gathered_at: Option<u64>,
     place: Option<BranchPlace>,
     drawing: Option<BranchDrawing>,
     drawing_reused: bool,
@@ -84,6 +85,7 @@ impl KeptBranch {
             updated_at: 0,
             placed_at: 0,
             drawn_at: 0,
+            reads_gathered_at: None,
             place: None,
             drawing: None,
             drawing_reused: false,
@@ -111,6 +113,10 @@ impl KeptBranch {
         self.placed_at = revision();
         self.visited_since_drawn = true;
         true
+    }
+
+    fn reads_may_differ(&self) -> bool {
+        (self.reads_gathered_at).is_none_or(|stamp| self.reads.changed_after(stamp))
     }
 
     fn kept_drawing(&self, surroundings: BranchSurroundings) -> Option<&BranchDrawing> {
@@ -169,9 +175,8 @@ impl<A: Clone + 'static> Node<A> {
         let mut branch_content = LayerContent::new(content.place);
         let group = draw(self, &mut branch_content);
         content.take_in(&branch_content, Point::new(0.0, 0.0));
-        let reads = Rc::new(self.branch_reads());
+        self.gather_branch_reads_that_may_differ();
         if let Some(branch) = &mut self.kept_branch {
-            branch.reads = reads;
             branch.visited_since_drawn = false;
             branch.drawn_at = drawn_at;
             branch.drawing_reused = false;
@@ -188,11 +193,17 @@ impl<A: Clone + 'static> Node<A> {
         (self.kept_branch.as_ref()).is_some_and(|branch| branch.drawing_reused)
     }
 
-    fn branch_reads(&self) -> BranchReads {
+    fn gather_branch_reads_that_may_differ(&mut self) {
+        if !(self.kept_branch.as_ref()).is_some_and(|branch| branch.reads_may_differ()) {
+            return;
+        }
         let mut reads = BranchReads::default();
         self.gather_branch_reads(&mut reads);
         reads.own.drop_repeats();
-        reads
+        if let Some(branch) = &mut self.kept_branch {
+            branch.reads = Rc::new(reads);
+            branch.reads_gathered_at = Some(revision());
+        }
     }
 
     fn gather_branch_reads(&self, reads: &mut BranchReads) {
