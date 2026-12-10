@@ -804,34 +804,36 @@ toolbar and menus in `draw_over_notes`) and keeps the frame drawn (`keep_drawn_f
 ### A typed key with the kit's work around it cut
 
 Measured on 10 December 2026 by ticket #560, on Linux with the build switch `part-timing` on. "Before" is `e005519d`,
-after #539, two runs of `livetree task speed-typing`; "after" is `20b3d1c4`, three runs at one sitting after a run that
-built it, at load averages of 3.63 falling to 1.51. The load before was not noted. In every run 200 keys were typed and
-each was presented in one frame. The after reports are kept in `/var/tmp/notebook-rust/speed-typing-kit-work-560`.
+after #539, two runs of `livetree task speed-typing`; "after" is `95b9c8c1`, three runs at one sitting after a run that
+built it, at load averages of 2.66 falling to 1.73. The load before was not noted. In every run 200 keys were typed and
+each was presented in one frame. The after reports are kept in
+`/var/tmp/notebook-rust/speed-typing-kit-work-560-guard-dropped`.
 
 | Milliseconds | Before | After |
 |---|---|---|
-| Handling the key: the edit, median | 2.27, 2.34 | 1.86, 1.85, 1.91 |
-| The frame's app part, median | 1.97, 2.03 | 1.27, 1.27, 1.29 |
-| The work for one keystroke, median | 4.25, 4.38 | 3.19, 3.13, 3.21 |
-| The work for one keystroke, 95 in 100 within | 4.79, 5.08 | 3.91, 3.58, 3.66 |
+| Handling the key: the edit, median | 2.27, 2.34 | 1.90, 1.90, 1.83 |
+| The frame's app part, median | 1.97, 2.03 | 1.35, 1.32, 1.31 |
+| The work for one keystroke, median | 4.25, 4.38 | 3.28, 3.25, 3.19 |
+| The work for one keystroke, 95 in 100 within | 4.79, 5.08 | 3.69, 3.74, 3.77 |
 
 | Part, median in milliseconds | Before | After |
 |---|---|---|
-| `apply_key` | 0.546, 0.548 | 0.150, 0.151, 0.148 |
-| `route_event` inside it | not timed | 0.077, 0.078, 0.076 |
-| `stamp_values` inside it | 0.033, 0.033 | 0.036, 0.036, 0.035 |
-| `advance_leaves_and_scrollers` | 0.645, 0.657 | 0.167, 0.161, 0.168 |
-| `advance_frame`, the shell's, inside it | not timed | 0.150, 0.145, 0.150 |
-| `load_around_viewport` inside `advance_frame` | not timed | 0.056, 0.055, 0.054 |
-| `place_note_list` inside `advance_frame` | not timed | 0.055, 0.052, 0.055 |
+| `apply_key` | 0.546, 0.548 | 0.150, 0.149, 0.151 |
+| `route_event` inside it | not timed | 0.078, 0.077, 0.077 |
+| `stamp_values` inside it | 0.033, 0.033 | 0.035, 0.035, 0.037 |
+| `advance_leaves_and_scrollers` | 0.645, 0.657 | 0.163, 0.165, 0.166 |
+| `advance_leaves` inside it | not timed | 0.155, 0.157, 0.158 |
+| `advance_frame`, the shell's, inside `advance_leaves` | not timed | 0.147, 0.148, 0.149 |
+| `load_around_viewport` inside `advance_frame` | not timed | 0.055, 0.055, 0.056 |
+| `place_note_list` inside `advance_frame` | not timed | 0.052, 0.053, 0.054 |
 | `advance_scrollers` | not timed | 0.007, 0.007, 0.007 |
-| `type_over_selection` | 1.494, 1.548 | 1.481, 1.478, 1.540 |
-| The frame's `stamp_values` | 0.209, 0.211 | 0.211, 0.216, 0.213 |
-| `layout` | 0.328, 0.339 | 0.400, 0.401, 0.402 |
-| `tell_views_followers_and_end_stale_focus_wait` | 0.100, 0.106 | 0.038, 0.037, 0.037 |
-| `show_focus` | 0.064, 0.066 | 0.018, 0.017, 0.018 |
-| `display_list` | 0.322, 0.336 | 0.241, 0.241, 0.244 |
-| `keep_frame_copy` | 0.133, 0.132 | 0.060, 0.062, 0.064 |
+| `type_over_selection` | 1.494, 1.548 | 1.506, 1.514, 1.460 |
+| The frame's `stamp_values` | 0.209, 0.211 | 0.213, 0.213, 0.213 |
+| `layout` | 0.328, 0.339 | 0.396, 0.397, 0.398 |
+| `tell_views_followers_and_end_stale_focus_wait` | 0.100, 0.106 | 0.037, 0.037, 0.037 |
+| `show_focus` | 0.064, 0.066 | 0.073, 0.074, 0.072 |
+| `display_list` | 0.322, 0.336 | 0.248, 0.235, 0.236 |
+| `keep_frame_copy` | 0.133, 0.132 | 0.065, 0.060, 0.062 |
 
 - **The steps, before.** The steps were first found by sampling the program with `perf` while it typed, on a build with
   frame pointers, whose times are a little longer. `advance_leaves_and_scrollers` was all but the shell's
@@ -840,15 +842,18 @@ each was presented in one frame. The after reports are kept in `/var/tmp/noteboo
   the views 0.20 ms, both describing every view with its words and place; checking whether any view's reads changed
   0.29 ms; and `show_focus` 0.20 ms.
 - **What was cut.** A note list row is worked out again only when its note, the day, the note order or the width
-  changes; every row is when the notes listed or their sequence change, or the list turns to or from deleted notes. A key that moves no focus asks the views only which controls they describe. A key or event that nothing
-  took and that changed no value leaves the views' reads, focus and followers alone. A typed letter is such a key, the
-  edit being the notebook view's own, so `tell_followers_of_views`, `show_focus` and `check_reads_changed` never run in
-  its `apply_key`. A display list's clone shares its items, so keeping the frame copies none.
+  changes; every row is when the notes listed or their sequence change, or the list turns to or from deleted notes. A
+  key that moves no focus asks the views only which controls they describe. A key or event that nothing took and that
+  changed no value leaves the views' reads, focus and followers alone. A typed letter is such a key, the edit being the
+  notebook view's own, so `tell_followers_of_views`, `show_focus` and `check_reads_changed` never run in its
+  `apply_key`. A display list's clone shares its items, so keeping the frame copies none.
 - **What `keep_frame_copy` still holds** is freeing the frame kept before, and `layout` takes longer than it did, likely
   because the walks that ran before it in a key brought the views into the processor's cache.
-- **What is left.** The work for one keystroke is 0.58 to 0.91 ms over its budget of 3 ms for 95 in 100 keys. The edit
-  itself, `apply_typed_text`, is 1.39 to 1.46 ms of it. The largest of the kit's work is the frame's walk of the view
-  tree, `layout` and `display_list`, 0.64 ms, which still visits every view; #560 waits for the slices split out of it.
+- **What is left.** The work for one keystroke is 0.69 to 0.77 ms over its budget of 3 ms for 95 in 100 keys. The edit
+  itself, `apply_typed_text`, is 1.38 to 1.43 ms of it. The largest of the kit's work is the frame's walk of the view
+  tree, `layout` and `display_list`, 0.63 ms, which still visits every view. `show_focus` would fall to 0.02 ms if a
+  view that shows no focus, and showed none, wrote nothing, as three runs of `59fae906` showed; that was dropped, since
+  nothing outside the kit shows it and so no test can. #560 waits for the slices split out of it.
 - **The Mac** was not measured: no conclusion here waits on it.
 
 ## Instruction counts on the test host
