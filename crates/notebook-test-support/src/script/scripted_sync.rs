@@ -62,9 +62,9 @@ impl ScriptedSync {
         (scripted, engine)
     }
 
-    /// Sends the app a remote change that puts `text` in `block`, keeping the rest of the block as stored, against
-    /// the change number the change queue holds for it now, and wakes the app.
-    pub fn put_block_text(&mut self, block: BlockId, text: &str) -> Result<(), String> {
+    /// A remote change to send the app that puts `text` in `block`, keeping the rest of the block as stored, against
+    /// the change number the change queue holds for it now.
+    pub fn change_of_block_text(&mut self, block: BlockId, text: &str) -> Result<ToApp, String> {
         let stored = self.read_stored(ContentId::Block(block))?;
         let Some(Content::Block(note_block)) = stored.content else {
             return Err(format!("the library file holds no block {block:?}"));
@@ -80,15 +80,13 @@ impl ScriptedSync {
         });
         let item = RemoteItem::alone(id, Some(value), stored.change_number, false);
         self.changes_sent += 1;
-        let message = ToApp::RemoteChange {
+        Ok(ToApp::RemoteChange {
             change: RemoteChangeNumber(self.changes_sent),
             remote_change: RemoteChange {
                 items: vec![item],
                 receipt: Box::new(NoReceipt),
             },
-        };
-        self.send(message);
-        Ok(())
+        })
     }
 
     /// Sends the app `message` and wakes it, as an engine's thread does.

@@ -94,9 +94,10 @@ read, and the check fails screen code that calls it too, as it does `set_up_in_s
 
 - **The check switch.** While it is on, every live derived value that is up to date is worked out again at the end of
   each frame, and the frame fails naming the first whose result differs from the kept one: a read that went untracked.
-  Every script runs with it on. A derived value not read since the last write or drop is skipped: it has no kept
-  result for this revision to compare. The next read brings it up to date, and the check covers it from then. Working a
-  value out again does not count as one of its runs, though a derived value it reads may be brought up to date.
+  Every script runs with it on, except one that counts instructions (`scripts.md`, "Scripts that count instructions").
+  A derived value not read since the last write or drop is skipped: it has no kept result for this revision to
+  compare. The next read brings it up to date, and the check covers it from then. Working a value out again does not
+  count as one of its runs, though a derived value it reads may be brought up to date.
 - **A write made while a derived value runs** panics in debug builds, naming the value written and the derived value
   that ran. A derived value has no effects.
 - **The time limit** (#325): a derived value, or a worker value's inputs, whose own run takes longer than the limit
