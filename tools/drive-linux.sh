@@ -10,7 +10,8 @@
 # most_not_run_on_several_devices below allow, which a full run on Linux set, so a change that quietly stops scripts
 # from running on the real program fails it. Run it through `livetree task drive`, with script names after `--`.
 # DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of the processors unless set. A run ends with the time each
-# script took, slowest first, in script-times.txt of its folder, and prints the slowest 20.
+# script took, slowest first, in script-times.txt of its folder, and prints the slowest 20. Each generated library
+# the scripts name is made once, in the run's generated-libraries/, and each script runs on a copy of it.
 #
 # Usage: tools/drive-linux.sh [script-name ...]
 set -eu
@@ -26,7 +27,8 @@ scripts_at_once=${DRIVE_SCRIPTS_AT_ONCE:-$(( $(nproc) / 3 ))}
 [ "$scripts_at_once" -ge 1 ] || scripts_at_once=1
 
 cd "$repository_root"
-cargo build --locked -p notebook-script-driver --bin notebook-script-driver
+cargo build --locked -p notebook-script-driver -p notebook-test-support --bin notebook-script-driver \
+    --bin generate-library
 
 if [ "$#" -eq 0 ]; then
     set -- $(ls "$scripts_folder" | sed -n 's/\.script$//p')
@@ -48,6 +50,16 @@ longest_first=$(
         echo "$(last_frame_log_size "$name") $name"
     done | sort -k1,1nr -k2,2 | cut -d' ' -f2
 )
+
+generated_libraries_folder="$run_folder/generated-libraries"
+generating=
+for recipe in $(sed -n 's/^library \([a-z]*\)$/\1/p' "$scripts_folder"/*.script | sort -u | grep -vx empty); do
+    target/debug/generate-library "$recipe" --path "$generated_libraries_folder/$recipe.sqlite" >/dev/null &
+    generating="$generating $!"
+done
+for pid in $generating; do
+    wait "$pid"
+done
 
 workers_folder="$run_folder/workers"
 mkdir "$workers_folder"
@@ -85,6 +97,7 @@ run_worker() {
         status=0
         started=$(date +%s%N)
         env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_DRAWN_IMAGES_FOLDER="$run_folder/drawn-images" \
+            NOTEBOOK_GENERATED_LIBRARIES_FOLDER="$generated_libraries_folder" \
             target/debug/notebook-script-driver "$scripts_folder/$name.script" "$output_folder" || status=$?
         echo "$status" >"$workers_folder/taken-$name/status"
         echo "$(( ($(date +%s%N) - started) / 1000000 ))" >"$workers_folder/taken-$name/milliseconds"

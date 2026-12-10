@@ -29,7 +29,7 @@ use crate::script::{Failure, OpenScriptHost};
 use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
-use sync_checks::prepared_library;
+use sync_checks::{prepared_library, scene_library_made_once};
 
 mod block_checks;
 mod clipboard_checks;
@@ -118,7 +118,9 @@ impl ScriptRun {
             .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
         let path = library_folder.path().join("library.sqlite");
         let names = LibraryNames::of(&save);
-        let mut sync = prepared_library(save, &path, device).map_err(failure)?;
+        let made_once = scene_library_made_once(scene);
+        let mut sync =
+            prepared_library(save, made_once.as_deref(), &path, device).map_err(failure)?;
         let storage = RecordedStorage::default();
         let app_settings = AppSettings::of(scene);
         let mut scripted_sync = None;

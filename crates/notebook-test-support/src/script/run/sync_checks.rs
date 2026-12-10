@@ -4,13 +4,16 @@ use notebook_model::NoteId;
 use sync_protocol::LibraryId;
 use sync_test_server::contract::ContractServer;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use notebook_store::Save;
 use notebook_sync_contract::ToApp;
 
-use crate::generated_library::make_library_file;
+use crate::generated_library::{
+    copy_library_file, library_made_once_for_the_run, make_library_file,
+};
 use crate::script::run::{DeviceSync, ScriptRun};
+use crate::script::scene::{Scene, SceneLibrary};
 use crate::script::sync_steps::SyncStep;
 use crate::sync_harness::{AppSide, RoundDone, RoundEnd};
 
@@ -203,16 +206,31 @@ pub struct DeviceStart<'a> {
     pub apart: bool,
 }
 
+/// The file of the scene's generated library made once for the run, when the scene names a recipe and the run
+/// made each once.
+pub fn scene_library_made_once(scene: &Scene) -> Option<PathBuf> {
+    match &scene.library {
+        SceneLibrary::Generated(recipe) => library_made_once_for_the_run(recipe),
+        _ => None,
+    }
+}
+
 /// Makes the library file at `path`: the scene's, `save`, for a run of one device, for the device that holds it
 /// first, which then starts a library and pushes it, and for a device that starts apart, which syncs nothing before
-/// its app launches; a new file, which joins the library and pulls it, for every other device.
+/// its app launches; a new file, which joins the library and pulls it, for every other device. The scene's library is
+/// a copy of `made_once` when that names the file of its recipe made once for the run.
 pub fn prepared_library(
     save: Save,
+    made_once: Option<&Path>,
     path: &Path,
     device: Option<DeviceStart<'_>>,
 ) -> Result<Option<DeviceSync>, String> {
     let made = |save| {
-        make_library_file(save, path)
+        made_once
+            .map_or_else(
+                || make_library_file(save, path),
+                |made_once| copy_library_file(made_once, path),
+            )
             .map_err(|error| format!("the library cannot be made: {error}"))
     };
     let Some(DeviceStart {
