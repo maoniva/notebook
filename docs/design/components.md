@@ -961,8 +961,15 @@ by the ticket that builds it.
   let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a press hovers no
   view while it does. To match, the old row now draws its dividers among its controls in item order rather than all
   before them, which changes no pixel since they never overlap. A button takes the keyboard's focus as any described
-  view does, so it needs a name of its own. Still to come: disabled buttons, the finger's press on the nearest button,
-  scrolling sideways, segmented controls with their sliding raised fill, and the bar's fade (`docs/not-yet.md`).
+  view does, so it needs a name of its own. `scrolled_bar(theme, top_left, BarScroll { scroller, width, offset_kept_in },
+  items)` is the same bar as wide as a property says (#616), which scrolls its items sideways through a `scroll_view`
+  cut to its capsule when they are wider: in the host's scroller of that name, with no scroll bar, or by a wheel, a
+  trackpad and a finger's drag over it, and writes how far into `offset_kept_in` if given one. A press held on a button
+  that a scroll view takes over for a finger's drag is let go and sends nothing. A press is over its button where the
+  button shows, so it follows the button as the bar scrolls and ends at the bar's edge. A button scrolled partly out is
+  described cut to the bar, and one wholly out at the bar's nearer end with no width, as the old row's is. Still to
+  come: disabled buttons, the finger's press on the nearest button, segmented controls with their sliding raised fill,
+  and the bar's fade (`docs/not-yet.md`).
 - **The paste control's slot** (#337, #341): `paste_control_slot(place)`, a leaf of no size that emits the slot of
   the platform's paste control where a property says, on a host whose paste control is the platform's, through the
   leaf trait's `paste_control`: the first such view in tree order that gives one. The slot goes at the end of the

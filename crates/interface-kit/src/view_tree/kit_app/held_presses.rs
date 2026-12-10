@@ -96,10 +96,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             && (pointer.phase == PointerPhase::Cancel
                 || pointer.phase == PointerPhase::Up
                     && pointer.button == Some(PointerButton::Primary))
-            && self
-                .release_press
-                .as_ref()
-                .is_some_and(|press| press.holds(pointer.pointer))
+        {
+            self.let_go_of_release_press_held_by_the_pointer_of(event);
+        }
+    }
+
+    pub(super) fn let_go_of_release_press_held_by_the_pointer_of(&mut self, event: &HostEvent) {
+        if let HostEventKind::Pointer(pointer) = &event.kind
+            && self.release_press_held_by(pointer.pointer)
         {
             self.let_go_of_release_press();
         }

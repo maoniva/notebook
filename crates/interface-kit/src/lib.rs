@@ -59,7 +59,7 @@ pub use animation::{
 };
 pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
-pub use bar_views::{bar, bar_button, bar_divider};
+pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
 pub use button::{Button, ButtonShape, Letters};
 pub use calendar::{
     Calendar, CalendarContent, CalendarDay, CalendarResponse, CalendarWords, Weekday,

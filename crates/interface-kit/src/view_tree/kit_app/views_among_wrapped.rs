@@ -89,6 +89,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mut taken_by_wrapped = settled.is_some();
         let taken_by_scroller =
             (!taken_by_wrapped || is_about_the_app(event)) && self.tree.offer_to_scrollers(event);
+        if taken_by_scroller {
+            self.let_go_of_release_press_held_by_the_pointer_of(event);
+        }
         let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(event);
         let taken_by_views = self.route_to_views(event, input_taken) || taken_by_scroller;
         self.let_go_of_release_press_when_its_pointer_lifts(event);

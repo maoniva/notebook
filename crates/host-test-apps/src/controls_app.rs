@@ -99,7 +99,10 @@ pub enum ControlsPage {
     /// The kit's bar of controls: a bar at [`crate::BAR_PAGE_BAR`], named `bar`, holding the buttons "Bold" and
     /// "Italic", showing "B" and "I", a divider and the worded button "Clear", named `bold button`, `italic button` and
     /// `clear button`, each sending its press when let go over it; "Bold" is shown on after an odd number of its presses.
-    /// Below the bar the words "Nothing Pressed", or "Pressed" and the button pressed last, named `pressed words`.
+    /// Below the bar the words "Nothing Pressed", or "Pressed" and the button pressed last, named `pressed words`. At
+    /// [`crate::BAR_PAGE_NARROW_BAR`] a second bar, [`crate::BAR_PAGE_NARROW_BAR_WIDTH`] wide, scrolls its buttons
+    /// "Underline", "Strikethrough", "Select All" and "Cut" sideways, in the scroller `narrow bar` on a host with
+    /// scrollers.
     Bar,
 }
 

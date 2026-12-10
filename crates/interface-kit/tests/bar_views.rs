@@ -15,7 +15,7 @@ use crate::view_tree::{
 };
 use crate::views_among_wrapped::key;
 
-fn lettered(label: &str) -> Button {
+pub fn lettered(label: &str) -> Button {
     with_kit_fonts(|fonts| {
         let letters = Letters {
             text: label,
@@ -25,28 +25,30 @@ fn lettered(label: &str) -> Button {
     })
 }
 
-fn worded(word: &str) -> Button {
+pub fn worded(word: &str) -> Button {
     with_kit_fonts(|fonts| Button::worded(fonts, word, &Theme::LIGHT))
+}
+
+pub fn four_buttons_with_a_divider_among_them() -> Vec<View<Action>> {
+    vec![
+        bar_button("b button", Theme::LIGHT, lettered("B"), false).on_release(Action::PressedOuter),
+        bar_button("i button", Theme::LIGHT, lettered("I"), true).on_release(Action::PressedInner),
+        bar_divider(Theme::LIGHT),
+        bar_button("u button", Theme::LIGHT, lettered("U"), false).on_release(Action::Widen),
+        bar_button("clear button", Theme::LIGHT, worded("Clear"), false)
+            .on_release(Action::HideInner),
+    ]
 }
 
 fn three_buttons_and_a_divider(_: &Values) -> View<Action> {
     bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
-        vec![
-            bar_button("b button", Theme::LIGHT, lettered("B"), false)
-                .on_release(Action::PressedOuter),
-            bar_button("i button", Theme::LIGHT, lettered("I"), true)
-                .on_release(Action::PressedInner),
-            bar_divider(Theme::LIGHT),
-            bar_button("u button", Theme::LIGHT, lettered("U"), false).on_release(Action::Widen),
-            bar_button("clear button", Theme::LIGHT, worded("Clear"), false)
-                .on_release(Action::HideInner),
-        ],
+        four_buttons_with_a_divider_among_them(),
     )
 }
 
-fn old_row() -> Row {
+pub fn old_row() -> Row {
     let mut row = Row::of_items(
         vec![
             RowItem::Control(lettered("B")),
@@ -90,13 +92,13 @@ fn flattened(items: &DisplayList, into: &mut DisplayList) {
     }
 }
 
-fn drawn(frame: &Frame) -> DisplayList {
+pub fn drawn(frame: &Frame) -> DisplayList {
     let mut items = DisplayList::new();
     flattened(&frame.display_list, &mut items);
     items
 }
 
-fn drawn_by_the_old_row(row: &Row) -> DisplayList {
+pub fn drawn_by_the_old_row(row: &Row) -> DisplayList {
     let mut items = DisplayList::new();
     row.draw(&mut items);
     items
@@ -136,9 +138,9 @@ fn bar_and_presses(values: &Values) -> View<Action> {
     column((three_buttons_and_a_divider(values), presses(values)))
 }
 
-type TestApp = KitApp<Model, Values, Action>;
+pub type TestApp = KitApp<Model, Values, Action>;
 
-fn presses_drawn(app: &mut TestApp, millis: u64) -> Vec<Action> {
+pub fn presses_drawn(app: &mut TestApp, millis: u64) -> Vec<Action> {
     drawn_presses(&app.draw_frame(frame_at(millis)))
 }
 
@@ -226,7 +228,7 @@ fn drawn_without_press_marks(frame: &Frame) -> DisplayList {
     bar_only
 }
 
-fn fills_in(frame: &Frame, colour: Colour) -> Vec<Rect> {
+pub fn fills_in(frame: &Frame, colour: Colour) -> Vec<Rect> {
     fn gather(items: &DisplayList, colour: Colour, rects: &mut Vec<Rect>) {
         for item in items.items() {
             match item {
@@ -250,7 +252,7 @@ fn fills_in(frame: &Frame, colour: Colour) -> Vec<Rect> {
 const BOLD: Rect = Rect::new(Point::new(105.0, 55.0), Size::new(26.0, 26.0));
 const ITALIC: Rect = Rect::new(Point::new(133.0, 55.0), Size::new(26.0, 26.0));
 
-fn finger(app: &mut TestApp, millis: u64, event: PointerEvent) {
+pub fn finger(app: &mut TestApp, millis: u64, event: PointerEvent) {
     app.handle_event(at(millis, HostEventKind::Pointer(event)));
 }
 

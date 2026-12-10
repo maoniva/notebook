@@ -18,7 +18,7 @@ mod store_page;
 mod views_page;
 
 pub use animation_page::{AnimationAction, BOX_TRAVEL, EASED_MOVE_MILLIS, MoveKind};
-pub use bar_page::{BAR_PAGE_BAR, BarPageButton};
+pub use bar_page::{BAR_PAGE_BAR, BAR_PAGE_NARROW_BAR, BAR_PAGE_NARROW_BAR_WIDTH, BarPageButton};
 pub use calendar_page::CALENDAR_BUTTON;
 pub use controls_app::{
     ControlsAction, ControlsApp, ControlsPage, LIST_PAGE_ROOM, LIST_PAGE_ROWS, LIST_PAGE_WIDTH,
