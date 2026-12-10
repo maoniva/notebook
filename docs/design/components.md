@@ -327,7 +327,7 @@ kit's text leaf lays its words out on one line through `text-layout` (ADR 0005) 
 words lays it out and measures it again.
 
 A leaf may follow the kit's keyboard focus (#569). One that says it follows the views (`follows_views`) is told
-through `follow_views` what the views describe and where the kit's focus is, a `ViewsSeen`, after each event and
+through `follow_views` which controls the views describe and where the kit's focus is, a `ViewsSeen`, after each event and
 before each frame. It asks the kit to move the focus through `take_focus_request` ("The kit's app"), with every leaf's
 request in one take in tree order, so the last usable one wins. The rule does not ask where the leaf's description is:
 a leaf whose control is a view around it, as the notebook view's column is around its component,
