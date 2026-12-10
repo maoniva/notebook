@@ -64,6 +64,21 @@ valgrind
 "
 
 export DEBIAN_FRONTEND=noninteractive
+cat >/etc/apt/apt.conf.d/80-retries <<RETRIES
+Acquire::Retries "8";
+Acquire::Retries::Delay::Maximum "30";
+RETRIES
+try_apt() {
+    apt_tries=0
+    until apt-get "$@"; do
+        apt_tries=$((apt_tries + 1))
+        [ "$apt_tries" -lt 10 ] || { echo "apt-get $1 failed $apt_tries times" >&2; exit 1; }
+        echo "apt-get $1 failed; trying again with what it fetched" >&2
+        sleep 60
+    done
+}
+try_apt update -qq --error-on=any
+try_apt install -y -qq --no-install-recommends ca-certificates >/dev/null
 cat >/etc/apt/sources.list.d/archive-snapshot.sources <<SOURCES
 Types: deb
 URIs: https://snapshot.ubuntu.com/ubuntu/$archive_snapshot
@@ -80,19 +95,6 @@ SOURCES
     echo "Pin: version $mesa_version"
     echo "Pin-Priority: 1001"
 } >/etc/apt/preferences.d/mesa-of-the-linux-machine
-cat >/etc/apt/apt.conf.d/80-retries <<RETRIES
-Acquire::Retries "8";
-Acquire::Retries::Delay::Maximum "30";
-RETRIES
-try_apt() {
-    apt_tries=0
-    until apt-get "$@"; do
-        apt_tries=$((apt_tries + 1))
-        [ "$apt_tries" -lt 10 ] || { echo "apt-get $1 failed $apt_tries times" >&2; exit 1; }
-        echo "apt-get $1 failed; trying again with what it fetched" >&2
-        sleep 60
-    done
-}
 try_apt update -qq --error-on=any
 try_apt install -y -qq --no-install-recommends $system_packages >/dev/null
 echo "Versions the stored images depend on:"
