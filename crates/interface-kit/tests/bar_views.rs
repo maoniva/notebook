@@ -9,7 +9,7 @@ use interface_kit::{
 };
 use text_layout::TextStyle;
 
-use crate::support::{drawn, drawn_by_the_old_row, finger_event_of, key};
+use crate::support::{drawn, drawn_by_the_old_row, finger_event_of, key, outlines_of_focus_rings};
 use crate::view_tree::{
     Action, Model, Values, at, drawn_presses, frame_at, pointer_at, presses, started_app,
 };
@@ -575,6 +575,20 @@ fn a_finger_s_press_shows_its_button_held_while_it_is_the_nearest_to_the_finger_
     assert_eq!(
         held_after(50, PointerPhase::Up, 131.5, 60.0),
         (Vec::new(), vec![Action::PressedOuter])
+    );
+}
+
+#[test]
+fn a_button_with_the_focus_shows_the_kit_s_ring_around_it_and_no_ring_inside_it() {
+    let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    key(&mut app, 10, NamedKey::Tab);
+    let frame = app.draw_frame(frame_at(15));
+
+    assert_eq!(
+        outlines_of_focus_rings(&frame),
+        vec![Rect::new(Point::new(104.0, 54.0), Size::new(28.0, 28.0))]
     );
 }
 

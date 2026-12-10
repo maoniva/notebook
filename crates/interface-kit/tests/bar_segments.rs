@@ -24,36 +24,55 @@ const SEGMENTS: [(&str, &str); 3] = [
 enum Action {
     Choose(Option<usize>),
     ToggleBar,
+    ToggleFade,
+    ShowChoosing(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 struct Model {
     chosen: Option<usize>,
     bar_shown: bool,
+    faded_away: bool,
+    showing: u32,
 }
 
 #[derive(Clone, Copy)]
 struct Values {
     chosen: Reactive<Option<usize>>,
     bar_shown: Reactive<bool>,
+    faded_away: Reactive<bool>,
+    showing: Reactive<u32>,
 }
 
 fn make_values(model: &Model) -> Values {
     Values {
         chosen: Reactive::new("chosen", model.chosen),
         bar_shown: Reactive::new("bar shown", model.bar_shown),
+        faded_away: Reactive::new("bar faded away", model.faded_away),
+        showing: Reactive::new("bar showing", model.showing),
     }
 }
 
 fn stamp_values(model: &Model, values: &Values) {
     values.chosen.set(model.chosen);
     values.bar_shown.set(model.bar_shown);
+    values.faded_away.set(model.faded_away);
+    values.showing.set(model.showing);
 }
 
 const fn apply(mut model: Model, action: Action) -> Model {
     match action {
         Action::Choose(chosen) => model.chosen = chosen,
         Action::ToggleBar => model.bar_shown = !model.bar_shown,
+        Action::ToggleFade => {
+            model.faded_away = !model.faded_away;
+            model.showing += 1;
+        }
+        Action::ShowChoosing(segment) => {
+            model.faded_away = false;
+            model.showing += 1;
+            model.chosen = Some(segment);
+        }
     }
     model
 }
@@ -69,6 +88,8 @@ fn typed_actions(_: &Model, event: &HostEvent) -> Option<Action> {
             "3" => Some(Action::Choose(Some(2))),
             "n" => Some(Action::Choose(None)),
             "b" => Some(Action::ToggleBar),
+            "f" => Some(Action::ToggleFade),
+            "s" => Some(Action::ShowChoosing(2)),
             _ => None,
         },
         _ => None,
@@ -97,10 +118,12 @@ fn bar_of_segments(values: Values) -> View<Action> {
     bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
-        u8::MAX,
+        values
+            .faded_away
+            .map(|faded_away| if *faded_away { 0 } else { u8::MAX }),
         vec![
             bar_button("b button", Theme::LIGHT, lettered("B"), false, true),
-            bar_segmented_control(Theme::LIGHT, values.chosen, segments()),
+            bar_segmented_control(Theme::LIGHT, values.chosen, values.showing, segments()),
             bar_divider(Theme::LIGHT),
             bar_button("i button", Theme::LIGHT, lettered("I"), false, true),
         ],
@@ -132,6 +155,8 @@ fn app_showing(root: fn(&Values) -> View<Action>, chosen: Option<usize>) -> Segm
         model: Model {
             chosen,
             bar_shown: true,
+            faded_away: false,
+            showing: 0,
         },
         make_values,
         stamp_values,
@@ -228,6 +253,7 @@ fn bar_of_segments_alone(values: &Values) -> View<Action> {
         vec![bar_segmented_control(
             Theme::LIGHT,
             values.chosen,
+            0,
             segments(),
         )],
     )
@@ -361,6 +387,61 @@ fn a_control_shown_afresh_raises_its_chosen_segment_at_once() {
         vec![raised_at(198.0)]
     );
     assert!(!asks_for_a_frame_after_drawing(&mut app, 1210));
+}
+
+#[test]
+fn a_mounted_control_shown_again_raises_the_segment_chosen_as_it_is_shown_at_once() {
+    let mut app = app_with(Some(0));
+    app.draw_frame(frame_at(900));
+
+    type_at(&mut app, 1000, "f");
+    type_at(&mut app, 1200, "s");
+
+    assert_eq!(
+        raised(&app.draw_frame(frame_at(1200))),
+        vec![raised_at(198.0)]
+    );
+    assert!(!asks_for_a_frame_after_drawing(&mut app, 1210));
+
+    type_at(&mut app, 2000, "1");
+    app.draw_frame(frame_at(2000));
+    assert_eq!(
+        raised(&app.draw_frame(frame_at(2110))),
+        vec![raised_at(145.5)]
+    );
+}
+
+#[test]
+fn a_mounted_control_shown_again_raises_the_segment_chosen_while_it_was_hidden_at_once() {
+    let mut app = app_with(Some(0));
+
+    type_at(&mut app, 1000, "f");
+    app.draw_frame(frame_at(1000));
+    type_at(&mut app, 1100, "3");
+    app.draw_frame(frame_at(1100));
+    type_at(&mut app, 1110, "f");
+
+    assert_eq!(
+        raised(&app.draw_frame(frame_at(1110))),
+        vec![raised_at(198.0)]
+    );
+    assert!(!asks_for_a_frame_after_drawing(&mut app, 1120));
+}
+
+#[test]
+fn a_control_shown_again_mid_slide_ends_the_slide_at_once() {
+    let mut app = app_with(Some(0));
+
+    type_at(&mut app, 1000, "3");
+    app.draw_frame(frame_at(1000));
+    app.draw_frame(frame_at(1037));
+    type_at(&mut app, 1040, "s");
+
+    assert_eq!(
+        raised(&app.draw_frame(frame_at(1040))),
+        vec![raised_at(198.0)]
+    );
+    assert!(!asks_for_a_frame_after_drawing(&mut app, 1050));
 }
 
 fn described_segments(app: &SegmentsApp) -> Vec<(String, Rect, bool)> {
