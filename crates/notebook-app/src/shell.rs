@@ -97,7 +97,7 @@ pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
 /// What Notebook holds and does behind the kit's views and the notebook view's leaf: the open library, the interface
-/// model and the actions that change it, the storage thread's replies, and every one of today's controls.
+/// model and the actions that change it, the storage thread's replies, and what each part of the interface shows.
 /// The notebook view's leaf reaches it through the shared handle it holds, and [`crate::NotebookApp`] gives the kit's
 /// app the events no view takes.
 #[derive(Debug)]

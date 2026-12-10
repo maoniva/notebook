@@ -1,3 +1,4 @@
+use drawing::DisplayList;
 use geometry::Size;
 use host_contract::ModifierKey;
 use host_contract::{
@@ -5,9 +6,10 @@ use host_contract::{
     NamedKey,
 };
 use interface_kit::{
-    ControlId, ControlState, DescribesControls, KitApp, KitParts, Role, Style, View, column,
+    ControlDescriptions, ControlId, ControlState, DescribesControls, DrawContext, KitApp, KitParts,
+    Leaf, Role, Style, View, column,
 };
-use reactive_values::{Reactive, set_time_limit_clock};
+use reactive_values::{Reactive, Readable, set_time_limit_clock};
 
 use super::{at, frame_at, never_kept, sized, state, stopped_clock};
 
@@ -43,6 +45,24 @@ pub struct Model {
 #[derive(Clone, Copy)]
 pub struct Values {
     pub log: Reactive<Log>,
+}
+
+/// Describes the controls a plain function gives of the log, in its own coordinates.
+pub struct DescribingLeaf {
+    pub log: Reactive<Log>,
+    pub controls: fn(&Log) -> ControlDescriptions,
+}
+
+impl Leaf<Logged> for DescribingLeaf {
+    fn measure(&self) -> Size {
+        Size::new(0.0, 0.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn describe(&self, descriptions: &mut ControlDescriptions) {
+        descriptions.append(self.log.with(self.controls));
+    }
 }
 
 fn make_values(model: &Model) -> Values {

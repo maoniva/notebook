@@ -1,5 +1,5 @@
-//! The controls: layout, hit testing, focus, animation, and the display lists that draw them; and the view tree that
-//! holds them.
+//! The view tree, which lays views out, routes events to them and draws them; the kit's app, which runs a tree; and the
+//! kit's views, with the keyboard's focus, the animation and the theme they share.
 //!
 //! The view tree is built from [`View`]s, made by builders such as [`column`], [`row`], [`text`], [`button`] and
 //! [`component`], laid out by a [`Style`], and drawn from reactive values. A [`Leaf`] measures and draws itself. A

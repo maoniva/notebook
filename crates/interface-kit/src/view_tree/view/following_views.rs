@@ -2,8 +2,6 @@ use std::rc::Rc;
 
 use host_contract::{HostTime, PointerEvent};
 
-use crate::describing::ControlDescriptions;
-use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::View;
 
@@ -40,14 +38,6 @@ impl<A: 'static> View<A> {
     #[must_use]
     pub fn on_any_pointer(mut self, on_any_pointer: fn(PointerEvent, HostTime) -> A) -> Self {
         self.on_any_pointer = Some(on_any_pointer);
-        self
-    }
-
-    /// The view describing the controls a property gives, in its own coordinates, at its place in the tree, as the
-    /// controls of a bar whose model describes them do; the one with the keyboard's focus is said to be focused.
-    #[must_use]
-    pub fn describe_from(mut self, described: impl Property<ControlDescriptions>) -> Self {
-        self.described_from = Some(Box::new(move || described.read_with(Clone::clone)));
         self
     }
 }

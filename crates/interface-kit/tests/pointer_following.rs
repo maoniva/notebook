@@ -1,17 +1,16 @@
 use std::cell::RefCell;
 
 use drawing::DisplayList;
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, PointerButton, PointerEvent,
     PointerPhase,
 };
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlStates, DescribesControls,
-    DrawContext, KitApp, KitParts, Leaf, LeafContext, Length, Placing, Role, Style, View, button,
-    column, leaf,
+    DrawContext, KitApp, KitParts, Leaf, LeafContext, Length, Placing, Style, View, button, column,
+    leaf,
 };
-use reactive_values::{Reactive, set_time_limit_clock};
+use reactive_values::set_time_limit_clock;
 
 use crate::support::{mouse, mouse_at};
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
@@ -63,20 +62,11 @@ const WHOLE_AREA: Style = Style {
     ..Style::COLUMN
 };
 
-fn pad_over_a_leaf(values: &FollowValues) -> View<FollowAction> {
+fn pad_over_a_leaf() -> View<FollowAction> {
     column(vec![
         leaf("leaf under pad", PointerTakingLeafUnderPad).style(WHOLE_AREA),
-        column(())
-            .named("pad")
-            .style(PAD)
-            .on_pointer(followed)
-            .describe_from(values.described),
+        column(()).named("pad").style(PAD).on_pointer(followed),
     ])
-}
-
-#[derive(Clone, Copy)]
-struct FollowValues {
-    described: Reactive<ControlDescriptions>,
 }
 
 const fn followed(pointer: PointerEvent, _: HostTime) -> FollowAction {
@@ -97,14 +87,13 @@ const BUTTON_OVER_PAD: Style = Style {
     ..Style::COLUMN
 };
 
-fn pad_under_button(values: &FollowValues) -> View<FollowAction> {
+fn pad_under_button() -> View<FollowAction> {
     column(vec![
         column(())
             .named("pad")
             .style(PAD)
             .on_pointer(followed)
-            .hit_kind(HitKind::Toolbar)
-            .describe_from(values.described),
+            .hit_kind(HitKind::Toolbar),
         button("Over")
             .named("over")
             .style(BUTTON_OVER_PAD)
@@ -116,7 +105,7 @@ const fn seen(pointer: PointerEvent, _: HostTime) -> FollowAction {
     FollowAction::AnyPointer(pointer.phase, pointer.position)
 }
 
-fn button_seeing_every_pointer(_: &FollowValues) -> View<FollowAction> {
+fn button_seeing_every_pointer() -> View<FollowAction> {
     column(vec![
         button("Over")
             .named("over")
@@ -126,39 +115,17 @@ fn button_seeing_every_pointer(_: &FollowValues) -> View<FollowAction> {
     .on_any_pointer(seen)
 }
 
-fn pad_control() -> ControlDescription {
-    ControlDescription {
-        id: ControlId::new("pad control", 1),
-        parent: None,
-        role: Role::Button,
-        label: "Pad".to_owned(),
-        value: None,
-        rect: Rect::new(Point::new(10.0, 10.0), Size::new(10.0, 10.0)),
-        states: ControlStates::NONE,
-        place_in_set: None,
-        problem: None,
-    }
+fn following_app() -> KitApp<(), (), FollowAction> {
+    app_with_root(|()| pad_under_button())
 }
 
-fn following_app() -> KitApp<(), FollowValues, FollowAction> {
-    app_with_root(pad_under_button)
-}
-
-fn app_with_root(
-    root: fn(&FollowValues) -> View<FollowAction>,
-) -> KitApp<(), FollowValues, FollowAction> {
+fn app_with_root(root: fn(&()) -> View<FollowAction>) -> KitApp<(), (), FollowAction> {
     set_time_limit_clock(stopped_clock);
     SENT.with_borrow_mut(Vec::clear);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: (),
-        make_values: |()| FollowValues {
-            described: Reactive::new("pad described", {
-                let mut described = ControlDescriptions::default();
-                described.push(pad_control());
-                described
-            }),
-        },
-        stamp_values: |(), _| {},
+        make_values: |()| (),
+        stamp_values: |(), ()| {},
         root,
         apply: |(), action| SENT.with_borrow_mut(|sent| sent.push(action)),
         other_events: |(), _: &HostEvent| None,
@@ -259,7 +226,7 @@ fn a_second_button_pressed_and_released_while_a_view_holds_the_pointer_leaves_it
 #[test]
 fn a_second_button_pressed_off_a_view_holding_the_pointer_reaches_no_leaf_under_it_until_the_first_lifts()
  {
-    let mut app = app_with_root(pad_over_a_leaf);
+    let mut app = app_with_root(|()| pad_over_a_leaf());
     let secondary = |phase| PointerEvent {
         button: Some(PointerButton::Secondary),
         ..mouse(phase, 250.0, 150.0)
@@ -295,21 +262,8 @@ fn a_view_over_one_following_the_pointer_takes_a_press_on_it_first() {
 }
 
 #[test]
-fn a_view_describes_the_controls_a_property_gives_in_its_own_coordinates() {
-    let app = following_app();
-
-    assert_eq!(
-        app.control_descriptions().as_slice(),
-        [ControlDescription {
-            rect: Rect::new(Point::new(60.0, 60.0), Size::new(10.0, 10.0)),
-            ..pad_control()
-        }]
-    );
-}
-
-#[test]
 fn the_root_is_sent_every_pointer_event_before_a_view_takes_it_taking_none_itself() {
-    let mut app = app_with_root(button_seeing_every_pointer);
+    let mut app = app_with_root(|()| button_seeing_every_pointer());
 
     let down = mouse_at(&mut app, 10, PointerPhase::Down, 140.0, 60.0);
     let up = mouse_at(&mut app, 20, PointerPhase::Up, 140.0, 60.0);
