@@ -13,13 +13,13 @@ use crate::animation::AnimatedState;
 use crate::describing::moved_from_place;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, child_path};
-use crate::view_tree::leaf::{DrawContext, Leaf};
+use crate::view_tree::leaf::{DrawContext, FrameValues, Leaf};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
     Clipping, DescribedFocus, DescribedFrom, DescribedPlace, Look, OnDescribedKey, OnKey,
-    OnPointer, OnSecondaryPress, ShownWhen, View, ViewDescription, ViewMotion, ViewPressParts,
-    VisitTiming,
+    OnPointer, OnSecondaryPress, PressTaking, ShownWhen, View, ViewDescription, ViewMotion,
+    ViewPressParts, VisitTiming,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -50,10 +50,10 @@ use scrolling::NodeScroller;
 
 pub type Layouts = TaffyTree<Size>;
 
-/// What a view set up after the app started is given when the kit mounts it: the frame's time, and the host's state.
+/// What a view set up after the app started is given when the kit mounts it: the frame's values, the time, and the host's state.
 #[derive(Clone, Copy, Debug)]
 pub struct Mounting {
-    pub frame_time: Reactive<HostTime>,
+    pub frame: FrameValues,
     pub time: HostTime,
     pub host_state: Option<HostState>,
 }
@@ -76,11 +76,12 @@ pub struct Node<A> {
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
-    frame_time: Reactive<HostTime>,
+    frame: FrameValues,
     path: u64,
     layering: NodeLayering,
     press: Option<ViewPressParts<A>>,
     haptic_on_press: Option<Haptic>,
+    press_taking: PressTaking,
     on_key: Option<OnKey<A>>,
     on_described_key: Option<OnDescribedKey<A>>,
     on_pointer: Option<OnPointer<A>>,
@@ -130,7 +131,7 @@ struct NodeValues {
 
 struct ValuesOf<'view, A> {
     scope: ScopeId,
-    frame_time: Reactive<HostTime>,
+    frame: FrameValues,
     name: &'static str,
     leaf: Option<&'view Rc<dyn Leaf<A>>>,
     rows: Option<&'view NodeRows<A>>,
@@ -144,13 +145,13 @@ struct ValuesOf<'view, A> {
 impl<'view, A> ValuesOf<'view, A> {
     fn of(
         view: &'view mut View<A>,
-        frame_time: Reactive<HostTime>,
+        frame: FrameValues,
         rows: Option<&'view NodeRows<A>>,
         looks: &Rc<Vec<Look>>,
     ) -> Self {
         Self {
             scope: view.scope,
-            frame_time,
+            frame,
             name: view.name,
             drawn_looks: view.wrapped.is_none().then(|| Rc::clone(looks)),
             shown_while_row_hovered: view.shown_while_row_hovered,
@@ -170,7 +171,7 @@ impl NodeValues {
 
     fn new<A: 'static>(view: ValuesOf<'_, A>) -> Self {
         let ValuesOf {
-            frame_time,
+            frame,
             name,
             leaf,
             rows,
@@ -206,7 +207,7 @@ impl NodeValues {
                     hovered,
                     held,
                     focused,
-                    frame_time,
+                    frame,
                 };
                 draw_view(&looks, drawn_leaf.as_ref(), &context, shown_focus_ring)
             })
@@ -236,16 +237,15 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
-    pub fn mount(mut view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
+    pub fn mount(mut view: View<A>, frame: FrameValues, path: u64) -> Self {
         let rows = view.rows.take().map(NodeRows::new);
         let looks = Rc::new(std::mem::take(&mut view.looks));
-        let values =
-            NodeValues::in_scope(ValuesOf::of(&mut view, frame_time, rows.as_ref(), &looks));
+        let values = NodeValues::in_scope(ValuesOf::of(&mut view, frame, rows.as_ref(), &looks));
         Self {
             name: view.name,
             style: view.style,
             styled: values.styled,
-            children: Self::mount_children(view.children, frame_time, path),
+            children: Self::mount_children(view.children, frame, path),
             measured: values.measured,
             measured_size: None,
             leaf: view.leaf,
@@ -258,11 +258,12 @@ impl<A: Clone + 'static> Node<A> {
             held: values.held,
             focused: values.focused,
             shown_focus_ring: values.shown_focus_ring,
-            frame_time,
+            frame,
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
             press: view.press,
             haptic_on_press: view.haptic_on_press,
+            press_taking: view.press_taking,
             on_key: view.on_key,
             on_described_key: view.on_described_key,
             on_pointer: view.on_pointer,
@@ -298,15 +299,11 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn mount_children(
-        children: Vec<View<A>>,
-        frame_time: Reactive<HostTime>,
-        path: u64,
-    ) -> Vec<Self> {
+    fn mount_children(children: Vec<View<A>>, frame: FrameValues, path: u64) -> Vec<Self> {
         children
             .into_iter()
             .enumerate()
-            .map(|(index, child)| Self::mount(child, frame_time, child_path(path, index)))
+            .map(|(index, child)| Self::mount(child, frame, child_path(path, index)))
             .collect()
     }
 
@@ -427,7 +424,7 @@ impl<A: Clone + 'static> Node<A> {
             && self
                 .rows
                 .as_ref()
-                .is_none_or(|rows| !rows.glides_at(self.frame_time.get_untracked_for_kit()))
+                .is_none_or(|rows| !rows.glides_at(self.frame.time.get_untracked_for_kit()))
             && self.children.iter().all(Self::is_still)
             && self
                 .overlays

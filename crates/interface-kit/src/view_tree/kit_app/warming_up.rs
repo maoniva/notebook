@@ -27,12 +27,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     ) -> Option<DisplayList> {
         let state = self.state?;
         let (time, kept) = set_up(self.model())?;
-        let frame_time = self.frame_time.get();
+        let frame_time = self.frame.time.get();
         self.stamp_and_lay_out_at(time);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {
             scale: state.area.scale.0,
-            scale_stamp: self.scale.changed_at(),
+            scale_stamp: self.frame.device_scale.changed_at(),
             shown_area: Rect::new(origin, state.area.size),
             selection_views_leaf: None,
         };
@@ -51,8 +51,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn stamp_and_lay_out_at(&mut self, time: HostTime) {
-        set_current_frame_time(self.frame_time, time);
-        self.frame_time.set(time);
+        set_current_frame_time(self.frame.time, time);
+        self.frame.time.set(time);
         self.stamp();
         if let Some(state) = self.state {
             self.lay_out(state.area.size, state.area.scale.0);

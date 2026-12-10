@@ -2,7 +2,7 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use drawing::{Colour, DisplayList};
-use geometry::{Point, Size, pixels_from_whole_u32};
+use geometry::{Point, Scale, Size, pixels_from_whole_u32};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
     InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
@@ -24,7 +24,14 @@ pub struct DrawContext {
     pub(crate) hovered: Reactive<bool>,
     pub(crate) held: Option<Reactive<bool>>,
     pub(crate) focused: Reactive<bool>,
-    pub(crate) frame_time: Reactive<HostTime>,
+    pub(crate) frame: FrameValues,
+}
+
+/// The values of the frame being drawn that a view's drawing may read: its time, and the screen's device scale.
+#[derive(Clone, Copy, Debug)]
+pub struct FrameValues {
+    pub time: Reactive<HostTime>,
+    pub device_scale: Reactive<f32>,
 }
 
 impl DrawContext {
@@ -55,7 +62,13 @@ impl DrawContext {
     /// The time of the frame being drawn, which only a view that moves reads.
     #[must_use]
     pub fn frame_time(&self) -> HostTime {
-        self.frame_time.get()
+        self.frame.time.get()
+    }
+
+    /// How many device pixels make one of the app's pixels on the screen the frame is drawn for.
+    #[must_use]
+    pub fn device_scale(&self) -> Scale {
+        Scale(self.frame.device_scale.get())
     }
 }
 

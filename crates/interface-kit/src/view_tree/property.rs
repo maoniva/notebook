@@ -58,3 +58,9 @@ impl Property<Self> for geometry::Point {
         read(self)
     }
 }
+
+impl Property<Self> for u8 {
+    fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
+        read(self)
+    }
+}

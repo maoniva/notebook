@@ -23,10 +23,16 @@ impl HeldPress {
     }
 }
 
-/// A press held on a view that sends its action when let go over it: the pointer holding it, the action, the haptic
-/// played with it, the view's held value and the view's path, by which its place is found when the pointer moves.
+/// A press that sends its action when let go over its view: the pointer holding it, and the view it holds, none once
+/// that view is disabled.
 pub struct ReleasePress<A> {
     pub(super) pointer: PointerId,
+    pub(super) view: Option<HeldView<A>>,
+}
+
+/// The view a release press holds: what it sends when let go over it, the view's held value, and the view's path, by
+/// which its place is found when the pointer moves.
+pub struct HeldView<A> {
     pub(super) action: Sent<A>,
     pub(super) haptic: Option<Haptic>,
     pub(super) held: Reactive<bool>,
@@ -34,6 +40,20 @@ pub struct ReleasePress<A> {
 }
 
 impl<A> ReleasePress<A> {
+    /// A press on a disabled view, which is taken until it is let go and holds no view.
+    pub(super) const fn holding_nothing(pointer: PointerId) -> Self {
+        Self {
+            pointer,
+            view: None,
+        }
+    }
+
+    fn show_held(&self, shown: bool) {
+        if let Some(view) = &self.view {
+            show_held(view.held, shown);
+        }
+    }
+
     pub(super) fn holds(&self, pointer: PointerId) -> bool {
         self.pointer == pointer
     }
@@ -54,26 +74,27 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         else {
             return false;
         };
-        let over = |app: &Self, path| {
-            app.tree
-                .shown_rect_of_path(path)
-                .is_some_and(|rect| rect.contains(pointer.position))
-        };
+        let over = press.view.as_ref().is_some_and(|view| {
+            self.tree
+                .press_of_path_is_over(view.path, pointer.position, pointer.kind)
+                .unwrap_or(false)
+        });
         match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
-                show_held(press.held, over(self, press.path));
+                press.show_held(over);
                 true
             }
             PointerPhase::Leave => {
-                show_held(press.held, false);
+                press.show_held(false);
                 false
             }
             PointerPhase::Up if pointer.button == Some(PointerButton::Primary) => {
-                if let Some(press) = self.release_press.take() {
-                    show_held(press.held, false);
-                    if press.held.is_live() && over(self, press.path) {
-                        self.requests.press(press.action, press.haptic);
-                    }
+                press.show_held(false);
+                if let Some(view) = self.release_press.take().and_then(|press| press.view)
+                    && over
+                    && view.held.is_live()
+                {
+                    self.requests.press(view.action, view.haptic);
                 }
                 true
             }
@@ -87,7 +108,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn let_go_of_release_press(&mut self) {
         if let Some(press) = self.release_press.take() {
-            show_held(press.held, false);
+            press.show_held(false);
+        }
+    }
+
+    /// Lets go of the view a release press holds once that view is disabled; the press stays the views' until its
+    /// pointer lifts.
+    pub(super) fn let_go_of_release_press_on_a_disabled_view(&mut self) {
+        if let Some(press) = &mut self.release_press
+            && let Some(view) = &press.view
+            && self.tree.view_of_path_is_disabled(view.path)
+        {
+            press.show_held(false);
+            press.view = None;
         }
     }
 

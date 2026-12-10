@@ -1,5 +1,5 @@
-use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use drawing::{Colour, DisplayItem, DisplayList, Group};
+use geometry::{Point, Rect, Scale, Size};
 use host_contract::{
     App, EventOutcome, Frame, HostEventKind, NamedKey, PointerButton, PointerEvent, PointerPhase,
 };
@@ -11,7 +11,7 @@ use text_layout::TextStyle;
 
 use crate::support::finger_event_of;
 use crate::view_tree::{
-    Action, Model, Values, at, drawn_presses, frame_at, pointer_at, presses, started_app,
+    Action, Model, Values, at, drawn_presses, frame_at, pointer_at, presses, started_app, state,
 };
 use crate::views_among_wrapped::key;
 
@@ -33,14 +33,16 @@ fn three_buttons_and_a_divider(_: &Values) -> View<Action> {
     bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
+        u8::MAX,
         vec![
-            bar_button("b button", Theme::LIGHT, lettered("B"), false)
+            bar_button("b button", Theme::LIGHT, lettered("B"), false, true)
                 .on_release(Action::PressedOuter),
-            bar_button("i button", Theme::LIGHT, lettered("I"), true)
+            bar_button("i button", Theme::LIGHT, lettered("I"), true, true)
                 .on_release(Action::PressedInner),
             bar_divider(Theme::LIGHT),
-            bar_button("u button", Theme::LIGHT, lettered("U"), false).on_release(Action::Widen),
-            bar_button("clear button", Theme::LIGHT, worded("Clear"), false)
+            bar_button("u button", Theme::LIGHT, lettered("U"), false, true)
+                .on_release(Action::Widen),
+            bar_button("clear button", Theme::LIGHT, worded("Clear"), false, true)
                 .on_release(Action::HideInner),
         ],
     )
@@ -68,8 +70,13 @@ fn flattened(items: &DisplayList, into: &mut DisplayList) {
             DisplayItem::Group(group) => {
                 let mut inside = DisplayList::new();
                 flattened(&group.items, &mut inside);
-                for moved in inside.moved_by(group.offset).items() {
-                    into.push(moved.clone());
+                let moved = inside.moved_by(group.offset);
+                if group.opacity < u8::MAX {
+                    into.push(DisplayItem::Group(Group::new(moved).faded(group.opacity)));
+                } else {
+                    for item in moved.items() {
+                        into.push(item.clone());
+                    }
                 }
             }
             DisplayItem::Clip {
@@ -373,4 +380,337 @@ fn tab_gives_a_button_the_focus_and_return_sends_its_action() {
 
     assert_eq!(focused, vec!["B".to_owned()]);
     assert_eq!(presses_drawn(&mut app, 30), vec![Action::PressedOuter]);
+}
+
+fn bar_whose_clear_button_disables_its_u_button(values: &Values) -> View<Action> {
+    column((
+        bar(
+            Theme::LIGHT,
+            Point::new(100.0, 50.0),
+            u8::MAX,
+            vec![
+                bar_button("b button", Theme::LIGHT, lettered("B"), false, true)
+                    .on_release(Action::PressedOuter),
+                bar_button("i button", Theme::LIGHT, lettered("I"), true, true)
+                    .on_release(Action::PressedInner),
+                bar_divider(Theme::LIGHT),
+                bar_button(
+                    "u button",
+                    Theme::LIGHT,
+                    lettered("U"),
+                    false,
+                    values.inner_shown,
+                )
+                .on_release(Action::Widen),
+                bar_button("clear button", Theme::LIGHT, worded("Clear"), false, true)
+                    .on_release(Action::HideInner),
+            ],
+        ),
+        presses(values),
+    ))
+}
+
+fn press_clear(app: &mut TestApp, millis: u64) {
+    pointer_at(app, millis, PointerPhase::Down, 210.0, 68.0);
+    pointer_at(app, millis, PointerPhase::Up, 210.0, 68.0);
+}
+
+fn app_with_its_u_button_disabled() -> TestApp {
+    let mut app = started_app(
+        bar_whose_clear_button_disables_its_u_button,
+        Size::new(400.0, 200.0),
+        1.0,
+    );
+    app.draw_frame(frame_at(0));
+    press_clear(&mut app, 5);
+    assert_eq!(presses_drawn(&mut app, 6), vec![Action::HideInner]);
+    app
+}
+
+#[test]
+fn a_disabled_button_draws_as_the_old_row_s_and_takes_no_hover() {
+    let mut app = app_with_its_u_button_disabled();
+    let mut row = old_row();
+    row.set_enabled(2, false);
+
+    pointer_at(&mut app, 10, PointerPhase::Move, 183.0, 68.0);
+    row.handle_pointer(&crate::support::mouse(PointerPhase::Move, 183.0, 68.0));
+    let frame = app.draw_frame(frame_at(20));
+
+    assert_eq!(
+        drawn_without_press_marks(&frame),
+        drawn_by_the_old_row(&row)
+    );
+    assert_eq!(fills_in(&frame, Theme::LIGHT.hovered_fill), Vec::new());
+}
+
+#[test]
+fn a_disabled_button_takes_a_press_without_sending_it() {
+    let mut app = app_with_its_u_button_disabled();
+
+    let mouse_down = pointer_at(&mut app, 10, PointerPhase::Down, 183.0, 68.0);
+    pointer_at(&mut app, 20, PointerPhase::Up, 183.0, 68.0);
+    let finger_down = app.handle_event(at(
+        30,
+        HostEventKind::Pointer(finger_event_of(1, PointerPhase::Down, 183.0, 68.0)),
+    ));
+    let held = app.draw_frame(frame_at(35));
+    finger(
+        &mut app,
+        40,
+        finger_event_of(1, PointerPhase::Up, 183.0, 68.0),
+    );
+
+    assert_eq!(mouse_down, EventOutcome::Handled);
+    assert_eq!(finger_down, EventOutcome::Handled);
+    assert_eq!(fills_in(&held, Theme::LIGHT.held_fill), Vec::new());
+    assert_eq!(presses_drawn(&mut app, 50), vec![Action::HideInner]);
+}
+
+#[test]
+fn a_disabled_button_is_described_disabled_and_tab_passes_it() {
+    let mut app = app_with_its_u_button_disabled();
+
+    let disabled: Vec<String> = app
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .filter(|control| control.states.contains(ControlState::Disabled))
+        .map(|control| control.label.clone())
+        .collect();
+    for millis in [10, 11, 12] {
+        key(&mut app, millis, NamedKey::Tab);
+    }
+
+    assert_eq!(disabled, vec!["U".to_owned()]);
+    assert_eq!(focused_labels(&app), vec!["Clear".to_owned()]);
+}
+
+fn focused_labels(app: &TestApp) -> Vec<String> {
+    app.control_descriptions()
+        .as_slice()
+        .iter()
+        .filter(|control| control.states.contains(ControlState::Focused))
+        .map(|control| control.label.clone())
+        .collect()
+}
+
+#[test]
+fn disabling_the_button_a_press_holds_lets_go_of_it_and_sends_nothing() {
+    let mut app = started_app(
+        bar_whose_clear_button_disables_its_u_button,
+        Size::new(400.0, 200.0),
+        1.0,
+    );
+    app.draw_frame(frame_at(0));
+    for millis in [1, 2, 3, 4] {
+        key(&mut app, millis, NamedKey::Tab);
+    }
+    assert_eq!(focused_labels(&app), vec!["Clear".to_owned()]);
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 183.0, 68.0);
+    let pressed = app.draw_frame(frame_at(15));
+    key(&mut app, 20, NamedKey::Enter);
+    let disabled = app.draw_frame(frame_at(25));
+    let moved = pointer_at(&mut app, 30, PointerPhase::Move, 184.0, 68.0);
+    let still_disabled = app.draw_frame(frame_at(35));
+    pointer_at(&mut app, 40, PointerPhase::Up, 184.0, 68.0);
+
+    assert_eq!(fills_in(&pressed, Theme::LIGHT.held_fill), vec![UNDERLINE]);
+    assert_eq!(fills_in(&disabled, Theme::LIGHT.held_fill), Vec::new());
+    assert_eq!(moved, EventOutcome::Handled);
+    assert_eq!(
+        fills_in(&still_disabled, Theme::LIGHT.held_fill),
+        Vec::new()
+    );
+    assert_eq!(presses_drawn(&mut app, 50), vec![Action::HideInner]);
+}
+
+const UNDERLINE: Rect = Rect::new(Point::new(170.0, 55.0), Size::new(26.0, 26.0));
+
+fn pressed_by_a_finger_at(x: f32, y: f32) -> (EventOutcome, Vec<Action>) {
+    let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+    let down = app.handle_event(at(
+        10,
+        HostEventKind::Pointer(finger_event_of(1, PointerPhase::Down, x, y)),
+    ));
+    finger(&mut app, 20, finger_event_of(1, PointerPhase::Up, x, y));
+    (down, presses_drawn(&mut app, 30))
+}
+
+#[test]
+fn a_finger_s_press_anywhere_on_the_bar_goes_to_the_button_whose_column_it_is_in() {
+    let bold = (EventOutcome::Handled, vec![Action::PressedOuter]);
+    let italic = (EventOutcome::Handled, vec![Action::PressedInner]);
+    let other = (EventOutcome::Handled, vec![Action::HideInner]);
+
+    assert_eq!(pressed_by_a_finger_at(101.0, 51.0), bold);
+    assert_eq!(pressed_by_a_finger_at(131.5, 85.0), bold);
+    assert_eq!(pressed_by_a_finger_at(132.5, 85.0), italic);
+    assert_eq!(pressed_by_a_finger_at(164.0, 68.0), italic);
+    assert_eq!(pressed_by_a_finger_at(165.0, 68.0), other);
+    assert_eq!(
+        pressed_by_a_finger_at(115.0, 87.0),
+        (EventOutcome::Ignored, Vec::new())
+    );
+}
+
+#[test]
+fn a_finger_s_press_shows_its_button_held_while_the_finger_is_in_its_column_of_the_bar() {
+    let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+    let mut held_after = |millis, phase, x, y| {
+        finger(&mut app, millis, finger_event_of(1, phase, x, y));
+        let frame = app.draw_frame(frame_at(millis));
+        (
+            fills_in(&frame, Theme::LIGHT.held_fill),
+            drawn_presses(&frame),
+        )
+    };
+
+    assert_eq!(
+        held_after(10, PointerPhase::Down, 102.0, 52.0),
+        (vec![BOLD], Vec::new())
+    );
+    assert_eq!(
+        held_after(20, PointerPhase::Move, 133.0, 60.0),
+        (Vec::new(), Vec::new())
+    );
+    assert_eq!(
+        held_after(30, PointerPhase::Move, 115.0, 90.0),
+        (Vec::new(), Vec::new())
+    );
+    assert_eq!(
+        held_after(40, PointerPhase::Move, 131.5, 60.0),
+        (vec![BOLD], Vec::new())
+    );
+    assert_eq!(
+        held_after(50, PointerPhase::Up, 131.5, 60.0),
+        (Vec::new(), vec![Action::PressedOuter])
+    );
+}
+
+fn faded_bar(_: &Values) -> View<Action> {
+    bar(
+        Theme::LIGHT,
+        Point::new(100.0, 50.0),
+        128,
+        vec![
+            bar_button("b button", Theme::LIGHT, lettered("B"), false, true),
+            bar_button("i button", Theme::LIGHT, lettered("I"), true, true),
+            bar_divider(Theme::LIGHT),
+            bar_button("u button", Theme::LIGHT, lettered("U"), false, true),
+            bar_button("clear button", Theme::LIGHT, worded("Clear"), false, true),
+        ],
+    )
+}
+
+#[test]
+fn a_faded_bar_draws_as_the_old_row_drawn_faded() {
+    let mut app = started_app(faded_bar, Size::new(400.0, 200.0), 1.0);
+    let frame = app.draw_frame(frame_at(0));
+    let mut old = DisplayList::new();
+    old_row().draw_faded(128, &mut old);
+
+    assert_eq!(drawn(&frame), old);
+}
+
+fn bar_its_button_fades(values: &Values) -> View<Action> {
+    bar(
+        Theme::LIGHT,
+        Point::new(100.0, 50.0),
+        values
+            .inner_shown
+            .map(|shown| if *shown { u8::MAX } else { 64 }),
+        vec![
+            bar_button("fade button", Theme::LIGHT, lettered("F"), false, true)
+                .on_release(Action::HideInner),
+        ],
+    )
+}
+
+#[test]
+fn a_bar_s_fade_draws_no_view_again() {
+    let mut app = started_app(bar_its_button_fades, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+    key(&mut app, 10, NamedKey::Tab);
+    let whole = drawn(&app.draw_frame(frame_at(15)));
+
+    key(&mut app, 20, NamedKey::Enter);
+    let faded = drawn(&app.draw_frame(frame_at(25)));
+
+    let mut expected = DisplayList::new();
+    expected.push(DisplayItem::Group(Group::new(whole).faded(64)));
+    assert_eq!(faded, expected);
+    assert_eq!(app.drawn_again(), &[] as &[String]);
+}
+
+fn bar_with_a_plus(_: &Values) -> View<Action> {
+    bar(
+        Theme::LIGHT,
+        Point::new(100.0, 50.0),
+        u8::MAX,
+        vec![bar_button(
+            "add button",
+            Theme::LIGHT,
+            Button::plus("Add"),
+            false,
+            true,
+        )],
+    )
+}
+
+fn plus_bars(display_list: &DisplayList) -> Vec<Rect> {
+    display_list
+        .items()
+        .iter()
+        .flat_map(|item| match item {
+            DisplayItem::Clip { items, .. } => items.items().to_vec(),
+            _ => Vec::new(),
+        })
+        .filter_map(|item| match item {
+            DisplayItem::FillRect { rect, .. } => Some(rect),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_plus_button_draws_on_the_device_pixels_as_the_old_row_s_at_each_device_scale() {
+    for scale in [1.0, 2.0, 3.0] {
+        let mut app = started_app(bar_with_a_plus, Size::new(400.0, 200.0), scale);
+        let mut row = Row::new(vec![Button::plus("Add")], Theme::LIGHT);
+        row.place_at(Point::new(100.0, 50.0));
+        row.set_device_scale(Scale(scale));
+
+        let drawn = drawn(&app.draw_frame(frame_at(0)));
+
+        let old = plus_bars(&drawn_by_the_old_row(&row));
+        assert_eq!(old.len(), 3);
+        for (new, old) in plus_bars(&drawn).iter().zip(&old) {
+            assert!(
+                (new.origin.x - old.origin.x).abs() < 0.001
+                    && (new.origin.y - old.origin.y).abs() < 0.001
+                    && (new.size.width - old.size.width).abs() < 0.001
+                    && (new.size.height - old.size.height).abs() < 0.001,
+                "{new:?} is at {old:?}, at scale {scale}"
+            );
+        }
+        assert_eq!(plus_bars(&drawn).len(), 3);
+    }
+}
+
+#[test]
+fn a_plus_button_is_drawn_again_when_the_device_scale_changes() {
+    let mut app = started_app(bar_with_a_plus, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    app.handle_event(at(
+        10,
+        HostEventKind::StateChanged(state(Size::new(400.0, 200.0), 2.0)),
+    ));
+    app.draw_frame(frame_at(20));
+
+    assert_eq!(app.drawn_again(), &["add button".to_owned()]);
 }

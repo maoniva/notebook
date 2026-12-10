@@ -321,8 +321,8 @@ impl<A: Clone + 'static> Node<A> {
         let swiping = Rc::clone(&rows.swiping);
         let wanted = rows_in_view(sizes, source.count(), self.rect, inside.shown);
         let mounting = Mounting {
-            frame_time: self.frame_time,
-            time: self.frame_time.get_untracked_for_kit(),
+            frame: self.frame,
+            time: self.frame.time.get_untracked_for_kit(),
             host_state: inside.host_state,
         };
         let mut kept: HashMap<u64, Self> = self
@@ -352,7 +352,7 @@ impl<A: Clone + 'static> Node<A> {
             let key = row.row_key.unwrap_or(0);
             let below = rows
                 .sizes
-                .glide_below(key, self.frame_time.get_untracked_for_kit());
+                .glide_below(key, self.frame.time.get_untracked_for_kit());
             let top = pixels_from_f64(sizes.row_top(*index) + below);
             let travel = row.row_key.map_or(0.0, |key| swiping.travel_of(key));
             row.lay_out_as_root(layouts, size, mounting);
@@ -380,7 +380,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         view.name = source.list_name();
         view.named_by_builder = false;
-        let mut row = Self::mount(view, mounting.frame_time, row_path(self.path, key));
+        let mut row = Self::mount(view, mounting.frame, row_path(self.path, key));
         row.row_key = Some(key);
         row.set_part(key);
         if let Some(state) = &mounting.host_state {

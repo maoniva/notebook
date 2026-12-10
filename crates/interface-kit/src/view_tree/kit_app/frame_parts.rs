@@ -30,11 +30,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         time_part(TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, || {
             self.tell_views_followers_and_end_stale_focus_wait();
         });
-        self.scale.set(state.area.scale.0);
+        self.frame.device_scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {
             scale: state.area.scale.0,
-            scale_stamp: self.scale.changed_at(),
+            scale_stamp: self.frame.device_scale.changed_at(),
             shown_area: Rect::new(origin, state.area.size),
             selection_views_leaf: state
                 .abilities
@@ -66,8 +66,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn move_on_to_frame(&mut self, time: HostTime) {
-        set_current_frame_time(self.frame_time, time);
-        self.frame_time.set(time);
+        set_current_frame_time(self.frame.time, time);
+        self.frame.time.set(time);
         self.now = time;
         if let Some(pending) = &mut self.actions_pending {
             self.actions_applied = std::mem::take(pending);
@@ -77,6 +77,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.tree.advance_scrollers(time);
         });
         self.stamp();
+        self.let_go_of_release_press_on_a_disabled_view();
     }
 
     pub(super) fn root_group_with_overlays(

@@ -1,0 +1,39 @@
+# A finger's press on the bar page's bar goes to the button whose column of the bar it is in, split halfway across each
+# gap: in the bar's corner "Bold", just past the middle of the gap after it "Italic". The press follows the finger by
+# the same columns, and a finger on the disabled "Undo" sends nothing, though "Add" is beside it.
+controls bar
+host linux desktop
+app area 400 by 200
+
+refresh
+finger down at 22 22
+expect handled
+finger up at 22 22
+refresh
+expect text "Pressed Bold" is plain
+finger down at 52.5 54
+expect handled
+finger up at 52.5 54
+refresh
+expect text "Pressed Italic" is plain
+
+finger down at 22 22
+finger moves to 70 40
+refresh
+expect drawn again bold button
+finger moves to 51.5 54
+refresh
+expect drawn again bold button
+finger up at 51.5 54
+refresh
+expect text "Pressed Bold" is plain
+
+expect button "Undo" at 145 25, 26 by 26
+finger down at 171 54
+expect handled
+finger up at 171 54
+refresh
+expect text "Pressed Bold" is plain
+finger down at 30 58
+expect ignored
+finger up at 30 58

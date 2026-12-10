@@ -1,5 +1,6 @@
 use host_contract::Haptic;
 
+use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::View;
 
@@ -32,6 +33,29 @@ pub struct ViewPressParts<A> {
     pub action: Sent<A>,
     /// When it sends it.
     pub sends_when: PressSends,
+}
+
+/// Which view inside a view a finger's press on it goes to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FingerPresses {
+    /// The view under the finger, as a mouse's press does.
+    UnderTheFinger,
+    /// The view taking a press whose column the finger is in, where the columns of the views inside, laid side by
+    /// side, meet halfway across the gaps between them.
+    InTheNearestColumn,
+}
+
+/// Whether a view takes presses now, and where a finger's press on it goes.
+pub struct PressTaking {
+    pub enabled_from: Option<Box<dyn Fn() -> bool>>,
+    pub finger_presses: FingerPresses,
+}
+
+impl PressTaking {
+    pub const AS_PRESSED: Self = Self {
+        enabled_from: None,
+        finger_presses: FingerPresses::UnderTheFinger,
+    };
 }
 
 impl<A> View<A> {
@@ -77,6 +101,25 @@ impl<A> View<A> {
     #[must_use]
     pub const fn clips_rounded(mut self, corner_radius: f32) -> Self {
         self.clipping = Clipping::ToOwnRect { corner_radius };
+        self
+    }
+
+    /// The view taking its press, from the pointer or a key, only while a property's value is true, and described as
+    /// disabled while it is false. A press on it while disabled is taken and sends nothing, and disabling it while a
+    /// press that sends on its release holds it lets go of it, sending nothing.
+    #[must_use]
+    pub fn enabled_from(mut self, enabled: impl Property<bool>) -> Self {
+        self.press_taking.enabled_from =
+            Some(Box::new(move || enabled.read_with(|enabled| *enabled)));
+        self
+    }
+
+    /// The view sending a finger's press anywhere on it, its padding and gaps included, to the view inside it whose
+    /// column the finger is in, split halfway across each gap between the views that take a press, laid side by side
+    /// in order. A press that sends on its release follows the finger by the same columns.
+    #[must_use]
+    pub(crate) const fn finger_presses_in_columns(mut self) -> Self {
+        self.press_taking.finger_presses = FingerPresses::InTheNearestColumn;
         self
     }
 }
