@@ -30,10 +30,16 @@ pub struct BarSegment<A> {
 /// before it. When the chosen segment changes the raised fill slides from where it is drawn to the new one over the
 /// theme's `segment_slide_millis`, easing out as a cubic; a control shown afresh, or with no segment chosen before, has
 /// it in place at once.
+///
+/// `showing` is a number the app changes each time it shows the control again, as on a bar that stays mounted while
+/// it is drawn at no opacity: the raised fill is then in place at once too, whichever segment was chosen before, also
+/// when the choice changes in the same event. Changed as the control is hidden too, it ends a slide that would go on
+/// unseen.
 #[must_use]
 pub fn bar_segmented_control<A: 'static>(
     theme: Theme,
     chosen: impl Property<Option<usize>> + Copy,
+    showing: impl Property<u32> + Copy,
     segments: Vec<BarSegment<A>>,
 ) -> View<A> {
     let sizes = theme.sizes;
@@ -41,8 +47,15 @@ pub fn bar_segmented_control<A: 'static>(
     let chosen = derived_for_kit("chosen segment", move || {
         chosen.read_with(|chosen| chosen.filter(|index| *index < segment_count))
     });
+    let showing = derived_for_kit("segmented control showing", move || {
+        showing.read_with(|showing| *showing)
+    });
     let lead = f32::from(sizes.segment_lead);
-    let mut children = vec![raised_fill(&theme, chosen, segment_count)];
+    let mut children = vec![raised_fill(
+        &theme,
+        RaisedFillValues { chosen, showing },
+        segment_count,
+    )];
     children.extend(segments.into_iter().enumerate().map(|(index, segment)| {
         let on = derived_for_kit("segment is chosen", move || chosen.get() == Some(index));
         bar_button(segment.name, theme, segment.button, on, true).on_release(segment.action)
@@ -64,7 +77,21 @@ pub fn bar_segmented_control<A: 'static>(
     control
 }
 
-fn raised_fill<A>(theme: &Theme, chosen: Derived<Option<usize>>, segment_count: usize) -> View<A> {
+#[derive(Clone, Copy)]
+struct RaisedFillValues {
+    chosen: Derived<Option<usize>>,
+    showing: Derived<u32>,
+}
+
+#[derive(Clone, Copy)]
+struct LastGoal {
+    showing: u32,
+    index: usize,
+    goal: Goal,
+}
+
+fn raised_fill<A>(theme: &Theme, values: RaisedFillValues, segment_count: usize) -> View<A> {
+    let chosen = values.chosen;
     let sizes = theme.sizes;
     let segment_size = Size::new(
         f32::from(sizes.segment_width),
@@ -76,7 +103,7 @@ fn raised_fill<A>(theme: &Theme, chosen: Derived<Option<usize>>, segment_count: 
         pixels_from_f64(segment_across(theme, segment_count.saturating_sub(1)));
     let across = animated(
         "raised fill across",
-        raised_fill_goal(theme, chosen),
+        raised_fill_goal(theme, values),
         RESTS_WITHIN,
     );
     let drawn_across = derived_for_kit("raised fill drawn across", move || {
@@ -100,23 +127,28 @@ fn raised_fill<A>(theme: &Theme, chosen: Derived<Option<usize>>, segment_count: 
     fill
 }
 
-fn raised_fill_goal(theme: &Theme, chosen: Derived<Option<usize>>) -> Derived<Goal> {
+fn raised_fill_goal(theme: &Theme, values: RaisedFillValues) -> Derived<Goal> {
     let theme = *theme;
-    let last: Cell<Option<(usize, Goal)>> = Cell::new(None);
+    let last: Cell<Option<LastGoal>> = Cell::new(None);
     derived_for_kit("raised fill goal", move || {
-        let before = last.get();
-        let Some(index) = chosen.get() else {
+        let showing = values.showing.get();
+        let before = last.get().filter(|last| last.showing == showing);
+        let Some(index) = values.chosen.get() else {
             last.set(None);
             return goal_at(0.0, 0);
         };
         let goal = match before {
-            Some((last_index, goal)) if last_index == index => goal,
+            Some(last) if last.index == index => last.goal,
             _ => {
                 let millis = before.map_or(0, |_| theme.segment_slide_millis);
                 goal_at(segment_across(&theme, index), millis)
             }
         };
-        last.set(Some((index, goal)));
+        last.set(Some(LastGoal {
+            showing,
+            index,
+            goal,
+        }));
         goal
     })
 }

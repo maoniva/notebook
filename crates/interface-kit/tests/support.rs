@@ -1,5 +1,5 @@
-use drawing::{DisplayItem, DisplayList, Group};
-use geometry::Point;
+use drawing::{DisplayItem, DisplayList, Group, PathStep};
+use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, HostEventKind, Key, KeyEvent, KeyState, Modifiers, NamedKey,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
@@ -129,4 +129,39 @@ pub fn drawn_by_the_old_row(row: &Row) -> DisplayList {
     let mut items = DisplayList::new();
     row.draw(&mut items);
     items
+}
+
+/// The outline the pen follows of each focus ring a frame draws in the light theme.
+pub fn outlines_of_focus_rings(frame: &Frame) -> Vec<Rect> {
+    focus_ring_outlines_in(&drawn(frame))
+}
+
+fn focus_ring_outlines_in(items: &DisplayList) -> Vec<Rect> {
+    let mut outlines = Vec::new();
+    for item in items.items() {
+        match item {
+            DisplayItem::StrokePath { path, colour, .. } if *colour == Theme::LIGHT.focus_ring => {
+                let mut points = path.steps().iter().map(|step| match step {
+                    PathStep::MoveTo(to) | PathStep::LineTo(to) | PathStep::CubicTo(_, _, to) => {
+                        *to
+                    }
+                });
+                let first = points.next().expect("a ring is a path of some steps");
+                let (top_left, bottom_right) = points.fold((first, first), |(least, most), to| {
+                    (
+                        Point::new(least.x.min(to.x), least.y.min(to.y)),
+                        Point::new(most.x.max(to.x), most.y.max(to.y)),
+                    )
+                });
+                outlines.push(Rect::new(
+                    top_left,
+                    Size::new(bottom_right.x - top_left.x, bottom_right.y - top_left.y),
+                ));
+            }
+            DisplayItem::Group(group) => outlines.extend(focus_ring_outlines_in(&group.items)),
+            DisplayItem::Clip { items, .. } => outlines.extend(focus_ring_outlines_in(items)),
+            _ => {}
+        }
+    }
+    outlines
 }
