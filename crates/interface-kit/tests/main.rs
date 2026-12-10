@@ -6,6 +6,8 @@ mod asked_frames;
 mod bar_button_plus;
 mod bar_items;
 mod bar_motion;
+mod bar_paste_control;
+mod bar_reach;
 mod bar_segments;
 mod bar_views;
 mod bar_views_scrolled;

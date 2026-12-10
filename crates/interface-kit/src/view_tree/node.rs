@@ -18,8 +18,8 @@ use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
     Clipping, DescribedFocus, DescribedFrom, DescribedPlace, Look, OnDescribedKey, OnKey,
-    OnPointer, OnSecondaryPress, PressTaking, ShownWhen, View, ViewDescription, ViewMotion,
-    ViewPressParts, VisitTiming,
+    OnPointer, OnSecondaryPress, PasteControlLook, PressTaking, ShownWhen, View, ViewDescription,
+    ViewMotion, ViewPressParts, VisitTiming,
 };
 
 mod drag_handles;
@@ -32,8 +32,10 @@ mod leaf_input;
 mod leaf_requests;
 mod overlays;
 mod panned_panes;
+mod paste_control;
 mod pointer_takers;
 mod pressing;
+mod reach;
 mod row_gestures;
 mod rows;
 mod scrolling;
@@ -44,6 +46,7 @@ use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
 pub use laying_out::{ParentPlace, compute_layout};
 use overlays::NodeOverlay;
+use reach::NodeReach;
 pub use rows::NodeList;
 use rows::NodeRows;
 use scrolling::NodeScroller;
@@ -88,6 +91,9 @@ pub struct Node<A> {
     description: Option<ViewDescription>,
     described_place: DescribedPlace,
     hit_kind: Option<HitKind>,
+    hit_kind_throughout: Option<HitKind>,
+    reach: NodeReach,
+    paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     shown_when: Option<ShownWhen<A>>,
     overlays: Vec<NodeOverlay<A>>,
     motion: ViewMotion<A>,
@@ -271,6 +277,9 @@ impl<A: Clone + 'static> Node<A> {
             description: view.description,
             described_place: view.described_place,
             hit_kind: view.hit_kind,
+            hit_kind_throughout: view.hit_kind_throughout,
+            reach: NodeReach::new(view.out_of_reach),
+            paste_control_look: view.paste_control_look,
             shown_when: view.shown_when,
             overlays: view.overlays.into_iter().map(NodeOverlay::new).collect(),
             scroller: view.scroller.map(NodeScroller::new),
@@ -329,7 +338,8 @@ impl<A: Clone + 'static> Node<A> {
     /// topmost child under it where none does, and every other view not hovered.
     /// A view shown while its row is hovered shows while the pointer is over the row it is in, `row_hovered`.
     pub fn set_hovered(&self, point: Option<Point>, row_hovered: bool) {
-        let under = point.filter(|point| self.rect.contains(*point));
+        let under =
+            point.filter(|point| self.rect.contains(*point) && !self.reach.is_out_of_reach());
         self.hovered.set(under.is_some());
         let row_hovered = if self.row_key.is_some() {
             under.is_some()
@@ -344,9 +354,9 @@ impl<A: Clone + 'static> Node<A> {
                 .iter()
                 .rposition(|child| child.takes_pointer_at(point))
                 .or_else(|| {
-                    self.children
-                        .iter()
-                        .rposition(|child| child.rect.contains(point))
+                    self.children.iter().rposition(|child| {
+                        child.rect.contains(point) && !child.reach.is_out_of_reach()
+                    })
                 })
         });
         for (index, child) in self.children.iter().enumerate() {
@@ -369,6 +379,7 @@ impl<A: Clone + 'static> Node<A> {
                     .and_then(|leaf| leaf.hit_kind(self.in_own_coordinates(point)))
             })
             .or(self.hit_kind)
+            .map(|kind| self.hit_kind_throughout.unwrap_or(kind))
     }
 
     /// The name a script and a failing check give the view.
@@ -391,6 +402,10 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn is_hidden(&self) -> bool {
+        self.is_hidden_until_its_row_is_hovered() || self.reach.is_out_of_reach()
+    }
+
+    fn is_hidden_until_its_row_is_hovered(&self) -> bool {
         self.hover_shown
             .is_some_and(|shown| !shown.get_untracked_for_kit())
     }
@@ -439,6 +454,14 @@ impl<A: Clone + 'static> Node<A> {
                         .mounted()
                         .is_some_and(|mounted| mounted.reads_changed_after(stamp))
             })
+            || self.reach.changed_after(stamp)
+            || self
+                .paste_control_look
+                .is_some_and(|look| changed(look.newest_read_stamp()))
+            || self
+                .scroller
+                .as_ref()
+                .is_some_and(|scroller| scroller.jump_asked_after(stamp))
             || self.layering.group_numbers_changed_after(stamp)
             || self
                 .keyed

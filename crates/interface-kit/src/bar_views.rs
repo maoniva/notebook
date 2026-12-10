@@ -17,7 +17,7 @@ use crate::{
 
 /// How a bar narrower than its items scrolls them sideways: see [`scrolled_bar`].
 #[derive(Clone, Copy, Debug)]
-pub struct BarScroll<W> {
+pub struct BarScroll<W, J> {
     /// The name of the host's scroller the bar keeps, on a host with scrollers.
     pub scroller: ScrollerName,
     /// How wide the bar is, in pixels.
@@ -25,6 +25,9 @@ pub struct BarScroll<W> {
     /// A value of the app's that the bar writes how far along from its leading end it is scrolled to, if any. The bar
     /// never reads it.
     pub offset_kept_in: Option<Reactive<f64>>,
+    /// A count the app changes each time it asks the bar to jump back to its leading end, such as when it shows the
+    /// bar afresh, or 0 for a bar that never does.
+    pub jumps_to_leading_end: J,
 }
 
 /// A bar of controls: `items` laid side by side on a rounded bar of glass, its top left corner at a property's point.
@@ -36,6 +39,8 @@ pub struct BarScroll<W> {
 /// the theme's room above and below. It draws its glass under its items and cuts them to its capsule, and a press on
 /// it between its items is its own, so nothing under it takes the press.
 /// A finger's press anywhere on it goes to the button nearest along the bar, splitting each gap halfway.
+/// The view is the app's to name, and it may be all of the toolbar ([`View::hit_kind_throughout`]), one group that Tab
+/// stops at ([`View::describe`] as a [`crate::Role::Group`]) and hidden while mounted ([`View::out_of_reach_while`]).
 /// A fade draws nothing again. A change of the theme draws the bar again in place.
 #[must_use]
 pub fn bar<A>(
@@ -61,7 +66,7 @@ pub fn scrolled_bar<A>(
     theme: impl Property<Theme> + Copy,
     top_left: impl Property<Point>,
     opacity: impl Property<u8>,
-    scroll: BarScroll<impl Property<f32>>,
+    scroll: BarScroll<impl Property<f32>, impl Property<u32>>,
     items: impl Into<BarItems<A>>,
 ) -> View<A> {
     let line_length = move || theme.read_with(|theme| f32::from(theme.sizes.control_size));
@@ -80,6 +85,10 @@ pub fn scrolled_bar<A>(
         .clips_to_capsule();
     if let Some(scroller) = &mut scrolling.scroller {
         scroller.line_length_from = Some(derived_for_kit("bar line length", line_length));
+        let jumps = scroll.jumps_to_leading_end;
+        scroller.jumps_to_start = Some(derived_for_kit("bar jumps", move || {
+            jumps.read_with(|jumps| *jumps)
+        }));
     }
     if let Some(kept_in) = scroll.offset_kept_in {
         scrolling = scrolling.offset_kept_in(kept_in);

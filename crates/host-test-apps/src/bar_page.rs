@@ -1,5 +1,5 @@
 use geometry::{Insets, Point};
-use host_contract::{Appearance, ScrollerName};
+use host_contract::{Appearance, HitKind, ScrollerName};
 use interface_kit::{
     Alignment, BarButtonContent, BarScroll, BarSegment, Length, Letters, ListRows, Placing,
     Property, Role, Style, TextLook, Theme, View, bar, bar_button, bar_divider, bar_items_by_key,
@@ -30,6 +30,11 @@ pub enum BarPageButton {
     ShowPaste,
     /// The button "Dark" below the bar, which shows both bars in the dark theme after an odd number of presses.
     Dark,
+    /// The button "Jump Back" beside the narrow bar, which has that bar jump back to its leading end.
+    JumpBack,
+    /// The button "Hide" beside the narrow bar, which hides that bar, faded but still drawn, after an odd number of
+    /// presses.
+    Hide,
     /// The narrow bar's worded button "Paste".
     Paste,
     /// The narrow bar's button "Underline", which shows "U".
@@ -61,6 +66,8 @@ impl BarPageButton {
             Self::Fade => "Fade",
             Self::ShowPaste => "Show Paste",
             Self::Dark => "Dark",
+            Self::JumpBack => "Jump Back",
+            Self::Hide => "Hide",
             Self::Paste => "Paste",
             Self::Underline => "Underline",
             Self::Strikethrough => "Strikethrough",
@@ -91,6 +98,8 @@ impl BarPageButton {
             | Self::Fade
             | Self::ShowPaste
             | Self::Dark
+            | Self::JumpBack
+            | Self::Hide
             | Self::Paste => None,
         }
     }
@@ -106,8 +115,8 @@ pub const BAR_PAGE_NARROW_BAR: Point = Point::new(20.0, 140.0);
 pub const BAR_PAGE_NARROW_BAR_WIDTH: f32 = 100.0;
 
 /// What the bar page keeps: the button pressed last, whether "Bold" is shown on, the segment chosen, by its index,
-/// whether "Undo" is enabled, how opaque the bar is, whether the narrow bar shows "Paste", and the appearance the bars
-/// are drawn for.
+/// whether "Undo" is enabled, how opaque the bar is, whether the narrow bar shows "Paste", how many times it was asked to
+/// jump back and how opaque it is, hidden while it is faded, and the appearance the bars are drawn for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BarPageModel {
     pressed: Option<BarPageButton>,
@@ -116,6 +125,8 @@ pub struct BarPageModel {
     undo_enabled: bool,
     opacity: u8,
     paste_shown: bool,
+    narrow_bar_jumps: u32,
+    narrow_bar_opacity: u8,
     appearance: Appearance,
 }
 
@@ -128,6 +139,8 @@ impl Default for BarPageModel {
             undo_enabled: false,
             opacity: u8::MAX,
             paste_shown: false,
+            narrow_bar_jumps: 0,
+            narrow_bar_opacity: u8::MAX,
             appearance: Appearance::Light,
         }
     }
@@ -141,8 +154,12 @@ impl BarPageModel {
         self.chosen_segment = button.segment_index().or(self.chosen_segment);
         self.undo_enabled ^= button == BarPageButton::Add;
         self.paste_shown ^= button == BarPageButton::ShowPaste;
+        self.narrow_bar_jumps += u32::from(button == BarPageButton::JumpBack);
         match button {
             BarPageButton::Fade => self.opacity = toggled(self.opacity, FADED_OPACITY, u8::MAX),
+            BarPageButton::Hide => {
+                self.narrow_bar_opacity = toggled(self.narrow_bar_opacity, FADED_OPACITY, u8::MAX);
+            }
             BarPageButton::Dark => {
                 self.appearance = toggled(self.appearance, Appearance::Dark, Appearance::Light);
             }
@@ -199,6 +216,8 @@ pub struct BarPageValues {
     undo_enabled: Reactive<bool>,
     opacity: Reactive<u8>,
     narrow_bar_items: Reactive<Vec<NarrowBarItem>>,
+    narrow_bar_jumps: Reactive<u32>,
+    narrow_bar_opacity: Reactive<u8>,
     theme: Reactive<Theme>,
 }
 
@@ -212,6 +231,8 @@ impl BarPageValues {
             undo_enabled: Reactive::new("undo enabled", model.undo_enabled),
             opacity: Reactive::new("bar opacity", model.opacity),
             narrow_bar_items: Reactive::new("narrow bar items", model.narrow_bar_items()),
+            narrow_bar_jumps: Reactive::new("narrow bar jumps", model.narrow_bar_jumps),
+            narrow_bar_opacity: Reactive::new("narrow bar opacity", model.narrow_bar_opacity),
             theme: Reactive::new("bar theme", model.theme()),
         }
     }
@@ -224,6 +245,8 @@ impl BarPageValues {
         self.undo_enabled.set(model.undo_enabled);
         self.opacity.set(model.opacity);
         self.narrow_bar_items.set(model.narrow_bar_items());
+        self.narrow_bar_jumps.set(model.narrow_bar_jumps);
+        self.narrow_bar_opacity.set(model.narrow_bar_opacity);
         self.theme.set(model.theme());
     }
 }
@@ -262,11 +285,12 @@ fn narrow_bar(values: BarPageValues) -> View<ControlsAction> {
     scrolled_bar(
         values.theme,
         BAR_PAGE_NARROW_BAR,
-        u8::MAX,
+        values.narrow_bar_opacity,
         BarScroll {
             scroller: ScrollerName("narrow bar"),
             width: BAR_PAGE_NARROW_BAR_WIDTH,
             offset_kept_in: None,
+            jumps_to_leading_end: values.narrow_bar_jumps,
         },
         bar_items_by_key(
             "narrow bar item",
@@ -279,6 +303,14 @@ fn narrow_bar(values: BarPageValues) -> View<ControlsAction> {
                 on_menu: None,
             },
         ),
+    )
+    .named("narrow bar")
+    .describe(Role::Group, "Narrow Bar")
+    .hit_kind_throughout(HitKind::Toolbar)
+    .out_of_reach_while(
+        values
+            .narrow_bar_opacity
+            .map(|opacity| *opacity == FADED_OPACITY),
     )
 }
 
@@ -339,33 +371,45 @@ fn pressed_words(pressed: Option<BarPageButton>) -> String {
 /// them the buttons "Fade", which fades the bar, "Show Paste", which shows or hides a divider and "Paste" before
 /// "Select All" on the narrow bar, and "Dark", which shows both bars in the dark theme or the light. At
 /// [`BAR_PAGE_NARROW_BAR`] a bar [`BAR_PAGE_NARROW_BAR_WIDTH`] wide, whose scroller is `narrow bar`, scrolls
-/// "Underline", "Strikethrough", "Select All" and "Cut" sideways, named `underline button` and so on.
+/// "Underline", "Strikethrough", "Select All" and "Cut" sideways, named `underline button` and so on. That bar is a group
+/// labelled "Narrow Bar" and answers [`HitKind::Toolbar`] throughout. Beside it "Jump Back" has it jump back to its
+/// leading end, and "Hide" hides it, still drawn but faded, or shows it again.
 pub fn bar_page(values: BarPageValues) -> View<ControlsAction> {
     let shown_words = derived("bar pressed words", move || {
         pressed_words(values.pressed.get())
     });
-    column((
+    column(vec![
         page_bar(values),
         text(TextLook::WORDS, shown_words)
             .named("pressed words")
             .describe(Role::Text, shown_words),
-        page_button("fade button", 20.0, BarPageButton::Fade),
-        page_button("show paste button", 128.0, BarPageButton::ShowPaste),
-        page_button("dark button", 236.0, BarPageButton::Dark),
+        page_button("fade button", Point::new(20.0, 104.0), BarPageButton::Fade),
+        page_button(
+            "show paste button",
+            Point::new(128.0, 104.0),
+            BarPageButton::ShowPaste,
+        ),
+        page_button("dark button", Point::new(236.0, 104.0), BarPageButton::Dark),
+        page_button(
+            "jump back button",
+            Point::new(236.0, 144.0),
+            BarPageButton::JumpBack,
+        ),
+        page_button("hide button", Point::new(236.0, 172.0), BarPageButton::Hide),
         narrow_bar(values),
-    ))
+    ])
     .style(Style {
         padding: Insets::new(76.0, 20.0, 20.0, 20.0),
         ..Style::COLUMN
     })
 }
 
-fn page_button(name: &'static str, left: f32, pressed: BarPageButton) -> View<ControlsAction> {
+fn page_button(name: &'static str, place: Point, pressed: BarPageButton) -> View<ControlsAction> {
     button(pressed.word())
         .named(name)
         .describe(Role::Button, pressed.word())
         .style(Style {
-            placing: Placing::At(Point::new(left, 104.0)),
+            placing: Placing::At(place),
             width: Length::Fixed(100.0),
             height: Length::Fixed(28.0),
             align_children: Alignment::Centre,

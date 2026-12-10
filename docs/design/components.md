@@ -981,9 +981,31 @@ by the ticket that builds it.
   - **The fade** (#615) lays the bar, drawn whole, over what is behind it at the `opacity` property's 255ths, through
     the group numbers of the bar's place view, so a fade draws no view again. Like the old row's, it changes only what
     is drawn: a bar faded to 0 still takes presses and is described.
+  - **All of the toolbar** (#653): `hit_kind_throughout(kind)`, on a bar or any view, has every point where it or a
+    view inside it gives a hit kind answer `kind`, so a bar that is the toolbar answers `HitKind::Toolbar` over its
+    buttons and between them, and a finger's pan that starts on it scrolls no notebook.
+  - **One group** (#653): a bar is the app's view to name and describe, so `named("toolbar").describe(Role::Group,
+    "Toolbar")` describes it as a group that holds its buttons and segments, which Tab stops at once and whose
+    buttons the left and right arrows move among.
+  - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views inside
+    it out of the person's reach while the property is true. They take no press, scroll, hover or key, so what lies
+    under them does, and are described not at all; the focus ring is not drawn on one, a held press lets go and sends
+    nothing, and a scroll view among them stops where it is, its scroller removed and no wake asked for. They are laid
+    out and drawn as ever, as a bar fading out is. A bar that fades or grows in is in reach as soon as the property is
+    false, and takes presses at its whole size, since its group's scaling moves only what is drawn.
+  - **Back to its leading end** (#653): `BarScroll`'s `jumps_to_leading_end` is a number the app changes each time it
+    asks the bar to jump back, as `showing` is for a segmented control. The bar stops any scroll, and is at its
+    leading end in the next frame.
+  - **The platform's paste control over a button** (#653): `platform_paste_control_over(look)`, on a button or any
+    view, lays the platform's paste control over it, in the colours, opacity and scaling of a property's
+    `PasteControlLook`, or none for `None`. The kit gives the place: the view's, as the scroll leaves it in the same
+    frame, clipped to the nearest view around it that clips, the bar's capsule, and none while none of the view lies
+    inside that. While the bar is out of reach the control takes no press. The slot is emitted as the paste control's
+    slot below is.
 - **The paste control's slot** (#337, #341): `paste_control_slot(place)`, a leaf of no size that emits the slot of
   the platform's paste control where a property says, on a host whose paste control is the platform's, through the
-  leaf trait's `paste_control`: the first such view in tree order that gives one. The slot goes at the end of the
+  leaf trait's `paste_control`: the first such view in tree order that gives one, or that lies under one by
+  `platform_paste_control_over`. The slot goes at the end of the
   root's list, over everything, and carries the toolbar's opacity, scaling and colours, since a slot sits in no group
   that fades or scales.
 - **The menu** (#339): `menu(shown, MenuEvents { chosen, closed })` shows today's `Menu` from a property of a

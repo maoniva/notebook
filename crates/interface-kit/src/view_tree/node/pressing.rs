@@ -71,15 +71,6 @@ impl<A: Clone + 'static> Node<A> {
         )
     }
 
-    /// Whether the view at `path`, in this view's subtree, is disabled.
-    pub fn view_of_path_is_disabled(&self, path: u64) -> bool {
-        (self.path == path && !self.is_enabled())
-            || self
-                .children
-                .iter()
-                .any(|child| child.view_of_path_is_disabled(path))
-    }
-
     pub(super) fn is_enabled(&self) -> bool {
         self.press_taking
             .enabled_from
