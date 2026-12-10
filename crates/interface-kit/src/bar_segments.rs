@@ -4,9 +4,11 @@ use geometry::{Insets, Point, Rect, Size, pixels_from_f64};
 use reactive_values::{Derived, Readable, derived_for_kit};
 
 use crate::animation::{Goal, Motion, animated};
+use crate::bar_drawing::{
+    draw_raised_fill, draw_segment_track, raised_fill_rect, segment_track_rect,
+};
 use crate::bar_views::bar_button;
 use crate::eased::Ease;
-use crate::row::{draw_raised_fill, draw_segment_track, raised_fill_rect, segment_track_rect};
 use crate::view_tree::{Length, Placing, Property, Style, View, column, row};
 use crate::{BarButtonContent, ControlSizes, Easing, Theme};
 

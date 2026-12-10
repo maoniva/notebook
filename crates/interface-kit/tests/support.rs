@@ -5,26 +5,7 @@ use host_contract::{
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
-use interface_kit::{Button, KitApp, KitParts, Letters, Row, Theme};
-use text_layout::{Fonts, TextStyle};
-
-pub fn buttons_of(labels: &[&str]) -> Vec<Button> {
-    let mut fonts = Fonts::bundled();
-    labels
-        .iter()
-        .map(|label| {
-            let letters = Letters {
-                text: label,
-                style: TextStyle::PLAIN,
-            };
-            Button::lettered(&mut fonts, label, letters, &Theme::LIGHT)
-        })
-        .collect()
-}
-
-pub fn row_of(labels: &[&str]) -> Row {
-    Row::new(buttons_of(labels), Theme::LIGHT)
-}
+use interface_kit::{KitApp, KitParts, Theme};
 
 pub fn pointer(kind: PointerKind, phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
     PointerEvent {
@@ -122,12 +103,6 @@ fn flattened(items: &DisplayList, into: &mut DisplayList) {
 pub fn drawn(frame: &Frame) -> DisplayList {
     let mut items = DisplayList::new();
     flattened(&frame.display_list, &mut items);
-    items
-}
-
-pub fn drawn_by_the_old_row(row: &Row) -> DisplayList {
-    let mut items = DisplayList::new();
-    row.draw(&mut items);
     items
 }
 

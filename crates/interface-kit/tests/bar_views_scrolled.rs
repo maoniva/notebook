@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem};
 use geometry::{Point, Rect, Size, Vector, pixels_from_f64};
 use host_contract::{
     App, EventOutcome, HostEventKind, HostRequest, Modifiers, PointerPhase, ScrollAxis, ScrollBar,
@@ -12,9 +12,10 @@ use interface_kit::{
 use reactive_values::{Reactive, Readable, derived};
 
 use crate::bar_views::{
-    TestApp, fills_in, finger, four_buttons_with_a_divider_among_them, old_row, presses_drawn,
+    TestApp, fills_in, finger, four_buttons_with_a_divider_among_them, presses_drawn,
 };
-use crate::support::{drawn, drawn_by_the_old_row, finger_event_of};
+use crate::drawn_words::{check_words, drawn_in_words, drawn_inside_the_bar};
+use crate::support::{drawn, finger_event_of};
 use crate::view_tree::{
     Action, Values, at, drawn_presses, frame_at, pointer_at, presses, rect, sized, started_app,
     started_app_on, state,
@@ -73,21 +74,36 @@ pub fn column_whose_press_hides_inner() -> View<Action> {
 }
 
 #[test]
-fn a_narrow_bar_draws_as_the_old_row_at_the_same_width_and_scroll_offset() {
+fn a_narrow_bar_draws_its_items_scrolled_along_inside_its_capsule() {
     let mut app = started_app(narrow_bar, Size::new(400.0, 200.0), 1.0);
-    let mut row = old_row();
-    row.set_width(Some(120.0));
 
-    assert_eq!(
-        drawn(&app.draw_frame(frame_at(0))),
-        drawn_by_the_old_row(&row)
+    check_words(
+        &drawn_in_words(&drawn(&app.draw_frame(frame_at(0)))),
+        &[
+            "shadow 100,50 120x36 radius 18 drop 6 blur 16 #00000021",
+            "rounded 100,50 120x36 radius 18 #fffefceb",
+            "stroke 118,50.5 202,50.5 219.5,68 219.5,68 202,85.5 118,85.5 100.5,68 100.5,68 118,50.5 width 1 #37342c1f",
+            "clip 100,50 120x36 radius 18",
+            "  1 glyphs 113,73 #37342cff",
+            "  rounded 133,55 26x26 radius 13 #e5e4e1ff",
+            "  1 glyphs 144,73 #37342cff",
+            "  rect 164,60 1x16 #37342c26",
+            "  1 glyphs 178,73 #37342cff",
+            "  5 glyphs 208,73 #37342cff",
+        ],
     );
 
     wheel_sideways(&mut app, 10, 20.0);
-    row.set_scroll_offset(20.0);
-    assert_eq!(
-        drawn(&app.draw_frame(frame_at(20))),
-        drawn_by_the_old_row(&row)
+    check_words(
+        &drawn_inside_the_bar(&app.draw_frame(frame_at(20))),
+        &[
+            "1 glyphs 93,73 #37342cff",
+            "rounded 113,55 26x26 radius 13 #e5e4e1ff",
+            "1 glyphs 124,73 #37342cff",
+            "rect 144,60 1x16 #37342c26",
+            "1 glyphs 158,73 #37342cff",
+            "5 glyphs 188,73 #37342cff",
+        ],
     );
 }
 
@@ -100,25 +116,39 @@ fn bar_narrower_by_less_than_a_button(_: &Values) -> View<Action> {
 }
 
 #[test]
-fn a_bar_at_the_end_of_its_scroll_and_one_wider_than_its_buttons_draw_as_the_old_row() {
+fn a_bar_stops_at_the_end_of_its_scroll_and_one_wider_than_its_buttons_starts_them_at_its_leading_end()
+ {
     let size = Size::new(400.0, 200.0);
     let mut at_end = started_app(bar_narrower_by_less_than_a_button, size, 1.0);
     at_end.draw_frame(frame_at(0));
     wheel_sideways(&mut at_end, 10, 500.0);
-    let mut row = old_row();
-    row.set_width(Some(140.0));
-    row.set_scroll_offset(16.0);
-    assert_eq!(
-        drawn(&at_end.draw_frame(frame_at(20))),
-        drawn_by_the_old_row(&row)
+    check_words(
+        &drawn_inside_the_bar(&at_end.draw_frame(frame_at(20))),
+        &[
+            "1 glyphs 97,73 #37342cff",
+            "rounded 117,55 26x26 radius 13 #e5e4e1ff",
+            "1 glyphs 128,73 #37342cff",
+            "rect 148,60 1x16 #37342c26",
+            "1 glyphs 162,73 #37342cff",
+            "5 glyphs 192,73 #37342cff",
+        ],
     );
 
     let mut wide = started_app(bar_wider_than_its_buttons, size, 1.0);
-    let mut row = old_row();
-    row.set_width(Some(200.0));
-    assert_eq!(
-        drawn(&wide.draw_frame(frame_at(0))),
-        drawn_by_the_old_row(&row)
+    check_words(
+        &drawn_in_words(&drawn(&wide.draw_frame(frame_at(0)))),
+        &[
+            "shadow 100,50 200x36 radius 18 drop 6 blur 16 #00000021",
+            "rounded 100,50 200x36 radius 18 #fffefceb",
+            "stroke 118,50.5 282,50.5 299.5,68 299.5,68 282,85.5 118,85.5 100.5,68 100.5,68 118,50.5 width 1 #37342c1f",
+            "clip 100,50 200x36 radius 18",
+            "  1 glyphs 113,73 #37342cff",
+            "  rounded 133,55 26x26 radius 13 #e5e4e1ff",
+            "  1 glyphs 144,73 #37342cff",
+            "  rect 164,60 1x16 #37342c26",
+            "  1 glyphs 178,73 #37342cff",
+            "  5 glyphs 208,73 #37342cff",
+        ],
     );
 }
 
@@ -308,14 +338,18 @@ fn faded_narrow_bar(_: &Values) -> View<Action> {
 }
 
 #[test]
-fn a_faded_narrow_bar_draws_as_the_old_row_drawn_faded() {
-    let mut app = started_app(faded_narrow_bar, Size::new(400.0, 200.0), 1.0);
-    let mut row = old_row();
-    row.set_width(Some(120.0));
-    let mut old = DisplayList::new();
-    row.draw_faded(128, &mut old);
+fn a_faded_narrow_bar_is_the_whole_bar_laid_over_what_is_behind_at_part_of_its_opacity() {
+    let size = Size::new(400.0, 200.0);
+    let mut faded = started_app(faded_narrow_bar, size, 1.0);
+    let mut whole = started_app(narrow_bar, size, 1.0);
 
-    assert_eq!(drawn(&app.draw_frame(frame_at(0))), old);
+    let items = drawn(&faded.draw_frame(frame_at(0)));
+
+    let [DisplayItem::Group(group)] = items.items() else {
+        panic!("expected the bar in one faded group, not {items:?}");
+    };
+    assert_eq!(group.opacity, 128);
+    assert_eq!(group.items, drawn(&whole.draw_frame(frame_at(0))));
 }
 
 fn very_narrow_bar(_: &Values) -> View<Action> {

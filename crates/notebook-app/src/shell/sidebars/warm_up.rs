@@ -1,11 +1,8 @@
 use std::time::Duration;
 
 use drawing::DisplayList;
-use geometry::{Point, Rect};
-use host_contract::{
-    HostState, HostTime, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
-    PointerPhase,
-};
+use host_contract::{HostState, HostTime, PointerKind};
+use interface_kit::StillViews;
 use notebook_drawing::NEW_NOTE_PULL;
 use notebook_editor::{InterfaceModel, OpenSidebars, Sidebar};
 use notebook_model::{Id, NoteId, Time};
@@ -15,9 +12,11 @@ mod dialogs;
 mod toolbar_row_and_written_day;
 
 use super::{ShownSidebars, sides_of};
+use crate::new_note_bar::{NEW_NOTE_BUTTON, NewNoteBar, NewNoteBarValues};
 use crate::shell::NotebookShell;
 use crate::shell::drawing::{LastFrame, NotebookViewDrawing};
 use crate::shell::kept_frame::KeptFrame;
+use crate::shell::toolbar::theme_for;
 use crate::wakes::Wakes;
 
 const WHOLE_SLIDE: Duration = Duration::from_secs(5);
@@ -105,7 +104,7 @@ enum ToolbarWidth {
 
 const NEW_NOTE_CONTROL_FADING: u8 = 128;
 
-const NEW_NOTE_ROW_PULLED_ARMED: ControlLook = ControlLook::NewNoteControl {
+const NEW_NOTE_BAR_PULLED_ARMED: ControlLook = ControlLook::NewNoteControl {
     opacity: NEW_NOTE_PULL.opacity_when_armed,
     switched: if NEW_NOTE_PULL.on_when_armed {
         Switched::On
@@ -152,7 +151,7 @@ const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 10] = [
         new_note_control(u8::MAX, Switched::Off, Some(Pointed::Held)),
         ShownWith::APointerNotAFinger,
     ),
-    (NEW_NOTE_ROW_PULLED_ARMED, ShownWith::AFinger),
+    (NEW_NOTE_BAR_PULLED_ARMED, ShownWith::AFinger),
     (toolbar(ToolbarWidth::Whole, None), ShownWith::AnyPointer),
     (
         toolbar(ToolbarWidth::Half, None),
@@ -386,22 +385,26 @@ impl NotebookShell {
         state: HostState,
         display_list: &mut DisplayList,
     ) {
-        let primary_pointer = state.abilities.primary_pointer;
         match look {
             ControlLook::NewNoteControl {
                 opacity,
                 switched,
                 pointed,
             } => {
-                let mut row = Self::new_note_row(state);
-                row.place_at(Point::new(0.0, 0.0));
-                row.set_on(0, switched == Switched::On);
-                if let Some(how) = pointed
-                    && let Some(control) = row.control_rect(0)
-                {
-                    row.handle_pointer(&pointed_at_middle_of(control, how, primary_pointer));
+                let look = NewNoteBar {
+                    theme: theme_for(state),
+                    opacity,
+                    on: switched == Switched::On,
+                    takes_pointer: true,
+                    ..NewNoteBar::HIDDEN
+                };
+                let mut still_bar = StillViews::new(state.area, self.frame_time, || {
+                    NewNoteBarValues::of(&look).view(())
+                });
+                if let Some(how) = pointed {
+                    show_pointed(&still_bar, how, NEW_NOTE_BUTTON);
                 }
-                row.draw_faded(opacity, display_list);
+                still_bar.draw(display_list);
             }
             ControlLook::Toolbar { width, pointed } => {
                 self.draw_toolbar_with_a_control_on(state, width, pointed, display_list);
@@ -413,22 +416,12 @@ impl NotebookShell {
     }
 }
 
-fn pointed_at_middle_of(control: Rect, how: Pointed, primary_pointer: PointerKind) -> PointerEvent {
-    let (kind, phase) = match how {
-        Pointed::Hovered => (PointerKind::Mouse, PointerPhase::Move),
-        Pointed::Held => (primary_pointer, PointerPhase::Down),
+fn show_pointed(still_bar: &StillViews<()>, how: Pointed, button: &str) {
+    let found = match how {
+        Pointed::Hovered => still_bar.show_hovered(button),
+        Pointed::Held => still_bar.show_held(button),
     };
-    PointerEvent {
-        pointer: PointerId(0),
-        kind,
-        phase,
-        position: Point::new(
-            control.origin.x + control.size.width / 2.0,
-            control.origin.y + control.size.height / 2.0,
-        ),
-        button: (phase == PointerPhase::Down).then_some(PointerButton::Primary),
-        modifiers: Modifiers::default(),
-    }
+    debug_assert!(found, "the bar shows the button `{button}`");
 }
 
 fn sample_notes(now: Time) -> Vec<NoteSummary> {

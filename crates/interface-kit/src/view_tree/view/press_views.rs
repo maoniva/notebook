@@ -44,12 +44,22 @@ pub enum FingerPresses {
     NearestTheFinger,
 }
 
-/// How a view takes presses: the haptic its press plays, whether it takes one now, and where a finger's press on it
-/// goes.
+/// Whether a secondary press on a view goes to what lies under it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SecondaryPresses {
+    /// It stays the view's.
+    Kept,
+    /// It goes to what lies under the view and the views inside it.
+    PassedOn,
+}
+
+/// How a view takes presses: the haptic its press plays, whether it takes one now, and where a finger's press and a
+/// secondary press on it go.
 pub struct PressTaking {
     pub haptic: Option<Haptic>,
     pub enabled_from: Option<Box<dyn Fn() -> bool>>,
     pub finger_presses: FingerPresses,
+    pub secondary_presses: SecondaryPresses,
 }
 
 impl PressTaking {
@@ -57,6 +67,7 @@ impl PressTaking {
         haptic: None,
         enabled_from: None,
         finger_presses: FingerPresses::UnderTheFinger,
+        secondary_presses: SecondaryPresses::Kept,
     };
 }
 
@@ -113,6 +124,14 @@ impl<A> View<A> {
     pub fn enabled_from(mut self, enabled: impl Property<bool>) -> Self {
         self.press_taking.enabled_from =
             Some(Box::new(move || enabled.read_with(|enabled| *enabled)));
+        self
+    }
+
+    /// A secondary press on the view or a view inside it goes to what lies under it, such as one on a button that
+    /// floats over a page whose right click acts on the page. A primary press stays the view's.
+    #[must_use]
+    pub const fn passes_secondary_presses(mut self) -> Self {
+        self.press_taking.secondary_presses = SecondaryPresses::PassedOn;
         self
     }
 

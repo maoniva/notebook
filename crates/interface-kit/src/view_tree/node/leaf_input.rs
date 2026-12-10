@@ -92,6 +92,12 @@ impl<A: Clone + 'static> Node<A> {
         self.leaf_of_topmost_taker_at(point, Self::takes_hover_at)
     }
 
+    /// The leaf of the topmost view under `point` that takes the pointer there, passing over the views that pass
+    /// secondary presses, and its place in the app area.
+    pub fn leaf_pressed_secondarily_at(&self, point: Point) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.leaf_of_topmost_taker_at(point, Self::takes_secondary_press_at)
+    }
+
     fn leaf_of_topmost_taker_at(
         &self,
         point: Point,

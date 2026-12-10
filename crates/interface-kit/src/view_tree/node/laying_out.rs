@@ -53,6 +53,7 @@ impl<A: Clone + 'static> Node<A> {
                 child.follow_host(state);
             }
             self.children.push(child);
+            self.set_awaits_hover(true);
         } else if !shown && let Some(child) = self.children.pop() {
             child.forget_layout(layouts, &mut self.removed_scroller_requests);
         }

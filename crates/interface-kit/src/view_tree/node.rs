@@ -25,6 +25,7 @@ use crate::view_tree::view::{
 mod drag_handles;
 mod focus_and_keys;
 mod following;
+mod hovering;
 mod keyed_views;
 mod layering;
 mod laying_out;
@@ -332,36 +333,6 @@ impl<A: Clone + 'static> Node<A> {
             .filter_map(NodeOverlay::mounted_mut)
         {
             mounted.gather_drawn_again(drawn_again);
-        }
-    }
-
-    /// Marks hovered the views under `point`, at each level the topmost child that takes the pointer there, or the
-    /// topmost child under it where none does, and every other view not hovered.
-    /// A view shown while its row is hovered shows while the pointer is over the row it is in, `row_hovered`.
-    pub fn set_hovered(&self, point: Option<Point>, row_hovered: bool) {
-        let under =
-            point.filter(|point| self.rect.contains(*point) && !self.reach.is_out_of_reach());
-        self.hovered.set(under.is_some());
-        let row_hovered = if self.row_key.is_some() {
-            under.is_some()
-        } else {
-            row_hovered
-        };
-        if let Some(shown) = self.hover_shown {
-            shown.set(row_hovered);
-        }
-        let topmost = under.and_then(|point| {
-            self.children
-                .iter()
-                .rposition(|child| child.takes_pointer_at(point))
-                .or_else(|| {
-                    self.children.iter().rposition(|child| {
-                        child.rect.contains(point) && !child.reach.is_out_of_reach()
-                    })
-                })
-        });
-        for (index, child) in self.children.iter().enumerate() {
-            child.set_hovered(under.filter(|_| topmost == Some(index)), row_hovered);
         }
     }
 

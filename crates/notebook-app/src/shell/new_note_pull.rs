@@ -1,30 +1,26 @@
-use drawing::DisplayList;
-use geometry::{Point, Rect, pixels_from_whole};
+use geometry::{Point, pixels_from_whole};
 use host_contract::{
     EventOutcome, Haptic, Haptics, HostRequest, HostState, HostTime, PointerKind, ScrollerMotion,
     ServiceRequest,
 };
-use interface_kit::Row;
 use notebook_drawing::NEW_NOTE_PULL;
 use notebook_editor::{NewNotePull, PullChange};
 
 use super::NotebookShell;
 use super::new_note_control::new_note_action;
 use super::toolbar::theme_for;
+use crate::new_note_bar::{NewNoteBar, new_note_bar_size};
 
 #[derive(Debug, Default)]
 pub struct PulledNewNoteControl {
-    row: Option<Row>,
+    follows_fingers: bool,
     pull: NewNotePull,
-    drawn: Option<Rect>,
-    opacity: u8,
+    pub(super) look: Option<NewNoteBar>,
 }
 
 impl NotebookShell {
     pub(super) fn open_new_note_pull(&mut self, state: HostState) {
-        if state.abilities.primary_pointer == PointerKind::Finger {
-            self.new_note_pull.row = Some(Self::new_note_row(state));
-        }
+        self.new_note_pull.follows_fingers = state.abilities.primary_pointer == PointerKind::Finger;
     }
 
     pub(super) fn follow_new_note_pull(
@@ -32,7 +28,7 @@ impl NotebookShell {
         motion: ScrollerMotion,
         time: HostTime,
     ) -> EventOutcome {
-        if self.new_note_pull.row.is_none() {
+        if !self.new_note_pull.follows_fingers {
             return EventOutcome::Handled;
         }
         let distance = self.distance_past_end();
@@ -57,25 +53,19 @@ impl NotebookShell {
         let toolbar_shown = self.toolbar_shown();
         let viewport_height = i32::try_from(self.viewport_height()).unwrap_or(i32::MAX);
         let control = &mut self.new_note_pull;
-        control.drawn = None;
-        let Some(row) = control.row.as_mut() else {
+        control.look = None;
+        if !control.follows_fingers {
             return;
-        };
+        }
         let distance = control.pull.distance();
         let room_height = pixels_from_whole(i32::try_from(distance).unwrap_or(i32::MAX));
-        row.set_theme(theme_for(state));
-        row.set_device_scale(state.area.scale);
-        let row_size = row.size();
-        if toolbar_shown || room_height < row_size.height {
+        let theme = theme_for(state);
+        let bar_size = new_note_bar_size(&theme);
+        if toolbar_shown || room_height < bar_size.height {
             return;
         }
         let room_top = pixels_from_whole(viewport_height) - room_height;
-        row.place_at(Point::new(
-            ((state.area.size.width - row_size.width) / 2.0).floor(),
-            room_top + ((room_height - row_size.height) / 2.0).floor(),
-        ));
         let armed = control.pull.is_armed();
-        row.set_on(0, armed && NEW_NOTE_PULL.on_when_armed);
         let opacity = if armed {
             NEW_NOTE_PULL.opacity_when_armed
         } else {
@@ -83,19 +73,16 @@ impl NotebookShell {
                 / NEW_NOTE_PULL.arming_distance.max(1);
             u8::try_from(faint).unwrap_or(NEW_NOTE_PULL.opacity_before_armed)
         };
-        control.opacity = opacity;
-        control.drawn = row.control_rect(0);
-    }
-
-    pub(super) fn draw_new_note_pull(&self, display_list: &mut DisplayList) {
-        let control = &self.new_note_pull;
-        if let (Some(row), Some(_)) = (control.row.as_ref(), control.drawn) {
-            row.draw_faded(control.opacity, display_list);
-        }
-    }
-
-    pub(super) const fn drawn_new_note_pull(&self) -> Option<Rect> {
-        self.new_note_pull.drawn
+        control.look = Some(NewNoteBar {
+            theme,
+            top_left: Point::new(
+                ((state.area.size.width - bar_size.width) / 2.0).floor(),
+                room_top + ((room_height - bar_size.height) / 2.0).floor(),
+            ),
+            opacity,
+            on: armed && NEW_NOTE_PULL.on_when_armed,
+            takes_pointer: false,
+        });
     }
 
     pub(super) fn play_haptic(&mut self, haptic: Haptic) {

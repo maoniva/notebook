@@ -2,12 +2,14 @@ use geometry::Point;
 use host_contract::HitKind;
 
 use crate::view_tree::node::Node;
+use crate::view_tree::view::SecondaryPresses;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PointerTakers {
     WithPointerLeaves,
     WithoutPointerLeaves,
     PassingFollowers,
+    PassingSecondaryPresses,
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -26,10 +28,16 @@ impl<A: Clone + 'static> Node<A> {
         self.pointer_taken_at(point, PointerTakers::PassingFollowers) == Some(true)
     }
 
+    pub(in crate::view_tree) fn takes_secondary_press_at(&self, point: Point) -> bool {
+        self.pointer_taken_at(point, PointerTakers::PassingSecondaryPresses) == Some(true)
+    }
+
     fn pointer_taken_at(&self, point: Point, takers: PointerTakers) -> Option<bool> {
         if self.is_hidden()
             || !self.rect.contains(point)
             || takers == PointerTakers::PassingFollowers && self.on_pointer.is_some()
+            || takers == PointerTakers::PassingSecondaryPresses
+                && self.press_taking.secondary_presses == SecondaryPresses::PassedOn
         {
             return None;
         }

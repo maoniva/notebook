@@ -208,8 +208,6 @@ impl NotebookShell {
         if let Some(rect) = caret {
             draw_caret(rect, picture, &mut drawn);
         }
-        self.draw_new_note_control(state, time, &mut drawn);
-        self.draw_new_note_pull(&mut drawn);
         self.last_frame = LastFrame {
             blocks,
             paper_in_place_of_blocks: self.paper_in_place_of_blocks(),

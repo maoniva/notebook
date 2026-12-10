@@ -333,11 +333,16 @@ fn shown_when_across<B: 'static, A: 'static>(
     shown_when: ShownWhen<B>,
     map: &SentMap<B, A>,
 ) -> ShownWhen<A> {
-    let ShownWhen { shown, set_up } = shown_when;
+    let ShownWhen {
+        shown,
+        set_up,
+        awaits_hover,
+    } = shown_when;
     let map = map.clone();
     ShownWhen {
         shown,
         set_up: Box::new(move || set_up().across(&map)),
+        awaits_hover,
     }
 }
 

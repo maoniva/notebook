@@ -4,12 +4,13 @@ use host_contract::{
     App, EventOutcome, Frame, HostEventKind, NamedKey, PointerButton, PointerEvent, PointerPhase,
 };
 use interface_kit::{
-    BarButtonContent, ControlState, DescribesControls, KitApp, Letters, Role, Row, RowItem, Theme,
-    View, bar, bar_button, bar_divider, column, with_kit_fonts,
+    BarButtonContent, ControlState, DescribesControls, KitApp, Letters, Picture, PictureStep, Role,
+    Theme, View, bar, bar_button, bar_divider, column, with_kit_fonts,
 };
 use text_layout::TextStyle;
 
-use crate::support::{drawn, drawn_by_the_old_row, finger_event_of, key, outlines_of_focus_rings};
+use crate::drawn_words::{check_words, drawn_in_words, drawn_inside_the_bar};
+use crate::support::{drawn, finger_event_of, key, outlines_of_focus_rings};
 use crate::view_tree::{
     Action, Model, Values, at, drawn_presses, frame_at, pointer_at, presses, started_app,
 };
@@ -50,24 +51,8 @@ fn bar_of_four_buttons_and_a_divider(_: &Values) -> View<Action> {
     )
 }
 
-pub fn old_row() -> Row {
-    let mut row = Row::of_items(
-        vec![
-            RowItem::Control(lettered("B").into()),
-            RowItem::Control(lettered("I").into()),
-            RowItem::Divider,
-            RowItem::Control(lettered("U").into()),
-            RowItem::Control(worded("Clear").into()),
-        ],
-        Theme::LIGHT,
-    );
-    row.set_on(1, true);
-    row.place_at(Point::new(100.0, 50.0));
-    row
-}
-
 #[test]
-fn a_bar_of_buttons_and_a_divider_draws_as_the_old_row_draws() {
+fn a_bar_draws_its_soft_shadow_glass_and_edge_then_its_buttons_and_dividers_clipped_to_it() {
     let mut app = started_app(
         bar_of_four_buttons_and_a_divider,
         Size::new(400.0, 200.0),
@@ -75,32 +60,95 @@ fn a_bar_of_buttons_and_a_divider_draws_as_the_old_row_draws() {
     );
     let frame = app.draw_frame(frame_at(0));
 
-    assert_eq!(drawn(&frame), drawn_by_the_old_row(&old_row()));
+    check_words(
+        &drawn_in_words(&drawn(&frame)),
+        &[
+            "shadow 100,50 156x36 radius 18 drop 6 blur 16 #00000021",
+            "rounded 100,50 156x36 radius 18 #fffefceb",
+            "stroke 118,50.5 238,50.5 255.5,68 255.5,68 238,85.5 118,85.5 100.5,68 100.5,68 118,50.5 width 1 #37342c1f",
+            "clip 100,50 156x36 radius 18",
+            "  1 glyphs 113,73 #37342cff",
+            "  rounded 133,55 26x26 radius 13 #e5e4e1ff",
+            "  1 glyphs 144,73 #37342cff",
+            "  rect 164,60 1x16 #37342c26",
+            "  1 glyphs 178,73 #37342cff",
+            "  5 glyphs 208,73 #37342cff",
+        ],
+    );
 }
 
 #[test]
-fn a_hovered_and_a_held_button_draw_as_the_old_row_s() {
+fn a_hovered_button_fills_and_a_held_one_fills_darker_even_one_shown_on() {
     let mut app = started_app(
         bar_of_four_buttons_and_a_divider,
         Size::new(400.0, 200.0),
         1.0,
     );
     app.draw_frame(frame_at(0));
-    let mut row = old_row();
-    let mouse = crate::support::mouse;
 
     pointer_at(&mut app, 10, PointerPhase::Move, 115.0, 60.0);
-    row.handle_pointer(&mouse(PointerPhase::Move, 115.0, 60.0));
-    assert_eq!(
-        drawn(&app.draw_frame(frame_at(20))),
-        drawn_by_the_old_row(&row)
+    check_words(
+        &drawn_inside_the_bar(&app.draw_frame(frame_at(20)))[..2],
+        &[
+            "rounded 105,55 26x26 radius 13 #f1f0edff",
+            "1 glyphs 113,73 #37342cff",
+        ],
     );
 
     pointer_at(&mut app, 30, PointerPhase::Down, 115.0, 60.0);
-    row.handle_pointer(&mouse(PointerPhase::Down, 115.0, 60.0));
-    assert_eq!(
-        drawn(&app.draw_frame(frame_at(40))),
-        drawn_by_the_old_row(&row)
+    check_words(
+        &drawn_inside_the_bar(&app.draw_frame(frame_at(40)))[..2],
+        &[
+            "rounded 105,55 26x26 radius 13 #dfdedbff",
+            "1 glyphs 113,73 #37342cff",
+        ],
+    );
+
+    pointer_at(&mut app, 50, PointerPhase::Up, 115.0, 60.0);
+    pointer_at(&mut app, 60, PointerPhase::Down, 146.0, 60.0);
+    check_words(
+        &drawn_inside_the_bar(&app.draw_frame(frame_at(70)))[..3],
+        &[
+            "1 glyphs 113,73 #37342cff",
+            "rounded 133,55 26x26 radius 13 #dfdedbff",
+            "1 glyphs 144,73 #37342cff",
+        ],
+    );
+}
+
+const DOTS_AND_A_LINE: Picture = Picture {
+    steps: &[
+        PictureStep::MoveTo(0.0, 12.0),
+        PictureStep::LineTo(24.0, 12.0),
+        PictureStep::Dot(12.0, 6.0, 2.0),
+    ],
+};
+
+fn bar_of_a_picture(_: &Values) -> View<Action> {
+    bar(
+        Theme::LIGHT,
+        Point::new(100.0, 50.0),
+        u8::MAX,
+        vec![bar_button(
+            "dots button",
+            Theme::LIGHT,
+            BarButtonContent::pictured("Dots", DOTS_AND_A_LINE),
+            false,
+            true,
+        )],
+    )
+}
+
+#[test]
+fn a_picture_is_scaled_from_its_grid_into_the_middle_of_its_button_and_drawn_in_the_ink() {
+    let mut app = started_app(bar_of_a_picture, Size::new(400.0, 200.0), 1.0);
+
+    check_words(
+        &drawn_inside_the_bar(&app.draw_frame(frame_at(0))),
+        &[
+            "stroke 112,68 124,68 width 0.88 #37342cff",
+            "rounded 117,64 2x2 radius 1 #37342cff",
+        ],
     );
 }
 
@@ -130,18 +178,12 @@ fn a_button_sends_its_action_when_let_go_over_it_and_not_when_pressed() {
 fn a_press_let_go_away_from_its_button_sends_nothing_and_shows_it_held_only_while_over_it() {
     let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
-    let mut row = old_row();
-    let mouse = crate::support::mouse;
 
     pointer_at(&mut app, 10, PointerPhase::Down, 115.0, 60.0);
-    row.handle_pointer(&mouse(PointerPhase::Down, 115.0, 60.0));
     pointer_at(&mut app, 20, PointerPhase::Move, 115.0, 150.0);
-    row.handle_pointer(&mouse(PointerPhase::Move, 115.0, 150.0));
     let frame = app.draw_frame(frame_at(30));
-    assert_eq!(
-        drawn_without_press_marks(&frame),
-        drawn_by_the_old_row(&row)
-    );
+    assert_eq!(fills_in(&frame, Theme::LIGHT.held_fill), Vec::new());
+    assert_eq!(fills_in(&frame, Theme::LIGHT.hovered_fill), Vec::new());
     pointer_at(&mut app, 40, PointerPhase::Up, 115.0, 150.0);
 
     assert_eq!(presses_drawn(&mut app, 50), Vec::new());
@@ -190,16 +232,6 @@ fn each_button_is_described_by_its_role_and_label_and_on_while_shown_on() {
             (Role::Button, "Clear".to_owned(), false),
         ]
     );
-}
-
-fn drawn_without_press_marks(frame: &Frame) -> DisplayList {
-    let mut bar_only = DisplayList::new();
-    for item in drawn(frame).items() {
-        if !matches!(item, DisplayItem::FillRect { rect, .. } if rect.size == Size::new(1.0, 1.0)) {
-            bar_only.push(item.clone());
-        }
-    }
-    bar_only
 }
 
 pub fn fills_in(frame: &Frame, colour: Colour) -> Vec<Rect> {
@@ -397,20 +429,23 @@ fn app_with_its_u_button_disabled() -> TestApp {
 }
 
 #[test]
-fn a_disabled_button_draws_as_the_old_row_s_and_takes_no_hover() {
+fn a_disabled_button_draws_its_label_faded_and_takes_no_hover() {
     let mut app = app_with_its_u_button_disabled();
-    let mut row = old_row();
-    row.set_enabled(2, false);
 
     pointer_at(&mut app, 10, PointerPhase::Move, 183.0, 68.0);
-    row.handle_pointer(&crate::support::mouse(PointerPhase::Move, 183.0, 68.0));
     let frame = app.draw_frame(frame_at(20));
 
-    assert_eq!(
-        drawn_without_press_marks(&frame),
-        drawn_by_the_old_row(&row)
+    check_words(
+        &drawn_inside_the_bar(&frame),
+        &[
+            "1 glyphs 113,73 #37342cff",
+            "rounded 133,55 26x26 radius 13 #e5e4e1ff",
+            "1 glyphs 144,73 #37342cff",
+            "rect 164,60 1x16 #37342c26",
+            "1 glyphs 178,73 #b9b7b3ff",
+            "5 glyphs 208,73 #37342cff",
+        ],
     );
-    assert_eq!(fills_in(&frame, Theme::LIGHT.hovered_fill), Vec::new());
 }
 
 #[test]
@@ -602,13 +637,18 @@ fn faded_bar(_: &Values) -> View<Action> {
 }
 
 #[test]
-fn a_faded_bar_draws_as_the_old_row_drawn_faded() {
-    let mut app = started_app(faded_bar, Size::new(400.0, 200.0), 1.0);
-    let frame = app.draw_frame(frame_at(0));
-    let mut old = DisplayList::new();
-    old_row().draw_faded(128, &mut old);
+fn a_faded_bar_is_the_whole_bar_laid_over_what_is_behind_at_part_of_its_opacity() {
+    let size = Size::new(400.0, 200.0);
+    let mut faded = started_app(faded_bar, size, 1.0);
+    let mut whole = started_app(bar_of_four_buttons_and_a_divider, size, 1.0);
 
-    assert_eq!(drawn(&frame), old);
+    let items = drawn(&faded.draw_frame(frame_at(0)));
+
+    let [DisplayItem::Group(group)] = items.items() else {
+        panic!("expected the bar in one faded group, not {items:?}");
+    };
+    assert_eq!(group.opacity, 128);
+    assert_eq!(group.items, drawn(&whole.draw_frame(frame_at(0))));
 }
 
 fn bar_its_button_fades(values: &Values) -> View<Action> {

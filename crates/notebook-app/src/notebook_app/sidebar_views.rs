@@ -15,6 +15,7 @@ use std::rc::Rc;
 use reactive_values::{Derived, Reactive, Readable, Worker, worker_on};
 
 use super::chrome_values::ChromeValues;
+use super::new_note_control_view::NewNoteControlValues;
 use super::notebook_view_leaf::NotebookViewValues;
 use super::sidebar_chrome::SidebarChromeValues;
 use super::{AppNews, RootValues, WHOLE_AREA};
@@ -122,6 +123,7 @@ pub(super) struct StripProps {
     place: PanesPlace,
     pan_may_start: Reactive<bool>,
     notebook_view: NotebookViewValues,
+    new_note_control: NewNoteControlValues,
     chrome: ChromeValues,
 }
 
@@ -138,6 +140,7 @@ pub(super) const fn strip_props(values: &RootValues) -> StripProps {
         place: values.strip_place,
         pan_may_start: values.strip_pan_may_start,
         notebook_view: values.notebook_view,
+        new_note_control: values.new_note_control,
         chrome: values.chrome,
     }
 }
@@ -162,6 +165,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
                 name: "strip notebook view",
                 view: column(vec![
                     props.notebook_view.view_in_pane(),
+                    props.new_note_control.view_in_pane(),
                     props.chrome.strip_bottom_view(),
                 ])
                 .style(WHOLE_AREA),

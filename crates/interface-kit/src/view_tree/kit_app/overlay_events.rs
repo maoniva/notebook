@@ -37,6 +37,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             }
             _ => return None,
         };
+        drop(context);
         let taken = outcome == EventOutcome::Handled;
         if let (true, HostEventKind::Pointer(pointer)) = (taken, &event.kind) {
             self.leaf_hold = None;
@@ -45,7 +46,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 PointerPhase::Leave | PointerPhase::Cancel => None,
                 _ => (pointer.kind != PointerKind::Finger).then_some(pointer.position),
             };
-            self.tree.set_hovered(point, false);
+            self.hover_views(point);
         }
         (taken || leaf.is_modal()).then_some(outcome)
     }

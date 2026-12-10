@@ -1,17 +1,18 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, Frame, HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState,
-    Modifiers, PointerPhase,
+    App, Frame, HostEvent, HostEventKind, HostRequest, Key, KeyEvent, KeyState, Modifiers,
+    PointerPhase,
 };
 use interface_kit::{
-    BarButtonContent, BarSegment, ControlState, DescribesControls, KitApp, KitParts, Role, Row,
-    RowItem, Style, Theme, View, bar, bar_button, bar_divider, bar_segmented_control, column,
-    shown_when, with_kit_fonts,
+    BarButtonContent, BarSegment, ControlState, DescribesControls, KitApp, KitParts, Role, Style,
+    Theme, View, bar, bar_button, bar_divider, bar_segmented_control, column, shown_when,
+    with_kit_fonts,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
 use crate::bar_views::{fills_in, lettered};
-use crate::support::{drawn, drawn_by_the_old_row, mouse};
+use crate::drawn_words::{check_words, drawn_inside_the_bar};
+use crate::support::mouse;
 use crate::view_tree::{at, frame_at, never_kept, state};
 
 pub const SEGMENTS: [(&str, &str); 3] = [
@@ -186,33 +187,6 @@ pub fn type_at(app: &mut impl App, millis: u64, letter: &str) {
     ));
 }
 
-fn old_row(chosen: Option<usize>) -> Row {
-    let mut items = vec![RowItem::Control(lettered("B").into())];
-    items.extend(
-        SEGMENTS
-            .iter()
-            .map(|(label, text)| RowItem::Control(segment_button(label, text).into())),
-    );
-    items.push(RowItem::Divider);
-    items.push(RowItem::Control(lettered("I").into()));
-    let mut row = Row::of_items(items, Theme::LIGHT);
-    row.place_at(Point::new(100.0, 50.0));
-    choose_in(&mut row, chosen, 0);
-    row
-}
-
-fn choose_in(row: &mut Row, chosen: Option<usize>, millis: u64) {
-    advance(row, millis);
-    for index in 0..3 {
-        row.set_on(index + 1, chosen == Some(index));
-    }
-    row.slide_segment_choices();
-}
-
-fn advance(row: &mut Row, millis: u64) {
-    row.advance(HostTime(std::time::Duration::from_millis(millis)));
-}
-
 fn raised(frame: &Frame) -> Vec<Rect> {
     fills_in(frame, Theme::LIGHT.segment_on_fill)
 }
@@ -230,19 +204,50 @@ fn asks_for_a_frame_after_drawing(app: &mut SegmentsApp, millis: u64) -> bool {
     requests.contains(&HostRequest::Frame)
 }
 
-fn same_as_the_old_row(app: &mut SegmentsApp, row: &mut Row, millis: u64) {
-    advance(row, millis);
-    let items = drawn(&app.draw_frame(frame_at(millis)));
-    assert_eq!(items, drawn_by_the_old_row(row), "at {millis} ms");
+fn drawn_at(app: &mut SegmentsApp, millis: u64) -> Vec<String> {
+    drawn_inside_the_bar(&app.draw_frame(frame_at(millis)))
 }
 
 #[test]
-fn a_bar_with_a_segmented_control_draws_as_the_old_row_of_the_same_items_draws() {
-    for chosen in [None, Some(0), Some(2)] {
-        let mut app = app_with(chosen);
-
-        same_as_the_old_row(&mut app, &mut old_row(chosen), 0);
-    }
+fn a_bar_with_a_segmented_control_draws_its_track_then_its_raised_fill_then_its_segments() {
+    check_words(
+        &drawn_at(&mut app_with(None), 0),
+        &[
+            "1 glyphs 113,73 #37342cff",
+            "rounded 136,56 90x24 radius 12 #f1f0edff",
+            "2 glyphs 145,72 #37342cff",
+            "2 glyphs 174,72 #37342cff",
+            "2 glyphs 204,72 #37342cff",
+            "rect 231,60 1x16 #37342c26",
+            "1 glyphs 248,73 #37342cff",
+        ],
+    );
+    check_words(
+        &drawn_at(&mut app_with(Some(0)), 0),
+        &[
+            "1 glyphs 113,73 #37342cff",
+            "rounded 136,56 90x24 radius 12 #f1f0edff",
+            "rounded 138,58 26x20 radius 10 #fffefcff",
+            "2 glyphs 145,72 #37342cff",
+            "2 glyphs 174,72 #37342cff",
+            "2 glyphs 204,72 #37342cff",
+            "rect 231,60 1x16 #37342c26",
+            "1 glyphs 248,73 #37342cff",
+        ],
+    );
+    check_words(
+        &drawn_at(&mut app_with(Some(2)), 0),
+        &[
+            "1 glyphs 113,73 #37342cff",
+            "rounded 136,56 90x24 radius 12 #f1f0edff",
+            "rounded 198,58 26x20 radius 10 #fffefcff",
+            "2 glyphs 145,72 #37342cff",
+            "2 glyphs 174,72 #37342cff",
+            "2 glyphs 204,72 #37342cff",
+            "rect 231,60 1x16 #37342c26",
+            "1 glyphs 248,73 #37342cff",
+        ],
+    );
 }
 
 fn bar_of_segments_alone(values: &Values) -> View<Action> {
@@ -260,19 +265,19 @@ fn bar_of_segments_alone(values: &Values) -> View<Action> {
 }
 
 #[test]
-fn a_segmented_control_alone_on_its_bar_draws_as_the_old_row_s() {
+fn a_segmented_control_alone_on_its_bar_draws_after_its_lead() {
     let mut app = app_showing(bar_of_segments_alone, Some(1));
-    let mut row = Row::new(
-        SEGMENTS
-            .iter()
-            .map(|(label, text)| segment_button(label, text).into())
-            .collect(),
-        Theme::LIGHT,
-    );
-    row.place_at(Point::new(100.0, 50.0));
-    row.set_on(1, true);
 
-    same_as_the_old_row(&mut app, &mut row, 0);
+    check_words(
+        &drawn_at(&mut app, 0),
+        &[
+            "rounded 108,56 90x24 radius 12 #f1f0edff",
+            "rounded 140,58 26x20 radius 10 #fffefcff",
+            "2 glyphs 117,72 #37342cff",
+            "2 glyphs 146,72 #37342cff",
+            "2 glyphs 176,72 #37342cff",
+        ],
+    );
 }
 
 #[test]
@@ -295,45 +300,59 @@ fn a_fill_raised_at_once_is_in_place_in_a_frame_timed_before_the_choice() {
 }
 
 #[test]
-fn a_hovered_and_a_held_segment_draw_as_the_old_row_s() {
+fn a_hovered_segment_fills_unless_it_is_chosen_and_a_held_one_fills_while_the_press_is_over_it() {
     let mut app = app_with(Some(0));
-    let mut row = old_row(Some(0));
-    for (millis, phase, x) in [
-        (10, PointerPhase::Move, 151.0),
-        (20, PointerPhase::Down, 151.0),
-        (30, PointerPhase::Up, 151.0),
-        (40, PointerPhase::Move, 181.0),
-        (50, PointerPhase::Down, 181.0),
-        (60, PointerPhase::Move, 300.0),
-    ] {
+    let mut segment_fills_after = |millis, phase, x| {
         app.handle_event(at(millis, HostEventKind::Pointer(mouse(phase, x, 68.0))));
-        row.handle_pointer(&mouse(phase, x, 68.0));
-        same_as_the_old_row(&mut app, &mut row, millis);
-    }
+        let frame = app.draw_frame(frame_at(millis));
+        let fills = |colour| -> Vec<f32> {
+            let rects = fills_in(&frame, colour);
+            let segments = rects.iter().filter(|rect| rect.size == raised_at(0.0).size);
+            segments.map(|rect| rect.origin.x).collect()
+        };
+        (
+            fills(Theme::LIGHT.hovered_fill),
+            fills(Theme::LIGHT.held_fill),
+        )
+    };
+    let nothing = || (vec![], vec![]);
+
+    assert_eq!(
+        segment_fills_after(10, PointerPhase::Move, 151.0),
+        nothing()
+    );
+    assert_eq!(
+        segment_fills_after(20, PointerPhase::Down, 151.0),
+        (vec![], vec![138.0])
+    );
+    assert_eq!(segment_fills_after(30, PointerPhase::Up, 151.0), nothing());
+    assert_eq!(
+        segment_fills_after(40, PointerPhase::Move, 181.0),
+        (vec![168.0], vec![])
+    );
+    assert_eq!(
+        segment_fills_after(50, PointerPhase::Down, 181.0),
+        (vec![], vec![168.0])
+    );
+    assert_eq!(
+        segment_fills_after(60, PointerPhase::Move, 300.0),
+        nothing()
+    );
 }
 
 #[test]
-fn the_raised_fill_slides_to_a_newly_chosen_segment_at_the_old_row_s_places() {
+fn the_raised_fill_slides_to_a_newly_chosen_segment_easing_out_from_where_it_is_drawn() {
     let mut app = app_with(Some(0));
-    let mut row = old_row(Some(0));
     let slid = |app: &mut SegmentsApp, millis| raised(&app.draw_frame(frame_at(millis)));
 
     type_at(&mut app, 1000, "3");
-    choose_in(&mut row, Some(2), 1000);
     assert_eq!(slid(&mut app, 1000), vec![raised_at(138.0)]);
-    for millis in [1037, 1080] {
-        same_as_the_old_row(&mut app, &mut row, millis);
-    }
     assert_eq!(slid(&mut app, 1110), vec![raised_at(190.5)]);
 
     type_at(&mut app, 1110, "2");
-    choose_in(&mut row, Some(1), 1110);
-    for millis in [1110, 1150] {
-        same_as_the_old_row(&mut app, &mut row, millis);
-    }
+    assert_eq!(slid(&mut app, 1110), vec![raised_at(190.5)]);
     assert_eq!(slid(&mut app, 1220), vec![raised_at(170.8125)]);
     assert_eq!(slid(&mut app, 1330), vec![raised_at(168.0)]);
-    same_as_the_old_row(&mut app, &mut row, 2000);
 }
 
 #[test]

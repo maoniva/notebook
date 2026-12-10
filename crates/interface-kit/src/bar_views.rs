@@ -4,16 +4,17 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{HitKind, ScrollAxis, ScrollBar, ScrollerName};
 use reactive_values::{Reactive, derived_for_kit};
 
+use crate::bar_drawing::{
+    ControlLook, PointerLook, ShownControl, control_fill_rect, draw_control, draw_divider_line,
+    draw_glass,
+};
 use crate::bar_items::{bar_height, divider_width};
 use crate::plus::ControlPlace;
-use crate::row::{ShownControl, control_fill_rect, draw_control, draw_divider_line, draw_glass};
 use crate::view_tree::{
     Alignment, GroupNumbers, Length, Placing, Property, ScrollViewOptions, Style, View, column,
     scroll_view,
 };
-use crate::{
-    BarButtonContent, BarItems, ControlLook, ControlState, ControlStates, PointerLook, Theme,
-};
+use crate::{BarButtonContent, BarItems, ControlState, ControlStates, Theme};
 
 /// How a bar narrower than its items scrolls them sideways: see [`scrolled_bar`].
 #[derive(Clone, Copy, Debug)]
@@ -201,7 +202,6 @@ pub fn bar_button<A>(
             } else {
                 PointerLook::Away
             },
-            focused: false,
         };
         let rect = Rect::new(Point::new(0.0, 0.0), context.size());
         let place = ControlPlace {

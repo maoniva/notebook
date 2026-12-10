@@ -1,42 +1,58 @@
-use interface_kit::{ControlDescriptions, View, column, presses_button};
-use part_timing::time_part;
+use interface_kit::{View, shown_when};
 use reactive_values::Reactive;
 
 use super::{AppNews, WHOLE_AREA};
-use crate::shell::{ControlUsedByKey, NotebookShell};
-
-const NEW_NOTE_CONTROL_DESCRIBED: &str = "new_note_control_described";
+use crate::new_note_bar::{NewNoteBar, NewNoteBarValues};
+use crate::shell::NotebookShell;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct NewNoteControlValues {
-    described: Reactive<ControlDescriptions>,
+    bar: NewNoteBarValues,
+    shown_at_root: Reactive<bool>,
+    shown_in_pane: Reactive<bool>,
 }
 
 impl NewNoteControlValues {
     pub(super) fn of(shell: &NotebookShell) -> Self {
+        let bar = shell.new_note_bar();
+        let on_strip = shell.sidebars_on_strip();
         Self {
-            described: Reactive::new(
-                "new note control described",
-                shell.new_note_control_described(),
+            bar: NewNoteBarValues::of(bar.unwrap_or(&NewNoteBar::HIDDEN)),
+            shown_at_root: Reactive::new(
+                "new note control shown at root",
+                bar.is_some() && !on_strip,
+            ),
+            shown_in_pane: Reactive::new(
+                "new note control shown in pane",
+                bar.is_some() && on_strip,
             ),
         }
     }
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
-        self.described
-            .set(time_part(NEW_NOTE_CONTROL_DESCRIBED, || {
-                shell.new_note_control_described()
-            }));
+        let bar = shell.new_note_bar();
+        let on_strip = shell.sidebars_on_strip();
+        self.shown_at_root.set(bar.is_some() && !on_strip);
+        self.shown_in_pane.set(bar.is_some() && on_strip);
+        if let Some(bar) = bar {
+            self.bar.stamp(bar);
+        }
     }
 
-    pub(super) fn view(self) -> View<AppNews> {
-        column(Vec::new())
-            .named("new note control")
-            .describe_from(self.described)
-            .on_keys(
-                presses_button,
-                AppNews::ControlUsedByKey(ControlUsedByKey::NewNoteControl),
-            )
-            .style(WHOLE_AREA)
+    pub(super) fn view_at_root(self) -> View<AppNews> {
+        self.view_shown_when(self.shown_at_root)
+    }
+
+    pub(super) fn view_in_pane(self) -> View<AppNews> {
+        self.view_shown_when(self.shown_in_pane)
+    }
+
+    fn view_shown_when(self, shown: Reactive<bool>) -> View<AppNews> {
+        shown_when(shown, "new note control", self.bar, |bar| {
+            bar.view(AppNews::NewNoteControlPressed)
+        })
+        .hovered_as_it_shows()
+        .named("new note control when shown")
+        .style(WHOLE_AREA)
     }
 }
