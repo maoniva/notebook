@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::time::Duration;
 
 use drawing::{DisplayItem, DisplayList};
 use geometry::Size;
@@ -85,7 +86,7 @@ fn a_dialog_a_warm_up_shows_is_drawn_whole_though_a_dialog_fades_in() {
         .warm_up_display_list(
             |model| {
                 model.dialog_shown.set(true);
-                let long_after_it_opened = HostTime(std::time::Duration::from_secs(10));
+                let long_after_it_opened = HostTime(Duration::from_secs(10));
                 Some((long_after_it_opened, ()))
             },
             |model, (), _| model.dialog_shown.set(false),
@@ -97,8 +98,5 @@ fn a_dialog_a_warm_up_shows_is_drawn_whole_though_a_dialog_fades_in() {
         .iter()
         .filter(|item| matches!(item, DisplayItem::RoundedRectShadow(_)))
         .count();
-    assert_eq!(
-        (shadows, outside_every_fade(&after).len()),
-        (1, 0)
-    );
+    assert_eq!((shadows, outside_every_fade(&after).len()), (1, 0));
 }

@@ -17,8 +17,8 @@
 //! and narrower by their inner edges. [`panes`] lays panes side by side, moved only by their
 //! group offset: a finger pans between them, they settle on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one
 //! height in a column that scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButtonDrawing`] is
-//! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`Calendar`] shows a month to choose a day from, and a
-//! [`CalendarPanel`] holds one with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose
+//! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`calendar`] shows a month to choose a day from,
+//! with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose
 //! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
 //! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
@@ -62,30 +62,22 @@ pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
 pub use button::{Button, ButtonShape, Letters};
-pub use calendar::{
-    Calendar, CalendarContent, CalendarDay, CalendarResponse, CalendarWords, Weekday,
-};
-pub use calendar_panel::{
-    CalendarEvents, CalendarPanel, CalendarPanelOpening, CalendarPanelResponse, CalendarShown,
-    calendar,
-};
+pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
+pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
     ControlStates, DescribesControls, PlaceInSet, Role,
 };
 pub use dialog::{
-    Dialog, DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents,
-    DialogResponse, dialog, dialog_checking,
+    DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents, dialog,
+    dialog_checking,
 };
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
-pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
-pub use menu::{
-    Menu, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening,
-    MenuResponse, MenuShown, menu,
-};
+pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
+pub use menu::{MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuShown, menu};
 pub use one_line::cut_to_width;
 pub use outline::rounded_path;
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
@@ -102,8 +94,7 @@ pub use side_panels::{
 };
 pub use spring_value::{SpringTimes, SpringValue};
 pub use text_field::{
-    FieldClipboard, FieldEnd, FieldHost, TextField, TextFieldEvents, TextFieldLook,
-    TextFieldResponse, TextFieldShape, text_field, text_field_following,
+    FieldEnd, TextFieldEvents, TextFieldLook, TextFieldShape, text_field, text_field_following,
 };
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{

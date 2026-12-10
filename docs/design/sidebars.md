@@ -432,7 +432,7 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   press on it opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus. Choosing another
   notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename Notebook… and,
   while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
-- **The notebook dialogs** (#130) are the kit's `Dialog`, built by `notebook-notes-sidebar`'s `NotebookDialog` and
+- **The notebook dialogs** (#130) are the kit's dialog, built by `notebook-notes-sidebar`'s `NotebookDialog` and
   held by the app, which offers it every event first while it shows. New Notebook… and Rename Notebook… hold a
   field labelled "Name", Rename's starting with the current name selected; Create or Rename is disabled while the
   name is not allowed, and the field's problem line says why once the name was changed or Return was pressed:

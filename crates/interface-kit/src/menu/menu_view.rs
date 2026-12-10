@@ -109,7 +109,7 @@ impl<K: MenuItemKey + 'static, A> MenuLeaf<K, A> {
                         by_key: shown.by_key,
                         time: current_event_time(),
                     },
-                    theme,
+                    &theme,
                     fonts,
                 )
             });
@@ -213,7 +213,7 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
         if let Some((_, menu)) = self.opened.borrow().as_ref() {
-            menu.describe(None, descriptions);
+            menu.describe(descriptions);
         }
     }
 }

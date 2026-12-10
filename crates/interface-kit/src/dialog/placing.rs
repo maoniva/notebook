@@ -1,6 +1,8 @@
 use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_at_most};
 use text_layout::{Fonts, Paragraph};
 
+use crate::calendar::Calendar;
+
 use super::{Dialog, Placed, PlacedButton};
 
 fn width_for_layout(width: f32) -> u16 {
@@ -73,13 +75,13 @@ fn body_bottom(dialog: &Dialog, problem_top: f32, field_top: f32) -> Option<f32>
     dialog
         .calendar
         .as_ref()
-        .map(|_| field_top + crate::Calendar::size(&dialog.theme).height)
+        .map(|_| field_top + Calendar::size(&dialog.theme).height)
 }
 
 fn place_calendar(dialog: &mut Dialog, fonts: &mut Fonts, body: Rect) {
     let theme = dialog.theme;
     if let Some(calendar) = dialog.calendar.as_mut() {
-        let width = crate::Calendar::size(&theme).width;
+        let width = Calendar::size(&theme).width;
         calendar.place(Point::new(
             crate::centring::centred_start(body.origin.x, body.size.width, width),
             body.origin.y,

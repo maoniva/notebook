@@ -2,6 +2,7 @@ use geometry::{Point, Rect, Size, pixels_from_whole_u32};
 use text_layout::ParagraphLayout;
 
 use super::{Dialog, DialogButtonKind, DialogPart};
+use crate::calendar::CalendarPlace;
 use crate::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
 };
@@ -14,15 +15,15 @@ pub const FIELD_PART: u64 = 2;
 const FIRST_BUTTON_PART: u64 = 16;
 
 impl Dialog {
-    /// Adds itself inside `parent` as a modal dialog labelled with its title, holding its message as text, its
+    /// Adds itself, inside no control, as a modal dialog labelled with its title, holding its message as text, its
     /// field with its problem, and its buttons. It adds nothing while it goes.
-    pub fn describe(&self, parent: Option<ControlId>, descriptions: &mut ControlDescriptions) {
+    pub fn describe(&self, descriptions: &mut ControlDescriptions) {
         let Some(placed) = self.placed.as_ref().filter(|_| self.is_open()) else {
             return;
         };
         descriptions.push(ControlDescription {
             id: self.id,
-            parent,
+            parent: None,
             role: Role::Dialog,
             label: self.title.clone(),
             value: None,
@@ -39,7 +40,10 @@ impl Dialog {
         }
         if let Some(calendar) = self.calendar.as_ref() {
             calendar.describe(
-                (Some(self.id), calendar.rect()),
+                CalendarPlace {
+                    parent: Some(self.id),
+                    rect: calendar.rect(),
+                },
                 self.focused == DialogPart::Calendar,
                 descriptions,
             );

@@ -157,12 +157,12 @@ pub struct TextField {
 impl TextField {
     /// An empty field described as `id` and labelled `label`, which looks as `look` says, placed nowhere.
     #[must_use]
-    pub fn new(id: ControlId, label: &str, look: TextFieldLook, theme: Theme) -> Self {
+    pub fn new(id: ControlId, label: &str, look: TextFieldLook, theme: &Theme) -> Self {
         Self {
             id,
             label: label.to_owned(),
             look,
-            theme,
+            theme: *theme,
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
             text: String::new(),
             selection: InputSelection::default(),
@@ -180,9 +180,9 @@ impl TextField {
     }
 
     /// Draws and sizes it in `theme` from now on, as when the pointer or the appearance changes.
-    pub fn set_theme(&mut self, theme: Theme) {
-        if self.theme != theme {
-            self.theme = theme;
+    pub fn set_theme(&mut self, theme: &Theme) {
+        if self.theme != *theme {
+            self.theme = *theme;
             self.laid = None;
             self.placeholder = None;
         }
@@ -199,22 +199,10 @@ impl TextField {
         self.rect
     }
 
-    /// Its id.
-    #[must_use]
-    pub const fn id(&self) -> ControlId {
-        self.id
-    }
-
     /// The text it holds, composing text included.
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
-    }
-
-    /// The selection in its text, in UTF-8 bytes.
-    #[must_use]
-    pub const fn selection(&self) -> InputSelection {
-        self.selection
     }
 
     /// Puts `text` in place of what it holds, with line breaks made spaces, and the caret at its end, or with all of
@@ -244,9 +232,9 @@ impl TextField {
         self.has_problem = has_problem;
     }
 
-    /// What it types: one line, with no autocorrect or capitals, whose on-screen Return reads "Done".
+    /// What every text field types: one line, with no autocorrect or capitals, whose on-screen Return reads "Done".
     #[must_use]
-    pub const fn content_type(&self) -> InputContentType {
+    pub const fn content_type() -> InputContentType {
         InputContentType {
             multiline: false,
             autocorrect: false,

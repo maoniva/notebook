@@ -1,11 +1,11 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState, ModifierKey,
-    NamedKey, PointerEvent, PointerPhase,
+    HostEvent, HostEventKind, HostTime, Key, KeyEvent, KeyState, ModifierKey, NamedKey,
+    PointerEvent, PointerPhase,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout};
 
-use crate::calendar::{Calendar, CalendarContent, CalendarDay};
+use crate::calendar::{Calendar, CalendarContent, CalendarDay, CalendarPlace};
 use crate::one_line::width_of;
 use crate::{BarAppearance, ControlId, Theme};
 
@@ -85,12 +85,12 @@ impl CalendarPanel {
     pub fn open(
         content: CalendarContent,
         opening: CalendarPanelOpening,
-        theme: Theme,
+        theme: &Theme,
         fonts: &mut Fonts,
     ) -> Self {
         let sizes = theme.sizes;
         let padding = f32::from(sizes.calendar_panel_padding);
-        let calendar_size = Calendar::size(&theme);
+        let calendar_size = Calendar::size(theme);
         let size = Size::new(
             padding.mul_add(2.0, calendar_size.width),
             padding.mul_add(
@@ -98,16 +98,16 @@ impl CalendarPanel {
                 calendar_size.height + f32::from(sizes.dialog_button_height),
             ),
         );
-        let rect = placed(size, opening, &theme);
+        let rect = placed(size, opening, theme);
         let mut calendar = Calendar::new(content, theme);
         calendar.lay_out_words(fonts);
         calendar.place(Point::new(rect.origin.x + padding, rect.origin.y + padding));
-        let buttons = lay_out_buttons(rect, &theme, fonts);
+        let buttons = lay_out_buttons(rect, theme, fonts);
         let mut appearance = BarAppearance::default();
         appearance.show(true, opening.time, theme.bar_motion);
         Self {
             calendar,
-            theme,
+            theme: *theme,
             rect,
             buttons,
             stop: PanelStop::Calendar,
@@ -120,12 +120,6 @@ impl CalendarPanel {
                 rect.origin.y,
             ),
         }
-    }
-
-    /// The day chosen now.
-    #[must_use]
-    pub const fn chosen(&self) -> CalendarDay {
-        self.calendar.chosen()
     }
 
     /// Whether it is open, rather than closing or closed.
@@ -141,23 +135,10 @@ impl CalendarPanel {
         self.hovered = None;
     }
 
-    /// Whether it has gone wholly after closing, so that its user can let go of it.
-    #[must_use]
-    pub fn is_gone(&self, time: HostTime) -> bool {
-        !self.is_open() && self.appearance.is_still(time, self.theme.bar_motion)
-    }
-
     /// Whether nothing of its own moves at `time`.
     #[must_use]
     pub fn is_still(&self, time: HostTime) -> bool {
         self.appearance.is_still(time, self.theme.bar_motion)
-    }
-
-    /// What it asks of the host: a frame while it comes or goes.
-    pub fn drain_requests(&self, time: HostTime, requests: &mut Vec<HostRequest>) {
-        if !self.is_still(time) {
-            requests.push(HostRequest::Frame);
-        }
     }
 
     /// Whether `point` lies on it while it is open.
@@ -296,19 +277,18 @@ impl CalendarPanel {
         }
     }
 
-    /// Adds itself while it is open, inside `parent`, the control it opened from: the calendar, its days and buttons,
+    /// Adds itself while it is open, inside no control: the calendar, its days and buttons,
     /// and Cancel and Set inside it.
-    pub fn describe(
-        &self,
-        parent: Option<ControlId>,
-        descriptions: &mut crate::ControlDescriptions,
-    ) {
+    pub fn describe(&self, descriptions: &mut crate::ControlDescriptions) {
         if !self.is_open() {
             return;
         }
         let id = self.calendar.id();
         self.calendar.describe(
-            (parent, self.rect),
+            CalendarPlace {
+                parent: None,
+                rect: self.rect,
+            },
             self.stop == PanelStop::Calendar,
             descriptions,
         );

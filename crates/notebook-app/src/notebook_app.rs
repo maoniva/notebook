@@ -9,9 +9,9 @@ use host_contract::{
     TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
-    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, DialogContent, DialogEvents, FieldEnd, KitApp, KitParts,
+    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
     Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace,
-    Style, View, column, component, current_event_time, dialog, panes_place, shown_when, side_panels_place,
+    Style, View, column, component, current_event_time, panes_place, shown_when, side_panels_place,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
@@ -37,6 +37,7 @@ mod sidebar_views;
 mod stamping;
 mod toolbar_values;
 mod value_stamps;
+mod warm_up_dialog;
 
 type SharedShell = Rc<RefCell<NotebookShell>>;
 
@@ -53,7 +54,7 @@ struct RootValues {
     notes_found: Worker<NotesFound>,
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
-    warm_up_dialog: Reactive<Option<DialogContent>>,
+    warm_up_dialog: warm_up_dialog::WarmUpDialogValue,
     strip_place: PanesPlace,
     strip_pan_may_start: Reactive<bool>,
     sidebars_on_strip: Reactive<bool>,
@@ -125,7 +126,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "info sidebar notes",
             shell.borrow().info_sidebar_notes().to_vec(),
         ),
-        warm_up_dialog: Reactive::new("warm-up dialog", None),
+        warm_up_dialog: warm_up_dialog::WarmUpDialogValue::new(),
         strip_place,
         strip_pan_may_start: Reactive::new(
             "strip pan may start",
@@ -210,17 +211,8 @@ const WHOLE_AREA: Style = Style {
 
 const ROOT_VIEW_AND_MAIN_CONTROL: &str = "notebook";
 
-fn warm_up_dialog(shown: Reactive<Option<DialogContent>>) -> View<AppNews> {
-    dialog(
-        shown.map(|content| content.clone().unwrap_or_else(DialogContent::empty)),
-        DialogEvents {
-            answered: AppNews::NotesSidebarDialogAnswered,
-        },
-    )
-}
-
 fn root(values: &RootValues) -> View<AppNews> {
-    column(vec![
+    let views = column(vec![
         values.notebook_view.paper_view(),
         values.notebook_view.scroll_around_the_notebook_view(),
         values.notebook_view.view_at_root(),
@@ -244,17 +236,12 @@ fn root(values: &RootValues) -> View<AppNews> {
     ])
     .named(ROOT_VIEW_AND_MAIN_CONTROL)
     .on_any_pointer(AppNews::AnyPointer)
-    .overlay(
-        values.warm_up_dialog.map(Option::is_some),
-        "warm-up dialog",
-        values.warm_up_dialog,
-        warm_up_dialog,
-    )
     .style(Style {
         width: Length::Fill,
         height: Length::Fill,
         ..Style::COLUMN
-    })
+    });
+    values.warm_up_dialog.dialog_over(views)
 }
 
 /// Notebook, as an app any host can run.

@@ -12,6 +12,8 @@ mod days;
 mod describing;
 mod drawing;
 
+pub use describing::CalendarPlace;
+
 /// A day on the calendar, with no time and no time zone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CalendarDay {
@@ -135,12 +137,12 @@ impl Calendar {
     /// A calendar of `content` in `theme`, showing the chosen day's month, with its corner at the app area's. Its
     /// user lays out its words before it is drawn.
     #[must_use]
-    pub fn new(content: CalendarContent, theme: Theme) -> Self {
+    pub fn new(content: CalendarContent, theme: &Theme) -> Self {
         let shown_month = content.chosen.first_of_month_after(0);
         Self {
             content,
             shown_month,
-            theme,
+            theme: *theme,
             origin: Point::new(0.0, 0.0),
             hovered: None,
             held: None,

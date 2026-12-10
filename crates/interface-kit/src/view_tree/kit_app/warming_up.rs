@@ -13,6 +13,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     ///
     /// `set_up` changes the model to show the view and gives the time to draw it at and what `put_back` needs. The
     /// kit stamps the model's values, lays the tree out and draws it at that time, every view into the one list,
+    /// with an overlay it shows opened at the time of the last event or frame, so drawn as it looks once it has come,
     /// without advancing anything, asking for a frame or keeping the frame. `put_back` may draw more over the list
     /// and puts the model back, and the kit stamps it again and lays the tree out again at the frame's time as it was,
     /// so the next frame shows what it would have shown without the warm-up.

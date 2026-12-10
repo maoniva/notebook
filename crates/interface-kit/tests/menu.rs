@@ -1,21 +1,80 @@
-use std::time::Duration;
-
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey, PointerPhase,
+    App, EventOutcome, HostEvent, HostEventKind, Key, KeyEvent, KeyState, Modifiers, NamedKey,
+    PointerPhase,
 };
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, Menu, MenuContent, MenuFrom,
-    MenuItem, MenuOpening, MenuResponse, Role, Theme,
+    ControlDescription, ControlId, ControlState, DescribesControls, KitApp, KitParts, MenuContent,
+    MenuEvents, MenuFrom, MenuItem, MenuShown, Role, View, column, menu,
 };
-use text_layout::Fonts;
+use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
-use crate::support::mouse;
+use crate::support::{drawn, mouse_at};
+use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
-const ROOM: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 300.0));
+const ROOM: Size = Size::new(400.0, 300.0);
 
-const fn at(millis: u64) -> HostTime {
-    HostTime(Duration::from_millis(millis))
+#[derive(Clone, Copy, Debug)]
+enum Action {
+    Chose(u32),
+    Closed,
+}
+
+#[derive(Debug)]
+struct Model {
+    open: Option<MenuShown<u32>>,
+    chosen: String,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Values {
+    open: Reactive<Option<MenuShown<u32>>>,
+    chosen: Reactive<String>,
+}
+
+type MenuApp = KitApp<Model, Values, Action>;
+
+fn apply(mut model: Model, action: Action) -> Model {
+    match action {
+        Action::Chose(key) => model.chosen = key.to_string(),
+        Action::Closed => model.open = None,
+    }
+    model
+}
+
+const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
+    None
+}
+
+#[derive(Clone, Copy)]
+struct FruitMenuProps {
+    open: Reactive<Option<MenuShown<u32>>>,
+}
+
+fn fruit_menu(props: FruitMenuProps) -> View<Action> {
+    let open = props.open;
+    menu(
+        derived("fruit menu shown", move || {
+            open.get().unwrap_or_else(MenuShown::empty)
+        }),
+        MenuEvents {
+            chosen: Action::Chose,
+            closed: || Action::Closed,
+        },
+    )
+}
+
+fn root(values: &Values) -> View<Action> {
+    let chosen = column(())
+        .named("chosen")
+        .describe(Role::Text, "Chosen")
+        .describe_value(values.chosen);
+    column((chosen,)).named("root").overlay(
+        values.open.map(Option::is_some),
+        "fruit menu",
+        FruitMenuProps { open: values.open },
+        fruit_menu,
+    )
 }
 
 fn fruit() -> Vec<MenuItem<u32>> {
@@ -36,25 +95,40 @@ fn fruit() -> Vec<MenuItem<u32>> {
     ]
 }
 
-fn open(from: MenuFrom, within: Rect, by_key: bool) -> Menu<u32> {
-    Menu::open(
-        MenuContent {
-            id: ControlId::new("fruit", 0),
-            label: "Fruit".to_owned(),
-            items: fruit(),
+fn open(from: MenuFrom, app_area: Size, by_key: bool) -> MenuApp {
+    set_time_limit_clock(stopped_clock);
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+        model: Model {
+            open: Some(MenuShown {
+                content: MenuContent {
+                    id: ControlId::new("fruit", 0),
+                    label: "Fruit".to_owned(),
+                    items: fruit(),
+                },
+                from,
+                by_key,
+            }),
+            chosen: "nothing".to_owned(),
         },
-        MenuOpening {
-            from,
-            within,
-            by_key,
-            time: at(0),
+        make_values: |model: &Model| Values {
+            open: Reactive::new("open menu", model.open.clone()),
+            chosen: Reactive::new("chosen", model.chosen.clone()),
         },
-        Theme::LIGHT,
-        &mut Fonts::bundled(),
-    )
+        stamp_values: |model: &Model, values: &Values| {
+            values.open.set(model.open.clone());
+            values.chosen.set(model.chosen.clone());
+        },
+        root,
+        apply,
+        other_events: no_other_events,
+        keeps_last_frame: never_kept,
+    });
+    app.handle_event(at(0, HostEventKind::Started(state(app_area, 1.0))));
+    app.draw_frame(frame_at(0));
+    app
 }
 
-fn below_a_button() -> Menu<u32> {
+fn below_a_button() -> MenuApp {
     open(
         MenuFrom::Control(Rect::new(Point::new(20.0, 20.0), Size::new(100.0, 26.0))),
         ROOM,
@@ -62,10 +136,24 @@ fn below_a_button() -> Menu<u32> {
     )
 }
 
-fn described(menu: &Menu<u32>) -> Vec<ControlDescription> {
-    let mut descriptions = ControlDescriptions::default();
-    menu.describe(None, &mut descriptions);
-    descriptions.as_slice().to_vec()
+fn described(app: &MenuApp) -> Vec<ControlDescription> {
+    app.control_descriptions().as_slice().to_vec()
+}
+
+fn is_described(app: &MenuApp, label: &str) -> bool {
+    (described(app).iter())
+        .any(|description| description.role == Role::Menu && description.label == label)
+}
+
+fn is_open(app: &MenuApp) -> bool {
+    is_described(app, "Fruit")
+}
+
+fn chosen(app: &MenuApp) -> String {
+    find(&described(app), Role::Text, "Chosen")
+        .value
+        .clone()
+        .expect("what was chosen is described")
 }
 
 fn find<'a>(
@@ -79,8 +167,8 @@ fn find<'a>(
         .unwrap_or_else(|| panic!("a {role:?} labelled {label} in {descriptions:?}"))
 }
 
-fn rect_of(menu: &Menu<u32>, role: Role, label: &str) -> (f32, f32, f32, f32) {
-    let rect = find(&described(menu), role, label).rect;
+fn rect_of(app: &MenuApp, role: Role, label: &str) -> (f32, f32, f32, f32) {
+    let rect = find(&described(app), role, label).rect;
     (
         rect.origin.x,
         rect.origin.y,
@@ -89,45 +177,41 @@ fn rect_of(menu: &Menu<u32>, role: Role, label: &str) -> (f32, f32, f32, f32) {
     )
 }
 
-fn highlighted(menu: &Menu<u32>) -> Vec<String> {
-    described(menu)
+fn highlighted(app: &MenuApp) -> Vec<String> {
+    described(app)
         .iter()
         .filter(|description| description.states.contains(ControlState::Focused))
         .map(|description| description.label.clone())
         .collect()
 }
 
-fn press_key(menu: &mut Menu<u32>, key: Key, millis: u64) -> MenuResponse<u32> {
+fn press_key(app: &mut MenuApp, key: Key, millis: u64) -> EventOutcome {
     let text = match &key {
         Key::Character(text) => Some(text.clone()),
         Key::Named(_) => None,
     };
-    menu.handle_event(&HostEvent {
-        time: at(millis),
-        kind: HostEventKind::Key(KeyEvent {
+    let outcome = app.handle_event(at(
+        millis,
+        HostEventKind::Key(KeyEvent {
             key,
             state: KeyState::Pressed,
             repeat: false,
             modifiers: Modifiers::NONE,
             text,
         }),
-    })
+    ));
+    app.draw_frame(frame_at(millis));
+    outcome
 }
 
-fn named(menu: &mut Menu<u32>, key: NamedKey) -> MenuResponse<u32> {
-    press_key(menu, Key::Named(key), 10)
+fn named(app: &mut MenuApp, key: NamedKey) -> EventOutcome {
+    press_key(app, Key::Named(key), 10)
 }
 
-fn pointer(
-    menu: &mut Menu<u32>,
-    phase: PointerPhase,
-    (x, y): (f32, f32),
-    millis: u64,
-) -> MenuResponse<u32> {
-    menu.handle_event(&HostEvent {
-        time: at(millis),
-        kind: HostEventKind::Pointer(mouse(phase, x, y)),
-    })
+fn mouse(app: &mut MenuApp, millis: u64, phase: PointerPhase, x: f32, y: f32) -> EventOutcome {
+    let outcome = mouse_at(app, millis, phase, x, y);
+    app.draw_frame(frame_at(millis));
+    outcome
 }
 
 #[test]
@@ -162,7 +246,7 @@ fn a_menu_opens_below_its_control_with_its_items_and_their_states() {
             .contains(ControlState::Destructive)
     );
     assert_eq!(highlighted(&menu), Vec::<String>::new());
-    assert!(menu.is_open());
+    assert!(is_open(&menu));
 }
 
 #[test]
@@ -194,7 +278,7 @@ fn a_menu_at_a_point_has_its_corner_there_or_its_bottom_corner_when_it_does_not_
 
 #[test]
 fn a_menu_taller_than_its_room_is_cut_to_the_room() {
-    let short = Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 120.0));
+    let short = Size::new(400.0, 120.0);
     let menu = open(MenuFrom::Point(Point::new(10.0, 10.0)), short, false);
     assert_eq!(
         rect_of(&menu, Role::Menu, "Fruit"),
@@ -204,7 +288,7 @@ fn a_menu_taller_than_its_room_is_cut_to_the_room() {
 
 #[test]
 fn a_menu_in_a_room_narrower_than_its_least_width_is_as_wide_as_the_room() {
-    let narrow = Rect::new(Point::new(0.0, 0.0), Size::new(150.0, 300.0));
+    let narrow = Size::new(150.0, 300.0);
     let menu = open(MenuFrom::Point(Point::new(10.0, 10.0)), narrow, false);
     assert_eq!(
         rect_of(&menu, Role::Menu, "Fruit"),
@@ -216,7 +300,7 @@ fn a_menu_in_a_room_narrower_than_its_least_width_is_as_wide_as_the_room() {
 fn the_arrow_keys_go_round_the_items_skipping_section_lines_and_stopping_on_disabled_ones() {
     let mut menu = below_a_button();
     let response = named(&mut menu, NamedKey::ArrowDown);
-    assert!(response.taken && response.redraw);
+    assert_eq!(response, EventOutcome::Handled);
     assert_eq!(highlighted(&menu), ["Apples"]);
     named(&mut menu, NamedKey::ArrowDown);
     named(&mut menu, NamedKey::ArrowDown);
@@ -248,14 +332,13 @@ fn return_chooses_the_highlighted_item_and_closes_but_never_a_disabled_one() {
     named(&mut menu, NamedKey::ArrowUp);
     named(&mut menu, NamedKey::ArrowUp);
     assert_eq!(highlighted(&menu), ["Bananas"]);
-    let refused = named(&mut menu, NamedKey::Enter);
-    assert_eq!(refused.chosen, None);
-    assert!(menu.is_open());
+    named(&mut menu, NamedKey::Enter);
+    assert_eq!(chosen(&menu), "nothing");
+    assert!(is_open(&menu));
     named(&mut menu, NamedKey::ArrowUp);
-    let chosen = press_key(&mut menu, Key::Character(" ".to_owned()), 20);
-    assert_eq!(chosen.chosen, Some(2));
-    assert!(chosen.closed);
-    assert!(!menu.is_open());
+    press_key(&mut menu, Key::Character(" ".to_owned()), 20);
+    assert_eq!(chosen(&menu), "2");
+    assert!(!is_open(&menu));
 }
 
 #[test]
@@ -293,11 +376,10 @@ fn right_opens_a_submenu_beside_its_item_and_left_and_escape_close_one_menu_at_a
     named(&mut menu, NamedKey::Enter);
     named(&mut menu, NamedKey::ArrowDown);
     let response = named(&mut menu, NamedKey::Escape);
-    assert!(response.taken && !response.closed);
+    assert_eq!(response, EventOutcome::Handled);
     assert_eq!(highlighted(&menu), ["Berries"]);
-    let response = named(&mut menu, NamedKey::Escape);
-    assert!(response.closed);
-    assert!(!menu.is_open());
+    named(&mut menu, NamedKey::Escape);
+    assert!(!is_open(&menu));
 }
 
 #[test]
@@ -319,86 +401,87 @@ fn a_submenu_with_no_room_on_the_trailing_side_opens_on_the_leading_side() {
 fn tab_closes_every_menu_and_is_left_for_the_focus() {
     let mut menu = below_a_button();
     let response = named(&mut menu, NamedKey::Tab);
-    assert!(!response.taken && response.closed);
-    assert!(!menu.is_open());
+    assert_eq!(response, EventOutcome::Ignored);
+    assert!(!is_open(&menu));
 }
 
 #[test]
 fn a_press_and_release_on_an_item_chooses_it_and_a_press_outside_closes_and_is_taken() {
     let mut menu = below_a_button();
-    pointer(&mut menu, PointerPhase::Move, (60.0, 95.0), 0);
+    mouse(&mut menu, 0, PointerPhase::Move, 60.0, 95.0);
     assert_eq!(highlighted(&menu), ["Apricots"]);
-    pointer(&mut menu, PointerPhase::Down, (60.0, 95.0), 10);
-    let released = pointer(&mut menu, PointerPhase::Up, (60.0, 95.0), 20);
-    assert_eq!(released.chosen, Some(2));
+    mouse(&mut menu, 10, PointerPhase::Down, 60.0, 95.0);
+    mouse(&mut menu, 20, PointerPhase::Up, 60.0, 95.0);
+    assert_eq!(chosen(&menu), "2");
     let mut menu = below_a_button();
-    let outside = pointer(&mut menu, PointerPhase::Down, (300.0, 280.0), 10);
-    assert!(outside.taken && outside.closed);
-    assert_eq!(outside.chosen, None);
+    let outside = mouse(&mut menu, 10, PointerPhase::Down, 300.0, 280.0);
+    assert_eq!(outside, EventOutcome::Handled);
+    assert!(!is_open(&menu));
+    assert_eq!(chosen(&menu), "nothing");
 }
 
 #[test]
 fn the_mouse_never_highlights_a_disabled_item_and_a_release_on_one_chooses_nothing() {
     let mut menu = below_a_button();
-    pointer(&mut menu, PointerPhase::Move, (60.0, 130.0), 0);
+    mouse(&mut menu, 0, PointerPhase::Move, 60.0, 130.0);
     assert_eq!(highlighted(&menu), Vec::<String>::new());
-    pointer(&mut menu, PointerPhase::Down, (60.0, 130.0), 10);
-    let released = pointer(&mut menu, PointerPhase::Up, (60.0, 130.0), 20);
-    assert_eq!(released.chosen, None);
-    assert!(menu.is_open());
+    mouse(&mut menu, 10, PointerPhase::Down, 60.0, 130.0);
+    mouse(&mut menu, 20, PointerPhase::Up, 60.0, 130.0);
+    assert_eq!(chosen(&menu), "nothing");
+    assert!(is_open(&menu));
 }
 
 #[test]
 fn a_press_that_opened_the_menu_can_be_dragged_onto_an_item_and_released_to_choose_it() {
     let mut menu = below_a_button();
-    pointer(&mut menu, PointerPhase::Up, (60.0, 30.0), 5);
-    assert!(menu.is_open());
+    mouse(&mut menu, 5, PointerPhase::Up, 60.0, 30.0);
+    assert!(is_open(&menu));
     let mut menu = below_a_button();
-    pointer(&mut menu, PointerPhase::Move, (60.0, 70.0), 5);
-    let released = pointer(&mut menu, PointerPhase::Up, (60.0, 70.0), 10);
-    assert_eq!(released.chosen, Some(1));
+    mouse(&mut menu, 5, PointerPhase::Move, 60.0, 70.0);
+    mouse(&mut menu, 10, PointerPhase::Up, 60.0, 70.0);
+    assert_eq!(chosen(&menu), "1");
 }
 
 #[test]
 fn the_mouse_resting_on_an_item_opens_its_submenu_and_resting_on_another_closes_it() {
     let mut menu = below_a_button();
-    pointer(&mut menu, PointerPhase::Move, (60.0, 157.0), 0);
-    assert_eq!(menu.wake_at(), Some(at(200)));
-    menu.advance(at(199));
+    mouse(&mut menu, 0, PointerPhase::Move, 60.0, 157.0);
+    menu.draw_frame(frame_at(199));
     assert_eq!(highlighted(&menu), ["Berries"]);
-    menu.advance(at(200));
+    assert!(!is_described(&menu, "Berries"));
+    menu.draw_frame(frame_at(200));
     assert_eq!(rect_of(&menu, Role::Menu, "Berries").0, 196.0);
-    pointer(&mut menu, PointerPhase::Move, (60.0, 95.0), 300);
-    menu.advance(at(500));
+    mouse(&mut menu, 300, PointerPhase::Move, 60.0, 95.0);
+    menu.draw_frame(frame_at(500));
     assert_eq!(highlighted(&menu), ["Apricots"]);
-    assert!(
-        !described(&menu)
-            .iter()
-            .any(|description| description.role == Role::Menu && description.label == "Berries")
-    );
+    assert!(!is_described(&menu, "Berries"));
 }
 
 #[test]
 fn choosing_in_a_submenu_gives_its_items_key_and_closes_every_menu() {
     let mut menu = below_a_button();
-    pointer(&mut menu, PointerPhase::Down, (60.0, 157.0), 0);
-    pointer(&mut menu, PointerPhase::Up, (60.0, 157.0), 10);
+    mouse(&mut menu, 0, PointerPhase::Down, 60.0, 157.0);
+    mouse(&mut menu, 10, PointerPhase::Up, 60.0, 157.0);
     assert_eq!(
         rect_of(&menu, Role::MenuItem, "Blueberries"),
         (201.0, 170.0, 170.0, 26.0)
     );
-    pointer(&mut menu, PointerPhase::Down, (250.0, 180.0), 20);
-    let released = pointer(&mut menu, PointerPhase::Up, (250.0, 180.0), 30);
-    assert_eq!(released.chosen, Some(11));
-    assert!(!menu.is_open());
+    mouse(&mut menu, 20, PointerPhase::Down, 250.0, 180.0);
+    mouse(&mut menu, 30, PointerPhase::Up, 250.0, 180.0);
+    assert_eq!(chosen(&menu), "11");
+    assert!(!is_open(&menu));
 }
 
 #[test]
 fn a_closed_menu_fades_out_with_a_mouse_and_takes_no_press_while_it_goes() {
     let mut menu = below_a_button();
-    menu.close(at(100));
-    assert!(!menu.is_still(at(200)));
-    let pressed = pointer(&mut menu, PointerPhase::Down, (60.0, 95.0), 150);
-    assert!(!pressed.taken);
-    assert!(menu.is_still(at(340)));
+    press_key(&mut menu, Key::Named(NamedKey::Escape), 100);
+    let pressed = mouse(&mut menu, 150, PointerPhase::Down, 60.0, 95.0);
+    mouse(&mut menu, 160, PointerPhase::Up, 60.0, 95.0);
+    let going = drawn(&menu.draw_frame(frame_at(200)));
+    let gone = drawn(&menu.draw_frame(frame_at(340)));
+
+    assert_eq!(pressed, EventOutcome::Ignored);
+    assert_eq!(chosen(&menu), "nothing");
+    assert_eq!((going.items().len(), gone.items().len()), (1, 0));
 }
