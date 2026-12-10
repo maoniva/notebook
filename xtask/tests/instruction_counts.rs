@@ -199,7 +199,7 @@ fn writing_some_of_the_counts_keeps_the_baselines_of_the_other_scripts() {
         )
         .file("measured.txt", "typing-a-key 1200000\n");
 
-    fixture.instruction_counts(&[
+    let outcome = fixture.instruction_counts(&[
         "--measured",
         "measured.txt",
         "--write",
@@ -207,9 +207,38 @@ fn writing_some_of_the_counts_keeps_the_baselines_of_the_other_scripts() {
     ]);
 
     assert_eq!(
-        fixture.read(BASELINE_FILE),
-        "# interaction | instructions | why the count is what it is\n\
-         launch-to-first-frame | 60000000 | the first count\n\
-         typing-a-key | 1200000 | each key lays out the toolbar\n"
+        (
+            outcome.succeeded,
+            outcome.output.as_str(),
+            fixture.read(BASELINE_FILE).as_str()
+        ),
+        (
+            true,
+            "typing-a-key: 1200000 instructions, +0.00% on its baseline of 1200000\n",
+            "# interaction | instructions | why the count is what it is\n\
+             launch-to-first-frame | 60000000 | the first count\n\
+             typing-a-key | 1200000 | each key lays out the toolbar\n"
+        )
     );
+}
+
+#[test]
+fn comparing_some_of_the_counts_still_fails_for_the_scripts_not_counted() {
+    let outcome = Fixture::new("instruction_counts_compared_in_part")
+        .file(BASELINE_FILE, BASELINE)
+        .file(
+            "crates/notebook-test-support/instruction-counts/launch-to-first-frame.script",
+            "",
+        )
+        .file("measured.txt", "typing-a-key 1000000\n")
+        .instruction_counts(&["--measured", "measured.txt"]);
+
+    assert_eq!(
+        outcome.output,
+        "typing-a-key: 1000000 instructions, +0.00% on its baseline of 1000000\n\
+         \n\
+         launch-to-first-frame has a baseline but no count: remove its line from \
+         crates/notebook-test-support/instruction-counts/baseline.txt, or bring back its script\n"
+    );
+    assert!(!outcome.succeeded);
 }
