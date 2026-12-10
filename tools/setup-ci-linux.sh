@@ -1,16 +1,16 @@
 #!/bin/sh
-# Installs what the checks of .github/workflows/checks.yml need into the Ubuntu container a job runs in, as root:
-# the system packages, the fonts this machine has, so that text falls back to the same faces as on the owner's
-# Linux machine, rustup with the toolchain of rust-toolchain.toml, and cargo-nextest. Mesa's packages come at the
-# Linux machine's version, mesa_version, from Ubuntu's archive as it stood on archive_snapshot (snapshot.ubuntu.com),
-# since the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4 where the Linux machine has 26.0.8.
-# Everything else comes from the archive of today, since the snapshot service is slow and answers some requests with
-# 500, 502 or 503: on 9 December 2026 fetching every package from it took an hour and failed. A failed fetch is
-# tried again. It prints the versions of Mesa, FreeType and the fonts, which the stored images and the end-to-end
-# frames depend on, and fails when Mesa or FreeType is not the release named below. Move them together with the
-# Linux machine's own update.
+# Builds the image the checks of .github/workflows/checks.yml run in (tools/ci-image/Dockerfile), as root: the system
+# packages, the fonts this machine has, so that text falls back to the same faces as on the owner's Linux machine,
+# Valgrind, rustup with the toolchain of rust-toolchain.toml, and cargo-nextest. Mesa's packages come at the Linux
+# machine's version, mesa_version, from Ubuntu's archive as it stood on archive_snapshot (snapshot.ubuntu.com), since
+# the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4 where the Linux machine has 26.0.8. Everything
+# else comes from the archive of today, since the snapshot service is slow and answers many requests with 500, 502 or
+# 503. A failed fetch, an index among them, is tried again for up to about an hour, and the image is built again only
+# when what builds it changes. It prints the versions of Mesa, FreeType and the fonts, which the stored images and the
+# end-to-end frames depend on, and fails when Mesa or FreeType is not the release named below. Move them together
+# with the Linux machine's own update.
 #
-# Usage: tools/setup-ci-linux.sh
+# Usage: tools/setup-ci-linux.sh, run by `docker build`; the image sets RUSTUP_HOME, CARGO_HOME and PATH.
 set -eu
 
 archive_snapshot=20261201T000000Z
@@ -59,6 +59,7 @@ fonts-noto-core
 fonts-noto-mono
 fonts-ubuntu
 fonts-urw-base35
+valgrind
 "
 
 export DEBIAN_FRONTEND=noninteractive
@@ -86,12 +87,12 @@ try_apt() {
     apt_tries=0
     until apt-get "$@"; do
         apt_tries=$((apt_tries + 1))
-        [ "$apt_tries" -lt 4 ] || { echo "apt-get $1 failed $apt_tries times" >&2; exit 1; }
+        [ "$apt_tries" -lt 30 ] || { echo "apt-get $1 failed $apt_tries times" >&2; exit 1; }
         echo "apt-get $1 failed; trying again with what it fetched" >&2
-        sleep 20
+        sleep 60
     done
 }
-try_apt update -qq
+try_apt update -qq --error-on=any
 try_apt install -y -qq --no-install-recommends $system_packages >/dev/null
 echo "Versions the stored images depend on:"
 dpkg-query -W -f '  ${Package} ${Version}\n' mesa-vulkan-drivers libfreetype6 libfontconfig1 fonts-noto-color-emoji \
@@ -106,15 +107,9 @@ refuse_other_release() {
 refuse_other_release mesa-vulkan-drivers "$mesa_release"
 refuse_other_release libfreetype6 "$freetype_release"
 
-git config --global --add safe.directory "$repository_root"
-
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
-if ! command -v rustup >/dev/null 2>&1; then
-    curl -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
-fi
+curl -sSf --retry 8 https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
 PATH=$cargo_home/bin:$PATH
 (cd "$repository_root" && rustup toolchain install --no-self-update)
-[ -z "${GITHUB_PATH:-}" ] || echo "$cargo_home/bin" >>"$GITHUB_PATH"
-
 install_nextest "$cargo_home/bin"
 echo "Setup for the checks done"
