@@ -771,12 +771,36 @@ A count is what every thread ran inside the script's counted steps, the storage 
 leaves out the library made before, the launch unless the script counts from it, its `expect` steps and the runner's
 checks of each frame drawn.
 
-Measured on 10 December 2026 by ticket #589: five runs of every script, `--runs 5`, on GitHub's runner of 4 cores in
-the job's Ubuntu 26.04 container, four scripts at once, and on the Linux machine twelve at once at a load average of
-7 to 16. The baselines are the runner's middle runs. The spread is the most minus the least of the five, over the
-least.
+The baselines are the middle of three runs of the job on 10 December 2026, by ticket #589, on GitHub's runner of 4
+cores in the checks' image, four scripts at once. The spread is the most minus the least of the runs, over the least.
 
-| Interaction | Count on the runner | Spread on the runner | Spread on the Linux machine |
+| Interaction | Count on the runner | Spread over 3 runs |
+|---|---|---|
+| `applying-a-remote-change` | 3,859,438 | 0.04% |
+| `closing-the-info-sidebar` | 56,090,917 | 0.71% |
+| `closing-the-notes-sidebar` | 36,902,039 | 0.35% |
+| `formatting-a-selection` | 1,417,305 | 0.00% |
+| `going-to-a-note` | 18,280,944 | 0.09% |
+| `launch-to-first-frame` | 60,359,383 | 0.14% |
+| `opening-the-info-sidebar` | 76,296,045 | 0.05% |
+| `opening-the-notes-sidebar` | 61,162,489 | 0.47% |
+| `placing-the-caret` | 1,822,032 | 0.01% |
+| `saving` | 4,721,288 | 0.09% |
+| `scrolling-the-note-list` | 59,014,460 | 0.00% |
+| `scrolling-the-notebook-view` | 81,035,522 | 0.00% |
+| `searching` | 42,886,464 | 0.06% |
+| `splitting-a-block` | 3,830,576 | 0.01% |
+| `switching-notebooks` | 14,275,231 | 0.10% |
+| `typing-a-key` | 4,763,153 | 0.02% |
+
+The first measurement, earlier that day, still counted the runner's checks of each frame drawn, 2% to 53% of a count
+and most in the sidebars' scripts: five runs of every script, `--runs 5`, on the runner in the job's own Ubuntu 26.04
+container, four at once, and on the Linux machine twelve at once at a load average of 7 to 16. Its counts in the
+checks' image, once it was built, were within 0.16% of those on the bare container. Leaving the checks out took
+little from the noise, which is mostly the allocator's, so the sidebars' spread in percent grew as their counts
+shrank.
+
+| Interaction | First count on the runner | Spread on the runner | Spread on the Linux machine |
 |---|---|---|---|
 | `applying-a-remote-change` | 4,028,356 | 0.08% | 0.04% |
 | `closing-the-info-sidebar` | 102,342,849 | 0.43% | 0.14% |
@@ -812,8 +836,9 @@ What moves a count between runs, as each trap was looked for:
 - **The machine.** The runner's counts are within 0.4% of this machine's, by glibc's choice of `memcpy` for each
   processor and the fonts each has: so the baselines come from the runner alone.
 
-The gate allows 1% either way (`xtask/src/instruction_counts/rule.rs`), twice the widest spread measured, so no run
-of unchanged code fails it, and a growth of 1% still does. A count that shrinks past 1% fails too, until its baseline
+The gate allows 1% either way (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, the
+farthest a run measured fell from its baseline is 0.42% (`closing-the-info-sidebar`), so no run of unchanged code
+failed it, and a growth of 1% still does; the sidebars' scripts have the least room. A count that shrinks past 1% fails too, until its baseline
 is lowered, so that a later growth cannot take the room back unseen. To set a baseline again, paste the job's line
 of each count from its log into a file and run `cargo xtask instruction-counts --measured
 <file> --write "<why>"`; a change that adds a script adds its baseline the same way.
