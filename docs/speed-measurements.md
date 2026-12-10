@@ -828,7 +828,7 @@ What moves a count between runs, as each trap was looked for:
 
 - **Threads.** The storage thread's work in a counted step comes in whole, since the script's storage link waits for
   every reply, but how its frees interleave with the main thread's moves `malloc`'s free lists, and with them
-  `memcpy` in a reallocation and the cost of `malloc` itself, by up to about 0.5% of a frame drawn in a busy run: the
+  `memcpy` in a reallocation and the cost of `malloc` itself, by up to about 0.7% of a count in a busy run: the
   two scripts of the most frames and sidebars spread most. One at a time on a quiet machine `typing-a-key` spread
   0.004% over eight runs and `scrolling-the-notebook-view` 0.004% over five; twelve at once, 0.03% and 0.24%.
   Valgrind's `--fair-sched=yes` left the spread as it was.
@@ -841,12 +841,12 @@ What moves a count between runs, as each trap was looked for:
 - **The machine.** The runner's counts are within 0.4% of this machine's, by glibc's choice of `memcpy` for each
   processor and the fonts each has: so the baselines come from the runner alone.
 
-The gate allows 1% either way (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, the
-farthest a run measured fell from its baseline is 0.42% (`closing-the-info-sidebar`), so no run of unchanged code
-failed it, and a growth of 1% still does; the sidebars' scripts have the least room. A count that shrinks past 1% fails too, until its baseline
-is lowered, so that a later growth cannot take the room back unseen. To set a baseline again, paste the job's line
-of each count from its log into a file and run `cargo xtask instruction-counts --measured
-<file> --write "<why>"`; a change that adds a script adds its baseline the same way.
+The gate allows 1% either way (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, no
+run measured fell more than 0.42% from its baseline (`closing-the-info-sidebar`), so unchanged code passes; the
+sidebars' scripts have the least room. A count that shrinks past 1% fails too, until its baseline is lowered, so that
+a later growth cannot take the room back unseen. To set a baseline again, put the job's line of each count that moved
+from its log into a file, from the interaction's name on, and run `cargo xtask instruction-counts --measured <file>
+--write "<why>"`; a change that adds a script adds its baseline the same way.
 
 ## A first use on Linux
 

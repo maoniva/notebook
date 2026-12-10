@@ -37,6 +37,7 @@ mod clipboard_checks;
 mod control_checks;
 pub(in crate::script) mod described_checks;
 mod drawn_checks;
+mod expectation_steps;
 mod frame_record_checks;
 mod input_method_checks;
 mod instruction_counting;

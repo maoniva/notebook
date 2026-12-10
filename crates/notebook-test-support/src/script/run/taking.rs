@@ -13,12 +13,13 @@ impl ScriptRun {
             Step::RepeatRounds(rounds, steps) => {
                 return repeating::repeat_rounds(self, *rounds, steps);
             }
-            Step::Expect(expectation) => self.check(expectation),
             Step::Input(InputStep::CountInstructionsFromHere) => {
                 self.counting_instructions = true;
                 Ok(())
             }
-            _ if self.counting_instructions => counted_step(|| self.take_one_uncounted(step)),
+            _ if self.counting_instructions && !step.is_expectation() => {
+                counted_step(|| self.take_one_uncounted(step))
+            }
             _ => self.take_one_uncounted(step),
         }
         .and_then(|()| self.note_frame_if_drawn());

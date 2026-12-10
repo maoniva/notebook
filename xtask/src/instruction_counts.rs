@@ -132,6 +132,7 @@ fn write_moved(
         counts
             .iter()
             .any(|(interaction, _)| *interaction == baseline.interaction)
+            || measuring::script(root, &baseline.interaction).exists()
     });
     for (interaction, count) in counts {
         let moved = baselines.of(interaction).is_none_or(|baseline| {

@@ -188,3 +188,28 @@ fn counting_several_runs_of_a_measured_file_is_refused() {
     );
     assert!(!outcome.succeeded);
 }
+
+#[test]
+fn writing_some_of_the_counts_keeps_the_baselines_of_the_other_scripts() {
+    let fixture = Fixture::new("instruction_counts_written_in_part")
+        .file(BASELINE_FILE, BASELINE)
+        .file(
+            "crates/notebook-test-support/instruction-counts/launch-to-first-frame.script",
+            "",
+        )
+        .file("measured.txt", "typing-a-key 1200000\n");
+
+    fixture.instruction_counts(&[
+        "--measured",
+        "measured.txt",
+        "--write",
+        "each key lays out the toolbar",
+    ]);
+
+    assert_eq!(
+        fixture.read(BASELINE_FILE),
+        "# interaction | instructions | why the count is what it is\n\
+         launch-to-first-frame | 60000000 | the first count\n\
+         typing-a-key | 1200000 | each key lays out the toolbar\n"
+    );
+}

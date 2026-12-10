@@ -52,6 +52,12 @@ pub fn interactions(root: &Path) -> Result<Vec<String>, String> {
     Ok(names)
 }
 
+/// The script that counts `interaction`, whether or not there is one.
+pub fn script(root: &Path, interaction: &str) -> PathBuf {
+    root.join(SCRIPTS_FOLDER)
+        .join(format!("{interaction}.script"))
+}
+
 /// Counts each run of each interaction under Callgrind, several at once, one for each processor: the instructions
 /// every thread ran inside the script's counted steps, as the dumps Callgrind writes at their ends hold them.
 pub fn count_runs(
@@ -104,9 +110,7 @@ fn count_one_run(root: &Path, interaction: &str, run: usize) -> Result<u64, Stri
     }
     std::fs::create_dir_all(&folder)
         .map_err(|error| format!("{} cannot be made: {error}", folder.display()))?;
-    let script = root
-        .join(SCRIPTS_FOLDER)
-        .join(format!("{interaction}.script"));
+    let script = script(root, interaction);
     let output = Command::new("valgrind")
         .args(["--tool=callgrind", "--dump-instr=no"])
         .arg(format!("--dump-before={STEP_STARTS}"))
