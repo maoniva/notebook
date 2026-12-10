@@ -15,7 +15,7 @@ use crate::describing::ControlDescriptions;
 use crate::theme::Theme;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::property::Property;
-use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
+use crate::view_tree::views_seen::{FocusRequest, ViewsSeen};
 
 /// What a view's drawing may read about the view. Each read but the size, which the drawing is given, is tracked.
 #[derive(Clone, Copy, Debug)]

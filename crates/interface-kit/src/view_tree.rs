@@ -1,11 +1,13 @@
 mod boundary;
 mod dragging;
+mod focus_request_with_raise;
 mod keyed;
 mod kit_app;
 mod layer;
 mod leaf;
 mod leaf_context;
 mod leaf_document;
+mod leaf_shared_state;
 mod list;
 mod list_row;
 mod node;
@@ -17,15 +19,17 @@ mod sent;
 mod store;
 mod style;
 mod view;
+mod views_seen;
 mod wrapped;
-mod wrapped_focus_request;
 
+pub use focus_request_with_raise::FocusRequestWithRaise;
 pub use keyed::views_by_key;
 pub use kit_app::{KitApp, KitParts};
 pub use layer::{GroupNumbers, LayerKind};
 pub use leaf::with_kit_fonts;
 pub use leaf::{DrawContext, Leaf, TextLook};
 pub use leaf_context::LeafContext;
+pub use leaf_shared_state::LeafSharedState;
 pub use list::{ListLook, ListRooms, ListRows, RowGlide, RowReveal, list};
 pub use list_row::{
     ListRow, ListRowLines, ListRowLook, RowAction, RowActionShows, draw_list_row_action,
@@ -41,5 +45,5 @@ pub use view::{
     Children, View, animation, animation_with, button, column, component, cut_text, leaf,
     paste_control_slot, row, shown_when, text, wrapped,
 };
-pub use wrapped::{FocusRequest, FocusSeen, ViewsSeen, WrappedControl, WrappedShared};
-pub use wrapped_focus_request::WrappedFocusRequest;
+pub use views_seen::{FocusRequest, FocusSeen, ViewsSeen};
+pub use wrapped::WrappedControl;
