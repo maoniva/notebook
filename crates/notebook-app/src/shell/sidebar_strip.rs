@@ -3,9 +3,11 @@ use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
 use host_contract::{HostRequest, HostState, HostTime};
 use interface_kit::{OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
 use notebook_editor::{Action, SidebarArrangement};
+use notebook_notes_sidebar::StripBacking;
 
 use super::NotebookShell;
 use super::toolbar::theme_for;
+use crate::environment::paper;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
 /// The shares of the screen's width the strip's panes take, from the left: the notes sidebar the whole width, the
@@ -23,6 +25,14 @@ pub struct StripBottomFade {
 }
 
 impl StripBottomFade {
+    /// The fade over the bottom of the strip's notebook view in `state`, below the part the host covers.
+    pub fn over_notebook_view(state: HostState) -> Self {
+        Self {
+            depth: whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED),
+            paper: paper(state),
+        }
+    }
+
     /// Draws it over the bottom of `size`.
     pub fn draw(self, size: Size, display_list: &mut DisplayList) {
         let Self { depth, paper } = self;
@@ -108,41 +118,8 @@ impl NotebookShell {
         }
     }
 
-    /// What backs the notes sidebar on the strip, or `None` where it lies beside the notebook view.
-    #[must_use]
-    pub fn strip_backing(&self) -> Option<notebook_notes_sidebar::StripBacking> {
-        let state = self
-            .host_state
-            .filter(|_| self.sidebars.laid_out_strip().is_some())?;
-        Some(notebook_notes_sidebar::StripBacking {
-            paper: self.bounced_picture(state).theme.paper,
-            hairline: theme_for(state).pane_border,
-            covered_top: state.area.covered.top,
-        })
-    }
-
     pub(super) fn strip_places(&self) -> Option<SidebarPlaces> {
-        let strip = self.sidebars.laid_out_strip()?;
-        let places = strip.places();
-        let (notes, notebook, info) = (
-            places[STRIP_NOTES_SIDEBAR],
-            places[STRIP_NOTEBOOK_VIEW],
-            places[STRIP_INFO_SIDEBAR],
-        );
-        let offset = notebook.content.origin.x;
-        Some(SidebarPlaces {
-            left: SidebarPlace {
-                content: notes.content,
-                shown: notes.shown,
-                progress: (offset / notebook.content.size.width.max(1.0)).clamp(0.0, 1.0),
-            },
-            middle: notebook.content,
-            right: SidebarPlace {
-                content: info.content,
-                shown: info.shown,
-                progress: (-offset / info.content.size.width.max(1.0)).clamp(0.0, 1.0),
-            },
-        })
+        self.sidebars.laid_out_strip().map(strip_sidebar_places)
     }
 
     /// Whether a finger's touch going down on the strip may become its pan: not while the notebook view scrolls, a
@@ -189,17 +166,37 @@ impl NotebookShell {
         self.strip_places()
             .is_some_and(|places| places.a_sidebar_shows_at(point))
     }
+}
 
-    /// The paper fading in over the bottom of the strip's notebook view, below the part the host covers: none where
-    /// the sidebars lie beside the notebook view.
-    #[must_use]
-    pub fn strip_bottom_fade(&self) -> Option<StripBottomFade> {
-        let state = self.host_state?;
-        self.strip_places()?;
-        Some(StripBottomFade {
-            depth: whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED),
-            paper: self.bounced_picture(state).theme.paper,
-        })
+pub(super) fn strip_sidebar_places(strip: PanesPlace) -> SidebarPlaces {
+    let places = strip.places();
+    let (notes, notebook, info) = (
+        places[STRIP_NOTES_SIDEBAR],
+        places[STRIP_NOTEBOOK_VIEW],
+        places[STRIP_INFO_SIDEBAR],
+    );
+    let offset = notebook.content.origin.x;
+    SidebarPlaces {
+        left: SidebarPlace {
+            content: notes.content,
+            shown: notes.shown,
+            progress: (offset / notebook.content.size.width.max(1.0)).clamp(0.0, 1.0),
+        },
+        middle: notebook.content,
+        right: SidebarPlace {
+            content: info.content,
+            shown: info.shown,
+            progress: (-offset / info.content.size.width.max(1.0)).clamp(0.0, 1.0),
+        },
+    }
+}
+
+/// What backs the notes sidebar on the strip, where it lies in place of beside the notebook view.
+pub const fn strip_backing(state: HostState) -> StripBacking {
+    StripBacking {
+        paper: paper(state),
+        hairline: theme_for(state).pane_border,
+        covered_top: state.area.covered.top,
     }
 }
 

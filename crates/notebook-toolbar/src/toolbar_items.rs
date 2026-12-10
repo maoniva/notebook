@@ -1,4 +1,5 @@
 use geometry::Size;
+use host_contract::PointerKind;
 use interface_kit::{BarButtonContent, BarItemSized, Theme, bar_size};
 use text_layout::Fonts;
 
@@ -113,6 +114,24 @@ pub fn items_showing(
 pub fn size_of_items(theme: &Theme, items: &[ToolbarItem]) -> Size {
     let sized: Vec<BarItemSized<'_>> = items.iter().map(ToolbarItem::sized).collect();
     bar_size(theme, &sized)
+}
+
+/// The width and height of the bar of `items` in a room `room_width` wide: as wide as its items, at most the room, with
+/// a mouse or a pen, and as wide as the room with a finger.
+pub fn size_in_room(
+    theme: &Theme,
+    items: &[ToolbarItem],
+    pointer: PointerKind,
+    room_width: f32,
+) -> Size {
+    let of_items = size_of_items(theme, items);
+    let width = match pointer {
+        PointerKind::Finger if room_width.is_finite() => room_width,
+        PointerKind::Finger | PointerKind::Mouse | PointerKind::Pen => {
+            of_items.width.min(room_width)
+        }
+    };
+    Size::new(width, of_items.height)
 }
 
 const fn group_of(shown: &ShownControl) -> ControlGroup {

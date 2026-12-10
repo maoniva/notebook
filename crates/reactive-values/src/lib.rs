@@ -21,7 +21,8 @@ mod set_up;
 mod worker;
 
 pub use arena::{
-    ScopeId, ScopeOwner, current_scope_id, live_values, scope, set_up_in_scope_for_kit,
+    ScopeId, ScopeOwner, current_scope_id, derived_value_runs, live_values, scope,
+    set_up_in_scope_for_kit,
 };
 pub use check::{CheckSwitch, MissedRead, check_derived_values, check_switch, set_check_switch};
 pub use derived::{Derived, derived, derived_for_kit};

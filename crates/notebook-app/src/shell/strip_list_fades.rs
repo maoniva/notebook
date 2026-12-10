@@ -1,24 +1,11 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
+use host_contract::HostState;
+use interface_kit::PanesPlace;
 
-use super::NotebookShell;
+use super::sidebar_strip::strip_sidebar_places;
+use super::sidebars::place_in_own_coordinates;
 use crate::theme::{STRIP_FADE_ABOVE_COVERED_BOTTOM, STRIP_FADE_BELOW_COVERED_TOP};
-
-impl NotebookShell {
-    pub(super) fn strip_list_fades(&self) -> Option<StripListFades> {
-        let state = self
-            .host_state
-            .filter(|_| self.sidebars.laid_out_strip().is_some() && self.notes_sidebar_shows())?;
-        let place = self
-            .notes_sidebar_place()
-            .map(super::sidebars::place_in_own_coordinates)?;
-        Some(StripListFades {
-            room: place.content.overlap(place.shown)?,
-            content: place.content,
-            covered: state.area.covered,
-        })
-    }
-}
 
 /// Where the strip's fades lie over the note list: across the `room` the sidebar shows of its `content`, below the
 /// platform's band at the top and above its band at the bottom, as `covered` says.
@@ -27,6 +14,22 @@ pub struct StripListFades {
     room: Rect,
     content: Rect,
     covered: geometry::Insets,
+}
+
+impl StripListFades {
+    /// The fades over the note list on `strip` in `state`, or `None` while the notes sidebar shows none of it.
+    pub fn over_list_on(strip: PanesPlace, state: HostState) -> Option<Self> {
+        let place = strip_sidebar_places(strip).left;
+        if !place.shows() {
+            return None;
+        }
+        let place = place_in_own_coordinates(place);
+        Some(Self {
+            room: place.content.overlap(place.shown)?,
+            content: place.content,
+            covered: state.area.covered,
+        })
+    }
 }
 
 pub(super) fn draw_strip_list_fades(

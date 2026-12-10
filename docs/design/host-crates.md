@@ -49,7 +49,7 @@ Read from the source on 21 November 2026 (head `9b75b13`):
 
 ## The crates
 
-The rows of `host-shared`, `host-apple` and `host-linux` were read again on 8 December 2026 (head `0f900968`); the
+The rows of `host-shared`, `host-apple` and `host-linux` are as #554 left the crates, on 8 December 2026; the
 others are as read on 21 November.
 
 | Crate | Purpose | Source lines | Depends on | In `layers.toml` |

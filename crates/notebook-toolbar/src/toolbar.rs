@@ -1,4 +1,3 @@
-use drawing::Colour;
 use geometry::{Point, Rect, Size};
 use host_contract::{EditMenu, HostAbilities, PointerKind};
 use interface_kit::{BarButtonContent, BarItemSized, Theme, bar_size};
@@ -8,7 +7,7 @@ use text_layout::Fonts;
 
 use crate::bar_controls::{BarControl, ControlStanding, Press, controls_for};
 use crate::controls::NextList;
-use crate::toolbar_items::{ShownControl, ToolbarItem, items_showing, size_of_items};
+use crate::toolbar_items::{ShownControl, ToolbarItem, items_showing, size_in_room, size_of_items};
 
 /// What the toolbar's controls show and which of them are in its row.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -75,13 +74,13 @@ pub struct ToolbarCounts {
 /// and how wide, and a menu the more control opens. Its views ([`crate::toolbar_views`]) show it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Toolbar {
-    pointer: PointerKind,
+    pub(crate) pointer: PointerKind,
     pub(crate) theme: Theme,
     controls: Vec<BarControl>,
     pub(crate) items: Vec<ToolbarItem>,
     state: ToolbarState,
-    room_width: f32,
-    top_left: Point,
+    pub(crate) room_width: f32,
+    pub(crate) top_left: Point,
     menu: Option<MoreMenu>,
     menu_open: bool,
     room: Rect,
@@ -142,14 +141,7 @@ impl Toolbar {
     /// The bar's width and height.
     #[must_use]
     pub fn size(&self) -> Size {
-        let of_items = size_of_items(&self.theme, &self.items);
-        let width = match self.pointer {
-            PointerKind::Finger if self.room_width.is_finite() => self.room_width,
-            PointerKind::Finger | PointerKind::Mouse | PointerKind::Pen => {
-                of_items.width.min(self.room_width)
-            }
-        };
-        Size::new(width, of_items.height)
+        size_in_room(&self.theme, &self.items, self.pointer, self.room_width)
     }
 
     /// Puts the bar's top left corner at `top_left`, its row scrolled `row_offset` along from its leading end, and its
@@ -209,14 +201,6 @@ impl Toolbar {
                 (name, shown.standing)
             })
             .collect()
-    }
-
-    /// The ink and the fill of the platform's paste control over the Paste control, with the toolbar over `paper`: the
-    /// toolbar's ink on the bar's fill as it shows over the paper, which the bar's shadow leaves clear, opaque, since
-    /// the platform draws a see-through fill as black.
-    #[must_use]
-    pub fn paste_control_colours(&self, paper: Colour) -> (Colour, Colour) {
-        (self.theme.ink, self.theme.row_fill.over(paper))
     }
 
     /// Shows the state of the selection on the controls and in which of them the row holds.

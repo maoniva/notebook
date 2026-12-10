@@ -147,7 +147,7 @@ impl PanesPlace {
     /// Where each pane lies now, from the left.
     #[must_use]
     pub fn places(self) -> Vec<PanePlace> {
-        let area = self.room.get_untracked_for_kit().area;
+        let area = self.room.with(|room| room.area);
         let shift = geometry::pixels_from_f64(self.shift());
         pane_lefts(self.shares, area.width)
             .into_iter()

@@ -34,7 +34,7 @@ sidebars:
   mouse the fade is the kit's paced motion, and with a finger the grow and the shrink are its spring from rest, both
   below, which keep the timings of "How it comes and goes" to the 255th.
 - **The platform's paste control** lies over the Paste button's view (`View::platform_paste_control_over`), with the
-  toolbar's opacity, scaling and colours, on a host whose paste control is the platform's (#341). A press on the button
+  toolbar's opacity and scaling, and colours derived from its theme and the paper, on a host whose paste control is the platform's (#341). A press on the button
   that the platform's control leaves scrolls the row back to its leading end.
 
 `notebook_toolbar::Toolbar`, a plain type the shell keeps, says which controls the row holds and how each stands, which

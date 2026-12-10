@@ -1,3 +1,4 @@
+use drawing::Colour;
 use geometry::whole_pixels_at_most;
 use host_contract::{Appearance, HostState};
 use notebook_drawing::{LONGEST_TEXT_WIDTH, SIDE_MARGIN, Theme, Typography, ViewportPicture};
@@ -57,11 +58,20 @@ pub fn picture(state: HostState, column: TextColumn) -> ViewportPicture {
         area: state.area.size,
         text_left: column.text_left(),
         text_width: column.text_width(),
-        theme: match state.preferences.appearance {
-            Appearance::Light => Theme::LIGHT,
-            Appearance::Dark => Theme::DARK,
-        },
+        theme: theme(state),
         bounce: 0,
         scroller_fraction: 0.0,
+    }
+}
+
+/// The paper the app is drawn on in `state`'s appearance.
+pub const fn paper(state: HostState) -> Colour {
+    theme(state).paper
+}
+
+const fn theme(state: HostState) -> Theme {
+    match state.preferences.appearance {
+        Appearance::Light => Theme::LIGHT,
+        Appearance::Dark => Theme::DARK,
     }
 }

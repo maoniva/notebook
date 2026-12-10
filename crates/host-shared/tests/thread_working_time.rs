@@ -38,6 +38,16 @@ fn work_until_the_thread_has_worked_for_millis(millis: u64) -> bool {
 }
 
 #[cfg(debug_assertions)]
+fn slow_value_worked_out() -> bool {
+    let (slow, _owner) = scope("slow", || {
+        derived("slow on purpose", || {
+            work_until_the_thread_has_worked_for_millis(20)
+        })
+    });
+    slow.get()
+}
+
+#[cfg(debug_assertions)]
 fn panic_message_on_a_thread_of_its_own(run: impl FnOnce() + Send + 'static) -> String {
     let payload = std::thread::spawn(run).join().expect_err("the run panics");
     payload
@@ -56,12 +66,7 @@ fn panic_message_on_a_thread_of_its_own(run: impl FnOnce() + Send + 'static) -> 
 fn a_thread_offered_its_working_time_by_the_host_s_offer_is_held_to_the_time_limit() {
     let message = panic_message_on_a_thread_of_its_own(|| {
         offer_thread_working_time_to_time_limit();
-        let (slow, _owner) = scope("slow", || {
-            derived("slow on purpose", || {
-                work_until_the_thread_has_worked_for_millis(20)
-            })
-        });
-        let _ = slow.get();
+        let _ = slow_value_worked_out();
     });
 
     assert_eq!(
@@ -82,14 +87,10 @@ fn a_stopped_clock_set_before_the_host_s_offer_stays_so_a_slow_value_does_not_pa
     let worked_out = std::thread::spawn(|| {
         set_time_limit_clock(stopped_time_limit_clock);
         offer_thread_working_time_to_time_limit();
-        let (slow, _owner) = scope("slow", || {
-            derived("slow on purpose", || {
-                work_until_the_thread_has_worked_for_millis(20)
-            })
-        });
-        slow.get()
+        slow_value_worked_out()
     })
-    .join();
+    .join()
+    .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
 
-    assert!(matches!(worked_out, Ok(true)));
+    assert!(worked_out);
 }

@@ -14,6 +14,10 @@ pub trait ArenaValue: Any {
     fn changed_at(&self) -> u64;
     /// For a derived value that is up to date, the value's name when working it out again gives another result.
     fn differs_when_worked_out_again(&self) -> Option<&'static str>;
+    /// For a derived value, how many times its function has run.
+    fn runs_when_derived(&self) -> Option<u64> {
+        None
+    }
     fn mark_dropped(&self);
     fn as_any(&self) -> &dyn Any;
 }
@@ -170,6 +174,21 @@ pub fn live_arena_values() -> Vec<Rc<dyn ArenaValue>> {
             .iter()
             .filter_map(|slot| slot.node.clone())
             .collect()
+    })
+}
+
+/// How many times a derived value named `name` has run, or `None` when the thread's arena holds none, for tests.
+///
+/// A run to the same result changes nothing else. Which of several values with the name answers is not fixed.
+#[must_use]
+pub fn derived_value_runs(name: &str) -> Option<u64> {
+    ARENA.with(|arena| {
+        arena
+            .places
+            .borrow()
+            .iter()
+            .filter(|place| place.name == name)
+            .find_map(|place| place.node.as_ref()?.runs_when_derived())
     })
 }
 

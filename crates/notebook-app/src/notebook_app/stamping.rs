@@ -29,12 +29,12 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
         || shell.info_sidebar_notes().to_vec(),
     );
     values.warm_up_dialog.stamp(shell);
-    values.sidebars_on_strip.set(shell.sidebars_on_strip());
+    values.host.stamp(shell);
+    values.strip.stamp(shell);
     values.strip_pan_may_start.set(shell.strip_pan_may_start());
     values.sidebars_beside.set(shell.sidebars_beside());
     values.sidebar_chrome.stamp(shell);
     values.toolbar.stamp(shell);
     values.notebook_view.stamp(shell);
-    values.chrome.stamp(shell);
     values.new_note_control.stamp(shell);
 }

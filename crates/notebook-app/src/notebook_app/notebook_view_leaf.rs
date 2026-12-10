@@ -11,8 +11,9 @@ use interface_kit::{
     DrawContext, FocusRequest, GroupNumbers, LayerKind, Leaf, LeafContext, LeafSharedState, Length,
     Role, Style, View, ViewsSeen, column, component, current_event_time, leaf, shown_when,
 };
-use reactive_values::{Reactive, Readable};
+use reactive_values::{Derived, Reactive, Readable};
 
+use super::host_values::HostValues;
 use super::{AppNews, SharedShell, WHOLE_AREA};
 use crate::shell::{NOTEBOOK_VIEW, NotebookShell};
 use document::NotebookViewDocument;
@@ -29,12 +30,12 @@ struct NotebookViewProps {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct NotebookViewValues {
     leaf_props: NotebookViewProps,
-    paper: Reactive<Option<Colour>>,
+    paper: Derived<Option<Colour>>,
     at_root: Reactive<bool>,
 }
 
 impl NotebookViewValues {
-    pub(super) fn of(shared: &SharedShell) -> Self {
+    pub(super) fn of(shared: &SharedShell, host: HostValues) -> Self {
         let shell = shared.borrow();
         Self {
             leaf_props: NotebookViewProps {
@@ -48,13 +49,12 @@ impl NotebookViewValues {
                     shell.notebook_scroller_fraction(),
                 ),
             },
-            paper: Reactive::new("paper", shell.paper()),
+            paper: host.paper,
             at_root: Reactive::new("notebook view at root", !shell.sidebars_on_strip()),
         }
     }
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
-        self.paper.set(shell.paper());
         self.at_root.set(!shell.sidebars_on_strip());
         self.leaf_props
             .drawing_number

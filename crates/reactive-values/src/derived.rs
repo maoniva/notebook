@@ -90,6 +90,10 @@ impl<T: PartialEq + 'static> ArenaValue for DerivedNode<T> {
         (self.value.borrow().as_ref() != Some(&again)).then_some(self.name)
     }
 
+    fn runs_when_derived(&self) -> Option<u64> {
+        Some(self.runs.get())
+    }
+
     fn mark_dropped(&self) {
         self.dropped.set(true);
     }
