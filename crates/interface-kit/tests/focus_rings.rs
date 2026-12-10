@@ -1,12 +1,13 @@
 use host_contract::{App, Haptics, Key, NamedKey};
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlStates, KitApp, Role, View, button,
-    column,
+    column, leaf,
 };
 
 use crate::support::outlines_of_focus_rings;
 use crate::view_tree::logged_app::{
-    BUTTON, Log, Logged, Model, Values, log_view, press_control_tab, press_key, started, tab,
+    BUTTON, DescribingLeaf, Log, Logged, Model, Values, log_view, press_control_tab, press_key,
+    started, tab,
 };
 use crate::view_tree::{frame_at, rect, sized};
 
@@ -37,16 +38,20 @@ fn described_pair(_: &Log) -> ControlDescriptions {
 
 fn described_buttons(values: &Values) -> View<Logged> {
     column((
-        column(())
-            .named("described")
-            .style(sized(120.0, 20.0))
-            .describe_from(values.log.map(described_pair)),
+        leaf(
+            "described",
+            DescribingLeaf {
+                log: values.log,
+                controls: described_pair,
+            },
+        )
+        .style(sized(120.0, 20.0)),
         log_view(values),
     ))
 }
 
 #[test]
-fn the_ring_is_drawn_around_the_control_a_view_describes_from_a_property_not_around_the_view() {
+fn the_ring_is_drawn_around_the_control_a_leaf_describes_not_around_the_view() {
     let mut app = started(described_buttons, Haptics::NotPlayed);
     press_key(&mut app, 10, tab());
     press_key(&mut app, 20, tab());

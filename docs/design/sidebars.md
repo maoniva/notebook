@@ -6,7 +6,7 @@ wrote it, before any sidebar code. It makes the choices the tickets after it wou
 build the desktop's sidebars, #138 the fading, #139 the Mac's part and #140 the iPhone's.
 
 It leaves three things to the notes written beside it: the controls inside a sidebar, the keyboard's focus, roles
-and the kit's animation types (`docs/design/controls.md`, ticket #123), and the tables that keep what this note
+and the kit's animation types (`docs/design/components.md`), and the tables that keep what this note
 says is saved (`docs/design/storage.md`, ticket #124).
 
 `docs/research/old-app-library.md` says how the Swift app behaved, and where it is thin the Swift source was read
@@ -83,9 +83,8 @@ pub struct SidePanelsSwipe { pub taken: bool, pub settled_open: Option<OpenSideb
 ```
 
 **As built.** #126 made the desktop's arrangement a control of the kit, which #606 moved into the side panels view's
-`SidePanelsPlace`. #140 made the strip a kit control of its own, which shares no state with it, and #336 made it
-`Panes`, which knows no sidebar: it holds the finger's pan and its reach over panes of the shares it is given. #605 moved that into the panes view's `PanesPlace` and removed
-`Panes`. Since #567 the strip's panes view takes the finger's pan itself, as
+`SidePanelsPlace`. #140 made the strip, which shares no state with it, and #336 and #605 made it the kit's panes
+view with its `PanesPlace`, which knows no sidebar. Since #567 the strip's panes view takes the finger's pan itself, as
 `View::panned_by_finger(may_pan, on_pan_started, on_settled)` (`docs/design/components.md`, "The panes"): the shell
 writes whether a pan may start into a property, and hears a pan's start and the pane the strip settles on, with the
 lift's time, as actions. Its shift is the kit's animated value (`docs/design/components.md`, "Animation"), kept in a
@@ -163,7 +162,7 @@ as the Mac.
   both buttons sit level with them, centred on their height, the notes sidebar's 8 to the right of them (#139). In
   full screen the window's buttons are gone, the host reports none, and the buttons go back to 12 from the top. Their labels are "Show Notes
   Sidebar" and "Show Info Sidebar", and the sidebars' own are "Notes Sidebar" and "Info Sidebar"; the roles are
-  `docs/design/controls.md`'s.
+  `docs/design/components.md`'s.
 - **The window never shrinks by itself.** Closing a sidebar lowers the least width and leaves the window as it is
   (`docs/open-questions/0006-window-width-after-a-sidebar-closes.md`).
 
@@ -279,7 +278,7 @@ that draws the kit's header button, takes its press and describes it:
 
 - **A New Note button** at its trailing end, 8 in from the sidebar's inner edge, at the same height as the button
   that opens the sidebar, so 12 from the top, or level with the window's own buttons where the platform draws
-  them. It is drawn as the kit's header button (`HeaderButtonDrawing`, `docs/design/controls.md`, "A header button"), 28 by 26, showing a square
+  them. It is drawn as the kit's header button (`HeaderButtonDrawing`, `docs/design/components.md`, "A header button"), 28 by 26, showing a square
   with a pencil, labelled "New Note", a part of the group "Notes Sidebar". It is part of the sidebar's content, so
   it slides in and out with it and takes presses only where it shows. A press sends `NewNote`, as Cmd+N / Ctrl+N
   does. The Swift app put Settings and Sort beside it; Settings is out of this phase.
@@ -292,7 +291,7 @@ that draws the kit's header button, takes its press and describes it:
 
 ### The note list
 
-Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`docs/design/controls.md`, "The list"). Since
+Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`docs/design/components.md`, "The list"). Since
 #334 `NoteList` works out the rows and the places, and the views of `note_list` draw them and take their presses:
 
 - **Where it lies.** From the foot of the header band, 42 below the sidebar's top, to 30 above its foot, at the
@@ -344,7 +343,7 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   `NoteRowMenu` of `notebook-notes-sidebar`, at the point: Delete on a note's row; Restore and Delete Permanently… on a
   row of Recently Deleted. A note header's Note Actions menu in the info sidebar (#132) holds Delete Note too. Every
   one of them asks the same thing of the app, `NoteListAsk::Delete(note)`.
-- **Asking first.** A note that holds text asks first, in the app's one open dialog, the `NoteDialog` of
+- **Asking first.** A note that holds text asks first, in a dialog over the note's row, a `NotesSidebarDialog` of
   `notebook-notes-sidebar`: “Delete “<note preview>”?”, "You can restore it from Recently Deleted.", Cancel and a
   destructive Delete, with the focus on Cancel. A blank note is deleted at once, without asking, and for good, as a
   blank note left behind is (above): there is nothing in it to restore.
@@ -432,17 +431,17 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   press on it opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus. Choosing another
   notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename Notebook… and,
   while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
-- **The notebook dialogs** (#130) are the kit's dialog, built by `notebook-notes-sidebar`'s `NotebookDialog` and
-  held by the app, which offers it every event first while it shows. New Notebook… and Rename Notebook… hold a
-  field labelled "Name", Rename's starting with the current name selected; Create or Rename is disabled while the
-  name is not allowed, and the field's problem line says why once the name was changed or Return was pressed:
-  "A notebook needs a name." or "There is already a notebook named “Work”." The rule is `notebook-model`'s
-  `notebook_name`: the name is what was typed without the whitespace around it, refused when empty or when another
-  notebook has it in any case (`docs/design/storage.md`, `notebooks`). The Swift app also refused a leading dot, a
-  slash, a colon and its export folder's name, which kept a notebook usable as a folder of files; a notebook here is
-  no folder, so none is kept. Delete Notebook… is titled “Delete “Work”?”, says how many notes go with it, for good,
-  counting its notes in Recently Deleted, which go too (the app saves and reads them, waiting for storage, as
-  showing Recently Deleted does), and starts with the focus on Cancel.
+- **The notebook dialogs** (#130) are the kit's dialog, shown as an overlay of the notebook switcher from the
+  `NotesSidebarDialog` of `notebook-notes-sidebar` that the shell keeps while one is open (#339). New Notebook… and
+  Rename Notebook… hold a field labelled "Name", Rename's starting with the current name selected; Create or Rename is
+  disabled while the name is not allowed, and the field's problem line says why once the name was changed or Return
+  was pressed: "A notebook needs a name." or "There is already a notebook named “Work”." The rule is
+  `notebook-model`'s `notebook_name`: the name is what was typed without the whitespace around it, refused when empty
+  or when another notebook has it in any case (`docs/design/storage.md`, `notebooks`). The Swift app also refused a
+  leading dot, a slash, a colon and its export folder's name, which kept a notebook usable as a folder of files; a
+  notebook here is no folder, so none is kept. Delete Notebook… is titled “Delete “Work”?”, says how many notes go
+  with it, for good, counting its notes in Recently Deleted, which go too (the app saves and reads them, waiting for
+  storage, as showing Recently Deleted does), and starts with the focus on Cancel.
 - **Switching** saves what is unsaved, reads the other notebook as at launch, waiting for storage, and opens the
   notebook view on it before the next frame, with the caret placed as at launch and the note list's marked row
   revealed at once. The undo steps of the notebook left are let go of. The current notebook is a field of the
@@ -452,7 +451,7 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
 
 - **The spring.** A change of what is open moves progress on a spring of mass 1 with a response of 320 ms, damped
   to 85% of what would stop it overshooting: the kit's `SpringValue` with `Theme::panel_spring`
-  (`docs/design/controls.md`, "Animation"). It carries on from the progress and the speed it has when its goal
+  (`docs/design/components.md`, "Animation"). It carries on from the progress and the speed it has when its goal
   changes, so a sidebar toggled while it moves turns round smoothly, and it has settled once the sidebar's edge is
   still within half a pixel of its goal, about 0.4 s after it set off from rest. Progress is kept within 0 and 1,
   so the half a percent the spring overshoots is not drawn.
@@ -640,7 +639,7 @@ after an action. The ticket that adds a field adds it to the glossary's **Interf
 | The search text | `String` | What the note list is searched for; empty when it is not | `Search`; `NewNote` and `ShowRecentlyDeleted` empty it. `SwitchNotebook` keeps it, so the notebook switched to is searched for it, as ticket #136 asks, where the Swift app emptied it | asking storage for the hits after saving what is unsaved, searching again after each save and switch, and dropping an answer to an older text |
 | What the note list shows | `NoteListShows`: `Notes`, `RecentlyDeleted` | Whether the note list shows the notebook's notes or its deleted ones | `ShowRecentlyDeleted`, `ShowNotes`; `SwitchNotebook` goes back to `Notes` | reading the rows |
 | How dates read | `DatesRead`: `Full`, `Relative` | Whether the info sidebar's dates read as "3 days ago" | `ToggleRelativeDates` | saving it |
-| The notebook view's focus | `bool` | Whether the notebook view has the keyboard's focus, beside window focus; `true` at launch. The kit's `KeyboardFocus` decides it, and the shell follows it through `ViewsSeen::focus` (`docs/design/controls.md`, "The keyboard's focus") | `FocusNotebookView(bool)`, which the shell sends when the focus moves onto the notebook view or off it (#129) | nothing: drawing leaves out the caret while it is `false`, as for an unfocused window |
+| The notebook view's focus | `bool` | Whether the notebook view has the keyboard's focus, beside window focus; `true` at launch. The kit's `KeyboardFocus` decides it, and the shell follows it through `ViewsSeen::focus` (`docs/design/components.md`, "The keyboard's focus") | `FocusNotebookView(bool)`, which the shell sends when the focus moves onto the notebook view or off it (#129) | nothing: drawing leaves out the caret while it is `false`, as for an unfocused window |
 | The chrome | `ChromeShowing` | Whether typing or Escape hid the chrome, whether it rests after a scroll, and which sidebars show in full ("When chrome fades") | `Type`, `Compose`, `Cancel`, `ToggleSidebar`, `ShowChrome`, `RestChrome`, `KeepSidebarInFull` | nothing: drawing reads it |
 
 A device keeps the open sidebars, the current notebook, the note order and how dates read, and the sidebars'
@@ -662,7 +661,7 @@ person presses one.
 | The opacity each chrome region is drawn at, and which region the pointer is over | The shell's chrome fading | Animation, and hover |
 | The minute at which relative dates were last worked out | The info sidebar | A timer |
 
-Which control has the keyboard's focus is `docs/design/controls.md`'s to place, in the kit's `KeyboardFocus`, which
+Which control has the keyboard's focus is `docs/design/components.md`'s to place, in the kit's `KeyboardFocus`, which
 `notebook-app` follows through `ViewsSeen::focus`. The model holds only the one fact about it that a rule reads, the
 notebook view's focus, in the table above. This note needs one more thing of it: typing into a field of the kit is not
 the model's `Type`, so it never hides the chrome.
@@ -775,7 +774,7 @@ region's level is the first of these that holds:
 `Cancel` does the first of these that applies:
 
 1. A menu, a dialog, the calendar or a focused field of the kit takes Escape before it is an action at all
-   (`docs/design/controls.md`).
+   (`docs/design/components.md`).
    With the keyboard's focus on a control other than the notebook view, Escape gives it back to the notebook view,
    also before it is an action (#129, `escape-closes-a-menu-and-gives-back-the-focus-before-the-chrome`).
 2. A dragged list item is put back, as now.
@@ -898,7 +897,7 @@ notes sidebar, the text column, the window's least size and its growths; #128 an
 - a sideways scroll at a place on a host with scrollers, which the test host passes on by the nesting rule;
 - reading a chrome region's opacity.
 
-Finding and pressing a control by its role and label is `docs/design/controls.md`'s.
+Finding and pressing a control by its role and label is `docs/design/components.md`'s.
 
 ## Options weighed
 

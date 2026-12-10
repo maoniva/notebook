@@ -17,9 +17,9 @@ use crate::view_tree::leaf::{DrawContext, FrameValues, Leaf};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedFocus, DescribedFrom, DescribedPlace, Look, OnDescribedKey, OnKey,
-    OnPointer, OnSecondaryPress, PasteControlLook, PressTaking, ShownWhen, View, ViewDescription,
-    ViewMotion, ViewPressParts, VisitTiming,
+    Clipping, DescribedFocus, DescribedPlace, Look, OnKey, OnPointer, OnSecondaryPress,
+    PasteControlLook, PressTaking, ShownWhen, View, ViewDescription, ViewMotion, ViewPressParts,
+    VisitTiming,
 };
 
 mod drag_handles;
@@ -86,9 +86,7 @@ pub struct Node<A> {
     press: Option<ViewPressParts<A>>,
     press_taking: PressTaking,
     on_key: Option<OnKey<A>>,
-    on_described_key: Option<OnDescribedKey<A>>,
     on_pointer: Option<OnPointer<A>>,
-    described_from: Option<DescribedFrom>,
     on_secondary_press: Option<OnSecondaryPress<A>>,
     description: Option<ViewDescription>,
     described_place: DescribedPlace,
@@ -272,9 +270,7 @@ impl<A: Clone + 'static> Node<A> {
             press: view.press,
             press_taking: view.press_taking,
             on_key: view.on_key,
-            on_described_key: view.on_described_key,
             on_pointer: view.on_pointer,
-            described_from: view.described_from,
             on_secondary_press: view.on_secondary_press,
             description: view.description,
             described_place: view.described_place,

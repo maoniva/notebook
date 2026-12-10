@@ -425,7 +425,7 @@ long ago and in full.
 
 ### A control by its role and label
 
-Every control carries a role and a label (`docs/design/controls.md`, "Roles and labels"), and a script names a
+Every control carries a role and a label (`docs/design/components.md`, "Roles and labels"), and a script names a
 control by them. The steps below come with the tickets that build the controls (#127, #129, #142); until a control
 is described, a step that names it fails as for any control that is not there. Built so far (#142): the control
 names, with a number and `in`; `click`, `press`, `release on`, `right click`, `move pointer to`, `tap` and `finger

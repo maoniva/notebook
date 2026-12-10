@@ -41,7 +41,7 @@ impl KeyboardAndWindowFocus {
 }
 
 /// The ring a view draws around the focused control it holds: around the whole view when it describes the control
-/// itself, and around the control's rectangle, in the view's coordinates, when its leaf or a property describes it.
+/// itself, and around the control's rectangle, in the view's coordinates, when its leaf describes it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShownFocusRing {
     /// The theme whose colour and sizes it is drawn in.
@@ -94,9 +94,6 @@ impl<A: Clone + 'static> Node<A> {
         let mut own = ControlDescriptions::default();
         if let Some(leaf) = &self.leaf {
             leaf.describe(&mut own);
-        }
-        if let Some(described_from) = &self.described_from {
-            own.append(described_from());
         }
         own
     }
@@ -198,9 +195,7 @@ impl<A: Clone + 'static> Node<A> {
             None if self.holds_control(focused) => {
                 if self.key_taken_inside(key, requests) {
                     KeyTaken::ByLeafInside
-                } else if self.take_described_key(focused, key, requests)
-                    || self.take_key(key, KeyReach::Focused, requests)
-                {
+                } else if self.take_key(key, KeyReach::Focused, requests) {
                     KeyTaken::ByFocused
                 } else {
                     KeyTaken::Ignored
@@ -213,30 +208,6 @@ impl<A: Clone + 'static> Node<A> {
     fn key_taken_inside(&self, key: &KeyEvent, requests: &mut KitRequests<A>) -> bool {
         self.offer_to_leaves_inside(&mut |leaf, place| {
             leaf.key(key, &mut LeafContext::new(requests, leaf, place)) == EventOutcome::Handled
-        })
-    }
-
-    fn take_described_key(
-        &self,
-        focused: ControlId,
-        key: &KeyEvent,
-        requests: &mut KitRequests<A>,
-    ) -> bool {
-        let Some(on_key) = &self.on_described_key else {
-            return false;
-        };
-        let Some(described_from) = &self.described_from else {
-            return false;
-        };
-        let described = described_from();
-        let action = described
-            .as_slice()
-            .iter()
-            .find(|description| description.id == focused)
-            .and_then(|description| on_key(description, key));
-        action.is_some_and(|action| {
-            requests.send(action);
-            true
         })
     }
 

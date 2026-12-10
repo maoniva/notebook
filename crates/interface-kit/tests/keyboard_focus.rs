@@ -5,13 +5,13 @@ use host_contract::{
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, KitApp, Role,
-    View, button, column,
+    View, button, column, leaf,
 };
 
 use crate::view_tree::at;
 use crate::view_tree::logged_app::{
-    Log, Logged, Model, Values, focused, letter, log_view, press_control_tab, press_key, started,
-    tab,
+    DescribingLeaf, Log, Logged, Model, Values, focused, letter, log_view, press_control_tab,
+    press_key, started, tab,
 };
 use crate::view_tree::sized;
 
@@ -90,10 +90,14 @@ fn text_area() -> View<Logged> {
 fn text_area_and(values: &Values, controls: fn(&Log) -> ControlDescriptions) -> View<Logged> {
     column((
         text_area(),
-        column(())
-            .named("described")
-            .style(sized(60.0, 20.0))
-            .describe_from(values.log.map(controls)),
+        leaf(
+            "described",
+            DescribingLeaf {
+                log: values.log,
+                controls,
+            },
+        )
+        .style(sized(60.0, 20.0)),
         log_view(values),
     ))
     .named("root")

@@ -6,9 +6,8 @@ use host_contract::{
     PointerPhase, TextInputRequest,
 };
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, KitParts,
-    Role, TextFieldEvents, TextFieldLook, TextFieldShape, View, button, column, leaf, shown_when,
-    text_field,
+    ControlId, KitParts, Role, TextFieldEvents, TextFieldLook, TextFieldShape, View, button,
+    column, leaf, shown_when, text_field,
 };
 use reactive_values::Reactive;
 
@@ -17,7 +16,7 @@ use crate::view_tree::logged_app::{
     BUTTON, Log, Logged, Values, focused, letter, log_view, logged, press_control_tab, press_key,
     started, tab,
 };
-use crate::view_tree::{at, frame_at, never_kept, rect, sized, state};
+use crate::view_tree::{at, frame_at, never_kept, sized, state};
 use crate::views_follower::{ViewsFollower, last_focus_seen};
 
 fn typed(key: &KeyEvent) -> Option<Logged> {
@@ -48,24 +47,8 @@ const fn log_is_empty(log: &Log) -> bool {
     log.is_empty()
 }
 
-fn text_area_disabled_while_one_thing_is_logged(log: &Log) -> ControlDescriptions {
-    let mut descriptions = ControlDescriptions::default();
-    descriptions.push(ControlDescription {
-        id: ControlId::new("text area", 0),
-        parent: None,
-        role: Role::TextArea,
-        label: "Notes".to_owned(),
-        value: None,
-        rect: rect(0.0, 20.0, 200.0, 100.0),
-        states: ControlStates::NONE.with_if(ControlState::Disabled, log.len() == 1),
-        place_in_set: None,
-        problem: None,
-    });
-    descriptions
-}
-
-fn typed_described(_: &ControlDescription, key: &KeyEvent) -> Option<Logged> {
-    typed(key)
+const fn log_has_other_than_one_thing(log: &Log) -> bool {
+    log.len() != 1
 }
 
 const fn log_has_something(log: &Log) -> bool {
@@ -163,8 +146,9 @@ fn text_area_disabled_for_a_while(values: &Values) -> View<Logged> {
         column(())
             .named("text area")
             .style(sized(200.0, 100.0))
-            .describe_from(values.log.map(text_area_disabled_while_one_thing_is_logged))
-            .on_described_key(typed_described)
+            .describe(Role::TextArea, "Notes")
+            .enabled_from(values.log.map(log_has_other_than_one_thing))
+            .on_key(typed)
             .focused_at_start(),
         log_view(values),
     ))
