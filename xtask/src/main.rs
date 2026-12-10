@@ -1,7 +1,7 @@
 //! The checks that enforce the rules of `docs/architecture.md`, run as `cargo xtask check`, the speed
 //! measurements that hold the program to its budgets, run as `cargo xtask speed`, a budget printed for a script
-//! that measures outside `xtask`, run as `cargo xtask speed-budget`, and the choice of the pre-push hook whether a
-//! push runs the real Worker's tests, run as `cargo xtask touches-sync`.
+//! that measures outside `xtask`, run as `cargo xtask speed-budget`, and the choice of the pull request's checks
+//! whether to run the real Worker's tests, run as `cargo xtask touches-sync`.
 
 mod checks;
 mod dependency_graph;

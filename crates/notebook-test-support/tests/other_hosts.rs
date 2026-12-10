@@ -495,3 +495,18 @@ fn another_host_passes_over_a_script_of_several_devices_and_says_so() {
     assert_eq!(result, Ok(Some(PassedOver::SeveralDevices)));
     assert_eq!(opened, 0);
 }
+
+#[test]
+fn another_host_passes_over_a_script_kept_on_the_test_host_and_says_so() {
+    let text = "note\n  body \"Groceries\"\nhost linux desktop\napp area 480 by 720\nlaunched at 2026-01-01 12:00:00\n\
+                test host only\n\nrefresh\nexpect frame\n";
+    let mut opened = 0;
+
+    let result = run_script_on(Path::new("kept.script"), text, &mut |_, _, _, _| {
+        opened += 1;
+        Ok(None)
+    });
+
+    assert_eq!(result, Ok(Some(PassedOver::KeptOnTheTestHost)));
+    assert_eq!(opened, 0);
+}

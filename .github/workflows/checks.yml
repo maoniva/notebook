@@ -1,0 +1,199 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, "phase-*", "spec-*"]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      name: ${{ steps.name.outputs.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: The image's name, from the files that build it
+        id: name
+        run: |
+          tag=$(cat tools/ci-image/Dockerfile tools/setup-ci-linux.sh tools/install-nextest.sh rust-toolchain.toml \
+            | sha256sum | cut -c1-16)
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/checks:$tag" >>"$GITHUB_OUTPUT"
+      - name: Build the image, unless the registry has it
+        env:
+          IMAGE: ${{ steps.name.outputs.name }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "$IMAGE is in the registry"
+            exit 0
+          fi
+          context=$(mktemp -d)
+          mkdir "$context/tools"
+          cp rust-toolchain.toml "$context/"
+          cp tools/setup-ci-linux.sh tools/install-nextest.sh "$context/tools/"
+          docker build -f tools/ci-image/Dockerfile -t "$IMAGE" "$context"
+          docker push "$IMAGE"
+
+  verify:
+    runs-on: ubuntu-latest
+    needs: image
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Mark the checkout safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: verify
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: verify
+        run: tools/verify.sh
+
+  drive:
+    runs-on: ubuntu-latest
+    needs: image
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Mark the checkout safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: drive
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: drive
+        env:
+          DRIVE_SCRIPTS_AT_ONCE: 4
+        run: tools/drive-linux.sh
+      - name: Keep the reports of the scripts that failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: driven
+          path: /var/tmp/notebook-rust/worktrees/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  end-to-end:
+    runs-on: ubuntu-latest
+    needs: image
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Mark the checkout safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: end-to-end
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: end-to-end
+        run: tools/end-to-end-linux.sh
+      - name: Keep the run's frames and logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: end-to-end
+          path: /var/tmp/notebook-rust/worktrees/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  sync-worker:
+    runs-on: ubuntu-latest
+    needs: image
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Mark the checkout safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: sync-worker
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Whether the pull request changes sync
+        id: touches
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            echo "touches=yes" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          answer=$(git diff --no-renames --name-only "$BASE_SHA" HEAD | cargo xtask touches-sync)
+          echo "touches-sync: $answer"
+          case "$answer" in
+            no) echo "touches=no" >>"$GITHUB_OUTPUT" ;;
+            *) echo "touches=yes" >>"$GITHUB_OUTPUT" ;;
+          esac
+      - uses: actions/setup-node@v5
+        if: steps.touches.outputs.touches == 'yes'
+        with:
+          node-version: 24
+      - name: sync-worker-network-client
+        if: steps.touches.outputs.touches == 'yes'
+        run: |
+          npm install --global --silent "pnpm@$(sed -n 's/.*"packageManager": "pnpm@\([0-9.]*\)".*/\1/p' services/sync/package.json)"
+          tools/sync-worker.sh network-client
+
+  commit-messages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Each commit's message
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [ -n "$BASE_SHA" ] || { echo "not a pull request: no commits to check"; exit 0; }
+          refused=0
+          for commit in $(git rev-list --reverse "$BASE_SHA..HEAD"); do
+            if ! python3 tools/check-commit-message.py --commit "$commit"; then
+              echo "::error::refused: $(git log -1 --format='%h %s' "$commit")"
+              refused=1
+            fi
+          done
+          exit "$refused"
