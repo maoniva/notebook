@@ -233,5 +233,12 @@ fn comparing_some_of_the_counts_still_fails_for_the_scripts_not_counted() {
         .file("measured.txt", "typing-a-key 1000000\n")
         .instruction_counts(&["--measured", "measured.txt"]);
 
+    assert_eq!(
+        outcome.output,
+        "typing-a-key: 1000000 instructions, +0.00% on its baseline of 1000000\n\
+         \n\
+         launch-to-first-frame has a baseline but no count: remove its line from \
+         crates/notebook-test-support/instruction-counts/baseline.txt, or bring back its script\n"
+    );
     assert!(!outcome.succeeded);
 }

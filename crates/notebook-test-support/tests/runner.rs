@@ -530,11 +530,25 @@ fn a_counted_step_presses_the_control_it_names() {
 #[test]
 fn a_counted_step_that_names_no_control_says_so() {
     let text = format!("{SCENE}refresh\ncount instructions from here\nclick list row 99\n");
-    let uncounted = format!("{SCENE}refresh\nwait 0 ms\nclick list row 99\n");
 
     assert_eq!(
         failure_of("counted-press-of-nothing", &text),
-        failure_of("press-of-nothing", &uncounted)
+        "7: expected list row 99, but the app describes no list row"
+    );
+}
+
+#[test]
+fn a_counted_remote_change_reaches_the_app() {
+    let scene = SCENE.replace("library small", "note\n  body \"Eggs\"");
+    let text = format!(
+        "{scene}refresh\ncount instructions from here\n\
+         remote change puts note 1 block 1 text \"Eggs and jam\"\nrefresh\n\
+         expect note 1 blocks body \"Eggs and jam\"\n"
+    );
+
+    assert_eq!(
+        run_script(&script_path("counted-remote-change"), &text),
+        Ok(())
     );
 }
 
