@@ -109,7 +109,7 @@ impl OpenLibrary {
         self.notebooks = launched.notebooks;
         self.note_order = launched.note_order;
         self.wanted_note_order = launched.note_order;
-        self.loaded_blocks = launched.blocks;
+        *self.loaded_blocks = launched.blocks;
         self.list_numbering_before_loaded = launched.list_numbering;
         self.notebook = Some(OpenNotebook {
             id: launched.id,

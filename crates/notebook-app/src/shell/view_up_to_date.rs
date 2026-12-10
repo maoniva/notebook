@@ -8,6 +8,8 @@ use crate::block_layouts::LayingOut;
 use host_contract::HostRequest;
 use notebook_editor::Action;
 
+const LAY_OUT_RUN: &str = "lay_out_run";
+
 impl NotebookShell {
     pub(super) fn bring_view_up_to_date(&mut self) {
         self.follow_storage(LayingOut::EveryLoadedBlock);
@@ -45,13 +47,8 @@ impl NotebookShell {
                 (LayingOut::OnlyBlocksLaidOut, None) => return brought_blocks,
             }
         }
-        self.lay_out_loaded_blocks(environment, laying_out);
-        let run = self.laid_out_run();
-        if let Some(view) = self.view.as_mut() {
-            view.set_laid_out_run(run);
-        } else {
-            self.view = self.open_view(environment, run);
-            self.note_current_notebook();
+        if laying_out == LayingOut::EveryLoadedBlock || !self.view_holds_the_loaded_blocks() {
+            part_timing::time_step(LAY_OUT_RUN, || self.lay_out_run(environment, laying_out));
         }
         if self.model.selection().is_none() {
             let caret = self
@@ -70,6 +67,22 @@ impl NotebookShell {
 }
 
 impl NotebookShell {
+    fn view_holds_the_loaded_blocks(&self) -> bool {
+        self.run_laid_out_of_revision == Some(self.library.loaded_blocks_revision())
+    }
+
+    fn lay_out_run(&mut self, environment: TextLayoutEnvironment, laying_out: LayingOut) {
+        self.lay_out_loaded_blocks(environment, laying_out);
+        let run = self.laid_out_run();
+        if let Some(view) = self.view.as_mut() {
+            view.set_laid_out_run(run);
+        } else {
+            self.view = self.open_view(environment, run);
+            self.note_current_notebook();
+        }
+        self.run_laid_out_of_revision = Some(self.library.loaded_blocks_revision());
+    }
+
     pub(super) fn lay_out_loaded_blocks(
         &mut self,
         environment: TextLayoutEnvironment,

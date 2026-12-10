@@ -58,6 +58,32 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart() {
     );
 }
 
+fn names_of_parts_inside(inside: &str, parts: &[TimedPart]) -> Vec<&'static str> {
+    parts
+        .iter()
+        .filter(|part| part.inside == Some(inside))
+        .map(|part| part.name)
+        .collect()
+}
+
+#[test]
+fn a_frame_after_a_typed_key_lays_out_no_run_of_blocks_when_storage_sent_nothing() {
+    let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
+    host.refresh();
+    host.send_key(character_key("n", Modifiers::NONE, KeyState::Pressed));
+    set_part_timing_clock(part_timing_clock_counting_reads);
+    let _parts_before_the_frame = take_timed_parts();
+
+    host.refresh();
+
+    let parts = take_timed_parts();
+    assert!(names_of_parts_inside("advance_frame", &parts).contains(&"load_around_viewport"));
+    assert_eq!(
+        names_of_parts_inside("load_around_viewport", &parts),
+        Vec::<&str>::new()
+    );
+}
+
 const TOOLBAR_ROOT_VIEW: &str = "toolbar views";
 
 #[derive(Debug, PartialEq, Eq)]
