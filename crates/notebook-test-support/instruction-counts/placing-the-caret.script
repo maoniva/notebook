@@ -1,0 +1,12 @@
+# A click in a note's text that places the caret there, to its frame.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+count instructions from here
+click at 600 300
+refresh
+expect frame

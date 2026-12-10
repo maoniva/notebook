@@ -22,6 +22,7 @@ python3-gi
 python3-pil
 clang
 llvm
+valgrind
 zip
 openssl
 curl

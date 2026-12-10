@@ -1,0 +1,21 @@
+# The instruction count of each user interaction, one for each script beside this file, as the job
+# `instruction-counts` of .github/workflows/checks.yml counts it on GitHub's runner: interaction | instructions | why
+# the count is what it is. `cargo xtask instruction-counts` fails when a count moves past its baseline by more than
+# xtask/src/instruction_counts/rule.rs allows. A change that grows a count on purpose raises its baseline here, and
+# one that shrinks a count lowers it, each with the reason in one line (docs/tasks.md says how).
+applying-a-remote-change | 3898038 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+closing-the-info-sidebar | 56905748 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+closing-the-notes-sidebar | 37511869 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+formatting-a-selection | 1453929 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+going-to-a-note | 18300075 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+launch-to-first-frame | 60420060 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+opening-the-info-sidebar | 77062662 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+opening-the-notes-sidebar | 61828486 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+placing-the-caret | 1871574 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+saving | 4765437 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+scrolling-the-note-list | 65292524 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589), about 7.5 million of it from #595, which landed before the gate
+scrolling-the-notebook-view | 87411660 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589), about 7.5 million of it from #595, which landed before the gate
+searching | 43052334 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+splitting-a-block | 3864928 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+switching-notebooks | 14300055 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+typing-a-key | 4814355 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
