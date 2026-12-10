@@ -2,16 +2,18 @@ use drawing::Colour;
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     ClippedPlace, EditMenu, HostAbilities, HostTime, PlatformPasteControl, PointerEvent,
-    PointerKind, ScrollAxis, ScrollBar,
+    PointerKind, PointerPhase, ScrollAxis, ScrollBar,
 };
-use interface_kit::{Button, ControlLook, Row, RowItem, ScrollView, Theme};
+use interface_kit::{
+    BarButtonContent, BarItemSized, Button, ControlLook, Row, RowItem, ScrollView, Theme, bar_size,
+};
 use notebook_editor::NamedAction;
 use notebook_model::{Formats, Kind};
 use text_layout::Fonts;
 
 use crate::TOOLBAR_ROW_SCROLLER;
 use crate::bar_controls::{BarControl, Press, controls_for};
-use crate::controls::{NextList, OPEN_EDIT_MENU};
+use crate::controls::NextList;
 
 /// What the toolbar's controls show and which of them are in its row.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -43,6 +45,29 @@ pub enum SelectionHolds {
     WholeNote,
 }
 
+/// The more control's menu, open or closed: a bar of one item, which opens the platform's edit menu.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MoreMenu {
+    /// Where its bar's top left corner is.
+    pub top_left: Point,
+    /// The theme it is drawn in.
+    pub theme: Theme,
+    /// What its item shows: the host's name for the platform's edit menu, which a host keeps for as long as it runs.
+    pub item: BarButtonContent,
+}
+
+impl MoreMenu {
+    /// Where its bar is.
+    #[must_use]
+    pub fn rect(&self) -> Rect {
+        Rect::new(self.top_left, self.size())
+    }
+
+    fn size(&self) -> Size {
+        bar_size(&self.theme, &[BarItemSized::Button(&self.item)])
+    }
+}
+
 /// The bar of controls that floats over a notebook view: one row, which scrolls sideways inside the bar in a scroll
 /// view when it is wider than the bar, and a menu the more control opens.
 #[derive(Clone, Debug, PartialEq)]
@@ -55,7 +80,7 @@ pub struct Toolbar {
     pub(crate) row: Row,
     pub(crate) row_scroll: ScrollView,
     room_width: f32,
-    menu: Option<Row>,
+    menu: Option<MoreMenu>,
     pub(crate) menu_open: bool,
     room: Rect,
 }
@@ -67,8 +92,6 @@ pub struct ToolbarResponse {
     pub taken: bool,
     /// The action of the control the event activated.
     pub action: Option<NamedAction>,
-    /// The event asked for the platform's edit menu.
-    pub edit_menu_asked: bool,
     /// The toolbar looks different, so it needs drawing again.
     pub redraw: bool,
 }
@@ -89,10 +112,11 @@ impl Toolbar {
         let edit_menu = abilities.edit_menu;
         let theme = theme.for_pointer(pointer);
         let menu = match edit_menu {
-            EditMenu::OnRequest(name) => Some(Row::new(
-                vec![Button::worded(fonts, name, &theme).as_menu_item()],
+            EditMenu::OnRequest(name) => Some(MoreMenu {
+                top_left: Point::new(0.0, 0.0),
                 theme,
-            )),
+                item: BarButtonContent::worded(fonts, name, &theme).as_menu_item(),
+            }),
             EditMenu::None => None,
         };
         let mut toolbar = Self {
@@ -145,7 +169,7 @@ impl Toolbar {
     /// Closes the menu, scrolls the row back to its leading end, stops its scrolling and forgets which heading was
     /// chosen, so that the toolbar shows afresh with its raised fill at the chosen heading, sliding from nowhere.
     pub fn hide(&mut self) {
-        self.menu_open = false;
+        self.close_menu();
         self.row.forget_segment_choices();
         self.scroll_row_to_leading_end();
         self.stop_scrolling();
@@ -160,7 +184,7 @@ impl Toolbar {
         self.theme = theme;
         self.row.set_theme(theme);
         if let Some(menu) = self.menu.as_mut() {
-            menu.set_theme(theme);
+            menu.theme = theme;
         }
         self.fit_width();
     }
@@ -174,16 +198,17 @@ impl Toolbar {
     /// Whether `point` is over the bar or the open menu.
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {
-        self.row.contains(point) || self.open_menu().is_some_and(|menu| menu.contains(point))
+        self.row.contains(point)
+            || self
+                .open_menu()
+                .is_some_and(|menu| menu.rect().contains(point))
     }
 
-    /// Each control whose middle is inside the bar, by its name, with where it is, from the leading end, then the
-    /// open menu's item.
+    /// Each control whose middle is inside the bar, by its name, with where it is, from the leading end.
     #[must_use]
     pub fn control_rects(&self) -> Vec<(&'static str, Rect)> {
         let bar = self.row.rect();
-        let mut rects: Vec<(&'static str, Rect)> = self
-            .in_row
+        self.in_row
             .iter()
             .enumerate()
             .filter_map(|(index, &control)| {
@@ -193,11 +218,7 @@ impl Toolbar {
                     .contains(&middle)
                     .then_some((self.controls[control].listed.name, rect))
             })
-            .collect();
-        if let Some(rect) = self.open_menu().and_then(|menu| menu.control_rect(0)) {
-            rects.push((OPEN_EDIT_MENU, rect));
-        }
-        rects
+            .collect()
     }
 
     /// Each control in the row, scrolled into the bar or not, by its name, with how it looks now, from the leading
@@ -258,9 +279,9 @@ impl Toolbar {
         true
     }
 
-    /// Follows a pointer event at `time` over the toolbar and its menu, names the action of a control it activates,
-    /// and opens or closes the menu. A finger's drag along the row that its scroll view takes for a scroll lets go of
-    /// the control it pressed.
+    /// Follows a pointer event at `time` over the toolbar's bar, names the action of a control it activates, and opens
+    /// the menu by the more control or closes it by a press. A finger's drag along the row that its scroll view takes
+    /// for a scroll lets go of the control it pressed.
     pub fn handle_pointer(&mut self, event: &PointerEvent, time: HostTime) -> ToolbarResponse {
         let mut response = ToolbarResponse::default();
         if !self.menu_open && self.take_pointer_for_row_scroll(event, time) {
@@ -268,23 +289,8 @@ impl Toolbar {
             response.redraw = true;
             return response;
         }
-        if let Some(menu) = self.menu.as_mut().filter(|_| self.menu_open) {
-            let menu_response = menu.handle_pointer(event);
-            response.taken = menu_response.taken;
-            response.redraw = menu_response.redraw;
-            if menu_response.activated.is_some() {
-                self.menu_open = false;
-                response.edit_menu_asked = true;
-                response.redraw = true;
-                return response;
-            }
-            if menu_response.taken {
-                return response;
-            }
-            if event.phase == host_contract::PointerPhase::Down {
-                self.menu_open = false;
-                response.redraw = true;
-            }
+        if event.phase == PointerPhase::Down {
+            response.redraw = self.close_menu();
         }
         let row_response = self.row.handle_pointer(event);
         response.taken |= row_response.taken;
@@ -310,7 +316,14 @@ impl Toolbar {
         response
     }
 
-    pub(crate) fn open_menu(&self) -> Option<&Row> {
+    /// Closes the more control's menu, and says whether it was open.
+    pub const fn close_menu(&mut self) -> bool {
+        std::mem::replace(&mut self.menu_open, false)
+    }
+
+    /// The more control's menu while it is open.
+    #[must_use]
+    pub fn open_menu(&self) -> Option<&MoreMenu> {
         self.menu.as_ref().filter(|_| self.menu_open)
     }
 
@@ -376,7 +389,7 @@ impl Toolbar {
         } else {
             bar.origin.y - gap - size.height
         };
-        menu.place_at(Point::new(left, top.floor()));
+        menu.top_left = Point::new(left, top.floor());
     }
 }
 
