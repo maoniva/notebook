@@ -76,7 +76,8 @@ fn counted_and_judged(root: &Path, arguments: &Arguments) -> Result<bool, String
     if let Some(reason) = &arguments.write {
         write_moved(root, &mut baselines, &counts, reason)?;
     }
-    Ok(judged(&baselines, &counts))
+    let uncounted_allowed = arguments.write.is_some();
+    Ok(judged(&baselines, &counts, uncounted_allowed))
 }
 
 fn measured(root: &Path, runs: usize) -> Result<Vec<(String, u64)>, String> {
@@ -149,7 +150,7 @@ fn write_moved(
     baselines.write(root)
 }
 
-fn judged(baselines: &Baselines, counts: &[(String, u64)]) -> bool {
+fn judged(baselines: &Baselines, counts: &[(String, u64)], uncounted_allowed: bool) -> bool {
     let mut failures = Vec::new();
     for (interaction, count) in counts {
         let Some(baseline) = baselines.of(interaction) else {
@@ -180,9 +181,10 @@ fn judged(baselines: &Baselines, counts: &[(String, u64)]) -> bool {
         }
     }
     for baseline in &baselines.baselines {
-        if !counts
-            .iter()
-            .any(|(interaction, _)| *interaction == baseline.interaction)
+        if !uncounted_allowed
+            && !counts
+                .iter()
+                .any(|(interaction, _)| *interaction == baseline.interaction)
         {
             failures.push(format!(
                 "{} has a baseline but no count: remove its line from {BASELINE_FILE}, or bring back its script",
