@@ -97,8 +97,11 @@ pub enum ControlsPage {
     /// in the field empties the draft.
     Store,
     /// The kit's bar of controls: a bar at [`crate::BAR_PAGE_BAR`], named `bar`, holding the buttons "Bold" and
-    /// "Italic", showing "B" and "I", a divider and the worded button "Clear", named `bold button`, `italic button` and
-    /// `clear button`, each sending its press when let go over it; "Bold" is shown on after an odd number of its presses.
+    /// "Italic", showing "B" and "I", a divider, the worded button "Clear" and a segmented control of "Large Heading",
+    /// "Small Heading" and "Body", showing "T1", "T2" and "Aa", named `bold button`, `italic button`, `clear button`,
+    /// `large heading segment`, `small heading segment` and `body segment`, each sending its press when let go over it;
+    /// "Bold" is shown on after an odd number of its presses, and a segment, "Large Heading" at the start, is chosen
+    /// by its press.
     /// Below the bar the words "Nothing Pressed", or "Pressed" and the button pressed last, named `pressed words`. At
     /// [`crate::BAR_PAGE_NARROW_BAR`] a second bar, [`crate::BAR_PAGE_NARROW_BAR_WIDTH`] wide, scrolls its buttons
     /// "Underline", "Strikethrough", "Select All" and "Cut" sideways, in the scroller `narrow bar` on a host with
@@ -201,6 +204,7 @@ struct ControlsModel {
     calendar_open: Option<bool>,
     bar_pressed: Option<BarPageButton>,
     bold_on: bool,
+    chosen_segment: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -253,6 +257,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         bar: BarPageValues {
             pressed: Reactive::new("bar pressed", model.bar_pressed),
             bold_on: Reactive::new("bold on", model.bold_on),
+            chosen_segment: Reactive::new("chosen bar segment", model.chosen_segment),
         },
     }
 }
@@ -276,6 +281,7 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
     values.calendar.open.set(model.calendar_open);
     values.bar.pressed.set(model.bar_pressed);
     values.bar.bold_on.set(model.bold_on);
+    values.bar.chosen_segment.set(model.chosen_segment);
 }
 
 fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
@@ -284,6 +290,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         ControlsAction::BarPressed(button) => {
             model.bar_pressed = Some(button);
             model.bold_on ^= button == BarPageButton::Bold;
+            model.chosen_segment = button.segment_index().or(model.chosen_segment);
         }
         ControlsAction::FieldEdited(text) => model.field_text = text,
         ControlsAction::FieldFinished(end) => {
@@ -415,6 +422,7 @@ impl ControlsApp {
                     calendar_open: None,
                     bar_pressed: None,
                     bold_on: false,
+                    chosen_segment: Some(0),
                 },
                 make_values,
                 stamp_values,

@@ -3,7 +3,7 @@ use host_contract::{HitKind, ScrollAxis, ScrollBar, ScrollerName};
 use reactive_values::Reactive;
 
 use crate::plus::ControlPlace;
-use crate::row::{ShownControl, draw_control, draw_divider_line, draw_glass};
+use crate::row::{ShownControl, control_fill_rect, draw_control, draw_divider_line, draw_glass};
 use crate::view_tree::{
     Alignment, Length, Placing, Property, ScrollViewOptions, Style, View, column, scroll_view,
 };
@@ -23,7 +23,8 @@ pub struct BarScroll<W> {
 
 /// A bar of controls: `items` laid side by side on a rounded bar of glass, its top left corner at a property's point.
 ///
-/// The items are button views and dividers from [`bar_button`] and [`bar_divider`], from the leading end.
+/// The items are button views, dividers and segmented controls from [`bar_button`], [`bar_divider`] and
+/// [`crate::bar_segmented_control`], from the leading end.
 /// The bar is as wide as its items with the theme's room at each end and between them, and as tall as a control with
 /// the theme's room above and below. It draws its glass under its items and cuts them to its capsule, and a press on
 /// it between its items is its own, so nothing under it takes the press.
@@ -162,7 +163,7 @@ pub fn bar_button<A>(
         let control = ShownControl {
             button: &button,
             place,
-            fill_rect: rect,
+            fill_rect: control_fill_rect(&theme, button.shape, rect),
             look,
         };
         draw_control(&theme, control, display_list);

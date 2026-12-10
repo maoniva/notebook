@@ -1,32 +1,63 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, Capitalize, HitKind, HostEvent, HostEventKind, HostRequest, InputContentType, Key,
+    App, Capitalize, Haptics, HostEvent, HostEventKind, HostRequest, InputContentType, Key,
     KeyEvent, NamedKey, PointerPhase, ReturnKey, TextInputRequest,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, FocusCause,
     FocusRequest, FocusSeen, KitApp, KitParts, Leaf, ListRows, Role, TextFieldEvents,
-    TextFieldLook, TextFieldShape, View, button, column, leaf, text_field, views_by_key, wrapped,
+    TextFieldLook, TextFieldShape, View, button, column, leaf, text_field, views_by_key,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
-use crate::support::mouse;
-use crate::view_tree::{BUTTON_STYLE, at, frame_at, never_kept, state, stopped_clock};
-use crate::views_among_wrapped::{
-    FOCUS_ASKED, Model, PRESSED, Taker, VIEWS_SEEN, Values, key, placed, pointer, started,
-    started_with,
+use crate::support::{key, mouse, mouse_at};
+use crate::view_tree::logged_app::{BUTTON, Logged, Values, log_view, logged, started};
+use crate::view_tree::{at, frame_at, never_kept, sized, state, stopped_clock};
+use crate::views_follower::{
+    ViewsFollower, ask_for_focus, first_views_seen, forget_views_seen,
+    give_follower_a_focus_request, last_focus_seen,
 };
 
-fn last_focus_seen() -> FocusSeen {
-    VIEWS_SEEN
-        .with_borrow(|seen| seen.last().map(|views| views.focus))
-        .expect("the ground is told of the views")
+fn press_button<A: Clone + Send + std::fmt::Debug + 'static>(pressed: A) -> View<A> {
+    button("Press")
+        .named("the button")
+        .style(BUTTON)
+        .describe(Role::Button, "Press")
+        .on_press(pressed)
+}
+
+fn button_beside_follower(values: &Values) -> View<Logged> {
+    column((
+        leaf("views follower", ViewsFollower),
+        press_button(Logged::Pressed("button")),
+        log_view(values),
+    ))
+    .named("root")
 }
 
 #[test]
-fn a_wrapped_control_is_told_the_kit_s_focus_after_a_tab_moves_it_to_a_view() {
-    let mut app = started();
+fn a_leaf_that_follows_the_views_is_told_what_the_views_describe_and_where_the_kit_s_focus_is() {
+    let mut app = started(button_beside_follower, Haptics::NotPlayed);
+    forget_views_seen();
+
+    key(&mut app, 10, NamedKey::Tab);
+
+    let told = first_views_seen();
+    assert_eq!(told.focus.focused, ControlId::new("the button", 0));
+    assert_eq!(
+        told.descriptions
+            .as_slice()
+            .iter()
+            .map(|description| description.id)
+            .collect::<Vec<_>>(),
+        vec![ControlId::new("the button", 0), ControlId::new("log", 0)]
+    );
+}
+
+#[test]
+fn a_leaf_that_follows_the_views_is_told_the_kit_s_focus_after_a_tab_moves_it_to_a_view() {
+    let mut app = started(button_beside_follower, Haptics::NotPlayed);
 
     key(&mut app, 10, NamedKey::Tab);
 
@@ -40,12 +71,12 @@ fn a_wrapped_control_is_told_the_kit_s_focus_after_a_tab_moves_it_to_a_view() {
 }
 
 #[test]
-fn a_wrapped_control_is_told_the_kit_s_focus_after_a_press_moves_it_to_a_view() {
-    let mut app = started_with(field_over_wrapped);
+fn a_leaf_that_follows_the_views_is_told_the_kit_s_focus_after_a_press_moves_it_to_a_view() {
+    let mut app = started(field_beside_follower, Haptics::NotPlayed);
     let before = last_focus_seen();
 
-    pointer(&mut app, 10, PointerPhase::Down, 50.0, 30.0);
-    pointer(&mut app, 20, PointerPhase::Up, 50.0, 30.0);
+    mouse_at(&mut app, 10, PointerPhase::Down, 50.0, 70.0);
+    mouse_at(&mut app, 20, PointerPhase::Up, 50.0, 70.0);
 
     assert_eq!(before.focused, ControlId::new("root", 0));
     assert_eq!(
@@ -55,11 +86,6 @@ fn a_wrapped_control_is_told_the_kit_s_focus_after_a_press_moves_it_to_a_view() 
             ring_shows: false,
         }
     );
-}
-
-fn ask_for_focus(app: &mut KitApp<Model, Values, &'static str>, millis: u64, asked: FocusRequest) {
-    FOCUS_ASKED.with_borrow_mut(|request| *request = Some(asked));
-    app.handle_event(at(millis, HostEventKind::Wake));
 }
 
 fn rings_drawn(display_list: &DisplayList) -> usize {
@@ -76,9 +102,8 @@ fn rings_drawn(display_list: &DisplayList) -> usize {
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_on_a_view_by_a_key_sends_the_next_key_there_and_shows_the_ring()
- {
-    let mut app = started();
+fn a_leaf_that_asks_for_the_focus_on_a_view_by_a_key_sends_the_next_key_there_and_shows_the_ring() {
+    let mut app = started(button_beside_follower, Haptics::NotPlayed);
 
     ask_for_focus(
         &mut app,
@@ -100,12 +125,12 @@ fn a_wrapped_control_that_asks_for_the_focus_on_a_view_by_a_key_sends_the_next_k
         }
     );
     assert_eq!(rings_drawn(&frame.display_list), 1);
-    assert_eq!(PRESSED.with_borrow(Clone::clone), vec!["button"]);
+    assert_eq!(logged(&app), "Pressed(\"button\")");
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_on_a_view_by_a_press_hides_the_ring() {
-    let mut app = started();
+fn a_leaf_that_asks_for_the_focus_on_a_view_by_a_press_hides_the_ring() {
+    let mut app = started(button_beside_follower, Haptics::NotPlayed);
     key(&mut app, 10, NamedKey::Tab);
 
     ask_for_focus(
@@ -128,37 +153,22 @@ fn a_wrapped_control_that_asks_for_the_focus_on_a_view_by_a_press_hides_the_ring
     assert_eq!(rings_drawn(&frame.display_list), 0);
 }
 
-fn two_buttons_over_wrapped(_: &Values) -> View<&'static str> {
+fn two_buttons_beside_follower(_: &Values) -> View<Logged> {
     column((
-        wrapped(
-            "ground",
-            Taker {
-                name: "ground",
-                size: Size::new(300.0, 200.0),
-                hit: HitKind::Control,
-            },
-        )
-        .style(placed(0.0, 0.0, 300.0, 200.0)),
-        column((
-            button("Press")
-                .named("the button")
-                .style(BUTTON_STYLE)
-                .describe(Role::Button, "Press")
-                .on_press("button"),
-            button("Other")
-                .named("other button")
-                .style(BUTTON_STYLE)
-                .describe(Role::Button, "Other")
-                .on_press("other"),
-        ))
-        .style(placed(20.0, 20.0, 100.0, 100.0)),
+        leaf("views follower", ViewsFollower),
+        press_button(Logged::Pressed("button")),
+        button("Other")
+            .named("other button")
+            .style(BUTTON)
+            .describe(Role::Button, "Other")
+            .on_press(Logged::Pressed("other")),
     ))
     .named("root")
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_for_the_app_after_a_tab_keeps_the_ring_showing() {
-    let mut app = started_with(two_buttons_over_wrapped);
+fn a_leaf_that_asks_for_the_focus_for_the_app_after_a_tab_keeps_the_ring_showing() {
+    let mut app = started(two_buttons_beside_follower, Haptics::NotPlayed);
     key(&mut app, 10, NamedKey::Tab);
 
     ask_for_focus(
@@ -182,8 +192,8 @@ fn a_wrapped_control_that_asks_for_the_focus_for_the_app_after_a_tab_keeps_the_r
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_for_the_app_after_no_key_keeps_the_ring_hidden() {
-    let mut app = started_with(two_buttons_over_wrapped);
+fn a_leaf_that_asks_for_the_focus_for_the_app_after_no_key_keeps_the_ring_hidden() {
+    let mut app = started(two_buttons_beside_follower, Haptics::NotPlayed);
 
     ask_for_focus(
         &mut app,
@@ -206,9 +216,8 @@ fn a_wrapped_control_that_asks_for_the_focus_for_the_app_after_no_key_keeps_the_
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_on_a_control_no_view_describes_leaves_it_where_it_was()
-{
-    let mut app = started();
+fn a_leaf_that_asks_for_the_focus_on_a_control_no_view_describes_leaves_it_where_it_was() {
+    let mut app = started(button_beside_follower, Haptics::NotPlayed);
     key(&mut app, 10, NamedKey::Tab);
 
     ask_for_focus(
@@ -225,7 +234,7 @@ fn a_wrapped_control_that_asks_for_the_focus_on_a_control_no_view_describes_leav
 
 struct DisabledButton;
 
-impl Leaf<&'static str> for DisabledButton {
+impl Leaf<Logged> for DisabledButton {
     fn measure(&self) -> Size {
         Size::new(40.0, 20.0)
     }
@@ -247,25 +256,17 @@ impl Leaf<&'static str> for DisabledButton {
     }
 }
 
-fn disabled_button_over_wrapped(_: &Values) -> View<&'static str> {
+fn disabled_button_beside_follower(_: &Values) -> View<Logged> {
     column((
-        wrapped(
-            "ground",
-            Taker {
-                name: "ground",
-                size: Size::new(300.0, 200.0),
-                hit: HitKind::Control,
-            },
-        )
-        .style(placed(0.0, 0.0, 300.0, 200.0)),
-        column((leaf("disabled button", DisabledButton),)).style(placed(20.0, 20.0, 40.0, 20.0)),
+        leaf("views follower", ViewsFollower),
+        leaf("disabled button", DisabledButton),
     ))
     .named("root")
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_on_a_disabled_control_leaves_it_where_it_was() {
-    let mut app = started_with(disabled_button_over_wrapped);
+fn a_leaf_that_asks_for_the_focus_on_a_disabled_control_leaves_it_where_it_was() {
+    let mut app = started(disabled_button_beside_follower, Haptics::NotPlayed);
 
     ask_for_focus(
         &mut app,
@@ -286,9 +287,9 @@ fn a_wrapped_control_that_asks_for_the_focus_on_a_disabled_control_leaves_it_whe
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_at_start_gives_it_back_to_the_main_control_when_no_view_is_focused_at_start()
+fn a_leaf_that_asks_for_the_focus_at_start_gives_it_back_to_the_main_control_when_no_view_is_focused_at_start()
  {
-    let mut app = started();
+    let mut app = started(button_beside_follower, Haptics::NotPlayed);
     key(&mut app, 10, NamedKey::Tab);
 
     ask_for_focus(
@@ -302,31 +303,17 @@ fn a_wrapped_control_that_asks_for_the_focus_at_start_gives_it_back_to_the_main_
     assert_eq!(last_focus_seen().focused, ControlId::new("root", 0));
 }
 
-fn button_focused_at_start(_: &Values) -> View<&'static str> {
+fn button_focused_at_start(_: &Values) -> View<Logged> {
     column((
-        wrapped(
-            "ground",
-            Taker {
-                name: "ground",
-                size: Size::new(300.0, 200.0),
-                hit: HitKind::Control,
-            },
-        )
-        .style(placed(0.0, 0.0, 300.0, 200.0)),
-        column((button("Press")
-            .named("the button")
-            .style(BUTTON_STYLE)
-            .describe(Role::Button, "Press")
-            .focused_at_start()
-            .on_press("button"),))
-        .style(placed(20.0, 20.0, 100.0, 40.0)),
+        leaf("views follower", ViewsFollower),
+        press_button(Logged::Pressed("button")).focused_at_start(),
     ))
     .named("root")
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_at_start_gives_it_back_to_the_view_focused_at_start() {
-    let mut app = started_with(button_focused_at_start);
+fn a_leaf_that_asks_for_the_focus_at_start_gives_it_back_to_the_view_focused_at_start() {
+    let mut app = started(button_focused_at_start, Haptics::NotPlayed);
     ask_for_focus(
         &mut app,
         10,
@@ -349,22 +336,10 @@ fn a_wrapped_control_that_asks_for_the_focus_at_start_gives_it_back_to_the_view_
     assert_eq!(last_focus_seen().focused, ControlId::new("the button", 0));
 }
 
-const fn search_finished(_: interface_kit::FieldEnd) -> &'static str {
-    "finished"
-}
-
-fn field_over_wrapped(_: &Values) -> View<&'static str> {
+fn field_beside_follower(_: &Values) -> View<Logged> {
     column((
-        wrapped(
-            "ground",
-            Taker {
-                name: "ground",
-                size: Size::new(300.0, 200.0),
-                hit: HitKind::Control,
-            },
-        )
-        .style(placed(0.0, 0.0, 300.0, 200.0)),
-        column((text_field(
+        leaf("views follower", ViewsFollower),
+        text_field(
             "search field",
             "Search",
             TextFieldLook {
@@ -373,12 +348,11 @@ fn field_over_wrapped(_: &Values) -> View<&'static str> {
                 placeholder: "Search".to_owned(),
             },
             TextFieldEvents {
-                edited: |_| "edited",
-                finished: search_finished,
+                edited: |_| Logged::Field("edited"),
+                finished: |_| Logged::Field("finished"),
             },
         )
-        .style(placed(0.0, 0.0, 120.0, 28.0)),))
-        .style(placed(20.0, 20.0, 120.0, 28.0)),
+        .style(sized(120.0, 28.0)),
     ))
     .named("root")
 }
@@ -409,9 +383,9 @@ const fn field_text_input_started() -> TextInputRequest {
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_on_a_text_field_and_off_it_starts_and_stops_the_host_s_text_input()
+fn a_leaf_that_asks_for_the_focus_on_a_text_field_and_off_it_starts_and_stops_the_host_s_text_input()
  {
-    let mut app = started_with(field_over_wrapped);
+    let mut app = started(field_beside_follower, Haptics::NotPlayed);
     text_input_drained(&mut app);
 
     ask_for_focus(
@@ -482,33 +456,18 @@ fn search_field_view(_: u64, _: Reactive<u64>, _: NoProps) -> View<SearchAction>
             finished: |_| SearchAction::Finished,
         },
     )
-    .style(placed(0.0, 0.0, 120.0, 28.0))
+    .style(sized(120.0, 28.0))
 }
 
-fn search_over_wrapped(values: &SearchValues) -> View<SearchAction> {
+fn search_beside_follower(values: &SearchValues) -> View<SearchAction> {
     column((
-        wrapped(
-            "ground",
-            Taker {
-                name: "ground",
-                size: Size::new(300.0, 200.0),
-                hit: HitKind::Control,
-            },
-        )
-        .style(placed(0.0, 0.0, 300.0, 200.0)),
-        column((
-            button("Press")
-                .named("the button")
-                .style(BUTTON_STYLE)
-                .describe(Role::Button, "Press")
-                .on_press(SearchAction::Pressed),
-            button("Other")
-                .named("other button")
-                .style(BUTTON_STYLE)
-                .describe(Role::Button, "Other")
-                .on_press(SearchAction::Pressed),
-        ))
-        .style(placed(20.0, 100.0, 100.0, 80.0)),
+        leaf("views follower", ViewsFollower),
+        press_button(SearchAction::Pressed),
+        button("Other")
+            .named("other button")
+            .style(BUTTON)
+            .describe(Role::Button, "Other")
+            .on_press(SearchAction::Pressed),
         views_by_key(
             "search fields",
             values.search_fields,
@@ -520,7 +479,7 @@ fn search_over_wrapped(values: &SearchValues) -> View<SearchAction> {
                 on_menu: None,
             },
         )
-        .style(placed(20.0, 20.0, 120.0, 28.0)),
+        .style(sized(120.0, 28.0)),
     ))
     .named("root")
 }
@@ -530,16 +489,14 @@ fn apply_search_action(model: SearchModel, action: SearchAction) -> SearchModel 
     match action {
         SearchAction::OpenSearch => {
             if let Some(asked) = ASKED_ON_OPENING.with_borrow_mut(Option::take) {
-                FOCUS_ASKED.with_borrow_mut(|request| *request = Some(asked));
+                give_follower_a_focus_request(asked);
             }
             SearchModel { search_open: true }
         }
         SearchAction::AskForOther => {
-            FOCUS_ASKED.with_borrow_mut(|request| {
-                *request = Some(FocusRequest::MoveTo {
-                    control: ControlId::new("other button", 0),
-                    cause: FocusCause::App,
-                });
+            give_follower_a_focus_request(FocusRequest::MoveTo {
+                control: ControlId::new("other button", 0),
+                cause: FocusCause::App,
             });
             model
         }
@@ -576,7 +533,7 @@ fn search_started() -> KitApp<SearchModel, SearchValues, SearchAction> {
             };
             values.search_fields.set(fields);
         },
-        root: search_over_wrapped,
+        root: search_beside_follower,
         apply: apply_search_action,
         other_events: wake_opens_search_and_home_asks_for_the_other_button,
         keeps_last_frame: never_kept,
@@ -596,22 +553,18 @@ const fn search_field_asked() -> FocusRequest {
     }
 }
 
-fn open_search(
-    app: &mut KitApp<SearchModel, SearchValues, SearchAction>,
-    millis: u64,
-    asked: Option<FocusRequest>,
-) {
-    FOCUS_ASKED.with_borrow_mut(|request| *request = asked);
+fn open_search(app: &mut KitApp<SearchModel, SearchValues, SearchAction>, millis: u64) {
     app.handle_event(at(millis, HostEventKind::Wake));
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_on_a_field_the_same_event_shows_gives_it_the_focus_text_input_and_the_next_key()
+fn a_leaf_that_asks_for_the_focus_on_a_field_the_same_event_shows_gives_it_the_focus_text_input_and_the_next_key()
  {
     let mut app = search_started();
     text_input_drained(&mut app);
 
-    open_search(&mut app, 10, Some(search_field_asked()));
+    give_follower_a_focus_request(search_field_asked());
+    open_search(&mut app, 10);
     let told = last_focus_seen().focused;
     let text_input = text_input_drained(&mut app);
     key(&mut app, 20, NamedKey::Enter);
@@ -631,8 +584,7 @@ fn requests_drained(app: &mut impl App) -> Vec<HostRequest> {
 }
 
 #[test]
-fn a_wrapped_control_that_asks_for_the_focus_while_actions_are_applied_asks_for_a_frame_that_moves_it()
- {
+fn a_leaf_that_asks_for_the_focus_while_actions_are_applied_asks_for_a_frame_that_moves_it() {
     let mut app = search_started();
     requests_drained(&mut app);
 
@@ -655,7 +607,7 @@ fn ask_in_an_event_that_shows_nothing(
     millis: u64,
     asked: FocusRequest,
 ) {
-    FOCUS_ASKED.with_borrow_mut(|request| *request = Some(asked));
+    give_follower_a_focus_request(asked);
     app.handle_event(at(
         millis,
         HostEventKind::Pointer(mouse(PointerPhase::Move, 290.0, 190.0)),
@@ -675,7 +627,7 @@ fn a_waiting_focus_request_is_replaced_by_a_newer_one() {
             cause: FocusCause::App,
         },
     );
-    open_search(&mut app, 30, None);
+    open_search(&mut app, 30);
 
     assert_eq!(last_focus_seen().focused, ControlId::new("the button", 0));
 }
@@ -691,7 +643,7 @@ fn a_waiting_focus_request_is_replaced_by_a_newer_one_taken_as_its_control_is_sh
             cause: FocusCause::App,
         });
     });
-    open_search(&mut app, 20, None);
+    open_search(&mut app, 20);
 
     assert_eq!(last_focus_seen().focused, ControlId::new("root", 0));
 }
@@ -704,7 +656,7 @@ fn a_waiting_focus_request_ends_with_the_next_frame_that_does_not_show_its_contr
     let requests = requests_drained(&mut app);
     app.draw_frame(frame_at(20));
 
-    open_search(&mut app, 30, None);
+    open_search(&mut app, 30);
     app.draw_frame(frame_at(40));
 
     assert_eq!(requests, vec![HostRequest::Frame]);

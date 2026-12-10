@@ -3,13 +3,12 @@ use std::cell::RefCell;
 use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
-    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, Key, KeyEvent, KeyState,
-    Modifiers, NamedKey, PointerKind, PointerPhase, ScrollerName,
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, PointerKind, PointerPhase,
+    ScrollerName,
 };
 use interface_kit::{
-    ControlId, DescribesControls, FocusRequest, KitApp, KitParts, Length, ListLook, ListRows,
-    Picture, Placing, Role, RowSwipe, Style, View, ViewsSeen, WrappedControl, button, column, list,
-    wrapped,
+    DescribesControls, KitApp, KitParts, Length, ListLook, ListRows, Picture, Placing, Role,
+    RowSwipe, Style, View, WrappedControl, button, column, list, wrapped,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -18,15 +17,13 @@ use crate::view_tree::{BUTTON_STYLE, at, frame_at, never_kept, state, stopped_cl
 
 thread_local! {
     static TAKEN: RefCell<Vec<(&'static str, PointerPhase)>> = const { RefCell::new(Vec::new()) };
-    pub static PRESSED: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
-    pub static VIEWS_SEEN: RefCell<Vec<ViewsSeen>> = const { RefCell::new(Vec::new()) };
-    pub static FOCUS_ASKED: RefCell<Option<FocusRequest>> = const { RefCell::new(None) };
+    static PRESSED: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
 }
 
-pub struct Taker {
-    pub name: &'static str,
-    pub size: Size,
-    pub hit: HitKind,
+struct Taker {
+    name: &'static str,
+    size: Size,
+    hit: HitKind,
 }
 
 impl WrappedControl for Taker {
@@ -54,24 +51,10 @@ impl WrappedControl for Taker {
     }
 
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
-
-    fn follow_views(&mut self, views: &ViewsSeen) {
-        if self.name == "ground" {
-            VIEWS_SEEN.with_borrow_mut(|seen| seen.push(views.clone()));
-        }
-    }
-
-    fn take_focus_request(&mut self) -> Option<FocusRequest> {
-        if self.name == "ground" {
-            FOCUS_ASKED.with_borrow_mut(Option::take)
-        } else {
-            None
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Values {
+struct Values {
     rows: Reactive<Vec<u64>>,
     marked: Reactive<Option<u64>>,
 }
@@ -80,9 +63,9 @@ pub struct Values {
 struct NoProps;
 
 #[derive(Debug)]
-pub struct Model;
+struct Model;
 
-pub const fn placed(x: f32, y: f32, width: f32, height: f32) -> Style {
+const fn placed(x: f32, y: f32, width: f32, height: f32) -> Style {
     Style {
         placing: Placing::At(Point::new(x, y)),
         width: Length::Fixed(width),
@@ -179,13 +162,11 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<&'static str> {
     None
 }
 
-pub fn started() -> KitApp<Model, Values, &'static str> {
+fn started() -> KitApp<Model, Values, &'static str> {
     started_with(button_between_wrapped)
 }
 
-pub fn started_with(
-    root: fn(&Values) -> View<&'static str>,
-) -> KitApp<Model, Values, &'static str> {
+fn started_with(root: fn(&Values) -> View<&'static str>) -> KitApp<Model, Values, &'static str> {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model,
@@ -220,7 +201,7 @@ fn finger(
     ));
 }
 
-pub fn pointer(
+fn pointer(
     app: &mut KitApp<Model, Values, &'static str>,
     millis: u64,
     phase: PointerPhase,
@@ -228,19 +209,6 @@ pub fn pointer(
     y: f32,
 ) {
     app.handle_event(at(millis, HostEventKind::Pointer(mouse(phase, x, y))));
-}
-
-pub fn key(app: &mut impl App, millis: u64, named: NamedKey) {
-    app.handle_event(at(
-        millis,
-        HostEventKind::Key(KeyEvent {
-            key: Key::Named(named),
-            state: KeyState::Pressed,
-            repeat: false,
-            modifiers: Modifiers::NONE,
-            text: None,
-        }),
-    ));
 }
 
 #[test]
@@ -257,26 +225,6 @@ fn a_view_over_a_wrapped_control_takes_the_pointer_before_it_and_a_wrapped_contr
     assert_eq!(
         TAKEN.with_borrow(Clone::clone),
         vec![("band", PointerPhase::Down), ("ground", PointerPhase::Down)]
-    );
-}
-
-#[test]
-fn a_wrapped_control_is_told_what_the_views_describe_and_where_the_kit_s_focus_is() {
-    let mut app = started();
-    VIEWS_SEEN.with_borrow_mut(Vec::clear);
-
-    key(&mut app, 10, NamedKey::Tab);
-
-    let seen = VIEWS_SEEN.with_borrow(Clone::clone);
-    let told = seen.first().expect("the ground is told after the key");
-    assert_eq!(told.focus.focused, ControlId::new("the button", 0));
-    assert_eq!(
-        told.descriptions
-            .as_slice()
-            .iter()
-            .map(|description| description.id)
-            .collect::<Vec<_>>(),
-        vec![ControlId::new("the button", 0)]
     );
 }
 

@@ -1,15 +1,14 @@
 use std::cell::Cell;
 
-use drawing::DisplayList;
-use geometry::{Point, Size};
+use geometry::Size;
 use host_contract::{
-    App, EventOutcome, Haptics, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, Key,
-    KeyEvent, NamedKey, PointerPhase, TextInputRequest,
+    App, Haptics, HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, NamedKey,
+    PointerPhase, TextInputRequest,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, KitParts,
-    Role, TextFieldEvents, TextFieldLook, TextFieldShape, View, ViewsSeen, WrappedControl, button,
-    column, shown_when, text_field, wrapped,
+    Role, TextFieldEvents, TextFieldLook, TextFieldShape, View, button, column, leaf, shown_when,
+    text_field,
 };
 use reactive_values::Reactive;
 
@@ -19,6 +18,7 @@ use crate::view_tree::logged_app::{
     started, tab,
 };
 use crate::view_tree::{at, frame_at, never_kept, rect, sized, state};
+use crate::views_follower::{ViewsFollower, last_focus_seen};
 
 fn typed(key: &KeyEvent) -> Option<Logged> {
     matches!(key.key, Key::Character(_)).then_some(Logged::Key("typed"))
@@ -132,33 +132,9 @@ fn search_field_described_late(values: &Values) -> View<Logged> {
     .named("root")
 }
 
-thread_local! {
-    static FOCUS_TOLD: Cell<Option<ControlId>> = const { Cell::new(None) };
-}
-
-struct FocusWatcher;
-
-impl WrappedControl for FocusWatcher {
-    fn handle_event(&mut self, _: &HostEvent) -> Option<EventOutcome> {
-        None
-    }
-
-    fn draw(&mut self, _: &mut DisplayList) {}
-
-    fn hit_kind(&self, _: Point) -> HitKind {
-        HitKind::Background
-    }
-
-    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
-
-    fn follow_views(&mut self, views: &ViewsSeen) {
-        FOCUS_TOLD.set(Some(views.focus.focused));
-    }
-}
-
-fn text_area_described_late_beside_a_focus_watcher(values: &Values) -> View<Logged> {
+fn text_area_described_late_beside_a_views_follower(values: &Values) -> View<Logged> {
     text_area_described_late_after(
-        wrapped("focus watcher", FocusWatcher).style(sized(10.0, 10.0)),
+        leaf("views follower", ViewsFollower).style(sized(10.0, 10.0)),
         values,
     )
 }
@@ -347,9 +323,9 @@ fn escape_gives_the_focus_back_to_a_control_focused_at_start_that_an_event_descr
 }
 
 #[test]
-fn a_wrapped_control_is_told_of_a_late_start_of_the_focus() {
+fn a_leaf_that_follows_the_views_is_told_of_a_late_start_of_the_focus() {
     let mut app = started(
-        text_area_described_late_beside_a_focus_watcher,
+        text_area_described_late_beside_a_views_follower,
         Haptics::NotPlayed,
     );
 
@@ -357,7 +333,7 @@ fn a_wrapped_control_is_told_of_a_late_start_of_the_focus() {
     app.draw_frame(frame_at(20));
     press_key(&mut app, 30, letter("x"));
 
-    assert_eq!(FOCUS_TOLD.get(), Some(ControlId::new("text area", 0)));
+    assert_eq!(last_focus_seen().focused, ControlId::new("text area", 0));
     assert_eq!(focused(&app), [ControlId::new("text area", 0)]);
     assert_eq!(logged(&app), "App, Key(\"typed\")");
 }
@@ -399,7 +375,7 @@ fn stamp_text_area_shown(model: &TextAreaShownByWarmUp, shown: &Reactive<bool>) 
 
 fn text_area_shown_by_the_warm_up(shown: &Reactive<bool>) -> View<Logged> {
     column((
-        wrapped("focus watcher", FocusWatcher).style(sized(10.0, 10.0)),
+        leaf("views follower", ViewsFollower).style(sized(10.0, 10.0)),
         shown_when(*shown, "warmed text area", NoProps, text_area),
     ))
     .named("root")
@@ -436,5 +412,5 @@ fn a_warm_up_that_shows_a_view_focused_at_start_leaves_the_focus_on_the_main_con
     app.draw_frame(frame_at(10));
 
     assert!(warmed.is_some());
-    assert_eq!(FOCUS_TOLD.get(), Some(ControlId::new("root", 0)));
+    assert_eq!(last_focus_seen().focused, ControlId::new("root", 0));
 }
