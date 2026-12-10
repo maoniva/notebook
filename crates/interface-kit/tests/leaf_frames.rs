@@ -95,6 +95,16 @@ fn a_leaf_requests_go_to_the_host_with_the_kit_s() {
 }
 
 #[test]
+fn the_kit_asks_the_host_for_a_frame_as_the_app_starts() {
+    let mut app = started_with(|&()| column(()));
+    let mut requests = Vec::new();
+
+    app.drain_requests(&mut requests);
+
+    assert_eq!(requests, vec![HostRequest::Frame]);
+}
+
+#[test]
 fn a_leaf_asking_for_a_frame_with_the_kit_asks_the_host_once() {
     let mut app = started_with(|&()| column(vec![leaf("frame asking", FrameAskingLeaf)]));
     let mut requests = Vec::new();
