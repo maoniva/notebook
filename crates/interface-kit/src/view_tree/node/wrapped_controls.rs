@@ -10,7 +10,7 @@ use crate::describing::moved_to_place;
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::node::Node;
-use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
+use crate::view_tree::views_seen::{FocusRequest, ViewsSeen};
 
 impl<A: Clone + 'static> Node<A> {
     /// Offers `event` to the wrapped controls, the topmost first, in each one's own coordinates: an event about the

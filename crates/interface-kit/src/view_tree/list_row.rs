@@ -1,11 +1,46 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep};
 use geometry::{Point, Rect, Size};
 use text_layout::{Fonts, ParagraphLayout, TextColours};
 
-use super::drawing::tab_path;
-use super::row_lines::build_row;
-use super::{ListRow, RowAction, RowActionShows};
-use crate::{ControlSizes, Theme};
+use crate::one_line::{LineType, Weight, one_line};
+use crate::outline::QUARTER_CIRCLE_CONTROL;
+use crate::{ControlSizes, Picture, Theme};
+
+/// A row's lines and actions, laid out and drawn by [`ListRowLines`] and [`ListRowLook`]: a ready-made row look a
+/// list's row views may use, as the note list's do. The kit's list itself takes any row data.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ListRow {
+    /// The row's key, the same for as long as the row means the same thing.
+    pub key: u64,
+    /// Its first line, which is its label.
+    pub first_line: String,
+    /// Its second line, drawn below the first in the secondary ink.
+    pub second_line: Option<String>,
+    /// The buttons at its trailing end, in order from its leading side. Its lines give up their room to them.
+    pub actions: Vec<RowAction>,
+}
+
+/// When a row's action shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowActionShows {
+    /// Always, at the full size.
+    Always,
+    /// Only under a mouse while it is over the row, smaller; with a finger never.
+    OnHover,
+}
+
+/// A button at a row's trailing end, such as the note list's delete.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowAction {
+    /// What it does, its label.
+    pub label: String,
+    /// What it shows.
+    pub picture: Picture,
+    /// When it shows.
+    pub shows: RowActionShows,
+    /// Whether it destroys something, so that its picture is in the destructive colour.
+    pub destructive: bool,
+}
 
 /// A list row's lines laid out at a row's width, cut with an ellipsis where they would reach its actions: the first
 /// line plain and in bold, for the marked row, and the second.
@@ -27,16 +62,30 @@ impl ListRowLines {
         let room = line_width
             .saturating_sub(actions_room(&row.actions, &sizes))
             .max(1);
-        let built = build_row(row.clone(), room, fonts, theme);
+        let plain = LineType {
+            style: sizes.list_first_line,
+            weight: Weight::Plain,
+        };
+        let bold = LineType {
+            weight: Weight::Bold,
+            ..plain
+        };
+        let second = LineType {
+            style: sizes.list_second_line,
+            weight: Weight::Plain,
+        };
         Self {
-            first: built.first_line,
-            first_marked: built.first_line_marked,
-            second: built.second_line,
+            first: one_line(fonts, &row.first_line, plain, room),
+            first_marked: one_line(fonts, &row.first_line, bold, room),
+            second: row
+                .second_line
+                .as_deref()
+                .map(|text| one_line(fonts, text, second, room)),
         }
     }
 }
 
-/// How a list's row shows, for a view of a row to draw it as a kit's list of rows of one height does.
+/// How a row shows, for a list's row view that draws itself with the kit's ready-made row look.
 #[derive(Clone, Copy, Debug)]
 pub struct ListRowLook<'a> {
     /// The row's lines.
@@ -197,4 +246,37 @@ pub fn draw_list_row_action(
         colour,
         display_list,
     );
+}
+
+fn tab_path(tab: Rect, radius: f32) -> Path {
+    let (left, top) = (tab.origin.x, tab.origin.y);
+    let (trailing, bottom) = (left + tab.size.width, top + tab.size.height);
+    let pull = radius * (1.0 - QUARTER_CIRCLE_CONTROL);
+    let reach = radius * QUARTER_CIRCLE_CONTROL;
+    Path::new(vec![
+        PathStep::MoveTo(Point::new(trailing, top - radius)),
+        PathStep::CubicTo(
+            Point::new(trailing, top - radius + reach),
+            Point::new(trailing - radius + reach, top),
+            Point::new(trailing - radius, top),
+        ),
+        PathStep::LineTo(Point::new(left + radius, top)),
+        PathStep::CubicTo(
+            Point::new(left + pull, top),
+            Point::new(left, top + pull),
+            Point::new(left, top + radius),
+        ),
+        PathStep::LineTo(Point::new(left, bottom - radius)),
+        PathStep::CubicTo(
+            Point::new(left, bottom - pull),
+            Point::new(left + pull, bottom),
+            Point::new(left + radius, bottom),
+        ),
+        PathStep::LineTo(Point::new(trailing - radius, bottom)),
+        PathStep::CubicTo(
+            Point::new(trailing - radius + reach, bottom),
+            Point::new(trailing, bottom + radius - reach),
+            Point::new(trailing, bottom + radius),
+        ),
+    ])
 }

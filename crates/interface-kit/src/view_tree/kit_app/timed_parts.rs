@@ -6,10 +6,10 @@ pub(super) const DISPLAY_LIST: &str = "display_list";
 pub(super) const DRAIN_REQUESTS: &str = "drain_requests";
 pub(super) const WRITTEN_TEXT_INPUT: &str = "written_text_input";
 pub(super) const TEXT_INPUT_CHANGES: &str = "text_input_changes";
-pub(super) const ADVANCE_WRAPPED_AND_SCROLLERS: &str = "advance_wrapped_and_scrollers";
+pub(super) const ADVANCE_LEAVES_AND_SCROLLERS: &str = "advance_leaves_and_scrollers";
 pub(super) const FOLLOW_TEXT_INPUT: &str = "follow_text_input";
-pub(super) const TELL_WRAPPED_OF_VIEWS_AND_END_STALE_FOCUS_WAIT: &str =
-    "tell_wrapped_of_views_and_end_stale_focus_wait";
+pub(super) const TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT: &str =
+    "tell_views_followers_and_end_stale_focus_wait";
 pub(super) const START_FOCUS: &str = "start_focus";
 pub(super) const WANT_FRAME_UNLESS_STILL: &str = "want_frame_unless_still";
 pub(super) const SHOW_FOCUS: &str = "show_focus";
