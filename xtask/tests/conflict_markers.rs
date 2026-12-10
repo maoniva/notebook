@@ -52,10 +52,7 @@ fn every_kind_of_text_file_is_read_and_a_lone_divider_fails_outside_markdown() {
     );
     let outcome = small_workspace("conflict_kinds")
         .file("crates/notebook-app/Cargo.toml.orig", &diff3)
-        .file(
-            ".githooks/pre-push",
-            &format!("#!/bin/sh\n{}\n", marker('=')),
-        )
+        .file(".github/run", &format!("#!/bin/sh\n{}\n", marker('=')))
         .file("services/sync/src/index.ts", &conflict("a();", "b();"))
         .file("docs/notes.md", &format!("Text\n\n{}\n", marker('=')))
         .check(&["conflict-markers"]);
@@ -70,7 +67,7 @@ fn every_kind_of_text_file_is_read_and_a_lone_divider_fails_outside_markdown() {
     assert_eq!(
         places,
         [
-            ".githooks/pre-push:2",
+            ".github/run:2",
             "crates/notebook-app/Cargo.toml.orig:2",
             "crates/notebook-app/Cargo.toml.orig:4",
             "crates/notebook-app/Cargo.toml.orig:6",

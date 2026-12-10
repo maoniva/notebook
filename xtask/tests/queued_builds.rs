@@ -24,20 +24,15 @@ fn a_heavy_cargo_command_outside_the_queue_fails_naming_the_file_and_line() {
             "#!/bin/sh\nset -eu\ncd \"$(dirname \"$0\")/..\"\ncargo build --locked -p notebook-desktop\n\
              result=$(cargo xtask touches-sync)\n",
         )
-        .file(
-            ".githooks/pre-push",
-            "#!/bin/sh\nwhile read -r line; do\n    printf '%s\\n' \"$line\" | cargo +stable xtask touches-sync\ndone\n",
-        )
         .file("tools/warm.sh", "#!/bin/sh\ncargo nextest run\n")
         .check(&["queued-builds"]);
 
     assert_eq!(
         outcome.output,
-        failure(".githooks/pre-push", 3, "xtask")
-            + &failure("tools/by-hand.sh", 4, "build")
+        failure("tools/by-hand.sh", 4, "build")
             + &failure("tools/by-hand.sh", 5, "xtask")
             + &failure("tools/warm.sh", 2, "nextest")
-            + "queued-builds: 4 failures\n"
+            + "queued-builds: 3 failures\n"
             + NOT_CHECKED
             + ALLOW_HINT
     );
@@ -212,7 +207,7 @@ fn a_task_script_run_by_another_script_outside_the_queue_fails_at_the_call() {
         )
         .file("tools/drive-linux.sh", "#!/bin/sh\ncargo build -p notebook-script-driver\n")
         .file(
-            ".githooks/pre-push",
+            "tools/before-push.sh",
             "#!/bin/sh\nset -eu\ntools/verify.sh\nlivetree task -- tools/verify.sh\ntools/drive.sh smoke\n",
         )
         .file("tools/guarded.sh", GUARDED_SCRIPT)
@@ -221,7 +216,7 @@ fn a_task_script_run_by_another_script_outside_the_queue_fails_at_the_call() {
 
     let called = |script: &str, line: usize| {
         format!(
-            "queued-builds | .githooks/pre-push | rule 13: .githooks/pre-push:{line} runs {script}, a task of \
+            "queued-builds | tools/before-push.sh | rule 13: tools/before-push.sh:{line} runs {script}, a task of \
              .ltconf that runs heavy cargo commands, outside livetree's queue; give it to `livetree task ... --` or \
              run it from a queued script\n"
         )

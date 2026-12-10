@@ -75,6 +75,17 @@ pub struct Scene {
     pub sync_engine_scripted: bool,
     /// Whether the host's preferences ask for less motion.
     pub reduced_motion: bool,
+    /// Whether every host runs the script, or only the test host, as the scene line `test host only` says.
+    pub where_it_runs: WhereItRuns,
+}
+
+/// Which hosts run a script.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WhereItRuns {
+    /// Every host whose abilities the script's scene names, the real program's among them.
+    EveryHost,
+    /// The test host alone: the script driver passes the script over.
+    TestHostOnly,
 }
 
 impl Scene {
@@ -128,6 +139,7 @@ enum SceneWord {
     Devices,
     ScriptedSyncEngine,
     ReducedMotion,
+    TestHostOnly,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -147,6 +159,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("devices", SceneWord::Devices),
     ("sync engine scripted", SceneWord::ScriptedSyncEngine),
     ("reduced motion", SceneWord::ReducedMotion),
+    ("test host only", SceneWord::TestHostOnly),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -184,6 +197,7 @@ pub struct SceneLines {
     devices: Option<(Vec<String>, bool)>,
     scripted_sync_engine: Option<()>,
     reduced_motion: Option<()>,
+    test_host_only: Option<()>,
 }
 
 impl SceneLines {
@@ -238,9 +252,8 @@ impl SceneLines {
             SceneWord::ScriptedSyncEngine => {
                 set_once(&mut self.scripted_sync_engine, (), "a scripted sync engine")?;
             }
-            SceneWord::ReducedMotion => {
-                set_once(&mut self.reduced_motion, (), "reduced motion")?;
-            }
+            SceneWord::ReducedMotion => set_once(&mut self.reduced_motion, (), "reduced motion")?,
+            SceneWord::TestHostOnly => set_once(&mut self.test_host_only, (), "test host only")?,
             SceneWord::SidebarsAtFirstLaunch => set_once(
                 &mut self.sidebars_at_first_launch,
                 read_sidebars_at_first_launch(&mut values)?,
@@ -332,6 +345,11 @@ impl SceneLines {
             test_host_step: None,
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
             reduced_motion: self.reduced_motion.is_some(),
+            where_it_runs: if self.test_host_only.is_some() {
+                WhereItRuns::TestHostOnly
+            } else {
+                WhereItRuns::EveryHost
+            },
         })
     }
 }

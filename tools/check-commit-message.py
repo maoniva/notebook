@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Checks a commit message against the commit's changes, for `.githooks/commit-msg` and for a commit already made.
+"""Checks the message of a commit already made against the commit's own changes.
 
-    tools/check-commit-message.py --message <file>   the message git is about to commit, with what is staged
-    tools/check-commit-message.py --commit <commit>  a commit that is made: its message and its own changes
+    tools/check-commit-message.py --commit <commit>
+
+.github/workflows/checks.yml runs it on every commit a pull request brings.
 
 It refuses a message that holds git's list of conflicted files: a line `Conflicts:` or `# Conflicts:` with a line
 of a tab and a path under it. Git writes the list into a merge's message as comments, and keeps them when the
-message is not edited, as with `git commit --no-edit`. A list of comments in a message git will strip, which the
-message says by git's own line "Lines starting with '#' will be ignored", passes.
+message is not edited, as with `git commit --no-edit`.
 
 It refuses an ordinary commit that changes what an existing test expects unless its message holds a line starting
 `Expected value:` and saying why the old value was wrong. A change counts when a stored image that was already
@@ -24,8 +24,7 @@ operator, a name or its kind, or that holds no literal value, does. So does one 
 such as `n > 2` turned into `n > 2 && n < 5`, which needs the line though it asserts more. Nor does one in a string
 or a comment count, nor `xtask/tests/every_check.rs`, which lists every check's output and changes with each
 new check. A renamed file counts as the one it was. A new file and a deleted file do not count. A merge is not
-checked for this: its changes are those of the commits it brings, each checked as it was made. An amend is checked
-for what it stages on top of the commit it replaces.
+checked for this: its changes are those of the commits it brings, each checked as it was made.
 """
 
 import argparse
@@ -33,15 +32,12 @@ import re
 import subprocess
 import sys
 from collections import Counter
-from pathlib import Path
 
 EXPECTED_VALUE_WORDS = "Expected value:"
 STORED_IMAGE_FOLDERS = ("tools/end-to-end-frames/",)
 STORED_IMAGE_FOLDER_NAME = "/stored-images/"
 CONFLICTS_HEADING = re.compile(r"^(# ?)?Conflicts:\s*$")
 CONFLICTED_PATH = re.compile(r"^#?\t\S")
-STRIPPED_COMMENTS = re.compile(r"^#.*'#' will be ignored")
-SCISSORS = re.compile(r"^# -+ >8 -+$")
 DEVICE_PREFIX = re.compile(r"^on \S+\s+")
 RAW_STRING_START = re.compile(r'b?r(#*)"')
 CHARACTER_LITERAL = re.compile(r"'(\\[^']*|[^\\'\n])'")
@@ -58,18 +54,6 @@ TESTS_LISTING_EVERY_CHECK = ("xtask/tests/every_check.rs",)
 def git(*arguments: str) -> str:
     """What git prints for the arguments, which must succeed."""
     return subprocess.run(["git", *arguments], check=True, capture_output=True, text=True, errors="replace").stdout
-
-
-def lines_git_keeps(message: str, stored: bool) -> list[str]:
-    """The lines of a message that git keeps, with its comments when git will not strip them."""
-    lines = message.split("\n")
-    if stored:
-        return lines
-    scissors_at = next((index for index, line in enumerate(lines) if SCISSORS.match(line)), len(lines))
-    lines = lines[:scissors_at]
-    if any(STRIPPED_COMMENTS.match(line) for line in lines):
-        return [line for line in lines if not line.startswith("#")]
-    return lines
 
 
 def holds_conflict_list(lines: list[str]) -> bool:
@@ -215,7 +199,7 @@ def assertion_key(assertion: str) -> str:
 
 
 def file_at(revision: str, path: str) -> str:
-    """The file at the revision, or at what is staged when the revision is empty."""
+    """The file at the revision."""
     return git("show", f"{revision}:{path}")
 
 
@@ -281,7 +265,7 @@ def holds_a_literal(assertion: str, rust: bool) -> bool:
     return not all(mask) or bool(LITERAL_WORD.search(code))
 
 
-def removed_assertions(name_status: str, base: str, commit: str | None) -> list[tuple[str, str]]:
+def removed_assertions(name_status: str, base: str, commit: str) -> list[tuple[str, str]]:
     """The assertions taken out of tests that were there before and are still there, or changed. An assertion found
     again, however laid out, in any test the commit changes is kept, and so is one that holds a literal value when an
     assertion the commit adds asserts at least as much (`asserts_at_least`)."""
@@ -299,7 +283,7 @@ def removed_assertions(name_status: str, base: str, commit: str | None) -> list[
         if paths[-1] in TESTS_LISTING_EVERY_CHECK or (not rust and not is_sync_worker_test(paths[-1])):
             continue
         if status[0] != "D":
-            for found in assertions(file_at(commit or "", paths[-1]), rust):
+            for found in assertions(file_at(commit, paths[-1]), rust):
                 after[assertion_key(found)] += 1
                 after_signatures[assertion_key(found)] = assertion_signature(found, rust)
                 after_names[assertion_key(found)] = assertion_names(found, rust)
@@ -334,25 +318,13 @@ def removed_assertions(name_status: str, base: str, commit: str | None) -> list[
     return removed
 
 
-def expected_value_changes(base: str, commit: str | None) -> list[str]:
-    """What the changes from `base` to `commit`, or to what is staged, change of what existing tests expect."""
-    target = [base, commit] if commit else ["--cached", base]
-    name_status = git("diff", "--name-status", "-M", "-z", *target, "--")
+def expected_value_changes(base: str, commit: str) -> list[str]:
+    """What the changes from `base` to `commit` change of what existing tests expect."""
+    name_status = git("diff", "--name-status", "-M", "-z", base, commit, "--")
     images = changed_stored_images(name_status)
-    script_diff = git("diff", "-M", "-U0", "--no-color", *target, "--", "*.script")
+    script_diff = git("diff", "-M", "-U0", "--no-color", base, commit, "--", "*.script")
     steps = removed_expect_steps(script_diff) + removed_assertions(name_status, base, commit)
     return [f"  {image}: the stored image" for image in images] + [f"  {path}: {step}" for path, step in steps]
-
-
-def merge_in_progress() -> bool:
-    """Whether the commit about to be made is a merge."""
-    return Path(git("rev-parse", "--git-path", "MERGE_HEAD").strip()).exists()
-
-
-def base_of_staged_changes() -> str | None:
-    """The commit the staged changes are made on, if there is one."""
-    found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], capture_output=True, text=True)
-    return found.stdout.strip() if found.returncode == 0 else None
 
 
 def refusals(lines: list[str], changes: list[str]) -> list[str]:
@@ -374,27 +346,20 @@ def refusals(lines: list[str], changes: list[str]) -> list[str]:
     return found
 
 
-def check(arguments: argparse.Namespace) -> list[str]:
-    """What is wrong with the message and the changes the arguments name."""
-    if arguments.commit:
-        lines = lines_git_keeps(git("log", "-1", "--format=%B", arguments.commit), stored=True)
-        parents = git("rev-list", "--parents", "-n", "1", arguments.commit).split()[1:]
-        changes = expected_value_changes(parents[0], arguments.commit) if len(parents) == 1 else []
-        return refusals(lines, changes)
-    lines = lines_git_keeps(Path(arguments.message).read_text(errors="replace"), stored=False)
-    base = base_of_staged_changes()
-    changes = [] if base is None or merge_in_progress() else expected_value_changes(base, None)
+def check(commit: str) -> list[str]:
+    """What is wrong with the commit's message for the commit's own changes."""
+    lines = git("log", "-1", "--format=%B", commit).split("\n")
+    parents = git("rev-list", "--parents", "-n", "1", commit).split()[1:]
+    changes = expected_value_changes(parents[0], commit) if len(parents) == 1 else []
     return refusals(lines, changes)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    given = parser.add_mutually_exclusive_group(required=True)
-    given.add_argument("--message", help="the file of the message git is about to commit")
-    given.add_argument("--commit", help="a commit already made")
-    found = check(parser.parse_args())
+    parser.add_argument("--commit", required=True, help="a commit already made")
+    found = check(parser.parse_args().commit)
     for refusal in found:
-        print(f"commit-msg: {refusal}", file=sys.stderr)
+        print(f"check-commit-message: {refusal}", file=sys.stderr)
     return 1 if found else 0
 
 
