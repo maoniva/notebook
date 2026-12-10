@@ -68,11 +68,16 @@ pub enum Motion {
     /// On a spring that starts still from where the value is, as Core Animation's do, and is cut off at its goal at
     /// the spring's settle time.
     SpringFromRest(Spring),
+    /// Over a set time, by an easing, starting still from where the value is whatever speed it had.
+    EasedFromRest(Ease),
 }
 
 impl Motion {
     const fn keeps_speed(self) -> bool {
-        !matches!(self, Self::Paced(_) | Self::SpringFromRest(_))
+        !matches!(
+            self,
+            Self::Paced(_) | Self::SpringFromRest(_) | Self::EasedFromRest(_)
+        )
     }
 }
 
@@ -148,7 +153,7 @@ impl AnimatedMove {
         let seconds = time.0.saturating_sub(self.started_at.0).as_secs_f64();
         let away = self.from - self.goal;
         match self.motion {
-            Motion::Eased(ease) => self.eased(ease, seconds),
+            Motion::Eased(ease) | Motion::EasedFromRest(ease) => self.eased(ease, seconds),
             Motion::Spring(times) => {
                 let (away, speed) = spring_motion(away, self.speed, seconds, times);
                 (self.goal + away, speed)
@@ -190,6 +195,9 @@ impl AnimatedMove {
 
     fn eased(&self, ease: Ease, seconds: f64) -> (f64, f64) {
         let length = f64::from(ease.millis) / 1000.0;
+        if length <= 0.0 {
+            return (self.goal, 0.0);
+        }
         let share = seconds / length;
         let distance = self.goal - self.from;
         let carried = self.carried_speed_term(ease, length);
@@ -220,7 +228,9 @@ impl AnimatedMove {
             return Duration::ZERO;
         }
         let (bound, rate) = match self.motion {
-            Motion::Eased(ease) => return Duration::from_millis(u64::from(ease.millis)),
+            Motion::Eased(ease) | Motion::EasedFromRest(ease) => {
+                return Duration::from_millis(u64::from(ease.millis));
+            }
             Motion::Paced(ease) => return Duration::from_secs_f64(self.paced_length(ease)),
             Motion::SpringFromRest(spring) => {
                 return Duration::from_millis(u64::from(spring.settle_millis));
@@ -250,7 +260,8 @@ impl AnimatedMove {
             | Motion::Spring(_)
             | Motion::Coast(_)
             | Motion::Paced(_)
-            | Motion::SpringFromRest(_) => at_the_latest,
+            | Motion::SpringFromRest(_)
+            | Motion::EasedFromRest(_) => at_the_latest,
         }
     }
 
