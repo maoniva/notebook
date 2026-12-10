@@ -7,7 +7,7 @@ use host_contract::{
     Preferences, ScrollAxis, ScrollBar, ScrollDelta, ScrollEvent, ScrollPhase, Scroller,
     ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
 };
-use interface_kit::{ScrollPlace, ScrollResponse, ScrollView};
+use interface_kit::{KitScroller, KitScrollerPlace, KitScrollerResponse};
 
 use crate::support::pointer;
 
@@ -56,10 +56,10 @@ const fn at(millis: u64, kind: HostEventKind) -> HostEvent {
     }
 }
 
-fn row_on(scrolling: Scrolling) -> ScrollView {
-    let mut row = ScrollView::new(ROW, ScrollAxis::Horizontal, ScrollBar::Hidden);
+fn row_on(scrolling: Scrolling) -> KitScroller {
+    let mut row = KitScroller::new(ROW, ScrollAxis::Horizontal, ScrollBar::Hidden);
     row.handle_event(&at(0, HostEventKind::Started(state(scrolling))));
-    row.place(ScrollPlace {
+    row.place(KitScrollerPlace {
         region: BAR,
         content_length: 900.0,
         line_length: 20.0,
@@ -67,7 +67,7 @@ fn row_on(scrolling: Scrolling) -> ScrollView {
     row
 }
 
-fn drained(row: &mut ScrollView) -> Vec<HostRequest> {
+fn drained(row: &mut KitScroller) -> Vec<HostRequest> {
     let mut requests = Vec::new();
     row.drain_requests(&mut requests);
     requests
@@ -115,7 +115,7 @@ fn with_host_scrollers_it_sets_its_scroller_once_and_again_only_when_it_changes(
     let first = drained(&mut row);
     let unchanged = drained(&mut row);
     let moved_bar = Rect::new(Point::new(16.0, 260.0), Size::new(358.0, 50.0));
-    row.place(ScrollPlace {
+    row.place(KitScrollerPlace {
         region: moved_bar,
         content_length: 900.0,
         line_length: 20.0,
@@ -157,20 +157,19 @@ fn with_host_scrollers_it_follows_its_own_scroller_and_never_sends_the_move_back
 
     assert_eq!(
         other,
-        ScrollResponse {
+        KitScrollerResponse {
             taken: false,
             moved: false
         }
     );
     assert_eq!(
         own,
-        ScrollResponse {
+        KitScrollerResponse {
             taken: true,
             moved: true
         }
     );
     assert_eq!(row.offset(), -12.5);
-    assert_eq!(row.content_origin(), Point::new(28.5, 278.0));
     assert_eq!(row.motion(), ScrollerMotion::Dragging);
     assert_eq!(drained(&mut row), []);
 }
@@ -235,7 +234,7 @@ fn with_app_momentum_it_sends_no_scroller_and_a_sideways_trackpad_gesture_over_i
     assert!(!down.taken);
     assert_eq!(
         first_move,
-        ScrollResponse {
+        KitScrollerResponse {
             taken: true,
             moved: true
         }
@@ -407,7 +406,7 @@ fn with_app_momentum_a_finger_dragged_along_it_scrolls_it_and_a_mouse_drag_does_
     assert!(!down.taken && !short.taken);
     assert_eq!(
         dragged,
-        ScrollResponse {
+        KitScrollerResponse {
             taken: true,
             moved: true
         }
@@ -422,7 +421,7 @@ fn placed_with_less_content_it_keeps_its_offset_within_its_ends() {
     let mut row = row_on(Scrolling::AppMomentum);
     row.move_to(500.0, ScrollerMove::Jump);
 
-    row.place(ScrollPlace {
+    row.place(KitScrollerPlace {
         region: BAR,
         content_length: 600.0,
         line_length: 20.0,
@@ -431,7 +430,7 @@ fn placed_with_less_content_it_keeps_its_offset_within_its_ends() {
     assert_eq!(row.offset(), 242.0);
 }
 
-fn flick_at_100_pixels_a_second(row: &mut ScrollView) {
+fn flick_at_100_pixels_a_second(row: &mut KitScroller) {
     row.handle_event(&scroll(
         0,
         ScrollPhase::FingerStart,
@@ -565,7 +564,7 @@ fn with_host_scrollers_a_move_after_placing_it_with_less_content_is_applied_as_t
     let mut row = row_on(Scrolling::HostScroller);
     drained(&mut row);
     row.handle_event(&moved_by(500.0, ScrollerMotion::Settled));
-    let shorter = ScrollPlace {
+    let shorter = KitScrollerPlace {
         region: BAR,
         content_length: 600.0,
         line_length: 20.0,

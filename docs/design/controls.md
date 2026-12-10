@@ -23,7 +23,7 @@ Sizes are in pixels, which are points on Apple platforms. Where a value differs 
 
 ## How a control is shaped
 
-Each control is a struct of its own, as `Row` and `ScrollView` are. The kit grows no trait that every control
+Each control is a struct of its own, as `Row` is. The kit grows no trait that every control
 implements and no tree that owns them: a control's user holds it, and calls the same few things on each.
 
 | Call | What it does |
@@ -36,10 +36,9 @@ implements and no tree that owns them: a control's user holds it, and calls the 
 | `draw(&mut DisplayList)` | Adds it to a display list. Reads only. |
 | `describe(parent, &mut ControlDescriptions)` | Adds its role, label, place and state, and those of its parts (below). |
 
-A control never talks to the host. What it needs of the host comes back in its response, for its user to carry out:
-a haptic, a clipboard read or write, a scroller's requests through `ScrollView::drain_requests`, as now. A control
-that activates gives back a value its user named, such as the key of a menu item, and the user turns it into an
-action; the kit knows no action.
+A control never talks to the host. What it needs of the host comes back in its response, for its user to carry out: a
+haptic, a clipboard read or write. A control that activates gives back a value its user named, such as the key of a
+menu item, and the user turns it into an action; the kit knows no action.
 
 The tests of each control are scripts on a small test app (below, "Scripts"), and the tests in `interface-kit`'s own
 test program that feed a control events and read its display list and its descriptions.
@@ -288,7 +287,7 @@ pub struct ListRow {
 - **Only the rows in view are set up.** A row is kept while any part of it shows, worked out from the scroll
   view's offset: row `n` starts `n × 58` (or `× 70`) below the first row's top. Its length is the count of rows, not
   what was set up.
-- **Scrolling** is the kit's `ScrollView`, up and down, with the platform's scroll bar (`ScrollBar::Shown`), named
+- **Scrolling** is the kit's scroll view, up and down, with the platform's scroll bar (`ScrollBar::Shown`), named
   by the list's user. A wheel's line is one row and its gap.
 - **The marked row** is drawn with its first line at weight 500 / 600 and a border one pixel wide in the hairline's
   colour, with corners of radius 7 / 9, open on its trailing side, where it runs out to the list's trailing edge
@@ -399,7 +398,7 @@ not made either. The `menu` view holds the menu and the kit draws it over the vi
     item; on the leading side when it does not fit; and where it fits on neither, over the parent.
   - After that it is moved sideways and up or down by as little as keeps it inside the room. It never leaves the
     window: it is drawn by the app, in the app area.
-- **A menu taller than the room** is as tall as the room and scrolls: its items lie on a `ScrollView`, up and down,
+- **A menu taller than the room** is as tall as the room and scrolls: its items lie on a scroll view, up and down,
   with no scroll bar, named `menu`, and `submenu` for a submenu. The keys keep the highlighted item in view.
 - **Opening a submenu.** The mouse resting on its item for 200 ms, a press on it, or Right, Return or Space while
   it is highlighted. It closes when the mouse rests 200 ms on another item of the parent, on Left or Escape, and on

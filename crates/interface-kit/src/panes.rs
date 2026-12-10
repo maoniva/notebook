@@ -3,7 +3,7 @@ use host_contract::{HostTime, PointerEvent, PointerPhase};
 use reactive_values::{Reactive, Readable, derived_for_kit};
 
 use crate::animation::{Animated, AnimatedState, Goal, Motion, SettleTimes, animated};
-use crate::scroll_view::momentum::momentum_distance;
+use crate::kit_scroller::momentum::momentum_distance;
 use crate::view_tree::{GroupNumbers, LayerKind, Length, PanesParts, Placing, Style, View, column};
 
 mod pane_touch;

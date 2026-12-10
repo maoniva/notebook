@@ -479,7 +479,7 @@ to the right, which is the event's `delta.x` negated.
   and the spring and the request for room follow as for any change. No room is asked for while the fingers are
   down.
 - **As built (#139)**, `SidePanelsPlace::take_swipe` takes these, with the wheel's line length, and the shell offers it
-  every scroll that the toolbar's row, the note list and the notebook's scroll view leave. A scroll more sideways
+  every scroll that the toolbar's row, the note list and the notebook's kit scroller leave. A scroll more sideways
   than up and down, and the fingers lifting from a swipe, neither rest the chrome nor hide the toolbar. While the
   fingers move, a sidebar's travel is kept within 0 and 1 at each move, so travel back moves it at once; as they
   lift, it sends each part-way sidebar on its spring to where it settles, so a sidebar that snaps back to
@@ -541,7 +541,7 @@ moved sideways, and so are the rectangles the text input document gives the plat
   `on_settled` of the pane it settles on and the lift's time, which the shell hears as `AppNews::StripSettled` and
   applies as `SettleSidebars`.
 - **A pan may not start**:
-  - while the notebook's scroll view is dragged or decelerating;
+  - while the notebook's kit scroller is dragged or decelerating;
   - where the finger went down on the toolbar, which is where `hit_kind` answers `Toolbar`;
   - while a row of the note list is being swiped;
   - while the model holds the platform's selection drag, the keyboard's caret float or a dragged list item, so
