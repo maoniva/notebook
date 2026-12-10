@@ -77,7 +77,7 @@ impl NotebookShell {
     fn place_note_list(&mut self, time: HostTime, sample_notes: Option<&[NoteSummary]>) -> bool {
         let shows = self.notes_sidebar_shows();
         let stays_put_away =
-            !shows && !self.model.open_sidebars().notes && self.sidebars.strip.is_none();
+            !shows && !self.model.open_sidebars().notes && self.sidebars.laid_out_strip().is_none();
         if stays_put_away && self.sidebars.notes_sidebar_put_away {
             return false;
         }
@@ -280,7 +280,8 @@ impl NotebookShell {
 
     fn draw_strip_list_fades(&self, paper: Colour, display_list: &mut DisplayList) {
         let (Some(state), Some(place)) = (
-            self.host_state.filter(|_| self.sidebars.strip.is_some()),
+            self.host_state
+                .filter(|_| self.sidebars.laid_out_strip().is_some()),
             self.notes_sidebar_place()
                 .map(super::sidebars::place_in_own_coordinates),
         ) else {
@@ -362,7 +363,9 @@ impl NotebookShell {
         content: geometry::Rect,
         time: HostTime,
     ) -> Option<NotesSidebarOnStrip> {
-        let state = self.host_state.filter(|_| self.sidebars.strip.is_some())?;
+        let state = self
+            .host_state
+            .filter(|_| self.sidebars.laid_out_strip().is_some())?;
         let area = state.area;
         let keyboard = area.keyboard.map_or(0.0, |keyboard| {
             (area.size.height - keyboard.origin.y).max(0.0)
