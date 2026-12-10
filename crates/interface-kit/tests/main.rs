@@ -14,6 +14,7 @@ mod focus_at_start;
 mod focus_request_with_raise;
 mod focus_rings;
 mod focused_with_window;
+mod followed_focus_requests;
 mod followed_text_field;
 mod keyboard_focus;
 mod keys_of_views;
@@ -48,8 +49,8 @@ mod view_tree;
 mod view_tree_keys;
 mod views_among_wrapped;
 mod views_by_key;
+mod views_follower;
 mod worker_wakes;
-mod wrapped_focus_requests;
 mod wrapped_screens;
 mod wrapped_views;
 
