@@ -97,11 +97,12 @@ fn bar_of_segments(values: Values) -> View<Action> {
     bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
+        u8::MAX,
         vec![
-            bar_button("b button", Theme::LIGHT, lettered("B"), false),
+            bar_button("b button", Theme::LIGHT, lettered("B"), false, true),
             bar_segmented_control(Theme::LIGHT, values.chosen, segments()),
             bar_divider(Theme::LIGHT),
-            bar_button("i button", Theme::LIGHT, lettered("I"), false),
+            bar_button("i button", Theme::LIGHT, lettered("I"), false, true),
         ],
     )
 }
@@ -223,6 +224,7 @@ fn bar_of_segments_alone(values: &Values) -> View<Action> {
     bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
+        u8::MAX,
         vec![bar_segmented_control(
             Theme::LIGHT,
             values.chosen,

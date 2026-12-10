@@ -165,7 +165,8 @@ pub fn pointer_at(
 const BOX: Colour = Colour::opaque(10, 20, 30);
 const PRESSED_OUTER: Colour = Colour::opaque(200, 0, 0);
 const PRESSED_INNER: Colour = Colour::opaque(0, 0, 200);
-const PRESSED_OTHER: Colour = Colour::opaque(0, 200, 0);
+const PRESSED_HIDE: Colour = Colour::opaque(0, 200, 0);
+const PRESSED_WIDEN: Colour = Colour::opaque(200, 200, 0);
 
 fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
@@ -179,7 +180,8 @@ fn draw_presses(pressed: &Vec<Action>, _: &DrawContext, display_list: &mut Displ
         let colour = match action {
             Action::PressedOuter => PRESSED_OUTER,
             Action::PressedInner => PRESSED_INNER,
-            Action::HideInner | Action::Widen => PRESSED_OTHER,
+            Action::HideInner => PRESSED_HIDE,
+            Action::Widen => PRESSED_WIDEN,
         };
         display_list.push(DisplayItem::FillRect {
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(1.0, 1.0)),
@@ -240,7 +242,8 @@ pub fn drawn_presses(frame: &Frame) -> Vec<Action> {
         .filter_map(|(colour, _)| match colour {
             PRESSED_OUTER => Some(Action::PressedOuter),
             PRESSED_INNER => Some(Action::PressedInner),
-            PRESSED_OTHER => Some(Action::HideInner),
+            PRESSED_HIDE => Some(Action::HideInner),
+            PRESSED_WIDEN => Some(Action::Widen),
             _ => None,
         })
         .collect()

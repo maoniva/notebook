@@ -12,7 +12,7 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
-use crate::bar_page::{BarPageButton, BarPageValues, bar_page};
+use crate::bar_page::{BarPageButton, BarPageModel, BarPageValues, bar_page};
 use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
 use crate::dialog_page::{Asking, DialogPageValues, answered, dialog_page};
 use crate::field_page::{field_page, finish_words_for};
@@ -97,12 +97,13 @@ pub enum ControlsPage {
     /// in the field empties the draft.
     Store,
     /// The kit's bar of controls: a bar at [`crate::BAR_PAGE_BAR`], named `bar`, holding the buttons "Bold" and
-    /// "Italic", showing "B" and "I", a divider, the worded button "Clear" and a segmented control of "Large Heading",
-    /// "Small Heading" and "Body", showing "T1", "T2" and "Aa", named `bold button`, `italic button`, `clear button`,
-    /// `large heading segment`, `small heading segment` and `body segment`, each sending its press when let go over it;
-    /// "Bold" is shown on after an odd number of its presses, and a segment, "Large Heading" at the start, is chosen
-    /// by its press.
-    /// Below the bar the words "Nothing Pressed", or "Pressed" and the button pressed last, named `pressed words`. At
+    /// "Italic", showing "B" and "I", a divider, the worded button "Clear", a segmented control of "Large Heading",
+    /// "Small Heading" and "Body", showing "T1", "T2" and "Aa", "Undo", showing "U", and "Add", showing a plus, named
+    /// `bold button`, `italic button`, `large heading segment` and so on, each sending its press when let go over it;
+    /// "Bold" is shown on after an odd number of its presses, "Undo" is disabled until an odd number of presses of
+    /// "Add", and a segment, "Large Heading" at the start, is chosen by its press. Below the bar the words "Nothing
+    /// Pressed", or "Pressed" and the button pressed last, named `pressed words`, and at 20 104 a button "Fade", 100 by
+    /// 28, named `fade button`, which fades the bar after an odd number of its presses. At
     /// [`crate::BAR_PAGE_NARROW_BAR`] a second bar, [`crate::BAR_PAGE_NARROW_BAR_WIDTH`] wide, scrolls its buttons
     /// "Underline", "Strikethrough", "Select All" and "Cut" sideways, in the scroller `narrow bar` on a host with
     /// scrollers.
@@ -202,9 +203,7 @@ struct ControlsModel {
     asking: Option<Asking>,
     day: CalendarDay,
     calendar_open: Option<bool>,
-    bar_pressed: Option<BarPageButton>,
-    bold_on: bool,
-    chosen_segment: Option<usize>,
+    bar: BarPageModel,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -254,11 +253,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
             day: Reactive::new("day", model.day),
             open: Reactive::new("calendar open", model.calendar_open),
         },
-        bar: BarPageValues {
-            pressed: Reactive::new("bar pressed", model.bar_pressed),
-            bold_on: Reactive::new("bold on", model.bold_on),
-            chosen_segment: Reactive::new("chosen bar segment", model.chosen_segment),
-        },
+        bar: BarPageValues::new(model.bar),
     }
 }
 
@@ -279,19 +274,13 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
     values.dialog.asking.set(model.asking);
     values.calendar.day.set(model.day);
     values.calendar.open.set(model.calendar_open);
-    values.bar.pressed.set(model.bar_pressed);
-    values.bar.bold_on.set(model.bold_on);
-    values.bar.chosen_segment.set(model.chosen_segment);
+    values.bar.stamp(model.bar);
 }
 
 fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
     match action {
         ControlsAction::Pressed(button) => model.pressed = Some(button),
-        ControlsAction::BarPressed(button) => {
-            model.bar_pressed = Some(button);
-            model.bold_on ^= button == BarPageButton::Bold;
-            model.chosen_segment = button.segment_index().or(model.chosen_segment);
-        }
+        ControlsAction::BarPressed(button) => model.bar = model.bar.apply(button),
         ControlsAction::FieldEdited(text) => model.field_text = text,
         ControlsAction::FieldFinished(end) => {
             model.finish_words = finish_words_for(end, &model.field_text);
@@ -420,9 +409,7 @@ impl ControlsApp {
                     asking: None,
                     day: FIRST_CHOSEN,
                     calendar_open: None,
-                    bar_pressed: None,
-                    bold_on: false,
-                    chosen_segment: Some(0),
+                    bar: BarPageModel::default(),
                 },
                 make_values,
                 stamp_values,

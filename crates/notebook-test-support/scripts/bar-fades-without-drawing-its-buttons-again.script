@@ -1,0 +1,22 @@
+# Return on "Fade", which Tab reaches past the disabled "Undo", fades the bar page's bar and shows it whole again. The
+# bar draws nothing again either time: only the words below it change.
+controls bar
+host linux desktop
+app area 400 by 200
+
+refresh
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+refresh
+expect button "Fade" is focused
+press key return
+expect handled
+refresh
+expect text "Pressed Fade" is plain
+expect drawn again pressed words
+press key return
+refresh
+expect nothing drawn again

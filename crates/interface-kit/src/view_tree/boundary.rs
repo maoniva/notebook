@@ -209,7 +209,7 @@ impl<B: 'static> View<B> {
             wrapped: self.wrapped,
             looks: self.looks,
             press: self.press.map(|press| press_across(press, map)),
-            haptic_on_press: self.haptic_on_press,
+            press_taking: self.press_taking,
             on_key: self.on_key.map(|on_key| on_key_across(on_key, map)),
             on_described_key: self
                 .on_described_key
