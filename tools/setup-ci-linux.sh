@@ -1,14 +1,15 @@
 #!/bin/sh
 # Builds the image the checks of .github/workflows/checks.yml run in (tools/ci-image/Dockerfile), as root: the system
 # packages, the fonts this machine has, so that text falls back to the same faces as on the owner's Linux machine,
-# Valgrind, for the instruction counts of #621, rustup with the toolchain of rust-toolchain.toml, and cargo-nextest. Mesa's packages come at the Linux
-# machine's version, mesa_version, from Ubuntu's archive as it stood on archive_snapshot (snapshot.ubuntu.com), since
-# the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4 where the Linux machine has 26.0.8. Everything
-# else comes from the archive of today, since the snapshot service is slow and answers many requests with 500, 502 or
-# 503. A failed fetch, an index among them, makes apt-get fail, and a failed apt-get runs again, up to 10 times a
-# minute apart; the image is built again only when what builds it changes. It prints the versions of Mesa, FreeType and the fonts, which the stored images and the
-# end-to-end frames depend on, and fails when Mesa or FreeType is not the release named below. Move them together
-# with the Linux machine's own update.
+# Valgrind, for the instruction counts of #621, rustup with the toolchain of rust-toolchain.toml, and cargo-nextest.
+# Mesa's packages come at the Linux machine's version, mesa_version, from Ubuntu's archive as it stood on
+# archive_snapshot (snapshot.ubuntu.com), since the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4
+# where the Linux machine has 26.0.8. Everything else comes from the archive of today, since the snapshot service is
+# slow and answers many requests with 500, 502 or 503. A failed fetch, an index among them, makes apt-get fail, and a
+# failed apt-get runs again, up to 10 times a minute apart; the image is built again only when what builds it changes.
+# It prints the versions of Mesa, FreeType and the fonts, which the stored images and the end-to-end frames depend on,
+# and fails when Mesa or FreeType is not the release named below. Move them together with the Linux machine's own
+# update.
 #
 # Usage: tools/setup-ci-linux.sh, run by `docker build`; the image sets RUSTUP_HOME, CARGO_HOME and PATH.
 set -eu
