@@ -1,8 +1,11 @@
-use host_contract::PointerPhase;
+use host_contract::{Modifiers, PointerPhase};
 
 use notebook_test_support::drawn_items;
 
-use crate::support::{WINDOW, mouse, open_small_library};
+use crate::support::{
+    WINDOW, WINDOW_SHOWING_THE_LAST_TWO_BLOCKS, mouse, open_small_library, place_in_small_library,
+    places, type_key,
+};
 
 #[test]
 fn drawing_the_same_state_twice_gives_the_same_frame_and_changes_neither_model() {
@@ -27,4 +30,19 @@ fn drawing_the_same_state_twice_gives_the_same_frame_and_changes_neither_model()
     assert_eq!(drawn_items(&second), drawn_items(&shown));
     assert_eq!(host.app().interface_model(), model);
     assert_eq!(host.app().loaded_blocks(), loaded);
+}
+
+#[test]
+fn the_frame_after_a_key_draws_again_only_the_block_typed_in() {
+    let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
+    host.set_window_focus(true);
+    host.refresh();
+    let drawn_at_first = places(host.app().blocks_drawn_again());
+
+    type_key(&mut host, "n", Modifiers::NONE);
+
+    let caret = host.app().selection().expect("the caret is placed").head;
+    assert_eq!(drawn_at_first, [34, 35]);
+    assert_eq!(place_in_small_library(caret.block), 35);
+    assert_eq!(places(host.app().blocks_drawn_again()), [35]);
 }

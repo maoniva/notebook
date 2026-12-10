@@ -25,7 +25,7 @@ pub use theme::{
     NOTES_SIDEBAR_WIDTHS, NewNotePull, SIDE_MARGIN, SidebarWidths, TEXT_SIZES, Theme, Typography,
 };
 pub use viewport::{
-    FoundWordDrawn, ViewportContents, ViewportPicture, ViewportSelection, caret_rect_in_viewport,
-    caret_rect_where_laid_out, draw_caret, draw_paper, draw_viewport,
+    DrawnViewport, FoundWordDrawn, ViewportContents, ViewportPicture, ViewportSelection,
+    caret_rect_in_viewport, caret_rect_where_laid_out, draw_caret, draw_paper, draw_viewport,
     draw_viewport_with_moved_blocks, glyph_run_label, screen_y_anywhere,
 };

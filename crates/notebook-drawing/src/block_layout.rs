@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::ops::Range;
 
 use drawing::{Colour, DisplayItem, DisplayList};
@@ -42,15 +43,24 @@ pub struct SelectedInBlock {
     pub filled: bool,
 }
 
-/// Where a block is drawn, and what part of it is selected and marked.
+/// What a laid out block is drawn with: what part of it is selected and marked, and the colours.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawnBlock {
-    /// The block's top left corner.
-    pub left_top: Point,
     /// The part of its text a selection covers, if any.
     pub selected: Option<SelectedInBlock>,
     /// The found word of the search hit opened last, as UTF-8 byte offsets into the block's text, if it is in this block.
     pub found_word: Option<Range<usize>>,
+    /// The colours.
+    pub theme: Theme,
+}
+
+/// Whether a block's drawing ran, or was the one its layout kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockDrawing {
+    /// It ran.
+    Again,
+    /// Its layout kept it.
+    Kept,
 }
 
 /// A block laid out in a text layout environment: its text as laid out, where the text sits in the block, and what
@@ -69,6 +79,18 @@ pub struct BlockLayout {
     checkbox_border: f32,
     caret_width: u16,
     line_break_width: u16,
+    kept_drawing: KeptDrawing,
+}
+
+/// The block's drawing at the origin, kept since it last ran, and what it was drawn with. Layouts are equal whichever
+/// drawing they keep.
+#[derive(Clone, Debug, Default)]
+struct KeptDrawing(RefCell<Option<(DrawnBlock, DisplayList)>>);
+
+impl PartialEq for KeptDrawing {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
 }
 
 impl BlockLayout {
@@ -182,13 +204,28 @@ impl BlockLayout {
         ))
     }
 
-    pub(crate) fn draw(&self, drawn: DrawnBlock, theme: Theme, display_list: &mut DisplayList) {
-        let (block_left_top, selected) = (drawn.left_top, drawn.selected);
-        let found_word_rects = self.found_word_rects(drawn.found_word);
-        let text_origin = Point::new(
-            block_left_top.x + f32::from(self.text_left),
-            block_left_top.y + f32::from(self.text_top),
-        );
+    /// What the block draws with its top left corner at the origin, as it last drew it when `drawn` is the same.
+    pub(crate) fn drawn_at_origin(&self, drawn: DrawnBlock) -> (DisplayList, BlockDrawing) {
+        let mut kept = self.kept_drawing.0.borrow_mut();
+        if let Some((kept_drawn, display_list)) = kept.as_ref()
+            && *kept_drawn == drawn
+        {
+            return (display_list.clone(), BlockDrawing::Kept);
+        }
+        let display_list = self.draw_at_origin(&drawn);
+        *kept = Some((drawn, display_list.clone()));
+        (display_list, BlockDrawing::Again)
+    }
+
+    fn draw_at_origin(&self, drawn: &DrawnBlock) -> DisplayList {
+        let DrawnBlock {
+            selected,
+            found_word,
+            theme,
+        } = drawn.clone();
+        let mut display_list = DisplayList::new();
+        let found_word_rects = self.found_word_rects(found_word);
+        let text_origin = Point::new(f32::from(self.text_left), f32::from(self.text_top));
         let marker_right = text_origin.x - f32::from(self.marker_gap);
         let touched = selected.is_some();
         let selection_rects =
@@ -208,17 +245,22 @@ impl BlockLayout {
                 divider_width,
                 divider_thickness,
             } => {
-                fill_selection(&selection_rects, text_origin, theme.selection, display_list);
+                fill_selection(
+                    &selection_rects,
+                    text_origin,
+                    theme.selection,
+                    &mut display_list,
+                );
                 display_list.push(DisplayItem::FillRect {
                     rect: self.divider(text_origin, *divider_width, *divider_thickness),
                     colour: theme.separator,
                 });
-                return;
+                return display_list;
             }
             Look::Bullet { marker } | Look::Numbered { marker, .. } => marker.draw(
                 Point::new(marker_right - marker.width(), text_origin.y),
                 theme.text_colours(false),
-                display_list,
+                &mut display_list,
             ),
             Look::Checkbox { checked } => {
                 let box_right_top = Point::new(marker_right, text_origin.y);
@@ -233,16 +275,22 @@ impl BlockLayout {
         let checked = matches!(self.look, Look::Checkbox { checked: true });
         let colours = theme.text_colours(checked);
         self.paragraph
-            .draw_highlights(text_origin, colours, display_list);
+            .draw_highlights(text_origin, colours, &mut display_list);
         fill_selection(
             &found_word_rects,
             text_origin,
             theme.found_word,
-            display_list,
+            &mut display_list,
         );
-        fill_selection(&selection_rects, text_origin, theme.selection, display_list);
+        fill_selection(
+            &selection_rects,
+            text_origin,
+            theme.selection,
+            &mut display_list,
+        );
         self.paragraph
-            .draw_over_highlights(text_origin, colours, display_list);
+            .draw_over_highlights(text_origin, colours, &mut display_list);
+        display_list
     }
 
     fn found_word_rects(&self, found_word: Option<Range<usize>>) -> Vec<Rect> {
@@ -352,6 +400,7 @@ pub fn lay_out_block(
         checkbox_border: typography.checkbox_border(),
         caret_width: typography.caret_width,
         line_break_width: typography.line_break_width,
+        kept_drawing: KeptDrawing::default(),
     }
 }
 
