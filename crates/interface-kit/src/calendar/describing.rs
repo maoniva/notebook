@@ -9,6 +9,15 @@ const PREVIOUS_MONTH_PART: u64 = 1;
 const NEXT_MONTH_PART: u64 = 2;
 const FIRST_DAY_PART: u64 = 100;
 
+/// Where a calendar is described: inside which control, and over which rectangle.
+#[derive(Clone, Copy, Debug)]
+pub struct CalendarPlace {
+    /// The control it is described inside.
+    pub parent: Option<ControlId>,
+    /// The rectangle it covers.
+    pub rect: Rect,
+}
+
 impl Calendar {
     /// The id it is described with.
     #[must_use]
@@ -16,24 +25,24 @@ impl Calendar {
         self.content.id
     }
 
-    /// Adds itself inside `parent` as a [`Role::Calendar`] over `rect`, labelled by what the day is for, with the
+    /// Adds itself at `place` as a [`Role::Calendar`], labelled by what the day is for, with the
     /// month it shows as its value and `Focused` when `focused`; then its buttons for the month before and after, and
     /// its days as [`Role::Day`]s, each labelled in full, the chosen one `Marked`, and `Focused` too when `focused`,
     /// and today `On`.
     pub fn describe(
         &self,
-        (parent, rect): (Option<ControlId>, Rect),
+        place: CalendarPlace,
         focused: bool,
         descriptions: &mut ControlDescriptions,
     ) {
         let id = self.content.id;
         descriptions.push(ControlDescription {
             id,
-            parent,
+            parent: place.parent,
             role: Role::Calendar,
             label: self.content.label.clone(),
             value: Some(self.month_words()),
-            rect,
+            rect: place.rect,
             states: ControlStates::NONE.with_if(ControlState::Focused, focused),
             place_in_set: None,
             problem: None,

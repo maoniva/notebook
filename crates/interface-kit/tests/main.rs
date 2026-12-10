@@ -58,6 +58,7 @@ mod view_tree;
 mod view_tree_keys;
 mod views_by_key;
 mod views_follower;
+mod warming_up;
 mod worker_wakes;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};

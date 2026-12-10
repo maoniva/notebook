@@ -28,6 +28,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
         |held| held.as_slice() == shell.info_sidebar_notes(),
         || shell.info_sidebar_notes().to_vec(),
     );
+    values.warm_up_dialog.stamp(shell);
     values.sidebars_on_strip.set(shell.sidebars_on_strip());
     values.strip_pan_may_start.set(shell.strip_pan_may_start());
     values.sidebars_beside.set(shell.sidebars_beside());

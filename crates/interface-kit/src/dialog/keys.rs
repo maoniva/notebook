@@ -1,7 +1,7 @@
 use host_contract::{HostEvent, Key, KeyEvent, KeyState, ModifierKey, NamedKey};
 
 use super::{Dialog, DialogButtonKind, DialogPart, DialogResponse};
-use crate::FieldHost;
+use crate::text_field::FieldHost;
 
 impl Dialog {
     pub(super) fn take_key(

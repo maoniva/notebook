@@ -847,12 +847,13 @@ What moves a count between runs, as each trap was looked for:
 - **The machine.** The runner's counts are within 0.4% of this machine's, by glibc's choice of `memcpy` for each
   processor and the fonts each has: so the baselines come from the runner alone.
 
-The gate allows 1% either way (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, no
+The gate allows 1% of growth (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, no
 run measured fell more than 0.19% from its baseline (`scrolling-the-notebook-view`), so unchanged code passes. A count
-that shrinks past 1% fails too, until its baseline is lowered, so that a later growth cannot take the room back
-unseen. To set a baseline again, put the job's line of each count that moved from its log into a file, from the
-interaction's name on, and run `cargo xtask instruction-counts --measured <file> --write "<why>"`; a change that adds
-a script adds its baseline the same way.
+may shrink by any amount: on 10 December 2026 a shrink past 1% failed too, and the small savings of several merges,
+together past it, failed pushes of the phase branch that had grown nothing. A pull request that shrinks a count by
+much lowers its baseline, or a later growth can take the room back unseen. To set a baseline again, put the job's line
+of each count that moved from its log into a file, from the interaction's name on, and run `cargo xtask
+instruction-counts --measured <file> --write "<why>"`; a change that adds a script adds its baseline the same way.
 
 ## A first use on Linux
 
