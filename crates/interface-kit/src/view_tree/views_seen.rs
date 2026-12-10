@@ -31,7 +31,7 @@ pub enum FocusRequest {
     },
 }
 
-/// What a leaf that follows the views is told of the views after each event and before each frame.
+/// What a leaf that follows the views is told of the views after each event that something took or that changed something, and before each frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ViewsSeen {
     /// The controls the views describe, in tree order.
