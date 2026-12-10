@@ -341,6 +341,8 @@ impl NotebookShell {
         if let Some((panels, moment)) = self.sidebars.started_side_panels().zip(kept.side_panels) {
             panels.put_back(moment);
         }
+        self.write_note_list_revisions();
+        self.write_placed_notes_sidebar();
         self.model = kept.model;
         self.wakes = kept.wakes;
         self.requests.truncate(kept.requests_before);

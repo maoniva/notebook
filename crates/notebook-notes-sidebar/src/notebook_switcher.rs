@@ -190,6 +190,12 @@ impl NotebookSwitcher {
         })
     }
 
+    /// Whether it is placed.
+    #[must_use]
+    pub const fn is_shown(&self) -> bool {
+        self.shown.is_some()
+    }
+
     /// How it shows, drawn on `paper`, its menu open or not, for the notes sidebar's views.
     #[must_use]
     pub fn look(&self, paper: drawing::Colour, menu_open: bool) -> SwitcherLook {

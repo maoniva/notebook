@@ -236,11 +236,12 @@ ring, the menus and the dialogs over it. The sections below say what each part s
   of which one shows, the notebook's notes or the notes found, each for a mouse or a finger; the notebook switcher;
   the header's Note Order button; New Note's circle on the strip; New Note; and the search field. The whole fades
   with the chrome through its group numbers.
-- **Its props**, `NotesSidebarProps`: reactive values that `notebook-app` stamps after each action, event and
-  frame's advance, which are the looks (`NotesSidebarLook`, with the header's buttons, New Note's circle, whether the
-  note order menu is open, the search field's place and the opacity; `SwitcherLook`; `NoteListLook`), the note
-  list's rows, its marked, revealed and gliding rows, its scrolled place and the search text; the search's worker
-  value; and plain functions that make the actions its presses, row actions and edits send.
+- **Its props**, `NotesSidebarProps`: reactive values that `notebook-app` stamps after each action, event and frame's
+  advance; the derived values it makes from such values, which are the looks (`NotesSidebarLook`, with the header's
+  buttons, New Note's circle, whether the note order menu is open, the search field's place and the opacity;
+  `SwitcherLook`; `NoteListLook`) and the note list's rows; its marked, revealed and gliding rows, its scrolled place
+  and the search text; the search's worker value; and plain functions that make the actions its presses, row actions
+  and edits send.
 - **The search field** is the kit's text field following the interface model's search text
   (`text_field_following`), with the magnifying glass, the placeholder "Search" and a clear button while it holds
   text, clipped to what shows of the sidebar. Each edit sends the field's text, which the shell applies as `Search`.
@@ -265,10 +266,10 @@ ring, the menus and the dialogs over it. The sections below say what each part s
   focus goes from the notebook view to the search field the shell sends no stop, since the field's start, which goes
   first, replaces the session. A dialog is a kit overlay: while one with a field shows, the
   shell hands the text input to the dialog's field, and while one without a field shows, it stops the text input.
-- **What stays the shell's.** Where each part lies, the note list's rows and the keys of the header's buttons, which it
-  stamps as looks, and which menu or dialog is open. The menus the header's button, a row and the notebook switcher
-  open, and the notebook and note dialogs, are kit overlays of their openers (#339), so each closes when its opener
-  goes. The views lay out at whole pixels, so each part lies at the whole pixel nearest the place the shell gives it.
+- **What stays the shell's.** Where each part lies, the note list's rows and the keys of the header's buttons, and
+  which menu or dialog is open. The menus the header's button, a row and the notebook switcher open, and the notebook
+  and note dialogs, are kit overlays of their openers (#339), so each closes when its opener goes. The views lay out
+  at whole pixels, so each part lies at the whole pixel nearest the place the shell gives it.
 
 ### The header
 

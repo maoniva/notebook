@@ -69,15 +69,15 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
     assert_eq!(
         seen,
         [
-            ("before typing", stamps(1, 1, 70, 69)),
-            ("a key typed, dating its note anew", stamps(1, 1, 85, 69)),
-            ("another key typed", stamps(1, 1, 85, 69)),
-            ("composing begun", stamps(91, 1, 85, 69)),
-            ("composing ended", stamps(93, 1, 85, 69)),
-            ("scrolled", stamps(93, 1, 98, 69)),
-            ("a new note made", stamps(93, 1, 103, 102)),
-            ("search started", stamps(93, 1, 103, 102)),
-            ("a letter searched for", stamps(93, 125, 103, 102)),
+            ("before typing", stamps(1, 1, 72, 71)),
+            ("a key typed, dating its note anew", stamps(1, 1, 87, 71)),
+            ("another key typed", stamps(1, 1, 87, 71)),
+            ("composing begun", stamps(93, 1, 87, 71)),
+            ("composing ended", stamps(95, 1, 87, 71)),
+            ("scrolled", stamps(95, 1, 100, 71)),
+            ("a new note made", stamps(95, 1, 105, 104)),
+            ("search started", stamps(95, 1, 105, 104)),
+            ("a letter searched for", stamps(95, 128, 105, 104)),
         ]
     );
 }

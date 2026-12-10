@@ -7,7 +7,7 @@ use interface_kit::{
     Style, TextFieldEvents, View, column, opens_menu, presses_button, shown_when,
     text_field_following,
 };
-use reactive_values::{Reactive, Readable, derived};
+use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::SwitcherLook;
 use crate::header::{
@@ -98,7 +98,7 @@ pub enum NotesSidebarButton {
 #[derive(Debug)]
 pub struct NotesSidebarProps<A> {
     /// How it shows.
-    pub look: Reactive<NotesSidebarLook>,
+    pub look: Derived<NotesSidebarLook>,
     /// The action of a press on one of its buttons: New Note, the note order button or the notebook switcher, the
     /// last two of which open their menus.
     pub pressed: fn(NotesSidebarButton) -> A,
@@ -112,7 +112,7 @@ pub struct NotesSidebarProps<A> {
     /// The action of Return or Escape in the search field.
     pub search_finished: fn(FieldEnd) -> A,
     /// How the notebook switcher shows.
-    pub switcher: Reactive<SwitcherLook>,
+    pub switcher: Derived<SwitcherLook>,
     /// What the note list's views are given.
     pub note_list: NoteListProps<A>,
 }
@@ -310,7 +310,7 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
     });
 }
 
-fn strip_backing<A: 'static>(look: Reactive<NotesSidebarLook>) -> View<A> {
+fn strip_backing<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
     let backing = derived("notes sidebar strip backing", move || {
         look.with(|look| look.strip_backing)
     });
@@ -322,7 +322,7 @@ fn strip_backing<A: 'static>(look: Reactive<NotesSidebarLook>) -> View<A> {
         })
 }
 
-fn new_note_circle<A: 'static>(look: Reactive<NotesSidebarLook>) -> View<A> {
+fn new_note_circle<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
     let circle = derived("notes sidebar new note circle", move || {
         look.with(NewNoteCircle::of)
     });

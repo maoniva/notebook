@@ -25,9 +25,9 @@ use crate::shell::{
 
 #[derive(Clone, Copy)]
 struct SidebarValues {
-    notes_sidebar: Reactive<NotesSidebarLook>,
+    notes_sidebar: Derived<NotesSidebarLook>,
     search_text: Reactive<String>,
-    notebook_switcher: Reactive<SwitcherLook>,
+    notebook_switcher: Derived<SwitcherLook>,
     note_list: Derived<NoteListLook>,
     note_rows: Derived<Vec<NoteRow>>,
     notes_found: Worker<NotesFound>,
@@ -42,9 +42,9 @@ struct SidebarValues {
 impl SidebarValues {
     const fn of(values: &RootValues) -> Self {
         Self {
-            notes_sidebar: values.notes_sidebar,
+            notes_sidebar: values.notes_sidebar.look,
             search_text: values.interface.search_text,
-            notebook_switcher: values.notebook_switcher,
+            notebook_switcher: values.notes_sidebar.notebook_switcher,
             note_list: values.note_list.look,
             note_rows: values.note_list.rows,
             notes_found: values.notes_found,

@@ -1,6 +1,7 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale};
 use host_contract::Frame;
+use interface_kit::DescribesControls;
 use notebook_test_support::{DrawnShape, drawn_items};
 
 use host_test::ios_state;
@@ -256,6 +257,24 @@ fn warming_up_leaves_the_app_as_it_was() {
     assert_eq!(host.take_requests(), Vec::new());
     assert_eq!(host.app().notes_sidebar_place(), notes_sidebar_before);
     assert_eq!(drawn_items(host.force_frame()), drawn_items(&before));
+}
+
+#[test]
+fn each_view_of_the_warm_up_leaves_the_controls_described_as_before_it() {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    host.refresh();
+    let before = host.app().control_descriptions();
+    let mut views_that_changed_them = Vec::new();
+
+    let mut number = 0;
+    let _views = host.warm_up_seeing_the_app_after_each_view(|app| {
+        if app.control_descriptions() != before {
+            views_that_changed_them.push(number);
+        }
+        number += 1;
+    });
+
+    assert_eq!((number, views_that_changed_them), (32, Vec::new()));
 }
 
 fn text_count(display_list: &DisplayList) -> usize {

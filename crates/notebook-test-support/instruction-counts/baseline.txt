@@ -11,7 +11,7 @@ going-to-a-note | 18300075 | the middle of 3 runs of the job in the checks' imag
 launch-to-first-frame | 60420060 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
 opening-the-info-sidebar | 77062662 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
 opening-the-notes-sidebar | 61828486 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
-placing-the-caret | 1871574 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
+placing-the-caret | 1839033 | the stamps of a click no longer build the notes sidebar's look and the notebook switcher's to compare them, about 38,000 instructions, since both are derived values (#597)
 saving | 4765437 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589)
 scrolling-the-note-list | 65292524 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589), about 7.5 million of it from #595, which landed before the gate
 scrolling-the-notebook-view | 87411660 | the middle of 3 runs of the job in the checks' image on 10 December 2026 (#589), about 7.5 million of it from #595, which landed before the gate

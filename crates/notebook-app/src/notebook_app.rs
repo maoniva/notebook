@@ -15,9 +15,7 @@ use interface_kit::{
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
-use notebook_notes_sidebar::{
-    NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenuItem, SwitcherLook,
-};
+use notebook_notes_sidebar::{NoteRowPress, NotesFound, NotesSidebarMenuItem};
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Worker};
@@ -32,6 +30,7 @@ mod chrome_values;
 mod new_note_control_view;
 mod note_list_values;
 mod notebook_view_leaf;
+mod notes_sidebar_values;
 mod readers;
 mod sidebar_chrome;
 mod sidebar_views;
@@ -44,8 +43,7 @@ type SharedShell = Rc<RefCell<NotebookShell>>;
 #[derive(Clone, Copy, Debug)]
 struct RootValues {
     interface: InterfaceValues,
-    notes_sidebar: Reactive<NotesSidebarLook>,
-    notebook_switcher: Reactive<SwitcherLook>,
+    notes_sidebar: notes_sidebar_values::NotesSidebarValues,
     note_list: note_list_values::NoteListValues,
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<RowReveal>>,
@@ -113,11 +111,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let note_list = note_list_values::NoteListValues::of(shell, interface.search_text);
     RootValues {
         interface,
-        notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
-        notebook_switcher: Reactive::new(
-            "notebook switcher look",
-            shell.borrow().notebook_switcher_look(),
-        ),
+        notes_sidebar: notes_sidebar_values::NotesSidebarValues::of(shell, note_list),
         note_list,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
@@ -360,14 +354,18 @@ impl NotebookApp {
         Self { shell, kit }
     }
 
-    /// How many times the derived value named `name` among the note list's look and rows has run, or `None` for any
-    /// other name.
+    /// How many times the derived value named `name` among the note list's look and rows, the notes sidebar's look
+    /// and the notebook switcher's look has run, or `None` for any other name.
     ///
     /// A derived value that runs again to the same result changes no frame, so this is how a test sees that it did not
     /// run for nothing.
     #[must_use]
     pub fn derived_value_runs(&self, name: &str) -> Option<u64> {
-        self.kit.values().note_list.runs_of(name)
+        let values = self.kit.values();
+        values
+            .note_list
+            .runs_of(name)
+            .or_else(|| values.notes_sidebar.runs_of(name))
     }
 
     fn shell(&self) -> Ref<'_, NotebookShell> {
