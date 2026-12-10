@@ -28,6 +28,22 @@ pub enum ToolbarStep {
     PressPlatformPasteControl,
 }
 
+impl ToolbarStep {
+    /// Whether the step is an expectation, rather than something done.
+    pub const fn is_expectation(&self) -> bool {
+        !matches!(
+            self,
+            Self::Covered(_)
+                | Self::Keyboard(_)
+                | Self::PlatformSelects(_)
+                | Self::PlatformAsksForEditMenu { .. }
+                | Self::PlatformDragsSelection { .. }
+                | Self::KeyboardFloatsCaret { .. }
+                | Self::PressPlatformPasteControl
+        )
+    }
+}
+
 /// A toolbar control as a script expects it: the name of its action, and whether it is on and enabled.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExpectedControl {

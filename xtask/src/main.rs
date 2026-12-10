@@ -2,11 +2,13 @@
 //! measurements that hold the program to its budgets, run as `cargo xtask speed`, a budget printed for a script
 //! that measures outside `xtask`, run as `cargo xtask speed-budget`, and the choices of the pull request's checks
 //! whether to run the real Worker's tests, run as `cargo xtask touches-sync`, and which crates to test, run as
-//! `cargo xtask tested-crates`.
+//! `cargo xtask tested-crates`, and the instruction count of each user interaction held to its baseline, run as
+//! `cargo xtask instruction-counts`.
 
 mod checks;
 mod dependency_graph;
 mod exceptions;
+mod instruction_counts;
 mod layers_file;
 mod number_claims;
 mod runner;
@@ -39,6 +41,9 @@ fn main() -> ExitCode {
         }
         Some((command, [name])) if command == "speed-budget" => print_speed_budget(name),
         Some((command, [])) if command == "touches-sync" => touches_sync::run(&root),
+        Some((command, count_arguments)) if command == "instruction-counts" => {
+            instruction_counts::run(&root, count_arguments)
+        }
         Some((command, base)) if command == "tested-crates" => tested_crates::run(&root, base),
         _ => {
             eprint!("{USAGE}");
@@ -50,6 +55,7 @@ fn main() -> ExitCode {
             }
             eprint!("\n{}", speed::usage());
             eprint!("\n{}", speed_budgets::usage());
+            eprint!("\n{}", instruction_counts::usage());
             eprint!(
                 "\nusage: cargo xtask touches-sync < <changed paths>\n  says yes when a push changes the sync Worker, \
                  the sync engine, the sync contract or what runs the real Worker's tests\n"
