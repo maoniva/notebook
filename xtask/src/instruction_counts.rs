@@ -7,19 +7,18 @@ use std::process::ExitCode;
 
 use baseline::{BASELINE_FILE, Baseline, Baselines};
 use rule::{
-    GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT, SHRINK_ALLOWED_HUNDREDTHS_OF_A_PERCENT, Standing,
-    change_hundredths, change_words, percentage_words,
+    GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT, change_hundredths, change_words, percentage_words,
 };
 
 /// The usage of `cargo xtask instruction-counts`.
 pub fn usage() -> String {
     format!(
         "usage: cargo xtask instruction-counts [--runs <n>] [--measured <file>] [--write <reason>]\n  \
-         counts each script of {} under Callgrind and fails when a count moves past its baseline in {BASELINE_FILE};\n  \
+         counts each script of {} under Callgrind and fails when a count grows past its baseline in {BASELINE_FILE};\n  \
          --runs counts each <n> times and prints the spread, holding the middle run to the baseline;\n  \
          --measured takes the counts from a file of \"<interaction> <instructions>\" lines, or of the lines this \
          prints for each count, in place of Callgrind;\n  \
-         --write sets each baseline the count moved past to the count, with the reason\n",
+         --write sets each baseline its count moved past, up or down, to the count, with the reason\n",
         measuring::SCRIPTS_FOLDER
     )
 }
@@ -136,9 +135,9 @@ fn write_moved(
             || measuring::script(root, &baseline.interaction).exists()
     });
     for (interaction, count) in counts {
-        let moved = baselines.of(interaction).is_none_or(|baseline| {
-            rule::standing(baseline.instructions, *count) != Standing::Within
-        });
+        let moved = baselines
+            .of(interaction)
+            .is_none_or(|baseline| rule::moved_past_the_allowance(baseline.instructions, *count));
         if moved {
             baselines.set(Baseline {
                 interaction: interaction.clone(),
@@ -165,19 +164,13 @@ fn judged(baselines: &Baselines, counts: &[(String, u64)], uncounted_allowed: bo
             "{interaction}: {count} instructions, {} on its baseline of {was}",
             change_words(was, *count)
         );
-        let change = percentage_words(change_hundredths(was, *count));
-        match rule::standing(was, *count) {
-            Standing::Within => {}
-            Standing::Grown => failures.push(format!(
-                "{interaction} grew to {count} instructions, {change} over its baseline of {was}, past the {} \
+        if rule::grew_past_the_allowance(was, *count) {
+            failures.push(format!(
+                "{interaction} grew to {count} instructions, {} over its baseline of {was}, past the {} \
                  allowed: make it do less, or raise its baseline in {BASELINE_FILE} with the reason it grew",
-                percentage_words(GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT.unsigned_abs())
-            )),
-            Standing::Shrunk => failures.push(format!(
-                "{interaction} shrank to {count} instructions, {change} under its baseline of {was}, past the {} \
-                 allowed: lower its baseline in {BASELINE_FILE} to {count}, with the reason it shrank",
-                percentage_words(SHRINK_ALLOWED_HUNDREDTHS_OF_A_PERCENT.unsigned_abs())
-            )),
+                percentage_words(change_hundredths(was, *count)),
+                percentage_words(GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT)
+            ));
         }
     }
     for baseline in &baselines.baselines {

@@ -52,7 +52,7 @@ fn a_count_grown_past_the_allowance_fails_and_names_its_interaction() {
 }
 
 #[test]
-fn a_count_shrunk_past_the_allowance_asks_for_its_baseline_to_be_lowered() {
+fn a_count_however_far_under_its_baseline_passes() {
     let outcome = compared(
         "instruction_counts_shrunk",
         BASELINE,
@@ -62,13 +62,37 @@ fn a_count_shrunk_past_the_allowance_asks_for_its_baseline_to_be_lowered() {
     assert_eq!(
         outcome.output,
         "launch-to-first-frame: 50000000 instructions, -16.67% on its baseline of 60000000\n\
-         typing-a-key: 1000000 instructions, +0.00% on its baseline of 1000000\n\
-         \n\
-         launch-to-first-frame shrank to 50000000 instructions, 16.67% under its baseline of 60000000, past the \
-         1.00% allowed: lower its baseline in crates/notebook-test-support/instruction-counts/baseline.txt to \
-         50000000, with the reason it shrank\n"
+         typing-a-key: 1000000 instructions, +0.00% on its baseline of 1000000\n"
     );
-    assert!(!outcome.succeeded);
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn writing_lowers_a_baseline_its_count_shrank_past_the_allowance_under() {
+    let fixture = Fixture::new("instruction_counts_lowered")
+        .file(BASELINE_FILE, BASELINE)
+        .file(
+            "measured.txt",
+            "launch-to-first-frame 50000000\ntyping-a-key 995000\n",
+        );
+
+    let outcome = fixture.instruction_counts(&[
+        "--measured",
+        "measured.txt",
+        "--write",
+        "the launch reads one note",
+    ]);
+
+    assert_eq!(
+        (outcome.succeeded, fixture.read(BASELINE_FILE)),
+        (
+            true,
+            "# interaction | instructions | why the count is what it is\n\
+             launch-to-first-frame | 50000000 | the launch reads one note\n\
+             typing-a-key | 1000000 | the first count\n"
+                .to_owned()
+        )
+    );
 }
 
 #[test]
