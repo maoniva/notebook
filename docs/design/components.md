@@ -998,7 +998,7 @@ a running animation declares a layer.
 - **How it moves**, `Motion`, is one of four:
   - `Motion::Eased(Ease)`, an eased move over a set time by an `Easing`, as today's `Eased`;
   - `Motion::Spring(SpringTimes)`, a damped spring of mass 1 given by the time one swing takes undamped and how
-    damped it is, as today's `SpringValue`: below critical damping it swings past its goal, at it and above it it
+    damped it is, as today's `SpringValue`: below critical damping it swings past its goal, at it and above it, it
     creeps there. The kit's spring is the theme's `panel_spring`,
     the sidebars' own: a swing of 320 ms at 85 hundredths of critical damping, which comes within a pixel of a move
     of 200 in about 0.4 s and passes its end by about half a hundredth of the distance;
