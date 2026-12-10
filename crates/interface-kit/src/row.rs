@@ -12,7 +12,10 @@ mod bar_drawing;
 mod row_view;
 mod segment_choice;
 
-pub use bar_drawing::{ShownControl, draw_control, draw_divider_line, draw_glass};
+pub use bar_drawing::{
+    ShownControl, control_fill_rect, draw_control, draw_divider_line, draw_glass, draw_raised_fill,
+    draw_segment_track, raised_fill_rect, segment_track_rect,
+};
 pub use row_view::{PlacedRow, bar_row};
 
 /// Controls and dividers laid out side by side in one row on a rounded bar of glass, which follows the pointer over
@@ -350,8 +353,9 @@ impl Row {
     }
 
     /// Adds the row to a display list: its shadow, see-through fill and hairline edge, then, clipped to the bar, its
-    /// dividers, the tracks of its segments, and each control's fill for how it looks, a ring if it is focused, and
-    /// its label or picture in the middle.
+    /// items from the leading end: a divider's line, the track and raised fill of a segmented control before its
+    /// segments, and each control's fill for how it looks, a ring if it is focused, and its label or picture in the
+    /// middle.
     pub fn draw(&self, display_list: &mut DisplayList) {
         self.draw_in(&self.theme, display_list);
     }

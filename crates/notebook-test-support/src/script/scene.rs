@@ -18,6 +18,7 @@ use crate::script::written_library::{
 };
 
 mod hosts;
+mod steps_ahead;
 
 pub use hosts::HostKind;
 use hosts::read_hosts;
@@ -58,7 +59,7 @@ pub struct Scene {
     /// Whether every host runs the script, or only the test host, as the scene line `test host only` says.
     pub where_it_runs: WhereItRuns,
     /// Where a script of `instruction-counts` starts counting: at the launch, as the scene line
-    /// `instructions counted from launch` says, or at its step `count instructions from here`.
+    /// `instructions counted from launch` says, or at its step `count instructions from here`, if it has either.
     pub counting_start: CountingStart,
 }
 
@@ -475,7 +476,7 @@ const fn counting_start(counted_from_launch: Option<()>) -> CountingStart {
     if counted_from_launch.is_some() {
         CountingStart::Launch
     } else {
-        CountingStart::Step
+        CountingStart::Never
     }
 }
 

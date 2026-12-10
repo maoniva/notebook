@@ -1,18 +1,31 @@
+use reactive_values::CheckSwitch;
+
 /// Where a script's instruction count starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CountingStart {
     /// At the launch: the app made and its host opened, and every step after.
     Launch,
-    /// At the step `count instructions from here`, if the script has one.
+    /// At the step `count instructions from here`.
     Step,
+    /// Nowhere: the script counts nothing.
+    Never,
 }
 
 impl CountingStart {
+    /// The check switch of a run: off in one that counts, since the app that ships never works its derived values out
+    /// again to check them.
+    pub const fn check_switch(self) -> CheckSwitch {
+        match self {
+            Self::Launch | Self::Step => CheckSwitch::Off,
+            Self::Never => CheckSwitch::On,
+        }
+    }
+
     /// Runs `launch`, counted when the count starts at the launch.
     pub fn launch<T>(self, launch: impl FnOnce() -> T) -> T {
         match self {
             Self::Launch => counted_step(launch),
-            Self::Step => launch(),
+            Self::Step | Self::Never => launch(),
         }
     }
 }

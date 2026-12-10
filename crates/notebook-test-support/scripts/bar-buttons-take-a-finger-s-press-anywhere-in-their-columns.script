@@ -28,10 +28,10 @@ finger up at 51.5 54
 refresh
 expect text "Pressed Bold" is plain
 
-expect button "Undo" at 145 25, 26 by 26
-finger down at 171 54
+expect button "Undo" at 240 25, 26 by 26
+finger down at 266 54
 expect handled
-finger up at 171 54
+finger up at 266 54
 refresh
 expect text "Pressed Bold" is plain
 finger down at 30 58

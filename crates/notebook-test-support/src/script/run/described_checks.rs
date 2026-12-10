@@ -8,6 +8,7 @@ use crate::script::described_steps::{
 };
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
 use crate::script::pointer_place::PointerPlace;
+use crate::script::steps::{InputStep, Step};
 use crate::script::touch_steps::{Finger, TouchStep};
 
 impl ScriptRun {
@@ -15,23 +16,9 @@ impl ScriptRun {
         let descriptions = self.host.app().control_descriptions();
         let described = descriptions.as_slice();
         match step {
-            DescribedStep::Mouse(pointer_step, name) => {
-                let at = middle_of(one_control(described, name)?, name)?;
-                let outcome = self.use_mouse(*pointer_step, PointerPlace::At(at))?;
-                self.last_outcome = Some(outcome);
-                Ok(())
-            }
-            DescribedStep::Tap(name) => {
-                let at = middle_of(one_control(described, name)?, name)?;
-                self.take_touch_step(&TouchStep::Tap(at))
-            }
-            DescribedStep::FingerDown(name) => {
-                let at = middle_of(one_control(described, name)?, name)?;
-                self.take_touch_step(&TouchStep::Finger {
-                    finger: Finger::First,
-                    phase: PointerPhase::Down,
-                    at,
-                })
+            DescribedStep::Mouse(..) | DescribedStep::Tap(_) | DescribedStep::FingerDown(_) => {
+                let at_its_place = self.described_step_at_its_place(step)?;
+                self.take_one_uncounted(&at_its_place)
             }
             DescribedStep::Expect(expectation) => check_described(described, expectation),
             DescribedStep::ExpectFocusDrawn(name) => check_focus_drawn(
@@ -47,6 +34,29 @@ impl ScriptRun {
                 check_field_selection(self.host.app().dialog_field_selection(), *anchor, *head)
             }
         }
+    }
+
+    pub(super) fn described_step_at_its_place(&self, step: &DescribedStep) -> Result<Step, String> {
+        let middle = |name: &ControlName| {
+            let descriptions = self.host.app().control_descriptions();
+            middle_of(one_control(descriptions.as_slice(), name)?, name)
+        };
+        Ok(match step {
+            DescribedStep::Mouse(pointer_step, name) => {
+                let at = PointerPlace::At(middle(name)?);
+                Step::Input(InputStep::Pointer(*pointer_step, at))
+            }
+            DescribedStep::Tap(name) => Step::Touch(TouchStep::Tap(middle(name)?)),
+            DescribedStep::FingerDown(name) => Step::Touch(TouchStep::Finger {
+                finger: Finger::First,
+                phase: PointerPhase::Down,
+                at: middle(name)?,
+            }),
+            DescribedStep::Expect(_)
+            | DescribedStep::ExpectFocusDrawn(_)
+            | DescribedStep::ExpectFocusNotDrawn(_)
+            | DescribedStep::ExpectFieldSelection { .. } => Step::Described(step.clone()),
+        })
     }
 
     pub(super) fn check_every_control_labelled(&self) -> Result<(), String> {

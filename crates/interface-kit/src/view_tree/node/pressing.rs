@@ -39,7 +39,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Whether a pointer of `kind` at `point` is over the view at `path` as its press counts it, or `None` when that
-    /// view is not in the tree or not shown.
+    /// view is not in the tree or hidden. A view counts only where the views around it that clip it show it.
     pub fn press_of_path_is_over(
         &self,
         path: u64,
@@ -50,7 +50,11 @@ impl<A: Clone + 'static> Node<A> {
             return None;
         }
         if self.path == path {
-            return Some(self.rect.contains(point));
+            return Some(
+                self.rect
+                    .overlap(self.shown_area)
+                    .is_some_and(|shown| shown.contains(point)),
+            );
         }
         let over = self
             .children

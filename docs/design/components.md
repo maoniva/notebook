@@ -94,9 +94,10 @@ read, and the check fails screen code that calls it too, as it does `set_up_in_s
 
 - **The check switch.** While it is on, every live derived value that is up to date is worked out again at the end of
   each frame, and the frame fails naming the first whose result differs from the kept one: a read that went untracked.
-  Every script runs with it on. A derived value not read since the last write or drop is skipped: it has no kept
-  result for this revision to compare. The next read brings it up to date, and the check covers it from then. Working a
-  value out again does not count as one of its runs, though a derived value it reads may be brought up to date.
+  Every script runs with it on, except one that counts instructions (`scripts.md`, "Scripts that count instructions").
+  A derived value not read since the last write or drop is skipped: it has no kept result for this revision to
+  compare. The next read brings it up to date, and the check covers it from then. Working a value out again does not
+  count as one of its runs, though a derived value it reads may be brought up to date.
 - **A write made while a derived value runs** panics in debug builds, naming the value written and the derived value
   that ran. A derived value has no effects.
 - **The time limit** (#325): a derived value, or a worker value's inputs, whose own run takes longer than the limit
@@ -954,16 +955,30 @@ by the ticket that builds it.
   and as tall as a control with the theme's room above and below; it draws its glass, cuts its items to its capsule
   through `clips_rounded`, and takes a mouse's press between its items, so nothing under it does. A button view is as
   large as the old `Button` it shows, draws its fill for what the pointer does to it, held, on or hovered, and its
-  label or picture as the old row draws them, so a bar draws as the old row of the same items draws; it is described by
-  the button's role and label, and as on while its property is true, so a script finds it as it found the old one. A
-  button sends its action with `on_release(action)`: the kit holds it while a primary press on it stays over it, sends
-  the action when that press is let go over the view's place then, while the view is still there, and nothing when it
-  is let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a press hovers
-  no view while it does. To match, the old row now draws its dividers among its controls in item order rather than all
-  before them, which changes no pixel since they never overlap. A button takes the keyboard's focus as any described
-  view does, so it needs a name of its own. A plus on a button lies on the device pixels, by the drawing context's
-  `device_scale`, and is drawn again when that changes. Still to come: scrolling sideways, and segmented controls with
-  their sliding raised fill (`docs/not-yet.md`).
+  label or picture as the old row draws them, so a bar draws as the old row of the same items draws; it is described
+  by the button's role and label, and as on while its property is true, so a script finds it as it found the old one.
+  A button sends its action with `on_release(action)`: the kit holds it while a primary press on it stays over it,
+  sends the action when that press is let go over the view's place then, while the view is still there, and nothing
+  when it is let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a
+  press hovers no view while it does. To match, the old row now draws its dividers among its controls in item order
+  rather than all before them, and each segmented control's track and raised fill just before its segments, which
+  changes no pixel since the items never overlap. A button takes the keyboard's focus as any described view does, so
+  it needs a name of its own. A plus on a button lies on the device pixels, by the drawing context's `device_scale`,
+  and is drawn again when that changes. `scrolled_bar(theme, top_left, opacity, BarScroll { scroller, width,
+  offset_kept_in }, items)` is the same bar as wide as a property says (#616), which scrolls its items sideways
+  through a `scroll_view` cut to its capsule when they are wider: in the host's scroller of that name, with no scroll
+  bar, or by a wheel, a trackpad and a finger's drag over it, and writes how far into `offset_kept_in` if given one. A
+  press held on a button that a scroll view takes over for a finger's drag is let go and sends nothing. A mouse's
+  press is over its button where the button shows, so it follows the button as the bar scrolls and ends at the bar's
+  edge. A button scrolled partly out is described cut to the bar, and one wholly out at the bar's nearer end with no
+  width, as the old row's is. `bar_segmented_control(theme, chosen, segments)` (#617) is an item too: `segments`, each
+  a name, a `Button::segment` and the action it sends, side by side with no gap on one track, after the theme's
+  `segment_lead`. The segment a property gives by its index is described as on and drawn on a raised fill, a view of
+  its own under the segments that slides when the choice changes, on an animated value by `Motion::EasedFromRest` over
+  the theme's `segment_slide_millis`: only that view draws again, and frames are asked for only while it moves. With
+  no segment chosen before, or the control shown afresh, the fill is in place at once. It draws itself at its place,
+  and is no moved group, since a group's place is rounded to whole device pixels and the old row's fill slides through
+  the places between.
   - **A disabled button** (#615), one whose `enabled` property is false, is a view with `enabled_from`, which any view
     may have: while it is false the view takes no press from the pointer or a key and is described as disabled, so Tab
     passes it. A press on it is taken, so nothing under it is pressed, and sends nothing. The button draws its label or
@@ -1044,8 +1059,11 @@ a running animation declares a layer.
     shorter one the share of it that its distance is of a unit, so a fade turned back goes back from where it was over
     its share of the time; and `Motion::SpringFromRest(Spring)` (#337), a spring that starts still from where the
     value is and is cut off at its goal at the spring's settle time, as Core Animation's springs are given. Both start
-    still whatever speed the value had, the one exception to "Interrupting" below, since the bar they move follows
+    still whatever speed the value had, an exception to "Interrupting" below, since the bar they move follows
     the platforms' menus, which start so (`docs/design/toolbar.md`, "How it comes and goes");
+  - `Motion::EasedFromRest(Ease)` (#617), an eased move over its whole time, whatever its distance, that starts still
+    too, for a segmented control's raised fill, which turned on mid slide eases out afresh from where it is
+    (`docs/design/toolbar.md`, "The headings' raised fill slides");
 - **Interrupting.** A new goal, given while the value moves, starts a new move from where the value is at that
   frame's time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring takes the
   speed as its own. A coast is the one exception: its speed is the one that brings it to its goal, so it keeps the

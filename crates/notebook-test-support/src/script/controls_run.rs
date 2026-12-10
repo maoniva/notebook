@@ -43,7 +43,7 @@ pub struct ControlsRun {
 impl ControlsRun {
     /// Starts the test app on the scene's page under `host`.
     pub fn start(scene: &Scene, page: ControlsPage, host: HostKind) -> Self {
-        check_every_value();
+        set_value_checks(CheckSwitch::On);
         let app = ControlsApp::new(page);
         let state = scene.host_state(host);
         let mut run = Self {
@@ -419,8 +419,8 @@ fn not_on_a_page() -> String {
     "a page of controls takes no such step: it is one for the notebook".to_owned()
 }
 
-pub(super) fn check_every_value() {
-    set_check_switch(CheckSwitch::On);
+pub(super) fn set_value_checks(switch: CheckSwitch) {
+    set_check_switch(switch);
     set_time_limit_clock(stopped_clock);
 }
 

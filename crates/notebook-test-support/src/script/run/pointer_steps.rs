@@ -49,7 +49,7 @@ impl ScriptRun {
         })
     }
 
-    fn point_of(&self, place: PointerPlace) -> Result<Point, String> {
+    pub(super) fn point_of(&self, place: PointerPlace) -> Result<Point, String> {
         match place {
             PointerPlace::At(point) => Ok(point),
             PointerPlace::OnControlFor(name) => self
