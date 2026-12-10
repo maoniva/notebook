@@ -1,0 +1,10 @@
+# The launch on a library of the small recipe, with the sidebars a first launch opens, to its first frame.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+instructions counted from launch
+
+refresh
+expect frame

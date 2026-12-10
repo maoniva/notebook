@@ -1,0 +1,15 @@
+# A choice of another notebook in the notebook switcher's menu, with the save and the read it waits for, to its
+# frame.
+library notebooks
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+click menu button "Journal"
+refresh
+count instructions from here
+click menu item "Recipes"
+refresh
+expect menu button "Recipes" reads "2 notes"

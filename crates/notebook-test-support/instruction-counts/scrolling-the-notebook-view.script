@@ -1,0 +1,14 @@
+# Ten turns of the wheel over the notebook view of the large generated library, three lines each, each with its
+# frame and the reads of blocks it sends storage.
+library large
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+scroll 3 lines up
+refresh
+count instructions from here
+repeat 10 times, scroll 3 lines up, refresh
+expect frame

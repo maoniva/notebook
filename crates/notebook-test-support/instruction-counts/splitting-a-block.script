@@ -1,0 +1,17 @@
+# Return in the middle of a block, splitting it in two, with its frame.
+note
+  body "Eggs"
+note
+  body "Milk and bread from the bakery on the corner"
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for move word left
+refresh
+count instructions from here
+press key return
+refresh
+expect note 2 blocks body "Milk and bread from the bakery on the ", body "corner"
