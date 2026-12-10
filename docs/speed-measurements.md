@@ -345,7 +345,10 @@ the order they run; the new parts are those of #555 and #556, whose names in the
 `advance_animations`, `tell_wrapped_of_views` and `copy_last_frame`, are the code's `advance_wrapped_and_scrollers`,
 `tell_wrapped_of_views_and_end_stale_focus_wait` and `keep_frame_copy` here, and #543's parts are here to read them
 beside. The parts inside `apply_key` and `stamp_values`, #543's and #544's, are as in "The parts of a typed key" above
-and "The values a stamp builds only to compare" below, and are left out here.
+and "The values a stamp builds only to compare" below, and are left out here. #599 renamed two of these parts:
+`advance_wrapped_and_scrollers` is now `advance_leaves_and_scrollers`, and
+`tell_wrapped_of_views_and_end_stale_focus_wait` is now `tell_views_followers_and_end_stale_focus_wait`; the measured
+rows here keep the names they were measured under.
 
 | Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
 |---|---|---|---|---|---|---|---|
@@ -525,11 +528,13 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
 - `notebook-app` times `draw_notebook_view_when_due` inside each stamp, recorded for every stamp whether it draws or
   not, since a stamp with no drawing due or with the drawn frame kept returns at once, so a near-zero time there
   cannot be told from a fast drawing (#548), and each value the stamp builds only to compare with the kept one, the
-  toolbar's descriptions and the shell's four and the note list's look (#544). The values it still builds on every
-  stamp untimed (the notes sidebar's look, the notebook switcher's look and the toolbar's four placed rows), the facts
-  it only copies and compares, and the rest of the stamp are no part of their own, so their time is the stamp's less
-  its parts. The composition, the search text and the info sidebar's notes and look are compared in place with the
-  values the app keeps and built only when they differ (#596), so no part times them.
+  toolbar's descriptions and the shell's four (#544); the note list's look is a derived value since #595, worked out
+  outside the stamp. The values it still builds on every stamp untimed (the notes sidebar's look, the notebook
+  switcher's look, the toolbar's four placed rows and the note list's look's sources, the strip's fades over it and
+  clones of its open menus and dialog), the facts it only copies and compares, and the rest of the stamp are no part
+  of their own, so their time is the stamp's less its parts. The composition, the search text and the info sidebar's
+  notes and look are compared in place with the values the app keeps and built only when they differ (#596), so no
+  part times them.
 - The Linux host times its own work around the app, each a part of its own (#556): `take_app_requests` of `WindowHost`
   after each event it passes the app and each frame, and wherever else the host takes the app's requests (after typing
   a key the app ignores, after the part `type_over_selection`, and in its input method's handling), its check for a

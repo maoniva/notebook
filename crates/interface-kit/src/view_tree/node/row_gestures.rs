@@ -121,9 +121,9 @@ impl<A: Clone + 'static> Node<A> {
             .rev()
             .find_map(|child| child.press_target_at(point))
             .or_else(|| {
-                self.press.as_ref().map(|action| PressTarget {
+                self.press.as_ref().map(|press| PressTarget {
                     path: self.path,
-                    action,
+                    action: &press.action,
                     haptic: self.haptic_on_press,
                     is_row: self.row_key.is_some(),
                 })

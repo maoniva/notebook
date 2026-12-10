@@ -3,7 +3,7 @@ use text_layout::Fonts;
 
 use super::{LaidOutItem, MenuFrom, MenuItem, MenuItemKey, Panel};
 use crate::Theme;
-use crate::list::{cut_to_width, width_of};
+use crate::one_line::{cut_to_width, width_of};
 
 pub fn room_inside(within: Rect, theme: &Theme) -> Rect {
     let edge = f32::from(theme.sizes.menu_edge_room);

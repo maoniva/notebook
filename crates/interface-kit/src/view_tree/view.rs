@@ -25,21 +25,15 @@ mod overlay_views;
 
 pub use overlay_views::{OnSecondaryPress, ShownWhen};
 mod paste_control_views;
+mod press_views;
+
+pub use press_views::{Clipping, PressSends, ViewPressParts};
 mod timed_views;
 
 pub use timed_views::VisitTiming;
 
 pub use motion_views::{Drag, ViewMotion, animation, animation_with};
 pub use paste_control_views::paste_control_slot;
-
-/// Whether a view cuts what the views inside it show to its own rectangle.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Clipping {
-    /// The views inside it show wherever they lie.
-    Free,
-    /// They show, are described and are taken only inside its rectangle.
-    ToOwnRect,
-}
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 
@@ -95,7 +89,7 @@ pub struct View<A> {
     pub(crate) leaf: Option<Rc<dyn Leaf<A>>>,
     pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
     pub(crate) looks: Vec<Look>,
-    pub(crate) press: Option<Sent<A>>,
+    pub(crate) press: Option<ViewPressParts<A>>,
     pub(crate) haptic_on_press: Option<Haptic>,
     pub(crate) on_key: Option<OnKey<A>>,
     pub(crate) on_described_key: Option<OnDescribedKey<A>>,
@@ -285,21 +279,6 @@ impl<A> View<A> {
         self
     }
 
-    /// The view sending `action` when pressed, unless a view over it takes the press first.
-    #[must_use]
-    pub fn on_press(mut self, action: A) -> Self {
-        self.press = Some(Sent::Action(action));
-        self
-    }
-
-    /// The view asking the host to play `haptic` when its press sends its action, by the pointer or by Return or
-    /// Space while it has the keyboard's focus, on a host that plays haptics.
-    #[must_use]
-    pub const fn haptic_on_press(mut self, haptic: Haptic) -> Self {
-        self.haptic_on_press = Some(haptic);
-        self
-    }
-
     /// The view having the keyboard's focus when the app starts, and getting it back on Escape or when the focused
     /// view is gone or disabled: the view itself if it is described, or the first control its leaf describes. A view
     /// that describes nothing at the start, such as one shown only once the app's data loads, gets the focus after the
@@ -307,14 +286,6 @@ impl<A> View<A> {
     #[must_use]
     pub const fn focused_at_start(mut self) -> Self {
         self.focused_at_start = true;
-        self
-    }
-
-    /// The view cutting what the views inside it show, are described at and take to its own rectangle, as a scroll view
-    /// does.
-    #[must_use]
-    pub const fn clips(mut self) -> Self {
-        self.clipping = Clipping::ToOwnRect;
         self
     }
 

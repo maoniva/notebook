@@ -71,7 +71,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         if self
             .held_press
-            .is_some_and(|press| press.pointer == pointer.pointer)
+            .is_some_and(|press| press.holds(pointer.pointer))
+            || self.release_press_held_by(pointer.pointer)
         {
             self.let_panes_go_of_unpanned_touch(pointer.pointer);
         }
@@ -103,9 +104,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(finger_pan) = &parts.finger_pan else {
             return false;
         };
-        let response = parts
-            .place
-            .take_finger(&parts.shares, pointer, may_pan, time);
+        let response = parts.place.take_finger(pointer, may_pan, time);
         if response.pan_started {
             self.cancel_finger_under_panes(pointer, time);
             self.requests

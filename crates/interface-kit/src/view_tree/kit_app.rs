@@ -36,11 +36,12 @@ mod event_kinds;
 mod focus_at_start;
 mod following;
 mod frame_parts;
+mod held_presses;
 mod leaf_events;
 mod leaf_hover;
 mod overlay_events;
 mod panes_fingers;
-mod reading;
+mod readers;
 mod row_holds;
 mod timed_parts;
 mod views_among_wrapped;
@@ -69,18 +70,6 @@ impl<A> Clone for LeafHold<A> {
 impl<A> LeafHold<A> {
     fn holds(&self, pointer: PointerId) -> bool {
         self.last_event.pointer == pointer
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct HeldPress {
-    pointer: PointerId,
-    held: Reactive<bool>,
-}
-
-impl HeldPress {
-    fn holds(&self, pointer: PointerId) -> bool {
-        self.pointer == pointer
     }
 }
 
@@ -146,7 +135,8 @@ pub struct KitApp<M, V, A> {
     requests: KitRequests<A>,
     leaf_hold: Option<LeafHold<A>>,
     hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
-    held_press: Option<HeldPress>,
+    held_press: Option<held_presses::HeldPress>,
+    release_press: Option<held_presses::ReleasePress<A>>,
     text_input_control: Option<ControlId>,
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<String>,
@@ -219,6 +209,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             leaf_hold: None,
             hovered_leaf: None,
             held_press: None,
+            release_press: None,
             text_input_control: None,
             lent_document: None,
             drawn_again: Vec::new(),

@@ -16,8 +16,8 @@
 //! area between a middle part and a sidebar on each side, which open and close on a [`SpringValue`], drag wider and
 //! narrower by their inner edges, and ask the host for a wider window when there is no room; the views those sidebars
 //! hold lie in [`side_panels`], moved by their groups' offsets. [`panes`] lays panes side by side, moved only by their
-//! group offset: a finger pans between them, they settle on one, and [`Panes`] shows the one asked for. A [`List`] shows rows of one
-//! height in a column that scrolls, builds only the rows on screen, marks one and reveals a row over an [`Eased`] scroll. A [`DrawnHeaderButton`] is
+//! group offset: a finger pans between them, they settle on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one
+//! height in a column that scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A [`DrawnHeaderButton`] is
 //! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`Calendar`] shows a month to choose a day from, and a
 //! [`CalendarPanel`] holds one with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose
 //! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
@@ -26,6 +26,7 @@
 mod animation;
 mod bar_coming;
 mod bar_motion;
+mod bar_views;
 mod button;
 mod calendar;
 mod calendar_panel;
@@ -37,8 +38,8 @@ mod easing;
 mod fade;
 mod header_button;
 mod keyboard_focus;
-mod list;
 mod menu;
+mod one_line;
 mod outline;
 mod panes;
 mod picture;
@@ -58,6 +59,7 @@ pub use animation::{
 };
 pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
+pub use bar_views::{bar, bar_button, bar_divider};
 pub use button::{Button, ButtonShape, Letters};
 pub use calendar::{
     Calendar, CalendarContent, CalendarDay, CalendarResponse, CalendarWords, Weekday,
@@ -79,16 +81,13 @@ pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
 pub use header_button::{DrawnHeaderButton, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
-pub use list::{
-    List, ListActivation, ListPlace, ListResponse, ListRow, ListRowLines, ListRowLook, RowAction,
-    RowActionShows, RowSwipeAction, cut_to_width, draw_list_row_action, list_row_action_places,
-};
 pub use menu::{
     Menu, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening,
     MenuResponse, MenuShown, menu,
 };
+pub use one_line::cut_to_width;
 pub use outline::rounded_path;
-pub use panes::{Pane, PanePlace, Panes, PanesPlace, PanesRoom, panes, panes_place};
+pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PlacedRow, PointerLook, Row, RowItem, RowResponse, bar_row};
 pub use scroll_view::{
@@ -106,10 +105,12 @@ pub use text_field::{
 };
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
-    Alignment, Children, Direction, DrawContext, FocusRequest, FocusSeen, GroupNumbers, KitApp,
-    KitParts, LayerKind, Leaf, LeafContext, Length, ListLook, ListRooms, ListRows, Placing,
-    Property, RowGlide, RowReveal, RowSwipe, ScrollViewOptions, Store, StoreParts, Style, TextLook,
-    View, ViewsSeen, WrappedControl, WrappedFocusRequest, WrappedShared, animation, animation_with,
-    button, column, component, cut_text, leaf, list, paste_control_slot, row, scroll_view,
-    shown_when, store, text, views_by_key, with_kit_fonts, wrapped,
+    Alignment, Children, Direction, DrawContext, FocusRequest, FocusRequestWithRaise, FocusSeen,
+    GroupNumbers, KitApp, KitParts, LayerKind, Leaf, LeafContext, LeafSharedState, Length,
+    ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows, Placing, Property,
+    RowAction, RowActionShows, RowGlide, RowReveal, RowSwipe, ScrollViewOptions, Store, StoreParts,
+    Style, TextLook, View, ViewsSeen, WrappedControl, animation, animation_with, button, column,
+    component, cut_text, draw_list_row_action, leaf, list, list_row_action_places,
+    paste_control_slot, row, scroll_view, shown_when, store, text, views_by_key, with_kit_fonts,
+    wrapped,
 };

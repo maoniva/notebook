@@ -20,3 +20,4 @@ geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 interface-kit = { path = "../interface-kit" }
 reactive-values = { path = "../reactive-values" }
+text-layout = { path = "../text-layout" }

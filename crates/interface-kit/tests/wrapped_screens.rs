@@ -7,7 +7,7 @@ use host_contract::{
     App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, PointerPhase,
 };
 use interface_kit::{
-    KitApp, KitParts, Placing, Style, View, WrappedControl, WrappedShared, column, wrapped,
+    KitApp, KitParts, LeafSharedState, Placing, Style, View, WrappedControl, column, wrapped,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -25,7 +25,7 @@ type ScreensApp = KitApp<Rc<RefCell<Screens>>, ScreenValues, NoAction>;
 #[derive(Clone, Copy)]
 struct ScreenValues {
     presses: Reactive<Vec<u32>>,
-    screens: WrappedShared<Screens>,
+    screens: LeafSharedState<Screens>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -85,7 +85,7 @@ fn press_numbers(screens: &Rc<RefCell<Screens>>) -> Vec<u32> {
 fn make_values(screens: &Rc<RefCell<Screens>>) -> ScreenValues {
     ScreenValues {
         presses: Reactive::new("presses", press_numbers(screens)),
-        screens: WrappedShared::new("screens", Rc::clone(screens)),
+        screens: LeafSharedState::new("screens", Rc::clone(screens)),
     }
 }
 

@@ -97,9 +97,9 @@ impl NoteListLook {
 #[derive(Debug)]
 pub struct NoteListProps<A> {
     /// How it shows.
-    pub look: Reactive<NoteListLook>,
+    pub look: Derived<NoteListLook>,
     /// Its rows while it is not searched.
-    pub rows: Reactive<Vec<NoteRow>>,
+    pub rows: Derived<Vec<NoteRow>>,
     /// The search, holding the rows it shows while it is searched.
     pub found: Worker<NotesFound>,
     /// The key of the marked row.
@@ -367,7 +367,7 @@ fn row_action_view<A: Clone + 'static>(slot_props: SlotProps<A>) -> View<A> {
 
 fn action_shown(
     data: Reactive<NoteRow>,
-    look: Reactive<NoteListLook>,
+    look: Derived<NoteListLook>,
     slot: ActionSlot,
 ) -> Derived<ActionShown> {
     derived("note row action shown", move || {
@@ -408,7 +408,7 @@ struct WordsShown {
     theme: Theme,
 }
 
-fn first_empty_words<A: 'static>(look: Reactive<NoteListLook>) -> View<A> {
+fn first_empty_words<A: 'static>(look: Derived<NoteListLook>) -> View<A> {
     empty_words(derived("note list empty words", move || {
         look.with(|look| WordsShown {
             words: look.empty_words.first().cloned(),
@@ -418,7 +418,7 @@ fn first_empty_words<A: 'static>(look: Reactive<NoteListLook>) -> View<A> {
     .named("note list empty words")
 }
 
-fn second_empty_words<A: 'static>(look: Reactive<NoteListLook>) -> View<A> {
+fn second_empty_words<A: 'static>(look: Derived<NoteListLook>) -> View<A> {
     empty_words(derived("note list empty hint", move || {
         look.with(|look| WordsShown {
             words: look.empty_words.get(1).cloned(),

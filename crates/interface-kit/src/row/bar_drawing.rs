@@ -1,7 +1,7 @@
 use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 
-use super::{PointerLook, Row, RowItem};
+use super::{ControlLook, PointerLook, Row, RowItem};
 use crate::button::Face;
 use crate::outline::{QUARTER_CIRCLE_CONTROL, inset};
 use crate::plus::{ControlPlace, draw_plus};
@@ -11,20 +11,7 @@ impl Row {
     pub(super) fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
         let rect = self.rect();
         let radius = rect.size.height / 2.0;
-        display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
-            rect,
-            corner_radius: radius,
-            drop: f32::from(theme.sizes.row_shadow_drop),
-            blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
-            colour: theme.row_shadow,
-        }));
-        rounded(display_list, rect, radius, theme.row_fill);
-        let edge_width = f32::from(theme.sizes.row_edge_width);
-        display_list.push(DisplayItem::StrokePath {
-            path: capsule_path(inset(rect, edge_width / 2.0)),
-            width: edge_width,
-            colour: theme.row_edge,
-        });
+        draw_glass(theme, rect, display_list);
         let mut inside = DisplayList::new();
         self.draw_segment_tracks(theme, &mut inside);
         for rect in self.segment_choice_rects() {
@@ -35,13 +22,14 @@ impl Row {
                 theme.segment_on_fill,
             );
         }
+        let mut control = 0;
         for (index, item) in self.items.iter().enumerate() {
             if *item == RowItem::Divider {
                 self.draw_divider(theme, index, &mut inside);
+            } else {
+                self.draw_control_at(theme, control, &mut inside);
+                control += 1;
             }
-        }
-        for index in 0..self.control_count() {
-            self.draw_control(theme, index, &mut inside);
         }
         display_list.push(DisplayItem::Clip {
             rect,
@@ -51,20 +39,13 @@ impl Row {
     }
 
     fn draw_divider(&self, theme: &Theme, item: usize, display_list: &mut DisplayList) {
-        let sizes = &theme.sizes;
         let (start, _) = self.item_spans()[item];
-        let height = f32::from(sizes.divider_height);
         let middle = self.rect().origin.y + self.rect().size.height / 2.0;
-        display_list.push(DisplayItem::FillRect {
-            rect: Rect::new(
-                Point::new(
-                    self.content_left() + start + f32::from(sizes.divider_side_room),
-                    middle - height / 2.0,
-                ),
-                Size::new(f32::from(sizes.divider_width), height),
-            ),
-            colour: theme.divider,
-        });
+        draw_divider_line(
+            theme,
+            Point::new(self.content_left() + start, middle),
+            display_list,
+        );
     }
 
     fn draw_segment_tracks(&self, theme: &Theme, display_list: &mut DisplayList) {
@@ -110,7 +91,7 @@ impl Row {
         ))
     }
 
-    fn draw_control(&self, theme: &Theme, index: usize, display_list: &mut DisplayList) {
+    fn draw_control_at(&self, theme: &Theme, index: usize, display_list: &mut DisplayList) {
         let (Some(button), Some(rect), Some(look)) = (
             self.button(index),
             self.control_rect(index),
@@ -125,30 +106,97 @@ impl Row {
         } else {
             rect
         };
-        let radius = fill_rect.size.width.min(fill_rect.size.height) / 2.0;
-        let fill = match (look.pointer, look.on, button.shape) {
-            (PointerLook::Held, _, _) => Some(theme.held_fill),
-            (_, true, ButtonShape::Square | ButtonShape::Worded) => Some(theme.on_fill),
-            (PointerLook::Hovered, false, _) => Some(theme.hovered_fill),
-            (_, true, ButtonShape::Segment) | (PointerLook::Away, false, _) => None,
-        };
-        if let Some(fill) = fill {
-            rounded(display_list, fill_rect, radius, fill);
-        }
-        if look.focused {
-            let ring = f32::from(theme.sizes.focus_ring_width);
-            display_list.push(DisplayItem::StrokePath {
-                path: capsule_path(inset(rect, ring / 2.0)),
-                width: ring,
-                colour: theme.focus_ring,
-            });
-        }
         let place = ControlPlace {
             rect,
             device_scale: self.device_scale,
         };
-        draw_face(theme, button, place, display_list);
+        let control = ShownControl {
+            button,
+            place,
+            fill_rect,
+            look,
+        };
+        draw_control(theme, control, display_list);
     }
+}
+
+/// Adds a bar's glass to a display list: its shadow, see-through fill and hairline edge, rounded to a capsule.
+pub fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
+    let radius = rect.size.height / 2.0;
+    display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
+        rect,
+        corner_radius: radius,
+        drop: f32::from(theme.sizes.row_shadow_drop),
+        blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
+        colour: theme.row_shadow,
+    }));
+    rounded(display_list, rect, radius, theme.row_fill);
+    let edge_width = f32::from(theme.sizes.row_edge_width);
+    display_list.push(DisplayItem::StrokePath {
+        path: capsule_path(inset(rect, edge_width / 2.0)),
+        width: edge_width,
+        colour: theme.row_edge,
+    });
+}
+
+/// Adds a divider's line to a display list, for a divider whose room starts at `start_and_middle`'s x, centred on its
+/// y.
+pub fn draw_divider_line(theme: &Theme, start_and_middle: Point, display_list: &mut DisplayList) {
+    let sizes = &theme.sizes;
+    let height = f32::from(sizes.divider_height);
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(
+            Point::new(
+                start_and_middle.x + f32::from(sizes.divider_side_room),
+                start_and_middle.y - height / 2.0,
+            ),
+            Size::new(f32::from(sizes.divider_width), height),
+        ),
+        colour: theme.divider,
+    });
+}
+
+/// A control of a bar as it is drawn: its button, its place, where its fill goes and how it looks.
+#[derive(Clone, Copy, Debug)]
+pub struct ShownControl<'button> {
+    /// Its button.
+    pub button: &'button Button,
+    /// Where it is, and the device scale it is drawn for.
+    pub place: ControlPlace,
+    /// Where its fill goes: its place, or a segment's raised fill.
+    pub fill_rect: Rect,
+    /// How it looks.
+    pub look: ControlLook,
+}
+
+/// Adds a control of a bar to a display list: its fill for how it looks, a ring if it is focused, and its label or
+/// picture in the middle of its place.
+pub fn draw_control(theme: &Theme, control: ShownControl<'_>, display_list: &mut DisplayList) {
+    let ShownControl {
+        button,
+        place,
+        fill_rect,
+        look,
+    } = control;
+    let radius = fill_rect.size.width.min(fill_rect.size.height) / 2.0;
+    let fill = match (look.pointer, look.on, button.shape) {
+        (PointerLook::Held, _, _) => Some(theme.held_fill),
+        (_, true, ButtonShape::Square | ButtonShape::Worded) => Some(theme.on_fill),
+        (PointerLook::Hovered, false, _) => Some(theme.hovered_fill),
+        (_, true, ButtonShape::Segment) | (PointerLook::Away, false, _) => None,
+    };
+    if let Some(fill) = fill {
+        rounded(display_list, fill_rect, radius, fill);
+    }
+    if look.focused {
+        let ring = f32::from(theme.sizes.focus_ring_width);
+        display_list.push(DisplayItem::StrokePath {
+            path: capsule_path(inset(place.rect, ring / 2.0)),
+            width: ring,
+            colour: theme.focus_ring,
+        });
+    }
+    draw_face(theme, button, place, display_list);
 }
 
 fn draw_face(theme: &Theme, button: &Button, place: ControlPlace, display_list: &mut DisplayList) {

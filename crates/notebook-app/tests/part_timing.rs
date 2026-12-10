@@ -41,16 +41,14 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
     host.refresh();
 
     let the_stamp_inside_apply_key = [
-        part(STAMP_VALUES, Some("apply_key"), 9),
+        part(STAMP_VALUES, Some("apply_key"), 7),
         inside_the_stamp("draw_notebook_view_when_due"),
-        inside_the_stamp("note_list_look"),
         inside_the_stamp("toolbar_descriptions"),
         inside_the_stamp("new_note_control_described"),
     ];
     let a_stamp_outside_apply_key = [
-        part(STAMP_VALUES, None, 9),
+        part(STAMP_VALUES, None, 7),
         inside_the_stamp("draw_notebook_view_when_due"),
-        inside_the_stamp("note_list_look"),
         inside_the_stamp("toolbar_descriptions"),
         inside_the_stamp("new_note_control_described"),
     ];

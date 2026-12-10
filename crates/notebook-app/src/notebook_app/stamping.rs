@@ -1,11 +1,8 @@
-use part_timing::time_part;
 use reactive_values::Readable;
 
 use super::{RootValues, SharedShell};
 use crate::interface_values::stamp_interface_values;
 use crate::shell::NotebookShell;
-
-const NOTE_LIST_LOOK: &str = "note_list_look";
 
 pub(super) fn stamp_values(shell: &SharedShell, values: &RootValues) {
     shell.borrow_mut().forget_overlays_of_openers_gone();
@@ -20,13 +17,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.search_asked_again.set(shell.search_asked_again());
     values.notes_sidebar.set(shell.notes_sidebar_look());
     values.notebook_switcher.set(shell.notebook_switcher_look());
-    values
-        .note_list
-        .set(time_part(NOTE_LIST_LOOK, || shell.note_list_look()));
-    if values.note_rows_revision.get() != shell.note_rows_revision() {
-        values.note_rows_revision.set(shell.note_rows_revision());
-        values.note_rows.set(shell.note_rows());
-    }
+    values.note_list.stamp(shell);
     values.marked_note_row.set(shell.marked_note_row());
     values.revealed_note_row.set(shell.revealed_note_row());
     values.glided_note_row.set(shell.glided_note_row());

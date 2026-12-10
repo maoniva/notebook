@@ -51,7 +51,7 @@ impl NotebookShell {
             name,
             counted,
         };
-        if self.sidebars.strip.is_some() {
+        if self.sidebars.strip_laid_out {
             switcher.place_as_title(
                 notebook_notes_sidebar::TitlePlace {
                     switcher: switcher_place,
