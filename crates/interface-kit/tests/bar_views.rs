@@ -4,8 +4,8 @@ use host_contract::{
     App, EventOutcome, Frame, HostEventKind, NamedKey, PointerButton, PointerEvent, PointerPhase,
 };
 use interface_kit::{
-    Button, ControlState, DescribesControls, KitApp, Letters, Role, Row, RowItem, Theme, View, bar,
-    bar_button, bar_divider, column, with_kit_fonts,
+    BarButtonContent, ControlState, DescribesControls, KitApp, Letters, Role, Row, RowItem, Theme,
+    View, bar, bar_button, bar_divider, column, with_kit_fonts,
 };
 use text_layout::TextStyle;
 
@@ -14,18 +14,18 @@ use crate::view_tree::{
     Action, Model, Values, at, drawn_presses, frame_at, pointer_at, presses, started_app,
 };
 
-pub fn lettered(label: &str) -> Button {
+pub fn lettered(label: &str) -> BarButtonContent {
     with_kit_fonts(|fonts| {
         let letters = Letters {
             text: label,
             style: TextStyle::PLAIN,
         };
-        Button::lettered(fonts, label, letters, &Theme::LIGHT)
+        BarButtonContent::lettered(fonts, label, letters, &Theme::LIGHT)
     })
 }
 
-pub fn worded(word: &str) -> Button {
-    with_kit_fonts(|fonts| Button::worded(fonts, word, &Theme::LIGHT))
+pub fn worded(word: &str) -> BarButtonContent {
+    with_kit_fonts(|fonts| BarButtonContent::worded(fonts, word, &Theme::LIGHT))
 }
 
 pub fn four_buttons_with_a_divider_among_them() -> Vec<View<Action>> {
@@ -53,11 +53,11 @@ fn bar_of_four_buttons_and_a_divider(_: &Values) -> View<Action> {
 pub fn old_row() -> Row {
     let mut row = Row::of_items(
         vec![
-            RowItem::Control(lettered("B")),
-            RowItem::Control(lettered("I")),
+            RowItem::Control(lettered("B").into()),
+            RowItem::Control(lettered("I").into()),
             RowItem::Divider,
-            RowItem::Control(lettered("U")),
-            RowItem::Control(worded("Clear")),
+            RowItem::Control(lettered("U").into()),
+            RowItem::Control(worded("Clear").into()),
         ],
         Theme::LIGHT,
     );

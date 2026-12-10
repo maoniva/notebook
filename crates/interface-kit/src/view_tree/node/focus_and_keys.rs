@@ -123,7 +123,7 @@ impl<A: Clone + 'static> Node<A> {
             return self
                 .description
                 .as_ref()
-                .map(|description| description.role);
+                .map(|description| (description.role)());
         }
         self.leaf_descriptions()
             .as_slice()
@@ -137,8 +137,8 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Marks focused the view that describes `focused`, every other view not, and shows the ring around it in
-    /// `ring_theme` when `ring_shown`, unless it is a list, which draws its own ring around the row its keys are on,
-    /// or a text area, whose caret shows its focus.
+    /// `ring_theme` when `ring_shown`, unless it is out of reach, or a list, which draws its own ring around the row
+    /// its keys are on, or a text area, whose caret shows its focus.
     pub fn show_focus(&self, focused: ControlId, ring_shown: bool, ring_theme: &Theme) {
         self.show_focus_with_keys_row(focused, ring_shown, ring_theme, None);
     }
@@ -150,6 +150,7 @@ impl<A: Clone + 'static> Node<A> {
         ring_theme: &Theme,
         keys_row: Option<u64>,
     ) {
+        let ring_shown = ring_shown && !self.reach.is_out_of_reach();
         let role = self.role_of(focused);
         let keys_row = self
             .list
@@ -177,6 +178,9 @@ impl<A: Clone + 'static> Node<A> {
         key: &KeyEvent,
         requests: &mut KitRequests<A>,
     ) -> KeyTaken {
+        if self.reach.is_out_of_reach() {
+            return KeyTaken::NotHere;
+        }
         let in_children = self
             .children
             .iter()
@@ -263,7 +267,7 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Offers `scroll` to the topmost leaf under its point that takes it, in that leaf's own coordinates.
     pub fn scroll_at(&self, scroll: &ScrollEvent, requests: &mut KitRequests<A>) -> bool {
-        if !self.rect.contains(scroll.position) {
+        if self.reach.is_out_of_reach() || !self.rect.contains(scroll.position) {
             return false;
         }
         if self
@@ -322,7 +326,7 @@ impl<A: Clone + 'static> Node<A> {
         descriptions.push(ControlDescription {
             id,
             parent,
-            role: description.role,
+            role: (description.role)(),
             label: (description.label)(),
             value: description.value.as_ref().map(|value| value()),
             rect,

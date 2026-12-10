@@ -8,7 +8,7 @@ use crate::bar_views::bar_button;
 use crate::eased::Ease;
 use crate::row::{draw_raised_fill, draw_segment_track, raised_fill_rect, segment_track_rect};
 use crate::view_tree::{Length, Placing, Property, Style, View, column, row};
-use crate::{Button, Easing, Theme};
+use crate::{BarButtonContent, ControlSizes, Easing, Theme};
 
 const RESTS_WITHIN: f64 = 1e-6;
 
@@ -17,8 +17,8 @@ const RESTS_WITHIN: f64 = 1e-6;
 pub struct BarSegment<A> {
     /// The name of its view, its own among the views described around it.
     pub name: &'static str,
-    /// The button it shows, from [`Button::segment`].
-    pub button: Button,
+    /// What it shows, from [`BarButtonContent::segment`].
+    pub content: BarButtonContent,
     /// The action it sends when a press on it is let go over it.
     pub action: A,
 }
@@ -37,12 +37,11 @@ pub struct BarSegment<A> {
 /// unseen.
 #[must_use]
 pub fn bar_segmented_control<A: 'static>(
-    theme: Theme,
+    theme: impl Property<Theme> + Copy,
     chosen: impl Property<Option<usize>> + Copy,
     showing: impl Property<u32> + Copy,
     segments: Vec<BarSegment<A>>,
 ) -> View<A> {
-    let sizes = theme.sizes;
     let segment_count = segments.len();
     let chosen = derived_for_kit("chosen segment", move || {
         chosen.read_with(|chosen| chosen.filter(|index| *index < segment_count))
@@ -50,31 +49,32 @@ pub fn bar_segmented_control<A: 'static>(
     let showing = derived_for_kit("segmented control showing", move || {
         showing.read_with(|showing| *showing)
     });
-    let lead = f32::from(sizes.segment_lead);
     let mut children = vec![raised_fill(
-        &theme,
+        theme,
         RaisedFillValues { chosen, showing },
         segment_count,
     )];
     children.extend(segments.into_iter().enumerate().map(|(index, segment)| {
         let on = derived_for_kit("segment is chosen", move || chosen.get() == Some(index));
-        bar_button(segment.name, theme, segment.button, on, true).on_release(segment.action)
+        bar_button(segment.name, theme, segment.content, on, true).on_release(segment.action)
     }));
-    let mut control = row(children).named("segmented control").style(Style {
-        height: Length::Fixed(f32::from(sizes.control_size)),
-        padding: Insets::new(0.0, 0.0, 0.0, lead),
-        shrink: 0.0,
-        ..Style::ROW
-    });
-    control.looks.push(Box::new(move |context, display_list| {
-        let size = context.size();
-        let segments = Rect::new(
-            Point::new(lead, 0.0),
-            Size::new(size.width - lead, size.height),
-        );
-        draw_segment_track(&theme, segment_track_rect(&theme, segments), display_list);
-    }));
-    control
+    row(children)
+        .named("segmented control")
+        .style_from(theme, |theme| Style {
+            height: Length::Fixed(f32::from(theme.sizes.control_size)),
+            padding: Insets::new(0.0, 0.0, 0.0, f32::from(theme.sizes.segment_lead)),
+            shrink: 0.0,
+            ..Style::ROW
+        })
+        .draw_from(theme, |theme, context, display_list| {
+            let lead = f32::from(theme.sizes.segment_lead);
+            let size = context.size();
+            let segments = Rect::new(
+                Point::new(lead, 0.0),
+                Size::new(size.width - lead, size.height),
+            );
+            draw_segment_track(theme, segment_track_rect(theme, segments), display_list);
+        })
 }
 
 #[derive(Clone, Copy)]
@@ -86,21 +86,17 @@ struct RaisedFillValues {
 #[derive(Clone, Copy)]
 struct LastGoal {
     showing: u32,
+    sizes: ControlSizes,
     index: usize,
     goal: Goal,
 }
 
-fn raised_fill<A>(theme: &Theme, values: RaisedFillValues, segment_count: usize) -> View<A> {
+fn raised_fill<A>(
+    theme: impl Property<Theme> + Copy,
+    values: RaisedFillValues,
+    segment_count: usize,
+) -> View<A> {
     let chosen = values.chosen;
-    let sizes = theme.sizes;
-    let segment_size = Size::new(
-        f32::from(sizes.segment_width),
-        f32::from(sizes.control_size),
-    );
-    let first_segment = Rect::new(Point::new(f32::from(sizes.segment_lead), 0.0), segment_size);
-    let place = raised_fill_rect(theme, first_segment);
-    let last_segment_across =
-        pixels_from_f64(segment_across(theme, segment_count.saturating_sub(1)));
     let across = animated(
         "raised fill across",
         raised_fill_goal(theme, values),
@@ -110,46 +106,73 @@ fn raised_fill<A>(theme: &Theme, values: RaisedFillValues, segment_count: usize)
         let across = across.place();
         chosen.get().map(|_| across)
     });
-    let theme = *theme;
-    let mut fill = column(()).named("raised fill").style(Style {
-        width: Length::Fixed(place.size.width + last_segment_across),
-        height: Length::Fixed(place.size.height),
-        placing: Placing::At(place.origin),
-        ..Style::COLUMN
-    });
+    let mut fill = column(()).named("raised fill");
+    fill.style_from = Some(Box::new(move || {
+        theme.read_with(|theme| {
+            let place = first_raised_fill_rect(theme);
+            let last_segment_across =
+                pixels_from_f64(segment_across(theme, segment_count.saturating_sub(1)));
+            Style {
+                width: Length::Fixed(place.size.width + last_segment_across),
+                height: Length::Fixed(place.size.height),
+                placing: Placing::At(place.origin),
+                ..Style::COLUMN
+            }
+        })
+    }));
     fill.motion.kept_animated.push(across);
     fill.looks.push(Box::new(move |_, display_list| {
         if let Some(across) = drawn_across.get() {
-            let rect = Rect::new(Point::new(pixels_from_f64(across), 0.0), place.size);
-            draw_raised_fill(&theme, rect, display_list);
+            theme.read_with(|theme| {
+                let size = first_raised_fill_rect(theme).size;
+                let rect = Rect::new(Point::new(pixels_from_f64(across), 0.0), size);
+                draw_raised_fill(theme, rect, display_list);
+            });
         }
     }));
     fill
 }
 
-fn raised_fill_goal(theme: &Theme, values: RaisedFillValues) -> Derived<Goal> {
-    let theme = *theme;
+fn first_raised_fill_rect(theme: &Theme) -> Rect {
+    let sizes = theme.sizes;
+    let first_segment = Rect::new(
+        Point::new(f32::from(sizes.segment_lead), 0.0),
+        Size::new(
+            f32::from(sizes.segment_width),
+            f32::from(sizes.control_size),
+        ),
+    );
+    raised_fill_rect(theme, first_segment)
+}
+
+fn raised_fill_goal(theme: impl Property<Theme> + Copy, values: RaisedFillValues) -> Derived<Goal> {
     let last: Cell<Option<LastGoal>> = Cell::new(None);
     derived_for_kit("raised fill goal", move || {
         let showing = values.showing.get();
-        let before = last.get().filter(|last| last.showing == showing);
-        let Some(index) = values.chosen.get() else {
-            last.set(None);
-            return goal_at(0.0, 0);
-        };
-        let goal = match before {
-            Some(last) if last.index == index => last.goal,
-            _ => {
-                let millis = before.map_or(0, |_| theme.segment_slide_millis);
-                goal_at(segment_across(&theme, index), millis)
-            }
-        };
-        last.set(Some(LastGoal {
-            showing,
-            index,
-            goal,
-        }));
-        goal
+        let chosen = values.chosen.get();
+        theme.read_with(|theme| {
+            let before = last
+                .get()
+                .filter(|last| last.showing == showing && last.sizes == theme.sizes);
+            let Some(index) = chosen else {
+                last.set(None);
+                return goal_at(0.0, 0);
+            };
+            let goal = match before {
+                Some(last) if last.index == index => last.goal,
+                _ => {
+                    let millis = before.map_or(0, |_| theme.segment_slide_millis);
+                    goal_at(segment_across(theme, index), millis)
+                }
+            };
+            last.set(Some(LastGoal {
+                showing,
+                sizes: theme.sizes,
+                index,
+                goal,
+            }));
+            goal
+        })
     })
 }
 

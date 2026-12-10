@@ -4,9 +4,9 @@ use host_contract::{
     Modifiers, PointerPhase,
 };
 use interface_kit::{
-    BarSegment, Button, ControlState, DescribesControls, KitApp, KitParts, Role, Row, RowItem,
-    Style, Theme, View, bar, bar_button, bar_divider, bar_segmented_control, column, shown_when,
-    with_kit_fonts,
+    BarButtonContent, BarSegment, ControlState, DescribesControls, KitApp, KitParts, Role, Row,
+    RowItem, Style, Theme, View, bar, bar_button, bar_divider, bar_segmented_control, column,
+    shown_when, with_kit_fonts,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
@@ -14,7 +14,7 @@ use crate::bar_views::{fills_in, lettered};
 use crate::support::{drawn, drawn_by_the_old_row, mouse};
 use crate::view_tree::{at, frame_at, never_kept, state};
 
-const SEGMENTS: [(&str, &str); 3] = [
+pub const SEGMENTS: [(&str, &str); 3] = [
     ("Large Heading", "T1"),
     ("Small Heading", "T2"),
     ("Body", "Aa"),
@@ -96,8 +96,8 @@ fn typed_actions(_: &Model, event: &HostEvent) -> Option<Action> {
     }
 }
 
-fn segment_button(label: &str, text: &str) -> Button {
-    with_kit_fonts(|fonts| Button::segment(fonts, label, text, &Theme::LIGHT))
+pub fn segment_button(label: &str, text: &str) -> BarButtonContent {
+    with_kit_fonts(|fonts| BarButtonContent::segment(fonts, label, text, &Theme::LIGHT))
 }
 
 fn segments() -> Vec<BarSegment<Action>> {
@@ -108,7 +108,7 @@ fn segments() -> Vec<BarSegment<Action>> {
         .enumerate()
         .map(|(index, ((label, text), name))| BarSegment {
             name,
-            button: segment_button(label, text),
+            content: segment_button(label, text),
             action: Action::Choose(Some(index)),
         })
         .collect()
@@ -173,7 +173,7 @@ fn app_showing(root: fn(&Values) -> View<Action>, chosen: Option<usize>) -> Segm
     app
 }
 
-fn type_at(app: &mut SegmentsApp, millis: u64, letter: &str) {
+pub fn type_at(app: &mut impl App, millis: u64, letter: &str) {
     app.handle_event(at(
         millis,
         HostEventKind::Key(KeyEvent {
@@ -187,14 +187,14 @@ fn type_at(app: &mut SegmentsApp, millis: u64, letter: &str) {
 }
 
 fn old_row(chosen: Option<usize>) -> Row {
-    let mut items = vec![RowItem::Control(lettered("B"))];
+    let mut items = vec![RowItem::Control(lettered("B").into())];
     items.extend(
         SEGMENTS
             .iter()
-            .map(|(label, text)| RowItem::Control(segment_button(label, text))),
+            .map(|(label, text)| RowItem::Control(segment_button(label, text).into())),
     );
     items.push(RowItem::Divider);
-    items.push(RowItem::Control(lettered("I")));
+    items.push(RowItem::Control(lettered("I").into()));
     let mut row = Row::of_items(items, Theme::LIGHT);
     row.place_at(Point::new(100.0, 50.0));
     choose_in(&mut row, chosen, 0);
@@ -265,7 +265,7 @@ fn a_segmented_control_alone_on_its_bar_draws_as_the_old_row_s() {
     let mut row = Row::new(
         SEGMENTS
             .iter()
-            .map(|(label, text)| segment_button(label, text))
+            .map(|(label, text)| segment_button(label, text).into())
             .collect(),
         Theme::LIGHT,
     );

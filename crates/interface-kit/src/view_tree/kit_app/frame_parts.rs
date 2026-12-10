@@ -77,7 +77,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.tree.advance_scrollers(time);
         });
         self.stamp();
-        self.let_go_of_release_press_on_a_disabled_view();
+        self.let_go_of_release_press_on_a_view_that_lets_go();
     }
 
     pub(super) fn root_group_with_overlays(

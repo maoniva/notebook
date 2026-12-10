@@ -14,13 +14,10 @@ use notebook_store::NoteSummary;
 mod dialogs;
 mod toolbar_row_and_written_day;
 
-use toolbar_row_and_written_day::toolbar_control_rect;
-
 use super::{ShownSidebars, sides_of};
 use crate::shell::NotebookShell;
 use crate::shell::drawing::{LastFrame, NotebookViewDrawing};
 use crate::shell::kept_frame::KeptFrame;
-use crate::shell::toolbar::toolbar_width;
 use crate::wakes::Wakes;
 
 const WHOLE_SLIDE: Duration = Duration::from_secs(5);
@@ -53,8 +50,8 @@ enum Pointed {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ToolbarControl {
-    FirstShownOn,
-    SecondShownOffOrTheFirstWhenTheBarShowsOne,
+    First,
+    Second,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,7 +104,6 @@ enum ToolbarWidth {
 }
 
 const NEW_NOTE_CONTROL_FADING: u8 = 128;
-const PART_OF_A_LINE: f32 = 4.0;
 
 const NEW_NOTE_ROW_PULLED_ARMED: ControlLook = ControlLook::NewNoteControl {
     opacity: NEW_NOTE_PULL.opacity_when_armed,
@@ -167,7 +163,7 @@ const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 10] = [
             ToolbarWidth::Whole,
             Some(pointed_toolbar_control(
                 Pointed::Hovered,
-                ToolbarControl::FirstShownOn,
+                ToolbarControl::First,
             )),
         ),
         ShownWith::APointerNotAFinger,
@@ -177,7 +173,7 @@ const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 10] = [
             ToolbarWidth::Whole,
             Some(pointed_toolbar_control(
                 Pointed::Held,
-                ToolbarControl::SecondShownOffOrTheFirstWhenTheBarShowsOne,
+                ToolbarControl::Second,
             )),
         ),
         ShownWith::AnyPointer,
@@ -320,9 +316,9 @@ impl NotebookShell {
     /// Draws over `display_list`, the frame of `view`, the look of a control the view shows, and puts the shell
     /// back as it was before [`Self::set_up_warm_up_view`].
     pub fn finish_warm_up_view(&mut self, view: WarmUpView, display_list: &mut DisplayList) {
-        let WarmUpView { time, shown, kept } = view;
+        let WarmUpView { shown, kept, .. } = view;
         if let (Some(state), Some(Shown::ControlLook(look))) = (self.host_state, shown) {
-            self.draw_control_look(look, state, time, display_list);
+            self.draw_control_look(look, state, display_list);
         }
         self.sidebars = kept.sidebars;
         if let Some((panels, moment)) = self.sidebars.started_side_panels().zip(kept.side_panels) {
@@ -388,7 +384,6 @@ impl NotebookShell {
         &mut self,
         look: ControlLook,
         state: HostState,
-        time: HostTime,
         display_list: &mut DisplayList,
     ) {
         let primary_pointer = state.abilities.primary_pointer;
@@ -409,28 +404,10 @@ impl NotebookShell {
                 row.draw_faded(opacity, display_list);
             }
             ControlLook::Toolbar { width, pointed } => {
-                let mut toolbar = self.toolbar_on_for_warm_up(state);
-                let whole_width = toolbar_width(state);
-                toolbar.arrange_within(match width {
-                    ToolbarWidth::Whole => whole_width,
-                    ToolbarWidth::Half => whole_width / 2.0,
-                });
-                toolbar.place_at(
-                    Point::new(0.0, 0.0),
-                    Rect::new(Point::new(0.0, 0.0), state.area.size),
-                );
-                if let Some(pointed) = pointed
-                    && let Some(control) = toolbar_control_rect(&toolbar, pointed.control)
-                {
-                    toolbar.handle_pointer(
-                        &pointed_at_middle_of(control, pointed.how, primary_pointer),
-                        time,
-                    );
-                }
-                toolbar.draw_bar(display_list);
+                self.draw_toolbar_with_a_control_on(state, width, pointed, display_list);
             }
             ControlLook::ToolbarRowScrolledByAControlAndByPartOfOne => {
-                self.draw_toolbar_row_scrolled(state, time, display_list);
+                self.draw_toolbar_row_scrolled(state, display_list);
             }
         }
     }

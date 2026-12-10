@@ -90,7 +90,7 @@ impl Row {
         for index in 0..self.control_count() {
             if self
                 .button(index)
-                .is_none_or(|button| button.shape != ButtonShape::Segment)
+                .is_none_or(|button| button.content.shape != ButtonShape::Segment)
             {
                 continue;
             }

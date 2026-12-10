@@ -11,7 +11,8 @@ use crate::view_tree::node::{Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
-/// the device pixels' scale, and the host's state, once the host has started the app.
+/// the device pixels' scale, the host's state, once the host has started the app, and whether a view around it is out
+/// of the person's reach.
 #[derive(Clone, Copy, Debug)]
 pub struct ParentPlace {
     pub origin: Point,
@@ -20,6 +21,7 @@ pub struct ParentPlace {
     pub shown: Rect,
     pub scale: f32,
     pub host_state: Option<HostState>,
+    pub out_of_reach: bool,
 }
 
 impl ParentPlace {
@@ -162,16 +164,8 @@ impl<A: Clone + 'static> Node<A> {
         );
         let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
         self.size.set(size);
-        if let Some(content) = self.children.first().and_then(|child| child.layout_id) {
-            let laid_out = layouts
-                .layout(content)
-                .expect("a mounted view's layout node is in the layout tree");
-            self.place_scroller(
-                Size::new(laid_out.size.width, laid_out.size.height),
-                parent.host_state.map(|state| state.abilities.scrolling),
-                parent.shown,
-            );
-        }
+        let out_of_reach = self.unhover_if_out_of_reach() || parent.out_of_reach;
+        self.lay_out_scroller(layouts, parent, out_of_reach);
         let inside = ParentPlace {
             origin: self.rect.origin,
             in_layer: children_in_layer,
@@ -190,6 +184,7 @@ impl<A: Clone + 'static> Node<A> {
             },
             scale: parent.scale,
             host_state: parent.host_state,
+            out_of_reach,
         };
         if self.rows.is_some() {
             self.place_rows(layouts, inside);
@@ -198,6 +193,24 @@ impl<A: Clone + 'static> Node<A> {
         for child in &mut self.children {
             child.read_layout(layouts, inside);
         }
+    }
+
+    fn lay_out_scroller(&self, layouts: &Layouts, parent: ParentPlace, out_of_reach: bool) {
+        let Some(content) = self.children.first().and_then(|child| child.layout_id) else {
+            return;
+        };
+        let laid_out = layouts
+            .layout(content)
+            .expect("a mounted view's layout node is in the layout tree");
+        self.place_scroller(
+            Size::new(laid_out.size.width, laid_out.size.height),
+            parent.host_state.map(|state| state.abilities.scrolling),
+            if out_of_reach {
+                Rect::default()
+            } else {
+                parent.shown
+            },
+        );
     }
 }
 

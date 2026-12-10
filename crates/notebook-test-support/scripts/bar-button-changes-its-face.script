@@ -1,0 +1,17 @@
+# "Add" on the bar page shows a plus until it is pressed, and then the word "Added", as wide as its word and described by
+# it, where the plus was. Pressed again it shows the plus again. The segment chosen before stays chosen.
+controls bar
+host linux desktop, macos desktop
+app area 400 by 200
+
+refresh
+click segment "Body"
+refresh
+expect button "Add" at 268 25, 26 by 26
+click button "Add"
+refresh
+expect button "Added" at 268 25, 61 by 26
+expect segment "Body" is on
+click button "Added"
+refresh
+expect button "Add" at 268 25, 26 by 26

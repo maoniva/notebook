@@ -1,6 +1,6 @@
 use geometry::{Vector, pixels_from_f64};
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
-use reactive_values::{Reactive, Readable};
+use reactive_values::{Derived, Reactive, Readable};
 
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::style::{Direction, Style};
@@ -20,13 +20,16 @@ pub struct ScrollViewOptions {
     pub line_length: f32,
 }
 
-/// What the kit keeps of a scroll view between its builder and its mounting: its options and the offset its content
-/// layer is moved by.
+/// What the kit keeps of a scroll view between its builder and its mounting: its options, the offset its content
+/// layer is moved by, the line length in place of its options', if it comes from a value, and the count, if any, whose
+/// every change jumps it back to its start.
 #[derive(Clone, Copy, Debug)]
 pub struct ScrollerParts {
     pub options: ScrollViewOptions,
     pub offset: Reactive<f64>,
     pub kept_in: Option<Reactive<f64>>,
+    pub line_length_from: Option<Derived<f32>>,
+    pub start_jump_count: Option<Derived<u32>>,
 }
 
 fn moved_up(offset: f64) -> GroupNumbers {
@@ -80,6 +83,8 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A> {
         options,
         offset,
         kept_in: None,
+        line_length_from: None,
+        start_jump_count: None,
     });
     view
 }
