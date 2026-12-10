@@ -8,9 +8,9 @@ pub const SCRIPTS_FOLDER: &str = "crates/notebook-test-support/instruction-count
 
 const SCRIPT_PROGRAM: &str = "target/release/run-script";
 
-const STEP_STARTS: &str = "notebook_test_support::script::instruction_counting::counted_step*";
+const STEP_STARTS: &str = "notebook_test_support::script::run::instruction_counting::counted_step*";
 
-const STEP_ENDS: &str = "notebook_test_support::script::instruction_counting::counted_work*";
+const STEP_ENDS: &str = "notebook_test_support::script::run::instruction_counting::counted_work*";
 
 const STEP_END_TRIGGER: &str = "desc: Trigger: --dump-after=";
 

@@ -47,8 +47,9 @@ Run these from the repository root.
 | `livetree task verify` | Formatting, clippy, every check and the tests, as the pull request's `verify` job runs them; for running by hand |
 
 GitHub checks every pull request (`.github/workflows/checks.yml`): `verify`, `drive`, `end-to-end`, the sync Worker's
-tests when sync changes, and each commit's message, and the instruction count of each user interaction (`cargo xtask instruction-counts`). A pull request into `main`, a `phase-*` or a `spec-*` branch
-merges only when all pass, and those branches take no plain pushes. So run `livetree task precheck` after each change,
+tests when sync changes, each commit's message, and the instruction count of each user interaction (`cargo xtask
+instruction-counts`). A pull request into `main`, a `phase-*` or a `spec-*` branch merges only when all pass, and
+those branches take no plain pushes. So run `livetree task precheck` after each change,
 push, open the pull request and let GitHub run the rest; don't run `verify`, `drive` or `end-to-end` in full yourself.
 When a job fails, read its log (`gh run view <run> --log-failed`) and rerun only the failing test (`livetree task --
 cargo nextest run -p <crate> <test>`) or script (`livetree task drive -- <script>`) here until it passes, then push
