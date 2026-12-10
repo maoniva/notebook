@@ -94,6 +94,10 @@ impl<T: PartialEq + 'static> ArenaValue for DerivedNode<T> {
         Some(self.runs.get())
     }
 
+    fn gather_written_reads(self: Rc<Self>, gathered: &mut Vec<Rc<dyn ArenaValue>>) {
+        self.sources.borrow().gather_written_reads(gathered);
+    }
+
     fn mark_dropped(&self) {
         self.dropped.set(true);
     }
@@ -166,6 +170,10 @@ pub fn derived_for_kit<T: PartialEq + 'static>(
 }
 
 impl<T: PartialEq + 'static> Derived<T> {
+    pub(crate) const fn id(self) -> ValueId {
+        self.id
+    }
+
     /// The stamp of the value's last change, bringing it up to date first.
     #[track_caller]
     #[must_use]

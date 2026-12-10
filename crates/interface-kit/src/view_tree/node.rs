@@ -27,6 +27,7 @@ mod drag_handles;
 mod focus_and_keys;
 mod following;
 mod hovering;
+mod kept_branches;
 mod keyed_views;
 mod layering;
 mod laying_out;
@@ -45,6 +46,7 @@ mod still_looks;
 mod views_followers;
 
 pub use focus_and_keys::{KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
+use kept_branches::KeptBranch;
 use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
 pub use laying_out::{ParentPlace, compute_layout};
@@ -118,6 +120,7 @@ pub struct Node<A> {
     drawn_place: Point,
     shown_area: Rect,
     visit_timing: VisitTiming,
+    kept_branch: Option<Box<KeptBranch>>,
     _scope_owners: Vec<ScopeOwner>,
 }
 
@@ -302,6 +305,7 @@ impl<A: Clone + 'static> Node<A> {
             drawn_place: Point::default(),
             shown_area: Rect::default(),
             visit_timing: view.visit_timing,
+            kept_branch: (!view.scope_owners.is_empty()).then(|| Box::new(KeptBranch::new())),
             _scope_owners: view.scope_owners,
         }
     }

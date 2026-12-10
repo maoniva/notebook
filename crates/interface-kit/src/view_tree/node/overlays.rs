@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use geometry::{Point, Rect, Size};
 use host_contract::{HostRequest, HostTime};
-use reactive_values::{Readable, set_up_in_scope_for_kit};
+use reactive_values::{GatheredReads, Readable, set_up_in_scope_for_kit};
 use taffy::prelude::length;
 
 use crate::describing::{ControlDescriptions, ControlId};
@@ -44,6 +44,10 @@ impl<A> NodeOverlay<A> {
 
     pub fn mounted_mut(&mut self) -> Option<&mut Node<A>> {
         self.mounted.as_deref_mut()
+    }
+
+    pub fn gather_reads(&self, reads: &mut GatheredReads) {
+        reads.gather(self.opening.shown);
     }
 
     pub fn shown_read_stamp(&self) -> u64 {

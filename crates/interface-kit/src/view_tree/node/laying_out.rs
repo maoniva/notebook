@@ -13,7 +13,7 @@ use crate::view_tree::node::{Layouts, Mounting, Node};
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
 /// the device pixels' scale, the host's state, once the host has started the app, and whether a view around it is out
 /// of the person's reach.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ParentPlace {
     pub origin: Point,
     pub in_layer: Point,
@@ -78,6 +78,9 @@ impl<A: Clone + 'static> Node<A> {
     /// Brings the layout tree up to date with the views: their children, and every leaf's measured size, which is a
     /// tracked read.
     pub fn update_layout_tree(&mut self, layouts: &mut Layouts, mounting: Mounting) -> NodeId {
+        if let Some(id) = self.left_out_of_layout_update() {
+            return id;
+        }
         self.timed_visit(|node| node.untimed_update_layout_tree(layouts, mounting))
     }
 
@@ -137,6 +140,9 @@ impl<A: Clone + 'static> Node<A> {
     /// pixels, from where its layer is drawn. A list mounts the rows that show in the part of the app area that shows,
     /// which a scroll view narrows.
     pub fn read_layout(&mut self, layouts: &mut Layouts, parent: ParentPlace) {
+        if self.left_out_of_placing(layouts, parent) {
+            return;
+        }
         self.timed_visit(|node| node.untimed_read_layout(layouts, parent));
     }
 

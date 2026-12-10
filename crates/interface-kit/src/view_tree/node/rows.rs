@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey};
-use reactive_values::set_up_in_scope_for_kit;
+use reactive_values::{GatheredReads, set_up_in_scope_for_kit};
 
 use crate::describing::{ControlDescriptions, ControlState, PlaceInSet};
 use crate::eased::{Ease, Eased};
@@ -44,6 +44,10 @@ impl<A> NodeRows<A> {
             sizes: parts.sizes,
             swiping: parts.swiping,
         }
+    }
+
+    pub fn gather_reads(&self, reads: &mut GatheredReads) {
+        self.sizes.gather_reads(reads);
     }
 
     pub fn glides_at(&self, time: HostTime) -> bool {

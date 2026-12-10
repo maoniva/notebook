@@ -1,4 +1,4 @@
-use reactive_values::{Derived, Readable};
+use reactive_values::{Derived, GatheredReads, Readable};
 
 use crate::view_tree::node::Node;
 
@@ -19,6 +19,12 @@ impl NodeReach {
     pub fn is_out_of_reach(&self) -> bool {
         self.out_of_reach
             .is_some_and(|out_of_reach| out_of_reach.get())
+    }
+
+    pub fn gather_reads(&self, reads: &mut GatheredReads) {
+        if let Some(out_of_reach) = self.out_of_reach {
+            reads.gather(out_of_reach);
+        }
     }
 
     pub fn changed_after(&self, stamp: u64) -> bool {

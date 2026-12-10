@@ -1,10 +1,12 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use geometry::Point;
 use host_contract::{HostTime, ScrollAxis, ScrollBar, ScrollerName};
-use reactive_values::{Reactive, ValueData, scope};
+use reactive_values::{
+    Derived, GatheredReads, Reactive, Readable, ValueData, derived_for_kit, scope,
+};
 
 use crate::eased::{Ease, Eased};
 use crate::easing::Easing;
@@ -132,14 +134,18 @@ pub struct ListRooms {
 pub struct ListSizing {
     look: ListSizes,
     rooms: RefCell<Option<Box<dyn Fn() -> ListRooms>>>,
-    glided: RefCell<Option<GlidedRow>>,
+    glided: Cell<Option<Derived<Option<RowGlide>>>>,
 }
-
-type GlidedRow = Box<dyn Fn() -> Option<RowGlide>>;
 
 impl ListSizing {
     fn glide(&self) -> Option<RowGlide> {
-        self.glided.borrow().as_ref().and_then(|glided| glided())
+        self.glided.get().and_then(|glided| glided.get())
+    }
+
+    pub fn gather_reads(&self, reads: &mut GatheredReads) {
+        if let Some(glided) = self.glided.get() {
+            reads.gather(glided);
+        }
     }
 
     /// How far below its place the row of `key` lies at `time`, as it glides in.
@@ -310,7 +316,7 @@ where
     let sizing = Rc::new(ListSizing {
         look: sizes,
         rooms: RefCell::new(None),
-        glided: RefCell::new(None),
+        glided: Cell::new(None),
     });
     let swiping = Rc::new(RowSwiping::new());
     let mut content = View::new("placed rows", Style::COLUMN, Vec::new())
@@ -376,13 +382,14 @@ impl<A: 'static> View<A> {
     /// On a view that is not a list.
     #[must_use]
     pub fn glided_row(self, glided: impl Property<Option<RowGlide>>) -> Self {
-        *self
-            .list
+        self.list
             .as_ref()
             .expect("only a list glides a row")
             .sizes
             .glided
-            .borrow_mut() = Some(Box::new(move || glided.read_with(|glided| *glided)));
+            .set(Some(derived_for_kit("glided row", move || {
+                glided.read_with(|glided| *glided)
+            })));
         self
     }
 

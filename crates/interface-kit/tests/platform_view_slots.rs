@@ -3,7 +3,7 @@ use std::cell::{Cell, RefCell};
 use drawing::{Colour, DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{App, ClippedPlace, PasteControl, PlatformPasteControl, PlatformViewSlot};
-use interface_kit::{LayerKind, View, column, leaf, paste_control_slot};
+use interface_kit::{LayerKind, View, column, component, leaf, paste_control_slot};
 use reactive_values::Reactive;
 
 use crate::own_text_input::{OneWord, OwnInputHolder};
@@ -143,4 +143,32 @@ fn no_selection_views_slot_follows_a_leaf_that_holds_no_text_input() {
         frame.display_list.slots(),
         vec![PlatformViewSlot::PasteControl(PASTE_CONTROL)]
     );
+}
+
+fn holding_branch(_: &Values) -> View<Action> {
+    column((
+        column(()).style(sized(100.0, 40.0)),
+        component("holding branch", (), |()| pane_holding(true)),
+    ))
+}
+
+#[test]
+fn a_branch_holding_a_slot_keeps_it_and_stays_no_layer_in_frames_after_which_nothing_changed() {
+    let mut app = started_app_on(holding_branch, iphone_like(true, PasteControl::Platform));
+    for millis in 0..4 {
+        app.draw_frame(frame_at(millis));
+    }
+
+    let frame = app.draw_frame(frame_at(10));
+
+    assert_eq!(
+        frame.display_list.slots(),
+        vec![PlatformViewSlot::SelectionViews(ClippedPlace {
+            rect: rect(0.0, 40.0, 200.0, 60.0),
+            clip: rect(0.0, 40.0, 200.0, 60.0),
+            clip_corner_radius: 0.0,
+        })]
+    );
+    let root = root(&frame.display_list);
+    assert_eq!(group(&root.items.items()[1]).layer, None);
 }

@@ -1,0 +1,549 @@
+use std::time::Duration;
+
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
+use host_contract::{
+    App, Frame, HostEvent, HostEventKind, HostTime, Key, KeyEvent, KeyState, Modifiers, ScrollAxis,
+    ScrollBar, ScrollerMotion, ScrollerName, Scrolling,
+};
+use interface_kit::{
+    ControlId, ControlSizes, DrawContext, Ease, Easing, Goal, KitApp, KitParts, ListLook, ListRows,
+    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, RowGlide, ScrollViewOptions,
+    Style, View, animated, column, component, list, menu, scroll_view,
+};
+use part_timing::{part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts};
+use reactive_values::{CheckSwitch, Reactive, derived, set_check_switch, set_time_limit_clock};
+
+use crate::scrolled_views::wheel_lines_at;
+use crate::view_tree::{at, drawn_fills, frame_at, never_kept, rect, sized, state, stopped_clock};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Model {
+    shade_outside: u8,
+    shade_inside: u8,
+    height_above: f32,
+    moved: bool,
+    glided: bool,
+    menu_open: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Values {
+    shade_outside: Reactive<u8>,
+    shade_inside: Reactive<u8>,
+    height_above: Reactive<f32>,
+    goal: Reactive<Goal>,
+    rows: Reactive<Vec<u64>>,
+    glided: Reactive<Option<RowGlide>>,
+    menu_open: Reactive<bool>,
+}
+
+const fn goal_of(model: &Model) -> Goal {
+    Goal {
+        place: if model.moved { 100.0 } else { 0.0 },
+        motion: Motion::Eased(Ease {
+            millis: 100,
+            easing: Easing::Linear,
+        }),
+    }
+}
+
+const ROW_GLIDE: RowGlide = RowGlide {
+    key: 1,
+    started: HostTime(Duration::from_millis(100)),
+};
+
+fn make_values(model: &Model) -> Values {
+    Values {
+        shade_outside: Reactive::new("shade outside", model.shade_outside),
+        shade_inside: Reactive::new("shade inside", model.shade_inside),
+        height_above: Reactive::new("height above", 10.0),
+        goal: Reactive::new("goal", goal_of(model)),
+        rows: Reactive::new("rows", vec![1]),
+        glided: Reactive::new("glided", None),
+        menu_open: Reactive::new("menu open", false),
+    }
+}
+
+fn stamp_values(model: &Model, values: &Values) {
+    values.shade_outside.set(model.shade_outside);
+    values.shade_inside.set(model.shade_inside);
+    values.height_above.set(10.0 + model.height_above);
+    values.goal.set(goal_of(model));
+    values.glided.set(model.glided.then_some(ROW_GLIDE));
+    values.menu_open.set(model.menu_open);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Change {
+    ShadeOutside,
+    ShadeInside,
+    HeightAbove,
+    Move,
+    GlideRow,
+    OpenMenu,
+    CloseMenu,
+}
+
+const fn apply(mut model: Model, change: Change) -> Model {
+    match change {
+        Change::ShadeOutside => model.shade_outside += 1,
+        Change::ShadeInside => model.shade_inside += 1,
+        Change::HeightAbove => model.height_above += 5.0,
+        Change::Move => model.moved = true,
+        Change::GlideRow => model.glided = true,
+        Change::OpenMenu => model.menu_open = true,
+        Change::CloseMenu => model.menu_open = false,
+    }
+    model
+}
+
+fn change_of_key(_: &Model, event: &HostEvent) -> Option<Change> {
+    let key = match &event.kind {
+        HostEventKind::Key(key) => key,
+        HostEventKind::Wake => return Some(Change::CloseMenu),
+        _ => return None,
+    };
+    match &key.key {
+        Key::Character(letter) => match letter.as_str() {
+            "o" => Some(Change::ShadeOutside),
+            "i" => Some(Change::ShadeInside),
+            "h" => Some(Change::HeightAbove),
+            "m" => Some(Change::Move),
+            "g" => Some(Change::GlideRow),
+            "p" => Some(Change::OpenMenu),
+            _ => None,
+        },
+        Key::Named(_) => None,
+    }
+}
+
+fn fill_shade(shade: &u8, context: &DrawContext, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        colour: Colour::opaque(*shade, 0, 0),
+    });
+}
+
+fn fill_at_place(place: &f64, _: &DrawContext, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(
+            Point::new(geometry::pixels_from_f64(*place), 0.0),
+            Size::new(1.0, 1.0),
+        ),
+        colour: Colour::opaque(0, 200, 0),
+    });
+}
+
+fn branch(values: Values) -> View<Change> {
+    column((column(())
+        .named("branch leaf")
+        .style(sized(40.0, 20.0))
+        .draw_from(values.shade_inside, fill_shade),))
+}
+
+fn beside_a_branch(values: &Values) -> View<Change> {
+    beside(values, component("branch", *values, branch))
+}
+
+const fn above_style(height: &f32) -> Style {
+    sized(100.0, *height)
+}
+
+fn beside(values: &Values, branch: View<Change>) -> View<Change> {
+    column((
+        column(())
+            .named("outside")
+            .style_from(values.height_above, above_style)
+            .draw_from(values.shade_outside, fill_shade),
+        branch,
+    ))
+    .named("root view")
+    .timed()
+}
+
+fn started(
+    root: fn(&Values) -> View<Change>,
+    scrolling: Scrolling,
+) -> KitApp<Model, Values, Change> {
+    set_time_limit_clock(stopped_clock);
+    set_check_switch(CheckSwitch::On);
+    let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
+        model: Model::default(),
+        make_values,
+        stamp_values,
+        root,
+        apply,
+        other_events: change_of_key,
+        keeps_last_frame: never_kept,
+    });
+    let mut host_state = state(Size::new(200.0, 100.0), 1.0);
+    host_state.abilities.scrolling = scrolling;
+    app.handle_event(at(0, HostEventKind::Started(host_state)));
+    set_part_timing_clock(part_timing_clock_counting_reads);
+    for millis in 1..4 {
+        app.draw_frame(frame_at(millis));
+    }
+    app
+}
+
+fn press(app: &mut KitApp<Model, Values, Change>, millis: u64, letter: &str) {
+    app.handle_event(at(
+        millis,
+        HostEventKind::Key(KeyEvent {
+            key: Key::Character(letter.to_owned()),
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+            text: None,
+        }),
+    ));
+}
+
+const UPDATE: &str = "view_tree_update";
+const PLACING: &str = "layout";
+const DRAWING: &str = "display_list";
+
+fn visits_drawing(
+    app: &mut KitApp<Model, Values, Change>,
+    millis: u64,
+    view: &str,
+) -> (Vec<&'static str>, Frame) {
+    let _parts_before = take_timed_parts();
+    let frame = app.draw_frame(frame_at(millis));
+    let mut walk = None;
+    let mut walks = Vec::new();
+    for part in take_timed_parts() {
+        if part.name == "root view" {
+            walk = part.inside;
+        }
+        if part.name == view {
+            walks.extend(walk);
+        }
+    }
+    (walks, frame)
+}
+
+fn visits_of(
+    app: &mut KitApp<Model, Values, Change>,
+    millis: u64,
+    view: &str,
+) -> Vec<&'static str> {
+    visits_drawing(app, millis, view).0
+}
+
+fn fills_of(frame: &Frame) -> Vec<(u8, Rect)> {
+    drawn_fills(frame)
+        .into_iter()
+        .map(|(colour, rect)| (colour.red, rect))
+        .collect()
+}
+
+#[test]
+fn a_frame_after_a_change_outside_a_branch_visits_none_of_its_views_and_draws_it_as_before() {
+    let mut app = started(beside_a_branch, Scrolling::AppMomentum);
+
+    press(&mut app, 10, "o");
+    let (visits, frame) = visits_drawing(&mut app, 20, "branch leaf");
+
+    assert_eq!(visits, Vec::<&str>::new());
+    assert_eq!(
+        fills_of(&frame),
+        [
+            (1, rect(0.0, 0.0, 100.0, 10.0)),
+            (0, rect(0.0, 10.0, 40.0, 20.0))
+        ]
+    );
+}
+
+#[test]
+fn a_frame_after_a_change_of_what_a_branch_reads_visits_it_in_every_walk() {
+    let mut app = started(beside_a_branch, Scrolling::AppMomentum);
+
+    press(&mut app, 10, "i");
+    let (visits, frame) = visits_drawing(&mut app, 20, "branch leaf");
+    let after = visits_of(&mut app, 30, "branch leaf");
+
+    assert_eq!(visits, [UPDATE, PLACING, DRAWING]);
+    assert_eq!(after, Vec::<&str>::new());
+    assert_eq!(fills_of(&frame)[1], (1, rect(0.0, 10.0, 40.0, 20.0)));
+}
+
+#[test]
+fn a_frame_that_moves_a_branch_visits_it_and_draws_it_there() {
+    let mut app = started(beside_a_branch, Scrolling::AppMomentum);
+
+    press(&mut app, 10, "h");
+    let (visits, frame) = visits_drawing(&mut app, 20, "branch leaf");
+
+    assert_eq!(visits, [UPDATE, PLACING, DRAWING]);
+    assert_eq!(fills_of(&frame)[1], (0, rect(0.0, 15.0, 40.0, 20.0)));
+}
+
+#[test]
+fn a_frame_after_the_app_area_or_the_scale_changes_draws_a_branch_again() {
+    let mut app = started(beside_a_branch, Scrolling::AppMomentum);
+
+    let mut visits = Vec::new();
+    for (millis, size, scale) in [
+        (10, Size::new(300.0, 100.0), 1.0),
+        (30, Size::new(300.0, 100.0), 2.0),
+    ] {
+        app.handle_event(at(millis, HostEventKind::StateChanged(state(size, scale))));
+        visits.push(visits_of(&mut app, millis + 5, "branch leaf"));
+        app.draw_frame(frame_at(millis + 10));
+        app.draw_frame(frame_at(millis + 11));
+    }
+
+    assert_eq!(visits, [[UPDATE, PLACING, DRAWING]; 2]);
+}
+
+fn scrolled_branch(values: &Values) -> View<Change> {
+    beside(
+        values,
+        scroll_view(
+            ScrollViewOptions {
+                scroller: ScrollerName("scrolled"),
+                axis: ScrollAxis::Vertical,
+                scroll_bar: ScrollBar::Shown,
+                line_length: 10.0,
+            },
+            column((
+                component("branch", *values, branch),
+                column(()).style(sized(10.0, 500.0)),
+            )),
+        )
+        .style(sized(100.0, 80.0)),
+    )
+}
+
+fn places_of_shade(frame: &Frame, shade: u8) -> Vec<Rect> {
+    let mut clipped = Vec::new();
+    for item in crate::support::drawn(frame).items() {
+        if let DisplayItem::Clip { items, .. } = item {
+            clipped.extend(items.items().iter().filter_map(|item| match item {
+                DisplayItem::FillRect { rect, colour } if colour.red == shade => Some(*rect),
+                _ => None,
+            }));
+        }
+    }
+    clipped
+}
+
+#[test]
+fn a_frame_that_scrolls_a_branch_visits_it_and_draws_it_where_the_scroll_put_it() {
+    let mut app = started(scrolled_branch, Scrolling::AppMomentum);
+    let before = visits_of(&mut app, 10, "branch leaf");
+
+    app.handle_event(at(20, wheel_lines_at(1.0, 20.0, 50.0)));
+    let (visits, frame) = visits_drawing(&mut app, 30, "branch leaf");
+
+    assert_eq!(before, Vec::<&str>::new());
+    assert_eq!(visits, [UPDATE, PLACING, DRAWING]);
+    assert_eq!(places_of_shade(&frame, 0), [rect(0.0, 0.0, 40.0, 20.0)]);
+}
+
+fn moving_branch(values: Values) -> View<Change> {
+    let place = animated("place", values.goal, 0.01);
+    column((column(())
+        .named("branch leaf")
+        .style(sized(150.0, 20.0))
+        .draw_from(place, fill_at_place),))
+}
+
+fn beside_a_moving_branch(values: &Values) -> View<Change> {
+    beside(values, component("moving branch", *values, moving_branch))
+}
+
+#[test]
+fn a_branch_that_reads_the_frame_s_time_while_it_moves_is_visited_until_it_rests_and_then_no_more()
+{
+    let mut app = started(beside_a_moving_branch, Scrolling::AppMomentum);
+    let before = visits_of(&mut app, 90, "branch leaf");
+
+    press(&mut app, 100, "m");
+    let mut moving = Vec::new();
+    for millis in [150, 180, 200] {
+        let (visits, frame) = visits_drawing(&mut app, millis, "branch leaf");
+        let (_, mark) = drawn_fills(&frame)[1];
+        moving.push((visits.contains(&DRAWING), mark.origin.x));
+    }
+    app.draw_frame(frame_at(210));
+    let at_rest = visits_of(&mut app, 220, "branch leaf");
+
+    assert_eq!(before, Vec::<&str>::new());
+    assert_eq!(moving, [(true, 50.0), (true, 80.0), (true, 100.0)]);
+    assert_eq!(at_rest, Vec::<&str>::new());
+}
+
+fn list_row(_: u64, _: Reactive<u64>, values: Values) -> View<Change> {
+    column(()).draw_from(values.shade_inside, fill_shade)
+}
+
+fn list_branch(values: Values) -> View<Change> {
+    list(
+        "rows",
+        values.rows,
+        ListRows {
+            key_of: |key| *key,
+            props: values,
+            set_up: list_row,
+            on_press: None,
+            on_menu: None,
+        },
+        ListLook {
+            scroller: ScrollerName("rows"),
+            room_above: 0.0,
+            room_below: 0.0,
+            sizes: ControlSizes::MOUSE,
+        },
+    )
+    .glided_row(values.glided)
+    .style(sized(100.0, 80.0))
+}
+
+fn beside_a_list(values: &Values) -> View<Change> {
+    beside(values, component("list branch", *values, list_branch))
+}
+
+#[test]
+fn a_list_in_a_branch_is_left_out_at_rest_and_its_row_is_drawn_in_every_place_it_glides_through() {
+    let mut app = started(beside_a_list, Scrolling::AppMomentum);
+    let before = visits_of(&mut app, 90, "placed rows");
+
+    press(&mut app, 100, "g");
+    let tops = [100, 190, 280].map(|millis| {
+        places_of_shade(&app.draw_frame(frame_at(millis)), 0)
+            .first()
+            .map(|place| place.origin.y)
+    });
+    app.draw_frame(frame_at(290));
+    app.draw_frame(frame_at(291));
+    let after = visits_of(&mut app, 300, "placed rows");
+
+    assert_eq!(before, Vec::<&str>::new());
+    assert_eq!(tops, [Some(68.0), Some(17.0), Some(10.0)]);
+    assert_eq!(after, Vec::<&str>::new());
+}
+
+fn host_scrolled_branch(values: Values) -> View<Change> {
+    scroll_view(
+        ScrollViewOptions {
+            scroller: ScrollerName("scrolled"),
+            axis: ScrollAxis::Vertical,
+            scroll_bar: ScrollBar::Shown,
+            line_length: 10.0,
+        },
+        column(())
+            .named("branch leaf")
+            .style(sized(40.0, 200.0))
+            .draw_from(values.shade_inside, fill_shade),
+    )
+    .style(sized(100.0, 80.0))
+}
+
+fn beside_a_host_scrolled_branch(values: &Values) -> View<Change> {
+    beside(
+        values,
+        component("scrolled branch", *values, host_scrolled_branch),
+    )
+}
+
+fn scroller_moved(
+    app: &mut KitApp<Model, Values, Change>,
+    millis: u64,
+    scroller_offset: f64,
+    motion: ScrollerMotion,
+) -> Option<f32> {
+    app.handle_event(at(
+        millis,
+        HostEventKind::ScrollerMoved {
+            scroller: ScrollerName("scrolled"),
+            scroller_offset,
+            motion,
+        },
+    ));
+    let frame = app.draw_frame(frame_at(millis + 1));
+    app.drain_requests(&mut Vec::new());
+    places_of_shade(&frame, 0)
+        .first()
+        .map(|place| place.origin.y)
+}
+
+#[test]
+fn a_branch_whose_host_scroller_settles_past_its_end_is_visited_and_put_back_within_it() {
+    let mut app = started(beside_a_host_scrolled_branch, Scrolling::HostScroller);
+    app.drain_requests(&mut Vec::new());
+
+    let dragged = scroller_moved(&mut app, 10, 150.0, ScrollerMotion::Dragging);
+    let settled = scroller_moved(&mut app, 20, 150.0, ScrollerMotion::Settled);
+    app.draw_frame(frame_at(30));
+    app.draw_frame(frame_at(31));
+    let after = visits_of(&mut app, 40, "branch leaf");
+
+    assert_eq!((dragged, settled), (Some(-140.0), Some(-110.0)));
+    assert_eq!(after, Vec::<&str>::new());
+}
+
+fn menu_view(values: Values) -> View<Change> {
+    let shown = derived("menu shown", move || {
+        let _open = reactive_values::Readable::get(&values.menu_open);
+        MenuShown {
+            content: MenuContent {
+                id: ControlId::new("menu", 0),
+                label: "Menu".to_owned(),
+                items: vec![MenuItem::item(1, "Keep")],
+            },
+            from: MenuFrom::Point(Point::new(20.0, 20.0)),
+            by_key: false,
+        }
+    });
+    menu(
+        shown,
+        MenuEvents {
+            chosen: |_| Change::CloseMenu,
+            closed: || Change::CloseMenu,
+        },
+    )
+}
+
+fn branch_with_a_menu(values: Values) -> View<Change> {
+    column((column(()).named("branch leaf").style(sized(40.0, 20.0)),)).overlay(
+        values.menu_open,
+        "menu",
+        values,
+        menu_view,
+    )
+}
+
+fn beside_a_branch_with_a_menu(values: &Values) -> View<Change> {
+    beside(
+        values,
+        component("menu branch", *values, branch_with_a_menu),
+    )
+}
+
+fn overlays_of(frame: &Frame) -> usize {
+    match &frame.display_list.items()[0] {
+        DisplayItem::Group(root) => root.items.items().len() - 2,
+        _ => 0,
+    }
+}
+
+#[test]
+fn a_branch_whose_overlay_is_going_is_visited_until_it_is_gone() {
+    let mut app = started(beside_a_branch_with_a_menu, Scrolling::AppMomentum);
+
+    press(&mut app, 100, "p");
+    let open = overlays_of(&app.draw_frame(frame_at(110)));
+    app.draw_frame(frame_at(1000));
+    app.handle_event(at(1010, HostEventKind::Wake));
+    let going = overlays_of(&app.draw_frame(frame_at(1011)));
+    app.draw_frame(frame_at(3000));
+    let gone = overlays_of(&app.draw_frame(frame_at(3010)));
+    app.draw_frame(frame_at(3020));
+    let after = visits_of(&mut app, 3030, "branch leaf");
+
+    assert_eq!((open, going, gone), (1, 1, 0));
+    assert_eq!(after, Vec::<&str>::new());
+}

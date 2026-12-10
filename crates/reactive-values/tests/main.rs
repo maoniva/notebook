@@ -4,6 +4,7 @@
 mod checks;
 mod dead_read;
 mod derived;
+mod gathered_reads;
 mod scopes;
 mod set_up;
 mod set_up_later;
