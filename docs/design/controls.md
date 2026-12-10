@@ -249,51 +249,37 @@ text size. The app marks the focused control's description `Focused`.
 
 ## The list
 
-`List` shows rows of one height in a column that scrolls, and builds only the rows on screen.
+`list` is a view of rows of one height, by key, in a column that scrolls, of which only the rows in view are set up.
+Each row is a view its app sets up from the row's data; the kit's row pieces, `ListRow`, `ListRowLines`,
+`ListRowLook`, `RowAction`, `list_row_action_places` and `draw_list_row_action` in `view_tree/list_row.rs`, draw a row
+as the note list's are drawn.
 
 ```rust
-impl List {
-    pub fn new(id: ControlId, label: &str, scroller: ScrollerName, theme: Theme) -> Self;
-    /// Where it lies at its whole width (`region`), the part that shows (`shown`), how many rows it has, and the
-    /// room kept clear above its first row and below its last.
-    pub fn place(&mut self, place: ListPlace);
-    pub fn hide(&mut self);
-    /// The rows that show now, which its user must give with `set_rows` before drawing.
-    pub fn rows_wanted(&self) -> Range<usize>;
-    /// Lays out the lines of each row that is new or changed, cut to their room.
-    pub fn set_rows(&mut self, first: usize, rows: Vec<ListRow>, fonts: &mut Fonts);
-    pub fn mark(&mut self, row: Option<usize>) -> bool;
-    /// Whether it has the keyboard's focus, which its user decides until `KeyboardFocus` is built (#129).
-    pub fn set_focused(&mut self, focused: bool) -> bool;
-    /// Scrolls so that the row shows whole, as little as it must, over `Theme::list_reveal_millis`.
-    pub fn reveal(&mut self, row: usize, time: HostTime);
-    /// The same at once, as the keys and a first marking do.
-    pub fn reveal_at_once(&mut self, row: usize);
-    pub fn handle_event(&mut self, event: &HostEvent) -> ListResponse;
-    // advance, is_still, drain_requests, wake_at, draw(paper, display_list), describe(parent, descriptions)
+pub fn list<A, D, P>(name: &'static str, rows: impl Property<Vec<D>>, row: ListRows<A, D, P>, look: ListLook)
+    -> View<A>;
+
+pub struct ListRows<A, D, P> {
+    pub key_of: fn(&D) -> u64,          // the same for as long as the row means the same thing, never 0
+    pub props: P,
+    pub set_up: fn(u64, Reactive<D>, P) -> View<A>,
+    pub on_press: Option<fn(u64) -> A>,  // a press, or Return or Space while the keys are on the row
+    pub on_menu: Option<fn(u64, Point) -> A>, // a secondary press, or a finger held still, at a point
+}
+
+impl<A> View<A> {
+    pub fn marked_row(self, marked: impl Property<Option<u64>>) -> Self;
+    pub fn rooms_from(self, rooms: impl Property<ListRooms>) -> Self;
+    pub fn glided_row(self, glided: impl Property<Option<RowGlide>>) -> Self;
+    pub fn revealed_row(self, revealed: impl Property<Option<RowReveal>>) -> Self;
+    pub fn row_swipe(self, swipe: RowSwipe<A>, swipes: impl Property<bool>) -> Self;
+    pub fn shown_while_row_hovered(self) -> Self; // a row's action that shows on hover
 }
 
 pub struct ListRow {
-    pub key: u64,                 // the part of its `ControlId`, the same for as long as the row means the same thing
+    pub key: u64,
     pub first_line: String,       // its label
     pub second_line: Option<String>,
     pub actions: Vec<RowAction>,  // buttons at its trailing end, each with a picture, a label and when it shows
-    pub swipe: Option<RowSwipeAction>, // what a finger's swipe to the right uncovers, when the row can be swiped
-}
-// #127 built `key`, `first_line` and `second_line`, and `ListActivation::Row`. #133 built `actions`, as
-// `RowAction { control, label, picture, shows: RowActionShows::{Always, OnHover}, destructive }`, with
-// `ListActivation::Action` and `MenuWanted` from a secondary press. #141 built the swipe, as
-// `RowSwipeAction { label, picture }` with `ListActivation::Swiped` and `ListResponse::haptic`, and a held finger's
-// menu. A row's key is never 0, which is the list's own part. An action is described with the id
-// `ControlId::new(action.control, row key)`, and the swipe's picture, while it shows, as a `Text` with the swipe's
-// label and the id `ControlId::new("list swipe", row key)`, `Destructive` while letting go would act.
-
-/// What a list's response says the event did, beside whether it was taken and whether the list looks different.
-pub enum ListActivation {
-    Row(usize),
-    Action { row: usize, action: usize },
-    Swiped(usize),
-    MenuWanted { row: usize, at: Point },
 }
 ```
 
@@ -301,60 +287,54 @@ pub enum ListActivation {
   lines start 10 / 12 in from its sides and 9 / 13 below its top: the first line, at 13 on 18 / 15 on 20, then 2,
   then the second line, at 11 on 14 / 13 on 16 in the secondary ink. Each line is one line, cut with an ellipsis at
   the room it has. A row with no second line keeps its height.
-- **Only the rows on screen are built.** `rows_wanted` is the rows any part of which lies in the list's region,
-  worked out from the scroll view's offset: row `n` starts `n × 58` (or `× 70`) below the first row's top. The list
-  keeps the rows it was given until they leave the region, and draws paper where a wanted row has not been given.
-  Its length is the count, not what was built.
+- **Only the rows in view are set up.** A row is kept while any part of it shows, worked out from the scroll
+  view's offset: row `n` starts `n × 58` (or `× 70`) below the first row's top. Its length is the count of rows, not
+  what was set up.
 - **Scrolling** is the kit's `ScrollView`, up and down, with the platform's scroll bar (`ScrollBar::Shown`), named
   by the list's user. A wheel's line is one row and its gap.
 - **The marked row** is drawn with its first line at weight 500 / 600 and a border one pixel wide in the hairline's
   colour, with corners of radius 7 / 9, open on its trailing side, where it runs out to the list's trailing edge
   and flares into it with the same radius above and below. The list's user draws a hairline down that edge, and the
-  list leaves that hairline out beside the marked row, so the row reads as a tab joined to what lies beside the list.
-  Marking is the user's: a press marks nothing by itself.
-- **A press** on a row holds it, and its release over the same row activates it (`Row`). A finger that moves 10
-  along the list first is the scroll view's drag, which cancels the press.
+  marked row's look (`ListRowLook`) covers that hairline with paper beside the row, so the row reads as a tab
+  joined to what lies beside the list. Marking is the user's: a press marks nothing by itself.
+- **A press** on a row sends its `on_press` action, unless a view inside the row takes the press. A finger that
+  moves 10 along the list first is the scroll view's drag.
 - **Actions.** A row's actions are square buttons at its trailing end, 20 / 36, with a picture of 11 / 15 and 6
-  between them, pressed as any button: a primary press holds the action and not the row, and its release over the
-  same action answers `Action`. Each is filled round while the mouse is over it or holds it.
-  The last action's trailing edge lies as far in from the row's as its lines start. An action that shows on hover is 18 square with a picture of 9, drawn only
-  under a mouse while it is over the row, fading in and out over 100 ms, easing out as a cubic; with a finger it is
-  not drawn and cannot be pressed. As built, both lines give up the room of every action, shown or not, so that a
-  row's lines do not move or lay out again as the mouse comes and goes; the hover action shows at once, with no
-  fade (`docs/not-yet.md`).
-- **A finger's swipe.** On a row that can be swiped, a finger that moves more than 12 to the right, and further
-  sideways than up or down, starts a swipe: the scroll view lets the touch go and the row follows the finger, moved
-  by the distance past those 12. Its picture, 16 across, shows in the middle of the uncovered room once the row has
-  moved more than 36, in the secondary ink. Once the finger is more than 92 past those 12 the row moves only 0.35 of
-  the finger's further distance, the picture turns to the destructive colour, and the response asks for the haptic
-  `Armed`; coming back to 92 or under asks for `Disarmed`. Lifting past 92 answers `Swiped`; lifting before, or a
-  cancelled touch, answers nothing. Either way the row springs back to its place on `Theme::row_return_spring`, a
-  spring of 300 ms damped to 0.8, as the Swift app's did. One row swipes at a time, and the list does not scroll
-  while one does. The row's lines, fill and actions move with it; the marked row's border stays, joined to the
-  hairline, as the Swift row's selection did. `List::finger_leans_into_swipe` says, from the finger's first move,
-  that a finger holding a row that can be swiped has moved to the right more than up or down, so that its user keeps
-  a pan under the list, such as the strip's, from starting (`docs/design/sidebars.md`).
-- **A menu on a row.** A secondary press on a row, or a finger held still on it for 500 ms, answers `MenuWanted`
-  with the row and the point, and the held row lets go without activating. The list opens no menu itself. The
-  secondary press answers it as the button goes down (#133); the held finger answers it at the wake 500 ms after it
-  went down, unless it moved more than 10 from there first (#141), where it went down.
+  between them, views of their own in the row at `list_row_action_places`, drawn by `draw_list_row_action`, filled
+  round while the mouse is over one. The last action's trailing edge lies as far in from the row's as its lines
+  start. An action that shows on hover is 18 square with a picture of 9, shown only under a mouse while it is over
+  the row (`shown_while_row_hovered`); with a finger it is not shown and cannot be pressed. Both lines give up the
+  room of every action, shown or not, so that a row's lines do not move or lay out again as the mouse comes and goes;
+  the hover action shows at once, with no fade (`docs/not-yet.md`).
+- **A finger's swipe.** While `row_swipe`'s property says the rows can be swiped, a finger that moves more than 12
+  to the right on a row, and further sideways than up or down, starts a swipe: the scroll view lets the touch go and
+  the row follows the finger, moved by the distance past those 12. Its picture, 16 across, shows in the middle of the
+  uncovered room once the row has moved more than 36, in the secondary ink. Once the finger is more than 92 past
+  those 12 the row moves only 0.35 of the finger's further distance, the picture turns to the destructive colour,
+  and the host is asked for the haptic `Armed`; coming back to 92 or under asks for `Disarmed`. Lifting past 92 sends
+  the swipe's action; lifting before, or a cancelled touch, sends nothing. Either way the row springs back to its
+  place on `Theme::row_return_spring`, a spring of 300 ms damped to 0.8, as the Swift app's did. One row swipes at a
+  time, and the list does not scroll while one does. A finger that leans into a swipe keeps a pan under the list,
+  such as the strip's, from starting (`docs/design/sidebars.md`).
+- **A menu on a row.** A secondary press on a row, or a finger held still on it for 500 ms, sends `on_menu`'s action
+  with the row's key and the point, unless it moved more than 10 from where it went down first. The list opens no
+  menu itself.
 - **Revealing a row** moves the scroll view over 180 ms, easing out as a cubic, until the row lies whole between the
   room kept clear at the top and the bottom, by the shorter way; a row that already does moves nothing. A drag or a
   scroll by the person ends a reveal where it is.
-- **Keys**, while the list has the focus. The row the keys are on is the list's own, apart from the marked row; it
-  starts at the marked row, or at the first row on screen when none is marked.
+- **Keys**, while the list has the focus. The row the keys are on is the list's own, apart from the marked row,
+  and ringed; it starts at the marked row, or at the first row on screen when none is marked.
 
 | Key | What it does |
 |---|---|
 | Down, Up | The next or the previous row, stopping at the ends |
 | Home, End | The first or the last row |
 | Page Down, Page Up | Further by the rows that fit whole in the region, less one |
-| Return, Space | Activates the row |
+| Return, Space | Presses the row |
 
-  Each move reveals the row at once, with no animation, and the list asks for it through `rows_wanted` like any
-  other.
-- **Described** as a `List` with its rows as `ListRow`s, each with its first line as its label, its second line as
-  its value and its place in the set; a row's actions are `Button`s inside it.
+  Each move scrolls the row whole into view at once, with no animation.
+- **Described** with the role `List`, and each row, through its own view's description, with the role `ListRow`
+  and its place in the set; a row's actions are `Button`s inside it.
 
 The note list's own matters, what a row's lines say, which row is marked and what a press does, are
 `docs/design/sidebars.md`'s and ticket #127's.
@@ -727,8 +707,7 @@ impl SpringValue {
 | A menu and the calendar's panel coming and going | `Theme::bar_motion`, as the toolbar |
 | A dialog and its scrim | `Theme::control_fade`: 150 ms in, 200 ms out, at one speed |
 | A list revealing a row (`Theme::list_reveal_millis`) | `Eased`, 180 ms, `CubicOut` |
-| A list's row gliding into its place from one pitch below, fading in (`List::glide_in`, #135) | `Eased`, 180 ms, `CubicOut` |
-| A row's hover action (`Theme::hover_action_fade_millis`) | `Eased`, 100 ms, `CubicOut` |
+| A list's row gliding into its place from one pitch below (`View::glided_row`, #135) | `Eased`, 180 ms, `CubicOut` |
 
 Everything is worked out from the time of the frame about to be drawn, and a control asks for frames only while it
 moves. `BarAppearance` keeps its `Spring`, which starts still each time (`docs/not-yet.md`, "Carrying a spring's

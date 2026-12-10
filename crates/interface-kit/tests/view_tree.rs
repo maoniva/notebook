@@ -188,7 +188,7 @@ fn draw_presses(pressed: &Vec<Action>, _: &DrawContext, display_list: &mut Displ
     }
 }
 
-fn presses(values: &Values) -> View<Action> {
+pub fn presses(values: &Values) -> View<Action> {
     column(())
         .style(Style {
             placing: Placing::At(Point::new(0.0, 0.0)),
@@ -234,7 +234,7 @@ fn drawn_boxes(frame: &Frame) -> Vec<Rect> {
         .collect()
 }
 
-fn drawn_presses(frame: &Frame) -> Vec<Action> {
+pub fn drawn_presses(frame: &Frame) -> Vec<Action> {
     drawn_fills(frame)
         .into_iter()
         .filter_map(|(colour, _)| match colour {

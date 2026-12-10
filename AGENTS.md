@@ -44,7 +44,7 @@ Run these from the repository root.
 | `livetree task build`, `test`, `lint`, `format` | Build, test through `cargo-nextest`, check formatting and clippy, format |
 | `livetree task precheck` | After each change and before each push: formatting, the checks that read sources, and clippy on the changed crates, reporting every failure in one run |
 | `livetree task check` | Every check of the architecture's rules; `cargo xtask check <name>` runs one |
-| `livetree task verify` | Formatting, clippy, every check and the tests, as the pull request's `verify` job runs them; for running by hand |
+| `livetree task verify` | Formatting, clippy, every check and every test, as `verify` runs on a push; on a pull request it tests only the crates the change can affect; for running by hand |
 
 GitHub checks every pull request (`.github/workflows/checks.yml`): `verify`, `drive`, `end-to-end`, the sync Worker's
 tests when sync changes, each commit's message, and the instruction count of each user interaction (`cargo xtask

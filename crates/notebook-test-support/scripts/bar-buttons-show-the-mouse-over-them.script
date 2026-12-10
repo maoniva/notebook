@@ -1,0 +1,18 @@
+# The mouse over a button of the bar page's bar draws that button again hovered and nothing else, and moving on to the
+# next button draws the two again; a frame with nothing changed draws nothing again.
+controls bar
+host linux desktop
+app area 400 by 200
+
+refresh
+move pointer to button "Bold"
+refresh
+expect drawn again bold button
+force frame
+expect nothing drawn again
+move pointer to button "Italic"
+refresh
+expect drawn again bold button, italic button
+move pointer to 200 150
+refresh
+expect drawn again italic button
