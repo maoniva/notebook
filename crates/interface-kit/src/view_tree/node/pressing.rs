@@ -40,13 +40,14 @@ impl<A: Clone + 'static> Node<A> {
             })
     }
 
-    /// Where the view of the path `path` lies in the app area, while it is mounted and not hidden.
+    /// Where the view of the path `path` shows in the app area, cut to the views around it that clip it, while it is
+    /// mounted and not hidden, or `None` where none of it shows.
     pub fn shown_rect_of_path(&self, path: u64) -> Option<Rect> {
         if self.is_hidden() {
             return None;
         }
         if self.path == path {
-            return Some(self.rect);
+            return self.rect.overlap(self.shown_area);
         }
         self.children
             .iter()

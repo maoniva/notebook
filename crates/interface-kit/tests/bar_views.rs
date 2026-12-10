@@ -24,28 +24,30 @@ pub fn lettered(label: &str) -> Button {
     })
 }
 
-fn worded(word: &str) -> Button {
+pub fn worded(word: &str) -> Button {
     with_kit_fonts(|fonts| Button::worded(fonts, word, &Theme::LIGHT))
 }
 
-fn three_buttons_and_a_divider(_: &Values) -> View<Action> {
+pub fn four_buttons_with_a_divider_among_them() -> Vec<View<Action>> {
+    vec![
+        bar_button("b button", Theme::LIGHT, lettered("B"), false).on_release(Action::PressedOuter),
+        bar_button("i button", Theme::LIGHT, lettered("I"), true).on_release(Action::PressedInner),
+        bar_divider(Theme::LIGHT),
+        bar_button("u button", Theme::LIGHT, lettered("U"), false).on_release(Action::Widen),
+        bar_button("clear button", Theme::LIGHT, worded("Clear"), false)
+            .on_release(Action::HideInner),
+    ]
+}
+
+fn bar_of_four_buttons_and_a_divider(_: &Values) -> View<Action> {
     bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
-        vec![
-            bar_button("b button", Theme::LIGHT, lettered("B"), false)
-                .on_release(Action::PressedOuter),
-            bar_button("i button", Theme::LIGHT, lettered("I"), true)
-                .on_release(Action::PressedInner),
-            bar_divider(Theme::LIGHT),
-            bar_button("u button", Theme::LIGHT, lettered("U"), false).on_release(Action::Widen),
-            bar_button("clear button", Theme::LIGHT, worded("Clear"), false)
-                .on_release(Action::HideInner),
-        ],
+        four_buttons_with_a_divider_among_them(),
     )
 }
 
-fn old_row() -> Row {
+pub fn old_row() -> Row {
     let mut row = Row::of_items(
         vec![
             RowItem::Control(lettered("B")),
@@ -103,7 +105,11 @@ pub fn drawn_by_the_old_row(row: &Row) -> DisplayList {
 
 #[test]
 fn a_bar_of_buttons_and_a_divider_draws_as_the_old_row_draws() {
-    let mut app = started_app(three_buttons_and_a_divider, Size::new(400.0, 200.0), 1.0);
+    let mut app = started_app(
+        bar_of_four_buttons_and_a_divider,
+        Size::new(400.0, 200.0),
+        1.0,
+    );
     let frame = app.draw_frame(frame_at(0));
 
     assert_eq!(drawn(&frame), drawn_by_the_old_row(&old_row()));
@@ -111,7 +117,11 @@ fn a_bar_of_buttons_and_a_divider_draws_as_the_old_row_draws() {
 
 #[test]
 fn a_hovered_and_a_held_button_draw_as_the_old_row_s() {
-    let mut app = started_app(three_buttons_and_a_divider, Size::new(400.0, 200.0), 1.0);
+    let mut app = started_app(
+        bar_of_four_buttons_and_a_divider,
+        Size::new(400.0, 200.0),
+        1.0,
+    );
     app.draw_frame(frame_at(0));
     let mut row = old_row();
     let mouse = crate::support::mouse;
@@ -132,12 +142,12 @@ fn a_hovered_and_a_held_button_draw_as_the_old_row_s() {
 }
 
 fn bar_and_presses(values: &Values) -> View<Action> {
-    column((three_buttons_and_a_divider(values), presses(values)))
+    column((bar_of_four_buttons_and_a_divider(values), presses(values)))
 }
 
-type TestApp = KitApp<Model, Values, Action>;
+pub type TestApp = KitApp<Model, Values, Action>;
 
-fn presses_drawn(app: &mut TestApp, millis: u64) -> Vec<Action> {
+pub fn presses_drawn(app: &mut TestApp, millis: u64) -> Vec<Action> {
     drawn_presses(&app.draw_frame(frame_at(millis)))
 }
 
@@ -188,7 +198,11 @@ fn a_press_between_buttons_is_taken_and_sends_nothing() {
 
 #[test]
 fn each_button_is_described_by_its_role_and_label_and_on_while_shown_on() {
-    let mut app = started_app(three_buttons_and_a_divider, Size::new(400.0, 200.0), 1.0);
+    let mut app = started_app(
+        bar_of_four_buttons_and_a_divider,
+        Size::new(400.0, 200.0),
+        1.0,
+    );
     app.draw_frame(frame_at(0));
 
     let described: Vec<(Role, String, bool)> = app
@@ -249,7 +263,7 @@ pub fn fills_in(frame: &Frame, colour: Colour) -> Vec<Rect> {
 const BOLD: Rect = Rect::new(Point::new(105.0, 55.0), Size::new(26.0, 26.0));
 const ITALIC: Rect = Rect::new(Point::new(133.0, 55.0), Size::new(26.0, 26.0));
 
-fn finger(app: &mut TestApp, millis: u64, event: PointerEvent) {
+pub fn finger(app: &mut TestApp, millis: u64, event: PointerEvent) {
     app.handle_event(at(millis, HostEventKind::Pointer(event)));
 }
 

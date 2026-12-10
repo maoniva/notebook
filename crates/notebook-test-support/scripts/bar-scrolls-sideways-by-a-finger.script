@@ -1,0 +1,32 @@
+# A finger's drag over a button of the bar page's narrow bar, 100 wide at 20 140, scrolls the bar on a host where the app
+# makes the scrolling, and the button's press is let go and sends nothing. A press on a button that the drag brought into
+# sight sends its own. The finger rests before it lifts, so the bar does not coast on.
+controls bar
+host linux desktop
+app area 400 by 200
+
+refresh
+expect button "Underline" at 25 145, 26 by 26
+expect button "Select All" at 81 145, 39 by 26
+expect button "Cut" at 120 145, 0 by 26
+
+finger down at 100 158
+refresh
+expect drawn again select all button
+finger moves to 85 158
+expect handled
+refresh
+expect button "Underline" at 20 145, 16 by 26
+finger moves to 20 158
+wait 400 ms
+finger up at 20 158
+refresh
+expect text "Nothing Pressed" is plain
+expect button "Underline" at 20 145, 0 by 26
+expect button "Cut" at 82 145, 38 by 26
+
+finger down at 94 158
+finger up at 94 158
+expect handled
+refresh
+expect text "Pressed Cut" is plain

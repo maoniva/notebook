@@ -1,0 +1,29 @@
+# The bar page's narrow bar, 100 wide at 20 140, shows its buttons scrolled sideways inside its capsule by a wheel over
+# it. A button partly out of the bar is described cut to it, and one wholly out at the bar's nearer end with no width. A
+# wheel that turns up and down is not the bar's. A button that was out of sight is pressed once it is scrolled in.
+controls bar
+host linux desktop, macos desktop
+app area 400 by 200
+
+refresh
+expect button "Underline" at 25 145, 26 by 26
+expect button "Select All" at 81 145, 39 by 26
+expect button "Cut" at 120 145, 0 by 26
+
+scroll 10 pixels down at 60 158
+expect ignored
+
+scroll 20 pixels right at 60 158
+expect handled
+refresh
+expect button "Underline" at 20 145, 11 by 26
+expect button "Strikethrough" at 33 145, 26 by 26
+
+scroll 10 lines right at 60 158
+refresh
+expect button "Underline" at 20 145, 0 by 26
+expect button "Cut" at 73 145, 42 by 26
+click button "Cut"
+expect handled
+refresh
+expect text "Pressed Cut" is plain
