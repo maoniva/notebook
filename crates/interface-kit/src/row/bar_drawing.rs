@@ -218,19 +218,20 @@ pub fn draw_control(theme: &Theme, control: ShownControl<'_>, display_list: &mut
             colour: theme.focus_ring,
         });
     }
-    draw_face(theme, button, place, display_list);
+    draw_face(theme, control, display_list);
 }
 
-fn draw_face(theme: &Theme, button: &Button, place: ControlPlace, display_list: &mut DisplayList) {
+fn draw_face(theme: &Theme, control: ShownControl<'_>, display_list: &mut DisplayList) {
+    let (place, enabled) = (control.place, control.look.enabled);
     let rect = place.rect;
-    match &button.face {
+    match &control.button.face {
         Face::Text(label) => {
             let left = crate::centring::centred_start(0.0, rect.size.width, label.width());
             let top =
                 (rect.size.height - f32::from(u16::try_from(label.height()).unwrap_or(0))) / 2.0;
             label.draw(
                 Point::new(rect.origin.x + left, rect.origin.y + top.round()),
-                theme.label_colours(button.enabled),
+                theme.label_colours(enabled),
                 display_list,
             );
         }
@@ -238,7 +239,7 @@ fn draw_face(theme: &Theme, button: &Button, place: ControlPlace, display_list: 
         Face::Plus => draw_plus(
             place,
             theme.sizes.plus_length,
-            theme.ink_for(button.enabled),
+            theme.ink_for(enabled),
             display_list,
         ),
         Face::Picture(picture) => {
@@ -250,7 +251,7 @@ fn draw_face(theme: &Theme, button: &Button, place: ControlPlace, display_list: 
                 ),
                 Size::new(size, size),
             );
-            picture.draw(picture_rect, theme.ink_for(button.enabled), display_list);
+            picture.draw(picture_rect, theme.ink_for(enabled), display_list);
         }
     }
 }

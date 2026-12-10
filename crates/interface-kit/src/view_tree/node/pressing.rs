@@ -1,10 +1,11 @@
 use geometry::{Point, Rect};
-use host_contract::Haptic;
+use host_contract::{Haptic, PointerKind};
 use reactive_values::Reactive;
 
+use crate::nearest_control::nearest_control;
 use crate::view_tree::node::Node;
 use crate::view_tree::sent::Sent;
-use crate::view_tree::view::PressSends;
+use crate::view_tree::view::{FingerPresses, PressSends};
 
 /// What a press of the pointer on a view does: the action it sends, the haptic it plays with it, and the view's held
 /// value, which the press sets until the pointer lets go, when it sends its action, and where the view is.
@@ -14,43 +15,116 @@ pub struct ViewPress<'tree, A> {
     pub held: Reactive<bool>,
     pub sends: PressSends,
     pub path: u64,
+    /// Whether the view takes its press now.
+    pub enabled: bool,
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// The press of the topmost view under `point` that takes one: the children from the last, then this view.
-    pub fn press_at(&self, point: Point) -> Option<ViewPress<'_, A>> {
+    /// The press of the topmost view under `point` that takes one, or for a finger on a view that gives its presses to
+    /// the nearest view inside, of that view.
+    pub fn press_at(&self, point: Point, kind: PointerKind) -> Option<ViewPress<'_, A>> {
         if self.is_hidden() || !self.rect.contains(point) {
             return None;
+        }
+        if self.gives_a_finger_s_presses_to_the_nearest_view(kind)
+            && let Some(nearest) = self.nearest_view_taking_presses(point)
+        {
+            return nearest.own_press();
         }
         self.children
             .iter()
             .rev()
-            .find_map(|child| child.press_at(point))
-            .or_else(|| {
-                self.press
-                    .as_ref()
-                    .zip(self.held)
-                    .map(|(press, held)| ViewPress {
-                        action: &press.action,
-                        haptic: self.haptic_on_press,
-                        held,
-                        sends: press.sends_when,
-                        path: self.path,
-                    })
-            })
+            .find_map(|child| child.press_at(point, kind))
+            .or_else(|| self.own_press())
     }
 
-    /// Where the view of the path `path` shows in the app area, cut to the views around it that clip it, while it is
-    /// mounted and not hidden, or `None` where none of it shows.
-    pub fn shown_rect_of_path(&self, path: u64) -> Option<Rect> {
+    /// Whether a pointer of `kind` at `point` is over the view at `path` as its press counts it, or `None` when that
+    /// view is not in the tree or hidden. A view counts only where the views around it that clip it show it.
+    pub fn press_of_path_is_over(
+        &self,
+        path: u64,
+        point: Point,
+        kind: PointerKind,
+    ) -> Option<bool> {
         if self.is_hidden() {
             return None;
         }
         if self.path == path {
-            return self.rect.overlap(self.shown_area);
+            return Some(
+                self.rect
+                    .overlap(self.shown_area)
+                    .is_some_and(|shown| shown.contains(point)),
+            );
         }
-        self.children
+        let over = self
+            .children
             .iter()
-            .find_map(|child| child.shown_rect_of_path(path))
+            .find_map(|child| child.press_of_path_is_over(path, point, kind))?;
+        if !self.gives_a_finger_s_presses_to_the_nearest_view(kind) {
+            return Some(over);
+        }
+        Some(
+            self.rect.contains(point)
+                && self
+                    .nearest_view_taking_presses(point)
+                    .is_some_and(|nearest| nearest.path == path),
+        )
+    }
+
+    /// Whether the view at `path`, in this view's subtree, is disabled.
+    pub fn view_of_path_is_disabled(&self, path: u64) -> bool {
+        (self.path == path && !self.is_enabled())
+            || self
+                .children
+                .iter()
+                .any(|child| child.view_of_path_is_disabled(path))
+    }
+
+    pub(super) fn is_enabled(&self) -> bool {
+        self.press_taking
+            .enabled_from
+            .as_ref()
+            .is_none_or(|enabled| enabled())
+    }
+
+    fn own_press(&self) -> Option<ViewPress<'_, A>> {
+        self.press
+            .as_ref()
+            .zip(self.held)
+            .map(|(press, held)| ViewPress {
+                action: &press.action,
+                haptic: self.press_taking.haptic,
+                held,
+                sends: press.sends_when,
+                path: self.path,
+                enabled: self.is_enabled(),
+            })
+    }
+
+    fn gives_a_finger_s_presses_to_the_nearest_view(&self, kind: PointerKind) -> bool {
+        kind == PointerKind::Finger
+            && self.press_taking.finger_presses == FingerPresses::NearestTheFinger
+    }
+
+    fn nearest_view_taking_presses(&self, point: Point) -> Option<&Self> {
+        let mut pressed = Vec::new();
+        for child in &self.children {
+            child.gather_views_taking_presses(&mut pressed);
+        }
+        let rects: Vec<Rect> = pressed.iter().map(|view| view.rect).collect();
+        nearest_control(&rects, point.x).map(|nearest| pressed[nearest])
+    }
+
+    fn gather_views_taking_presses<'tree>(&'tree self, pressed: &mut Vec<&'tree Self>) {
+        if self.is_hidden() {
+            return;
+        }
+        if self.press.is_some() {
+            pressed.push(self);
+            return;
+        }
+        for child in &self.children {
+            child.gather_views_taking_presses(pressed);
+        }
     }
 }

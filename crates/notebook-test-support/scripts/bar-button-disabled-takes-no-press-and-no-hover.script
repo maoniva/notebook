@@ -1,0 +1,23 @@
+# "Undo" on the bar page is disabled until "Add" is pressed: it is described disabled, the mouse over it draws nothing
+# again, and a press on it is the bar's and sends nothing. Once "Add" enables it, it takes both.
+controls bar
+host linux desktop
+app area 400 by 200
+
+refresh
+expect button "Undo" is disabled
+move pointer to button "Undo"
+refresh
+expect no frame
+press button "Undo"
+expect handled
+release on button "Undo"
+refresh
+expect text "Nothing Pressed" is plain
+
+click button "Add"
+refresh
+expect button "Undo" is plain
+click button "Undo"
+refresh
+expect text "Pressed Undo" is plain

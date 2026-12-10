@@ -11,7 +11,7 @@ use reactive_values::revision;
 use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
-use crate::view_tree::kit_app::held_presses::{HeldPress, ReleasePress};
+use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress};
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::{KitApp, LeafHold};
@@ -138,21 +138,27 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn press_view_at(&mut self, pointer: &PointerEvent, point: Point) -> bool {
-        let Some(press) = self.tree.press_at(point) else {
+        let Some(press) = self.tree.press_at(point, pointer.kind) else {
             return false;
         };
         let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
-        let (sends, path) = (press.sends, press.path);
+        let (sends, path, enabled) = (press.sends, press.path, press.enabled);
         self.let_go_of_held_press();
         self.let_go_of_release_press();
+        if !enabled {
+            self.release_press = Some(ReleasePress::holding_nothing(pointer.pointer));
+            return true;
+        }
         held.set(true);
         if sends == PressSends::OnRelease {
             self.release_press = Some(ReleasePress {
                 pointer: pointer.pointer,
-                action,
-                haptic,
-                held,
-                path,
+                view: Some(HeldView {
+                    action,
+                    haptic,
+                    held,
+                    path,
+                }),
             });
             return true;
         }

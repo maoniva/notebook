@@ -313,7 +313,7 @@ impl<A: Clone + 'static> Node<A> {
                     hovered: self.hovered,
                     held: self.held,
                     focused: self.focused,
-                    frame_time: self.frame_time,
+                    frame: self.frame,
                 };
                 let drawn = CheckedItems {
                     place_in_layer: self.layering.place_in_content,

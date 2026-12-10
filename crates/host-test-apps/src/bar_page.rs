@@ -1,8 +1,9 @@
 use geometry::{Insets, Point};
 use host_contract::ScrollerName;
 use interface_kit::{
-    BarScroll, BarSegment, Button, Letters, Property, Role, Style, TextLook, Theme, View, bar,
-    bar_button, bar_divider, bar_segmented_control, column, scrolled_bar, text, with_kit_fonts,
+    Alignment, BarScroll, BarSegment, Button, Length, Letters, Placing, Property, Role, Style,
+    TextLook, Theme, View, bar, bar_button, bar_divider, bar_segmented_control, button, column,
+    scrolled_bar, text, with_kit_fonts,
 };
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::TextStyle;
@@ -18,6 +19,12 @@ pub enum BarPageButton {
     Italic,
     /// The worded button "Clear".
     Clear,
+    /// The button "Undo", which shows "U" and is disabled until an odd number of presses of "Add".
+    Undo,
+    /// The button "Add", which shows a plus.
+    Add,
+    /// The button "Fade" below the bar, which fades the bar after an odd number of presses.
+    Fade,
     /// The narrow bar's button "Underline", which shows "U".
     Underline,
     /// The narrow bar's button "Strikethrough", which shows "S".
@@ -42,6 +49,9 @@ impl BarPageButton {
             Self::Bold => "Bold",
             Self::Italic => "Italic",
             Self::Clear => "Clear",
+            Self::Undo => "Undo",
+            Self::Add => "Add",
+            Self::Fade => "Fade",
             Self::Underline => "Underline",
             Self::Strikethrough => "Strikethrough",
             Self::SelectAll => "Select All",
@@ -65,7 +75,10 @@ impl BarPageButton {
             | Self::Underline
             | Self::Strikethrough
             | Self::SelectAll
-            | Self::Cut => None,
+            | Self::Cut
+            | Self::Undo
+            | Self::Add
+            | Self::Fade => None,
         }
     }
 }
@@ -79,16 +92,74 @@ pub const BAR_PAGE_NARROW_BAR: Point = Point::new(20.0, 140.0);
 /// How wide the bar page's narrow bar is.
 pub const BAR_PAGE_NARROW_BAR_WIDTH: f32 = 100.0;
 
-/// What the bar page's views read: the button pressed last, whether "Bold" is shown on, and the segment chosen.
+/// What the bar page keeps: the button pressed last, whether "Bold" is shown on, the segment chosen, by its index, whether "Undo" is enabled and whether
+/// the bar is faded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BarPageModel {
+    pressed: Option<BarPageButton>,
+    bold_on: bool,
+    chosen_segment: Option<usize>,
+    undo_enabled: bool,
+    faded: bool,
+}
+
+impl Default for BarPageModel {
+    fn default() -> Self {
+        Self {
+            pressed: None,
+            bold_on: false,
+            chosen_segment: Some(0),
+            undo_enabled: false,
+            faded: false,
+        }
+    }
+}
+
+impl BarPageModel {
+    /// The page after a press of `button`.
+    pub fn apply(mut self, button: BarPageButton) -> Self {
+        self.pressed = Some(button);
+        self.bold_on ^= button == BarPageButton::Bold;
+        self.chosen_segment = button.segment_index().or(self.chosen_segment);
+        self.undo_enabled ^= button == BarPageButton::Add;
+        self.faded ^= button == BarPageButton::Fade;
+        self
+    }
+}
+
+/// What the bar page's views read, from the [`BarPageModel`].
 #[derive(Clone, Copy, Debug)]
 pub struct BarPageValues {
-    /// The button pressed last.
-    pub pressed: Reactive<Option<BarPageButton>>,
-    /// Whether "Bold" is shown on.
-    pub bold_on: Reactive<bool>,
-    /// The segment chosen, by its index.
-    pub chosen_segment: Reactive<Option<usize>>,
+    pressed: Reactive<Option<BarPageButton>>,
+    bold_on: Reactive<bool>,
+    chosen_segment: Reactive<Option<usize>>,
+    undo_enabled: Reactive<bool>,
+    faded: Reactive<bool>,
 }
+
+impl BarPageValues {
+    /// The values of `model`.
+    pub fn new(model: BarPageModel) -> Self {
+        Self {
+            pressed: Reactive::new("bar pressed", model.pressed),
+            bold_on: Reactive::new("bold on", model.bold_on),
+            chosen_segment: Reactive::new("chosen bar segment", model.chosen_segment),
+            undo_enabled: Reactive::new("undo enabled", model.undo_enabled),
+            faded: Reactive::new("bar faded", model.faded),
+        }
+    }
+
+    /// Writes `model` into the values.
+    pub fn stamp(&self, model: BarPageModel) {
+        self.pressed.set(model.pressed);
+        self.bold_on.set(model.bold_on);
+        self.chosen_segment.set(model.chosen_segment);
+        self.undo_enabled.set(model.undo_enabled);
+        self.faded.set(model.faded);
+    }
+}
+
+const FADED_OPACITY: u8 = 96;
 
 fn lettered(label: &str, letters: &str) -> Button {
     with_kit_fonts(|fonts| {
@@ -110,7 +181,7 @@ fn pressing_button(
     on: impl Property<bool> + Copy,
     pressed: BarPageButton,
 ) -> View<ControlsAction> {
-    bar_button(name, Theme::LIGHT, shown, on).on_release(ControlsAction::BarPressed(pressed))
+    bar_button(name, Theme::LIGHT, shown, on, true).on_release(ControlsAction::BarPressed(pressed))
 }
 
 fn narrow_bar() -> View<ControlsAction> {
@@ -119,6 +190,7 @@ fn narrow_bar() -> View<ControlsAction> {
     scrolled_bar(
         theme,
         BAR_PAGE_NARROW_BAR,
+        u8::MAX,
         BarScroll {
             scroller: ScrollerName("narrow bar"),
             width: BAR_PAGE_NARROW_BAR_WIDTH,
@@ -161,52 +233,75 @@ fn pressed_words(pressed: Option<BarPageButton>) -> String {
 }
 
 /// The bar page: a bar of the kit's views at [`BAR_PAGE_BAR`], named `bar`, holding "Bold", "Italic", a divider,
-/// "Clear" and a segmented control of "Large Heading", "Small Heading" and "Body", and below it the words "Nothing
-/// Pressed", or "Pressed" and the button pressed last, named `pressed words`. Below them a bar
-/// [`BAR_PAGE_NARROW_BAR_WIDTH`] wide at [`BAR_PAGE_NARROW_BAR`], whose scroller is `narrow bar`, scrolls "Underline",
-/// "Strikethrough", "Select All" and "Cut" sideways.
+/// "Clear", a segmented control of "Large Heading", "Small Heading" and "Body", "Undo" and "Add"; below it the words
+/// "Nothing Pressed", or "Pressed" and the button pressed last, named `pressed words`; and below them the button "Fade",
+/// which fades the bar. At [`BAR_PAGE_NARROW_BAR`] a bar [`BAR_PAGE_NARROW_BAR_WIDTH`] wide, whose scroller is
+/// `narrow bar`, scrolls "Underline", "Strikethrough", "Select All" and "Cut" sideways.
 pub fn bar_page(values: BarPageValues) -> View<ControlsAction> {
-    let theme = Theme::LIGHT;
     let shown_words = derived("bar pressed words", move || {
         pressed_words(values.pressed.get())
     });
     column((
-        bar(
-            theme,
-            BAR_PAGE_BAR,
-            vec![
-                pressing_button(
-                    "bold button",
-                    lettered("Bold", "B"),
-                    values.bold_on,
-                    BarPageButton::Bold,
-                ),
-                pressing_button(
-                    "italic button",
-                    lettered("Italic", "I"),
-                    false,
-                    BarPageButton::Italic,
-                ),
-                bar_divider(theme),
-                pressing_button("clear button", worded("Clear"), false, BarPageButton::Clear),
-                bar_segmented_control(
-                    theme,
-                    values.chosen_segment,
-                    vec![
-                        segment("large heading segment", "T1", BarPageButton::LargeHeading),
-                        segment("small heading segment", "T2", BarPageButton::SmallHeading),
-                        segment("body segment", "Aa", BarPageButton::Body),
-                    ],
-                ),
-            ],
-        ),
+        page_bar(values),
         text(TextLook::WORDS, shown_words)
             .named("pressed words")
             .describe(Role::Text, shown_words),
+        button("Fade")
+            .named("fade button")
+            .describe(Role::Button, "Fade")
+            .style(Style {
+                placing: Placing::At(Point::new(20.0, 104.0)),
+                width: Length::Fixed(100.0),
+                height: Length::Fixed(28.0),
+                align_children: Alignment::Centre,
+                justify_children: Alignment::Centre,
+                ..Style::ROW
+            })
+            .on_press(ControlsAction::BarPressed(BarPageButton::Fade)),
         narrow_bar(),
     ))
     .style(Style {
         padding: Insets::new(76.0, 20.0, 20.0, 20.0),
         ..Style::COLUMN
     })
+}
+
+fn page_bar(values: BarPageValues) -> View<ControlsAction> {
+    let theme = Theme::LIGHT;
+    let button = |name, shown, pressed| pressing_button(name, shown, false, pressed);
+    let undo = lettered("Undo", "U");
+    bar(
+        theme,
+        BAR_PAGE_BAR,
+        values
+            .faded
+            .map(|faded| if *faded { FADED_OPACITY } else { u8::MAX }),
+        vec![
+            pressing_button(
+                "bold button",
+                lettered("Bold", "B"),
+                values.bold_on,
+                BarPageButton::Bold,
+            ),
+            button(
+                "italic button",
+                lettered("Italic", "I"),
+                BarPageButton::Italic,
+            ),
+            bar_divider(theme),
+            button("clear button", worded("Clear"), BarPageButton::Clear),
+            bar_segmented_control(
+                theme,
+                values.chosen_segment,
+                vec![
+                    segment("large heading segment", "T1", BarPageButton::LargeHeading),
+                    segment("small heading segment", "T2", BarPageButton::SmallHeading),
+                    segment("body segment", "Aa", BarPageButton::Body),
+                ],
+            ),
+            bar_button("undo button", theme, undo, false, values.undo_enabled)
+                .on_release(ControlsAction::BarPressed(BarPageButton::Undo)),
+            button("add button", Button::plus("Add"), BarPageButton::Add),
+        ],
+    )
 }

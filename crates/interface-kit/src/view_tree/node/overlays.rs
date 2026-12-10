@@ -83,7 +83,7 @@ impl<A: Clone + 'static> Node<A> {
             overlay.unmount(layouts, &mut self.removed_scroller_requests);
             let view = set_up_in_scope_for_kit(scope, || (overlay.opening.set_up)())
                 .layer(LayerKind::Overlay);
-            let mounted = Self::mount(view, mounting.frame_time, path);
+            let mounted = Self::mount(view, mounting.frame, path);
             if let Some(state) = &mounting.host_state {
                 mounted.follow_host(state);
             }

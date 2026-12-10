@@ -252,9 +252,10 @@ impl<A: Clone + 'static> Node<A> {
         }
         if reach == KeyReach::Focused
             && presses_button(key)
+            && self.is_enabled()
             && let Some(press) = &self.press
         {
-            requests.press(press.action.clone(), self.haptic_on_press);
+            requests.press(press.action.clone(), self.press_taking.haptic);
             return true;
         }
         false
@@ -325,7 +326,9 @@ impl<A: Clone + 'static> Node<A> {
             label: (description.label)(),
             value: description.value.as_ref().map(|value| value()),
             rect,
-            states: states.with_if(ControlState::Focused, Some(id) == own_focused),
+            states: states
+                .with_if(ControlState::Focused, Some(id) == own_focused)
+                .with_if(ControlState::Disabled, !self.is_enabled()),
             place_in_set: (description.place_in_set_from.as_ref()).and_then(|place| place()),
             problem: None,
         });
