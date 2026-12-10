@@ -9,6 +9,15 @@ impl<A: App> TestHost<A> {
     /// (`host_shared::WarmUp`), drawing a frame first if none was drawn yet, and gives the display lists the app warms
     /// up with, in order. The test host has no renderer to warm up, so they are only given back.
     pub fn warm_up(&mut self) -> Vec<DisplayList> {
+        self.warm_up_seeing_the_app_after_each_view(|_| {})
+    }
+
+    /// Runs a warm-up as [`Self::warm_up`] does, calling `see` with the app after each view it warms up with, when an
+    /// event could reach it before the next.
+    pub fn warm_up_seeing_the_app_after_each_view(
+        &mut self,
+        mut see: impl FnMut(&A),
+    ) -> Vec<DisplayList> {
         if self.last_frame.is_none() {
             self.draw_frame();
         }
@@ -20,6 +29,7 @@ impl<A: App> TestHost<A> {
         let mut display_lists = Vec::new();
         while let Some((_, display_list)) = warm_up.next_display_list(&mut self.app) {
             display_lists.push(display_list);
+            see(&self.app);
         }
         self.take_app_requests();
         display_lists
