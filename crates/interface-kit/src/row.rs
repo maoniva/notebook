@@ -22,7 +22,7 @@ pub use row_view::{PlacedRow, bar_row};
 /// Controls and dividers laid out side by side in one row on a rounded bar of glass, which follows the pointer over
 /// them, scrolled sideways inside the bar.
 ///
-/// How far it is scrolled is its user's to give, as a [`crate::ScrollView`] holds it.
+/// How far it is scrolled is its user's to give, as a [`crate::KitScroller`] holds it.
 ///
 /// The row is placed by its top left corner. Its height follows from its theme, and its width is its controls'
 /// width unless it is given a width of its own. A control is found by its index among the row's controls, counted

@@ -178,8 +178,8 @@ fn a_function_named_offset_that_gives_a_text_offset_fails_and_one_that_gives_a_n
         )
         .file(
             "crates/notebook-view/src/lib.rs",
-            "pub struct ScrollView;\n\
-             impl ScrollView {\n    pub const fn offset(&self) -> f64 {\n        0.0\n    }\n}\n\
+            "pub struct KitScroller;\n\
+             impl KitScroller {\n    pub const fn offset(&self) -> f64 {\n        0.0\n    }\n}\n\
              pub fn offset(at: TextOffset) -> usize {\n    0\n}\n",
         )
         .check(&["glossary-names"]);

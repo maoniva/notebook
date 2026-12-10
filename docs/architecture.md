@@ -33,8 +33,10 @@ These are words for how the code is built. They are defined here and kept out of
 - **Test host**: a host with no window. A test feeds it input and reads back what the app drew and asked for.
 - **Scroller**: a region of the app area that scrolls along one axis, named by the app. A host that has its own
   momentum scrolling keeps a platform scroller for it, such as a `UIScrollView`.
-- **Scroll view**: the interface kit's control for one scroller, which uses the host's scroller where there is one
-  and our own momentum where there is not.
+- **Kit scroller**: the part of the interface kit that turns scrolling into the motion of one scroller, through the
+  host's scroller where there is one and with our own momentum where there is not. It draws and describes nothing; a
+  scroll view or a leaf holds it.
+- **Scroll view**: the interface kit's view that scrolls its content on a kit scroller of its own.
 - **Display list**: plain data that lists what to draw: runs of glyphs, fills, lines and clips. Shared code produces
   display lists and a renderer turns them into pixels.
 - **Frame**: one drawn result, presented to the screen once.
@@ -227,8 +229,8 @@ the sync engine.
 10. Comments are only `///` docs on public items, the `//!` doc at the top of a crate's root file (a library's
     `lib.rs`, a program's `main.rs` or `src/bin` file, a test program's `tests/main.rs`, a build script's `build.rs`), which `missing_docs` asks
     for, and `// SAFETY:` notes on `unsafe` blocks. A `//!` anywhere else fails.
-11. Only the interface kit talks to the host about scrolling. Every region that scrolls is an
-    `interface_kit::ScrollView`, so no crate but the kit crates, the adapters, the test-only crate and the tools
+11. Only the interface kit talks to the host about scrolling. Every region that scrolls is moved
+    by an `interface_kit::KitScroller`, which a `scroll_view` or a leaf holds, so no crate but the kit crates, the adapters, the test-only crate and the tools
     names a host's scroller: `Scroller`, `SetScroller`, `RemoveScroller` or `ScrollerMoved` (ADR 0015).
 12. The app sees sync only through the sync contract. A crate of the sync engine, listed under `sync-engine` in
     `layers.toml`, is depended on only by the engine's other crates, by the programs and tools of the top layer,
@@ -425,7 +427,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
   same path, so it gets input methods the same way the editor does.
 - **Scrolling.** A host that has its own momentum scrolling keeps one platform scroller for each scroller the app
   names, and reports where each is. Otherwise the shared code supplies the momentum. Either way, only the app moves
-  a scroller on its own initiative, and each such move says how it is applied. The interface kit's scroll view
+  a scroller on its own initiative, and each such move says how it is applied. The kit scroller
   hides which of the two a host does, and nothing else in the app talks to the host about scrolling
   (`docs/design/scroll-view.md`, ADR 0015).
 - **Host services answer by message.** Anything that answers later, such as a file dialog, is a request out and an
@@ -447,7 +449,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `KeptFrame`'s `Clone` in `shell/kept_frame.rs`, and `toolbar_width`'s widening to `pub(super)` in
     `shell/toolbar.rs`; `interface-kit`'s `view_tree/kit_app/warming_up.rs` (`KitApp::warm_up_display_list`), which
     draws the kit's views for it, and `view_tree/still_views.rs` with `view_tree/node/still_looks.rs` (`StillViews`), which
-    draw a bar hovered, held or scrolled with no events, `ScrollView::name`, `NodeScroller::is_named`,
+    draw a bar hovered, held or scrolled with no events, `KitScroller::name`, `NodeScroller::is_named`,
     `NodeLayering::declare_none` and `with_frame_time`; `notebook-toolbar`'s `still_toolbar_bar` and
     `Toolbar::control_names`; `notebook-test-support`'s forwarder in `watched_app.rs`; and `TestHost::warm_up` in
     `host-test`.

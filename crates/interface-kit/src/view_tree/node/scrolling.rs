@@ -6,15 +6,15 @@ use host_contract::{
 };
 use reactive_values::{Derived, Reactive, Readable};
 
-use crate::scroll_view::axis::AlongAxis;
-use crate::scroll_view::{ScrollPlace, ScrollView};
+use crate::kit_scroller::axis::AlongAxis;
+use crate::kit_scroller::{KitScroller, KitScrollerPlace};
 use crate::view_tree::node::Node;
 use crate::view_tree::scrolled::ScrollerParts;
 
-/// What a scroll view's node keeps: the scroll view that follows the host's scroller or makes its own momentum, and
-/// the offset its content layer is moved by, which it writes whenever the scroll view moves.
+/// What a scroll view's node keeps: the kit scroller that follows the host's scroller or makes its own momentum, and
+/// the offset its content layer is moved by, which it writes whenever the kit scroller moves.
 pub struct NodeScroller {
-    view: RefCell<ScrollView>,
+    kit_scroller: RefCell<KitScroller>,
     offset: Reactive<f64>,
     kept_in: Option<Reactive<f64>>,
     axis: ScrollAxis,
@@ -28,7 +28,7 @@ impl NodeScroller {
     pub const fn new(parts: ScrollerParts) -> Self {
         let options = parts.options;
         Self {
-            view: RefCell::new(ScrollView::new(
+            kit_scroller: RefCell::new(KitScroller::new(
                 options.scroller,
                 options.axis,
                 options.scroll_bar,
@@ -44,11 +44,11 @@ impl NodeScroller {
     }
 
     pub fn offset(&self) -> f64 {
-        self.view.borrow().offset()
+        self.kit_scroller.borrow().offset()
     }
 
     pub fn is_named(&self, name: ScrollerName) -> bool {
-        self.view.borrow().name() == name
+        self.kit_scroller.borrow().name() == name
     }
 
     pub fn region_length(&self, size: Size) -> f32 {
@@ -56,7 +56,7 @@ impl NodeScroller {
     }
 
     pub fn jump_to(&self, offset: f64) {
-        self.view
+        self.kit_scroller
             .borrow_mut()
             .move_to(offset, host_contract::ScrollerMove::Jump);
         self.write_offset();
@@ -82,7 +82,7 @@ impl NodeScroller {
     }
 
     fn write_offset(&self) {
-        let offset = self.view.borrow().offset();
+        let offset = self.kit_scroller.borrow().offset();
         self.offset.set(offset);
         if let Some(kept_in) = self.kept_in {
             kept_in.set(offset);
@@ -90,7 +90,7 @@ impl NodeScroller {
     }
 
     fn take_event(&self, event: &HostEvent) -> bool {
-        let response = self.view.borrow_mut().handle_event(event);
+        let response = self.kit_scroller.borrow_mut().handle_event(event);
         if response.moved {
             self.write_offset();
         }
@@ -98,13 +98,13 @@ impl NodeScroller {
     }
 
     pub(super) fn remove(&self, requests: &mut Vec<HostRequest>) {
-        let mut view = self.view.borrow_mut();
-        view.hide();
-        view.drain_requests(requests);
+        let mut kit_scroller = self.kit_scroller.borrow_mut();
+        kit_scroller.hide();
+        kit_scroller.drain_requests(requests);
     }
 
     fn place(&self, region: Rect, content_size: Size) {
-        self.view.borrow_mut().place(ScrollPlace {
+        self.kit_scroller.borrow_mut().place(KitScrollerPlace {
             region,
             content_length: f64::from(self.axis.of_size(content_size)),
             line_length: self
@@ -148,7 +148,7 @@ impl<A: Clone + 'static> Node<A> {
     /// drawn.
     pub fn advance_scrollers(&self, time: HostTime) {
         if let Some(scroller) = &self.scroller {
-            scroller.view.borrow_mut().advance(time);
+            scroller.kit_scroller.borrow_mut().advance(time);
             if let Some(list) = &self.list {
                 list.advance(time, scroller);
             }
@@ -167,12 +167,12 @@ impl<A: Clone + 'static> Node<A> {
     ) {
         if let Some(scroller) = &self.scroller {
             if let Some(scrolling) = scrolling {
-                scroller.view.borrow_mut().set_scrolling(scrolling);
+                scroller.kit_scroller.borrow_mut().set_scrolling(scrolling);
             }
             scroller.jump_to_start_if_asked();
             match self.rect.overlap(shown) {
                 Some(region) => scroller.place(region, content_size),
-                None => scroller.view.borrow_mut().hide(),
+                None => scroller.kit_scroller.borrow_mut().hide(),
             }
         }
     }
@@ -185,12 +185,12 @@ impl<A: Clone + 'static> Node<A> {
     ) {
         requests.append(&mut self.removed_scroller_requests);
         if let Some(scroller) = &self.scroller {
-            let view = scroller.view.borrow();
-            if let Some(at) = view.wake_at() {
+            let kit_scroller = scroller.kit_scroller.borrow();
+            if let Some(at) = kit_scroller.wake_at() {
                 *wake = Some(wake.map_or(at, |earlier| earlier.min(at)));
             }
-            drop(view);
-            scroller.view.borrow_mut().drain_requests(requests);
+            drop(kit_scroller);
+            scroller.kit_scroller.borrow_mut().drain_requests(requests);
         }
         for child in &mut self.children {
             child.drain_scrollers(requests, wake);
