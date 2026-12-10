@@ -155,7 +155,7 @@ impl NotebookShell {
     }
 
     /// Follows the strip's pan starting at `time`, once the kit has cancelled the touch for the notebook view's leaf:
-    /// the toolbar hides and stops scrolling, and text input stops.
+    /// the toolbar hides, out of the person's reach at once, and text input stops.
     pub fn start_strip_pan(&mut self, time: HostTime) {
         self.apply_action(Action::HideToolbar, time);
         self.put_toolbar_out_of_reach();

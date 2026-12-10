@@ -63,6 +63,12 @@ impl MoreMenu {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ToolbarCounts {
+    pub leading_end_jumps: u32,
+    pub fresh_showings: u32,
+}
+
 /// The bar of controls that floats over a notebook view.
 ///
 /// It knows what the one row holds, how each control stands, where it is
@@ -80,7 +86,7 @@ pub struct Toolbar {
     menu_open: bool,
     room: Rect,
     row_offset: f32,
-    pub(crate) leading_end_jumps: u32,
+    pub(crate) counts: ToolbarCounts,
 }
 
 impl Toolbar {
@@ -121,7 +127,7 @@ impl Toolbar {
                 Size::new(f32::INFINITY, f32::INFINITY),
             ),
             row_offset: 0.0,
-            leading_end_jumps: 0,
+            counts: ToolbarCounts::default(),
         };
         toolbar.fill_row(fonts);
         toolbar
@@ -233,7 +239,8 @@ impl Toolbar {
             Press::Run(action) => Some(action),
             Press::List => Some(NextList::after(self.state.kind).action()),
             Press::PlatformPaste => {
-                self.leading_end_jumps = self.leading_end_jumps.wrapping_add(1);
+                let jumps = &mut self.counts.leading_end_jumps;
+                *jumps = jumps.wrapping_add(1);
                 None
             }
             Press::More => {
@@ -242,6 +249,12 @@ impl Toolbar {
                 None
             }
         }
+    }
+
+    /// Shows afresh, as when it is shown again before its views saw it gone: its headings' raised fill is at the chosen
+    /// heading at once. Its row stays scrolled as it was.
+    pub const fn show_afresh(&mut self) {
+        self.counts.fresh_showings = self.counts.fresh_showings.wrapping_add(1);
     }
 
     /// Closes the more control's menu, and says whether it was open.

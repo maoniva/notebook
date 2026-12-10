@@ -190,7 +190,7 @@ fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
 }
 
 #[test]
-fn the_more_control_opens_a_menu_8_below_the_bar_and_closes_it() {
+fn the_more_control_opens_a_menu_8_below_the_bar_and_pressed_again_by_a_key_closes_it() {
     let (mut toolbar, _) = toolbar_for(
         PointerKind::Finger,
         EditMenu::OnRequest("Open iOS Menu"),

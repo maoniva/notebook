@@ -8,13 +8,11 @@ use interface_kit::{
 use reactive_values::{Reactive, Readable};
 
 use crate::bar_controls::Press;
-use crate::toolbar::Toolbar;
+use crate::toolbar::{Toolbar, ToolbarCounts};
 use crate::toolbar_items::{ItemShown, ShownControl, ToolbarItem};
 
 /// The name of the scroller of the toolbar's row.
 pub const TOOLBAR_ROW_SCROLLER: ScrollerName = ScrollerName("toolbar row");
-
-const SEGMENTED_CONTROL_SHOWING: u32 = 0;
 
 /// What the views of the toolbar's bar read, each value made in the current scope and written by [`Self::stamp`], but
 /// for how far the row is scrolled, which the bar writes.
@@ -25,7 +23,7 @@ pub struct ToolbarBarValues {
     width: Reactive<f32>,
     items: Reactive<Vec<ToolbarItem>>,
     menu_open: Reactive<bool>,
-    leading_end_jumps: Reactive<u32>,
+    counts: Reactive<ToolbarCounts>,
     row_offset: Reactive<f64>,
     paste_control: Reactive<Option<PasteControlLook>>,
 }
@@ -40,7 +38,7 @@ impl ToolbarBarValues {
             width: Reactive::new("toolbar width", 0.0),
             items: Reactive::new("toolbar items", Vec::new()),
             menu_open: Reactive::new("toolbar menu open", false),
-            leading_end_jumps: Reactive::new("toolbar leading end jumps", 0),
+            counts: Reactive::new("toolbar counts", ToolbarCounts::default()),
             row_offset: Reactive::new("toolbar row offset", 0.0),
             paste_control: Reactive::new("toolbar paste control", None),
         }
@@ -55,7 +53,7 @@ impl ToolbarBarValues {
         self.items
             .set_when_changed(|held| *held == toolbar.items, || toolbar.items.clone());
         self.menu_open.set(toolbar.open_menu().is_some());
-        self.leading_end_jumps.set(toolbar.leading_end_jumps);
+        self.counts.set(toolbar.counts);
         self.paste_control.set(paste_control);
     }
 
@@ -110,7 +108,7 @@ pub fn bar_of_controls<A: Clone + 'static>(
             scroller: TOOLBAR_ROW_SCROLLER,
             width: values.width,
             offset_kept_in: Some(values.row_offset),
-            leading_end_jump_count: values.leading_end_jumps,
+            leading_end_jump_count: values.counts.map(|counts| counts.leading_end_jumps),
         },
         items,
     )
@@ -191,7 +189,7 @@ fn headings<A: Clone + 'static>(
     bar_segmented_control(
         props.values.theme,
         item.map(ToolbarItem::chosen_heading),
-        SEGMENTED_CONTROL_SHOWING,
+        props.values.counts.map(|counts| counts.fresh_showings),
         segments,
     )
 }

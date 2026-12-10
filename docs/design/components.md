@@ -916,8 +916,8 @@ by the ticket that builds it.
 - **A row of controls** (#337): `bar_row(name, placed)` shows today's `Row`, its buttons, dividers and segmented
   controls with their sliding raised fill, on its bar, from a property of a `PlacedRow`: the row placed at its own
   origin and where its top left corner goes, laid there at the row's size, or at no size drawing nothing for `None`.
-  Its drawing reads only the row, compared by how each control looks. It draws; the row's input stays with its user
-  while the old controls stay (`docs/not-yet.md`).
+  Its drawing reads only the row, compared by how each control looks. It only draws. The toolbar, its last user, is on
+  the bar's own views since #602, so it goes with the old controls in #308's step 10.
 - **The bar** (#601): `bar(theme, top_left, opacity, items)` lays `items`, views from `bar_button(name, theme, content,
   on, enabled)` and `bar_divider(theme)`, side by side from the leading end on a rounded bar of glass, its top left
   corner at the point a property gives. It is as wide as its items with the theme's room at each end and between them,

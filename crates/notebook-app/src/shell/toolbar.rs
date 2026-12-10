@@ -211,6 +211,9 @@ impl NotebookShell {
         let bar = coming.bar();
         if shown.placed && hidden_between_frames {
             bar.start_afresh();
+            if let Some(toolbar) = shown.toolbar.as_mut() {
+                toolbar.show_afresh();
+            }
         }
         bar.show(shown.placed, motion);
         coming.look = bar.look(motion);

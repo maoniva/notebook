@@ -276,12 +276,9 @@ notebook view as #104 did. The notebook view is not on the view tree's scroll vi
 its bar is the kit's `scrolled_bar` (#602), so the kit places the scroller, a hidden toolbar's bar is out of the
 person's reach, which removes it, and a bar set up afresh starts at its leading end.
 
-The row keeps laying out, hit testing and drawing its controls. Its own drag (`Press::dragging`, `scrolled`) goes,
-and a `ScrollView` named `toolbar row`, sideways, with no scroll bar, holds how far it is scrolled. The toolbar
-calls `place` with the bar's rectangle and the row's content width each time it is placed, `hide` when it hides,
-and `move_to(0.0, Jump)` where it goes back to its leading end. A press on a control still goes to the row. A drag
-that becomes a scroll reaches it as `Cancel`: from the host, whose scroller's pan cancels the touch, or from the app,
-when the row's scroll view takes a finger's drag with `AppMomentum`. A mouse's press never scrolls the row.
+The scroller is named `toolbar row`, sideways, with no scroll bar. A drag that becomes a scroll lets go of the control
+it pressed, whether the host's scroller takes the touch or, with `AppMomentum`, the kit's scroll view does. A mouse's
+press never scrolls the row.
 
 ## Scripts, the test host and the driven windows
 

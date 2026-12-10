@@ -12,7 +12,7 @@ Whether the toolbar shows is a field of the interface model, which only applying
 ## The toolbar's views
 
 The toolbar is drawn by views of the kit's view tree (#337), set up by `notebook_toolbar::toolbar_views`, a plain
-function of `ToolbarProps`, as a component named `toolbar` among the root's children, over the notebook view and the
+function of `ToolbarProps`, as a component named `toolbar views` among the root's children, over the notebook view and the
 sidebars:
 
 - **The bar** is the kit's bar of controls (`interface_kit::scrolled_bar`, `docs/design/components.md`, "The bar"),
@@ -21,7 +21,8 @@ sidebars:
   (`HitKind::Toolbar`), describes itself as a group labelled "Toolbar", and is out of the person's reach while the
   toolbar is hidden but still drawn. It is set up only while the toolbar is placed beside the selection or still
   drawn, so a gone toolbar has no views, and one shown afresh starts at its leading end with the chosen heading's fill
-  in place.
+  in place. One hidden and shown again between two frames keeps its views and how far its row is
+  scrolled, and is told to put the fill in place (`Toolbar::show_afresh`).
 - **Its open menu** is the kit's bar of one button (`interface_kit::bar`), named `more menu`, set up while the menu is
   open and the toolbar is placed or still drawn. It is all of the toolbar to the host (`HitKind::Toolbar`), describes
   itself as a menu labelled "More", and is out of the person's reach while the toolbar is hidden but still drawn.
@@ -351,7 +352,7 @@ either.
 - Each bar is 8 long and 1.4 thick under a mouse, 10 and 1.75 with a finger, about 15% longer than the letter, which
   was 7 long and 1.3 thick. A thicker bar would look heavier than its share of the length, so the thickness grows by
   about half as much as the length.
-- At the screen's scale, which the row is told (`Row::set_device_scale`), the thickness is rounded to whole device
+- At the screen's scale, which a button's view draws at, the thickness is rounded to whole device
   pixels, at least one, and the length to whole device pixels, made one longer where needed so that length and
   thickness are both even or both odd. The bars then share their middle: the control's middle when the thickness is
   even, and half a device pixel right of and below it when it is odd, the nearest a plus with odd bars can come.
