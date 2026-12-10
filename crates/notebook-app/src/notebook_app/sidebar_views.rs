@@ -128,7 +128,7 @@ pub(super) struct StripProps {
 #[derive(Clone, Copy)]
 pub(super) struct SidePanelsProps {
     sidebars: SidebarValues,
-    place: Reactive<SidePanelsPlace>,
+    place: SidePanelsPlace,
     chrome: SidebarChromeValues,
 }
 
@@ -215,9 +215,8 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
                     props.sidebars.info_sidebar_views(),
                 ],
             ),
+            AppNews::SidebarEdgePointer,
         ),
-        chrome.notes_edge.view(),
-        chrome.info_edge.view(),
         chrome.notes_button.view(),
         chrome.info_button.view(),
     ])
