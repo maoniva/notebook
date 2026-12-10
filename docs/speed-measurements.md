@@ -782,22 +782,26 @@ cores in the checks' image, four scripts at once. The spread is the most minus t
 
 | Interaction | Count on the runner | Spread over 3 runs |
 |---|---|---|
-| `applying-a-remote-change` | 3,859,438 | 0.04% |
-| `closing-the-info-sidebar` | 56,090,917 | 0.71% |
-| `closing-the-notes-sidebar` | 36,902,039 | 0.35% |
-| `formatting-a-selection` | 1,417,305 | 0.00% |
-| `going-to-a-note` | 18,280,944 | 0.09% |
-| `launch-to-first-frame` | 60,359,383 | 0.14% |
-| `opening-the-info-sidebar` | 76,296,045 | 0.05% |
-| `opening-the-notes-sidebar` | 61,162,489 | 0.47% |
-| `placing-the-caret` | 1,822,032 | 0.01% |
-| `saving` | 4,721,288 | 0.09% |
-| `scrolling-the-note-list` | 59,014,460 | 0.00% |
-| `scrolling-the-notebook-view` | 81,035,522 | 0.00% |
-| `searching` | 42,886,464 | 0.06% |
-| `splitting-a-block` | 3,830,576 | 0.01% |
-| `switching-notebooks` | 14,275,231 | 0.10% |
-| `typing-a-key` | 4,763,153 | 0.02% |
+| `applying-a-remote-change` | 3,898,038 | 0.07% |
+| `closing-the-info-sidebar` | 56,905,748 | 0.38% |
+| `closing-the-notes-sidebar` | 37,511,869 | 0.35% |
+| `formatting-a-selection` | 1,453,929 | 0.00% |
+| `going-to-a-note` | 18,300,075 | 0.28% |
+| `launch-to-first-frame` | 60,420,060 | 0.01% |
+| `opening-the-info-sidebar` | 77,062,662 | 0.29% |
+| `opening-the-notes-sidebar` | 61,828,486 | 0.32% |
+| `placing-the-caret` | 1,871,574 | 0.01% |
+| `saving` | 4,765,437 | 0.10% |
+| `scrolling-the-note-list` | 65,292,524 | 0.00% |
+| `scrolling-the-notebook-view` | 87,411,660 | 0.00% |
+| `searching` | 43,052,334 | 0.07% |
+| `splitting-a-block` | 3,864,928 | 0.01% |
+| `switching-notebooks` | 14,300,055 | 0.10% |
+| `typing-a-key` | 4,814,355 | 0.04% |
+
+The two scrolling counts hold growth from before the gate: on the Linux machine, #595, which made the note list's
+look and rows derived values, took `scrolling-the-notebook-view` from 79,421,685 to 86,877,329 and
+`scrolling-the-note-list` from 57,309,125 to 64,816,690.
 
 The first measurement, earlier that day, still counted the runner's checks of each frame drawn, 2% to 53% of a count
 and most in the sidebars' scripts: five runs of every script, `--runs 5`, on the runner in the job's own Ubuntu 26.04
@@ -843,11 +847,12 @@ What moves a count between runs, as each trap was looked for:
   processor and the fonts each has: so the baselines come from the runner alone.
 
 The gate allows 1% either way (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, no
-run measured fell more than 0.42% from its baseline (`closing-the-info-sidebar`), so unchanged code passes; the
-sidebars' scripts have the least room. A count that shrinks past 1% fails too, until its baseline is lowered, so that
-a later growth cannot take the room back unseen. To set a baseline again, put the job's line of each count that moved
-from its log into a file, from the interaction's name on, and run `cargo xtask instruction-counts --measured <file>
---write "<why>"`; a change that adds a script adds its baseline the same way.
+run measured fell more than 0.36% from its baseline (`closing-the-info-sidebar`), so unchanged code passes; three runs
+of an earlier head fell up to 0.42%; the sidebars' scripts have the least room. A count that shrinks past 1% fails
+too, until its baseline is lowered, so that a later growth cannot take the room back unseen. To set a baseline again,
+put the job's line of each count that moved from its log into a file, from the interaction's name on, and run `cargo
+xtask instruction-counts --measured <file> --write "<why>"`; a change that adds a script adds its baseline the same
+way.
 
 ## A first use on Linux
 
