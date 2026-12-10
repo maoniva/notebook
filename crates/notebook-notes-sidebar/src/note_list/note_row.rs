@@ -13,6 +13,7 @@ use crate::row_pictures::{ARROW_TURNING_BACK, CROSS, TRASH};
 const BLANK_NOTE_ROW: &str = "New Note";
 
 pub(super) static ROWS_REVISIONS: AtomicU64 = AtomicU64::new(1);
+pub(super) static LOOK_REVISIONS: AtomicU64 = AtomicU64::new(1);
 
 /// One row of the note list, as its views show it: the row, and its lines, laid out at the row's width the first time
 /// it shows and kept while the row stays the same, though its views come and go.

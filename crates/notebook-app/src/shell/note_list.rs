@@ -1,5 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use drawing::{Colour, DisplayList};
 use host_contract::{HostRequest, HostTime};
 use interface_kit::{Eased, RowReveal, SidebarSide};
 use notebook_editor::NoteListShows;
@@ -7,9 +6,9 @@ use notebook_library::OpenLibrary;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     FoundNote, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow,
-    NoteRowPress, NotebookSwitcher, NotesSidebarHeader, NotesSidebarHeaderPlace, NotesSidebarLook,
-    NotesSidebarMenuOpener, NotesSidebarOnStrip, SearchFieldPlace, SwitcherLook,
-    strip_trailing_gutter,
+    NoteRowMenu, NoteRowPress, NotebookSwitcher, NotesSidebarDialog, NotesSidebarHeader,
+    NotesSidebarHeaderPlace, NotesSidebarLook, NotesSidebarMenu, NotesSidebarMenuOpener,
+    NotesSidebarOnStrip, SearchFieldPlace, SwitcherLook, strip_trailing_gutter,
 };
 use notebook_store::NoteSummary;
 use reactive_values::{Reactive, Readable};
@@ -17,9 +16,7 @@ use reactive_values::{Reactive, Readable};
 use super::NotebookShell;
 
 use super::toolbar::theme_for;
-use crate::theme::{
-    FOOT_FOLLOWS_KEYBOARD, STRIP_FADE_ABOVE_COVERED_BOTTOM, STRIP_FADE_BELOW_COVERED_TOP,
-};
+use crate::theme::FOOT_FOLLOWS_KEYBOARD;
 
 impl NotebookShell {
     /// The note list's scrolled place, or `None` while the notes sidebar shows none of it.
@@ -38,6 +35,24 @@ impl NotebookShell {
         let offset = Reactive::new("note list offset", 0.0);
         self.note_list_offset = Some(offset);
         offset
+    }
+
+    /// The values the note list's rows and look are worked out again by, made for them, both written each time the note
+    /// list is placed, which is the only time its rows and look change.
+    pub fn keep_note_list_revisions(&mut self) -> NoteListRevisions {
+        let revisions = NoteListRevisions {
+            rows: Reactive::new("note rows revision", self.note_rows_revision()),
+            look: Reactive::new("note list look revision", self.note_list_look_revision()),
+        };
+        self.note_list_revisions = Some(revisions);
+        revisions
+    }
+
+    fn write_note_list_revisions(&self) {
+        if let Some(revisions) = self.note_list_revisions {
+            revisions.rows.set(self.note_rows_revision());
+            revisions.look.set(self.note_list_look_revision());
+        }
     }
 
     pub(super) fn scrolled_note_list(&self) -> f64 {
@@ -75,6 +90,16 @@ impl NotebookShell {
     }
 
     fn place_note_list(&mut self, time: HostTime, sample_notes: Option<&[NoteSummary]>) -> bool {
+        let marked_row_moved = self.place_note_list_and_its_rows(time, sample_notes);
+        self.write_note_list_revisions();
+        marked_row_moved
+    }
+
+    fn place_note_list_and_its_rows(
+        &mut self,
+        time: HostTime,
+        sample_notes: Option<&[NoteSummary]>,
+    ) -> bool {
         let shows = self.notes_sidebar_shows();
         let stays_put_away =
             !shows && !self.model.open_sidebars().notes && self.sidebars.laid_out_strip().is_none();
@@ -198,25 +223,44 @@ impl NotebookShell {
         self.sidebars.note_list.as_ref().and_then(NoteList::glided)
     }
 
-    /// How the note list shows, for its views, with the strip's fades drawn over it.
+    fn note_list_look_revision(&self) -> u64 {
+        self.sidebars
+            .note_list
+            .as_ref()
+            .map_or(0, NoteList::look_revision)
+    }
+
+    /// How the note list shows from `sources`, for its views, with the strip's fades drawn over it.
     #[must_use]
-    pub fn note_list_look(&self) -> NoteListLook {
-        let (Some(note_list), Some(state)) = (self.sidebars.note_list.as_ref(), self.host_state)
+    pub fn note_list_look(&self, sources: &NoteListLookSources) -> NoteListLook {
+        let (Some(note_list), Some(paper)) = (self.sidebars.note_list.as_ref(), sources.paper)
         else {
             return NoteListLook::not_started();
         };
-        let paper = self.bounced_picture(state).theme.paper;
         let mut over_list = DisplayList::new();
-        if self.notes_sidebar_shows() {
-            self.draw_strip_list_fades(paper, &mut over_list);
+        if let Some(fades) = sources.strip_fades {
+            super::strip_list_fades::draw_strip_list_fades(fades, paper, &mut over_list);
         }
-        let swipes = state.abilities.primary_pointer == host_contract::PointerKind::Finger;
+        let swipes = sources.primary_pointer == host_contract::PointerKind::Finger;
         let found_gone = self.search_found().map_or_else(Vec::new, |(_, gone)| gone);
         note_list
             .look(paper, swipes, over_list, found_gone)
-            .with_row_menu(self.sidebars.note_row_menu.clone())
-            .with_menu(self.sidebars.notes_sidebar_menu.clone())
-            .with_dialog(self.sidebars.notes_sidebar_dialog.clone())
+            .with_row_menu(sources.row_menu.clone())
+            .with_menu(sources.notes_sidebar_menu.clone())
+            .with_dialog(sources.notes_sidebar_dialog.clone())
+    }
+
+    /// What the note list's look is made from besides the note list itself, as the shell holds it now.
+    #[must_use]
+    pub fn note_list_look_sources(&self) -> NoteListLookSources {
+        NoteListLookSources {
+            paper: self.paper(),
+            primary_pointer: self.primary_pointer(),
+            strip_fades: self.strip_list_fades(),
+            row_menu: self.sidebars.note_row_menu.clone(),
+            notes_sidebar_menu: self.sidebars.notes_sidebar_menu.clone(),
+            notes_sidebar_dialog: self.sidebars.notes_sidebar_dialog.clone(),
+        }
     }
 
     /// Runs the press of New Note in the notes sidebar's header, which its views sent.
@@ -276,39 +320,6 @@ impl NotebookShell {
 
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
         let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time, None);
-    }
-
-    fn draw_strip_list_fades(&self, paper: Colour, display_list: &mut DisplayList) {
-        let (Some(state), Some(place)) = (
-            self.host_state
-                .filter(|_| self.sidebars.laid_out_strip().is_some()),
-            self.notes_sidebar_place()
-                .map(super::sidebars::place_in_own_coordinates),
-        ) else {
-            return;
-        };
-        let Some(room) = place.content.overlap(place.shown) else {
-            return;
-        };
-        let covered = state.area.covered;
-        let top_depth = covered.top + STRIP_FADE_BELOW_COVERED_TOP;
-        let bottom_depth = covered.bottom + STRIP_FADE_ABOVE_COVERED_BOTTOM;
-        let (left, width) = (room.origin.x, room.size.width);
-        let content = place.content;
-        display_list.push(DisplayItem::FillRectFadingDown {
-            rect: Rect::new(
-                Point::new(left, content.origin.y),
-                Size::new(width, top_depth),
-            ),
-            colour: paper,
-        });
-        display_list.push(DisplayItem::FillRectFadingUp {
-            rect: Rect::new(
-                Point::new(left, content.origin.y + content.size.height - bottom_depth),
-                Size::new(width, bottom_depth),
-            ),
-            colour: paper,
-        });
     }
 
     fn place_notes_header_and_search_field(
@@ -403,6 +414,32 @@ impl NotebookShell {
             .iter()
             .position(|summary| summary.id == note)
     }
+}
+
+/// The values that count changes of the note list's rows and of the rest of its look.
+#[derive(Clone, Copy, Debug)]
+pub struct NoteListRevisions {
+    /// Changes each time the rows do.
+    pub rows: Reactive<u64>,
+    /// Changes each time the note list's part of its look does.
+    pub look: Reactive<u64>,
+}
+
+/// What the note list's look is made from besides the note list itself.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NoteListLookSources {
+    /// The sidebar's paper, or `None` before the host's first state.
+    pub paper: Option<Colour>,
+    /// The host's primary pointer, whose rows are swiped when it is a finger.
+    pub primary_pointer: host_contract::PointerKind,
+    /// Where the strip's fades lie over it.
+    pub strip_fades: Option<super::StripListFades>,
+    /// The menu open on a row.
+    pub row_menu: Option<NoteRowMenu>,
+    /// The menu open in the notes sidebar.
+    pub notes_sidebar_menu: Option<NotesSidebarMenu>,
+    /// The dialog open over the notes sidebar.
+    pub notes_sidebar_dialog: Option<NotesSidebarDialog>,
 }
 
 pub(super) fn note_list_rows<'a>(

@@ -16,8 +16,7 @@ use interface_kit::{
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
-    NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenuItem,
-    SwitcherLook,
+    NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenuItem, SwitcherLook,
 };
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
@@ -30,6 +29,7 @@ use toolbar_values::ToolbarValues;
 
 mod chrome_values;
 mod new_note_control_view;
+mod note_list_values;
 mod notebook_view_leaf;
 mod readers;
 mod sidebar_chrome;
@@ -44,9 +44,7 @@ struct RootValues {
     interface: InterfaceValues,
     notes_sidebar: Reactive<NotesSidebarLook>,
     notebook_switcher: Reactive<SwitcherLook>,
-    note_list: Reactive<NoteListLook>,
-    note_rows: Reactive<Vec<NoteRow>>,
-    note_rows_revision: Reactive<u64>,
+    note_list: note_list_values::NoteListValues,
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<RowReveal>>,
     glided_note_row: Reactive<Option<RowGlide>>,
@@ -108,6 +106,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let strip_place = panes_place("strip shift", &crate::shell::STRIP_SHARES);
     shell.borrow_mut().keep_strip_place(strip_place);
     let toolbar = ToolbarValues::of(shell);
+    let note_list = note_list_values::NoteListValues::of(shell, interface.search_text);
     RootValues {
         interface,
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
@@ -115,12 +114,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "notebook switcher look",
             shell.borrow().notebook_switcher_look(),
         ),
-        note_list: Reactive::new("note list look", shell.borrow().note_list_look()),
-        note_rows: Reactive::new("note rows", shell.borrow().note_rows()),
-        note_rows_revision: Reactive::new(
-            "note rows revision",
-            shell.borrow().note_rows_revision(),
-        ),
+        note_list,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
         glided_note_row: Reactive::new("glided note row", shell.borrow().glided_note_row()),
@@ -364,6 +358,16 @@ impl NotebookApp {
             keeps_last_frame,
         });
         Self { shell, kit }
+    }
+
+    /// How many times the derived value named `name` among the note list's look and rows has run, or `None` for any
+    /// other name.
+    ///
+    /// A derived value that runs again to the same result changes no frame, so this is how a test sees that it did not
+    /// run for nothing.
+    #[must_use]
+    pub fn derived_value_runs(&self, name: &str) -> Option<u64> {
+        self.kit.values().note_list.runs_of(name)
     }
 
     fn shell(&self) -> Ref<'_, NotebookShell> {

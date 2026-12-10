@@ -61,6 +61,7 @@ mod sidebar_dialogs;
 mod sidebar_menus;
 mod sidebar_strip;
 mod sidebars;
+mod strip_list_fades;
 mod switching_notebooks;
 mod syncing;
 mod text_input;
@@ -80,12 +81,14 @@ use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
+pub use note_list::NoteListLookSources;
 pub use notebook_view_events::is_taken_by_the_app;
 use notebook_view_scrolling::NotebookViewScrolling;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
+pub use strip_list_fades::StripListFades;
 use text_input::InputStretch;
 use text_size::text_size_steps;
 pub use toolbar::DrawnToolbarControl;
@@ -136,6 +139,7 @@ pub struct NotebookShell {
     kit_focus: Option<interface_kit::ControlId>,
     focus_request_with_raise: interface_kit::FocusRequestWithRaise,
     note_list_offset: Option<reactive_values::Reactive<f64>>,
+    note_list_revisions: Option<note_list::NoteListRevisions>,
     search: search::SearchKept,
     sidebars_at_first_launch: notebook_editor::OpenSidebars,
     keyboard_room: u32,
@@ -204,6 +208,7 @@ impl NotebookShell {
                 NOTEBOOK_VIEW,
             ),
             note_list_offset: None,
+            note_list_revisions: None,
             search: search::SearchKept::default(),
             sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,
             keyboard_room: 0,
