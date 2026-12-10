@@ -275,6 +275,44 @@ impl Fixture {
         }
     }
 
+    /// Commits the workspace and tags that commit `base`, commits these files over it, and runs `cargo xtask
+    /// tested-crates` with these arguments.
+    pub fn tested_crates_after(
+        &self,
+        changed_files: &[(&str, &str)],
+        arguments: &[&str],
+    ) -> CheckOutcome {
+        self.write();
+        self.git_output(&["init", "--quiet"], None, "");
+        self.commit_everything("base");
+        self.git_output(&["tag", "base"], None, "");
+        for (path, text) in changed_files {
+            let path = self.root.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        self.commit_everything("change");
+        self.run_xtask("tested-crates", arguments)
+    }
+
+    fn commit_everything(&self, message: &str) {
+        self.git_output(&["add", "--all"], None, "");
+        self.git_output(
+            &[
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "--quiet",
+                "--no-verify",
+                "--allow-empty",
+                "-m",
+                message,
+            ],
+            None,
+            "",
+        );
+    }
+
     pub fn touches_sync(&self, changed_paths: &str) -> CheckOutcome {
         self.write();
         let mut child = in_folder_repository(&mut Command::new(env!("CARGO_BIN_EXE_xtask")))

@@ -110,6 +110,8 @@ jobs:
           shared-key: verify
           save-if: ${{ github.event_name != 'pull_request' }}
       - name: verify
+        env:
+          VERIFY_TEST_BASE: ${{ github.event.pull_request.base.sha }}
         run: tools/verify.sh
 
   drive:
