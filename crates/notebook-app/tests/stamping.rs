@@ -58,12 +58,7 @@ fn build_stamping(source: &str) -> Built {
         .arg(scratch)
         .arg("-L")
         .arg(format!("dependency={}", deps.display()));
-    for crate_name in [
-        "notebook_editor",
-        "notebook_model",
-        "part_timing",
-        "reactive_values",
-    ] {
+    for crate_name in ["notebook_editor", "notebook_model", "reactive_values"] {
         rustc.arg("--extern").arg(format!(
             "{crate_name}={}",
             built_library(deps, crate_name).display()
@@ -103,7 +98,7 @@ fn a_field_left_out_of_the_stamping_fails_the_build() {
 
 #[test]
 fn a_field_read_but_not_stamped_fails_the_build() {
-    let statement = "    values\n        .search_text\n        .set(time_part(SEARCH_TEXT, || search_text.clone()));\n";
+    let statement = "    values\n        .search_text\n        .set_when_changed(|held| held == search_text, || search_text.clone());\n";
     assert_eq!(STAMPING.matches(statement).count(), 1);
 
     let built = build_stamping(&STAMPING.replacen(statement, "", 1));

@@ -19,4 +19,5 @@ mod stamping;
 mod starter_library;
 mod support;
 mod text_input;
+mod value_stamps;
 mod warm_up;

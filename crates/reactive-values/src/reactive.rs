@@ -105,7 +105,39 @@ impl<T: PartialEq + 'static> Reactive<T> {
     /// runs. Each names the value and the line.
     #[track_caller]
     pub fn set(self, value: T) {
-        let written_at = Location::caller();
+        self.write_at(Location::caller(), |held| {
+            let changed = *held != value;
+            if changed {
+                *held = value;
+            }
+            changed
+        });
+    }
+
+    /// Writes the value `build` gives when `unchanged` says the value held is not already it, which lets a value kept
+    /// elsewhere be compared in place and built only when it changed. A built value equal to the one held changes
+    /// nothing; any other takes a new stamp.
+    ///
+    /// # Panics
+    ///
+    /// As [`Reactive::set`]. `unchanged` and `build` run while the value is held for the write, so either reading
+    /// the same value panics too, with the cell's own message, which names neither the value nor the line.
+    #[track_caller]
+    pub fn set_when_changed(self, unchanged: impl FnOnce(&T) -> bool, build: impl FnOnce() -> T) {
+        self.write_at(Location::caller(), |held| {
+            if unchanged(held) {
+                return false;
+            }
+            let value = build();
+            let changed = *held != value;
+            if changed {
+                *held = value;
+            }
+            changed
+        });
+    }
+
+    fn write_at(self, written_at: &'static Location<'static>, write: impl FnOnce(&mut T) -> bool) {
         let node = arena::arena_value(self.id, written_at);
         let reactive = arena::arena_value_as::<ReactiveNode<T>>(&*node);
         refuse_write_while_running(reactive.name, written_at);
@@ -116,12 +148,11 @@ impl<T: PartialEq + 'static> Reactive<T> {
                 file_and_line(written_at)
             );
         };
-        if *held == value {
-            return;
-        }
-        *held = value;
+        let changed = write(&mut held);
         drop(held);
-        reactive.changed_at.set(next_stamp());
+        if changed {
+            reactive.changed_at.set(next_stamp());
+        }
     }
 
     /// Whether the value is still held, its scope not dropped; a read of a value that is not panics.

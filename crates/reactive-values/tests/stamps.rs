@@ -51,3 +51,53 @@ fn a_derived_value_gives_the_newest_stamp_among_the_values_its_last_run_read() {
     assert_eq!(sum.get(), 30);
     assert_eq!(sum.newest_read_stamp(), 3);
 }
+
+#[test]
+fn a_write_compared_in_place_builds_and_stamps_the_value_only_when_it_differs() {
+    let (words, _owner) = scope("words", || Reactive::new("words", String::from("kept")));
+    let kept = "kept";
+    let mut built = 0;
+
+    words.set_when_changed(
+        |held| held == kept,
+        || {
+            built += 1;
+            kept.to_owned()
+        },
+    );
+
+    assert_eq!((built, revision(), words.changed_at()), (0, 1, 1));
+
+    let changed = "changed";
+    words.set_when_changed(
+        |held| held == changed,
+        || {
+            built += 1;
+            changed.to_owned()
+        },
+    );
+
+    assert_eq!((built, revision(), words.changed_at()), (1, 2, 2));
+    assert_eq!(words.get_untracked_for_kit(), "changed");
+}
+
+#[test]
+fn a_write_compared_in_place_while_the_value_is_being_read_names_the_value_and_the_line() {
+    let (count, _owner) = scope("counter", || Reactive::new("count", 1_u32));
+
+    let message = crate::panic_message(|| count.with(|_| count.set_when_changed(|_| true, || 1)));
+
+    assert_eq!(
+        message,
+        "the value `count` was written at crates/reactive-values/tests/stamps.rs:88 while it was being read"
+    );
+}
+
+#[test]
+fn a_write_compared_in_place_takes_no_stamp_when_the_value_built_equals_the_one_held() {
+    let (count, _owner) = scope("counter", || Reactive::new("count", 1_u32));
+
+    count.set_when_changed(|_| false, || 1);
+
+    assert_eq!((revision(), count.changed_at()), (1, 1));
+}

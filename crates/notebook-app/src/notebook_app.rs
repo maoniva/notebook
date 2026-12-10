@@ -26,6 +26,7 @@ use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
 use sidebar_chrome::SidebarChromeValues;
 use toolbar_values::ToolbarValues;
+pub use value_stamps::KeptValuesChangedAt;
 
 mod chrome_values;
 mod new_note_control_view;
@@ -36,6 +37,7 @@ mod sidebar_chrome;
 mod sidebar_views;
 mod stamping;
 mod toolbar_values;
+mod value_stamps;
 
 type SharedShell = Rc<RefCell<NotebookShell>>;
 
@@ -124,7 +126,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         info_sidebar_look: Reactive::new("info sidebar look", shell.borrow().info_sidebar_look()),
         info_sidebar_notes: Reactive::new(
             "info sidebar notes",
-            shell.borrow().info_sidebar_notes(),
+            shell.borrow().info_sidebar_notes().to_vec(),
         ),
         strip_place,
         strip_pan_may_start: Reactive::new(
