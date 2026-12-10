@@ -107,7 +107,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A finger's drag that scrolls the notebook view on a host without scrollers, such as a Linux touch screen. A finger there presses and selects as a mouse does. | `notebook-app` |
 | Pulling past the end to make a note on a host that leaves momentum to the app. The pull is read only from a scroller the host owns. | `notebook-app`, `notebook-editor` |
 | Moves by device pixels in the kit's own momentum. `KitScroller` moves by whole pixels, so slow momentum steps several device pixels at a scale above 1 (`docs/design/scroll-view.md`). | `interface-kit`, `notebook-app` |
-| An animated move and a bounce in the kit scroller's own momentum. It applies `ScrollerMove::Animate` at once and stops at either end. | `interface-kit` |
+| An animated move and a bounce in the kit scroller where the host has no scroller. It applies `ScrollerMove::Animate` at once and stops at either end. | `interface-kit` |
 | An animated `ScrollerMove::Animate` and the `Animating` motion on iOS and macOS. Both hosts apply an `Animate` as a jump. | `host-ios`, `host-macos`, with a way to tell the animation's moves from the person's |
 | A `Jump` that stops the momentum on macOS. The momentum carries on from the new place. | `host-macos` |
 | Scrollers side by side on the Apple hosts. Every scroller after the first is laid inside it as its child. | `host-ios`, `host-macos` |

@@ -174,8 +174,8 @@ the adapters, the test-only crate and the tools from naming a host's scroller.
 ## The kit scroller under it
 
 `interface_kit::KitScroller` turns scrolling into the motion of one region. It is no control: it draws and describes
-nothing, and a scroll view of the tree or a leaf holds it. It hides which of the two ways the host scrolls, so the
-code above it reads one offset.
+nothing, and a scroll view of the tree holds it, or the shell for the notebook view's leaf. It hides which of the two
+ways the host scrolls, so the code above it reads one offset.
 
 ```rust
 pub struct KitScroller { /* private */ }
@@ -240,18 +240,18 @@ pub struct KitScrollerResponse { pub taken: bool, pub moved: bool }
 - **Whole pixels** are the user's business: `notebook-view` floors the offset as it does today, and `notebook-app`
   draws the notes further up by the rest of the host's offset, floored to a device pixel (below).
 
-It is deep in the codebase design sense: the tree's scroll view and the notebook view each call `place`, `handle_event`,
-`advance` and `offset`, and the two ways of scrolling, the gesture rule, momentum, line units and the request
-bookkeeping stay behind them. Tests reach it through scripts on the test host under either ability, and its own
-tests in `interface-kit`'s test program feed it events and read its requests.
+It is deep in the codebase design sense: the tree's scroll view and the notebook's shell each call `place`,
+`handle_event`, `advance` and `offset`, and the two ways of scrolling, the gesture rule, momentum, line units and the
+request bookkeeping stay behind them. Tests reach it through scripts on the test host under either ability, and its
+own tests in `interface-kit`'s test program feed it events and read its requests.
 
 ## What stays the notebook view's own
 
 The shell (`NotebookShell`) holds one `KitScroller` for the notebook view's leaf, which shares the shell
 (`LeafSharedState`), and places, advances and drains it. The leaf does not hold it itself because the leaf is set up
 again whenever the sidebars move between the desktop's places and the strip, and the scroller's motion and place
-outlive it. It is named `notebook`, vertical, with its scroll bar shown; its
-region is the app area and its content length the notebook height with its margins. On top of it, the notebook's own:
+outlive it. It is named `notebook`, vertical, with its scroll bar shown; its region is the app area and its content
+length the notebook height with its margins. On top of it, the notebook's own:
 
 - **The viewport anchor.** `notebook-view` still keeps the viewport offset and the anchor, and `notebook-app` turns
   the kit scroller's offset into the viewport offset and back (`notebook_view_scrolling.rs`): a change of the viewport
