@@ -440,7 +440,10 @@ Time and randomness are passed in from outside, so a test can run the whole path
   drawing behind `FrameRenderer::warm_up`. Removing the warm-up removes the two methods and every place that serves
   them:
   - `notebook-app`: `shell/sidebars/warm_up.rs` with `shell/sidebars/warm_up/`, the call to it in `notebook_app.rs`,
-    the forwarder in `drift_log.rs`, `keep_note_list_in_place_showing`'s sample notes in `shell/note_list.rs`,
+    `notebook_app/warm_up_dialog.rs`, `RootValues::warm_up_dialog` and its dialog over the views of `root` in
+    `notebook_app.rs`, its stamp in `notebook_app/stamping.rs`, `ShownSidebars::warm_up_dialog` in
+    `shell/sidebars.rs`, the forwarder in `drift_log.rs`,
+    `keep_note_list_in_place_showing`'s sample notes in `shell/note_list.rs`,
     `KeptFrame`'s `Clone` in `shell/kept_frame.rs`, and `toolbar_width`'s widening to `pub(super)` in
     `shell/toolbar.rs`; `interface-kit`'s `view_tree/kit_app/warming_up.rs` (`KitApp::warm_up_display_list`), which
     draws the kit's views for it; `notebook-test-support`'s forwarder in `watched_app.rs`; and `TestHost::warm_up` in

@@ -204,8 +204,8 @@ fn press_key(app: &mut MenuApp, key: Key, millis: u64) -> EventOutcome {
     outcome
 }
 
-fn named(app: &mut MenuApp, key: NamedKey) -> EventOutcome {
-    press_key(app, Key::Named(key), 10)
+fn named(app: &mut MenuApp, key: NamedKey, millis: u64) -> EventOutcome {
+    press_key(app, Key::Named(key), millis)
 }
 
 fn mouse(app: &mut MenuApp, millis: u64, phase: PointerPhase, x: f32, y: f32) -> EventOutcome {
@@ -216,18 +216,18 @@ fn mouse(app: &mut MenuApp, millis: u64, phase: PointerPhase, x: f32, y: f32) ->
 
 #[test]
 fn a_menu_opens_below_its_control_with_its_items_and_their_states() {
-    let menu = below_a_button();
-    let descriptions = described(&menu);
+    let app = below_a_button();
+    let descriptions = described(&app);
     assert_eq!(
-        rect_of(&menu, Role::Menu, "Fruit"),
+        rect_of(&app, Role::Menu, "Fruit"),
         (20.0, 50.0, 180.0, 162.0)
     );
     assert_eq!(
-        rect_of(&menu, Role::MenuItem, "Apples"),
+        rect_of(&app, Role::MenuItem, "Apples"),
         (25.0, 55.0, 170.0, 26.0)
     );
     assert_eq!(
-        rect_of(&menu, Role::MenuItem, "Bananas"),
+        rect_of(&app, Role::MenuItem, "Bananas"),
         (25.0, 118.0, 170.0, 26.0)
     );
     assert!(
@@ -245,33 +245,33 @@ fn a_menu_opens_below_its_control_with_its_items_and_their_states() {
             .states
             .contains(ControlState::Destructive)
     );
-    assert_eq!(highlighted(&menu), Vec::<String>::new());
-    assert!(is_open(&menu));
+    assert_eq!(highlighted(&app), Vec::<String>::new());
+    assert!(is_open(&app));
 }
 
 #[test]
 fn a_menu_opens_above_its_control_when_it_fits_only_there_and_stays_inside_the_room() {
-    let menu = open(
+    let app = open(
         MenuFrom::Control(Rect::new(Point::new(350.0, 250.0), Size::new(40.0, 26.0))),
         ROOM,
         false,
     );
     assert_eq!(
-        rect_of(&menu, Role::Menu, "Fruit"),
+        rect_of(&app, Role::Menu, "Fruit"),
         (212.0, 84.0, 180.0, 162.0)
     );
 }
 
 #[test]
 fn a_menu_at_a_point_has_its_corner_there_or_its_bottom_corner_when_it_does_not_fit_below() {
-    let menu = open(MenuFrom::Point(Point::new(100.0, 40.0)), ROOM, false);
+    let app = open(MenuFrom::Point(Point::new(100.0, 40.0)), ROOM, false);
     assert_eq!(
-        rect_of(&menu, Role::Menu, "Fruit"),
+        rect_of(&app, Role::Menu, "Fruit"),
         (100.0, 40.0, 180.0, 162.0)
     );
-    let menu = open(MenuFrom::Point(Point::new(100.0, 200.0)), ROOM, false);
+    let app = open(MenuFrom::Point(Point::new(100.0, 200.0)), ROOM, false);
     assert_eq!(
-        rect_of(&menu, Role::Menu, "Fruit"),
+        rect_of(&app, Role::Menu, "Fruit"),
         (100.0, 38.0, 180.0, 162.0)
     );
 }
@@ -279,9 +279,9 @@ fn a_menu_at_a_point_has_its_corner_there_or_its_bottom_corner_when_it_does_not_
 #[test]
 fn a_menu_taller_than_its_room_is_cut_to_the_room() {
     let short = Size::new(400.0, 120.0);
-    let menu = open(MenuFrom::Point(Point::new(10.0, 10.0)), short, false);
+    let app = open(MenuFrom::Point(Point::new(10.0, 10.0)), short, false);
     assert_eq!(
-        rect_of(&menu, Role::Menu, "Fruit"),
+        rect_of(&app, Role::Menu, "Fruit"),
         (10.0, 8.0, 180.0, 104.0)
     );
 }
@@ -289,199 +289,199 @@ fn a_menu_taller_than_its_room_is_cut_to_the_room() {
 #[test]
 fn a_menu_in_a_room_narrower_than_its_least_width_is_as_wide_as_the_room() {
     let narrow = Size::new(150.0, 300.0);
-    let menu = open(MenuFrom::Point(Point::new(10.0, 10.0)), narrow, false);
+    let app = open(MenuFrom::Point(Point::new(10.0, 10.0)), narrow, false);
     assert_eq!(
-        rect_of(&menu, Role::Menu, "Fruit"),
+        rect_of(&app, Role::Menu, "Fruit"),
         (8.0, 10.0, 134.0, 162.0)
     );
 }
 
 #[test]
 fn the_arrow_keys_go_round_the_items_skipping_section_lines_and_stopping_on_disabled_ones() {
-    let mut menu = below_a_button();
-    let response = named(&mut menu, NamedKey::ArrowDown);
-    assert_eq!(response, EventOutcome::Handled);
-    assert_eq!(highlighted(&menu), ["Apples"]);
-    named(&mut menu, NamedKey::ArrowDown);
-    named(&mut menu, NamedKey::ArrowDown);
-    assert_eq!(highlighted(&menu), ["Bananas"]);
-    named(&mut menu, NamedKey::End);
-    assert_eq!(highlighted(&menu), ["Throw Away"]);
-    named(&mut menu, NamedKey::ArrowDown);
-    assert_eq!(highlighted(&menu), ["Apples"]);
-    named(&mut menu, NamedKey::ArrowUp);
-    assert_eq!(highlighted(&menu), ["Throw Away"]);
-    named(&mut menu, NamedKey::Home);
-    assert_eq!(highlighted(&menu), ["Apples"]);
+    let mut app = below_a_button();
+    let outcome = named(&mut app, NamedKey::ArrowDown, 10);
+    assert_eq!(outcome, EventOutcome::Handled);
+    assert_eq!(highlighted(&app), ["Apples"]);
+    named(&mut app, NamedKey::ArrowDown, 20);
+    named(&mut app, NamedKey::ArrowDown, 30);
+    assert_eq!(highlighted(&app), ["Bananas"]);
+    named(&mut app, NamedKey::End, 40);
+    assert_eq!(highlighted(&app), ["Throw Away"]);
+    named(&mut app, NamedKey::ArrowDown, 50);
+    assert_eq!(highlighted(&app), ["Apples"]);
+    named(&mut app, NamedKey::ArrowUp, 60);
+    assert_eq!(highlighted(&app), ["Throw Away"]);
+    named(&mut app, NamedKey::Home, 70);
+    assert_eq!(highlighted(&app), ["Apples"]);
 }
 
 #[test]
 fn a_menu_opened_by_a_key_starts_with_its_first_item_highlighted() {
-    let menu = open(
+    let app = open(
         MenuFrom::Control(Rect::new(Point::new(20.0, 20.0), Size::new(100.0, 26.0))),
         ROOM,
         true,
     );
-    assert_eq!(highlighted(&menu), ["Apples"]);
+    assert_eq!(highlighted(&app), ["Apples"]);
 }
 
 #[test]
 fn return_chooses_the_highlighted_item_and_closes_but_never_a_disabled_one() {
-    let mut menu = below_a_button();
-    named(&mut menu, NamedKey::ArrowUp);
-    named(&mut menu, NamedKey::ArrowUp);
-    named(&mut menu, NamedKey::ArrowUp);
-    assert_eq!(highlighted(&menu), ["Bananas"]);
-    named(&mut menu, NamedKey::Enter);
-    assert_eq!(chosen(&menu), "nothing");
-    assert!(is_open(&menu));
-    named(&mut menu, NamedKey::ArrowUp);
-    press_key(&mut menu, Key::Character(" ".to_owned()), 20);
-    assert_eq!(chosen(&menu), "2");
-    assert!(!is_open(&menu));
+    let mut app = below_a_button();
+    named(&mut app, NamedKey::ArrowUp, 10);
+    named(&mut app, NamedKey::ArrowUp, 20);
+    named(&mut app, NamedKey::ArrowUp, 30);
+    assert_eq!(highlighted(&app), ["Bananas"]);
+    named(&mut app, NamedKey::Enter, 40);
+    assert_eq!(chosen(&app), "nothing");
+    assert!(is_open(&app));
+    named(&mut app, NamedKey::ArrowUp, 50);
+    press_key(&mut app, Key::Character(" ".to_owned()), 60);
+    assert_eq!(chosen(&app), "2");
+    assert!(!is_open(&app));
 }
 
 #[test]
 fn typing_letters_highlights_the_next_item_that_starts_with_them() {
-    let mut menu = below_a_button();
-    press_key(&mut menu, Key::Character("a".to_owned()), 0);
-    assert_eq!(highlighted(&menu), ["Apples"]);
-    press_key(&mut menu, Key::Character("p".to_owned()), 300);
-    press_key(&mut menu, Key::Character("r".to_owned()), 600);
-    assert_eq!(highlighted(&menu), ["Apricots"]);
-    press_key(&mut menu, Key::Character("B".to_owned()), 2000);
-    assert_eq!(highlighted(&menu), ["Bananas"]);
-    press_key(&mut menu, Key::Character("b".to_owned()), 2100);
-    assert_eq!(highlighted(&menu), ["Berries"]);
+    let mut app = below_a_button();
+    press_key(&mut app, Key::Character("a".to_owned()), 0);
+    assert_eq!(highlighted(&app), ["Apples"]);
+    press_key(&mut app, Key::Character("p".to_owned()), 300);
+    press_key(&mut app, Key::Character("r".to_owned()), 600);
+    assert_eq!(highlighted(&app), ["Apricots"]);
+    press_key(&mut app, Key::Character("B".to_owned()), 2000);
+    assert_eq!(highlighted(&app), ["Bananas"]);
+    press_key(&mut app, Key::Character("b".to_owned()), 2100);
+    assert_eq!(highlighted(&app), ["Berries"]);
 }
 
 #[test]
 fn right_opens_a_submenu_beside_its_item_and_left_and_escape_close_one_menu_at_a_time() {
-    let mut menu = below_a_button();
-    press_key(&mut menu, Key::Character("be".to_owned()), 0);
-    assert_eq!(highlighted(&menu), ["Berries"]);
-    named(&mut menu, NamedKey::ArrowRight);
+    let mut app = below_a_button();
+    press_key(&mut app, Key::Character("be".to_owned()), 0);
+    assert_eq!(highlighted(&app), ["Berries"]);
+    named(&mut app, NamedKey::ArrowRight, 10);
     assert_eq!(
-        rect_of(&menu, Role::Menu, "Berries"),
+        rect_of(&app, Role::Menu, "Berries"),
         (196.0, 139.0, 180.0, 62.0)
     );
     assert!(
-        find(&described(&menu), Role::MenuItem, "Berries")
+        find(&described(&app), Role::MenuItem, "Berries")
             .states
             .contains(ControlState::Expanded)
     );
-    assert_eq!(highlighted(&menu), ["Berries", "Blackberries"]);
-    named(&mut menu, NamedKey::ArrowLeft);
-    assert_eq!(highlighted(&menu), ["Berries"]);
-    named(&mut menu, NamedKey::Enter);
-    named(&mut menu, NamedKey::ArrowDown);
-    let response = named(&mut menu, NamedKey::Escape);
-    assert_eq!(response, EventOutcome::Handled);
-    assert_eq!(highlighted(&menu), ["Berries"]);
-    named(&mut menu, NamedKey::Escape);
-    assert!(!is_open(&menu));
+    assert_eq!(highlighted(&app), ["Berries", "Blackberries"]);
+    named(&mut app, NamedKey::ArrowLeft, 20);
+    assert_eq!(highlighted(&app), ["Berries"]);
+    named(&mut app, NamedKey::Enter, 30);
+    named(&mut app, NamedKey::ArrowDown, 40);
+    let outcome = named(&mut app, NamedKey::Escape, 50);
+    assert_eq!(outcome, EventOutcome::Handled);
+    assert_eq!(highlighted(&app), ["Berries"]);
+    named(&mut app, NamedKey::Escape, 60);
+    assert!(!is_open(&app));
 }
 
 #[test]
 fn a_submenu_with_no_room_on_the_trailing_side_opens_on_the_leading_side() {
-    let mut menu = open(
+    let mut app = open(
         MenuFrom::Control(Rect::new(Point::new(200.0, 20.0), Size::new(100.0, 26.0))),
         ROOM,
         true,
     );
-    press_key(&mut menu, Key::Character("be".to_owned()), 0);
-    named(&mut menu, NamedKey::ArrowRight);
+    press_key(&mut app, Key::Character("be".to_owned()), 0);
+    named(&mut app, NamedKey::ArrowRight, 10);
     assert_eq!(
-        rect_of(&menu, Role::Menu, "Berries"),
+        rect_of(&app, Role::Menu, "Berries"),
         (24.0, 139.0, 180.0, 62.0)
     );
 }
 
 #[test]
 fn tab_closes_every_menu_and_is_left_for_the_focus() {
-    let mut menu = below_a_button();
-    let response = named(&mut menu, NamedKey::Tab);
-    assert_eq!(response, EventOutcome::Ignored);
-    assert!(!is_open(&menu));
+    let mut app = below_a_button();
+    let outcome = named(&mut app, NamedKey::Tab, 10);
+    assert_eq!(outcome, EventOutcome::Ignored);
+    assert!(!is_open(&app));
 }
 
 #[test]
 fn a_press_and_release_on_an_item_chooses_it_and_a_press_outside_closes_and_is_taken() {
-    let mut menu = below_a_button();
-    mouse(&mut menu, 0, PointerPhase::Move, 60.0, 95.0);
-    assert_eq!(highlighted(&menu), ["Apricots"]);
-    mouse(&mut menu, 10, PointerPhase::Down, 60.0, 95.0);
-    mouse(&mut menu, 20, PointerPhase::Up, 60.0, 95.0);
-    assert_eq!(chosen(&menu), "2");
-    let mut menu = below_a_button();
-    let outside = mouse(&mut menu, 10, PointerPhase::Down, 300.0, 280.0);
+    let mut app = below_a_button();
+    mouse(&mut app, 0, PointerPhase::Move, 60.0, 95.0);
+    assert_eq!(highlighted(&app), ["Apricots"]);
+    mouse(&mut app, 10, PointerPhase::Down, 60.0, 95.0);
+    mouse(&mut app, 20, PointerPhase::Up, 60.0, 95.0);
+    assert_eq!(chosen(&app), "2");
+    let mut app = below_a_button();
+    let outside = mouse(&mut app, 10, PointerPhase::Down, 300.0, 280.0);
     assert_eq!(outside, EventOutcome::Handled);
-    assert!(!is_open(&menu));
-    assert_eq!(chosen(&menu), "nothing");
+    assert!(!is_open(&app));
+    assert_eq!(chosen(&app), "nothing");
 }
 
 #[test]
 fn the_mouse_never_highlights_a_disabled_item_and_a_release_on_one_chooses_nothing() {
-    let mut menu = below_a_button();
-    mouse(&mut menu, 0, PointerPhase::Move, 60.0, 130.0);
-    assert_eq!(highlighted(&menu), Vec::<String>::new());
-    mouse(&mut menu, 10, PointerPhase::Down, 60.0, 130.0);
-    mouse(&mut menu, 20, PointerPhase::Up, 60.0, 130.0);
-    assert_eq!(chosen(&menu), "nothing");
-    assert!(is_open(&menu));
+    let mut app = below_a_button();
+    mouse(&mut app, 0, PointerPhase::Move, 60.0, 130.0);
+    assert_eq!(highlighted(&app), Vec::<String>::new());
+    mouse(&mut app, 10, PointerPhase::Down, 60.0, 130.0);
+    mouse(&mut app, 20, PointerPhase::Up, 60.0, 130.0);
+    assert_eq!(chosen(&app), "nothing");
+    assert!(is_open(&app));
 }
 
 #[test]
 fn a_press_that_opened_the_menu_can_be_dragged_onto_an_item_and_released_to_choose_it() {
-    let mut menu = below_a_button();
-    mouse(&mut menu, 5, PointerPhase::Up, 60.0, 30.0);
-    assert!(is_open(&menu));
-    let mut menu = below_a_button();
-    mouse(&mut menu, 5, PointerPhase::Move, 60.0, 70.0);
-    mouse(&mut menu, 10, PointerPhase::Up, 60.0, 70.0);
-    assert_eq!(chosen(&menu), "1");
+    let mut app = below_a_button();
+    mouse(&mut app, 5, PointerPhase::Up, 60.0, 30.0);
+    assert!(is_open(&app));
+    let mut app = below_a_button();
+    mouse(&mut app, 5, PointerPhase::Move, 60.0, 70.0);
+    mouse(&mut app, 10, PointerPhase::Up, 60.0, 70.0);
+    assert_eq!(chosen(&app), "1");
 }
 
 #[test]
 fn the_mouse_resting_on_an_item_opens_its_submenu_and_resting_on_another_closes_it() {
-    let mut menu = below_a_button();
-    mouse(&mut menu, 0, PointerPhase::Move, 60.0, 157.0);
-    menu.draw_frame(frame_at(199));
-    assert_eq!(highlighted(&menu), ["Berries"]);
-    assert!(!is_described(&menu, "Berries"));
-    menu.draw_frame(frame_at(200));
-    assert_eq!(rect_of(&menu, Role::Menu, "Berries").0, 196.0);
-    mouse(&mut menu, 300, PointerPhase::Move, 60.0, 95.0);
-    menu.draw_frame(frame_at(500));
-    assert_eq!(highlighted(&menu), ["Apricots"]);
-    assert!(!is_described(&menu, "Berries"));
+    let mut app = below_a_button();
+    mouse(&mut app, 0, PointerPhase::Move, 60.0, 157.0);
+    app.draw_frame(frame_at(199));
+    assert_eq!(highlighted(&app), ["Berries"]);
+    assert!(!is_described(&app, "Berries"));
+    app.draw_frame(frame_at(200));
+    assert_eq!(rect_of(&app, Role::Menu, "Berries").0, 196.0);
+    mouse(&mut app, 300, PointerPhase::Move, 60.0, 95.0);
+    app.draw_frame(frame_at(500));
+    assert_eq!(highlighted(&app), ["Apricots"]);
+    assert!(!is_described(&app, "Berries"));
 }
 
 #[test]
 fn choosing_in_a_submenu_gives_its_items_key_and_closes_every_menu() {
-    let mut menu = below_a_button();
-    mouse(&mut menu, 0, PointerPhase::Down, 60.0, 157.0);
-    mouse(&mut menu, 10, PointerPhase::Up, 60.0, 157.0);
+    let mut app = below_a_button();
+    mouse(&mut app, 0, PointerPhase::Down, 60.0, 157.0);
+    mouse(&mut app, 10, PointerPhase::Up, 60.0, 157.0);
     assert_eq!(
-        rect_of(&menu, Role::MenuItem, "Blueberries"),
+        rect_of(&app, Role::MenuItem, "Blueberries"),
         (201.0, 170.0, 170.0, 26.0)
     );
-    mouse(&mut menu, 20, PointerPhase::Down, 250.0, 180.0);
-    mouse(&mut menu, 30, PointerPhase::Up, 250.0, 180.0);
-    assert_eq!(chosen(&menu), "11");
-    assert!(!is_open(&menu));
+    mouse(&mut app, 20, PointerPhase::Down, 250.0, 180.0);
+    mouse(&mut app, 30, PointerPhase::Up, 250.0, 180.0);
+    assert_eq!(chosen(&app), "11");
+    assert!(!is_open(&app));
 }
 
 #[test]
 fn a_closed_menu_fades_out_with_a_mouse_and_takes_no_press_while_it_goes() {
-    let mut menu = below_a_button();
-    press_key(&mut menu, Key::Named(NamedKey::Escape), 100);
-    let pressed = mouse(&mut menu, 150, PointerPhase::Down, 60.0, 95.0);
-    mouse(&mut menu, 160, PointerPhase::Up, 60.0, 95.0);
-    let going = drawn(&menu.draw_frame(frame_at(200)));
-    let gone = drawn(&menu.draw_frame(frame_at(340)));
+    let mut app = below_a_button();
+    press_key(&mut app, Key::Named(NamedKey::Escape), 100);
+    let pressed = mouse(&mut app, 150, PointerPhase::Down, 60.0, 95.0);
+    mouse(&mut app, 160, PointerPhase::Up, 60.0, 95.0);
+    let going = drawn(&app.draw_frame(frame_at(200)));
+    let gone = drawn(&app.draw_frame(frame_at(340)));
 
     assert_eq!(pressed, EventOutcome::Ignored);
-    assert_eq!(chosen(&menu), "nothing");
+    assert_eq!(chosen(&app), "nothing");
     assert_eq!((going.items().len(), gone.items().len()), (1, 0));
 }

@@ -134,7 +134,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Select All in the toolbar for a note only partly loaded. | `notebook-app` |
 | Following the clipboard while the toolbar shows. A copy in another app shows in Paste only with the next selection. | `host-contract`, `notebook-app` |
 | The Paste word in the app's font on iOS. It is UIKit's `UIPasteControl` in the system font. | `host-ios` |
-| The more menu on the kit's `Menu`. It still opens its own bar of one worded control. | `notebook-toolbar`, `notebook-app` |
+| The more menu on the kit's menu view. It still opens its own bar of one worded control. | `notebook-toolbar`, `notebook-app` |
 | Pictures beyond the toolbar's and the plus. The headings' segments read T1, T2 and Aa in letters. | `interface-kit`, `notebook-toolbar` |
 | Pictures and letters on whole device pixels. Only the plus is; the others are within a device pixel of their place (`docs/design/toolbar.md`). | `interface-kit`, `notebook-toolbar` |
 | A blur behind the toolbar. The bar is the paper's colour at 92 %. | `drawing`, `drawing-skia`, `interface-kit` |

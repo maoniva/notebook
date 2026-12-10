@@ -10,6 +10,7 @@ use interface_kit::{
 };
 use reactive_values::{Reactive, derived, set_time_limit_clock};
 
+use crate::support::drawn;
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,11 +93,11 @@ fn a_dialog_a_warm_up_shows_is_drawn_whole_though_a_dialog_fades_in() {
             |model, (), _| model.dialog_shown.set(false),
         )
         .expect("the app has started");
-    let after = app.draw_frame(frame_at(30)).display_list;
+    let after = drawn(&app.draw_frame(frame_at(30)));
 
     let shadows = outside_every_fade(&warmed)
         .iter()
         .filter(|item| matches!(item, DisplayItem::RoundedRectShadow(_)))
         .count();
-    assert_eq!((shadows, outside_every_fade(&after).len()), (1, 0));
+    assert_eq!((shadows, after.items().len()), (1, 0));
 }

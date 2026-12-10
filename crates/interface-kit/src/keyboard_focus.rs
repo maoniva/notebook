@@ -54,7 +54,7 @@ impl KeyboardFocus {
     }
 
     #[must_use]
-    pub const fn focused_at_start(&self) -> Option<ControlId> {
+    pub(crate) const fn focused_at_start(&self) -> Option<ControlId> {
         self.focused_at_start
     }
 

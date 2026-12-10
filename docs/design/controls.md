@@ -2,7 +2,9 @@
 
 **Being replaced** by `docs/design/components.md` (ADR 0021). It describes today's controls, which stay until the
 last ticket of Phase 3.2 deletes them (#342); each part still true of the kit moves into `components.md` as its view
-is built.
+is built. Since #609 the kit keeps `Menu`, `Dialog`, `TextField`, `Calendar`, `CalendarPanel` and `KeyboardFocus` to
+itself: an app shows the first five through the views `menu`, `dialog`, `text_field` and `calendar`, and `KitApp` holds
+the focus.
 
 What the interface kit gains for Phase 2 (spec #121, ticket #123): a list, a menu, a text field, a dialog and a
 calendar; the keyboard's focus; a role and a label on every control; a spring and easing beyond today's fade; and the
@@ -172,10 +174,6 @@ impl KeyboardFocus {
     pub fn start_on(&mut self, control: ControlId);
     // #129 added: `main()`; `key_used()`, after a key pressed the focused control, so that the focus is drawn;
     // `pointer_pressed()`, so that it is not. The ring is drawn by the view that holds the focused control (#526).
-    /// A dialog opened: the focus goes to `first` and stays among the dialog's controls until it closes.
-    pub fn enter(&mut self, dialog: ControlId, first: ControlId);
-    /// The dialog closed: the focus goes back to where it was when the dialog opened.
-    pub fn leave(&mut self, dialog: ControlId);
     /// Puts the focus right after the controls changed: a focused control that is gone or disabled gives the focus
     /// back to the control it started on, or to the main control when that may not have it (#534).
     pub fn keep_among(&mut self, controls: &ControlDescriptions);
@@ -236,8 +234,8 @@ was, so closing the menu needs nothing to give the focus back. On a phone the on
 under a menu, as it does under iOS's own. Text that reaches the app through the text input document while a menu is
 open closes the menu and is typed, as typing hides the toolbar.
 
-**A dialog takes the focus** (`enter`) and gives it back when it closes (`leave`), also when it opened from a menu
-item: the focus then returns to where it was before the menu.
+**A dialog keeps a focus of its own** among its field and its buttons, and takes every key while it shows. The kit's
+focus stays where it was, so closing the dialog, also one opened from a menu item, needs nothing to give it back.
 
 **Text input follows the focus.** When the focus moves to a text field the app sends `TextInputRequest::Start` with
 the field's content type and no scroller; when it moves back to the notebook view, `Start` with the notebook's; when
@@ -359,10 +357,10 @@ pub enum MenuItem<K> {
 }
 
 impl<K: MenuItemKey> Menu<K> {
-    pub fn open(id: ControlId, label: &str, items: Vec<MenuItem<K>>, from: MenuFrom, within: Rect, theme: Theme) -> Self;
+    pub fn open(id: ControlId, label: &str, items: Vec<MenuItem<K>>, from: MenuFrom, within: Rect, theme: &Theme) -> Self;
     pub fn handle_event(&mut self, event: &HostEvent) -> MenuResponse<K>;   // chosen: Option<K>, closed: bool
     pub fn close(&mut self, time: HostTime);
-    // contains, advance, is_still, drain_requests, draw, describe
+    // contains, advance, is_still, draw, describe
 }
 
 pub enum MenuFrom { Control(Rect), Point(Point) }
@@ -373,10 +371,9 @@ MenuOpening { from, within, by_key, time }, theme, fonts)`. Items are made with 
 `checked`, `enabled`, `destructive` and `with_second_line`. A menu's user tells its items apart by a key of its own
 type, any `Copy + Eq + Debug` type (`MenuItemKey`), such as an enum of its choices, so that no two items can share
 a key by arithmetic. `MenuResponse` says `taken`, `redraw`, `chosen` and
-`closed`; `is_open`, `is_gone`, `wake_at` and `contains` are its other calls. A menu taller than its room is cut to
+`closed`; `is_open`, `is_still` and `contains` are its other calls. A menu taller than its room is cut to
 the room and does not scroll yet (`docs/not-yet.md`), so the host contract's change for a scrolling menu below is
-not made either. The first user is the notebook switcher, which holds its menu and draws it after everything else
-the app draws.
+not made either. The `menu` view holds the menu and the kit draws it over the views around it.
 
 - **Items.** An item is 26 / 44 tall, and 40 / 58 with a second line. Its label is at 13 on 18 / 17 on 22, its
   second line at 11 on 14 / 13 on 16 in the secondary ink. From its leading side: 8 / 12, a column 16 / 20 wide for
@@ -428,7 +425,8 @@ the app draws.
   out over 240 ms, easing out as a cubic, as the context menus of macOS do; with a finger it grows from a fifth of
   its size about the point of its edge nearest what it opened from, and shrinks back into it, on the toolbar's
   springs. It takes no press while it goes.
-- **Described** as a `Menu` under the control it opened from, with its items as `MenuItem`s.
+- **Described** as a `Menu` with its items as `MenuItem`s. The menu names no parent; the kit puts it under the control
+  whose view shows it as an overlay.
 
 **What the menu asks of the host contract**, for ticket #129 to write into `docs/design/host-contract.md` and
 `docs/design/scroll-view.md` with the code:
@@ -454,7 +452,7 @@ and the platform's selection reach it only through that document.
 
 ```rust
 impl TextField {
-    pub fn new(id: ControlId, label: &str, look: TextFieldLook, theme: Theme) -> Self;
+    pub fn new(id: ControlId, label: &str, look: TextFieldLook, theme: &Theme) -> Self;
     pub fn place(&mut self, rect: Rect);
     pub fn text(&self) -> &str;
     /// Puts `text` in place of what it holds, with the caret at its end, or with all of it selected.
@@ -465,9 +463,8 @@ impl TextField {
     pub fn handle_text_command(&mut self, command: &TextCommand) -> TextFieldResponse;
     /// What the clipboard held, for a paste the field asked for.
     pub fn paste(&mut self, text: &str) -> TextFieldResponse;
-    pub fn text_input(&mut self) -> impl TextInputDocument + '_;
-    pub fn content_type(&self) -> InputContentType;   // one line, no autocorrect, Return reads "Done"
-    // advance, is_still, wake_at, draw, describe
+    pub fn content_type() -> InputContentType;   // one line, no autocorrect, Return reads "Done"
+    // draw, describe
 }
 
 pub struct TextFieldLook { pub shape: TextFieldShape, pub leading: Option<Picture>, pub placeholder: String }
@@ -532,13 +529,13 @@ the app area is dimmed.
 
 ```rust
 impl Dialog {
-    pub fn show(id: ControlId, content: DialogContent, theme: Theme, time: HostTime) -> Self;
+    pub fn show(id: ControlId, content: DialogContent, theme: &Theme, time: HostTime) -> Self;
     pub fn place(&mut self, room: Rect);
     pub fn set_problem(&mut self, problem: Option<String>);
     pub fn text(&self) -> Option<&str>;
     pub fn handle_event(&mut self, event: &HostEvent, ...) -> DialogResponse;  // pressed: Option<u32>, text_changed
     pub fn close(&mut self, time: HostTime);
-    // text_input, advance, is_still, draw, describe
+    // is_still, draw, describe
 }
 
 pub struct DialogContent {
@@ -582,9 +579,8 @@ called before each event and frame, with the scrim over `area`. Its user says `s
 `is_touched` says whether the text differs from what it opened with or Return met a disabled `Default` button, so
 that a user holds a problem back until then: New Notebook… does not open saying a name is needed. The dialog keeps
 the keyboard's focus among its own field and buttons itself, and the kit's `KeyboardFocus` stays where it was
-underneath, so nothing needs giving back when it closes; `KeyboardFocus::enter` and `leave` are not used. A key
-with text that the field does not take answers `taken: false`, so that the host types it through the field's
-document, and its user offers it to nothing else. Its field is described with the problem as the field's `problem`.
+underneath, so nothing needs giving back when it closes. A key with text that the field
+does not take answers `taken: false`, so that the host types it through the field's document, and its user offers it to nothing else. Its field is described with the problem as the field's `problem`.
 
 - **The pointer.** A press on a button holds it and its release presses it. A press anywhere else in the app area,
   on the panel or on the scrim, is taken and does nothing. The app answers `HitKind::Toolbar` everywhere while a
@@ -611,7 +607,7 @@ finger, and in a panel beside the control that opened it with a mouse.
 pub struct CalendarDay { pub year: i32, pub month: u8, pub day: u8 }
 
 impl Calendar {
-    pub fn new(id: ControlId, label: &str, chosen: CalendarDay, today: CalendarDay, words: CalendarWords, theme: Theme) -> Self;
+    pub fn new(id: ControlId, label: &str, chosen: CalendarDay, today: CalendarDay, words: CalendarWords, theme: &Theme) -> Self;
     pub fn chosen(&self) -> CalendarDay;
     // place, handle_pointer, handle_key, draw, describe
 }

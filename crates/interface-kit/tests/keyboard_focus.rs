@@ -5,7 +5,7 @@ use host_contract::{
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, KitApp, Role,
-    View, column,
+    View, button, column,
 };
 
 use crate::view_tree::at;
@@ -109,6 +109,23 @@ fn notebook_with_controls_cut_to_no_height(values: &Values) -> View<Logged> {
 
 fn no_controls(values: &Values) -> View<Logged> {
     log_view(values)
+}
+
+fn group_of_buttons_as_the_main_control(_: &Values) -> View<Logged> {
+    column((
+        button("Bold")
+            .named("bold")
+            .style(sized(60.0, 20.0))
+            .describe(Role::Button, "Bold")
+            .on_press(Logged::Pressed("bold")),
+        button("Italic")
+            .named("italic")
+            .style(sized(60.0, 20.0))
+            .describe(Role::Button, "Italic")
+            .on_press(Logged::Pressed("italic")),
+    ))
+    .named("root")
+    .describe(Role::Group, "Root")
 }
 
 fn press_shift_tab(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> EventOutcome {
@@ -228,4 +245,18 @@ fn a_focused_control_that_is_disabled_gives_the_focus_to_the_control_focused_at_
     press_key(&mut app, 70, letter("x"));
 
     assert_eq!([on_new_note, focused(&app)], [[NEW_NOTE], [NOTEBOOK]]);
+}
+
+#[test]
+fn an_arrow_key_on_a_group_of_buttons_that_is_the_main_control_leaves_the_focus_there() {
+    let mut app = started(group_of_buttons_as_the_main_control, Haptics::NotPlayed);
+
+    press_key(&mut app, 10, Key::Named(NamedKey::ArrowRight));
+    let after_the_arrow = focused(&app);
+    press_key(&mut app, 20, tab());
+
+    assert_eq!(
+        [after_the_arrow, focused(&app)],
+        [[ControlId::new("root", 0)]; 2]
+    );
 }

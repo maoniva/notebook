@@ -317,7 +317,8 @@ impl NotebookShell {
         Some(WarmUpView { time, shown, kept })
     }
 
-    /// Draws over `display_list`, the frame of `view`, the look of a control the view shows, and puts the shell back as it was before [`Self::set_up_warm_up_view`].
+    /// Draws over `display_list`, the frame of `view`, the look of a control the view shows, and puts the shell
+    /// back as it was before [`Self::set_up_warm_up_view`].
     pub fn finish_warm_up_view(&mut self, view: WarmUpView, display_list: &mut DisplayList) {
         let WarmUpView { time, shown, kept } = view;
         if let (Some(state), Some(Shown::ControlLook(look))) = (self.host_state, shown) {
