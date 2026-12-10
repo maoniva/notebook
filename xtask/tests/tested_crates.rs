@@ -19,7 +19,10 @@ fn a_change_to_a_crate_nothing_depends_on_tests_only_that_crate() {
 #[test]
 fn a_change_to_a_crate_others_depend_on_tests_it_and_every_crate_that_reaches_it() {
     let outcome = small_workspace("tested_crates_dependents").tested_crates_after(
-        &[("crates/drawing/src/lib.rs", "use geometry as _;\npub struct Picture;\n")],
+        &[(
+            "crates/drawing/src/lib.rs",
+            "use geometry as _;\npub struct Picture;\n",
+        )],
         &["base"],
     );
 
@@ -87,7 +90,10 @@ fn a_change_to_a_file_some_crates_tests_read_tests_those_crates_and_their_depend
         .member("sync-test-server", &[])
         .tested_crates_after(
             &[
-                ("tools/worktree-scratch-folder.sh", "worktree_scratch_folder=/var/tmp\n"),
+                (
+                    "tools/worktree-scratch-folder.sh",
+                    "worktree_scratch_folder=/var/tmp\n",
+                ),
                 ("services/sync/wrangler.toml", "name = \"sync\"\n"),
             ],
             &["base"],
@@ -122,8 +128,10 @@ fn a_change_to_a_tool_no_crate_reads_tests_only_xtask() {
 
 #[test]
 fn a_file_read_by_a_crate_the_workspace_lacks_tests_every_crate() {
-    let outcome = small_workspace("tested_crates_missing_reader")
-        .tested_crates_after(&[("services/sync/wrangler.toml", "name = \"sync\"\n")], &["base"]);
+    let outcome = small_workspace("tested_crates_missing_reader").tested_crates_after(
+        &[("services/sync/wrangler.toml", "name = \"sync\"\n")],
+        &["base"],
+    );
 
     assert_eq!(
         outcome.output,

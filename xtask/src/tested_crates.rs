@@ -4,19 +4,15 @@ use std::process::ExitCode;
 use crate::dependency_graph::DependencyGraph;
 use crate::tracked_files::git_output;
 
-/// Whose tests a changed path outside one crate's folder can change.
 enum Readers {
     NoCrate,
     Crates(&'static [&'static str]),
     EveryCrate,
 }
 
-/// The folders whose subfolders hold the workspace's crates, beside `xtask`.
 const CRATE_PARENT_FOLDERS: [&str; 2] = ["crates/", "apps/"];
 
-/// What each path outside the crates' folders changes the tests of, by the longest entry that is the path or, ending
-/// in `/`, a folder holding it. A path matching none, but for a Markdown file at the top, changes every crate's.
-const PATHS_OUTSIDE_THE_CRATES: [(&str, Readers); 16] = [
+const READERS_OF_PATHS_OUTSIDE_THE_CRATES: [(&str, Readers); 16] = [
     ("docs/", Readers::NoCrate),
     ("layers.toml", Readers::NoCrate),
     ("exceptions.txt", Readers::NoCrate),
@@ -24,11 +20,23 @@ const PATHS_OUTSIDE_THE_CRATES: [(&str, Readers); 16] = [
     (".ltconf", Readers::NoCrate),
     (".claude/", Readers::NoCrate),
     ("services/", Readers::NoCrate),
-    ("services/sync/wrangler.toml", Readers::Crates(&["sync-test-server"])),
+    (
+        "services/sync/wrangler.toml",
+        Readers::Crates(&["sync-test-server"]),
+    ),
     ("tools/", Readers::Crates(&["xtask"])),
-    ("tools/protected-data-folders.txt", Readers::Crates(&["notebook-store", "xtask"])),
-    ("tools/measuring-listener.py", Readers::Crates(&["notebook-measuring-build", "xtask"])),
-    ("tools/worktree-scratch-folder.sh", Readers::Crates(&["notebook-test-support", "xtask"])),
+    (
+        "tools/protected-data-folders.txt",
+        Readers::Crates(&["notebook-store", "xtask"]),
+    ),
+    (
+        "tools/measuring-listener.py",
+        Readers::Crates(&["notebook-measuring-build", "xtask"]),
+    ),
+    (
+        "tools/worktree-scratch-folder.sh",
+        Readers::Crates(&["notebook-test-support", "xtask"]),
+    ),
     ("tools/verify.sh", Readers::EveryCrate),
     ("tools/ci-image/", Readers::EveryCrate),
     ("tools/setup-ci-linux.sh", Readers::EveryCrate),
@@ -69,7 +77,7 @@ pub fn run(root: &Path, arguments: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-pub fn usage() -> &'static str {
+pub const fn usage() -> &'static str {
     "usage: cargo xtask tested-crates [<base>]\n  prints the package arguments of the crates that differ from the merge \
      base of HEAD and <base>, or whose tests read a file that does, and of the crates that depend on them; every \
      crate when no base is named or found, or when a file differs that every crate's build or tests may read\n"
@@ -83,7 +91,9 @@ fn print_tested(tested: TestedCrates) {
         }
         TestedCrates::Some { base, changed, .. } if changed.is_empty() => {
             println!();
-            eprintln!("tested-crates: no crate, since no crate or file its tests read differs from {base}");
+            eprintln!(
+                "tested-crates: no crate, since no crate or file its tests read differs from {base}"
+            );
         }
         TestedCrates::Some {
             base,
@@ -116,12 +126,16 @@ fn choose(root: &Path, base: &str) -> Result<TestedCrates, String> {
     let mut changed: Vec<String> = Vec::new();
     let mut in_crate_folders: Vec<&str> = Vec::new();
     for path in &paths {
-        match readers_outside_the_crates(path) {
+        match readers_of_path_outside_the_crates(path) {
             None => in_crate_folders.push(path),
             Some(Readers::NoCrate) => {}
-            Some(Readers::Crates(readers)) => changed.extend(readers.iter().map(|&name| name.to_owned())),
+            Some(Readers::Crates(readers)) => {
+                changed.extend(readers.iter().map(|&name| name.to_owned()));
+            }
             Some(Readers::EveryCrate) => {
-                return every(format!("{path} differs from {base} and every crate's build or tests may read it"));
+                return every(format!(
+                    "{path} differs from {base} and every crate's build or tests may read it"
+                ));
             }
         }
     }
@@ -134,13 +148,17 @@ fn choose(root: &Path, base: &str) -> Result<TestedCrates, String> {
         changed.push(member);
     }
     if let Some(missing) = changed.iter().find(|name| !graph.members().contains(name)) {
-        return every(format!("{missing}, whose tests read files outside it, is not a crate of the workspace"));
+        return every(format!(
+            "{missing}, whose tests read files outside it, is not a crate of the workspace"
+        ));
     }
     changed.sort();
     changed.dedup();
     let dependents = (graph.members().iter())
         .filter(|member| !changed.contains(member))
-        .filter(|member| (graph.members_reached(member).iter()).any(|(reached, _)| changed.contains(reached)))
+        .filter(|member| {
+            (graph.members_reached(member).iter()).any(|(reached, _)| changed.contains(reached))
+        })
         .cloned()
         .collect();
     Ok(TestedCrates::Some {
@@ -154,7 +172,14 @@ fn changed_paths(root: &Path, base: &str) -> Option<Vec<String>> {
     let merge_base = git_output(root, &["merge-base", "HEAD", base])?;
     let listing = git_output(
         root,
-        &["diff", "-z", "--name-only", "--no-renames", merge_base.trim(), "HEAD"],
+        &[
+            "diff",
+            "-z",
+            "--name-only",
+            "--no-renames",
+            merge_base.trim(),
+            "HEAD",
+        ],
     )?;
     Some(
         (listing.split('\0'))
@@ -164,16 +189,19 @@ fn changed_paths(root: &Path, base: &str) -> Option<Vec<String>> {
     )
 }
 
-/// Whose tests a path changes, or nothing for a path in the crates' folders.
-fn readers_outside_the_crates(path: &str) -> Option<&'static Readers> {
+fn readers_of_path_outside_the_crates(path: &str) -> Option<&'static Readers> {
     if (CRATE_PARENT_FOLDERS.iter()).any(|folder| path.starts_with(folder)) {
         return None;
     }
-    if !path.contains('/') && path.ends_with(".md") {
+    let markdown = Path::new(path)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
+    if markdown && !path.contains('/') {
         return Some(&Readers::NoCrate);
     }
-    let holds_path = |entry: &str| path == entry || (entry.ends_with('/') && path.starts_with(entry));
-    let entry = (PATHS_OUTSIDE_THE_CRATES.iter())
+    let holds_path =
+        |entry: &str| path == entry || (entry.ends_with('/') && path.starts_with(entry));
+    let entry = (READERS_OF_PATHS_OUTSIDE_THE_CRATES.iter())
         .filter(|(entry, _)| holds_path(entry))
         .max_by_key(|(entry, _)| entry.len());
     Some(entry.map_or(&Readers::EveryCrate, |(_, readers)| readers))
@@ -183,7 +211,8 @@ fn relative_member_folders(root: &Path, graph: &DependencyGraph) -> Vec<(String,
     let canonical_root = root.canonicalize().unwrap_or_else(|_| root.to_owned());
     (graph.member_folders().iter())
         .filter_map(|(name, folder)| {
-            let relative = (folder.strip_prefix(root).ok()).or_else(|| folder.strip_prefix(&canonical_root).ok())?;
+            let relative = (folder.strip_prefix(root).ok())
+                .or_else(|| folder.strip_prefix(&canonical_root).ok())?;
             Some((name.clone(), relative.to_owned()))
         })
         .collect()
