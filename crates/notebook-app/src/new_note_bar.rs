@@ -100,6 +100,7 @@ impl NewNoteBarValues {
         .on_release(pressed);
         bar(self.theme, self.top_left, self.opacity, vec![button])
             .out_of_reach_while(self.out_of_reach)
+            .passes_secondary_presses()
     }
 }
 

@@ -344,7 +344,7 @@ letters drawn in their own formats, and the headings' segments read T1, T2 and A
 ## The plus
 
 The new note control shows a **plus**, which the interface kit draws as filled bars on whole device pixels
-(`Button::plus`), not as a picture or as the letter +. The letter was centred by its line, and a font puts + on its
+(`BarButtonContent::plus`), not as a picture or as the letter +. The letter was centred by its line, and a font puts + on its
 mathematical axis, below the line's middle: it sat a pixel low and up to half a pixel left, and its strokes fell
 between device pixels at scales 1 and 2. A picture is stroked where its grid falls, so it is not on the device pixels
 either.

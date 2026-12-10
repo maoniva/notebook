@@ -122,7 +122,7 @@ impl NotebookApp {
         self.shell().drawn_toolbar_opacity()
     }
 
-    /// Where the last frame drew the new note control, or `None` when it drew none.
+    /// Where the new note control's button is placed while its bar shows, or the pull's, or `None` when neither shows.
     ///
     /// A frame holds the control as shapes, so this is how a script finds it to press.
     #[must_use]

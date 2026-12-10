@@ -104,7 +104,7 @@ enum ToolbarWidth {
 
 const NEW_NOTE_CONTROL_FADING: u8 = 128;
 
-const NEW_NOTE_ROW_PULLED_ARMED: ControlLook = ControlLook::NewNoteControl {
+const NEW_NOTE_BAR_PULLED_ARMED: ControlLook = ControlLook::NewNoteControl {
     opacity: NEW_NOTE_PULL.opacity_when_armed,
     switched: if NEW_NOTE_PULL.on_when_armed {
         Switched::On
@@ -151,7 +151,7 @@ const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 10] = [
         new_note_control(u8::MAX, Switched::Off, Some(Pointed::Held)),
         ShownWith::APointerNotAFinger,
     ),
-    (NEW_NOTE_ROW_PULLED_ARMED, ShownWith::AFinger),
+    (NEW_NOTE_BAR_PULLED_ARMED, ShownWith::AFinger),
     (toolbar(ToolbarWidth::Whole, None), ShownWith::AnyPointer),
     (
         toolbar(ToolbarWidth::Half, None),

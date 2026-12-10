@@ -1,0 +1,32 @@
+# A right click on the new note control goes to the notebook view under it: it places the caret at the end of the last
+# note, shows the toolbar and fades the control out.
+#
+# The place and the control are as in `new-note-control-fades-in-under-the-pointer`: 400, 568 is on the control's
+# button, and 384, 568 on its bar beside the button.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+  body "Bread"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+move pointer to 400 307
+refresh
+move pointer to 400 568
+refresh
+wait 75 ms
+refresh
+wait 400 ms
+refresh
+expect control for new note at 387 555, 26 by 26
+
+right click at 400 568
+refresh
+expect toolbar at 12 242 326 by 36
+wait 400 ms
+refresh
+expect no control for new note

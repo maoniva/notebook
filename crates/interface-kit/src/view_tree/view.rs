@@ -27,7 +27,9 @@ mod paste_control_views;
 mod press_views;
 mod reach_views;
 
-pub use press_views::{Clipping, FingerPresses, PressSends, PressTaking, ViewPressParts};
+pub use press_views::{
+    Clipping, FingerPresses, PressSends, PressTaking, SecondaryPresses, ViewPressParts,
+};
 mod timed_views;
 
 pub use timed_views::VisitTiming;
@@ -461,6 +463,7 @@ pub fn shown_when<A: 'static, P: Copy + 'static>(
     view.shown_when = Some(ShownWhen {
         shown: derived_for_kit("shown when", move || shown.read_with(|shown| *shown)),
         set_up: Box::new(move || component(name, props, set_up)),
+        awaits_hover: None,
     });
     view
 }

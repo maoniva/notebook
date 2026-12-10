@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use geometry::Point;
@@ -15,9 +16,20 @@ pub type OnSecondaryPress<A> = Rc<dyn Fn(Point) -> Sent<A>>;
 pub struct ShownWhen<A> {
     pub shown: Derived<bool>,
     pub set_up: Box<dyn Fn() -> View<A>>,
+    pub awaits_hover: Option<Cell<bool>>,
 }
 
 impl<A> View<A> {
+    /// The view, of [`crate::shown_when`], hovering what it shows as soon as it shows it, when it shows it under a
+    /// pointer that stays still, such as a button that fades in where the mouse waits for it.
+    #[must_use]
+    pub const fn hovered_as_it_shows(mut self) -> Self {
+        if let Some(shown_when) = &mut self.shown_when {
+            shown_when.awaits_hover = Some(Cell::new(false));
+        }
+        self
+    }
+
     /// The view opening the component `set_up`, as [`component`] sets it up, while a property's value is true: an
     /// overlay, such as a menu, a dialog or a calendar.
     ///
@@ -41,6 +53,7 @@ impl<A> View<A> {
         self.overlays.push(ShownWhen {
             shown: derived_for_kit("overlay shown", move || shown.read_with(|shown| *shown)),
             set_up: Box::new(move || component(name, props, set_up)),
+            awaits_hover: None,
         });
         self
     }

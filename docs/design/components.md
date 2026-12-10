@@ -455,9 +455,9 @@ pointer takes, a sidebar's edge's among them, hides the focus ring as any press 
 which the kit sends before any view takes the event and the shell applies after the views and the leaf have taken it,
 hides the toolbar for a finger's press over any sidebar, desktop or on the strip, whichever view takes it, a row that
 holds it shared among them, as for one on the notebook view, but for a press on the toolbar where it floats over a
-sidebar; a mouse's or a pen's press over a sidebar does nothing. Over a sidebar pane of the strip or the toolbar, where
-no leaf takes the pointer, that news also shapes the pointer and shows the toolbar for a mouse's enter or move with no
-mouse button held, so that news hovers nothing while any mouse button is held, as when a press a row or the toolbar
+sidebar; a mouse's or a pen's press over a sidebar does nothing. Over a sidebar pane of the strip, the toolbar or the
+new note control, where no leaf takes the pointer, that news also shapes the pointer and shows the toolbar for a
+mouse's enter or move with no mouse button held, so that news hovers nothing while any mouse button is held, as when a press a row or the toolbar
 holds passes over a pane (#580). A mouse's leave of the window, and its cancel with no hold on, reach each part of the
 shell once: the root's news of every pointer fades the new note control, whose place it follows (#603), and the chrome
 for the leave; a mouse that leaves from over a sidebar pane of the strip, where no leaf lies, left the leaf when it
@@ -977,6 +977,12 @@ by the ticket that builds it.
   - **One group** (#653): a bar is the app's view to name and describe, so `named("toolbar").describe(Role::Group,
     "Toolbar")` describes it as a group that holds its buttons and segments, which Tab stops at once and whose
     buttons the left and right arrows move among.
+  - **A secondary press passed on** (#603): `passes_secondary_presses()`, on a bar or any view, has a secondary press on
+    it go to what lies under it, so a right click on the new note control shows the toolbar as one on the notebook view
+    does. The toolbar's bar keeps its own.
+  - **Shown under a still pointer** (#603): `hovered_as_it_shows()`, on a `shown_when`, has what it shows under a pointer
+    that stays still hovered from its first frame, as the new note control is. Anything else is hovered at the next
+    move, so the toolbar that pops up under the mouse at the end of a selection drag draws no hover.
   - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views
     inside it out of the person's reach while the property is true. They take no press, scroll, hover or key, so what
     lies under them does, and are described not at all; the focus ring is not drawn on one, a held press lets go and

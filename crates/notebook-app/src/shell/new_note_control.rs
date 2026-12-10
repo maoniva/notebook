@@ -107,7 +107,7 @@ impl NotebookShell {
             .unwrap_or(NewNoteBar::HIDDEN)
     }
 
-    /// Where the last frame drew the new note control, or the pull's, or `None` when it drew neither.
+    /// Where the new note control's button is placed while its bar shows, or the pull's, or `None` when neither shows.
     #[must_use]
     pub fn drawn_new_note_control(&self) -> Option<Rect> {
         let bar = self.new_note_bar();
