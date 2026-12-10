@@ -1,4 +1,4 @@
-# The image every job of .github/workflows/checks.yml runs in: Ubuntu 26.04 with the system packages, Mesa at the
+# The image the jobs of .github/workflows/checks.yml run in, all but `image` and `commit-messages`: Ubuntu 26.04 with the system packages, Mesa at the
 # Linux machine's version, the fonts, the toolchain of rust-toolchain.toml and cargo-nextest, all installed by
 # tools/setup-ci-linux.sh. The `image` job builds it only when the registry lacks the tag that the hash of this file,
 # that script, tools/install-nextest.sh and rust-toolchain.toml names, so a run of the checks downloads nothing from
