@@ -528,10 +528,10 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
 - `notebook-app` times `draw_notebook_view_when_due` inside each stamp, recorded for every stamp whether it draws or
   not, since a stamp with no drawing due or with the drawn frame kept returns at once, so a near-zero time there
   cannot be told from a fast drawing (#548), and each value the stamp builds only to compare with the kept one, the
-  toolbar's descriptions and the shell's four (#544); the note list's look is a derived value since #595, worked out
-  outside the stamp. The values it still builds on every stamp untimed (the notes sidebar's look, the notebook
-  switcher's look, the toolbar's four placed rows and the note list's look's sources, the strip's fades over it and
-  clones of its open menus and dialog), the facts it only copies and compares, and the rest of the stamp are no part
+  toolbar's descriptions and the shell's four (#544); the note list's look is a derived value since #595, and the
+  notes sidebar's look and the notebook switcher's since #597, worked out outside the stamp. The values it still
+  builds on every stamp untimed (the toolbar's four placed rows, the notes sidebar's strip backing and the note list's
+  look's sources, the strip's fades over it and clones of its open menus and dialog), the facts it only copies and compares, and the rest of the stamp are no part
   of their own, so their time is the stamp's less its parts. The composition, the search text and the info sidebar's
   notes and look are compared in place with the values the app keeps and built only when they differ (#596), so no
   part times them.

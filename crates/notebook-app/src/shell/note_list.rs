@@ -6,9 +6,8 @@ use notebook_library::OpenLibrary;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     FoundNote, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow,
-    NoteRowMenu, NoteRowPress, NotebookSwitcher, NotesSidebarDialog, NotesSidebarHeader,
-    NotesSidebarHeaderPlace, NotesSidebarLook, NotesSidebarMenu, NotesSidebarMenuOpener,
-    NotesSidebarOnStrip, SearchFieldPlace, SwitcherLook, strip_trailing_gutter,
+    NoteRowMenu, NoteRowPress, NotesSidebarDialog, NotesSidebarHeader, NotesSidebarHeaderPlace,
+    NotesSidebarMenu, NotesSidebarOnStrip, SearchFieldPlace, strip_trailing_gutter,
 };
 use notebook_store::NoteSummary;
 use reactive_values::{Reactive, Readable};
@@ -48,7 +47,7 @@ impl NotebookShell {
         revisions
     }
 
-    fn write_note_list_revisions(&self) {
+    pub(super) fn write_note_list_revisions(&self) {
         if let Some(revisions) = self.note_list_revisions {
             revisions.rows.set(self.note_rows_revision());
             revisions.look.set(self.note_list_look_revision());
@@ -91,7 +90,7 @@ impl NotebookShell {
 
     fn place_note_list(&mut self, time: HostTime, sample_notes: Option<&[NoteSummary]>) -> bool {
         let marked_row_moved = self.place_note_list_and_its_rows(time, sample_notes);
-        self.write_note_list_revisions();
+        self.write_placed_notes_sidebar();
         marked_row_moved
     }
 
@@ -230,6 +229,12 @@ impl NotebookShell {
             .map_or(0, NoteList::look_revision)
     }
 
+    /// How opaque the notes sidebar is drawn now, from 0 to 255.
+    #[must_use]
+    pub fn notes_sidebar_opacity(&self) -> u8 {
+        self.sidebar_opacity(notebook_editor::Sidebar::Notes)
+    }
+
     /// How the note list shows from `sources`, for its views, with the strip's fades drawn over it.
     #[must_use]
     pub fn note_list_look(&self, sources: &NoteListLookSources) -> NoteListLook {
@@ -279,43 +284,6 @@ impl NotebookShell {
     /// Opens the notebook switcher's menu, as a press on it, which the notes sidebar's views sent, does.
     pub fn press_notebook_switcher(&mut self) {
         self.open_switcher_menu(false);
-    }
-
-    /// How the notebook switcher shows, for the notes sidebar's views.
-    #[must_use]
-    pub fn notebook_switcher_look(&self) -> SwitcherLook {
-        let paper = self
-            .host_state
-            .map_or(notebook_drawing::Theme::LIGHT.paper, |state| {
-                self.bounced_picture(state).theme.paper
-            });
-        self.sidebars.notebook_switcher.as_ref().map_or_else(
-            || NotebookSwitcher::new(interface_kit::Theme::LIGHT).look(paper, false),
-            |switcher| {
-                switcher.look(
-                    paper,
-                    self.notes_sidebar_menu_open(NotesSidebarMenuOpener::NotebookSwitcher),
-                )
-            },
-        )
-    }
-
-    /// How the notes sidebar shows, for its views.
-    #[must_use]
-    pub fn notes_sidebar_look(&self) -> NotesSidebarLook {
-        let opacity = self.sidebar_opacity(notebook_editor::Sidebar::Notes);
-        let strip_backing = self.strip_backing();
-        self.sidebars
-            .notes_header
-            .as_ref()
-            .map_or(NotesSidebarLook::HIDDEN, |header| NotesSidebarLook {
-                strip_backing,
-                ..header.look(
-                    opacity,
-                    self.sidebars.search_field,
-                    self.notes_sidebar_menu_open(NotesSidebarMenuOpener::NoteOrder),
-                )
-            })
     }
 
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
