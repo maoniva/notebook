@@ -3,7 +3,7 @@
 # the count is what it is. `cargo xtask instruction-counts` fails when a count moves past its baseline by more than
 # xtask/src/instruction_counts/rule.rs allows. A change that grows a count on purpose raises its baseline here, and
 # one that shrinks a count lowers it, each with the reason in one line (docs/tasks.md says how).
-applying-a-remote-change | 3427295 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
+applying-a-remote-change | 3392352 | the kit no longer offers each event to wrapped controls, nor walks the view tree to find, drain, advance and describe them (#599)
 closing-the-info-sidebar | 30476723 | each frame works a sidebar's spring out once for its place, in place of several times, and a spring at rest at its goal works out nothing (#606)
 closing-the-notes-sidebar | 24106895 | each frame works a sidebar's spring out once for its place, in place of several times, and a spring at rest at its goal works out nothing (#606)
 formatting-a-selection | 1135623 | the kit no longer offers each event to wrapped controls, nor walks the view tree to find, drain, advance and describe them (#599)
