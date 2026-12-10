@@ -2,7 +2,7 @@ use geometry::{Insets, Point, Rect, Scale, Size};
 use host_contract::HitKind;
 
 use crate::plus::ControlPlace;
-use crate::row::{ShownControl, draw_control, draw_divider_line, draw_glass};
+use crate::row::{ShownControl, control_fill_rect, draw_control, draw_divider_line, draw_glass};
 use crate::view_tree::{Alignment, Length, Placing, Property, Style, View, column};
 use crate::{Button, ControlLook, ControlState, ControlStates, PointerLook, Theme};
 
@@ -90,7 +90,7 @@ pub fn bar_button<A>(
         let control = ShownControl {
             button: &button,
             place,
-            fill_rect: rect,
+            fill_rect: control_fill_rect(&theme, button.shape, rect),
             look,
         };
         draw_control(&theme, control, display_list);
