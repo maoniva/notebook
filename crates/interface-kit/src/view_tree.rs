@@ -16,6 +16,7 @@ mod property;
 mod row_swipe;
 mod scrolled;
 mod sent;
+mod still_views;
 mod store;
 mod style;
 mod view;
@@ -38,6 +39,7 @@ pub use panned_panes::PanesParts;
 pub use property::Property;
 pub use row_swipe::RowSwipe;
 pub use scrolled::{ScrollViewOptions, scroll_view};
+pub use still_views::StillViews;
 pub use store::{Store, StoreParts, store};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{

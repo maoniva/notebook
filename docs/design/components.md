@@ -997,6 +997,10 @@ by the ticket that builds it.
   - **Back to its leading end** (#653): `BarScroll`'s `leading_end_jump_count` is a number the app changes each time
     it asks the bar to jump back, as `showing` is for a segmented control. The bar stops any scroll, and is at its
     leading end in the next frame.
+  - **Drawn with no events** (#655): `StillViews` mounts views apart from the app's, in a scope of their own, and draws
+    them into a display list, for the renderer's warm-up. It shows a view it is given the name of hovered or held, and
+    scrolls a bar by the name of its scroller, with no pointer and no scroll event. Its views declare no layers, send
+    nothing and ask the host for nothing, and dropping it drops every value they made.
   - **The platform's paste control over a button** (#653): `platform_paste_control_over(look)`, on a button or any
     view, lays the platform's paste control over it, in the colours, opacity and scaling of a property's
     `PasteControlLook`, or none for `None`. The kit gives the place: the view's, as the scroll leaves it in the same

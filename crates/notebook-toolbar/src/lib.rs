@@ -6,13 +6,15 @@
 //! [`TOOLBAR_ROW_SCROLLER`], when it is wider than the bar, shows the
 //! selection's state on them and which of them apply, follows the pointer over them and says which action a press
 //! names. [`ToolbarPlacement`] decides where the toolbar floats beside the selection, and keeps it still while the
-//! person formats.
+//! person formats. [`toolbar_bar`] is the bar with one look, as the kit's bar views.
 
+mod bar_controls;
 mod controls;
 mod pictures;
 mod placement;
 mod row_scrolling;
 mod toolbar;
+mod toolbar_bar;
 mod toolbar_describing;
 mod toolbar_drawing;
 mod toolbar_views;
@@ -28,5 +30,6 @@ pub use placement::{
 };
 pub use row_scrolling::TOOLBAR_ROW_SCROLLER;
 pub use toolbar::{SelectionHolds, Toolbar, ToolbarResponse, ToolbarState};
+pub use toolbar_bar::{ToolbarBarLook, toolbar_bar, toolbar_control_names};
 pub use toolbar_describing::is_toolbar_control;
 pub use toolbar_views::{ToolbarComingAndGoing, ToolbarProps, toolbar_views};

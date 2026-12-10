@@ -19,6 +19,21 @@ pub fn set_current_frame_time(frame_time: Reactive<HostTime>, now: HostTime) {
     EVENT_TIME.set(Some((frame_time, now)));
 }
 
+/// Runs `set_up` with `frame_time` the frame's time that the animated values it makes read, and `now` the time of the
+/// event or frame, and then puts back the kit app's own.
+pub fn with_frame_time<R>(
+    frame_time: Reactive<HostTime>,
+    now: HostTime,
+    set_up: impl FnOnce() -> R,
+) -> R {
+    let own_frame_time = FRAME_TIME.replace(Some(frame_time));
+    let own_event_time = EVENT_TIME.replace(Some((frame_time, now)));
+    let made = set_up();
+    FRAME_TIME.set(own_frame_time);
+    EVENT_TIME.set(own_event_time);
+    made
+}
+
 /// The time of the event or frame the kit app is handling, for a leaf that keeps a
 /// control, such as a menu, that takes the time of each event; before any, the start of the host's clock.
 pub fn current_event_time() -> HostTime {
