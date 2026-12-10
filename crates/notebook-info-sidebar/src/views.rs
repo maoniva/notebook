@@ -2,7 +2,7 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlId, ControlState, ControlStates, DrawContext, DrawnHeaderButton, GroupNumbers,
+    ControlId, ControlState, ControlStates, DrawContext, GroupNumbers, HeaderButtonDrawing,
     HeaderButtonLook, Length, ListRows, Picture, PictureStep, PlaceInSet, Placing, Role, Style,
     Theme, View, column, opens_menu, views_by_key, with_kit_fonts,
 };
@@ -304,7 +304,7 @@ fn draw_note_actions(shown: &ButtonShown, context: &DrawContext, display_list: &
     } else {
         HeaderButtonLook::Plain
     };
-    DrawnHeaderButton {
+    HeaderButtonDrawing {
         place: Rect::new(Point::new(0.0, 0.0), shown.size),
         picture: THREE_DOTS,
         look,

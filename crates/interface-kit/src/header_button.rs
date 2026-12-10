@@ -45,7 +45,7 @@ pub struct ShownHeaderButton {
 
 /// A header button as it is drawn: where, with what picture, and how it looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DrawnHeaderButton {
+pub struct HeaderButtonDrawing {
     /// Where it lies.
     pub place: Rect,
     /// Its picture, drawn in its middle.
@@ -54,7 +54,7 @@ pub struct DrawnHeaderButton {
     pub look: HeaderButtonLook,
 }
 
-impl DrawnHeaderButton {
+impl HeaderButtonDrawing {
     /// Adds it to a display list: its fill for its look, then its picture in its middle, in the theme's ink.
     pub fn draw(&self, theme: &Theme, display_list: &mut DisplayList) {
         let place = self.place;

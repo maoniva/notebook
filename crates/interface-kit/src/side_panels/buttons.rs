@@ -1,8 +1,9 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 
-use super::{SidebarSide, Sidebars};
-use crate::header_button::{DrawnHeaderButton, HeaderButtonLook};
+use super::places::SidebarSide;
+use super::state::PanelsState;
+use crate::header_button::{HeaderButtonDrawing, HeaderButtonLook};
 use crate::{Picture, PictureStep, Theme};
 
 const LEFT_SIDEBAR: Picture = Picture {
@@ -29,25 +30,8 @@ const RIGHT_SIDEBAR: Picture = Picture {
     ],
 };
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct SidebarButtons {
-    pub(super) left: bool,
-    pub(super) right: bool,
-}
-
-impl Sidebars {
-    /// Where the button of `side` lies, if it is shown: at the top of the area, inset from its edge, and, where the
-    /// platform draws the window's own buttons over the area, level with them, the left one beside them. It does not
-    /// move with the sidebar.
-    #[must_use]
-    pub fn button_place(&self, side: SidebarSide) -> Option<Rect> {
-        let shown = match side {
-            SidebarSide::Left => self.buttons.left,
-            SidebarSide::Right => self.buttons.right,
-        };
-        if !shown {
-            return None;
-        }
+impl PanelsState {
+    pub(super) fn button_place(&self, side: SidebarSide) -> Rect {
         let sizes = self.theme.sizes;
         let button_size = Size::new(
             f32::from(sizes.sidebar_button_width),
@@ -70,28 +54,26 @@ impl Sidebars {
                 Point::new(self.area().width - inset - button_size.width, inset)
             }
         };
-        Some(Rect::new(origin, button_size))
+        Rect::new(origin, button_size)
     }
 
-    /// The button of `side` as its view draws it, if it is shown: where it lies, its picture and the theme.
-    #[must_use]
-    pub fn drawn_button(&self, side: SidebarSide) -> Option<DrawnSidebarButton> {
-        let place = self.button_place(side)?;
+    pub(super) fn button_drawing(&self, side: SidebarSide) -> SidebarButtonDrawing {
+        let place = self.button_place(side);
         let picture = match side {
             SidebarSide::Left => LEFT_SIDEBAR,
             SidebarSide::Right => RIGHT_SIDEBAR,
         };
-        Some(DrawnSidebarButton {
+        SidebarButtonDrawing {
             place,
             picture,
             theme: self.theme,
-        })
+        }
     }
 }
 
 /// A sidebar's button as its view draws it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DrawnSidebarButton {
+pub struct SidebarButtonDrawing {
     /// Where it lies in the area, which its view is placed at.
     pub place: Rect,
     /// Its picture, drawn in its middle.
@@ -100,10 +82,10 @@ pub struct DrawnSidebarButton {
     pub theme: Theme,
 }
 
-impl DrawnSidebarButton {
+impl SidebarButtonDrawing {
     /// Draws it in its view's own coordinates, filled for `look`.
     pub fn draw(&self, look: HeaderButtonLook, display_list: &mut DisplayList) {
-        DrawnHeaderButton {
+        HeaderButtonDrawing {
             place: Rect::new(Point::new(0.0, 0.0), self.place.size),
             picture: self.picture,
             look,

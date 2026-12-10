@@ -2,9 +2,10 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlId, ControlState, ControlStates, DrawContext, DrawnHeaderButton, FieldEnd, GroupNumbers,
-    HeaderButtonLook, Length, Placing, Property, Role, ShownHeaderButton, Style, TextFieldEvents,
-    View, column, opens_menu, presses_button, shown_when, text_field_following,
+    ControlId, ControlState, ControlStates, DrawContext, FieldEnd, GroupNumbers,
+    HeaderButtonDrawing, HeaderButtonLook, Length, Placing, Property, Role, ShownHeaderButton,
+    Style, TextFieldEvents, View, column, opens_menu, presses_button, shown_when,
+    text_field_following,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -290,7 +291,7 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
         HeaderButtonLook::Plain
     };
     let mut items = DisplayList::new();
-    DrawnHeaderButton {
+    HeaderButtonDrawing {
         place: Rect::new(
             Point::new(
                 button.place.origin.x - part.origin.x,

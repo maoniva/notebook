@@ -1,11 +1,12 @@
 use geometry::{Rect, pixels_from_whole, whole_pixels_at_most, whole_pixels_nearest};
 use host_contract::{
-    HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase, PointerShape,
-    ScrollDelta, ScrollEvent, ScrollPhase,
+    HostRequest, HostState, HostTime, PointerKind, PointerPhase, PointerShape, ScrollDelta,
+    ScrollEvent, ScrollPhase,
 };
 use interface_kit::{
-    DrawnSidebarButton, DrawnSidebarPanel, OpenSidebars as OpenSides, SidebarSide,
-    SidebarWidthRange, SidebarWidths, Sidebars, SidebarsRoom, SidebarsSizes,
+    OpenSidebars as OpenSides, SidePanelsEdgePointer, SidePanelsPlace, SidePanelsRoom,
+    SidePanelsSizes, SidePanelsStart, SidebarButtonDrawing, SidebarPanelDrawing, SidebarSide,
+    SidebarWidthRange, SidebarWidths,
 };
 use notebook_drawing::{
     INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, LONGEST_TEXT_WIDTH,
@@ -25,7 +26,8 @@ use crate::environment::TextColumn;
 /// leave it, as last laid out, with the menu bar that shows or hides them, as last asked of the host.
 #[derive(Clone, Debug, Default)]
 pub struct ShownSidebars {
-    pub(super) sidebars: Option<Sidebars>,
+    pub(super) side_panels_place: Option<SidePanelsPlace>,
+    pub(super) side_panels_started: bool,
     pub(super) strip_place: Option<interface_kit::PanesPlace>,
     pub(super) strip_laid_out: bool,
     pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
@@ -48,6 +50,14 @@ pub struct ShownSidebars {
 }
 
 impl ShownSidebars {
+    pub(super) const fn started_side_panels(&self) -> Option<SidePanelsPlace> {
+        if self.side_panels_started {
+            self.side_panels_place
+        } else {
+            None
+        }
+    }
+
     pub(super) const fn laid_out_strip(&self) -> Option<interface_kit::PanesPlace> {
         if self.strip_laid_out {
             self.strip_place
@@ -75,9 +85,8 @@ impl NotebookShell {
 
     pub(super) fn sidebar_places(&self) -> Option<interface_kit::SidebarPlaces> {
         self.sidebars
-            .sidebars
-            .as_ref()
-            .map_or_else(|| self.strip_places(), |sidebars| Some(sidebars.places()))
+            .started_side_panels()
+            .map_or_else(|| self.strip_places(), |panels| Some(panels.places()))
     }
 
     /// The text column as it lies now: the part of the app area the notebook view lays its text in.
@@ -133,26 +142,30 @@ impl NotebookShell {
 
     pub(super) fn desktop_sidebar_holds(&self, point: geometry::Point) -> bool {
         self.sidebars
-            .sidebars
-            .as_ref()
-            .is_some_and(|sidebars| sidebars.places().a_sidebar_shows_at(point))
+            .started_side_panels()
+            .is_some_and(|panels| panels.places().a_sidebar_shows_at(point))
     }
 
     pub(super) fn sidebar_edge_holds(&self, point: geometry::Point) -> bool {
-        self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
+        self.sidebars.started_side_panels().is_some_and(|panels| {
             [SidebarSide::Left, SidebarSide::Right]
                 .into_iter()
-                .any(|side| sidebars.edge_holds(side, point))
+                .any(|side| panels.edge_holds(side, point))
         })
     }
 
     pub(super) fn sidebar_button_holds(&self, point: geometry::Point) -> bool {
-        self.sidebars.sidebars.as_ref().is_some_and(|sidebars| {
+        self.sidebars.started_side_panels().is_some_and(|panels| {
             [SidebarSide::Left, SidebarSide::Right]
                 .into_iter()
-                .filter_map(|side| sidebars.button_place(side))
-                .any(|place| place.contains(point))
+                .any(|side| panels.button_place(side).contains(point))
         })
+    }
+
+    /// Keeps `place`, the side panels' place, made with the root's values, for the sidebars to lie at once the host
+    /// says the pointer is not a finger.
+    pub const fn keep_side_panels_place(&mut self, place: SidePanelsPlace) {
+        self.sidebars.side_panels_place = Some(place);
     }
 
     pub(super) fn open_sidebars(&mut self, state: HostState, time: HostTime) {
@@ -177,19 +190,26 @@ impl NotebookShell {
             left: width(saved.notes, NOTES_SIDEBAR_WIDTHS.first),
             right: width(saved.info, INFO_SIDEBAR_WIDTHS.first),
         };
-        let sidebars = Sidebars::new(sizes(), widths, theme_for(state))
-            .with_buttons(true, true)
-            .opened(sides_of(open), room(state), time);
-        self.sidebars.sidebars = Some(sidebars);
+        let place = self.sidebars.side_panels_place.expect(
+            "the side panels' place is made with the root's values, before the host starts the app",
+        );
+        let start = SidePanelsStart {
+            open: sides_of(open),
+            widths,
+            room: room(state),
+            theme: theme_for(state),
+        };
+        place.start(&start, time);
+        self.sidebars.side_panels_started = true;
         self.advance_chrome(time);
         self.note_text_column_laid_out(state);
         self.make_notebook_switcher();
         self.make_note_list(time);
     }
 
-    pub(super) fn follow_room_with_sidebars(&mut self, state: HostState, time: HostTime) {
-        if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
-            sidebars.lay_out(room(state), time);
+    pub(super) fn follow_room_with_sidebars(&self, state: HostState, time: HostTime) {
+        if let Some(panels) = self.sidebars.started_side_panels() {
+            panels.lay_out(room(state), time);
         }
         self.follow_room_with_strip(state);
     }
@@ -202,17 +222,17 @@ impl NotebookShell {
         if self.follow_open_sidebars_on_the_strip(sides_of(open), time) {
             return;
         }
-        let Some(sidebars) = self.sidebars.sidebars.as_mut() else {
+        let Some(panels) = self.sidebars.started_side_panels() else {
             return;
         };
-        sidebars.set_open(sides_of(open), time);
+        panels.set_open(sides_of(open), time);
         self.keep_sidebars_for_saving();
         self.follow_text_column();
     }
 
     pub(super) fn advance_sidebars(&mut self, time: HostTime) {
-        if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
-            sidebars.advance(time);
+        if let Some(panels) = self.sidebars.started_side_panels() {
+            panels.advance(time);
         }
         self.follow_text_column();
     }
@@ -237,54 +257,29 @@ impl NotebookShell {
         }
     }
 
-    /// Takes a pointer event the view of `sidebar`'s inner edge was given, which drags the sidebar's width, with the
-    /// pointer shaped for resizing sideways while over the edge or dragging it.
-    pub fn take_sidebar_edge_pointer(
-        &mut self,
-        sidebar: Sidebar,
-        pointer: &PointerEvent,
-        time: HostTime,
-    ) {
-        let Some(sidebars) = self.sidebars.sidebars.as_mut() else {
-            return;
-        };
-        let widths = sidebars.widths();
-        let response = sidebars.drag_edge(side_of(sidebar), pointer, time);
-        if response.redraw {
-            self.requests.push(HostRequest::Frame);
-        }
-        if sidebars.widths() != widths {
+    /// Follows a pointer event the side panels view gave a sidebar's inner edge: a width it dragged to is kept and the
+    /// text column follows it, and the pointer is shaped for resizing sideways while over the edge or dragging it.
+    pub fn follow_sidebar_edge_pointer(&mut self, edge: &SidePanelsEdgePointer) {
+        if edge.set_a_width {
             self.keep_sidebars_for_saving();
             self.follow_text_column();
         }
-        if response.over_edge {
+        if edge.over_edge {
             self.ask_for_pointer_shape(PointerShape::ResizeSideways);
-        } else if pointer.phase == PointerPhase::Leave {
-            self.show_pointer_shape(pointer.position);
+        } else if edge.pointer.phase == PointerPhase::Leave {
+            self.show_pointer_shape(edge.pointer.position);
         }
     }
 
-    /// Where the view of `sidebar`'s inner edge lies ([`Sidebars::edge_place`]), or `None` on the strip or before
-    /// the app starts.
-    #[must_use]
-    pub fn sidebar_edge_place(&self, sidebar: Sidebar) -> Option<Rect> {
-        Some(
-            self.sidebars
-                .sidebars
-                .as_ref()?
-                .edge_place(side_of(sidebar)),
-        )
-    }
-
     pub(super) fn scroll_may_be_a_swipe(&self, scroll: &ScrollEvent) -> bool {
-        let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
+        let Some(panels) = self.sidebars.started_side_panels() else {
             return false;
         };
         let delta = match scroll.delta {
             ScrollDelta::Lines(lines) | ScrollDelta::Pixels(lines) => lines,
         };
         delta.x.abs() > delta.y.abs()
-            || (scroll.phase == ScrollPhase::FingerEnd && sidebars.is_swiped())
+            || (scroll.phase == ScrollPhase::FingerEnd && panels.is_swiped())
     }
 
     pub(super) fn sidebars_take_scroll(
@@ -293,15 +288,14 @@ impl NotebookShell {
         line_length: f32,
         time: HostTime,
     ) -> bool {
-        let Some(sidebars) = self.sidebars.sidebars.as_mut() else {
+        let Some(panels) = self.sidebars.started_side_panels() else {
             return false;
         };
-        let response = sidebars.handle_scroll(scroll, line_length, time);
-        if response.redraw {
-            self.requests.push(HostRequest::Frame);
+        let swipe = panels.take_swipe(scroll, line_length, time);
+        if swipe.taken {
             self.follow_text_column();
         }
-        if let Some(open) = response.settled_open {
+        if let Some(open) = swipe.settled_open {
             self.apply_action(
                 Action::SettleSidebars(OpenSidebars {
                     notes: open.left,
@@ -310,25 +304,23 @@ impl NotebookShell {
                 time,
             );
         }
-        response.taken
+        swipe.taken
     }
 
     /// How the panel of `sidebar` is drawn beside the notebook view, in its own place, or `None` on the strip or
     /// before the app starts.
     #[must_use]
-    pub fn side_panel_drawn(&self, sidebar: Sidebar) -> Option<DrawnSidebarPanel> {
-        let sidebars = self.sidebars.sidebars.as_ref()?;
+    pub fn side_panel_drawn(&self, sidebar: Sidebar) -> Option<SidebarPanelDrawing> {
+        let panels = self.sidebars.started_side_panels()?;
         let paper = self.bounced_picture(self.host_state?).theme.paper;
-        Some(sidebars.drawn_panel(side_of(sidebar), paper))
+        Some(panels.panel_drawing(side_of(sidebar), paper))
     }
 
     /// How the button of `sidebar` is drawn, or `None` on the strip or before the app starts.
     #[must_use]
-    pub fn sidebar_button_drawn(&self, sidebar: Sidebar) -> Option<DrawnSidebarButton> {
-        self.sidebars
-            .sidebars
-            .as_ref()?
-            .drawn_button(side_of(sidebar))
+    pub fn sidebar_button_drawn(&self, sidebar: Sidebar) -> Option<SidebarButtonDrawing> {
+        let panels = self.sidebars.started_side_panels()?;
+        Some(panels.button_drawing(side_of(sidebar)))
     }
 
     /// Whether `sidebar` is open, as its button is described.
@@ -349,8 +341,8 @@ impl NotebookShell {
     }
 
     pub(super) fn drain_sidebar_requests(&mut self) {
-        if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
-            sidebars.drain_requests(&mut self.requests);
+        if let Some(panels) = self.sidebars.started_side_panels() {
+            panels.drain_requests(&mut self.requests);
         }
         self.chrome_frames();
         if self
@@ -364,11 +356,11 @@ impl NotebookShell {
     }
 
     fn keep_sidebars_for_saving(&mut self) {
-        let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
+        let Some(panels) = self.sidebars.started_side_panels() else {
             return;
         };
         let open = self.model.open_sidebars();
-        let widths = sidebars.widths();
+        let widths = panels.widths();
         let whole = |width: f32| {
             u32::try_from(whole_pixels_nearest(f64::from(width)))
                 .unwrap_or(1)
@@ -387,8 +379,9 @@ impl NotebookShell {
     }
 }
 
-fn sizes() -> SidebarsSizes {
-    SidebarsSizes {
+/// The lengths the side panels keep to.
+pub fn side_panels_sizes() -> SidePanelsSizes {
+    SidePanelsSizes {
         left: range_of(NOTES_SIDEBAR_WIDTHS),
         right: range_of(INFO_SIDEBAR_WIDTHS),
         middle_widest: f32::from(LONGEST_TEXT_WIDTH + SIDE_MARGIN * 2),
@@ -418,8 +411,8 @@ pub(super) const fn sides_of(open: OpenSidebars) -> OpenSides {
     }
 }
 
-const fn room(state: HostState) -> SidebarsRoom {
-    SidebarsRoom {
+const fn room(state: HostState) -> SidePanelsRoom {
+    SidePanelsRoom {
         area: state.area.size,
         window_growth: state.abilities.window_growth,
         reduce_motion: state.preferences.reduce_motion,
@@ -432,24 +425,7 @@ impl NotebookShell {
     /// Whether the sidebars lie beside the notebook view, as on a desktop.
     #[must_use]
     pub const fn sidebars_beside(&self) -> bool {
-        self.sidebars.sidebars.is_some()
-    }
-
-    /// Where the side panels' contents and the part between them lie, where the sidebars lie beside the notebook
-    /// view.
-    #[must_use]
-    pub fn side_panels_place(&self) -> interface_kit::SidePanelsPlace {
-        self.sidebars.sidebars.as_ref().map_or_else(
-            interface_kit::SidePanelsPlace::default,
-            |sidebars| {
-                let places = sidebars.places();
-                interface_kit::SidePanelsPlace {
-                    left: places.left.content,
-                    middle: places.middle,
-                    right: places.right.content,
-                }
-            },
-        )
+        self.sidebars.started_side_panels().is_some()
     }
 }
 

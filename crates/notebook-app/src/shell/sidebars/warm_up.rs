@@ -259,6 +259,7 @@ pub struct WarmUpView {
 #[derive(Debug)]
 struct KeptForWarmUp {
     sidebars: ShownSidebars,
+    side_panels: Option<interface_kit::SidePanelsMoment>,
     model: InterfaceModel,
     wakes: Wakes,
     requests_before: usize,
@@ -285,6 +286,10 @@ impl NotebookShell {
             };
         let kept = KeptForWarmUp {
             sidebars: self.sidebars.clone(),
+            side_panels: self
+                .sidebars
+                .started_side_panels()
+                .map(interface_kit::SidePanelsPlace::moment),
             model: self.model.clone(),
             wakes: self.wakes,
             requests_before: self.requests.len(),
@@ -333,6 +338,9 @@ impl NotebookShell {
             }
         }
         self.sidebars = kept.sidebars;
+        if let Some((panels, moment)) = self.sidebars.started_side_panels().zip(kept.side_panels) {
+            panels.put_back(moment);
+        }
         self.model = kept.model;
         self.wakes = kept.wakes;
         self.requests.truncate(kept.requests_before);
@@ -368,11 +376,11 @@ impl NotebookShell {
         let slide_started = HostTime(started.0 + WHOLE_SLIDE);
         let drawn_at = HostTime(slide_started.0 + into_the_slide);
         self.model = self.model.clone().with_open_sidebars(to);
-        if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
-            sidebars.set_open(sides_of(from), started);
-            sidebars.advance(slide_started);
-            sidebars.set_open(sides_of(to), slide_started);
-            sidebars.advance(drawn_at);
+        if let Some(panels) = self.sidebars.started_side_panels() {
+            panels.set_open(sides_of(from), started);
+            panels.advance(slide_started);
+            panels.set_open(sides_of(to), slide_started);
+            panels.advance(drawn_at);
         }
         drawn_at
     }

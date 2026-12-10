@@ -38,6 +38,7 @@ mod scroll_view;
 mod scrolled_list;
 mod scrolled_views;
 mod scrolling;
+mod side_panels_under_test;
 mod sidebar_swipe;
 mod sidebars;
 mod stores;

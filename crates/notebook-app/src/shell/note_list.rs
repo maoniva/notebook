@@ -327,11 +327,10 @@ impl NotebookShell {
         (place, on_strip): (interface_kit::SidebarPlace, Option<NotesSidebarOnStrip>),
         shows: bool,
     ) {
-        let buttons_top = self.sidebars.sidebars.as_ref().and_then(|sidebars| {
-            sidebars
-                .button_place(SidebarSide::Left)
-                .map(|button| button.origin.y)
-        });
+        let buttons_top = self
+            .sidebars
+            .started_side_panels()
+            .map(|panels| panels.button_place(SidebarSide::Left).origin.y);
         let scrolled = self.scrolled_note_list();
         if let Some(header) = self.sidebars.notes_header.as_mut() {
             match buttons_top.filter(|_| shows) {
