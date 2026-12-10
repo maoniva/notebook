@@ -50,7 +50,7 @@ pub fn open_driven_host(
 }
 
 const WINDOW_TITLE: &str = "Notebook, driven by a script";
-const REST_AFTER_THE_LAST_STEP: Duration = Duration::from_millis(500);
+const REST_AFTER_THE_LAST_STEP: Duration = Duration::from_millis(100);
 const SCREEN_REFRESH: Duration = Duration::from_millis(16);
 
 /// The desktop program's host's driven window as a script host: every step's input goes to the host where the platform's
