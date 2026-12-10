@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{Haptic, HitKind, HostRequest, HostState, HostTime};
+use host_contract::{HitKind, HostRequest, HostState, HostTime};
 use part_timing::{time_part_and_its_steps, time_step};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
@@ -80,7 +80,6 @@ pub struct Node<A> {
     path: u64,
     layering: NodeLayering,
     press: Option<ViewPressParts<A>>,
-    haptic_on_press: Option<Haptic>,
     press_taking: PressTaking,
     on_key: Option<OnKey<A>>,
     on_described_key: Option<OnDescribedKey<A>>,
@@ -262,7 +261,6 @@ impl<A: Clone + 'static> Node<A> {
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
             press: view.press,
-            haptic_on_press: view.haptic_on_press,
             press_taking: view.press_taking,
             on_key: view.on_key,
             on_described_key: view.on_described_key,

@@ -6,9 +6,9 @@ use crate::row::{ShownControl, draw_control, draw_divider_line, draw_glass};
 use crate::view_tree::{Alignment, GroupNumbers, Length, Placing, Property, Style, View, column};
 use crate::{Button, ControlLook, ControlState, ControlStates, PointerLook, Theme};
 
-/// A bar of controls: `items` laid side by side on a rounded bar of glass, its top left corner at a property's point
-/// and the whole bar faded to a property's opacity, from 0 for not drawn to 255 for drawn whole.
+/// A bar of controls: `items` laid side by side on a rounded bar of glass, its top left corner at a property's point.
 ///
+/// The whole bar is faded to a property's opacity, from 0 for not drawn to 255 for drawn whole.
 /// The items are button views and dividers from [`bar_button`] and [`bar_divider`], from the leading end.
 /// The bar is as wide as its items with the theme's room at each end and between them, and as tall as a control with
 /// the theme's room above and below. It draws its glass under its items and cuts them to its capsule, and a press on

@@ -265,7 +265,7 @@ impl<A: Clone + 'static> Node<A> {
             && self.is_enabled()
             && let Some(press) = &self.press
         {
-            requests.press(press.action.clone(), self.haptic_on_press);
+            requests.press(press.action.clone(), self.press_taking.haptic);
             return true;
         }
         false

@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect};
-use host_contract::{Haptic, HitKind, HostTime, KeyEvent, PointerEvent};
+use host_contract::{HitKind, HostTime, KeyEvent, PointerEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
 use crate::describing::{ControlDescription, ControlDescriptions, ControlId, ControlStates, Role};
@@ -90,7 +90,6 @@ pub struct View<A> {
     pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
     pub(crate) looks: Vec<Look>,
     pub(crate) press: Option<ViewPressParts<A>>,
-    pub(crate) haptic_on_press: Option<Haptic>,
     pub(crate) press_taking: PressTaking,
     pub(crate) on_key: Option<OnKey<A>>,
     pub(crate) on_described_key: Option<OnDescribedKey<A>>,
@@ -144,8 +143,7 @@ impl<A> View<A> {
             wrapped: None,
             looks: Vec::new(),
             press: None,
-            haptic_on_press: None,
-            press_taking: PressTaking::AS_PRESSED,
+            press_taking: PressTaking::PLAIN,
             on_key: None,
             on_described_key: None,
             on_pointer: None,

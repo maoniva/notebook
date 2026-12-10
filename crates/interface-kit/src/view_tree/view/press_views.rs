@@ -45,14 +45,17 @@ pub enum FingerPresses {
     InTheNearestColumn,
 }
 
-/// Whether a view takes presses now, and where a finger's press on it goes.
+/// How a view takes presses: the haptic its press plays, whether it takes one now, and where a finger's press on it
+/// goes.
 pub struct PressTaking {
+    pub haptic: Option<Haptic>,
     pub enabled_from: Option<Box<dyn Fn() -> bool>>,
     pub finger_presses: FingerPresses,
 }
 
 impl PressTaking {
-    pub const AS_PRESSED: Self = Self {
+    pub const PLAIN: Self = Self {
+        haptic: None,
         enabled_from: None,
         finger_presses: FingerPresses::UnderTheFinger,
     };
@@ -84,7 +87,7 @@ impl<A> View<A> {
     /// Space while it has the keyboard's focus, on a host that plays haptics.
     #[must_use]
     pub const fn haptic_on_press(mut self, haptic: Haptic) -> Self {
-        self.haptic_on_press = Some(haptic);
+        self.press_taking.haptic = Some(haptic);
         self
     }
 

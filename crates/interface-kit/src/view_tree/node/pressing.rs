@@ -88,7 +88,7 @@ impl<A: Clone + 'static> Node<A> {
             .zip(self.held)
             .map(|(press, held)| ViewPress {
                 action: &press.action,
-                haptic: self.haptic_on_press,
+                haptic: self.press_taking.haptic,
                 held,
                 sends: press.sends_when,
                 path: self.path,
