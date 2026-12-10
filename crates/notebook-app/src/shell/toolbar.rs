@@ -212,7 +212,7 @@ impl NotebookShell {
         if shown.placed && hidden_between_frames {
             bar.start_afresh();
             if let Some(toolbar) = shown.toolbar.as_mut() {
-                toolbar.show_afresh();
+                toolbar.put_heading_fill_in_place();
             }
         }
         bar.show(shown.placed, motion);

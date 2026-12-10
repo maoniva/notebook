@@ -1,5 +1,5 @@
 # A toolbar hidden and shown again between two frames shows the raised fill at the chosen heading, sliding nothing, as
-# one that had gone does, though it was never drawn gone. Its row stays scrolled as it was.
+# one that had gone does, though it was never drawn gone. Its row stays scrolled as it was. A slide would ask for another frame.
 #
 # The bar, 296 wide at 320, holds a row of 326, so bold starts at 119 and moves left as the row scrolls by up to 30.
 

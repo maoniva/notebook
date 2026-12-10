@@ -22,7 +22,7 @@ sidebars:
   toolbar is hidden but still drawn. It is set up only while the toolbar is placed beside the selection or still
   drawn, so a gone toolbar has no views, and one shown afresh starts at its leading end with the chosen heading's fill
   in place. One hidden and shown again between two frames keeps its views and how far its row is
-  scrolled, and is told to put the fill in place (`Toolbar::show_afresh`).
+  scrolled, and is told to put the fill in place (`Toolbar::put_heading_fill_in_place`).
 - **Its open menu** is the kit's bar of one button (`interface_kit::bar`), named `more menu`, set up while the menu is
   open and the toolbar is placed or still drawn. It is all of the toolbar to the host (`HitKind::Toolbar`), describes
   itself as a menu labelled "More", and is out of the person's reach while the toolbar is hidden but still drawn.
@@ -246,7 +246,7 @@ platform's paste control from the platform's paste command, the host sends a pre
 
 The toolbar is **one bar with fully rounded ends, holding one row of controls**. It never wraps onto a second row.
 When the row is wider than the bar, the row **scrolls sideways inside the bar**, clipped to the bar's rounded inside,
-and it starts at its leading end each time the toolbar is placed afresh. Ticket #103 makes the row the interface
+and it starts at its leading end each time a toolbar that had gone shows again. Ticket #103 makes the row the interface
 kit's first scroll view, with the platform's momentum and bounce and no scroll bar (`docs/design/scroll-view.md`).
 
 The bar is see-through glass as near as our renderer draws it: the paper's colour at 92% over what is behind it, a

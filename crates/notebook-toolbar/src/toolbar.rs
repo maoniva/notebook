@@ -251,9 +251,9 @@ impl Toolbar {
         }
     }
 
-    /// Shows afresh, as when it is shown again before its views saw it gone: its headings' raised fill is at the chosen
-    /// heading at once. Its row stays scrolled as it was.
-    pub const fn show_afresh(&mut self) {
+    /// Puts the headings' raised fill at the chosen heading at once, as when the toolbar is shown again before its views
+    /// saw it gone.
+    pub const fn put_heading_fill_in_place(&mut self) {
         self.counts.fresh_showings = self.counts.fresh_showings.wrapping_add(1);
     }
 
