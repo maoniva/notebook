@@ -108,7 +108,9 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn strip_backing(&self) -> Option<notebook_notes_sidebar::StripBacking> {
+    /// What backs the notes sidebar on the strip, or `None` where it lies beside the notebook view.
+    #[must_use]
+    pub fn strip_backing(&self) -> Option<notebook_notes_sidebar::StripBacking> {
         let state = self
             .host_state
             .filter(|_| self.sidebars.laid_out_strip().is_some())?;
