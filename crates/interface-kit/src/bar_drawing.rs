@@ -1,96 +1,31 @@
-use std::ops::Range;
-
 use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 
-use super::{ControlLook, PointerLook, Row, RowItem};
-use crate::bar_button_content::Face;
+use crate::bar_button_content::{ButtonShape, Face};
 use crate::outline::{QUARTER_CIRCLE_CONTROL, inset};
 use crate::plus::{ControlPlace, draw_plus};
-use crate::{BarButtonContent, ButtonShape, Theme};
+use crate::{BarButtonContent, Theme};
 
-impl Row {
-    pub(super) fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
-        let rect = self.rect();
-        let radius = rect.size.height / 2.0;
-        draw_glass(theme, rect, display_list);
-        let mut inside = DisplayList::new();
-        let runs = self.segment_runs();
-        let mut control = 0;
-        for (index, item) in self.items.iter().enumerate() {
-            if *item == RowItem::Divider {
-                self.draw_divider(theme, index, &mut inside);
-            } else {
-                if let Some(choice) = runs.iter().position(|run| run.start == control) {
-                    self.draw_under_segments(theme, choice, &runs[choice], &mut inside);
-                }
-                self.draw_control_at(theme, control, &mut inside);
-                control += 1;
-            }
-        }
-        display_list.push(DisplayItem::Clip {
-            rect,
-            corner_radius: radius,
-            items: inside,
-        });
-    }
+/// How one button of a bar looks now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ControlLook {
+    /// It can be pressed.
+    pub enabled: bool,
+    /// It is shown on, such as a format that the selection has.
+    pub on: bool,
+    /// What the pointer is doing to it.
+    pub pointer: PointerLook,
+}
 
-    fn draw_divider(&self, theme: &Theme, item: usize, display_list: &mut DisplayList) {
-        let (start, _) = self.item_spans()[item];
-        let middle = self.rect().origin.y + self.rect().size.height / 2.0;
-        draw_divider_line(
-            theme,
-            Point::new(self.content_left() + start, middle),
-            display_list,
-        );
-    }
-
-    fn draw_under_segments(
-        &self,
-        theme: &Theme,
-        choice_index: usize,
-        run: &Range<usize>,
-        display_list: &mut DisplayList,
-    ) {
-        let ends = (
-            self.segment_rect(theme, run.start),
-            self.segment_rect(theme, run.end - 1),
-        );
-        if let (Some(first), Some(last)) = ends {
-            let length = last.origin.x + last.size.width - first.origin.x;
-            let track = Rect::new(first.origin, Size::new(length, first.size.height));
-            draw_segment_track(theme, track, display_list);
-        }
-        if let Some(raised) = self.raised_rect(choice_index, run) {
-            draw_raised_fill(theme, raised, display_list);
-        }
-    }
-
-    pub(super) fn segment_rect(&self, theme: &Theme, index: usize) -> Option<Rect> {
-        self.control_rect(index)
-            .map(|rect| segment_track_rect(theme, rect))
-    }
-
-    fn draw_control_at(&self, theme: &Theme, index: usize, display_list: &mut DisplayList) {
-        let (Some(button), Some(rect), Some(look)) = (
-            self.button(index),
-            self.control_rect(index),
-            self.control_look(index),
-        ) else {
-            return;
-        };
-        let place = ControlPlace {
-            rect,
-            device_scale: self.device_scale,
-        };
-        let control = ShownControl {
-            content: &button.content,
-            place,
-            fill_rect: control_fill_rect(theme, button.content.shape, rect),
-            look,
-        };
-        draw_control(theme, control, display_list);
-    }
+/// What the pointer is doing to a button, as the button shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PointerLook {
+    /// Nothing: the pointer is elsewhere, or is a finger that only touches.
+    Away,
+    /// The mouse is over it, and holds no button of the bar down.
+    Hovered,
+    /// The pointer holds it down and is over it.
+    Held,
 }
 
 /// Where the track of a segmented control lies behind controls at `rect`: as wide, and as tall as the theme's track,
@@ -191,14 +126,14 @@ pub struct ShownControl<'content> {
     pub look: ControlLook,
 }
 
-/// Adds a control of a bar to a display list: its fill for how it looks, a ring if it is focused, and its label or
+/// Adds a control of a bar to a display list: its fill for how it looks, and its label or
 /// picture in the middle of its place.
 pub fn draw_control(theme: &Theme, control: ShownControl<'_>, display_list: &mut DisplayList) {
     let ShownControl {
         content,
-        place,
         fill_rect,
         look,
+        ..
     } = control;
     let radius = fill_rect.size.width.min(fill_rect.size.height) / 2.0;
     let fill = match (look.pointer, look.on, content.shape) {
@@ -209,14 +144,6 @@ pub fn draw_control(theme: &Theme, control: ShownControl<'_>, display_list: &mut
     };
     if let Some(fill) = fill {
         rounded(display_list, fill_rect, radius, fill);
-    }
-    if look.focused {
-        let ring = f32::from(theme.sizes.focus_ring_width);
-        display_list.push(DisplayItem::StrokePath {
-            path: capsule_path(inset(place.rect, ring / 2.0)),
-            width: ring,
-            colour: theme.focus_ring,
-        });
     }
     draw_face(theme, control, display_list);
 }

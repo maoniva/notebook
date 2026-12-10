@@ -1,16 +1,16 @@
 //! The controls: layout, hit testing, focus, animation, and the display lists that draw them; and the view tree that
-//! replaces them.
+//! holds them.
 //!
 //! The view tree is built from [`View`]s, made by builders such as [`column`], [`row`], [`text`], [`button`] and
 //! [`component`], laid out by a [`Style`], and drawn from reactive values. A [`Leaf`] measures and draws itself. A
 //! [`KitApp`] mounts the tree, lays it out, routes events and draws each frame, timing its parts behind the feature
 //! `part-timing` (`docs/architecture.md`, rule 29).
 //!
-//! A [`Button`] is a control, square with letters or a [`Picture`], wide with a word, or one segment of a segmented
-//! control, which can be shown on and can be disabled. A [`Row`] lays controls and dividers out side by side on a
-//! rounded bar of glass, says which control a point hits, follows the pointer to hover, hold and activate them,
-//! scrolls sideways inside the bar when it is narrower than its controls, slides the raised fill of a segmented control
-//! to a newly chosen segment, and draws them into a display list, faded part way when a [`Fade`] says so. A [`ScrollView`] is one region that scrolls along one axis, through the host's
+//! A [`bar`] lays [`bar_button`]s, [`bar_divider`]s and [`bar_segmented_control`]s out side by side on a rounded bar of
+//! glass, faded part way when its opacity says so, and a [`scrolled_bar`] scrolls them sideways inside the bar when it
+//! is narrower than they are. A button shows letters, a word, a [`Picture`] or a plus, and can be shown on and can be
+//! disabled, and a segmented control slides its raised fill to a newly chosen segment. A [`Fade`] says how opaque a
+//! control fading in and out is. A [`ScrollView`] is one region that scrolls along one axis, through the host's
 //! scroller where the host has scrollers and with momentum of its own where it has none. [`side_panels`] lays a middle
 //! part out between a sidebar on each side, moved by their groups' offsets: their [`SidePanelsPlace`] opens and closes
 //! them on a [`SpringValue`] and asks the host for a wider window when there is no room, and the view drags them wider
@@ -25,11 +25,11 @@
 mod animation;
 mod bar_button_content;
 mod bar_coming;
+mod bar_drawing;
 mod bar_items;
 mod bar_motion;
 mod bar_segments;
 mod bar_views;
-mod button;
 mod calendar;
 mod calendar_panel;
 mod centring;
@@ -47,7 +47,6 @@ mod outline;
 mod panes;
 mod picture;
 mod plus;
-mod row;
 mod scroll_view;
 mod side_panels;
 mod spring_value;
@@ -59,13 +58,12 @@ pub use animation::{
     Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleTimes, animated,
     current_event_time,
 };
-pub use bar_button_content::{BarButtonContent, ButtonShape, Letters};
+pub use bar_button_content::{BarButtonContent, Letters};
 pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
 pub use bar_items::{BarItemSized, BarItems, bar_items_by_key, bar_size};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
-pub use button::Button;
 pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
 pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
 pub use describing::{
@@ -86,7 +84,6 @@ pub use one_line::cut_to_width;
 pub use outline::rounded_path;
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
-pub use row::{ControlLook, PlacedRow, PointerLook, Row, RowItem, RowResponse, bar_row};
 pub use scroll_view::{
     FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView, is_host_scroller_move,
 };

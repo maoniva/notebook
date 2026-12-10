@@ -399,7 +399,7 @@ impl NotebookShell {
                     ..NewNoteBar::HIDDEN
                 };
                 let mut still_bar = StillViews::new(state.area, self.frame_time, || {
-                    NewNoteBarValues::of(look).view(())
+                    NewNoteBarValues::of(&look).view(())
                 });
                 if let Some(how) = pointed {
                     show_pointed(&still_bar, how, NEW_NOTE_BUTTON);

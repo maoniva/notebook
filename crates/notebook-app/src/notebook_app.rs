@@ -362,20 +362,6 @@ impl NotebookApp {
         Self { shell, kit }
     }
 
-    /// How many times the derived value named `name` among the note list's look and rows, the notes sidebar's look
-    /// and the notebook switcher's look has run, or `None` for any other name.
-    ///
-    /// A derived value that runs again to the same result changes no frame, so this is how a test sees that it did not
-    /// run for nothing.
-    #[must_use]
-    pub fn derived_value_runs(&self, name: &str) -> Option<u64> {
-        let values = self.kit.values();
-        values
-            .note_list
-            .runs_of(name)
-            .or_else(|| values.notes_sidebar.runs_of(name))
-    }
-
     fn shell(&self) -> Ref<'_, NotebookShell> {
         self.shell.borrow()
     }

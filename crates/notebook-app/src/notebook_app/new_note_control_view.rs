@@ -14,13 +14,13 @@ pub(super) struct NewNoteControlValues {
 impl NewNoteControlValues {
     pub(super) fn of(shell: &NotebookShell) -> Self {
         Self {
-            bar: NewNoteBarValues::of(shell.new_note_bar()),
+            bar: NewNoteBarValues::of(&shell.new_note_bar()),
             at_root: Reactive::new("new note control at root", !shell.sidebars_on_strip()),
         }
     }
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
-        self.bar.stamp(shell.new_note_bar());
+        self.bar.stamp(&shell.new_note_bar());
         self.at_root.set(!shell.sidebars_on_strip());
     }
 

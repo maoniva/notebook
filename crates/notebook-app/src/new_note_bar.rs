@@ -65,7 +65,7 @@ pub struct NewNoteBarValues {
 }
 
 impl NewNoteBarValues {
-    pub fn of(look: NewNoteBar) -> Self {
+    pub fn of(look: &NewNoteBar) -> Self {
         Self {
             theme: Reactive::new("new note bar theme", look.theme),
             top_left: Reactive::new("new note bar top left", look.top_left),
@@ -75,7 +75,7 @@ impl NewNoteBarValues {
         }
     }
 
-    pub fn stamp(self, look: NewNoteBar) {
+    pub fn stamp(self, look: &NewNoteBar) {
         self.theme.set(look.theme);
         self.top_left.set(look.top_left);
         self.opacity.set(look.opacity);

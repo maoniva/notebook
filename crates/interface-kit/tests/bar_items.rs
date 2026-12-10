@@ -5,14 +5,15 @@ use host_contract::{
 };
 use interface_kit::{
     BarButtonContent, BarItemSized, BarItems, BarScroll, BarSegment, DescribesControls, KitApp,
-    KitParts, ListRows, Role, Row, RowItem, Style, Theme, View, bar, bar_button, bar_divider,
-    bar_items_by_key, bar_segmented_control, bar_size, column, scrolled_bar,
+    KitParts, ListRows, Role, Style, Theme, View, bar, bar_button, bar_divider, bar_items_by_key,
+    bar_segmented_control, bar_size, column, scrolled_bar,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
 use crate::bar_segments::{SEGMENTS, segment_button, type_at};
 use crate::bar_views::{fills_in, lettered, worded};
-use crate::support::{drawn, drawn_by_the_old_row, mouse};
+use crate::drawn_words::{check_words, drawn_in_words, drawn_inside_the_bar};
+use crate::support::{drawn, mouse};
 use crate::view_tree::{at, frame_at, never_kept, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -238,71 +239,142 @@ fn frame_after_typing(app: &mut ItemsApp, millis: u64, letters: &str) -> Frame {
     app.draw_frame(frame_at(millis))
 }
 
-fn old_item(item: Item) -> Vec<RowItem> {
-    match item {
-        Item::Cut => vec![RowItem::Control(lettered("C").into())],
-        Item::DividerAfterCut => vec![RowItem::Divider],
-        Item::Headings => SEGMENTS
-            .into_iter()
-            .map(|(label, text)| RowItem::Control(segment_button(label, text).into()))
-            .collect(),
-        Item::Bold => vec![RowItem::Control(lettered("B").into())],
-        Item::SelectAll => vec![RowItem::Control(worded("Select All").into())],
-    }
-}
-
-fn old_row(items: &[Item], theme: &Theme) -> Row {
-    let old_items: Vec<RowItem> = items.iter().copied().flat_map(old_item).collect();
-    let controls = old_items
-        .iter()
-        .filter_map(|item| match item {
-            RowItem::Control(button) => Some(button.label().to_owned()),
-            RowItem::Divider => None,
-        })
-        .enumerate();
-    let on: Vec<usize> = controls
-        .filter(|(_, label)| label == "Large Heading" || label == "Select All")
-        .map(|(index, _)| index)
-        .collect();
-    let mut row = Row::of_items(old_items, *theme);
-    for index in on {
-        row.set_on(index, true);
-    }
-    row.place_at(TOP_LEFT);
-    row.slide_segment_choices();
-    row
+#[track_caller]
+fn check_after_typing(app: &mut ItemsApp, letters: &str, expected: &[&str]) {
+    let frame = frame_after_typing(app, 100, letters);
+    check_words(&drawn_in_words(&drawn(&frame))[3..], expected);
 }
 
 #[test]
-fn a_bar_draws_as_the_old_row_of_the_items_it_has_as_they_come_and_go_in_each_theme() {
-    use Item::{Bold, Cut, DividerAfterCut, Headings, SelectAll};
+fn a_bar_draws_an_item_that_comes_and_a_change_of_theme() {
     let mut app = app_showing(whole_bar);
 
-    for (letters, items, theme) in [
-        ("", vec![Headings, Bold], Theme::LIGHT),
-        (
-            "c",
-            vec![Cut, DividerAfterCut, Headings, Bold],
-            Theme::LIGHT,
-        ),
-        ("d", vec![Cut, DividerAfterCut, Headings, Bold], Theme::DARK),
-        (
-            "e",
-            vec![Cut, DividerAfterCut, Headings, Bold, SelectAll],
-            Theme::DARK,
-        ),
-        ("c", vec![Headings, Bold, SelectAll], Theme::DARK),
-        ("h", vec![Bold, SelectAll], Theme::DARK),
-        ("be", vec![], Theme::DARK),
-        ("dhe", vec![Headings, SelectAll], Theme::LIGHT),
-        ("t", vec![Headings, SelectAll], finger_theme()),
-    ] {
-        assert_eq!(
-            drawn(&frame_after_typing(&mut app, 100, letters)),
-            drawn_by_the_old_row(&old_row(&items, &theme)),
-            "after typing {letters:?}, with {items:?}"
-        );
-    }
+    check_after_typing(
+        &mut app,
+        "",
+        &[
+            "clip 100,50 131x36 radius 18",
+            "  rounded 108,56 90x24 radius 12 #f1f0edff",
+            "  rounded 110,58 26x20 radius 10 #fffefcff",
+            "  2 glyphs 117,72 #37342cff",
+            "  2 glyphs 146,72 #37342cff",
+            "  2 glyphs 176,72 #37342cff",
+            "  1 glyphs 208,73 #37342cff",
+        ],
+    );
+    check_after_typing(
+        &mut app,
+        "c",
+        &[
+            "clip 100,50 168x36 radius 18",
+            "  1 glyphs 113,73 #37342cff",
+            "  rect 136,60 1x16 #37342c26",
+            "  rounded 145,56 90x24 radius 12 #f1f0edff",
+            "  rounded 147,58 26x20 radius 10 #fffefcff",
+            "  2 glyphs 154,72 #37342cff",
+            "  2 glyphs 183,72 #37342cff",
+            "  2 glyphs 213,72 #37342cff",
+            "  1 glyphs 245,73 #37342cff",
+        ],
+    );
+    check_after_typing(
+        &mut app,
+        "d",
+        &[
+            "clip 100,50 168x36 radius 18",
+            "  1 glyphs 113,73 #e0e0e0ff",
+            "  rect 136,60 1x16 #e0e0e026",
+            "  rounded 145,56 90x24 radius 12 #2b2926ff",
+            "  rounded 147,58 26x20 radius 10 #4a4844ff",
+            "  2 glyphs 154,72 #e0e0e0ff",
+            "  2 glyphs 183,72 #e0e0e0ff",
+            "  2 glyphs 213,72 #e0e0e0ff",
+            "  1 glyphs 245,73 #e0e0e0ff",
+        ],
+    );
+}
+
+#[test]
+fn a_bar_draws_the_items_left_as_others_go() {
+    let mut app = app_showing(whole_bar);
+
+    check_after_typing(
+        &mut app,
+        "cde",
+        &[
+            "clip 100,50 249x36 radius 18",
+            "  1 glyphs 113,73 #e0e0e0ff",
+            "  rect 136,60 1x16 #e0e0e026",
+            "  rounded 145,56 90x24 radius 12 #2b2926ff",
+            "  rounded 147,58 26x20 radius 10 #4a4844ff",
+            "  2 glyphs 154,72 #e0e0e0ff",
+            "  2 glyphs 183,72 #e0e0e0ff",
+            "  2 glyphs 213,72 #e0e0e0ff",
+            "  1 glyphs 245,73 #e0e0e0ff",
+            "  rounded 265,55 79x26 radius 13 #373632ff",
+            "  10 glyphs 275,73 #e0e0e0ff",
+        ],
+    );
+    check_after_typing(
+        &mut app,
+        "c",
+        &[
+            "clip 100,50 212x36 radius 18",
+            "  rounded 108,56 90x24 radius 12 #2b2926ff",
+            "  rounded 110,58 26x20 radius 10 #4a4844ff",
+            "  2 glyphs 117,72 #e0e0e0ff",
+            "  2 glyphs 146,72 #e0e0e0ff",
+            "  2 glyphs 176,72 #e0e0e0ff",
+            "  1 glyphs 208,73 #e0e0e0ff",
+            "  rounded 228,55 79x26 radius 13 #373632ff",
+            "  10 glyphs 238,73 #e0e0e0ff",
+        ],
+    );
+    check_after_typing(
+        &mut app,
+        "h",
+        &[
+            "clip 100,50 117x36 radius 18",
+            "  1 glyphs 113,73 #e0e0e0ff",
+            "  rounded 133,55 79x26 radius 13 #373632ff",
+            "  10 glyphs 143,73 #e0e0e0ff",
+        ],
+    );
+    check_after_typing(&mut app, "be", &["clip 100,50 10x36 radius 18"]);
+}
+
+#[test]
+fn a_bar_draws_its_items_in_a_theme_of_other_sizes() {
+    let mut app = app_showing(whole_bar);
+
+    check_after_typing(
+        &mut app,
+        "be",
+        &[
+            "clip 100,50 184x36 radius 18",
+            "  rounded 108,56 90x24 radius 12 #f1f0edff",
+            "  rounded 110,58 26x20 radius 10 #fffefcff",
+            "  2 glyphs 117,72 #37342cff",
+            "  2 glyphs 146,72 #37342cff",
+            "  2 glyphs 176,72 #37342cff",
+            "  rounded 200,55 79x26 radius 13 #e5e4e1ff",
+            "  10 glyphs 210,73 #37342cff",
+        ],
+    );
+    check_after_typing(
+        &mut app,
+        "t",
+        &[
+            "clip 100,50 228x50 radius 25",
+            "  rounded 109,59 132x32 radius 16 #f1f0edff",
+            "  rounded 111,61 40x28 radius 14 #fffefcff",
+            "  2 glyphs 125,79 #37342cff",
+            "  2 glyphs 168,79 #37342cff",
+            "  2 glyphs 212,79 #37342cff",
+            "  rounded 243,56 79x38 radius 19 #e5e4e1ff",
+            "  10 glyphs 253,80 #37342cff",
+        ],
+    );
 }
 
 fn scroll_right(app: &mut ItemsApp, pixels: f32) {
@@ -319,34 +391,36 @@ fn scroll_right(app: &mut ItemsApp, pixels: f32) {
 
 #[test]
 fn a_scrolled_bar_keeps_its_scroll_within_its_ends_as_items_and_the_theme_change() {
-    use Item::{Bold, Cut, DividerAfterCut, Headings, SelectAll};
     let mut app = app_showing(narrow_bar);
-    let scrolled_row = |items: &[Item], theme: &Theme, offset| {
-        let mut row = old_row(items, theme);
-        row.set_width(Some(150.0));
-        row.set_scroll_offset(offset);
-        drawn_by_the_old_row(&row)
-    };
+    let drawn_first = |frame: &Frame| drawn_inside_the_bar(frame)[..3].to_vec();
 
     frame_after_typing(&mut app, 40, "e");
     scroll_right(&mut app, 20.0);
-    assert_eq!(
-        drawn(&app.draw_frame(frame_at(60))),
-        scrolled_row(&[Headings, Bold, SelectAll], &Theme::LIGHT, 20.0)
+    check_words(
+        &drawn_first(&app.draw_frame(frame_at(60))),
+        &[
+            "rounded 88,56 90x24 radius 12 #f1f0edff",
+            "rounded 90,58 26x20 radius 10 #fffefcff",
+            "2 glyphs 97,72 #37342cff",
+        ],
     );
-    assert_eq!(
-        drawn(&frame_after_typing(&mut app, 70, "cd")),
-        scrolled_row(
-            &[Cut, DividerAfterCut, Headings, Bold, SelectAll],
-            &Theme::DARK,
-            20.0
-        )
+    check_words(
+        &drawn_first(&frame_after_typing(&mut app, 70, "cd")),
+        &[
+            "1 glyphs 93,73 #e0e0e0ff",
+            "rect 116,60 1x16 #e0e0e026",
+            "rounded 125,56 90x24 radius 12 #2b2926ff",
+        ],
     );
     scroll_right(&mut app, 500.0);
     app.draw_frame(frame_at(80));
-    assert_eq!(
-        drawn(&frame_after_typing(&mut app, 90, "e")),
-        scrolled_row(&[Cut, DividerAfterCut, Headings, Bold], &Theme::DARK, 18.0)
+    check_words(
+        &drawn_first(&frame_after_typing(&mut app, 90, "e")),
+        &[
+            "1 glyphs 95,73 #e0e0e0ff",
+            "rect 118,60 1x16 #e0e0e026",
+            "rounded 127,56 90x24 radius 12 #2b2926ff",
+        ],
     );
 }
 
@@ -428,19 +502,21 @@ fn a_raised_fill_slides_on_as_items_come_and_go_and_the_theme_changes_beside_it(
 fn a_button_s_changed_face_is_drawn_sized_and_described_in_place() {
     let mut app = app_showing(whole_bar);
     let frame = frame_after_typing(&mut app, 10, "f");
-    let mut row = Row::of_items(
-        [
-            old_item(Item::Headings),
-            vec![RowItem::Control(worded("Heavy").into())],
-        ]
-        .concat(),
-        Theme::LIGHT,
+    check_words(
+        &drawn_in_words(&drawn(&frame)),
+        &[
+            "shadow 100,50 165x36 radius 18 drop 6 blur 16 #00000021",
+            "rounded 100,50 165x36 radius 18 #fffefceb",
+            "stroke 118,50.5 247,50.5 264.5,68 264.5,68 247,85.5 118,85.5 100.5,68 100.5,68 118,50.5 width 1 #37342c1f",
+            "clip 100,50 165x36 radius 18",
+            "  rounded 108,56 90x24 radius 12 #f1f0edff",
+            "  rounded 110,58 26x20 radius 10 #fffefcff",
+            "  2 glyphs 117,72 #37342cff",
+            "  2 glyphs 146,72 #37342cff",
+            "  2 glyphs 176,72 #37342cff",
+            "  5 glyphs 210,73 #37342cff",
+        ],
     );
-    row.set_on(0, true);
-    row.slide_segment_choices();
-    row.place_at(TOP_LEFT);
-
-    assert_eq!(drawn(&frame), drawn_by_the_old_row(&row));
     assert!(
         app.control_descriptions()
             .as_slice()

@@ -12,7 +12,7 @@ theme's new values. It is written before the code. The tickets that build it are
 the focus), #142 (roles and labels on what Phase 1 built) and the tickets for the text field, the dialog and the
 calendar.
 
-The kit holds a button, a row, a scroll view, a fade and drawn pictures today (`crates/interface-kit`). Every control
+The kit holds a scroll view, a fade and drawn pictures today (`crates/interface-kit`). Every control
 below is built once, there, and holds no Notebook type (ADR 0009). How the Swift app's and the Solid rewrite's
 controls looked and behaved is in `docs/research/old-app-library.md`, sections 6 and 10; it is evidence of
 behaviour, and each choice below stands on its own (ADR 0001). What the sidebars do with these controls, and which
@@ -23,7 +23,7 @@ Sizes are in pixels, which are points on Apple platforms. Where a value differs 
 
 ## How a control is shaped
 
-Each control is a struct of its own, as `Row` and `ScrollView` are. The kit grows no trait that every control
+Each control is a struct of its own, as `ScrollView` is. The kit grows no trait that every control
 implements and no tree that owns them: a control's user holds it, and calls the same few things on each.
 
 | Call | What it does |
@@ -102,11 +102,6 @@ pub struct ControlDescriptions(Vec<ControlDescription>);
   descriptions after every step and fails the step when one was refused, so a control without a label fails the
   first script that shows it (#142's check). A worded button's word is its label; a lettered, pictured or segment
   button takes its label beside what it shows.
-- **A row describes its controls, not itself.** A `Row` is glass that its user lays buttons on, so it has no label:
-  `Row::control_description(index, id, parent)` gives one control's description, clipped to the row, with no width
-  where the control is scrolled wholly out of it, and its user adds the group or menu the row stands for and any
-  state the row cannot know, such as `Expanded` on the more control. A button's role is `Button`, or `Segment` for a
-  segment, and `opening_menu()` and `as_menu_item()` make it a `MenuButton` or a `MenuItem`.
 - **What is only drawn is not described**: a divider, a hairline, a scrim, a shadow, a check mark, a caret.
 - **A part that is not built is still counted.** A list builds only the rows on screen, and each row's
   `place_in_set` says which it is of how many, so a reader of the descriptions knows the list's length.
