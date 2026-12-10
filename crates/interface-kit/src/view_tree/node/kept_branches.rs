@@ -204,7 +204,7 @@ impl<A: Clone + 'static> Node<A> {
         reads.own.drop_repeats();
         if let Some(branch) = &mut self.kept_branch {
             branch.reads = Rc::new(reads);
-            branch.reads_gathered_at = Some(revision());
+            branch.reads_gathered_at = Some(branch.updated_at);
         }
     }
 

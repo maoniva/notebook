@@ -76,11 +76,15 @@ fn a_typing_frame_with_the_toolbar_hidden_visits_none_of_its_views_in_layout_or_
         None,
         "the toolbar must be hidden for this count"
     );
-    let visits_of_the_toolbar = take_timed_parts()
+    let walks_and_toolbar_visits: Vec<&str> = take_timed_parts()
         .into_iter()
-        .filter(|timed| timed.name == TOOLBAR_ROOT_VIEW)
-        .count();
-    assert_eq!(visits_of_the_toolbar, 0);
+        .map(|timed| timed.name)
+        .filter(|name| ["layout", "display_list", TOOLBAR_ROOT_VIEW].contains(name))
+        .collect();
+    assert_eq!(
+        walks_and_toolbar_visits,
+        ["layout", "layout", "display_list"]
+    );
 }
 
 const FIRST_STEP_OF_TYPING_OVER_A_RANGE: &str = "read_selection_and_find_positions";

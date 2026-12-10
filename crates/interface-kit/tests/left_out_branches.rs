@@ -3,18 +3,20 @@ use std::time::Duration;
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, Frame, HostEvent, HostEventKind, HostTime, Key, KeyEvent, KeyState, Modifiers, ScrollAxis,
-    ScrollBar, ScrollerMotion, ScrollerName, Scrolling,
+    App, Frame, HostEvent, HostEventKind, HostTime, Key, PointerPhase, ScrollAxis, ScrollBar,
+    ScrollerMotion, ScrollerName, Scrolling,
 };
 use interface_kit::{
     ControlId, ControlSizes, DrawContext, Ease, Easing, Goal, KitApp, KitParts, ListLook, ListRows,
-    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, RowGlide, ScrollViewOptions,
-    Style, View, animated, column, component, list, menu, scroll_view,
+    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, Picture, RowGlide, RowSwipe,
+    ScrollViewOptions, Style, View, animated, column, component, list, menu, scroll_view,
 };
 use part_timing::{part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts};
 use reactive_values::{CheckSwitch, Reactive, derived, set_check_switch, set_time_limit_clock};
 
+use crate::bar_segments::type_at;
 use crate::scrolled_views::wheel_lines_at;
+use crate::support::finger_event_of;
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, rect, sized, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -187,19 +189,6 @@ fn started(
     app
 }
 
-fn press(app: &mut KitApp<Model, Values, Change>, millis: u64, letter: &str) {
-    app.handle_event(at(
-        millis,
-        HostEventKind::Key(KeyEvent {
-            key: Key::Character(letter.to_owned()),
-            state: KeyState::Pressed,
-            repeat: false,
-            modifiers: Modifiers::NONE,
-            text: None,
-        }),
-    ));
-}
-
 const UPDATE: &str = "view_tree_update";
 const PLACING: &str = "layout";
 const DRAWING: &str = "display_list";
@@ -243,7 +232,7 @@ fn fills_of(frame: &Frame) -> Vec<(u8, Rect)> {
 fn a_frame_after_a_change_outside_a_branch_visits_none_of_its_views_and_draws_it_as_before() {
     let mut app = started(beside_a_branch, Scrolling::AppMomentum);
 
-    press(&mut app, 10, "o");
+    type_at(&mut app, 10, "o");
     let (visits, frame) = visits_drawing(&mut app, 20, "branch leaf");
 
     assert_eq!(visits, Vec::<&str>::new());
@@ -260,7 +249,7 @@ fn a_frame_after_a_change_outside_a_branch_visits_none_of_its_views_and_draws_it
 fn a_frame_after_a_change_of_what_a_branch_reads_visits_it_in_every_walk() {
     let mut app = started(beside_a_branch, Scrolling::AppMomentum);
 
-    press(&mut app, 10, "i");
+    type_at(&mut app, 10, "i");
     let (visits, frame) = visits_drawing(&mut app, 20, "branch leaf");
     let after = visits_of(&mut app, 30, "branch leaf");
 
@@ -273,7 +262,7 @@ fn a_frame_after_a_change_of_what_a_branch_reads_visits_it_in_every_walk() {
 fn a_frame_that_moves_a_branch_visits_it_and_draws_it_there() {
     let mut app = started(beside_a_branch, Scrolling::AppMomentum);
 
-    press(&mut app, 10, "h");
+    type_at(&mut app, 10, "h");
     let (visits, frame) = visits_drawing(&mut app, 20, "branch leaf");
 
     assert_eq!(visits, [UPDATE, PLACING, DRAWING]);
@@ -285,17 +274,21 @@ fn a_frame_after_the_app_area_or_the_scale_changes_draws_a_branch_again() {
     let mut app = started(beside_a_branch, Scrolling::AppMomentum);
 
     let mut visits = Vec::new();
+    let mut places = Vec::new();
     for (millis, size, scale) in [
         (10, Size::new(300.0, 100.0), 1.0),
         (30, Size::new(300.0, 100.0), 2.0),
     ] {
         app.handle_event(at(millis, HostEventKind::StateChanged(state(size, scale))));
-        visits.push(visits_of(&mut app, millis + 5, "branch leaf"));
+        let (walks, frame) = visits_drawing(&mut app, millis + 5, "branch leaf");
+        visits.push(walks);
+        places.push(fills_of(&frame)[1].1);
         app.draw_frame(frame_at(millis + 10));
         app.draw_frame(frame_at(millis + 11));
     }
 
     assert_eq!(visits, [[UPDATE, PLACING, DRAWING]; 2]);
+    assert_eq!(places, [rect(0.0, 10.0, 40.0, 20.0); 2]);
 }
 
 fn scrolled_branch(values: &Values) -> View<Change> {
@@ -371,7 +364,7 @@ fn a_view_scrolled_into_sight_in_a_branch_is_drawn_again_when_what_it_reads_chan
         app.draw_frame(frame_at(millis));
     }
 
-    press(&mut app, 30, "i");
+    type_at(&mut app, 30, "i");
     let frame = app.draw_frame(frame_at(40));
 
     assert_eq!(places_of_shade(&frame, 1), [rect(0.0, 50.0, 40.0, 20.0)]);
@@ -395,7 +388,7 @@ fn a_branch_that_reads_the_frame_s_time_while_it_moves_is_visited_until_it_rests
     let mut app = started(beside_a_moving_branch, Scrolling::AppMomentum);
     let before = visits_of(&mut app, 90, "branch leaf");
 
-    press(&mut app, 100, "m");
+    type_at(&mut app, 100, "m");
     let mut moving = Vec::new();
     for millis in [150, 180, 200] {
         let (visits, frame) = visits_drawing(&mut app, millis, "branch leaf");
@@ -433,6 +426,14 @@ fn list_branch(values: Values) -> View<Change> {
         },
     )
     .glided_row(values.glided)
+    .row_swipe(
+        RowSwipe {
+            label: "Glide",
+            picture: Picture { steps: &[] },
+            action: |_| Change::GlideRow,
+        },
+        true,
+    )
     .style(sized(100.0, 80.0))
 }
 
@@ -445,7 +446,7 @@ fn a_list_in_a_branch_is_left_out_at_rest_and_its_row_is_drawn_in_every_place_it
     let mut app = started(beside_a_list, Scrolling::AppMomentum);
     let before = visits_of(&mut app, 90, "placed rows");
 
-    press(&mut app, 100, "g");
+    type_at(&mut app, 100, "g");
     let tops = [100, 190, 280].map(|millis| {
         places_of_shade(&app.draw_frame(frame_at(millis)), 0)
             .first()
@@ -457,6 +458,40 @@ fn a_list_in_a_branch_is_left_out_at_rest_and_its_row_is_drawn_in_every_place_it
 
     assert_eq!(before, Vec::<&str>::new());
     assert_eq!(tops, [Some(68.0), Some(17.0), Some(10.0)]);
+    assert_eq!(after, Vec::<&str>::new());
+}
+
+fn row_left(app: &mut KitApp<Model, Values, Change>, millis: u64) -> Option<f32> {
+    places_of_shade(&app.draw_frame(frame_at(millis)), 0)
+        .first()
+        .map(|place| place.origin.x)
+}
+
+#[test]
+fn a_swiped_row_in_a_branch_is_drawn_where_the_finger_moves_it_and_back_in_its_place() {
+    let mut app = started(beside_a_list, Scrolling::AppMomentum);
+    let finger = |app: &mut KitApp<Model, Values, Change>, millis, phase, x| {
+        app.handle_event(at(
+            millis,
+            HostEventKind::Pointer(finger_event_of(1, phase, x, 20.0)),
+        ));
+    };
+
+    let before = row_left(&mut app, 90);
+    finger(&mut app, 100, PointerPhase::Down, 20.0);
+    finger(&mut app, 110, PointerPhase::Move, 52.0);
+    let swiped = row_left(&mut app, 120);
+    finger(&mut app, 130, PointerPhase::Up, 52.0);
+    row_left(&mut app, 140);
+    row_left(&mut app, 5000);
+    let sprung_back = row_left(&mut app, 5010);
+    app.draw_frame(frame_at(5020));
+    let after = visits_of(&mut app, 5030, "placed rows");
+
+    assert_eq!(
+        (before, swiped, sprung_back),
+        (Some(8.0), Some(28.0), Some(8.0))
+    );
     assert_eq!(after, Vec::<&str>::new());
 }
 
@@ -568,7 +603,7 @@ fn overlays_of(frame: &Frame) -> usize {
 fn a_branch_whose_overlay_is_going_is_visited_until_it_is_gone() {
     let mut app = started(beside_a_branch_with_a_menu, Scrolling::AppMomentum);
 
-    press(&mut app, 100, "p");
+    type_at(&mut app, 100, "p");
     let open = overlays_of(&app.draw_frame(frame_at(110)));
     app.draw_frame(frame_at(1000));
     app.handle_event(at(1010, HostEventKind::Wake));

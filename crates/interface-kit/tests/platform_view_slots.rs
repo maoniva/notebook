@@ -2,12 +2,14 @@ use std::cell::{Cell, RefCell};
 
 use drawing::{Colour, DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Scaling, Size};
-use host_contract::{App, ClippedPlace, PasteControl, PlatformPasteControl, PlatformViewSlot};
+use host_contract::{
+    App, ClippedPlace, HostEventKind, PasteControl, PlatformPasteControl, PlatformViewSlot,
+};
 use interface_kit::{LayerKind, View, column, component, leaf, paste_control_slot};
 use reactive_values::Reactive;
 
 use crate::own_text_input::{OneWord, OwnInputHolder};
-use crate::view_tree::{Action, Values, frame_at, rect, sized, started_app_on, state};
+use crate::view_tree::{Action, Values, at, frame_at, rect, sized, started_app_on, state};
 
 const PASTE_CONTROL: PlatformPasteControl = PlatformPasteControl {
     place: ClippedPlace {
@@ -153,7 +155,8 @@ fn holding_branch(_: &Values) -> View<Action> {
 }
 
 #[test]
-fn a_branch_holding_a_slot_keeps_it_and_stays_no_layer_in_frames_after_which_nothing_changed() {
+fn a_branch_holding_a_slot_keeps_it_and_stays_no_layer_in_frames_after_which_nothing_changed_and_moves_it_with_the_app_area()
+ {
     let mut app = started_app_on(holding_branch, iphone_like(true, PasteControl::Platform));
     for millis in 0..4 {
         app.draw_frame(frame_at(millis));
@@ -171,4 +174,18 @@ fn a_branch_holding_a_slot_keeps_it_and_stays_no_layer_in_frames_after_which_not
     );
     let root = root(&frame.display_list);
     assert_eq!(group(&root.items.items()[1]).layer, None);
+
+    let mut narrower = iphone_like(true, PasteControl::Platform);
+    narrower.area.size = Size::new(150.0, 300.0);
+    app.handle_event(at(20, HostEventKind::StateChanged(narrower)));
+    let frame = app.draw_frame(frame_at(30));
+
+    assert_eq!(
+        frame.display_list.slots(),
+        vec![PlatformViewSlot::SelectionViews(ClippedPlace {
+            rect: rect(0.0, 40.0, 150.0, 60.0),
+            clip: rect(0.0, 40.0, 150.0, 60.0),
+            clip_corner_radius: 0.0,
+        })]
+    );
 }

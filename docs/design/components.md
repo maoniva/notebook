@@ -940,12 +940,12 @@ to give it back.
   was last worked out from, through any derived values between (`reactive_values::GatheredReads`), and a branch inside it
   keeps its own. The list is gathered again in the frame that draws the branch after a value in it changed, and in every
   frame that draws it while a view in it is a scroll view or is out of sight, since one coming into sight reads values
-  it had not.
-  A branch is visited when a value in its list has a newer stamp than the walk's last visit, when its parent's place, the
-  app area, the scale or its laid-out place or size changes, and in the frame's later walks once an earlier one visited
-  it. The walk that draws gives the last frame's group again, with the stamps and the covered rectangle it added to its
-  layer. Dropping any scope that held values counts as a change of every list, since a value
-  between may be gone. The frame's time is in a list only while the branch's last run read it, so a branch that has come
+  it had not. A branch is visited when a value in its list has a newer stamp than the walk's last visit; when its
+  laid-out place or size changes; when its parent's place does, with the part of the app area that shows there, the
+  host's state and whether a view around it is out of reach; when the scale or the leaf the selection views follow
+  changes; and in the frame's later walks once an earlier one visited it. The walk that draws gives the last frame's
+  group again, with the stamps and the covered rectangle it added to its layer. Dropping any scope that held values
+  counts as a change of every list, since a value between may be gone. The frame's time is in a list only while the branch's last run read it, so a branch that has come
   to rest is left out. Three things move without a value in the list changing, so a branch that holds one is visited in
   every frame while it does: a list's row gliding into place, a scroll view whose host's scroller is not settled, and an
   overlay mounted from inside it, open or going.
@@ -1684,7 +1684,8 @@ view (`docs/not-yet.md`).
   whose content number is the last frame's, its items, drawn again, and its place in the layer must equal the last
   frame's, or the frame fails naming the view and its layer. Drawing the items again, not reading the kept ones, is
   what lets the check catch a drawing that changed with nothing it read changing.
-- Each view of a branch the frame left out (#668) is compared the same way, whatever its layer's content number.
+- Each view of a branch the frame left out (#668) has its items compared the same way, whatever its layer's content
+  number; its place is the one kept from its last visit, which the check cannot tell from a new one.
 - `expect drawn again` reads a record the kit keeps of which views' drawings ran for the last frame. It is the one
   record a script reads that no frame shows, since a view drawn again into the same display list looks the same.
 
