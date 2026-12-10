@@ -264,7 +264,7 @@ impl<A: Clone + 'static> Node<A> {
             && presses_button(key)
             && let Some(press) = &self.press
         {
-            requests.press(press.clone(), self.haptic_on_press);
+            requests.press(press.action.clone(), self.haptic_on_press);
             return true;
         }
         false

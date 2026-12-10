@@ -68,11 +68,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_among_wrapped(&mut self, event: &HostEvent) -> (EventOutcome, bool) {
         if self.offer_finger_held_by_panes(event) {
             self.send_any_pointer(event);
+            self.let_go_of_release_press_when_its_pointer_lifts(event);
             return (EventOutcome::Handled, false);
         }
         let views_first = self.views_first(event);
         self.let_go_when_the_pressing_pointer_lifts(event);
         if let Some(outcome) = self.outcome_an_overlay_settles(event) {
+            self.let_go_of_release_press_when_its_pointer_lifts(event);
             return (outcome, false);
         }
         let mut settled = if self.take_reply_of_a_leaf(event) {
@@ -89,6 +91,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             (!taken_by_wrapped || is_about_the_app(event)) && self.tree.offer_to_scrollers(event);
         let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(event);
         let taken_by_views = self.route_to_views(event, input_taken) || taken_by_scroller;
+        self.let_go_of_release_press_when_its_pointer_lifts(event);
         self.leave_pressed_finger_to_its_press(event);
         self.cancel_finger_under_swipe(event);
         if !taken_by_wrapped

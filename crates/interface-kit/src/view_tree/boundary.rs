@@ -17,6 +17,7 @@ use crate::view_tree::list::{ListParts, RowSource, RowSwipeParts, RowsParts};
 use crate::view_tree::sent::{Sent, SentMap};
 use crate::view_tree::view::{
     Drag, OnDescribedKey, OnKey, OnPointer, OnSecondaryPress, ShownWhen, View, ViewMotion,
+    ViewPressParts,
 };
 use crate::view_tree::views_seen::{FocusRequest, ViewsSeen};
 
@@ -207,7 +208,7 @@ impl<B: 'static> View<B> {
             leaf: self.leaf.map(|leaf| leaf_across(leaf, map)),
             wrapped: self.wrapped,
             looks: self.looks,
-            press: self.press.map(|sent| map.sent(sent)),
+            press: self.press.map(|press| press_across(press, map)),
             haptic_on_press: self.haptic_on_press,
             on_key: self.on_key.map(|on_key| on_key_across(on_key, map)),
             on_described_key: self
@@ -260,6 +261,16 @@ impl<B: 'static> View<B> {
     #[must_use]
     pub fn map_actions<A: 'static>(self, map: fn(B) -> A) -> View<A> {
         self.across(&SentMap::new(move |action| Sent::Action(map(action))))
+    }
+}
+
+fn press_across<B: 'static, A: 'static>(
+    press: ViewPressParts<B>,
+    map: &SentMap<B, A>,
+) -> ViewPressParts<A> {
+    ViewPressParts {
+        action: map.sent(press.action),
+        sends_when: press.sends_when,
     }
 }
 
