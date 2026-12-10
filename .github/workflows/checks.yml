@@ -71,7 +71,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: verify
-          save-if: true
+          save-if: ${{ github.event_name != 'pull_request' }}
       - name: verify
         run: tools/verify.sh
 
@@ -91,7 +91,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: drive
-          save-if: true
+          save-if: ${{ github.event_name != 'pull_request' }}
       - name: drive
         env:
           DRIVE_SCRIPTS_AT_ONCE: 4
@@ -121,7 +121,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: end-to-end
-          save-if: true
+          save-if: ${{ github.event_name != 'pull_request' }}
       - name: end-to-end
         run: tools/end-to-end-linux.sh
       - name: Keep the run's frames and logs
@@ -151,7 +151,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: sync-worker
-          save-if: true
+          save-if: ${{ github.event_name != 'pull_request' }}
       - name: Whether the pull request changes sync
         id: touches
         env:
