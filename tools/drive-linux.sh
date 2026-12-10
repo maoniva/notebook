@@ -9,7 +9,8 @@
 # controls, nor one of several devices. The run fails when more scripts are not run than most_not_run or
 # most_not_run_on_several_devices below allow, which a full run on Linux set, so a change that quietly stops scripts
 # from running on the real program fails it. Run it through `livetree task drive`, with script names after `--`.
-# DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of the processors unless set.
+# DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of the processors unless set. A run ends with the time each
+# script took, slowest first, in script-times.txt of its folder, and prints the slowest 20.
 #
 # Usage: tools/drive-linux.sh [script-name ...]
 set -eu
@@ -82,9 +83,11 @@ run_worker() {
         mkdir "$workers_folder/taken-$name" 2>/dev/null || continue
         output_folder="$run_folder/$name"
         status=0
+        started=$(date +%s%N)
         env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_DRAWN_IMAGES_FOLDER="$run_folder/drawn-images" \
             target/debug/notebook-script-driver "$scripts_folder/$name.script" "$output_folder" || status=$?
         echo "$status" >"$workers_folder/taken-$name/status"
+        echo "$(( ($(date +%s%N) - started) / 1000000 ))" >"$workers_folder/taken-$name/milliseconds"
     done
 }
 
@@ -112,6 +115,12 @@ done
 echo "Scripts passed: $passed, failed: $failed, not run on this host: $not_run," \
     "not run because they are of several devices: $not_run_on_several_devices"
 echo "Frame logs and reports: $run_folder"
+for name in "$@"; do
+    milliseconds=$(cat "$workers_folder/taken-$name/milliseconds" 2>/dev/null) || continue
+    printf '%d.%03d s %s\n' $((milliseconds / 1000)) $((milliseconds % 1000)) "$name"
+done | sort -k1,1nr >"$run_folder/script-times.txt"
+echo "The slowest scripts, of all in $run_folder/script-times.txt:"
+head -n 20 "$run_folder/script-times.txt"
 limits_held=true
 if [ "$not_run" -gt "$most_not_run" ]; then
     echo "$not_run scripts were not run on this host, more than the $most_not_run that tools/drive-linux.sh allows" >&2
