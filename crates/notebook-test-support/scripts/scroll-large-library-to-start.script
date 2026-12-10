@@ -2,7 +2,7 @@
 # the other by exactly the scroll. The library has no saved note heights, so each note above the viewport is an
 # estimate until its blocks are read, and none of them moves what is on screen when its blocks are laid out.
 # The scroll takes 7,941 frames, too many for a real window on the software driver, so it stays on the test host;
-# scroll-large-library-part-way scrolls the real program 200 frames of it.
+# scroll-large-library-part-way scrolls the real program 100 frames of it.
 
 library large
 host linux desktop
