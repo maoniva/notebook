@@ -11,19 +11,11 @@ when written; check it still holds before relying on it, and fix this file when 
 - `livetree` runs only inside a git worktree. To run something in a scratch folder under `/var/tmp`, start
   `livetree` from your worktree and `cd` inside the command:
   `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
-- A `git push` of any branch first fetches the branch from the remote and refuses the push when the
-  remote has commits the push lacks, or when the remote cannot be read; then it runs `livetree task verify`,
-  `drive` and `end-to-end` (`.githooks/pre-push`), the last two about 4 minutes more when quiet and 10 under load,
-  and then, when its commits change sync code, `livetree task sync-worker-network-client`, which needs Node and
-  pnpm. Bring the remote's commits in before pushing. When the checks queue for long, the idle `ssh` connection to
-  GitHub drops, and the push fails with exit code 141 after they passed. Keep the connection
-  alive:
-  `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=30" git push origin <branch>`.
-- What that means for a ticket's or an integration branch's push, which went unchecked before: push one branch at a
-  time from the worktree where it is checked out, with nothing uncommitted, since the checks run on `HEAD` and a
-  push of another commit (`git push origin a b`, or a branch not checked out) is refused; a force-push of a rebased
-  branch needs `NOTEBOOK_PUSH_REPLACES_REMOTE=1`; and `drive` and `end-to-end` need the virtual X screens of
-  `docs/tasks.md`, so a push from a machine without them fails unless it changes only Markdown.
+- A `git push` runs no checks: git runs no hooks of this repository. GitHub runs `verify`, `drive`, `end-to-end`,
+  the sync Worker's tests when sync changes, and the commit-message check on every pull request
+  (`.github/workflows/checks.yml`), and a pull request merges only when they pass. A job there takes longer than
+  here: the runners have 4 cores. When one fails, read its log (`gh run view <run> --log-failed`) and rerun only
+  the failing test or script here.
 - To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
   ToolSearch first), or wait for a condition with Monitor and an `until` loop. A plain `sleep` is refused.
 - Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
@@ -115,8 +107,7 @@ when written; check it still holds before relying on it, and fix this file when 
 - `livetree init` reads the `init` section from the primary checkout's `.ltconf`, `/home/avinoam/code/notebook-rust`,
   not the worktree's own, while `livetree task` reads the worktree's. Keep the primary checkout on `main`, fast-forwarded
   to `origin/main`: on 2 December 2026 it was switched to a `main` from before the `init` section, and every
-  `livetree init` then failed with ".ltconf must define an init section". `.githooks/post-checkout` warns when the
-  primary checkout's `.ltconf` has no `init` section.
+  `livetree init` then failed with ".ltconf must define an init section".
 - The disk is btrfs, mounted `noatime`, so a file's access time says nothing about its use, and tools that trim by
   it, such as `cargo sweep`, would remove builds still in use. Cargo keeps every build of a crate it ever made, one
   for each set of dependencies, so a `target` grows without end: the primary checkout's reached 42 GB in two days,

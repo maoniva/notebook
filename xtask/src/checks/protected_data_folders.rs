@@ -22,7 +22,7 @@ pub const CHECK: Check = Check {
 const LIST_FILE: &str = "tools/protected-data-folders.txt";
 const IDENTIFIER_MARK: &str = "identifier";
 const SCANNED_FOLDERS: &[&str] = &["tools/", "xtask/", "crates/", "apps/"];
-const HOOKS_FOLDER: &str = ".githooks";
+const WORKFLOWS_FOLDER: &str = ".github/workflows";
 const SKIPPED_EXTENSIONS: &[&str] = &["md"];
 const HASH_COMMENT_EXTENSIONS: &[&str] = &["sh", "py", "toml", "yml", "yaml"];
 const RUST_EXTENSION: &str = "rs";
@@ -85,7 +85,7 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
         violations.extend(named_folders(&file.path, &lines, &prefixes));
         violations.extend(unguarded_script(&file.path, &lines));
     }
-    for (path, text) in hook_files(workspace.root())? {
+    for (path, text) in workflow_files(workspace.root())? {
         let lines = hash_commented_lines(&text);
         violations.extend(named_folders(&path, &lines, &prefixes));
     }
@@ -121,14 +121,14 @@ fn read_prefixes(root: &Path) -> Result<Vec<Prefix>, String> {
     Ok(prefixes)
 }
 
-fn hook_files(root: &Path) -> Result<Vec<(String, String)>, String> {
-    let Ok(entries) = std::fs::read_dir(root.join(HOOKS_FOLDER)) else {
+fn workflow_files(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let Ok(entries) = std::fs::read_dir(root.join(WORKFLOWS_FOLDER)) else {
         return Ok(Vec::new());
     };
     let mut files = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|error| format!("cannot read {HOOKS_FOLDER}: {error}"))?;
-        let path = format!("{HOOKS_FOLDER}/{}", entry.file_name().to_string_lossy());
+        let entry = entry.map_err(|error| format!("cannot read {WORKFLOWS_FOLDER}: {error}"))?;
+        let path = format!("{WORKFLOWS_FOLDER}/{}", entry.file_name().to_string_lossy());
         if let Ok(text) = std::fs::read_to_string(entry.path()) {
             files.push((path, text));
         }

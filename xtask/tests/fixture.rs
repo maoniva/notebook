@@ -228,12 +228,21 @@ impl Fixture {
     }
 
     pub fn check(&self, checks: &[&str]) -> CheckOutcome {
+        self.check_with_environment(checks, &[])
+    }
+
+    pub fn check_with_environment(
+        &self,
+        checks: &[&str],
+        environment: &[(&str, &str)],
+    ) -> CheckOutcome {
         self.write();
         let output = in_folder_repository(&mut Command::new(env!("CARGO_BIN_EXE_xtask")))
             .arg("check")
             .args(checks)
             .current_dir(&self.root)
             .env("CARGO_TARGET_DIR", self.root.join("target"))
+            .envs(environment.iter().copied())
             .output()
             .unwrap();
         CheckOutcome {

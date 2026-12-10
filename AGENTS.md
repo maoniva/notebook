@@ -42,9 +42,17 @@ Run these from the repository root.
 | Command | What it does |
 |---|---|
 | `livetree task build`, `test`, `lint`, `format` | Build, test through `cargo-nextest`, check formatting and clippy, format |
-| `livetree task precheck` | The step before `verify`, after each change: formatting, the checks that read sources, and clippy on the changed crates, reporting every failure in one run |
+| `livetree task precheck` | After each change and before each push: formatting, the checks that read sources, and clippy on the changed crates, reporting every failure in one run |
 | `livetree task check` | Every check of the architecture's rules; `cargo xtask check <name>` runs one |
-| `livetree task verify` | Formatting, clippy, every check and the tests; a push of any branch runs it first, and a merge of a pull request is refused unless it passed on the head with nothing uncommitted |
+| `livetree task verify` | Formatting, clippy, every check and the tests, as the pull request's `verify` job runs them; for running by hand |
+
+GitHub checks every pull request (`.github/workflows/checks.yml`): `verify`, `drive`, `end-to-end`, the sync Worker's
+tests when sync changes, and each commit's message. A pull request into `main`, a `phase-*` or a `spec-*` branch
+merges only when all pass, and those branches take no plain pushes. So run `livetree task precheck` after each change,
+push, open the pull request and let GitHub run the rest; don't run `verify`, `drive` or `end-to-end` in full yourself.
+When a job fails, read its log (`gh run view <run> --log-failed`) and rerun only the failing test (`livetree task --
+cargo nextest run -p <crate> <test>`) or script (`livetree task drive -- <script>`) here until it passes, then push
+again.
 
 `docs/tasks.md` has every other task and tool, each in full with its arguments: running the real program under a
 virtual screen (`drive`, `end-to-end`, `screenshot`), measuring speed, the sync Worker, generated libraries and runs,

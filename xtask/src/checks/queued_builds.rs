@@ -10,7 +10,7 @@ use shell_words::{ShellCommand, ShellWord, simple_commands};
 pub const CHECK: Check = Check {
     name: "queued-builds",
     rule: 13,
-    summary: "a script under tools/ or .githooks/ runs a heavy cargo command only inside livetree's queue",
+    summary: "a script under tools/ runs a heavy cargo command only inside livetree's queue",
     limits: Some(
         "a cargo command inside a quoted string, such as one given to sh -c or ssh, and tools that are not shell \
          scripts",
@@ -26,7 +26,6 @@ const HEAVY_CARGO_COMMANDS: &[&str] = &[
 const VERSION_OPTIONS: &[&str] = &["--version", "-V"];
 const CARGO_OPTIONS_WITH_VALUES: &[&str] = &["--color", "--config", "--explain", "-C", "-Z"];
 const TOOLS_FOLDER: &str = "tools";
-const HOOKS_FOLDER: &str = ".githooks";
 const TASKS_FILE: &str = ".ltconf";
 const TASKS_KEY: &str = "tasks:";
 const SHELLS: &[&str] = &["sh", "bash", "dash", "zsh"];
@@ -88,7 +87,6 @@ fn read_scripts(workspace: &Workspace) -> Result<Vec<Script>, String> {
         .filter(|file| file.path.starts_with(&format!("{TOOLS_FOLDER}/")))
         .map(|file| (file.path.clone(), file.text.clone()))
         .collect();
-    files.extend(read_hooks(workspace.root())?);
     files.sort();
     Ok(files
         .into_iter()
@@ -99,21 +97,6 @@ fn read_scripts(workspace: &Workspace) -> Result<Vec<Script>, String> {
             path,
         })
         .collect())
-}
-
-fn read_hooks(root: &Path) -> Result<Vec<(String, String)>, String> {
-    let Ok(entries) = std::fs::read_dir(root.join(HOOKS_FOLDER)) else {
-        return Ok(Vec::new());
-    };
-    let mut hooks = Vec::new();
-    for entry in entries {
-        let entry = entry.map_err(|error| format!("cannot read {HOOKS_FOLDER}: {error}"))?;
-        let path = format!("{HOOKS_FOLDER}/{}", entry.file_name().to_string_lossy());
-        if let Ok(text) = std::fs::read_to_string(entry.path()) {
-            hooks.push((path, text));
-        }
-    }
-    Ok(hooks)
 }
 
 fn is_shell_script(path: &str, text: &str) -> bool {
