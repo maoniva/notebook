@@ -677,7 +677,7 @@ fn plus_bars(display_list: &DisplayList) -> Vec<Rect> {
 }
 
 #[test]
-fn a_plus_button_draws_on_the_device_pixels_as_the_old_row_s_at_each_device_scale() {
+fn a_plus_on_a_button_draws_on_the_device_pixels_as_the_old_row_s_at_each_device_scale() {
     for scale in [1.0, 2.0, 3.0] {
         let mut app = started_app(bar_with_a_plus, Size::new(400.0, 200.0), scale);
         let mut row = Row::new(vec![Button::plus("Add")], Theme::LIGHT);
@@ -702,7 +702,7 @@ fn a_plus_button_draws_on_the_device_pixels_as_the_old_row_s_at_each_device_scal
 }
 
 #[test]
-fn a_plus_button_is_drawn_again_when_the_device_scale_changes() {
+fn a_plus_on_a_button_is_drawn_again_when_the_device_scale_changes() {
     let mut app = started_app(bar_with_a_plus, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
 

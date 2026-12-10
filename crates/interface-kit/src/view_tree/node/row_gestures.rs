@@ -124,7 +124,7 @@ impl<A: Clone + 'static> Node<A> {
                 self.press.as_ref().map(|press| PressTarget {
                     path: self.path,
                     action: &press.action,
-                    haptic: self.haptic_on_press,
+                    haptic: self.press_taking.haptic,
                     is_row: self.row_key.is_some(),
                 })
             })

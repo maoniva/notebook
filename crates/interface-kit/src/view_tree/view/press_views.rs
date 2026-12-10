@@ -117,9 +117,6 @@ impl<A> View<A> {
         self
     }
 
-    /// The view sending a finger's press anywhere on it, its padding and gaps included, to the view inside it whose
-    /// column the finger is in, split halfway across each gap between the views that take a press, laid side by side
-    /// in order. A press that sends on its release follows the finger by the same columns.
     #[must_use]
     pub(crate) const fn finger_presses_in_columns(mut self) -> Self {
         self.press_taking.finger_presses = FingerPresses::InTheNearestColumn;

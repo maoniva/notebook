@@ -40,7 +40,6 @@ pub struct HeldView<A> {
 }
 
 impl<A> ReleasePress<A> {
-    /// A press on a disabled view, which is taken until it is let go and holds no view.
     pub(super) const fn holding_nothing(pointer: PointerId) -> Self {
         Self {
             pointer,
@@ -112,8 +111,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    /// Lets go of the view a release press holds once that view is disabled; the press stays the views' until its
-    /// pointer lifts.
     pub(super) fn let_go_of_release_press_on_a_disabled_view(&mut self) {
         if let Some(press) = &mut self.release_press
             && let Some(view) = &press.view
