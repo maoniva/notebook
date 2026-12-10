@@ -5,11 +5,11 @@ use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     App, ClippedPlace, HostEventKind, PasteControl, PlatformPasteControl, PlatformViewSlot,
 };
-use interface_kit::{LayerKind, View, column, component, leaf, paste_control_slot};
+use interface_kit::{KitApp, LayerKind, View, column, component, leaf, paste_control_slot};
 use reactive_values::Reactive;
 
 use crate::own_text_input::{OneWord, OwnInputHolder};
-use crate::view_tree::{Action, Values, at, frame_at, rect, sized, started_app_on, state};
+use crate::view_tree::{Action, Model, Values, at, frame_at, rect, sized, started_app_on, state};
 
 const PASTE_CONTROL: PlatformPasteControl = PlatformPasteControl {
     place: ClippedPlace {
@@ -147,6 +147,14 @@ fn no_selection_views_slot_follows_a_leaf_that_holds_no_text_input() {
     );
 }
 
+fn drawn_with_its_branch_left_out() -> KitApp<Model, Values, Action> {
+    let mut app = started_app_on(holding_branch, iphone_like(true, PasteControl::Platform));
+    for millis in 0..4 {
+        app.draw_frame(frame_at(millis));
+    }
+    app
+}
+
 fn holding_branch(_: &Values) -> View<Action> {
     column((
         column(()).style(sized(100.0, 40.0)),
@@ -155,12 +163,8 @@ fn holding_branch(_: &Values) -> View<Action> {
 }
 
 #[test]
-fn a_branch_holding_a_slot_keeps_it_and_stays_no_layer_in_frames_after_which_nothing_changed_and_moves_it_with_the_app_area()
- {
-    let mut app = started_app_on(holding_branch, iphone_like(true, PasteControl::Platform));
-    for millis in 0..4 {
-        app.draw_frame(frame_at(millis));
-    }
+fn a_branch_holding_a_slot_keeps_it_and_stays_no_layer_in_frames_after_which_nothing_changed() {
+    let mut app = drawn_with_its_branch_left_out();
 
     let frame = app.draw_frame(frame_at(10));
 
@@ -174,6 +178,11 @@ fn a_branch_holding_a_slot_keeps_it_and_stays_no_layer_in_frames_after_which_not
     );
     let root = root(&frame.display_list);
     assert_eq!(group(&root.items.items()[1]).layer, None);
+}
+
+#[test]
+fn a_branch_holding_a_slot_moves_it_when_the_app_area_changes() {
+    let mut app = drawn_with_its_branch_left_out();
 
     let mut narrower = iphone_like(true, PasteControl::Platform);
     narrower.area.size = Size::new(150.0, 300.0);

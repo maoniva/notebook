@@ -113,9 +113,9 @@ impl LayerContent {
         self.covered = Some(self.covered.map_or(rect, |covered| covered.union(rect)));
     }
 
-    /// Adds what views drawn as part of this layer added up to apart, their stamps and what they cover, from `place` in
-    /// this one: those of a branch of the view tree, or of a layer declared inside this one that holds a platform view
-    /// slot.
+    /// Adds the stamps and the covered rectangle that some views drawn as part of this layer added up to on their own,
+    /// from `place` in this one: a branch of the view tree, or a layer declared inside this one that holds a platform
+    /// view slot.
     pub fn take_in(&mut self, inner: &Self, place: Point) {
         self.note_stamp(inner.newest_stamp);
         if let Some(covered) = inner.covered {

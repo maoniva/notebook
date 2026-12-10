@@ -859,32 +859,32 @@ each was presented in one frame. The after reports are kept in
 
 ### A typed key with the unchanged branches left out of the frame's walks
 
-Measured on 10 December 2026 by ticket #668, on Linux with the build switch `part-timing` on, within a quarter of an
+Measured on 10 December 2026 by ticket #668, on Linux with the build switch `part-timing` on, within an
 hour, at load averages of 3 to 6 over five minutes. "Before" is `9e3dfbb5`, two runs of `livetree task speed-typing`;
-"after" is `ed469875`, three runs at one sitting. In every run 200 keys were typed and each was presented in one
+"after" is `a881ce7e`, three runs at one sitting. In every run 200 keys were typed and each was presented in one
 frame. The reports are kept in `/var/tmp/notebook-rust/speed-typing-branches-668`.
 
 | Milliseconds | Before | After |
 |---|---|---|
-| Handling the key: the edit, median | 1.86, 1.88 | 1.83, 1.99, 1.87 |
-| The frame's app part, median | 1.31, 1.29 | 0.76, 0.79, 0.75 |
-| The work for one keystroke, median | 3.21, 3.25 | 2.59, 2.77, 2.65 |
-| The work for one keystroke, 95 in 100 within | 3.68, 3.58 | 3.18, 3.11, 3.04 |
+| Handling the key: the edit, median | 1.86, 1.88 | 1.90, 1.94, 1.85 |
+| The frame's app part, median | 1.31, 1.29 | 0.76, 0.79, 0.76 |
+| The work for one keystroke, median | 3.21, 3.25 | 2.68, 2.78, 2.63 |
+| The work for one keystroke, 95 in 100 within | 3.68, 3.58 | 3.17, 3.22, 3.41 |
 
 | Part, median in milliseconds | Before | After |
 |---|---|---|
-| `layout` | 0.395, 0.381 | 0.068, 0.071, 0.066 |
+| `layout` | 0.395, 0.381 | 0.067, 0.070, 0.066 |
 | `view_tree_update` inside it | 0.076, 0.074 | 0.044, 0.045, 0.043 |
-| `display_list` | 0.238, 0.233 | 0.041, 0.042, 0.040 |
-| `keep_frame_copy` | 0.062, 0.060 | 0.022, 0.023, 0.022 |
-| `show_focus` | 0.073, 0.072 | 0.081, 0.082, 0.079 |
-| `gather_drawn_again` | 0.018, 0.018 | 0.025, 0.026, 0.025 |
+| `display_list` | 0.238, 0.233 | 0.041, 0.042, 0.041 |
+| `keep_frame_copy` | 0.062, 0.060 | 0.022, 0.023, 0.021 |
+| `show_focus` | 0.073, 0.072 | 0.079, 0.080, 0.078 |
+| `gather_drawn_again` | 0.018, 0.018 | 0.025, 0.025, 0.025 |
 
 - **What was cut.** The walks of the layout and of drawing leave out each branch of the tree nothing changed
   (`docs/design/components.md`, "The frame"). Keeping the frame takes less too, since freeing the one before it frees
   only the groups drawn again. The two parts that still visit every view, `show_focus` and `gather_drawn_again`, take a
   little longer, likely because the walks that ran before them brought the views into the processor's cache.
-- **What is left.** The work for one keystroke is 0.04 to 0.18 ms over its budget of 3 ms for 95 in 100 keys. #560
+- **What is left.** The work for one keystroke is 0.17 to 0.41 ms over its budget of 3 ms for 95 in 100 keys. #560
   measures the whole once #669 has merged.
 - **The Mac** was not measured: no conclusion here waits on it.
 

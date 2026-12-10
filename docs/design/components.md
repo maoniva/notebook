@@ -936,19 +936,20 @@ to give it back.
   that goes raises its layer's content number.
 - **Branches left out** (#668). The frame's walks of the tree, the two of the layout and the one that draws it, leave
   out a branch nothing changed: the view of a component or of a list's row, and every view inside it. Asking each view
-  what it read is itself a walk, so each such view keeps a flat list of the reactive values and worker values its branch
-  was last worked out from, through any derived values between (`reactive_values::GatheredReads`), and a branch inside it
-  keeps its own. The list is gathered again in the frame that draws the branch after a value in it changed, and in every
-  frame that draws it while a view in it is a scroll view or is out of sight, since one coming into sight reads values
-  it had not. A branch is visited when a value in its list has a newer stamp than the walk's last visit; when its
-  laid-out place or size changes; when its parent's place does, with the part of the app area that shows there, the
-  host's state and whether a view around it is out of reach; when the scale or the leaf the selection views follow
-  changes; and in the frame's later walks once an earlier one visited it. The walk that draws gives the last frame's
-  group again, with the stamps and the covered rectangle it added to its layer. Dropping any scope that held values
-  counts as a change of every list, since a value between may be gone. The frame's time is in a list only while the branch's last run read it, so a branch that has come
-  to rest is left out. Three things move without a value in the list changing, so a branch that holds one is visited in
-  every frame while it does: a list's row gliding into place, a scroll view whose host's scroller is not settled, and an
-  overlay mounted from inside it, open or going.
+  what it read is itself a walk, so each such view keeps a flat list of the reactive values and worker values its
+  branch was last worked out from, through any derived values between (`reactive_values::GatheredReads`), and a branch
+  inside it keeps its own. The list is gathered again in the frame that draws the branch after a value in it changed,
+  and in every frame that draws it while a view in it is a scroll view or is out of sight, since one coming into sight
+  reads values it had not. It is stamped from the branch's update walk, so that a value written while the branch is
+  placed or drawn gathers it again. A branch is visited when a value in its list has a newer stamp than the walk's last
+  visit; when its laid-out place or size changes; when its parent's place does, with the part of the app area that
+  shows there, the host's state and whether a view around it is out of reach; when the scale or the leaf the selection
+  views follow changes; and in the frame's later walks once an earlier one visited it. The walk that draws gives the
+  last frame's group again, with the stamps and the covered rectangle it added to its layer. Dropping any scope that
+  held values counts as a change of every list, since a value between may be gone. The frame's time is in a list only
+  while the branch's last run read it, so a branch that has come to rest is left out. Three things move without a value
+  in the list changing, so a branch that holds one is visited in every frame while it does: a list's row gliding into
+  place, a scroll view whose host's scroller is not settled, and an overlay mounted from inside it, open or going.
 - **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner
   layer's views and group numbers, but note its size and its shown-when value, since those move the views after it. That is right only for a renderer that keeps the inner layer as its own
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
