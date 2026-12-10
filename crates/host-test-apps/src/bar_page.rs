@@ -1,7 +1,8 @@
 use geometry::{Insets, Point};
+use host_contract::ScrollerName;
 use interface_kit::{
-    BarSegment, Button, Letters, Role, Style, TextLook, Theme, View, bar, bar_button, bar_divider,
-    bar_segmented_control, column, text, with_kit_fonts,
+    BarScroll, BarSegment, Button, Letters, Property, Role, Style, TextLook, Theme, View, bar,
+    bar_button, bar_divider, bar_segmented_control, column, scrolled_bar, text, with_kit_fonts,
 };
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::TextStyle;
@@ -17,6 +18,14 @@ pub enum BarPageButton {
     Italic,
     /// The worded button "Clear".
     Clear,
+    /// The narrow bar's button "Underline", which shows "U".
+    Underline,
+    /// The narrow bar's button "Strikethrough", which shows "S".
+    Strikethrough,
+    /// The narrow bar's worded button "Select All".
+    SelectAll,
+    /// The narrow bar's worded button "Cut".
+    Cut,
     /// The segment "Large Heading", which shows "T1" and is chosen by its press.
     LargeHeading,
     /// The segment "Small Heading", which shows "T2" and is chosen by its press.
@@ -33,6 +42,10 @@ impl BarPageButton {
             Self::Bold => "Bold",
             Self::Italic => "Italic",
             Self::Clear => "Clear",
+            Self::Underline => "Underline",
+            Self::Strikethrough => "Strikethrough",
+            Self::SelectAll => "Select All",
+            Self::Cut => "Cut",
             Self::LargeHeading => "Large Heading",
             Self::SmallHeading => "Small Heading",
             Self::Body => "Body",
@@ -46,13 +59,25 @@ impl BarPageButton {
             Self::LargeHeading => Some(0),
             Self::SmallHeading => Some(1),
             Self::Body => Some(2),
-            Self::Bold | Self::Italic | Self::Clear => None,
+            Self::Bold
+            | Self::Italic
+            | Self::Clear
+            | Self::Underline
+            | Self::Strikethrough
+            | Self::SelectAll
+            | Self::Cut => None,
         }
     }
 }
 
 /// Where the bar page's bar has its top left corner.
 pub const BAR_PAGE_BAR: Point = Point::new(20.0, 20.0);
+
+/// Where the bar page's narrow bar has its top left corner.
+pub const BAR_PAGE_NARROW_BAR: Point = Point::new(20.0, 140.0);
+
+/// How wide the bar page's narrow bar is.
+pub const BAR_PAGE_NARROW_BAR_WIDTH: f32 = 100.0;
 
 /// What the bar page's views read: the button pressed last, whether "Bold" is shown on, and the segment chosen.
 #[derive(Clone, Copy, Debug)]
@@ -75,6 +100,51 @@ fn lettered(label: &str, letters: &str) -> Button {
     })
 }
 
+fn worded(word: &str) -> Button {
+    with_kit_fonts(|fonts| Button::worded(fonts, word, &Theme::LIGHT))
+}
+
+fn pressing_button(
+    name: &'static str,
+    shown: Button,
+    on: impl Property<bool> + Copy,
+    pressed: BarPageButton,
+) -> View<ControlsAction> {
+    bar_button(name, Theme::LIGHT, shown, on).on_release(ControlsAction::BarPressed(pressed))
+}
+
+fn narrow_bar() -> View<ControlsAction> {
+    let theme = Theme::LIGHT;
+    let button = |name, shown, pressed| pressing_button(name, shown, false, pressed);
+    scrolled_bar(
+        theme,
+        BAR_PAGE_NARROW_BAR,
+        BarScroll {
+            scroller: ScrollerName("narrow bar"),
+            width: BAR_PAGE_NARROW_BAR_WIDTH,
+            offset_kept_in: None,
+        },
+        vec![
+            button(
+                "underline button",
+                lettered("Underline", "U"),
+                BarPageButton::Underline,
+            ),
+            button(
+                "strikethrough button",
+                lettered("Strikethrough", "S"),
+                BarPageButton::Strikethrough,
+            ),
+            button(
+                "select all button",
+                worded("Select All"),
+                BarPageButton::SelectAll,
+            ),
+            button("cut button", worded("Cut"), BarPageButton::Cut),
+        ],
+    )
+}
+
 fn segment(name: &'static str, text: &str, button: BarPageButton) -> BarSegment<ControlsAction> {
     BarSegment {
         name,
@@ -92,10 +162,11 @@ fn pressed_words(pressed: Option<BarPageButton>) -> String {
 
 /// The bar page: a bar of the kit's views at [`BAR_PAGE_BAR`], named `bar`, holding "Bold", "Italic", a divider,
 /// "Clear" and a segmented control of "Large Heading", "Small Heading" and "Body", and below it the words "Nothing
-/// Pressed", or "Pressed" and the button pressed last, named `pressed words`.
+/// Pressed", or "Pressed" and the button pressed last, named `pressed words`. Below them a bar
+/// [`BAR_PAGE_NARROW_BAR_WIDTH`] wide at [`BAR_PAGE_NARROW_BAR`], whose scroller is `narrow bar`, scrolls "Underline",
+/// "Strikethrough", "Select All" and "Cut" sideways.
 pub fn bar_page(values: BarPageValues) -> View<ControlsAction> {
     let theme = Theme::LIGHT;
-    let clear = with_kit_fonts(|fonts| Button::worded(fonts, "Clear", &theme));
     let shown_words = derived("bar pressed words", move || {
         pressed_words(values.pressed.get())
     });
@@ -104,13 +175,20 @@ pub fn bar_page(values: BarPageValues) -> View<ControlsAction> {
             theme,
             BAR_PAGE_BAR,
             vec![
-                bar_button("bold button", theme, lettered("Bold", "B"), values.bold_on)
-                    .on_release(ControlsAction::BarPressed(BarPageButton::Bold)),
-                bar_button("italic button", theme, lettered("Italic", "I"), false)
-                    .on_release(ControlsAction::BarPressed(BarPageButton::Italic)),
+                pressing_button(
+                    "bold button",
+                    lettered("Bold", "B"),
+                    values.bold_on,
+                    BarPageButton::Bold,
+                ),
+                pressing_button(
+                    "italic button",
+                    lettered("Italic", "I"),
+                    false,
+                    BarPageButton::Italic,
+                ),
                 bar_divider(theme),
-                bar_button("clear button", theme, clear, false)
-                    .on_release(ControlsAction::BarPressed(BarPageButton::Clear)),
+                pressing_button("clear button", worded("Clear"), false, BarPageButton::Clear),
                 bar_segmented_control(
                     theme,
                     values.chosen_segment,
@@ -125,6 +203,7 @@ pub fn bar_page(values: BarPageValues) -> View<ControlsAction> {
         text(TextLook::WORDS, shown_words)
             .named("pressed words")
             .describe(Role::Text, shown_words),
+        narrow_bar(),
     ))
     .style(Style {
         padding: Insets::new(76.0, 20.0, 20.0, 20.0),
