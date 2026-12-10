@@ -1,4 +1,4 @@
-# Every control names its role and its label (`docs/design/controls.md`, "Roles and labels"), and a script presses
+# Every control names its role and its label (`docs/design/components.md`, "Roles and labels"), and a script presses
 # a toolbar control by them, at the middle of where the app describes it. At the root the notebook view is a text
 # area labelled "Notebook" over the whole app area, focused while the window is. With a mouse the toolbar is a group
 # labelled "Toolbar", floating at 12 242, 326 by 36 (`toolbar-every-control`), holding a button for the list control,

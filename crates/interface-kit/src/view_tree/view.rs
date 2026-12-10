@@ -5,7 +5,7 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{HitKind, HostTime, KeyEvent, PointerEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
-use crate::describing::{ControlDescription, ControlDescriptions, ControlId, ControlStates, Role};
+use crate::describing::{ControlId, ControlStates, Role};
 use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
@@ -42,15 +42,8 @@ pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 /// What a view following the pointer sends for each of the pointer's events it is given.
 pub type OnPointer<A> = Rc<dyn Fn(PointerEvent, HostTime) -> Sent<A>>;
 
-/// The controls a view describes from a property.
-pub type DescribedFrom = Box<dyn Fn() -> ControlDescriptions>;
-
 /// What a view sends for a key that reaches it, if anything.
 pub type OnKey<A> = Rc<dyn Fn(&KeyEvent) -> Option<Sent<A>>>;
-
-/// What a view sends for a key sent to one of the controls it describes from a property, given that control's
-/// description, if anything.
-pub type OnDescribedKey<A> = Rc<dyn Fn(&ControlDescription, &KeyEvent) -> Option<Sent<A>>>;
 
 /// Where a view's descriptions go: in the group it is described in, if not the nearest described view around it, and
 /// whether before its siblings' or in tree order.
@@ -93,10 +86,8 @@ pub struct View<A> {
     pub(crate) press: Option<ViewPressParts<A>>,
     pub(crate) press_taking: PressTaking,
     pub(crate) on_key: Option<OnKey<A>>,
-    pub(crate) on_described_key: Option<OnDescribedKey<A>>,
     pub(crate) on_pointer: Option<OnPointer<A>>,
     pub(crate) on_any_pointer: Option<fn(PointerEvent, HostTime) -> A>,
-    pub(crate) described_from: Option<DescribedFrom>,
     pub(crate) on_secondary_press: Option<OnSecondaryPress<A>>,
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
@@ -148,10 +139,8 @@ impl<A> View<A> {
             press: None,
             press_taking: PressTaking::PLAIN,
             on_key: None,
-            on_described_key: None,
             on_pointer: None,
             on_any_pointer: None,
-            described_from: None,
             on_secondary_press: None,
             description: None,
             hit_kind: None,

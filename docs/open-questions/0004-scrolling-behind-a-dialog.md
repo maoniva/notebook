@@ -3,15 +3,15 @@
 **Comes up again when:** the owner scrolls the notebook under a dialog on the Mac and minds it; or the host contract
 gains a way to switch a scroller off for a while, for any other reason.
 
-**The question:** a dialog takes every key and every press while it shows (`docs/design/controls.md`, "The
+**The question:** a dialog takes every key and every press while it shows (`docs/design/components.md`, "The
 dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
 
 **What happens now:**
 
 - On Linux, where the app makes the scrolling, the app takes the scroll events and gives none to a scroll view while
   a dialog shows.
-- On iOS the app answers `HitKind::Toolbar` everywhere while a dialog shows, so the notebook's scroll view lets no
-  pan begin.
+- On iOS the dialog answers `HitKind::Control` everywhere but over its field's text, and that kind lets a finger's
+  swipe scroll what lies under it, so the notebook's scroll view may scroll under the scrim. It was not tried.
 - On the Mac the platform's scroll views take a wheel's and a trackpad's events before the app sees them, so the
   notebook and the note list still scroll under the scrim. Nothing can be pressed or typed there, and the dialog
   does not move.

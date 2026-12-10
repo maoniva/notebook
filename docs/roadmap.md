@@ -140,7 +140,7 @@ Not planned and not approved:
 - Translation and other model features.
 - Screen reader support. Phase 2 gives every control a role and a label, and since Phase 3.2 each view describes
   itself and the kit gathers the descriptions from the view tree (`docs/design/components.md`, "Describing");
-  publishing them to the platform is its own phase (`docs/design/controls.md`, "What publishing them would need").
+  publishing them to the platform is its own phase (`docs/design/components.md`, "What publishing them would need").
 - More platforms: Android, the web and Windows.
 - More than one window, and drag and drop between the app and other apps.
 - Native controls on iOS, such as the toolbar, which the owner may want to try.

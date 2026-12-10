@@ -1,11 +1,11 @@
-//! What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from interface
-//! kit controls that name actions.
+//! What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the
+//! interface kit's views, whose presses send actions.
 //!
 //! `docs/design/sidebars.md` holds the design. The [`NotesSidebarHeader`] holds the New Note button. The
 //! [`NoteList`] is the kit's list with a row for each note of the notebook, its note preview over a date; a press on
 //! a row names the action that goes to its note. The [`NotebookSwitcher`] at the sidebar's foot shows the current
 //! notebook's name and note count and opens a menu of every notebook, with the items that make, rename and delete
-//! one, each through a [`NotebookDialog`]. The search field below the header searches the note list, whose rows
+//! one, each through a [`NotesSidebarDialog`]. The search field below the header searches the note list, whose rows
 //! are then the notes found, each over a [`search_snippet`]. Where the sidebar lies and how it moves is the interface
 //! kit's panes on a phone's strip and its side panels beside the notebook view.
 
