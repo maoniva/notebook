@@ -317,25 +317,11 @@ impl NotebookShell {
         Some(WarmUpView { time, shown, kept })
     }
 
-    /// Draws over `display_list`, the frame of `view`, the dialog or the look of a control the view shows, and puts
-    /// the shell back as it was before [`Self::set_up_warm_up_view`].
+    /// Draws over `display_list`, the frame of `view`, the look of a control the view shows, and puts the shell back as it was before [`Self::set_up_warm_up_view`].
     pub fn finish_warm_up_view(&mut self, view: WarmUpView, display_list: &mut DisplayList) {
         let WarmUpView { time, shown, kept } = view;
-        if let Some(state) = self.host_state {
-            match shown {
-                Some(Shown::Opened(Opened::NoteDialog)) => {
-                    self.draw_note_dialog(state, time, display_list);
-                }
-                Some(Shown::Opened(Opened::WrittenDayCalendar))
-                    if state.abilities.primary_pointer == PointerKind::Finger =>
-                {
-                    self.draw_written_date_dialog(state, time, display_list);
-                }
-                Some(Shown::ControlLook(look)) => {
-                    self.draw_control_look(look, state, time, display_list);
-                }
-                _ => {}
-            }
+        if let (Some(state), Some(Shown::ControlLook(look))) = (self.host_state, shown) {
+            self.draw_control_look(look, state, time, display_list);
         }
         self.sidebars = kept.sidebars;
         if let Some((panels, moment)) = self.sidebars.started_side_panels().zip(kept.side_panels) {
@@ -390,7 +376,7 @@ impl NotebookShell {
     fn open_for_warm_up(&mut self, opened: Opened, time: HostTime) {
         match opened {
             Opened::NoteOrderMenu => self.open_note_order_menu(false),
-            Opened::NoteDialog => {}
+            Opened::NoteDialog => self.open_note_dialog_for_warm_up(time),
             Opened::WrittenDayCalendar => self.open_written_day_calendar_for_warm_up(time),
         }
     }

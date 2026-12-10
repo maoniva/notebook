@@ -51,7 +51,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn stamp_and_lay_out_at(&mut self, time: HostTime) {
-        set_current_frame_time(self.frame.time, time);
+        set_current_frame_time(self.frame.time, self.now);
         self.frame.time.set(time);
         self.stamp();
         if let Some(state) = self.state {

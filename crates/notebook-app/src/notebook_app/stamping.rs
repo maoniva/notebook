@@ -28,6 +28,10 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
         |held| held.as_slice() == shell.info_sidebar_notes(),
         || shell.info_sidebar_notes().to_vec(),
     );
+    values.warm_up_dialog.set_when_changed(
+        |held| held.as_ref() == shell.warm_up_dialog(),
+        || shell.warm_up_dialog().cloned(),
+    );
     values.sidebars_on_strip.set(shell.sidebars_on_strip());
     values.strip_pan_may_start.set(shell.strip_pan_may_start());
     values.sidebars_beside.set(shell.sidebars_beside());

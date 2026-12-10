@@ -41,6 +41,7 @@ pub struct ShownSidebars {
     pub(super) info_sidebar_notes: Vec<notebook_info_sidebar::HeaderNote>,
     pub(super) info_sidebar_look: notebook_info_sidebar::InfoSidebarLook,
     pub(super) note_actions: Option<notebook_info_sidebar::NoteActionsOverlay>,
+    pub(super) warm_up_dialog: Option<interface_kit::DialogContent>,
     pub(super) note_actions_asks: Option<notebook_notes_sidebar::NoteDialogAsks>,
     pub(super) chrome: super::chrome_fading::ChromeFading,
     pub(super) note_row_menu: Option<notebook_notes_sidebar::NoteRowMenu>,
