@@ -1,6 +1,6 @@
 use geometry::{Point, Rect, Size};
 use interface_kit::{BarButtonContent, BarItemSized, Theme, View, bar, bar_button, bar_size};
-use reactive_values::{Mapped, Reactive};
+use reactive_values::Reactive;
 
 pub const NEW_NOTE_BUTTON: &str = "new note";
 
@@ -81,10 +81,6 @@ impl NewNoteBarValues {
         self.opacity.set(look.opacity);
         self.on.set(look.on);
         self.out_of_reach.set(!look.takes_pointer);
-    }
-
-    pub fn drawn(self) -> Mapped<Reactive<u8>, u8, bool> {
-        self.opacity.map(|opacity| *opacity > 0)
     }
 
     /// The bar, whose button sends `pressed` when a press on it is let go over it, and for Return and Space.

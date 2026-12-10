@@ -75,8 +75,8 @@ impl NotebookShell {
     }
 
     pub(super) fn new_note_control_contains(&self, point: Point) -> bool {
-        let bar = self.new_note_bar();
-        bar.is_drawn() && bar.takes_pointer && bar.rect().contains(point)
+        self.new_note_bar()
+            .is_some_and(|bar| bar.takes_pointer && bar.rect().contains(point))
     }
 
     pub(super) fn advance_new_note_control(
@@ -97,21 +97,20 @@ impl NotebookShell {
         }
     }
 
-    /// How the new note control's bar looks, the notebook view's or the pull's, since an app has one or the other.
+    /// How the new note control's bar looks while it shows, the notebook view's or the pull's, since an app has one or
+    /// the other.
     #[must_use]
-    pub fn new_note_bar(&self) -> NewNoteBar {
+    pub fn new_note_bar(&self) -> Option<&NewNoteBar> {
         (self.new_note_control.shown.as_ref())
-            .map(|control| control.look)
-            .or(self.new_note_pull.look)
-            .filter(NewNoteBar::is_drawn)
-            .unwrap_or(NewNoteBar::HIDDEN)
+            .map(|control| &control.look)
+            .or(self.new_note_pull.look.as_ref())
+            .filter(|bar| bar.is_drawn())
     }
 
     /// Where the new note control's button is placed while its bar shows, or the pull's, or `None` when neither shows.
     #[must_use]
     pub fn drawn_new_note_control(&self) -> Option<Rect> {
-        let bar = self.new_note_bar();
-        bar.is_drawn().then(|| bar.button_rect())
+        self.new_note_bar().map(NewNoteBar::button_rect)
     }
 
     fn fade_new_note_control(&mut self, time: HostTime, shift: NotesShift) -> bool {
