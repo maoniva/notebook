@@ -42,8 +42,8 @@ impl PlacedNotesSidebar {
 
 impl NotebookShell {
     /// The values the notes sidebar's look and the notebook switcher's look are worked out from, made for them, each
-    /// written as the note list is placed, which is the only time the header, the search field and the notebook
-    /// switcher change.
+    /// written as the note list is placed, the only time the header, the search field and the notebook switcher
+    /// change, and as the warm-up puts the sidebars back.
     pub fn keep_placed_notes_sidebar(&mut self) -> PlacedNotesSidebar {
         let placed = PlacedNotesSidebar::of(&self.sidebars);
         self.placed_notes_sidebar = Some(placed);
@@ -51,7 +51,6 @@ impl NotebookShell {
     }
 
     pub(super) fn write_placed_notes_sidebar(&self) {
-        self.write_note_list_revisions();
         if let Some(placed) = self.placed_notes_sidebar {
             placed.write(&self.sidebars);
         }

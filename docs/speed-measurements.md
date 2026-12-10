@@ -531,10 +531,10 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
   toolbar's descriptions and the shell's four (#544); the note list's look is a derived value since #595, and the
   notes sidebar's look and the notebook switcher's since #597, worked out outside the stamp. The values it still
   builds on every stamp untimed (the toolbar's four placed rows, the notes sidebar's strip backing and the note list's
-  look's sources, the strip's fades over it and clones of its open menus and dialog), the facts it only copies and compares, and the rest of the stamp are no part
-  of their own, so their time is the stamp's less its parts. The composition, the search text and the info sidebar's
-  notes and look are compared in place with the values the app keeps and built only when they differ (#596), so no
-  part times them.
+  look's sources, the strip's fades over it and clones of its open menus and dialog), the facts it only copies and
+  compares, and the rest of the stamp are no part of their own, so their time is the stamp's less its parts. The
+  composition, the search text and the info sidebar's notes and look are compared in place with the values the app
+  keeps and built only when they differ (#596), so no part times them.
 - The Linux host times its own work around the app, each a part of its own (#556): `take_app_requests` of `WindowHost`
   after each event it passes the app and each frame, and wherever else the host takes the app's requests (after typing
   a key the app ignores, after the part `type_over_selection`, and in its input method's handling), its check for a

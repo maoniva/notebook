@@ -26,8 +26,13 @@ impl NotesSidebarValues {
             shared.borrow().notes_sidebar_opacity(),
         );
         let strip_backing = Reactive::new("strip backing", shared.borrow().strip_backing());
-        let menu_opener = note_list.notes_sidebar_menu_opener();
-        let paper = note_list.paper();
+        let sources = note_list.look_sources;
+        let menu_opener = derived("notes sidebar menu opener", move || {
+            sources.with(|sources| sources.notes_sidebar_menu.as_ref().map(|menu| menu.opener))
+        });
+        let paper = derived("notes sidebar paper", move || {
+            sources.with(|sources| sources.paper)
+        });
         let look = derived(NOTES_SIDEBAR_LOOK, move || {
             let note_order_menu_open = menu_opener.get() == Some(NotesSidebarMenuOpener::NoteOrder);
             placed.header.with(|header| {

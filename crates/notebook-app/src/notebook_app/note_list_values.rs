@@ -1,7 +1,6 @@
 use std::rc::Rc;
 
-use drawing::Colour;
-use notebook_notes_sidebar::{NoteListLook, NoteRow, NotesSidebarMenuOpener};
+use notebook_notes_sidebar::{NoteListLook, NoteRow};
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use super::SharedShell;
@@ -14,7 +13,7 @@ const NOTE_ROWS: &str = "note rows";
 pub(super) struct NoteListValues {
     pub(super) look: Derived<NoteListLook>,
     pub(super) rows: Derived<Vec<NoteRow>>,
-    look_sources: Reactive<NoteListLookSources>,
+    pub(super) look_sources: Reactive<NoteListLookSources>,
 }
 
 impl NoteListValues {
@@ -44,20 +43,6 @@ impl NoteListValues {
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
         self.look_sources.set(shell.note_list_look_sources());
-    }
-
-    pub(super) fn paper(self) -> Derived<Option<Colour>> {
-        let sources = self.look_sources;
-        derived("notes sidebar paper", move || {
-            sources.with(|sources| sources.paper)
-        })
-    }
-
-    pub(super) fn notes_sidebar_menu_opener(self) -> Derived<Option<NotesSidebarMenuOpener>> {
-        let sources = self.look_sources;
-        derived("notes sidebar menu opener", move || {
-            sources.with(|sources| sources.notes_sidebar_menu.as_ref().map(|menu| menu.opener))
-        })
     }
 
     pub(super) fn runs_of(self, name: &str) -> Option<u64> {

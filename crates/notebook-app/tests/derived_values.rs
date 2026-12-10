@@ -1,11 +1,12 @@
 use geometry::Point;
 use host_contract::{KeyState, ModifierKey, Modifiers, PointerPhase};
 use host_test::TestHost;
-use interface_kit::DescribesControls;
 use notebook_app::NotebookApp;
 use notebook_editor::OpenSidebars;
 
-use crate::support::{WIDE_WINDOW, character_key, mouse, open_small_library_with};
+use crate::support::{
+    WIDE_WINDOW, character_key, described_control, mouse, open_small_library_with,
+};
 
 const NOTE_ROWS: &str = "note rows";
 const NOTE_LIST_LOOK: &str = "note list look";
@@ -120,13 +121,7 @@ fn the_notes_sidebar_look_runs_only_when_a_source_changes_counted_by_the_app_as_
 }
 
 fn middle_of_control(host: &TestHost<NotebookApp>, control: &str) -> Point {
-    let descriptions = host.app().control_descriptions();
-    let rect = descriptions
-        .as_slice()
-        .iter()
-        .find(|description| description.id.control == control)
-        .expect("the control is described")
-        .rect;
+    let rect = described_control(host, control).rect;
     Point::new(
         rect.origin.x + rect.size.width / 2.0,
         rect.origin.y + rect.size.height / 2.0,

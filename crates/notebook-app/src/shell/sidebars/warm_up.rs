@@ -333,6 +333,7 @@ impl NotebookShell {
             }
         }
         self.sidebars = kept.sidebars;
+        self.write_note_list_revisions();
         self.write_placed_notes_sidebar();
         self.model = kept.model;
         self.wakes = kept.wakes;

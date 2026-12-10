@@ -37,7 +37,7 @@ impl NotebookShell {
     }
 
     /// The values the note list's rows and look are worked out again by, made for them, both written each time the note
-    /// list is placed, which is the only time its rows and look change.
+    /// list is placed, the only time its rows and look change, and as the warm-up puts the sidebars back.
     pub fn keep_note_list_revisions(&mut self) -> NoteListRevisions {
         let revisions = NoteListRevisions {
             rows: Reactive::new("note rows revision", self.note_rows_revision()),
@@ -90,6 +90,7 @@ impl NotebookShell {
 
     fn place_note_list(&mut self, time: HostTime, sample_notes: Option<&[NoteSummary]>) -> bool {
         let marked_row_moved = self.place_note_list_and_its_rows(time, sample_notes);
+        self.write_note_list_revisions();
         self.write_placed_notes_sidebar();
         marked_row_moved
     }
