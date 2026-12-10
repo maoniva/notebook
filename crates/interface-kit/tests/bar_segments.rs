@@ -428,6 +428,22 @@ fn a_mounted_control_shown_again_raises_the_segment_chosen_while_it_was_hidden_a
     assert!(!asks_for_a_frame_after_drawing(&mut app, 1120));
 }
 
+#[test]
+fn a_control_shown_again_mid_slide_ends_the_slide_at_once() {
+    let mut app = app_with(Some(0));
+
+    type_at(&mut app, 1000, "3");
+    app.draw_frame(frame_at(1000));
+    app.draw_frame(frame_at(1037));
+    type_at(&mut app, 1040, "s");
+
+    assert_eq!(
+        raised(&app.draw_frame(frame_at(1040))),
+        vec![raised_at(198.0)]
+    );
+    assert!(!asks_for_a_frame_after_drawing(&mut app, 1050));
+}
+
 fn described_segments(app: &SegmentsApp) -> Vec<(String, Rect, bool)> {
     app.control_descriptions()
         .as_slice()

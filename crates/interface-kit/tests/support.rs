@@ -131,7 +131,7 @@ pub fn drawn_by_the_old_row(row: &Row) -> DisplayList {
     items
 }
 
-/// The outline the pen follows of each focus ring a frame draws.
+/// The outline the pen follows of each focus ring a frame draws in the light theme.
 pub fn outlines_of_focus_rings(frame: &Frame) -> Vec<Rect> {
     focus_ring_outlines_in(&drawn(frame))
 }

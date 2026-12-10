@@ -936,24 +936,22 @@ by the ticket that builds it.
   changes no pixel since the items never overlap. A button takes the keyboard's focus as any described view does, so
   it needs a name of its own, and shows the kit's focus ring around it as any view does, where the old row drew a
   capsule inside the control (#602). A plus on a button lies on the device pixels, by the drawing context's
-  `device_scale`,
-  and is drawn again when that changes. `scrolled_bar(theme, top_left, opacity, BarScroll { scroller, width,
-  offset_kept_in }, items)` is the same bar as wide as a property says (#616), which scrolls its items sideways
+  `device_scale`, and is drawn again when that changes. `scrolled_bar(theme, top_left, opacity, BarScroll { scroller,
+  width, offset_kept_in }, items)` is the same bar as wide as a property says (#616), which scrolls its items sideways
   through a `scroll_view` cut to its capsule when they are wider: in the host's scroller of that name, with no scroll
   bar, or by a wheel, a trackpad and a finger's drag over it, and writes how far into `offset_kept_in` if given one. A
   press held on a button that a scroll view takes over for a finger's drag is let go and sends nothing. A mouse's
   press is over its button where the button shows, so it follows the button as the bar scrolls and ends at the bar's
   edge. A button scrolled partly out is described cut to the bar, and one wholly out at the bar's nearer end with no
   width, as the old row's is. `bar_segmented_control(theme, chosen, showing, segments)` (#617) is an item too:
-  `segments`, each a name, a `Button::segment` and the action it sends, side by side with no gap on one track, after the theme's
-  `segment_lead`. The segment a property gives by its index is described as on and drawn on a raised fill, a view of
-  its own under the segments that slides when the choice changes, on an animated value by `Motion::EasedFromRest` over
-  the theme's `segment_slide_millis`: only that view draws again, and frames are asked for only while it moves. With
-  no segment chosen before, or the control shown afresh, the fill is in place at once, as it is
-  when `showing` changes, a number the app changes each time it shows again a bar that stayed mounted at no opacity
-  (#602). It draws itself at its place,
-  and is no moved group, since a group's place is rounded to whole device pixels and the old row's fill slides through
-  the places between.
+  `segments`, each a name, a `Button::segment` and the action it sends, side by side with no gap on one track, after
+  the theme's `segment_lead`. The segment a property gives by its index is described as on and drawn on a raised fill,
+  a view of its own under the segments that slides when the choice changes, on an animated value by
+  `Motion::EasedFromRest` over the theme's `segment_slide_millis`: only that view draws again, and frames are asked for
+  only while it moves. With no segment chosen before, or the control shown afresh, the fill is in place at once, as it
+  is when `showing` changes, a number the app changes each time it shows again a bar that stayed mounted at no opacity
+  (#602), also when the choice changes in the same event. It draws itself at its place, and is no moved group, since a
+  group's place is rounded to whole device pixels and the old row's fill slides through the places between.
   - **A disabled button** (#615), one whose `enabled` property is false, is a view with `enabled_from`, which any view
     may have: while it is false the view takes no press from the pointer or a key and is described as disabled, so Tab
     passes it. A press on it is taken, so nothing under it is pressed, and sends nothing. The button draws its label or

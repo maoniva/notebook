@@ -32,7 +32,9 @@ pub struct BarSegment<A> {
 /// it in place at once.
 ///
 /// `showing` is a number the app changes each time it shows the control again, as on a bar that stays mounted while
-/// it is drawn at no opacity: the raised fill is then in place at once too, whichever segment was chosen before.
+/// it is drawn at no opacity: the raised fill is then in place at once too, whichever segment was chosen before, also
+/// when the choice changes in the same event. Changed as the control is hidden too, it ends a slide that would go on
+/// unseen.
 #[must_use]
 pub fn bar_segmented_control<A: 'static>(
     theme: Theme,
