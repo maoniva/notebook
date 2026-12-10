@@ -198,7 +198,7 @@ fn narrow_bar_and_its_kept_offset(_: &Values) -> View<Action> {
     column((
         narrow_bar_of(120.0, Some(kept)),
         column(()).draw_from(kept, |offset, _, display_list| {
-            display_list.push(mark_at(*offset))
+            display_list.push(mark_at(*offset));
         }),
     ))
 }
