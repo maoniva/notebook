@@ -926,32 +926,34 @@ by the ticket that builds it.
   and as tall as a control with the theme's room above and below; it draws its glass, cuts its items to its capsule
   through `clips_rounded`, and takes a mouse's press between its items, so nothing under it does. A button view is as
   large as the old `Button` it shows, draws its fill for what the pointer does to it, held, on or hovered, and its
-  label or picture as the old row draws them, so a bar draws as the old row of the same items draws; it is described by
-  the button's role and label, and as on while its property is true, so a script finds it as it found the old one. A
-  button sends its action with `on_release(action)`: the kit holds it while a primary press on it stays over it, sends
-  the action when that press is let go over the view's place then, while the view is still there, and nothing when it
-  is let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a press hovers
-  no view while it does. To match, the old row now draws its dividers among its controls in item order rather than all
-  before them, and each segmented control's track and raised fill just before its segments, which changes no pixel
-  since the items never overlap. A button takes the keyboard's focus as any described view does, so it needs a name of
-  its own, and shows the kit's focus ring around it as any view does, where the old row drew a capsule inside the
-  control (#602). A plus on a button lies on the device pixels, by the drawing context's `device_scale`, and is drawn
-  again when that changes. `scrolled_bar(theme, top_left, opacity, BarScroll { scroller, width, offset_kept_in },
-  items)` is the same bar as wide as a property says (#616), which scrolls its items sideways through a `scroll_view`
-  cut to its capsule when they are wider: in the host's scroller of that name, with no scroll bar, or by a wheel, a
-  trackpad and a finger's drag over it, and writes how far into `offset_kept_in` if given one. A press held on a button
-  that a scroll view takes over for a finger's drag is let go and sends nothing. A mouse's press is over its button
-  where the button shows, so it follows the button as the bar scrolls and ends at the bar's edge. A button scrolled
-  partly out is described cut to the bar, and one wholly out at the bar's nearer end with no width, as the old row's
-  is. `bar_segmented_control(theme, chosen, shown, segments)` (#617) is an item too: `segments`, each a name, a
-  `Button::segment` and the action it sends, side by side with no gap on one track, after the theme's `segment_lead`.
-  The segment a property gives by its index is described as on and drawn on a raised fill, a view of its own under the
-  segments that slides when the choice changes, on an animated value by `Motion::EasedFromRest` over the theme's
-  `segment_slide_millis`: only that view draws again, and frames are asked for only while it moves. With no segment
-  chosen before, or the control shown afresh, the fill is in place at once, as it is when `shown` was false, which a
-  bar that stays mounted while it is drawn at no opacity says (#602). It draws itself at its place, and is no moved
-  group, since a group's place is rounded to whole device pixels and the old row's fill slides through the places
-  between.
+  label or picture as the old row draws them, so a bar draws as the old row of the same items draws; it is described
+  by the button's role and label, and as on while its property is true, so a script finds it as it found the old one.
+  A button sends its action with `on_release(action)`: the kit holds it while a primary press on it stays over it,
+  sends the action when that press is let go over the view's place then, while the view is still there, and nothing
+  when it is let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a
+  press hovers no view while it does. To match, the old row now draws its dividers among its controls in item order
+  rather than all before them, and each segmented control's track and raised fill just before its segments, which
+  changes no pixel since the items never overlap. A button takes the keyboard's focus as any described view does, so
+  it needs a name of its own, and shows the kit's focus ring around it as any view does, where the old row drew a
+  capsule inside the control (#602). A plus on a button lies on the device pixels, by the drawing context's
+  `device_scale`,
+  and is drawn again when that changes. `scrolled_bar(theme, top_left, opacity, BarScroll { scroller, width,
+  offset_kept_in }, items)` is the same bar as wide as a property says (#616), which scrolls its items sideways
+  through a `scroll_view` cut to its capsule when they are wider: in the host's scroller of that name, with no scroll
+  bar, or by a wheel, a trackpad and a finger's drag over it, and writes how far into `offset_kept_in` if given one. A
+  press held on a button that a scroll view takes over for a finger's drag is let go and sends nothing. A mouse's
+  press is over its button where the button shows, so it follows the button as the bar scrolls and ends at the bar's
+  edge. A button scrolled partly out is described cut to the bar, and one wholly out at the bar's nearer end with no
+  width, as the old row's is. `bar_segmented_control(theme, chosen, showing, segments)` (#617) is an item too:
+  `segments`, each a name, a `Button::segment` and the action it sends, side by side with no gap on one track, after the theme's
+  `segment_lead`. The segment a property gives by its index is described as on and drawn on a raised fill, a view of
+  its own under the segments that slides when the choice changes, on an animated value by `Motion::EasedFromRest` over
+  the theme's `segment_slide_millis`: only that view draws again, and frames are asked for only while it moves. With
+  no segment chosen before, or the control shown afresh, the fill is in place at once, as it is
+  when `showing` changes, a number the app changes each time it shows again a bar that stayed mounted at no opacity
+  (#602). It draws itself at its place,
+  and is no moved group, since a group's place is rounded to whole device pixels and the old row's fill slides through
+  the places between.
   - **A disabled button** (#615), one whose `enabled` property is false, is a view with `enabled_from`, which any view
     may have: while it is false the view takes no press from the pointer or a key and is described as disabled, so Tab
     passes it. A press on it is taken, so nothing under it is pressed, and sends nothing. The button draws its label or

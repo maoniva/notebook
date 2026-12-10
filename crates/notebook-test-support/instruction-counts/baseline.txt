@@ -15,7 +15,7 @@ placing-the-caret | 1322065 | the kit no longer offers each event to wrapped con
 saving | 4196904 | a sidebar's spring at rest at its goal works out nothing, in the events and frames of every interaction (#606)
 scrolling-the-note-list | 51088171 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 scrolling-the-notebook-view | 71505556 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
-searching | 40558270 | the kit no longer offers each event to wrapped controls, nor walks the view tree to find, drain, advance and describe them (#599)
+searching | 40558270 | the kit no longer offers each event to wrapped controls, nor walks the view tree to find, drain, advance and describe them (#599), as one run of the job on b462fbd7 counted
 splitting-a-block | 3596753 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 switching-notebooks | 13878035 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 typing-a-key | 4299829 | the kit no longer offers each event to wrapped controls, nor walks the view tree to find, drain, advance and describe them (#599)

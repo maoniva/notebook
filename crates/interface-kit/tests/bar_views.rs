@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList, PathStep};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, HostEventKind, NamedKey, PointerButton, PointerEvent, PointerPhase,
@@ -9,7 +9,7 @@ use interface_kit::{
 };
 use text_layout::TextStyle;
 
-use crate::support::{drawn, drawn_by_the_old_row, finger_event_of, key};
+use crate::support::{drawn, drawn_by_the_old_row, finger_event_of, key, outlines_of_focus_rings};
 use crate::view_tree::{
     Action, Model, Values, at, drawn_presses, frame_at, pointer_at, presses, started_app,
 };
@@ -578,36 +578,6 @@ fn a_finger_s_press_shows_its_button_held_while_it_is_the_nearest_to_the_finger_
     );
 }
 
-fn outlines_of_focus_rings(items: &DisplayList) -> Vec<Rect> {
-    let mut outlines = Vec::new();
-    for item in items.items() {
-        match item {
-            DisplayItem::StrokePath { path, colour, .. } if *colour == Theme::LIGHT.focus_ring => {
-                let mut points = path.steps().iter().map(|step| match step {
-                    PathStep::MoveTo(to) | PathStep::LineTo(to) | PathStep::CubicTo(_, _, to) => {
-                        *to
-                    }
-                });
-                let first = points.next().expect("a ring is a path of some steps");
-                let (top_left, bottom_right) = points.fold((first, first), |(least, most), to| {
-                    (
-                        Point::new(least.x.min(to.x), least.y.min(to.y)),
-                        Point::new(most.x.max(to.x), most.y.max(to.y)),
-                    )
-                });
-                outlines.push(Rect::new(
-                    top_left,
-                    Size::new(bottom_right.x - top_left.x, bottom_right.y - top_left.y),
-                ));
-            }
-            DisplayItem::Group(group) => outlines.extend(outlines_of_focus_rings(&group.items)),
-            DisplayItem::Clip { items, .. } => outlines.extend(outlines_of_focus_rings(items)),
-            _ => {}
-        }
-    }
-    outlines
-}
-
 #[test]
 fn a_button_with_the_focus_shows_the_kit_s_ring_around_it_and_no_ring_inside_it() {
     let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
@@ -617,7 +587,7 @@ fn a_button_with_the_focus_shows_the_kit_s_ring_around_it_and_no_ring_inside_it(
     let frame = app.draw_frame(frame_at(15));
 
     assert_eq!(
-        outlines_of_focus_rings(&drawn(&frame)),
+        outlines_of_focus_rings(&frame),
         vec![Rect::new(Point::new(104.0, 54.0), Size::new(28.0, 28.0))]
     );
 }

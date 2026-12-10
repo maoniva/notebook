@@ -29,13 +29,15 @@ pub struct BarSegment<A> {
 /// Each segment is a [`bar_button`], shown on while chosen. The control starts the theme's `segment_lead` after the item
 /// before it. When the chosen segment changes the raised fill slides from where it is drawn to the new one over the
 /// theme's `segment_slide_millis`, easing out as a cubic; a control shown afresh, or with no segment chosen before, has
-/// it in place at once. So does a control shown again after `shown` was false, as it is while the bar is mounted but
-/// drawn at no opacity.
+/// it in place at once.
+///
+/// `showing` is a number the app changes each time it shows the control again, as on a bar that stays mounted while
+/// it is drawn at no opacity: the raised fill is then in place at once too, whichever segment was chosen before.
 #[must_use]
 pub fn bar_segmented_control<A: 'static>(
     theme: Theme,
     chosen: impl Property<Option<usize>> + Copy,
-    shown: impl Property<bool> + Copy,
+    showing: impl Property<u32> + Copy,
     segments: Vec<BarSegment<A>>,
 ) -> View<A> {
     let sizes = theme.sizes;
@@ -43,13 +45,13 @@ pub fn bar_segmented_control<A: 'static>(
     let chosen = derived_for_kit("chosen segment", move || {
         chosen.read_with(|chosen| chosen.filter(|index| *index < segment_count))
     });
-    let shown = derived_for_kit("segmented control shown", move || {
-        shown.read_with(|shown| *shown)
+    let showing = derived_for_kit("segmented control showing", move || {
+        showing.read_with(|showing| *showing)
     });
     let lead = f32::from(sizes.segment_lead);
     let mut children = vec![raised_fill(
         &theme,
-        RaisedFillValues { chosen, shown },
+        RaisedFillValues { chosen, showing },
         segment_count,
     )];
     children.extend(segments.into_iter().enumerate().map(|(index, segment)| {
@@ -76,7 +78,14 @@ pub fn bar_segmented_control<A: 'static>(
 #[derive(Clone, Copy)]
 struct RaisedFillValues {
     chosen: Derived<Option<usize>>,
-    shown: Derived<bool>,
+    showing: Derived<u32>,
+}
+
+#[derive(Clone, Copy)]
+struct LastGoal {
+    showing: u32,
+    index: usize,
+    goal: Goal,
 }
 
 fn raised_fill<A>(theme: &Theme, values: RaisedFillValues, segment_count: usize) -> View<A> {
@@ -118,25 +127,26 @@ fn raised_fill<A>(theme: &Theme, values: RaisedFillValues, segment_count: usize)
 
 fn raised_fill_goal(theme: &Theme, values: RaisedFillValues) -> Derived<Goal> {
     let theme = *theme;
-    let last: Cell<Option<(usize, Goal)>> = Cell::new(None);
+    let last: Cell<Option<LastGoal>> = Cell::new(None);
     derived_for_kit("raised fill goal", move || {
-        let before = last.get();
+        let showing = values.showing.get();
+        let before = last.get().filter(|last| last.showing == showing);
         let Some(index) = values.chosen.get() else {
             last.set(None);
             return goal_at(0.0, 0);
         };
-        if !values.shown.get() {
-            last.set(None);
-            return goal_at(segment_across(&theme, index), 0);
-        }
         let goal = match before {
-            Some((last_index, goal)) if last_index == index => goal,
+            Some(last) if last.index == index => last.goal,
             _ => {
                 let millis = before.map_or(0, |_| theme.segment_slide_millis);
                 goal_at(segment_across(&theme, index), millis)
             }
         };
-        last.set(Some((index, goal)));
+        last.set(Some(LastGoal {
+            showing,
+            index,
+            goal,
+        }));
         goal
     })
 }
