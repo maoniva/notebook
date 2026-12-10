@@ -106,7 +106,7 @@ impl NotebookShell {
             opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
             strip_paper: self
                 .sidebars
-                .strip
+                .laid_out_strip()
                 .is_some()
                 .then(|| self.bounced_picture(state).theme.paper),
             note_actions: None,

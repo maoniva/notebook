@@ -105,7 +105,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let waiting = SearchRequestWaiting::default();
     let notes_found = sidebar_views::make_search(&interface, search_asked_again, &waiting);
     shell.borrow_mut().keep_search(notes_found, waiting);
-    let strip_place = panes_place("strip shift");
+    let strip_place = panes_place("strip shift", &crate::shell::STRIP_SHARES);
     shell.borrow_mut().keep_strip_place(strip_place);
     let toolbar = ToolbarValues::of(shell);
     RootValues {
