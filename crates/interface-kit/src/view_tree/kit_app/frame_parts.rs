@@ -1,14 +1,14 @@
 use drawing::{DisplayItem, DisplayList, Group, PlatformViewSlot};
 use geometry::{Point, Rect};
 use host_contract::{Frame, FrameRequest, HostTime, PasteControl};
-use part_timing::time_part;
+use part_timing::{time_part, time_part_and_its_steps, time_step};
 use reactive_values::{CheckSwitch, check_derived_values, check_switch};
 
 use crate::animation::set_current_frame_time;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::timed_parts::{
-    ADVANCE_LEAVES_AND_SCROLLERS, CHECK_FRAME, DISPLAY_LIST, FOLLOW_TEXT_INPUT, GATHER_DRAWN_AGAIN,
-    HAND_OUT_KEPT_FRAME, KEEP_FRAME_COPY, SHOW_FOCUS,
+    ADVANCE_LEAVES, ADVANCE_LEAVES_AND_SCROLLERS, ADVANCE_SCROLLERS, CHECK_FRAME, DISPLAY_LIST,
+    FOLLOW_TEXT_INPUT, GATHER_DRAWN_AGAIN, HAND_OUT_KEPT_FRAME, KEEP_FRAME_COPY, SHOW_FOCUS,
     TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, WANT_FRAME_UNLESS_STILL,
 };
 use crate::view_tree::layer::{FrameDrawing, check_layer_keys};
@@ -72,9 +72,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(pending) = &mut self.actions_pending {
             self.actions_applied = std::mem::take(pending);
         }
-        time_part(ADVANCE_LEAVES_AND_SCROLLERS, || {
-            self.tree.advance_leaves(time);
-            self.tree.advance_scrollers(time);
+        time_part_and_its_steps(ADVANCE_LEAVES_AND_SCROLLERS, || {
+            time_step(ADVANCE_LEAVES, || self.tree.advance_leaves(time));
+            time_step(ADVANCE_SCROLLERS, || self.tree.advance_scrollers(time));
         });
         self.stamp();
         self.let_go_of_release_press_on_a_view_that_lets_go();

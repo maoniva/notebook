@@ -46,6 +46,10 @@ pub fn first_views_seen() -> ViewsSeen {
         .expect("the leaf is told of the views")
 }
 
+pub fn views_seen_count() -> usize {
+    VIEWS_SEEN.with_borrow(Vec::len)
+}
+
 pub fn forget_views_seen() {
     VIEWS_SEEN.with_borrow_mut(Vec::clear);
 }

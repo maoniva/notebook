@@ -88,7 +88,7 @@ impl FocusRequestWithRaise {
         let AskedState::UnderWayToTextControl { keyboard_rises } = self.state else {
             return false;
         };
-        if !views.descriptions.describes(self.text_control) {
+        if !views.described.describes(self.text_control) {
             return false;
         }
         self.state = AskedState::NothingAsked;

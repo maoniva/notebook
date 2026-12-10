@@ -1,12 +1,16 @@
+use std::sync::Arc;
+
 use geometry::{Point, Rect, Scaling, Turn, Vector};
 
 use crate::platform_view_slot::slots_held;
 use crate::{Colour, FontData, PlatformViewSlot};
 
 /// What to draw, in order from back to front, in pixels that do not depend on the screen's density.
+///
+/// A clone shares its items with the list it was cloned from until an item is added to either.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DisplayList {
-    items: Vec<DisplayItem>,
+    items: Option<Arc<Vec<DisplayItem>>>,
     holds_slot: bool,
     holds_layer_group_with_slot: bool,
 }
@@ -16,7 +20,7 @@ impl DisplayList {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            items: Vec::new(),
+            items: None,
             holds_slot: false,
             holds_layer_group_with_slot: false,
         }
@@ -26,11 +30,12 @@ impl DisplayList {
     #[must_use]
     pub fn moved_by(self, by: Vector) -> Self {
         Self {
-            items: self
-                .items
-                .into_iter()
-                .map(|item| item.moved_by(by))
-                .collect(),
+            items: self.items.map(|items| {
+                let moved = Arc::unwrap_or_clone(items)
+                    .into_iter()
+                    .map(|item| item.moved_by(by));
+                Arc::new(moved.collect())
+            }),
             ..self
         }
     }
@@ -45,7 +50,18 @@ impl DisplayList {
         let held = slots_held(&item);
         self.holds_slot |= held.slot;
         self.holds_layer_group_with_slot |= held.layer_group_with_slot;
-        self.items.push(item);
+        Arc::make_mut(self.items.get_or_insert_default()).push(item);
+    }
+
+    /// Adds `other`'s items in front of everything already in the list, sharing them when the list is empty.
+    pub fn push_all_of(&mut self, other: &Self) {
+        if self.items().is_empty() {
+            self.clone_from(other);
+            return;
+        }
+        for item in other.items() {
+            self.push(item.clone());
+        }
     }
 
     /// Whether a platform view slot is among the items, or inside any of them.
@@ -61,13 +77,13 @@ impl DisplayList {
     /// The items, from back to front.
     #[must_use]
     pub fn items(&self) -> &[DisplayItem] {
-        &self.items
+        self.items.as_ref().map_or(&[], |items| items)
     }
 
     /// The items, from back to front, to be moved elsewhere.
     #[must_use]
     pub fn into_items(self) -> Vec<DisplayItem> {
-        self.items
+        self.items.map_or_else(Vec::new, Arc::unwrap_or_clone)
     }
 }
 

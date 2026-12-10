@@ -50,6 +50,14 @@ pub struct ShownFocusRing {
     pub around: Option<Rect>,
 }
 
+/// How a view last showed the focus, kept beside the values it is shown through so that showing the same again
+/// writes neither.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct OwnFocus {
+    focused: bool,
+    ring: Option<ShownFocusRing>,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum KeyReach {
     Focused,
@@ -154,17 +162,25 @@ impl<A: Clone + 'static> Node<A> {
             .as_ref()
             .map_or(keys_row, |list| list.keys_row(role.is_some()));
         let on_keys_row = self.row_key.is_some() && self.row_key == keys_row;
-        self.focused.set(role.is_some() || on_keys_row);
         let shown_here = ring_shown
             && role.is_some_and(|role| !matches!(role, Role::List | Role::TextArea))
             || on_keys_row;
-        self.shown_focus_ring
-            .set(shown_here.then(|| ShownFocusRing {
+        self.show_own_focus(OwnFocus {
+            focused: role.is_some() || on_keys_row,
+            ring: shown_here.then(|| ShownFocusRing {
                 theme: *ring_theme,
                 around: self.described_rect_of(focused).filter(|_| !on_keys_row),
-            }));
+            }),
+        });
         for child in &self.children {
             child.show_focus_with_keys_row(focused, ring_shown, ring_theme, keys_row);
+        }
+    }
+
+    fn show_own_focus(&self, own: OwnFocus) {
+        if self.own_focus.replace(own) != own {
+            self.focused.set(own.focused);
+            self.shown_focus_ring.set(own.ring);
         }
     }
 
@@ -277,23 +293,13 @@ impl<A: Clone + 'static> Node<A> {
         own_focused: Option<ControlId>,
         descriptions: &mut ControlDescriptions,
     ) {
-        let place = self.drawn_place;
         let (Some(description), Some(id)) = (&self.description, self.control_id()) else {
             return;
         };
-        let mut rect = Rect::new(place, self.rect.size);
-        if description.where_shown {
-            let Some(shown) = rect.overlap(self.shown_area) else {
-                return;
-            };
-            rect = shown;
-        }
-        let states = description
-            .states_from
-            .as_ref()
-            .map_or(description.states, |states| {
-                states().union(description.states)
-            });
+        let Some(rect) = self.described_rect(description) else {
+            return;
+        };
+        let states = self.described_states(description);
         descriptions.push(ControlDescription {
             id,
             parent,
@@ -301,9 +307,7 @@ impl<A: Clone + 'static> Node<A> {
             label: (description.label)(),
             value: description.value.as_ref().map(|value| value()),
             rect,
-            states: states
-                .with_if(ControlState::Focused, Some(id) == own_focused)
-                .with_if(ControlState::Disabled, !self.is_enabled()),
+            states: states.with_if(ControlState::Focused, Some(id) == own_focused),
             place_in_set: (description.place_in_set_from.as_ref()).and_then(|place| place()),
             problem: None,
         });

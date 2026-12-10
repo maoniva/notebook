@@ -3,7 +3,10 @@ use geometry::{Point, Rect, Size};
 use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
 
 use crate::outline::rounded_path;
-use crate::{ControlDescription, ControlDescriptions, ControlId, ControlState, Role, Theme};
+use crate::{
+    ControlDescription, ControlDescriptions, ControlId, ControlState, DescribedControls, Role,
+    Theme,
+};
 
 /// What gave a control the keyboard's focus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,7 +63,7 @@ impl KeyboardFocus {
 
     /// Gives the focus back to the control it started on while that may have it among `controls`, and to the main
     /// control otherwise, and says whether that moved it.
-    pub fn go_back_to_start(&mut self, controls: &ControlDescriptions, by: FocusCause) -> bool {
+    pub fn go_back_to_start(&mut self, controls: &DescribedControls, by: FocusCause) -> bool {
         let before = self.focused;
         let to = self
             .focused_at_start
@@ -99,7 +102,9 @@ impl KeyboardFocus {
             {
                 self.move_within_group(controls, key.key == Key::Named(NamedKey::ArrowLeft))
             }
-            Key::Named(NamedKey::Escape) => self.go_back_to_start(controls, FocusCause::App),
+            Key::Named(NamedKey::Escape) => {
+                self.go_back_to_start(&DescribedControls::of(controls), FocusCause::App)
+            }
             _ => false,
         }
     }
@@ -114,6 +119,18 @@ impl KeyboardFocus {
                 && (key.key == Key::Named(NamedKey::Tab)
                     || (key.key == Key::Named(NamedKey::Escape)
                         && self.focused_at_start.is_some())))
+    }
+
+    /// Whether `key` is one of the keys that move the focus, whatever controls it moves among.
+    #[must_use]
+    pub fn is_moved_by(key: &KeyEvent) -> bool {
+        key.state == KeyState::Pressed
+            && matches!(
+                key.key,
+                Key::Named(
+                    NamedKey::Tab | NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::Escape
+                )
+            )
     }
 
     /// A press of the pointer gave `control` the focus, or the app or a key did.
@@ -138,7 +155,7 @@ impl KeyboardFocus {
 
     /// Puts the focus right after the controls changed: a focused control that is gone or disabled gives the focus
     /// back to the control it started on, or to the main control when that may not have it.
-    pub fn keep_among(&mut self, controls: &ControlDescriptions) {
+    pub fn keep_among(&mut self, controls: &DescribedControls) {
         if !self.may_focus(self.focused, controls) {
             self.go_back_to_start(controls, FocusCause::App);
         }
@@ -147,11 +164,8 @@ impl KeyboardFocus {
     /// Whether `control` may have the focus among `controls`: it is the main control, or `controls` describe it and
     /// it is not disabled.
     #[must_use]
-    pub fn may_focus(&self, control: ControlId, controls: &ControlDescriptions) -> bool {
-        control == self.main
-            || controls.as_slice().iter().any(|description| {
-                description.id == control && !description.states.contains(ControlState::Disabled)
-            })
+    pub fn may_focus(&self, control: ControlId, controls: &DescribedControls) -> bool {
+        control == self.main || controls.describes_enabled(control)
     }
 
     /// Whether the ring around the focused control is drawn: the focus shows and is not on the main control.

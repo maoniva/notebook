@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use drawing::DisplayList;
@@ -22,6 +23,7 @@ use crate::view_tree::view::{
     VisitTiming,
 };
 
+mod described_controls;
 mod drag_handles;
 mod focus_and_keys;
 mod following;
@@ -43,6 +45,7 @@ mod scrolling;
 mod still_looks;
 mod views_followers;
 
+use focus_and_keys::OwnFocus;
 pub use focus_and_keys::{KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
 use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
@@ -80,6 +83,7 @@ pub struct Node<A> {
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
+    own_focus: Cell<OwnFocus>,
     frame: FrameValues,
     path: u64,
     layering: NodeLayering,
@@ -264,6 +268,7 @@ impl<A: Clone + 'static> Node<A> {
             held: values.held,
             focused: values.focused,
             shown_focus_ring: values.shown_focus_ring,
+            own_focus: Cell::default(),
             frame,
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),

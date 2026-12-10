@@ -13,8 +13,8 @@ const MONTHS: [&str; 12] = [
 #[must_use]
 pub fn row_date(time: Time, now: Time) -> String {
     let millis = time.unix_millis();
-    let day = millis.div_euclid(MILLIS_A_DAY);
-    if day == now.unix_millis().div_euclid(MILLIS_A_DAY) {
+    let day = day_of(time);
+    if day == day_of(now) {
         let minutes = millis.rem_euclid(MILLIS_A_DAY) / MILLIS_A_MINUTE;
         let (hour, minute) = (minutes / 60, minutes % 60);
         let half = if hour < 12 { "AM" } else { "PM" };
@@ -41,10 +41,14 @@ pub fn row_date_in_order(note: &NoteSummary, note_order: NoteOrder, now: Time) -
     }
 }
 
+pub fn day_of(time: Time) -> i64 {
+    time.unix_millis().div_euclid(MILLIS_A_DAY)
+}
+
 fn day_date(day: i64, now: Time) -> String {
     let (year, month, day_of_month) = civil_date(day);
     let month_word = MONTHS[usize::try_from(month - 1).unwrap_or(0)];
-    if year == civil_date(now.unix_millis().div_euclid(MILLIS_A_DAY)).0 {
+    if year == civil_date(day_of(now)).0 {
         format!("{month_word} {day_of_month}")
     } else {
         format!("{month_word} {day_of_month}, {year}")
