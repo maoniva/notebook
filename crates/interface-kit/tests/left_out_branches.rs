@@ -120,17 +120,17 @@ fn change_of_key(_: &Model, event: &HostEvent) -> Option<Change> {
     }
 }
 
-fn fill_shade(shade: &u8, context: &DrawContext, display_list: &mut DisplayList) {
+fn fill_shade(shade: u8, context: &DrawContext, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
         rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: Colour::opaque(*shade, 0, 0),
+        colour: Colour::opaque(shade, 0, 0),
     });
 }
 
-fn fill_at_place(place: &f64, _: &DrawContext, display_list: &mut DisplayList) {
+fn fill_at_place(place: f64, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
         rect: Rect::new(
-            Point::new(geometry::pixels_from_f64(*place), 0.0),
+            Point::new(geometry::pixels_from_f64(place), 0.0),
             Size::new(1.0, 1.0),
         ),
         colour: Colour::opaque(0, 200, 0),
@@ -141,23 +141,27 @@ fn branch(values: Values) -> View<Change> {
     column((column(())
         .named("branch leaf")
         .style(sized(40.0, 20.0))
-        .draw_from(values.shade_inside, fill_shade),))
+        .draw_from(values.shade_inside, |shade, context, display_list| {
+            fill_shade(*shade, context, display_list);
+        }),))
 }
 
 fn beside_a_branch(values: &Values) -> View<Change> {
     beside(values, component("branch", *values, branch))
 }
 
-const fn above_style(height: &f32) -> Style {
-    sized(100.0, *height)
+const fn above_style(height: f32) -> Style {
+    sized(100.0, height)
 }
 
 fn beside(values: &Values, branch: View<Change>) -> View<Change> {
     column((
         column(())
             .named("outside")
-            .style_from(values.height_above, above_style)
-            .draw_from(values.shade_outside, fill_shade),
+            .style_from(values.height_above, |height| above_style(*height))
+            .draw_from(values.shade_outside, |shade, context, display_list| {
+                fill_shade(*shade, context, display_list);
+            }),
         branch,
     ))
     .named("root view")
@@ -375,7 +379,9 @@ fn moving_branch(values: Values) -> View<Change> {
     column((column(())
         .named("branch leaf")
         .style(sized(150.0, 20.0))
-        .draw_from(place, fill_at_place),))
+        .draw_from(place, |place, _, display_list| {
+            fill_at_place(*place, display_list);
+        }),))
 }
 
 fn beside_a_moving_branch(values: &Values) -> View<Change> {
@@ -404,7 +410,9 @@ fn a_branch_that_reads_the_frame_s_time_while_it_moves_is_visited_until_it_rests
 }
 
 fn list_row(_: u64, _: Reactive<u64>, values: Values) -> View<Change> {
-    column(()).draw_from(values.shade_inside, fill_shade)
+    column(()).draw_from(values.shade_inside, |shade, context, display_list| {
+        fill_shade(*shade, context, display_list);
+    })
 }
 
 fn list_branch(values: Values) -> View<Change> {
@@ -506,7 +514,9 @@ fn host_scrolled_branch(values: Values) -> View<Change> {
         column(())
             .named("branch leaf")
             .style(sized(40.0, 200.0))
-            .draw_from(values.shade_inside, fill_shade),
+            .draw_from(values.shade_inside, |shade, context, display_list| {
+                fill_shade(*shade, context, display_list);
+            }),
     )
     .style(sized(100.0, 80.0))
 }

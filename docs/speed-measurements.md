@@ -861,7 +861,7 @@ each was presented in one frame. The after reports are kept in
 
 Measured on 10 December 2026 by ticket #668, on Linux with the build switch `part-timing` on, within an
 hour, at load averages of 3 to 6 over five minutes. "Before" is `9e3dfbb5`, two runs of `livetree task speed-typing`;
-"after" is `a881ce7e`, three runs at one sitting. In every run 200 keys were typed and each was presented in one
+"after" is `4a5d1aaa`, three runs at one sitting. In every run 200 keys were typed and each was presented in one
 frame. The reports are kept in `/var/tmp/notebook-rust/speed-typing-branches-668`.
 
 | Milliseconds | Before | After |
