@@ -51,6 +51,7 @@ mod note_order;
 mod notebook_view_events;
 mod notebook_view_scrolling;
 mod openers_gone;
+mod placed_notes_sidebar;
 mod pointer;
 mod revealing;
 mod saving;
@@ -140,6 +141,7 @@ pub struct NotebookShell {
     focus_request_with_raise: interface_kit::FocusRequestWithRaise,
     note_list_offset: Option<reactive_values::Reactive<f64>>,
     note_list_revisions: Option<note_list::NoteListRevisions>,
+    placed_notes_sidebar: Option<placed_notes_sidebar::PlacedNotesSidebar>,
     search: search::SearchKept,
     sidebars_at_first_launch: notebook_editor::OpenSidebars,
     keyboard_room: u32,
@@ -209,6 +211,7 @@ impl NotebookShell {
             ),
             note_list_offset: None,
             note_list_revisions: None,
+            placed_notes_sidebar: None,
             search: search::SearchKept::default(),
             sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,
             keyboard_room: 0,
