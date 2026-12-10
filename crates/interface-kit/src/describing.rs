@@ -192,20 +192,6 @@ impl ControlDescriptions {
         }
     }
 
-    pub(crate) fn append_moved(&mut self, other: Self, place: Point) {
-        self.descriptions
-            .extend(
-                other
-                    .descriptions
-                    .into_iter()
-                    .map(|description| ControlDescription {
-                        rect: moved_to_place(description.rect, place),
-                        ..description
-                    }),
-            );
-        self.unlabelled.extend(other.unlabelled);
-    }
-
     pub(crate) fn append_from_leaf(
         &mut self,
         own: Self,

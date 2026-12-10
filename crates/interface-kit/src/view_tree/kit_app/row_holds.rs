@@ -24,21 +24,15 @@ impl RowHold {
     pub fn holds(&self, pointer: PointerId) -> bool {
         self.pointer == pointer
     }
-
-    pub const fn list(&self) -> u64 {
-        self.list
-    }
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn let_go_of_row(&mut self, pointer: &PointerEvent) {
-        let Some(hold) = self.row_hold.filter(|hold| hold.pointer == pointer.pointer) else {
-            return;
-        };
-        self.row_hold = None;
-        if let Some(list) = self.tree.list_of_path(hold.list) {
-            list.swiping().forget_unstarted();
-        }
+    pub(super) fn row_leans_into_swipe(&self, pointer: &PointerEvent) -> bool {
+        self.row_hold.is_some_and(|hold| {
+            self.tree
+                .list_of_path(hold.list)
+                .is_some_and(|list| list.swiping().finger_leans_into_swipe(pointer))
+        })
     }
 
     pub(super) fn hold_row(

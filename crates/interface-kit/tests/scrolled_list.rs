@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
-use host_contract::{App, HostEvent, HostEventKind, PointerPhase, ScrollerName};
+use host_contract::{App, EventOutcome, HostEvent, HostEventKind, PointerPhase, ScrollerName};
 use interface_kit::{
     ControlId, ControlSizes, DescribesControls, DrawContext, KitApp, KitParts, ListLook, ListRows,
     Role, RowGlide, RowReveal, View, column, list, shown_when,
@@ -189,6 +189,20 @@ fn finger_rows_list(values: &Values) -> View<Action> {
             ..LOOK
         },
     )
+}
+
+#[test]
+fn a_wheel_between_two_of_a_list_s_rows_scrolls_the_list() {
+    let mut app = started(240, finger_rows_list);
+    app.draw_frame(frame_at(0));
+
+    let outcome = app.handle_event(at(10, wheel_lines_at(1.0, 100.0, 75.0)));
+    let frame = app.draw_frame(frame_at(15));
+
+    let mut fills = Vec::new();
+    row_fills(&frame.display_list, Point::new(0.0, 0.0), &mut fills);
+    assert_eq!(outcome, EventOutcome::Handled);
+    assert_eq!(fills[0].origin, Point::new(12.0, -62.0));
 }
 
 #[test]

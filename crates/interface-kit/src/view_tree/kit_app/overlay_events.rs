@@ -40,7 +40,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let taken = outcome == EventOutcome::Handled;
         if let (true, HostEventKind::Pointer(pointer)) = (taken, &event.kind) {
             self.leaf_hold = None;
-            self.views_pointer = None;
+            self.pointer_with_taken_press = None;
             let point = match pointer.phase {
                 PointerPhase::Leave | PointerPhase::Cancel => None,
                 _ => (pointer.kind != PointerKind::Finger).then_some(pointer.position),

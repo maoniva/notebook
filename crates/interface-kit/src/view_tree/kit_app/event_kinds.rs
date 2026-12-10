@@ -33,10 +33,3 @@ pub(super) const fn is_about_the_host(event: &HostEvent) -> bool {
         HostEventKind::Started(_) | HostEventKind::StateChanged(_)
     )
 }
-
-pub(super) const fn is_about_the_app(event: &HostEvent) -> bool {
-    matches!(
-        event.kind,
-        HostEventKind::Started(_) | HostEventKind::StateChanged(_) | HostEventKind::Wake
-    )
-}

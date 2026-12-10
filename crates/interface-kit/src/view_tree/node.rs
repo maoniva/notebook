@@ -21,7 +21,6 @@ use crate::view_tree::view::{
     OnPointer, OnSecondaryPress, PressTaking, ShownWhen, View, ViewDescription, ViewMotion,
     ViewPressParts, VisitTiming,
 };
-use crate::view_tree::wrapped::WrappedControl;
 
 mod drag_handles;
 mod focus_and_keys;
@@ -30,6 +29,7 @@ mod keyed_views;
 mod layering;
 mod laying_out;
 mod leaf_input;
+mod leaf_requests;
 mod overlays;
 mod panned_panes;
 mod pointer_takers;
@@ -37,9 +37,9 @@ mod pressing;
 mod row_gestures;
 mod rows;
 mod scrolling;
-mod wrapped_controls;
+mod views_followers;
 
-pub use focus_and_keys::{Described, KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
+pub use focus_and_keys::{KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
 use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
 pub use laying_out::{ParentPlace, compute_layout};
@@ -67,9 +67,8 @@ pub struct Node<A> {
     measured: Option<Derived<Size>>,
     measured_size: Option<Size>,
     leaf: Option<Rc<dyn Leaf<A>>>,
-    wrapped: Option<Box<dyn WrappedControl>>,
     looks: Rc<Vec<Look>>,
-    drawing: Option<Derived<DisplayList>>,
+    drawing: Derived<DisplayList>,
     drawing_runs: u64,
     size: Reactive<Size>,
     hovered: Reactive<bool>,
@@ -123,7 +122,7 @@ struct NodeValues {
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
     measured: Option<Derived<Size>>,
-    drawing: Option<Derived<DisplayList>>,
+    drawing: Derived<DisplayList>,
     group_numbers: Option<Derived<GroupNumbers>>,
     styled: Option<Derived<Style>>,
 }
@@ -134,7 +133,7 @@ struct ValuesOf<'view, A> {
     name: &'static str,
     leaf: Option<&'view Rc<dyn Leaf<A>>>,
     rows: Option<&'view NodeRows<A>>,
-    drawn_looks: Option<Rc<Vec<Look>>>,
+    drawn_looks: Rc<Vec<Look>>,
     shown_while_row_hovered: bool,
     takes_press: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
@@ -152,7 +151,7 @@ impl<'view, A> ValuesOf<'view, A> {
             scope: view.scope,
             frame,
             name: view.name,
-            drawn_looks: view.wrapped.is_none().then(|| Rc::clone(looks)),
+            drawn_looks: Rc::clone(looks),
             shown_while_row_hovered: view.shown_while_row_hovered,
             takes_press: view.press.is_some(),
             style_from: view.style_from.take(),
@@ -196,20 +195,23 @@ impl NodeValues {
                     .map(|rows| derived_for_kit(name, move || rows.content_size()))
             });
         let drawn_leaf = leaf.cloned();
-        let drawing = drawn_looks.map(|looks| {
-            derived_for_kit(name, move || {
-                if hover_shown.is_some_and(|shown| !shown.get()) {
-                    return DisplayList::new();
-                }
-                let context = DrawContext {
-                    size: size.get(),
-                    hovered,
-                    held,
-                    focused,
-                    frame,
-                };
-                draw_view(&looks, drawn_leaf.as_ref(), &context, shown_focus_ring)
-            })
+        let drawing = derived_for_kit(name, move || {
+            if hover_shown.is_some_and(|shown| !shown.get()) {
+                return DisplayList::new();
+            }
+            let context = DrawContext {
+                size: size.get(),
+                hovered,
+                held,
+                focused,
+                frame,
+            };
+            draw_view(
+                &drawn_looks,
+                drawn_leaf.as_ref(),
+                &context,
+                shown_focus_ring,
+            )
         });
         Self {
             hover_shown,
@@ -248,7 +250,6 @@ impl<A: Clone + 'static> Node<A> {
             measured: values.measured,
             measured_size: None,
             leaf: view.leaf,
-            wrapped: view.wrapped,
             looks,
             drawing: values.drawing,
             drawing_runs: 0,
@@ -307,12 +308,10 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Adds the names of the views whose drawing ran since the last time it was asked, in tree order.
     pub fn gather_drawn_again(&mut self, drawn_again: &mut Vec<String>) {
-        if let Some(drawing) = self.drawing {
-            let runs = drawing.runs();
-            if runs != self.drawing_runs {
-                drawn_again.push(self.shown_name());
-                self.drawing_runs = runs;
-            }
+        let runs = self.drawing.runs();
+        if runs != self.drawing_runs {
+            drawn_again.push(self.shown_name());
+            self.drawing_runs = runs;
         }
         for child in &mut self.children {
             child.gather_drawn_again(drawn_again);
@@ -327,12 +326,11 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Marks hovered the views under `point`, at each level the topmost child that takes the pointer there, or the
-    /// topmost child under it where none does, and every other view not hovered. A wrapped control follows the
-    /// pointer itself.
+    /// topmost child under it where none does, and every other view not hovered.
     /// A view shown while its row is hovered shows while the pointer is over the row it is in, `row_hovered`.
     pub fn set_hovered(&self, point: Option<Point>, row_hovered: bool) {
         let under = point.filter(|point| self.rect.contains(*point));
-        self.hovered.set(under.is_some() && self.wrapped.is_none());
+        self.hovered.set(under.is_some());
         let row_hovered = if self.row_key.is_some() {
             under.is_some()
         } else {
@@ -356,19 +354,10 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// What the topmost view under `point` that gives a hit kind says lies there. A wrapped control that answers the
-    /// background gives none.
+    /// What the topmost view under `point` that gives a hit kind says lies there.
     pub fn hit_kind_at(&self, point: Point) -> Option<HitKind> {
         if self.is_hidden() || !self.rect.contains(point) {
             return None;
-        }
-        let wrapped_kind = self
-            .wrapped
-            .as_ref()
-            .map(|wrapped| wrapped.hit_kind(self.in_own_coordinates(point)))
-            .filter(|kind| *kind != HitKind::Background);
-        if wrapped_kind.is_some() {
-            return wrapped_kind;
         }
         self.children
             .iter()
@@ -439,9 +428,7 @@ impl<A: Clone + 'static> Node<A> {
             || self
                 .styled
                 .is_some_and(|styled| changed(styled.newest_read_stamp()))
-            || self
-                .drawing
-                .is_some_and(|drawing| changed(drawing.newest_read_stamp()))
+            || changed(self.drawing.newest_read_stamp())
             || self
                 .shown_when
                 .as_ref()

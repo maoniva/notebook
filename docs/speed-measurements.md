@@ -340,15 +340,16 @@ within 5.29, 5.14 and 5.21 ms, the median 4.32, 4.26 and 4.19 ms, and a key pres
 | Drawing on the graphics card and presenting | 4.13, 4.07, 4.06 | 6.15, 5.51, 5.61 | 6.82, 7.14, 6.36 | 8.98, 8.80, 6.99 |
 | A key press to its frame | 8.57, 8.40, 8.31 | 11.35, 10.51, 10.63 | 12.16, 13.00, 11.48 | 13.91, 15.44, 12.86 |
 
+#599 renamed two parts: `advance_wrapped_and_scrollers` is now `advance_leaves_and_scrollers`, and
+`tell_wrapped_of_views_and_end_stale_focus_wait` is now `tell_views_followers_and_end_stale_focus_wait`; the measured
+rows and the notes on them keep the names they were measured under.
+
 Each part at the top of a key, and the parts inside the host's `take_app_requests`, as the reports printed them, in
 the order they run; the new parts are those of #555 and #556, whose names in the coordinator's notes on #558,
 `advance_animations`, `tell_wrapped_of_views` and `copy_last_frame`, are the code's `advance_wrapped_and_scrollers`,
 `tell_wrapped_of_views_and_end_stale_focus_wait` and `keep_frame_copy` here, and #543's parts are here to read them
 beside. The parts inside `apply_key` and `stamp_values`, #543's and #544's, are as in "The parts of a typed key" above
-and "The values a stamp builds only to compare" below, and are left out here. #599 renamed two of these parts:
-`advance_wrapped_and_scrollers` is now `advance_leaves_and_scrollers`, and
-`tell_wrapped_of_views_and_end_stale_focus_wait` is now `tell_views_followers_and_end_stale_focus_wait`; the measured
-rows here keep the names they were measured under.
+and "The values a stamp builds only to compare" below, and are left out here.
 
 | Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
 |---|---|---|---|---|---|---|---|
@@ -511,14 +512,14 @@ What each crate times as parts of a keystroke and its frame, what it leaves in n
 out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points here; the tables above give the times.
 
 - The kit times its parts of a keystroke's frame, the requests the host drains from it (`drain_requests`, with
-  `written_text_input` and `text_input_changes` inside, and taking the requests of the wrapped controls and scrollers
+  `written_text_input` and `text_input_changes` inside, and taking the requests of the leaves and scrollers
   in no part of their own) and the larger steps of the rest of a frame's work, each a part of its own (#555).
 - The kit leaves in no part the frame's smaller steps: moving on to the frame's time and its pending actions, asking
   the model whether it keeps the last frame (handing out the kept frame is a part, `hand_out_kept_frame`), setting the
   scale, finding the leaf that holds text input while building the frame's drawing, clearing the views drawn again,
   and wrapping the root group in a display list and a frame. Ending a leaving control's composition
   (`end_composition_of` in `kit_app/leaf_events.rs`) hands its written text to the leaf in no part of its own.
-- The kit times `follow_text_input`, `show_focus` and telling the wrapped controls of the views only in a frame, not
+- The kit times `follow_text_input`, `show_focus` and telling the leaves that follow the views only in a frame, not
   while handling an event, and `start_focus` on each layout of a frame, at the top level, and of an event's handling,
   inside `apply_key` when a key lays out, but not on the layout after written text input or the warm-up's.
   `written_text_input` and `text_input_changes` are recorded only when a document was written or a control holds text
@@ -567,7 +568,7 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
 - It takes a line by the wall clock it was written at, so a key pressed before typing started whose parts line is
   written after would count as typed.
 - `apply_key` covers the whole handling of a key press (`untimed_handle_event` in `interface-kit`'s `kit_app.rs`:
-  taking written text input, following window focus, routing among the wrapped controls, showing focus and laying
+  taking written text input, following window focus, routing the event, showing focus and laying
   out), and a press nothing takes is recorded as `apply_key` too.
 - A store's own stamp of its values, inside applying an action, is not a part of its own.
 - Text written through the text input document is timed as `written_text_input`: inside `drain_requests` when the host
@@ -620,8 +621,8 @@ half a microsecond:
   time: the notes sidebar's look, the notebook switcher's look, the info sidebar's look and the toolbar's four placed
   rows. So it is an upper bound on the copied part.
 - **No stamp was measured with nothing changed.** Of a key's two stamps, the frame's is the nearer: between the stamp
-  inside `apply_key` and it, the kit shows focus, lays out, follows text input, tells the wrapped controls of the
-  views and advances the wrapped controls and the scrollers, and the frame's stamp draws the notebook view the key
+  inside `apply_key` and it, the kit shows focus, lays out, follows text input, tells the leaves that follow the
+  views of them and advances the leaves and the scrollers, and the frame's stamp draws the notebook view the key
   made due. It was chosen because the stamp inside `apply_key` follows the key's edit. Its figure is a subtraction:
   the frame's stamp less its drawing is about 0.06 ms at the median, 0.012 ms built and 0.051 ms the rest. The stamp
   inside `apply_key` less its drawing is about 0.08 ms, 0.015 ms built and 0.068 ms the rest.
@@ -1228,10 +1229,11 @@ the first, the app's part and the drawing on the main thread, in milliseconds.
 
 ### With the sidebars, the strip and the toolbar on the component kit
 
-Measured on 7 December 2026 by `tools/speed-mac.sh` (#338), three runs at one sitting, on the same M1 Mac, display
-and library, at commit `f9d23e8a` of `phase-3.2-component-kit`: the notes sidebar, the info sidebar, the strip and the
-toolbar drawn by the kit's views, the rest of the app still wrapped screens. The load average was 2.8 to 4.7 at the
-end of each run, falling from 10 over the sitting (1 and 15 minutes). Every run exited 0 with every budget holding.
+Measured on 7 December 2026 by `tools/speed-mac.sh` (#338), three runs at one sitting, on the same M1 Mac, display and
+library, at commit `f9d23e8a` of `phase-3.2-component-kit`: the notes sidebar, the info sidebar, the strip and the
+toolbar drawn by the kit's views, the rest of the app still the controls from before them. The load average was 2.8 to
+4.7 at the end of each run, falling from 10 over the sitting (1 and 15 minutes). Every run exited 0 with every budget
+holding.
 
 | What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
 |---|---|---|---|
@@ -1250,11 +1252,11 @@ end of each run, falling from 10 over the sitting (1 and 15 minutes). Every run 
   model's values.
 - The notebook view's refreshes without a frame, at most 16.0 in 100 against #502's 13.8, follow where the wheel
   clicks fall on the 75 Hz display's beat (#501, above).
-- One more run after #338's fix, in which a layer holding wrapped controls keeps its content number while they draw
-  the same items, so that the host skips presenting again a frame equal to the last, held every budget: the work for
-  one keystroke 95 in 100 within 2.63 ms, a key press to its frame 99 in 100 within 8.06 ms, saving within 1.54 ms,
-  a frame's drawing within 6.29 to 6.73 ms, 48, 29 and 34 refreshes without a frame of 328 to 347 scrolling the
-  notebook view, and cold opens of 620.9 and 189.0 ms.
+- One more run after #338's fix, in which a layer holding controls from before the kit's views keeps its content
+  number while they draw the same items, so that the host skips presenting again a frame equal to the last, held every
+  budget: the work for one keystroke 95 in 100 within 2.63 ms, a key press to its frame 99 in 100 within 8.06 ms,
+  saving within 1.54 ms, a frame's drawing within 6.29 to 6.73 ms, 48, 29 and 34 refreshes without a frame of 328 to
+  347 scrolling the notebook view, and cold opens of 620.9 and 189.0 ms.
 
 ## In the iOS simulator
 

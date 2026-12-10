@@ -12,7 +12,7 @@ and is ticket #300's for Skia (Phase 3.1); it applies ADR 0020 to the Linux host
   `GraphicsCardSurface` that holds a swapchain made from its winit window. `drawing-skia`'s feature `vulkan` builds
   Skia's Vulkan files and the Vulkan code, and `host-linux` turns it on for Linux. The Vulkan code is `drawing-skia`'s
   own, through `ash`: the instance, the window's surface, the choice of card, the device and its one queue, the
-  swapchain, each of its images wrapped as a Skia surface, presenting, and the swapchain made again. Its `unsafe`, at
+  swapchain, each of its images held as a Skia surface, presenting, and the swapchain made again. Its `unsafe`, at
   each hand-over to the device, is in `crates/drawing-skia/src/vulkan/`, which `layers.toml` lists.
 - **X11 and Wayland the same way.** `GraphicsCardRenderer::surface_on_window` takes the window as a raw window and
   display handle and makes the Vulkan surface of the kind the handles name: an Xlib or XCB surface on X11, a Wayland

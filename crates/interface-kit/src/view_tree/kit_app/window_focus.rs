@@ -2,7 +2,7 @@ use host_contract::{HostEvent, HostEventKind};
 
 use crate::describing::ControlDescriptions;
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::node::{Described, KeyboardAndWindowFocus};
+use crate::view_tree::node::KeyboardAndWindowFocus;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) const fn follow_window_focus(&mut self, event: &HostEvent) {
@@ -18,13 +18,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn describe_tree_and_overlays(&self, described: Described) -> ControlDescriptions {
+    pub(super) fn describe_tree_and_overlays(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
         let focused = self.keyboard_and_window_focus();
-        self.tree
-            .describe(None, focused, described, &mut descriptions);
-        self.tree
-            .describe_overlays(focused, described, &mut descriptions);
+        self.tree.describe(None, focused, &mut descriptions);
+        self.tree.describe_overlays(focused, &mut descriptions);
         descriptions
     }
 }

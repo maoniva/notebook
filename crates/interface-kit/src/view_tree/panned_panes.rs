@@ -67,7 +67,7 @@ impl<B: 'static> PanesParts<B> {
 
 impl<A: 'static> View<A> {
     /// The [`panes`](crate::panes) view taking a finger's pan itself, offered each of a finger's events before the
-    /// views and wrapped controls under it.
+    /// views under it.
     ///
     /// A touch may become a pan as it goes down where `may_pan`, a value the app writes, says so, unless it goes down
     /// on a view whose hit kind is [`host_contract::HitKind::Toolbar`]. A touch the views give to a view's press, which

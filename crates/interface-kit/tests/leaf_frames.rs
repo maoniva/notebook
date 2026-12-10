@@ -4,7 +4,7 @@ use std::time::Duration;
 use drawing::DisplayList;
 use geometry::Size;
 use host_contract::{App, HostEventKind, HostRequest, HostTime};
-use interface_kit::{DrawContext, KitApp, KitParts, Leaf, column, leaf};
+use interface_kit::{DrawContext, KitApp, KitParts, Leaf, View, column, leaf};
 use reactive_values::set_time_limit_clock;
 
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
@@ -31,14 +31,32 @@ impl Leaf<()> for MovingLeaf {
     }
 }
 
+struct FrameAskingLeaf;
+
+impl Leaf<()> for FrameAskingLeaf {
+    fn measure(&self) -> Size {
+        Size::new(10.0, 10.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
+        requests.push(HostRequest::Frame);
+    }
+}
+
 fn moving_app() -> KitApp<(), (), ()> {
+    started_with(|&()| column(vec![leaf("moving", MovingLeaf)]))
+}
+
+fn started_with(root: fn(&()) -> View<()>) -> KitApp<(), (), ()> {
     set_time_limit_clock(stopped_clock);
     ADVANCED_TO.with_borrow_mut(Vec::clear);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: (),
         make_values: |()| (),
         stamp_values: |(), ()| {},
-        root: |&()| column(vec![leaf("moving", MovingLeaf)]),
+        root,
         apply: |(), ()| (),
         other_events: |(), _| None,
         keeps_last_frame: never_kept,
@@ -74,4 +92,24 @@ fn a_leaf_requests_go_to_the_host_with_the_kit_s() {
     app.drain_requests(&mut requests);
 
     assert!(requests.contains(&HostRequest::WakeAt(HostTime(Duration::from_millis(500)))));
+}
+
+#[test]
+fn the_kit_asks_the_host_for_a_frame_as_the_app_starts() {
+    let mut app = started_with(|&()| column(()));
+    let mut requests = Vec::new();
+
+    app.drain_requests(&mut requests);
+
+    assert_eq!(requests, vec![HostRequest::Frame]);
+}
+
+#[test]
+fn a_leaf_asking_for_a_frame_with_the_kit_asks_the_host_once() {
+    let mut app = started_with(|&()| column(vec![leaf("frame asking", FrameAskingLeaf)]));
+    let mut requests = Vec::new();
+
+    app.drain_requests(&mut requests);
+
+    assert_eq!(requests, vec![HostRequest::Frame]);
 }

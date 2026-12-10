@@ -1,0 +1,121 @@
+use crate::describing::{ControlDescriptions, ControlId};
+use crate::keyboard_focus::FocusCause;
+use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::views_seen::{FocusRequest, FocusSeen, ViewsSeen};
+
+/// The focus requests the kit took from the leaves that follow the views and has not yet applied.
+#[derive(Debug, Default)]
+pub struct FocusRequestsHeld {
+    taken: Vec<FocusRequest>,
+    waiting: Option<FocusMove>,
+    frames_drawn: u64,
+}
+
+/// A move of the focus that a leaf that follows the views asked for, kept while no view describes its
+/// control until a view does, a newer request replaces it, or a frame drawn after the one it was taken in ends without
+/// it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FocusMove {
+    control: ControlId,
+    cause: FocusCause,
+    taken_in_frame: u64,
+}
+
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
+    pub(super) fn tell_followers_of_views(&mut self) {
+        if !self.tree.holds_views_follower() {
+            return;
+        }
+        self.apply_focus_requests();
+        self.tree.tell_views_followers(&self.views_seen());
+        if self.apply_focus_requests() {
+            self.tree.tell_views_followers(&self.views_seen());
+        }
+    }
+
+    fn views_seen(&self) -> ViewsSeen {
+        ViewsSeen {
+            descriptions: self.views_descriptions(),
+            focus: FocusSeen {
+                focused: self.focus.focused(),
+                ring_shows: self.focus.ring_shows(),
+            },
+        }
+    }
+
+    pub(super) fn take_focus_requests_made_by_actions(&mut self) {
+        let taken_before = self.focus_requests.taken.len();
+        self.tree
+            .take_followers_focus_requests(&mut self.focus_requests.taken);
+        if self.focus_requests.taken.len() > taken_before {
+            self.want_frame();
+        }
+    }
+
+    pub(super) fn tell_views_followers_and_end_stale_focus_wait(&mut self) {
+        self.focus_requests.frames_drawn += 1;
+        self.tell_followers_of_views();
+        self.focus_requests.end_wait_taken_before_this_frame();
+    }
+
+    fn apply_focus_requests(&mut self) -> bool {
+        let mut requests = std::mem::take(&mut self.focus_requests.taken);
+        self.tree.take_followers_focus_requests(&mut requests);
+        let waiting = self.focus_requests.waiting.take();
+        if requests.is_empty() && waiting.is_none() {
+            return false;
+        }
+        let before = (self.focus.focused(), self.focus.ring_shows());
+        let described = self.views_descriptions();
+        if requests.is_empty()
+            && let Some(waiting) = waiting
+        {
+            self.move_focus_or_wait(waiting, &described);
+        }
+        let taken_in_frame = self.focus_requests.frames_drawn;
+        for request in requests {
+            self.focus_requests.waiting = None;
+            match request {
+                FocusRequest::MoveTo { control, cause } => {
+                    let focus_move = FocusMove {
+                        control,
+                        cause,
+                        taken_in_frame,
+                    };
+                    self.move_focus_or_wait(focus_move, &described);
+                    if self.focus_requests.waiting.is_some() {
+                        self.want_frame();
+                    }
+                }
+                FocusRequest::BackToStart { cause } => {
+                    self.focus.go_back_to_start(&described, cause);
+                }
+            }
+        }
+        if (self.focus.focused(), self.focus.ring_shows()) == before {
+            return false;
+        }
+        self.follow_text_input();
+        true
+    }
+
+    fn move_focus_or_wait(&mut self, focus_move: FocusMove, described: &ControlDescriptions) {
+        if self.focus.may_focus(focus_move.control, described) {
+            self.focus.move_to(focus_move.control, focus_move.cause);
+        } else if !described.describes(focus_move.control) {
+            self.focus_requests.waiting = Some(focus_move);
+        }
+    }
+}
+
+impl FocusRequestsHeld {
+    fn end_wait_taken_before_this_frame(&mut self) {
+        let frame = self.frames_drawn;
+        if self
+            .waiting
+            .is_some_and(|waiting| waiting.taken_in_frame < frame)
+        {
+            self.waiting = None;
+        }
+    }
+}

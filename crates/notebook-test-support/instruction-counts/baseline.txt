@@ -3,19 +3,19 @@
 # the count is what it is. `cargo xtask instruction-counts` fails when a count moves past its baseline by more than
 # xtask/src/instruction_counts/rule.rs allows. A change that grows a count on purpose raises its baseline here, and
 # one that shrinks a count lowers it, each with the reason in one line (docs/tasks.md says how).
-applying-a-remote-change | 3427295 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
+applying-a-remote-change | 3392352 | the kit no longer offers each event to wrapped controls, nor walks the view tree to find, drain, advance and describe them (#599)
 closing-the-info-sidebar | 30476723 | each frame works a sidebar's spring out once for its place, in place of several times, and a spring at rest at its goal works out nothing (#606)
 closing-the-notes-sidebar | 24106895 | each frame works a sidebar's spring out once for its place, in place of several times, and a spring at rest at its goal works out nothing (#606)
-formatting-a-selection | 1181746 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
+formatting-a-selection | 1135623 | the kit no longer offers each event to wrapped controls, nor walks the view tree to find, drain, advance and describe them (#599)
 going-to-a-note | 17652606 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 opening-the-info-sidebar | 32746497 | each frame works a sidebar's spring out once for its place, in place of several times, and a spring at rest at its goal works out nothing (#606)
 opening-the-notes-sidebar | 43424803 | each frame works a sidebar's spring out once for its place, in place of several times, and a spring at rest at its goal works out nothing (#606)
-placing-the-caret | 1343671 | a sidebar's spring at rest at its goal works out nothing, in the events and frames of every interaction (#606)
+placing-the-caret | 1322065 | the kit no longer offers each event to wrapped controls nor walks the view tree to find, drain, advance and describe them (#599), and a spring at rest at its goal works out nothing (#606), counted together on the Linux machine
 saving | 4196904 | a sidebar's spring at rest at its goal works out nothing, in the events and frames of every interaction (#606)
 scrolling-the-note-list | 51088171 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 scrolling-the-notebook-view | 71505556 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 searching | 40966375 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 splitting-a-block | 3596753 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 switching-notebooks | 13878035 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
-typing-a-key | 4369933 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
+typing-a-key | 4299829 | the kit no longer offers each event to wrapped controls, nor walks the view tree to find, drain, advance and describe them (#599)
