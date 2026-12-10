@@ -1,11 +1,15 @@
 use geometry::Scale;
 use host_contract::{HostRequest, WindowGrowth, WindowGrowthMotion};
 
-use super::{AwaitedRoom, PIXEL_SLACK, SidebarSide, Sidebars};
+use super::places::SidebarSide;
+use super::state::{AwaitedRoom, PIXEL_SLACK, PanelsState};
 
-impl Sidebars {
+impl PanelsState {
     pub(super) fn shown_width(&self, side: SidebarSide) -> f32 {
-        let progress = self.progress_of(side);
+        self.shown_width_at(side, self.progress_of(side))
+    }
+
+    pub(super) fn shown_width_at(&self, side: SidebarSide, progress: f64) -> f32 {
         if progress >= 1.0 {
             return self.width_of(side);
         }

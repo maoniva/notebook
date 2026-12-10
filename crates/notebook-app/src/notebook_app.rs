@@ -10,8 +10,8 @@ use host_contract::{
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, column,
-    component, current_event_time, panes_place, shown_when,
+    Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace,
+    Style, View, column, component, current_event_time, panes_place, shown_when, side_panels_place,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
@@ -57,7 +57,7 @@ struct RootValues {
     strip_pan_may_start: Reactive<bool>,
     sidebars_on_strip: Reactive<bool>,
     sidebars_beside: Reactive<bool>,
-    side_panels_place: Reactive<SidePanelsPlace>,
+    side_panels_place: SidePanelsPlace,
     sidebar_chrome: SidebarChromeValues,
     toolbar: ToolbarValues,
     notebook_view: notebook_view_leaf::NotebookViewValues,
@@ -73,7 +73,7 @@ enum AppNews {
     NoteOrderInHeader,
     NotebookSwitcherPressed,
     SidebarButtonPressed(notebook_editor::Sidebar),
-    SidebarEdgePointer(notebook_editor::Sidebar, PointerEvent, HostTime),
+    SidebarEdgePointer(SidePanelsEdgePointer),
     DesktopSidebarFollowsPointer,
     ControlUsedByKey(crate::shell::ControlUsedByKey),
     NoteRowPressed(NoteRowPress),
@@ -105,6 +105,8 @@ fn make_values(shell: &SharedShell) -> RootValues {
     shell.borrow_mut().keep_search(notes_found, waiting);
     let strip_place = panes_place("strip shift", &crate::shell::STRIP_SHARES);
     shell.borrow_mut().keep_strip_place(strip_place);
+    let side_panels_place = side_panels_place(crate::shell::side_panels_sizes());
+    shell.borrow_mut().keep_side_panels_place(side_panels_place);
     let toolbar = ToolbarValues::of(shell);
     let note_list = note_list_values::NoteListValues::of(shell, interface.search_text);
     RootValues {
@@ -129,7 +131,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         ),
         sidebars_on_strip: Reactive::new("sidebars on strip", shell.borrow().sidebars_on_strip()),
         sidebars_beside: Reactive::new("sidebars beside", shell.borrow().sidebars_beside()),
-        side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
+        side_panels_place,
         sidebar_chrome: SidebarChromeValues::of(&shell.borrow()),
         toolbar,
         notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
@@ -151,11 +153,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
         AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
-        AppNews::SidebarEdgePointer(sidebar, pointer, time) => {
-            shell
-                .borrow_mut()
-                .take_sidebar_edge_pointer(sidebar, &pointer, time);
-        }
+        AppNews::SidebarEdgePointer(edge) => shell.borrow_mut().follow_sidebar_edge_pointer(&edge),
         AppNews::DesktopSidebarFollowsPointer => {}
         AppNews::ControlUsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
