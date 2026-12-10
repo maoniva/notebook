@@ -1,0 +1,17 @@
+# The save that comes due 800 ms after a letter is typed into a note of the small generated library, with the
+# frame after it.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+type "a"
+refresh
+wait 799 ms
+expect saves none
+count instructions from here
+wait 1 ms
+refresh
+expect saves saved

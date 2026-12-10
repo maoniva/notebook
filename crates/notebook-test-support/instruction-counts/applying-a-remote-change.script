@@ -1,0 +1,15 @@
+# A remote change to a loaded block's text, written by storage and taken in, with its frame.
+note
+  body "Eggs"
+note
+  body "Milk and bread"
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+count instructions from here
+remote change puts note 1 block 1 text "Eggs and jam"
+refresh
+expect note 1 blocks body "Eggs and jam"
