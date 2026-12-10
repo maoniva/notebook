@@ -925,9 +925,17 @@ by the ticket that builds it.
   action when that press is let go over the view's place then, while the view is still there, and nothing when it is
   let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a press hovers no
   view while it does. To match, the old row now draws its dividers among its controls in item order rather than all
-  before them, which changes no pixel since they never overlap. A button takes the keyboard's focus as any described
-  view does, so it needs a name of its own. Still to come: disabled buttons, the finger's press on the nearest button,
-  scrolling sideways, segmented controls with their sliding raised fill, and the bar's fade (`docs/not-yet.md`).
+  before them, and each segmented control's track and raised fill just before its segments, which changes no pixel
+  since the items never overlap. A button takes the keyboard's focus as any described
+  view does, so it needs a name of its own. `bar_segmented_control(theme, chosen, segments)` (#617) is
+  an item too: `segments`, each a name, a `Button::segment` and the action it sends, side by side with no gap on one
+  track, after the theme's `segment_lead`. The segment a property gives by its index is described as on and drawn on a
+  raised fill, a view of its own under the segments that slides when the choice changes, on an animated value by
+  `Motion::EasedFromRest` over the theme's `segment_slide_millis`: only that view draws again, and frames are asked
+  for only while it moves. With no segment chosen before, or the control shown afresh, the fill is in place at once. It
+  draws itself at its place, and is no moved group, since a group's place is rounded to whole device pixels and the
+  old row's fill slides through the places between. Still to come: disabled buttons, the finger's press on the nearest
+  button, scrolling sideways, and the bar's fade (`docs/not-yet.md`).
 - **The paste control's slot** (#337, #341): `paste_control_slot(place)`, a leaf of no size that emits the slot of
   the platform's paste control where a property says, on a host whose paste control is the platform's, through the
   leaf trait's `paste_control`: the first such view in tree order that gives one. The slot goes at the end of the
@@ -988,8 +996,11 @@ a running animation declares a layer.
     shorter one the share of it that its distance is of a unit, so a fade turned back goes back from where it was over
     its share of the time; and `Motion::SpringFromRest(Spring)` (#337), a spring that starts still from where the
     value is and is cut off at its goal at the spring's settle time, as Core Animation's springs are given. Both start
-    still whatever speed the value had, the one exception to "Interrupting" below, since the bar they move follows
+    still whatever speed the value had, an exception to "Interrupting" below, since the bar they move follows
     the platforms' menus, which start so (`docs/design/toolbar.md`, "How it comes and goes");
+  - `Motion::EasedFromRest(Ease)` (#617), an eased move over its whole time, whatever its distance, that starts still
+    too, for a segmented control's raised fill, which turned on mid slide eases out afresh from where it is
+    (`docs/design/toolbar.md`, "The headings' raised fill slides");
 - **Interrupting.** A new goal, given while the value moves, starts a new move from where the value is at that
   frame's time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring takes the
   speed as its own. A coast is the one exception: its speed is the one that brings it to its goal, so it keeps the

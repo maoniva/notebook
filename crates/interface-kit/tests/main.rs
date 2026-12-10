@@ -4,6 +4,7 @@ mod animated_drags;
 mod animated_springs;
 mod asked_frames;
 mod bar_motion;
+mod bar_segments;
 mod bar_views;
 mod cut_text;
 mod describing;

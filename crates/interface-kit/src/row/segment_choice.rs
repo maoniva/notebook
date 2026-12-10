@@ -5,7 +5,7 @@ use geometry::{Point, Rect, pixels_from_f64};
 use host_contract::HostTime;
 
 use super::Row;
-use crate::outline::inset;
+use super::bar_drawing::raised_fill_rect;
 use crate::{ButtonShape, Easing, Theme};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -127,9 +127,8 @@ impl Row {
     }
 
     fn raised_rect_of(&self, index: usize) -> Option<Rect> {
-        let theme = &self.theme;
-        self.segment_rect(theme, index)
-            .map(|segment| inset(segment, f32::from(theme.sizes.segment_on_inset)))
+        self.control_rect(index)
+            .map(|rect| raised_fill_rect(&self.theme, rect))
     }
 
     fn chosen_in(&self, run: &Range<usize>) -> Option<usize> {
