@@ -6,9 +6,9 @@ use host_contract::{
 
 use super::axis::AlongAxis;
 use super::momentum::{Momentum, SpeedTrack};
-use super::{FINGER_DRAG_DISTANCE, FingerDrag, Gesture, ScrollView};
+use super::{FINGER_DRAG_DISTANCE, FingerDrag, Gesture, KitScroller};
 
-impl ScrollView {
+impl KitScroller {
     pub(super) fn take_scroll(&mut self, scroll: &ScrollEvent, time: HostTime) -> bool {
         let line_length = self.place.map_or(0.0, |place| place.line_length);
         let delta = match scroll.delta {

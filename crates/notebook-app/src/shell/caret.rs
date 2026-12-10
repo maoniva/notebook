@@ -85,7 +85,7 @@ impl NotebookShell {
         self.retry_closing_if_due(time);
         let lifted = self.wakes.list_drag_hold_is_due(time) && self.lift_held_list_item(time);
         let blink = self.wakes.caret_blink_is_due(time);
-        let scrolled = self.wake_notebook_scroll_view(time);
+        let scrolled = self.wake_notebook_scroller(time);
         let dates = self.relative_dates_are_due(time);
         if lifted || blink || scrolled || dates {
             self.requests.push(HostRequest::Frame);

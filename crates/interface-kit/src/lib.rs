@@ -10,8 +10,9 @@
 //! glass, faded part way when its opacity says so, and a [`scrolled_bar`] scrolls them sideways inside the bar when it
 //! is narrower than they are. A button shows letters, a word, a [`Picture`] or a plus, and can be shown on and can be
 //! disabled, and a segmented control slides its raised fill to a newly chosen segment. A [`Fade`] says how opaque a
-//! control fading in and out is. A [`ScrollView`] is one region that scrolls along one axis, through the host's
-//! scroller where the host has scrollers and with momentum of its own where it has none. [`side_panels`] lays a middle
+//! control fading in and out is. A [`KitScroller`] is no control: it turns scrolling into the motion of one region along
+//! one axis, through the host's scroller where the host has scrollers and with momentum of its own where it has none,
+//! for the [`scroll_view`] or the leaf that holds it. [`side_panels`] lays a middle
 //! part out between a sidebar on each side, moved by their groups' offsets: their [`SidePanelsPlace`] opens and closes
 //! them on a [`SpringValue`] and asks the host for a wider window when there is no room, and the view drags them wider
 //! and narrower by their inner edges. [`panes`] lays panes side by side, moved only by their
@@ -40,6 +41,7 @@ mod easing;
 mod fade;
 mod header_button;
 mod keyboard_focus;
+mod kit_scroller;
 mod menu;
 mod nearest_control;
 mod one_line;
@@ -47,7 +49,6 @@ mod outline;
 mod panes;
 mod picture;
 mod plus;
-mod scroll_view;
 mod side_panels;
 mod spring_value;
 mod text_field;
@@ -79,14 +80,14 @@ pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
+pub use kit_scroller::{
+    FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
+};
 pub use menu::{MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuShown, menu};
 pub use one_line::cut_to_width;
 pub use outline::rounded_path;
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
-pub use scroll_view::{
-    FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView, is_host_scroller_move,
-};
 pub use side_panels::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsMoment, SidePanelsPlace, SidePanelsRoom,
     SidePanelsSizes, SidePanelsStart, SidePanelsSwipe, SidebarButtonDrawing, SidebarPanelDrawing,

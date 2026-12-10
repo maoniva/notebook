@@ -1,7 +1,7 @@
 use geometry::{Point, Size, Vector};
 use host_contract::ScrollAxis;
 
-/// The parts of points, sizes and moves along a scroll view's axis.
+/// The parts of points, sizes and moves along a scroller's axis.
 pub trait AlongAxis {
     /// How far along the axis the point is.
     fn of_point(self, point: Point) -> f32;
@@ -9,8 +9,6 @@ pub trait AlongAxis {
     fn of_size(self, size: Size) -> f32;
     /// The move along the axis and across it.
     fn along_and_across(self, delta: Vector) -> (f32, f32);
-    /// The point moved back along the axis by `distance`.
-    fn moved_back(self, point: Point, distance: f32) -> Point;
 }
 
 impl AlongAxis for ScrollAxis {
@@ -32,13 +30,6 @@ impl AlongAxis for ScrollAxis {
         match self {
             Self::Horizontal => (delta.x, delta.y),
             Self::Vertical => (delta.y, delta.x),
-        }
-    }
-
-    fn moved_back(self, point: Point, distance: f32) -> Point {
-        match self {
-            Self::Horizontal => Point::new(point.x - distance, point.y),
-            Self::Vertical => Point::new(point.x, point.y - distance),
         }
     }
 }

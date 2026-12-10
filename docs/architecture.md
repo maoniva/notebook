@@ -33,8 +33,10 @@ These are words for how the code is built. They are defined here and kept out of
 - **Test host**: a host with no window. A test feeds it input and reads back what the app drew and asked for.
 - **Scroller**: a region of the app area that scrolls along one axis, named by the app. A host that has its own
   momentum scrolling keeps a platform scroller for it, such as a `UIScrollView`.
-- **Scroll view**: the interface kit's control for one scroller, which uses the host's scroller where there is one
-  and our own momentum where there is not.
+- **Kit scroller**: the part of the interface kit that turns scrolling into the motion of one scroller, through the
+  host's scroller where there is one and with our own momentum where there is not. It draws and describes nothing; a
+  scroll view holds it, or the shell for the notebook view's leaf.
+- **Scroll view**: the interface kit's view that scrolls its content on a kit scroller of its own.
 - **Display list**: plain data that lists what to draw: runs of glyphs, fills, lines and clips. Shared code produces
   display lists and a renderer turns them into pixels.
 - **Frame**: one drawn result, presented to the screen once.
@@ -117,7 +119,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images, or a renderer's own test images, `UPDATE_STORED_IMAGES` writes | A renderer |
 | `reactive-values` | The pull-only graph of the interface thread: the arena of values with its scopes and `Copy` handles, reactive values stamped by the graph's revision, derived values, worker values with the kit's one worker thread and their answering path through the host's wake, the dead read, the set-up rule, the bound that a value holds data, the check switch and the time limit on derived values, by the clock a host offers its thread (`docs/design/components.md`, "Reactive values") | Dependencies, threads but its worker thread, drawing |
 | `part-timing` | Timing the parts of a frame by name for the speed measurement, each part recorded inside the part it ran in, for whoever takes them. It sits at layer 0 so that the kit, `notebook-app` and the hosts can all reach it; the kit times a keystroke's handling and frame and its draining of requests, written text input among them, and, as steps inside a view marked `timed`, each view a pass of the layout or drawing visits there, `notebook-toolbar` marks the toolbar's views timed, `notebook-app` times drawing the notebook view and each value built only to compare inside each stamp and the shell's steps of typing over a range, `host-shared`'s frame log takes them, and the Linux host times taking the app's requests, typing a key's text over the selection, its check for a wake from a thread and `after_events`, and it and `host-driving`'s Linux driven window write them after each frame ("What part timing leaves untimed" in `docs/speed-measurements.md`). Built only behind its build switch, the feature `on` (rule 29); with it off, timing a part runs the part and nothing else. With it on, it also carries the clock its tests and those of the kit, the frame log, the Linux host and `notebook-app` set, since `part-timing`'s own tests take no crate of the workspace: `notebook-test-support` sits above `part-timing` and reaches it through the kit | Anything that runs with the switch off but the part itself |
-| `interface-kit` | The view tree, which lays views out through Taffy behind a style of its own, routes the pointer through them and draws each into a group, and the kit's app, which runs a tree as the app's side of the host contract and, behind its feature `part-timing`, times a keystroke's handling and frame and its draining of requests, written text input among them, and, in a view marked `timed`, each view a pass of the layout or drawing visits (rule 29): it applies actions to the app's model, stamps the model into reactive values, asks for a frame when a value a view reads changed, keeps the last frame while the model says so, and emits the slots of the platform's views where the host has them (`docs/design/components.md`); and today's controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `SidePanelsPlace` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room, and its views `side_panels` and `panes`, the strip a finger pans, move what they hold by their groups' offsets alone (`docs/design/sidebars.md`). | Notebook types |
+| `interface-kit` | The view tree, which lays views out through Taffy behind a style of its own, routes the pointer through them and draws each into a group, and the kit's app, which runs a tree as the app's side of the host contract and, behind its feature `part-timing`, times a keystroke's handling and frame and its draining of requests, written text input among them, and, in a view marked `timed`, each view a pass of the layout or drawing visits (rule 29): it applies actions to the app's model, stamps the model into reactive values, asks for a frame when a value a view reads changed, keeps the last frame while the model says so, and emits the slots of the platform's views where the host has them (`docs/design/components.md`); and today's controls: layout, hit testing, focus, animation, and the display lists that draw them. Its kit scroller, which a scroll view, or the shell for the notebook view's leaf, holds, turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, and momentum where the host has no scroller (ADR 0015). Its `SidePanelsPlace` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room, and its views `side_panels` and `panes`, the strip a finger pans, move what they hold by their groups' offsets alone (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, the list numbering worked out from kinds and indents, and the plain values the sidebars show: the summaries of a note, a notebook, a note in Recently Deleted and a search hit. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
 | `notebook-store` | The tables and every database query but the sync engine's on its own tables. Turning rows into blocks and back. It talks to the database through a small interface of its own. The change queue, file parts and part work, by which another crate owns tables in the library file and reaches them on the storage thread (`docs/design/storage.md`). | A database driver, a statement that names a sync engine's table |
@@ -227,8 +229,8 @@ the sync engine.
 10. Comments are only `///` docs on public items, the `//!` doc at the top of a crate's root file (a library's
     `lib.rs`, a program's `main.rs` or `src/bin` file, a test program's `tests/main.rs`, a build script's `build.rs`), which `missing_docs` asks
     for, and `// SAFETY:` notes on `unsafe` blocks. A `//!` anywhere else fails.
-11. Only the interface kit talks to the host about scrolling. Every region that scrolls is an
-    `interface_kit::ScrollView`, so no crate but the kit crates, the adapters, the test-only crate and the tools
+11. Only the interface kit talks to the host about scrolling. Every region that scrolls is moved by an
+    `interface_kit::KitScroller`, so no crate but the kit crates, the adapters, the test-only crate and the tools
     names a host's scroller: `Scroller`, `SetScroller`, `RemoveScroller` or `ScrollerMoved` (ADR 0015).
 12. The app sees sync only through the sync contract. A crate of the sync engine, listed under `sync-engine` in
     `layers.toml`, is depended on only by the engine's other crates, by the programs and tools of the top layer,
@@ -425,8 +427,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
   same path, so it gets input methods the same way the editor does.
 - **Scrolling.** A host that has its own momentum scrolling keeps one platform scroller for each scroller the app
   names, and reports where each is. Otherwise the shared code supplies the momentum. Either way, only the app moves
-  a scroller on its own initiative, and each such move says how it is applied. The interface kit's scroll view
-  hides which of the two a host does, and nothing else in the app talks to the host about scrolling
+  a scroller on its own initiative, and each such move says how it is applied. The kit scroller hides which of the
+  two a host does, and nothing else in the app talks to the host about scrolling
   (`docs/design/scroll-view.md`, ADR 0015).
 - **Host services answer by message.** Anything that answers later, such as a file dialog, is a request out and an
   event back, which keeps the app predictable under test.
@@ -447,7 +449,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `KeptFrame`'s `Clone` in `shell/kept_frame.rs`, and `toolbar_width`'s widening to `pub(super)` in
     `shell/toolbar.rs`; `interface-kit`'s `view_tree/kit_app/warming_up.rs` (`KitApp::warm_up_display_list`), which
     draws the kit's views for it, and `view_tree/still_views.rs` with `view_tree/node/still_looks.rs` (`StillViews`), which
-    draw a bar hovered, held or scrolled with no events, `ScrollView::name`, `NodeScroller::is_named`,
+    draw a bar hovered, held or scrolled with no events, `KitScroller::name`, `NodeScroller::is_named`,
     `NodeLayering::declare_none` and `with_frame_time`; `notebook-toolbar`'s `still_toolbar_bar` and
     `Toolbar::control_names`; `notebook-test-support`'s forwarder in `watched_app.rs`; and `TestHost::warm_up` in
     `host-test`.

@@ -3,7 +3,7 @@ use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis,
     ScrollBar, ScrollEvent, ScrollPhase, ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
 };
-use interface_kit::{ScrollPlace, ScrollView};
+use interface_kit::{KitScroller, KitScrollerPlace};
 use notebook_drawing::ViewportPicture;
 use notebook_view::NotebookView;
 
@@ -16,15 +16,19 @@ pub(super) const NOTEBOOK_SCROLLER: ScrollerName = ScrollerName("notebook");
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct NotebookViewScrolling {
-    scroll_view: ScrollView,
-    place: Option<ScrollPlace>,
+    kit_scroller: KitScroller,
+    place: Option<KitScrollerPlace>,
     followed_viewport_offset: Option<u64>,
 }
 
 impl Default for NotebookViewScrolling {
     fn default() -> Self {
         Self {
-            scroll_view: ScrollView::new(NOTEBOOK_SCROLLER, ScrollAxis::Vertical, ScrollBar::Shown),
+            kit_scroller: KitScroller::new(
+                NOTEBOOK_SCROLLER,
+                ScrollAxis::Vertical,
+                ScrollBar::Shown,
+            ),
             place: None,
             followed_viewport_offset: None,
         }
@@ -40,7 +44,7 @@ enum ViewportMove {
 
 impl NotebookViewScrolling {
     fn bounce(&self, view: &NotebookView) -> i32 {
-        self.bounce_at(self.scroll_view.offset(), view)
+        self.bounce_at(self.kit_scroller.offset(), view)
     }
 
     fn bounce_at(&self, offset: f64, view: &NotebookView) -> i32 {
@@ -62,7 +66,7 @@ impl NotebookViewScrolling {
     }
 
     fn scroller_fraction(&self, scale: Scale) -> f32 {
-        self.scroller_fraction_at(self.scroll_view.offset(), scale)
+        self.scroller_fraction_at(self.kit_scroller.offset(), scale)
     }
 
     fn scroller_fraction_at(&self, offset: f64, scale: Scale) -> f32 {
@@ -111,15 +115,15 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_is_scrolling(&self) -> bool {
-        self.notebook_view_scrolling.scroll_view.motion() != ScrollerMotion::Settled
+        self.notebook_view_scrolling.kit_scroller.motion() != ScrollerMotion::Settled
     }
 
     pub(super) fn notebook_is_dragged(&self) -> bool {
-        self.notebook_view_scrolling.scroll_view.motion() == ScrollerMotion::Dragging
+        self.notebook_view_scrolling.kit_scroller.motion() == ScrollerMotion::Dragging
     }
 
     fn notebook_is_in_momentum(&self) -> bool {
-        self.notebook_view_scrolling.scroll_view.motion() == ScrollerMotion::Decelerating
+        self.notebook_view_scrolling.kit_scroller.motion() == ScrollerMotion::Decelerating
     }
 
     pub(super) fn place_notebook_view_scrolling(&mut self) {
@@ -131,7 +135,7 @@ impl NotebookShell {
             .take()
             .unwrap_or(ScrollerMove::KeepMotion);
         let region = self.notebook_scroller_region();
-        let place = ScrollPlace {
+        let place = KitScrollerPlace {
             region,
             content_length: whole_pixels_as_f64(view.notebook_height()),
             line_length: self.notebook_scroll_line_length(),
@@ -140,7 +144,7 @@ impl NotebookShell {
         let scrolling = &mut self.notebook_view_scrolling;
         let place_changed = scrolling.place != Some(place);
         let at_viewport = whole_pixels_as_f64(viewport_offset);
-        let offset = scrolling.scroll_view.offset();
+        let offset = scrolling.kit_scroller.offset();
         let moved_to = match scrolling.followed_viewport_offset {
             None => Some((at_viewport, ScrollerMove::Jump)),
             Some(_) if moved == ScrollerMove::Jump => (place_changed
@@ -153,26 +157,26 @@ impl NotebookShell {
             }
         };
         scrolling.place = Some(place);
-        scrolling.scroll_view.place(place);
+        scrolling.kit_scroller.place(place);
         if let Some((offset, moved)) = moved_to {
-            scrolling.scroll_view.move_to(offset, moved);
+            scrolling.kit_scroller.move_to(offset, moved);
         }
         scrolling.followed_viewport_offset = Some(viewport_offset);
     }
 
     pub(super) fn drain_notebook_scroll_requests(&mut self) {
-        let scroll_view = &mut self.notebook_view_scrolling.scroll_view;
-        scroll_view.drain_requests(&mut self.requests);
-        self.wakes.momentum = scroll_view.wake_at();
+        let kit_scroller = &mut self.notebook_view_scrolling.kit_scroller;
+        kit_scroller.drain_requests(&mut self.requests);
+        self.wakes.momentum = kit_scroller.wake_at();
     }
 
-    pub(super) fn wake_notebook_scroll_view(&mut self, time: HostTime) -> bool {
+    pub(super) fn wake_notebook_scroller(&mut self, time: HostTime) -> bool {
         let wake = HostEvent {
             time,
             kind: HostEventKind::Wake,
         };
         self.notebook_view_scrolling
-            .scroll_view
+            .kit_scroller
             .handle_event(&wake)
             .taken
     }
@@ -185,16 +189,16 @@ impl NotebookShell {
     }
 
     fn notebook_view_scroller_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        let offset_before = self.notebook_view_scrolling.scroll_view.offset();
+        let offset_before = self.notebook_view_scrolling.kit_scroller.offset();
         if !self
             .notebook_view_scrolling
-            .scroll_view
+            .kit_scroller
             .handle_event(event)
             .taken
         {
             return None;
         }
-        let motion = self.notebook_view_scrolling.scroll_view.motion();
+        let motion = self.notebook_view_scrolling.kit_scroller.motion();
         self.hide_toolbar_for_scroller(motion);
         if matches!(
             motion,
@@ -221,10 +225,10 @@ impl NotebookShell {
         }
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         self.place_notebook_view_scrolling();
-        let offset_before = self.notebook_view_scrolling.scroll_view.offset();
+        let offset_before = self.notebook_view_scrolling.kit_scroller.offset();
         let response = self
             .notebook_view_scrolling
-            .scroll_view
+            .kit_scroller
             .handle_event(&event);
         if response.moved {
             self.follow_notebook_view_scrolling(offset_before);
@@ -245,8 +249,8 @@ impl NotebookShell {
         }
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         self.place_notebook_view_scrolling();
-        let offset_before = self.notebook_view_scrolling.scroll_view.offset();
-        self.notebook_view_scrolling.scroll_view.advance(time);
+        let offset_before = self.notebook_view_scrolling.kit_scroller.offset();
+        self.notebook_view_scrolling.kit_scroller.advance(time);
         let _ = self.move_viewport_with_notebook_view_scrolling(offset_before);
     }
 
@@ -270,7 +274,7 @@ impl NotebookShell {
             return ViewportMove::None;
         };
         let bounce_before = self.notebook_view_scrolling.bounce_at(offset_before, view);
-        let offset = self.notebook_view_scrolling.scroll_view.offset();
+        let offset = self.notebook_view_scrolling.kit_scroller.offset();
         let scrolled_before = view.scrolled_distance();
         let paper_before = view.paper_above_first_note();
         let offset_in_whole_pixels =

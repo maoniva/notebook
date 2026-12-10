@@ -4,7 +4,7 @@ use std::time::Duration;
 use geometry::Point;
 use host_contract::{HostTime, PointerId};
 
-use crate::scroll_view::momentum::FINGERS_STILL_BEFORE_LIFT;
+use crate::kit_scroller::momentum::FINGERS_STILL_BEFORE_LIFT;
 
 const PAN_STARTS_AFTER: f32 = 12.0;
 const SPEED_MEASURED_OVER: Duration = FINGERS_STILL_BEFORE_LIFT;

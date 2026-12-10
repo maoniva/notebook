@@ -11,19 +11,20 @@ pub mod momentum;
 use axis::AlongAxis;
 use momentum::{MOMENTUM_REFRESH_INTERVAL, Momentum, SpeedTrack};
 
-/// How far a finger moves along a scroll view before its touch becomes a drag of the scroll view.
+/// How far a finger moves along a scroller's region before its touch becomes a drag of it.
 pub const FINGER_DRAG_DISTANCE: f32 = 10.0;
 
 /// Whether `event` is the host's move of one of its scrollers.
 ///
-/// Only a scroll view of that scroller's name takes it, so code above the kit can pass it on to its scroll views
+/// Only a kit scroller of that name takes it, so code above the kit can pass it on to its kit scrollers
 /// without naming the host's scrollers.
 #[must_use]
 pub const fn is_host_scroller_move(event: &HostEvent) -> bool {
     matches!(event.kind, HostEventKind::ScrollerMoved { .. })
 }
 
-/// One region of the interface that scrolls along one axis, whichever way the host scrolls.
+/// What turns scrolling into the motion of one region along one axis, whichever way the host scrolls, for the scroll
+/// view or the leaf that holds it. It draws and describes nothing.
 ///
 /// With [`Scrolling::HostScroller`] it is a scroller of the host's, named and described whole: it sends a
 /// `SetScroller` whenever its place, its content or its offset changed, and follows the host's moves of its own
@@ -36,12 +37,12 @@ pub const fn is_host_scroller_move(event: &HostEvent) -> bool {
 /// along its axis; it decides once and keeps or declines the whole gesture and its momentum, and a wheel's turn with
 /// no gesture is decided alone. A mouse's drag never scrolls it.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ScrollView {
+pub struct KitScroller {
     name: ScrollerName,
     axis: ScrollAxis,
     scroll_bar: ScrollBar,
     scrolling: Option<Scrolling>,
-    place: Option<ScrollPlace>,
+    place: Option<KitScrollerPlace>,
     offset: f64,
     motion: ScrollerMotion,
     move_asked: Option<ScrollerMove>,
@@ -56,9 +57,9 @@ pub struct ScrollView {
     wake: Option<HostTime>,
 }
 
-/// Where a scroll view lies, how long its content is, and how far one line of a wheel that clicks moves it.
+/// Where a kit scroller lies, how long its content is, and how far one line of a wheel that clicks moves it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ScrollPlace {
+pub struct KitScrollerPlace {
     /// Where it lies in the app area, and takes the gestures that start there.
     pub region: Rect,
     /// How long its content is along its axis.
@@ -67,10 +68,10 @@ pub struct ScrollPlace {
     pub line_length: f32,
 }
 
-/// What a scroll view did with an event.
+/// What a kit scroller did with an event.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ScrollResponse {
-    /// The event was the scroll view's, so nothing under it takes it.
+pub struct KitScrollerResponse {
+    /// The event was the kit scroller's, so nothing under it takes it.
     pub taken: bool,
     /// Its offset moved, so what it scrolls needs drawing again.
     pub moved: bool,
@@ -90,8 +91,8 @@ struct FingerDrag {
     dragging: bool,
 }
 
-impl ScrollView {
-    /// A scroll view named `name`, scrolling along `axis`, with the platform's scroll bar when `scroll_bar` is
+impl KitScroller {
+    /// A kit scroller named `name`, scrolling along `axis`, with the platform's scroll bar when `scroll_bar` is
     /// [`ScrollBar::Shown`] and a host draws one. It takes no input until it is placed.
     #[must_use]
     pub const fn new(name: ScrollerName, axis: ScrollAxis, scroll_bar: ScrollBar) -> Self {
@@ -128,7 +129,7 @@ impl ScrollView {
 
     /// Puts it where `place` says, keeping its offset within its ends while nothing moves it. Called again whenever
     /// any of it changes; the next drain tells the host.
-    pub fn place(&mut self, place: ScrollPlace) {
+    pub fn place(&mut self, place: KitScrollerPlace) {
         self.place = Some(place);
         if self.motion == ScrollerMotion::Settled {
             let kept = self.offset.clamp(0.0, self.farthest_offset());
@@ -171,7 +172,7 @@ impl ScrollView {
 
     /// Takes the events that are its own: the host's state, which says how the host scrolls; moves of its own
     /// scroller; and, with [`Scrolling::AppMomentum`], scrolling input and a finger's drag that start in its region.
-    pub fn handle_event(&mut self, event: &HostEvent) -> ScrollResponse {
+    pub fn handle_event(&mut self, event: &HostEvent) -> KitScrollerResponse {
         let before = self.offset;
         let taken = match &event.kind {
             HostEventKind::Started(state) | HostEventKind::StateChanged(state) => {
@@ -207,7 +208,7 @@ impl ScrollView {
             _ => false,
         };
         let moved = before.total_cmp(&self.offset).is_ne();
-        ScrollResponse { taken, moved }
+        KitScrollerResponse { taken, moved }
     }
 
     /// Moves its own momentum on to `time`, the time of the frame about to be drawn, in whole pixels. It asks for
@@ -256,16 +257,6 @@ impl ScrollView {
         self.offset
     }
 
-    /// Where its content's top left corner is drawn in the app area: the region's corner less the offset.
-    #[must_use]
-    pub fn content_origin(&self) -> Point {
-        let corner = self
-            .place
-            .map_or(Point::new(0.0, 0.0), |place| place.region.origin);
-        let offset = geometry::pixels_from_f64(self.offset);
-        self.axis.moved_back(corner, offset)
-    }
-
     /// Whether it is dragged, decelerating, animating or settled, whoever moves it.
     #[must_use]
     pub const fn motion(&self) -> ScrollerMotion {
@@ -274,7 +265,7 @@ impl ScrollView {
 
     /// The requests it has for the host: its scroller, set or removed, with [`Scrolling::HostScroller`], and a
     /// frame while its own momentum moves it. A move by input or by the host's scroller is the user's to draw, as
-    /// [`ScrollResponse::moved`] says.
+    /// [`KitScrollerResponse::moved`] says.
     pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         if std::mem::take(&mut self.frame_wanted) {
             requests.push(HostRequest::Frame);

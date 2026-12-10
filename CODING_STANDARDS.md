@@ -28,8 +28,8 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
 ## Where code sits
 
 - What input means (keys and gestures to actions) lives in `notebook-editor`, and what scrolling input means (wheel
-  lines to pixels, a finger's drag, momentum) in the interface kit's scroll view (ADR 0015); `notebook-app` puts
-  the parts together, and gives the scroll view its line length.
+  lines to pixels, a finger's drag, momentum) in the interface kit's `KitScroller` (ADR 0015); `notebook-app` puts
+  the parts together, and gives the notebook's scroller its line length.
 - One concept has one conversion, in the crate that owns it: pixels and float to integer in `geometry`, not a
   workaround in each crate that needs one.
 - Design values (sizes, margins, colours) come from the theme, not from literals beside the code that uses them.
