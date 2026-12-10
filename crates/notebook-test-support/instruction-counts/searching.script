@@ -1,0 +1,20 @@
+# Four letters typed into the notes sidebar's search field, each with the frame that shows the notes it finds.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+click text field "Search"
+refresh
+count instructions from here
+type "t"
+refresh
+type "h"
+refresh
+type "e"
+refresh
+type " "
+refresh
+expect text field "Search" reads "the "

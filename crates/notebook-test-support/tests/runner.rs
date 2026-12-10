@@ -470,6 +470,33 @@ fn a_scene_asks_for_reduced_motion_once() {
     );
 }
 
+#[test]
+fn a_script_that_counts_instructions_takes_its_steps_as_one_that_does_not() {
+    let steps = "refresh\nscroll 3 lines up\nrefresh\nexpect viewport offset 5615\n";
+    let counted_from_a_step = format!("{SCENE}count instructions from here\n{steps}");
+    let counted_from_launch = format!("{SCENE}instructions counted from launch\n{steps}");
+
+    assert_eq!(
+        (
+            run_script(&script_path("counted-from-a-step"), &counted_from_a_step),
+            run_script(&script_path("counted-from-launch"), &counted_from_launch),
+        ),
+        (Ok(()), Ok(()))
+    );
+}
+
+#[test]
+fn a_scene_counts_instructions_from_launch_once() {
+    let text = format!(
+        "{SCENE}instructions counted from launch\ninstructions counted from launch\nrefresh\n"
+    );
+
+    assert_eq!(
+        failure_of("counted-from-launch-twice", &text),
+        "6: the scene names instructions counted from launch already"
+    );
+}
+
 const MACOS: &str = "note
   body \"Call the bank\"
 host macos desktop
