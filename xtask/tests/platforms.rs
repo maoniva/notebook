@@ -131,6 +131,28 @@ fn a_build_script_that_fails_is_named() {
 }
 
 #[test]
+fn a_build_script_that_fails_is_named_when_cargo_colours_its_output() {
+    let outcome = small_workspace("platforms_build_script_coloured")
+        .file(
+            "libraries/winit/build.rs",
+            "fn main() {\n    std::process::exit(1);\n}\n",
+        )
+        .check_with_environment(&["platforms"], &[("CARGO_TERM_COLOR", "always")]);
+
+    assert_eq!(
+        outcome.output,
+        "platforms | drawing-skia for aarch64-apple-darwin | rule 7: drawing-skia could not be checked for \
+         macOS (aarch64-apple-darwin), because the build script of winit v0.0.0, which it depends on, fails\n\
+         platforms | drawing-skia for aarch64-apple-ios | rule 7: drawing-skia could not be checked for iOS \
+         (aarch64-apple-ios), because the build script of winit v0.0.0, which it depends on, fails\n\
+         platforms: 2 failures\n"
+            .to_owned()
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+}
+
+#[test]
 fn a_lint_is_named_as_a_lint_and_not_as_a_failure_to_compile() {
     let outcome = small_workspace("platforms_lint")
         .file(
