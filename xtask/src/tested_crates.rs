@@ -12,12 +12,11 @@ enum Readers {
 
 const CRATE_PARENT_FOLDERS: [&str; 2] = ["crates/", "apps/"];
 
-const READERS_OF_PATHS_OUTSIDE_THE_CRATES: [(&str, Readers); 16] = [
+const READERS_OF_PATHS_OUTSIDE_THE_CRATES: [(&str, Readers); 15] = [
     ("docs/", Readers::NoCrate),
     ("layers.toml", Readers::NoCrate),
     ("exceptions.txt", Readers::NoCrate),
     (".gitignore", Readers::NoCrate),
-    (".ltconf", Readers::NoCrate),
     (".claude/", Readers::NoCrate),
     ("services/", Readers::NoCrate),
     (
@@ -77,6 +76,7 @@ pub fn run(root: &Path, arguments: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// How to call `cargo xtask tested-crates`, and what it prints.
 pub const fn usage() -> &'static str {
     "usage: cargo xtask tested-crates [<base>]\n  prints the package arguments of the crates that differ from the merge \
      base of HEAD and <base>, or whose tests read a file that does, and of the crates that depend on them; every \
@@ -120,8 +120,11 @@ fn print_tested(tested: TestedCrates) {
 
 fn choose(root: &Path, base: &str) -> Result<TestedCrates, String> {
     let every = |reason: String| Ok(TestedCrates::Every { reason });
-    let Some(paths) = changed_paths(root, base) else {
+    let Some(merge_base) = git_output(root, &["merge-base", "HEAD", base]) else {
         return every(format!("the base {base} has no merge base with HEAD here"));
+    };
+    let Some(paths) = changed_paths(root, merge_base.trim()) else {
+        return every(format!("git cannot list the paths that differ from {base}"));
     };
     let mut changed: Vec<String> = Vec::new();
     let mut in_crate_folders: Vec<&str> = Vec::new();
@@ -168,8 +171,7 @@ fn choose(root: &Path, base: &str) -> Result<TestedCrates, String> {
     })
 }
 
-fn changed_paths(root: &Path, base: &str) -> Option<Vec<String>> {
-    let merge_base = git_output(root, &["merge-base", "HEAD", base])?;
+fn changed_paths(root: &Path, merge_base: &str) -> Option<Vec<String>> {
     let listing = git_output(
         root,
         &[
@@ -177,7 +179,7 @@ fn changed_paths(root: &Path, base: &str) -> Option<Vec<String>> {
             "-z",
             "--name-only",
             "--no-renames",
-            merge_base.trim(),
+            merge_base,
             "HEAD",
         ],
     )?;
