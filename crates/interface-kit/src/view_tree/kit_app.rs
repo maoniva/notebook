@@ -399,11 +399,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         self.stamp();
         self.let_go_of_release_press_on_a_view_that_lets_go();
-        let values_changed = revision() != revision_before;
-        if !nothing_took_it || values_changed || self.focus_seen() != focus_before {
+        if !nothing_took_it || revision() != revision_before || self.focus_seen() != focus_before {
             time_step(SHOW_FOCUS, || self.show_focus());
         }
-        let reads_changed = values_changed
+        let reads_changed = revision() != revision_before
             && time_step(CHECK_READS_CHANGED, || {
                 self.tree.reads_changed_after(revision_before)
             });

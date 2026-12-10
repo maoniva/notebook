@@ -30,8 +30,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tell_followers_what_is_seen();
     }
 
-    /// Tells the followers of the views after an event that nothing took and that changed no value, which left what
-    /// they were last told as it was unless the event found a focus request of theirs.
     pub(super) fn tell_followers_of_a_moved_focus(&mut self) {
         if self.tree.holds_views_follower() && self.apply_focus_requests() {
             self.tell_followers_what_is_seen();

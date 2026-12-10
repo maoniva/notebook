@@ -1,7 +1,7 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 
-fn square(at: f32) -> DisplayItem {
+const fn square(at: f32) -> DisplayItem {
     DisplayItem::FillRect {
         rect: Rect::new(Point::new(at, at), Size::new(10.0, 10.0)),
         colour: Colour::opaque(0, 0, 0),

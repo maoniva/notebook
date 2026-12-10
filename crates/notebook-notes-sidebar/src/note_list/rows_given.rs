@@ -16,7 +16,6 @@ struct RowsLook {
     deleted: bool,
 }
 
-/// What the note list's rows were worked out from, so that only a row whose note changed is worked out again.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct RowsGiven {
     look: Option<RowsLook>,

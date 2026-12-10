@@ -41,7 +41,7 @@ pub fn row_date_in_order(note: &NoteSummary, note_order: NoteOrder, now: Time) -
     }
 }
 
-pub fn day_of(time: Time) -> i64 {
+pub const fn day_of(time: Time) -> i64 {
     time.unix_millis().div_euclid(MILLIS_A_DAY)
 }
 

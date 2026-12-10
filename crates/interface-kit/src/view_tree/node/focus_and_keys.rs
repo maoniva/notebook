@@ -50,14 +50,6 @@ pub struct ShownFocusRing {
     pub around: Option<Rect>,
 }
 
-/// How a view last showed the focus, kept beside the values it is shown through so that showing the same again
-/// writes neither.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct OwnFocus {
-    focused: bool,
-    ring: Option<ShownFocusRing>,
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum KeyReach {
     Focused,
@@ -165,22 +157,18 @@ impl<A: Clone + 'static> Node<A> {
         let shown_here = ring_shown
             && role.is_some_and(|role| !matches!(role, Role::List | Role::TextArea))
             || on_keys_row;
-        self.show_own_focus(OwnFocus {
-            focused: role.is_some() || on_keys_row,
-            ring: shown_here.then(|| ShownFocusRing {
-                theme: *ring_theme,
-                around: self.described_rect_of(focused).filter(|_| !on_keys_row),
-            }),
-        });
+        let focused_here = role.is_some() || on_keys_row;
+        let shows_focus = focused_here || shown_here;
+        if self.shows_focus.replace(shows_focus) || shows_focus {
+            self.focused.set(focused_here);
+            self.shown_focus_ring
+                .set(shown_here.then(|| ShownFocusRing {
+                    theme: *ring_theme,
+                    around: self.described_rect_of(focused).filter(|_| !on_keys_row),
+                }));
+        }
         for child in &self.children {
             child.show_focus_with_keys_row(focused, ring_shown, ring_theme, keys_row);
-        }
-    }
-
-    fn show_own_focus(&self, own: OwnFocus) {
-        if self.own_focus.replace(own) != own {
-            self.focused.set(own.focused);
-            self.shown_focus_ring.set(own.ring);
         }
     }
 
