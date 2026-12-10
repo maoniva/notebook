@@ -12,7 +12,7 @@ theme's new values. It is written before the code. The tickets that build it are
 the focus), #142 (roles and labels on what Phase 1 built) and the tickets for the text field, the dialog and the
 calendar.
 
-The kit also holds a bar with its buttons, a scroll view, a fade and drawn pictures (`crates/interface-kit`). Every
+The kit holds a bar with its buttons, a scroll view, a fade and drawn pictures (`crates/interface-kit`). Every
 control below is built once, there, and holds no Notebook type (ADR 0009). How the Swift app's and the Solid rewrite's
 controls looked and behaved is in `docs/research/old-app-library.md`, sections 6 and 10; it is evidence of
 behaviour, and each choice below stands on its own (ADR 0001). What the sidebars do with these controls, and which

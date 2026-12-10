@@ -26,7 +26,23 @@ expect control for new note at 387 555, 26 by 26
 
 right click at 400 568
 refresh
+expect caret at note 2 block 2 offset 5
 expect toolbar at 12 242 326 by 36
 wait 400 ms
 refresh
 expect no control for new note
+
+click at 400 307
+refresh
+wait 400 ms
+refresh
+expect no toolbar
+move pointer to 400 568
+refresh
+wait 400 ms
+refresh
+expect control for new note at 387 555, 26 by 26
+right click at 384 568
+refresh
+expect caret at note 2 block 2 offset 5
+expect toolbar at 12 242 326 by 36
