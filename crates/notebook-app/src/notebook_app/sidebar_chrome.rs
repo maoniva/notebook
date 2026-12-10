@@ -16,7 +16,6 @@ use crate::shell::{ControlUsedByKey, NotebookShell, side_of};
 pub(super) struct FadedChrome<T: 'static> {
     region: ChromeRegion,
     drawn: Derived<Option<T>>,
-    drawn_name: &'static str,
     opacity: Reactive<u8>,
 }
 
@@ -30,17 +29,12 @@ impl<T: Copy + PartialEq + Send + 'static> FadedChrome<T> {
         Self {
             region,
             drawn: derived(names.drawn, drawn),
-            drawn_name: names.drawn,
             opacity: Reactive::new(names.opacity, shell.chrome_region_opacity(region)),
         }
     }
 
     fn stamp(self, shell: &NotebookShell) {
         self.opacity.set(shell.chrome_region_opacity(self.region));
-    }
-
-    fn runs_of(self, name: &str) -> Option<u64> {
-        (name == self.drawn_name).then(|| self.drawn.runs())
     }
 
     fn faded(self, view: View<AppNews>) -> View<AppNews> {
@@ -114,7 +108,7 @@ pub(super) struct SidebarButtonValues {
 }
 
 impl SidebarButtonValues {
-    fn of(shell: &NotebookShell, sidebar: Sidebar, panels: SidePanelsDrawn) -> Self {
+    fn of(shell: &NotebookShell, sidebar: Sidebar, panels: SidePanelsSources) -> Self {
         let names = sidebar_button_names(sidebar);
         Self {
             sidebar,
@@ -188,13 +182,13 @@ fn placed_at(rect: Option<Rect>) -> Style {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct SidePanelsDrawn {
+pub(super) struct SidePanelsSources {
     pub(super) sidebars_beside: Reactive<bool>,
     pub(super) place: SidePanelsPlace,
     pub(super) paper: Derived<Option<Colour>>,
 }
 
-impl SidePanelsDrawn {
+impl SidePanelsSources {
     fn panel_of(self, sidebar: Sidebar) -> Option<SidebarPanelDrawing> {
         self.place_beside()
             .zip(self.paper.get())
@@ -220,7 +214,7 @@ pub(super) struct SidebarChromeValues {
 }
 
 impl SidebarChromeValues {
-    pub(super) fn of(shell: &NotebookShell, panels: SidePanelsDrawn) -> Self {
+    pub(super) fn of(shell: &NotebookShell, panels: SidePanelsSources) -> Self {
         let panel = |sidebar, names| {
             FadedChrome::of(shell, ChromeRegion::Sidebar(sidebar), names, move || {
                 panels.panel_of(sidebar)
@@ -251,13 +245,5 @@ impl SidebarChromeValues {
         self.info_panel.stamp(shell);
         self.notes_button.stamp(shell);
         self.info_button.stamp(shell);
-    }
-
-    pub(super) fn runs_of(self, name: &str) -> Option<u64> {
-        self.notes_panel
-            .runs_of(name)
-            .or_else(|| self.info_panel.runs_of(name))
-            .or_else(|| self.notes_button.chrome.runs_of(name))
-            .or_else(|| self.info_button.chrome.runs_of(name))
     }
 }

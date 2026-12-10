@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Scaling};
-use host_contract::{HitKind, ScrollerName};
+use host_contract::{HitKind, PointerKind, ScrollerName};
 use interface_kit::{
     BarScroll, BarSegment, ControlState, ControlStates, ListRows, PasteControlLook, Role, Style,
     Theme, View, bar_button, bar_divider, bar_items_by_key, bar_segmented_control, column,
@@ -10,7 +10,7 @@ use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::bar_controls::Press;
 use crate::toolbar::{Toolbar, ToolbarCounts};
-use crate::toolbar_items::{ItemShown, ShownControl, ToolbarItem};
+use crate::toolbar_items::{ItemShown, ShownControl, ToolbarItem, size_in_room};
 
 /// The name of the scroller of the toolbar's row.
 pub const TOOLBAR_ROW_SCROLLER: ScrollerName = ScrollerName("toolbar row");
@@ -39,13 +39,17 @@ impl PasteControlComing {
     }
 }
 
-/// What the views of the toolbar's bar read, each value made in the current scope and written by [`Self::stamp`], but
-/// for how far the row is scrolled, which the bar writes.
+/// What the views of the toolbar's bar read, each value made in the current scope.
+///
+/// [`Self::stamp`] writes them, but for how far the row is scrolled, which the bar writes, and the bar's width and the
+/// paste control's look, which are derived from the others.
 #[derive(Clone, Copy, Debug)]
 pub struct ToolbarBarValues {
     theme: Reactive<Theme>,
     top_left: Reactive<Point>,
-    width: Reactive<f32>,
+    pointer: Reactive<PointerKind>,
+    room_width: Reactive<f32>,
+    width: Derived<f32>,
     items: Reactive<Vec<ToolbarItem>>,
     menu_open: Reactive<bool>,
     counts: Reactive<ToolbarCounts>,
@@ -60,12 +64,23 @@ impl ToolbarBarValues {
     #[must_use]
     pub fn new(paper: Derived<Option<Colour>>) -> Self {
         let theme = Reactive::new("toolbar theme", Theme::LIGHT);
+        let items = Reactive::new("toolbar items", Vec::new());
+        let pointer = Reactive::new("toolbar pointer", PointerKind::Mouse);
+        let room_width = Reactive::new("toolbar room width", 0.0);
         let paste_control_coming = Reactive::new("toolbar paste control coming", None);
         Self {
             theme,
             top_left: Reactive::new("toolbar top left", Point::new(0.0, 0.0)),
-            width: Reactive::new("toolbar width", 0.0),
-            items: Reactive::new("toolbar items", Vec::new()),
+            pointer,
+            room_width,
+            width: derived("toolbar width", move || {
+                theme.with(|theme| {
+                    items.with(|items| {
+                        size_in_room(theme, items, pointer.get(), room_width.get()).width
+                    })
+                })
+            }),
+            items,
             menu_open: Reactive::new("toolbar menu open", false),
             counts: Reactive::new("toolbar counts", ToolbarCounts::default()),
             row_offset: Reactive::new("toolbar row offset", 0.0),
@@ -86,8 +101,9 @@ impl ToolbarBarValues {
 
     fn show(self, toolbar: &Toolbar) {
         self.theme.set(toolbar.theme);
-        self.top_left.set(toolbar.rect().origin);
-        self.width.set(toolbar.size().width);
+        self.top_left.set(toolbar.top_left);
+        self.pointer.set(toolbar.pointer);
+        self.room_width.set(toolbar.room_width);
         self.items
             .set_when_changed(|held| *held == toolbar.items, || toolbar.items.clone());
         self.menu_open.set(toolbar.open_menu().is_some());

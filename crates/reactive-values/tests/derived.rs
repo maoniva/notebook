@@ -1,4 +1,4 @@
-use reactive_values::{Derived, Reactive, Readable, derived, revision, scope};
+use reactive_values::{Derived, Reactive, Readable, derived, derived_value_runs, revision, scope};
 
 struct Counter {
     count: Reactive<u32>,
@@ -144,5 +144,25 @@ fn a_derived_value_worked_out_again_inside_its_own_read_names_the_value_and_the_
         message,
         "the derived value `doubled` was worked out again at crates/reactive-values/tests/derived.rs:139 while it \
          was being read"
+    );
+}
+
+#[test]
+fn the_runs_of_a_derived_value_are_read_by_its_name_while_its_scope_lasts() {
+    let (counter, owner) = scope("counter", counter);
+    let before_it_is_read = derived_value_runs("doubled");
+    let _ = counter.doubled.get();
+    let once_read = derived_value_runs("doubled");
+    let of_a_value_not_derived = derived_value_runs("count");
+    drop(owner);
+
+    assert_eq!(
+        (
+            before_it_is_read,
+            once_read,
+            of_a_value_not_derived,
+            derived_value_runs("doubled")
+        ),
+        (Some(0), Some(1), None, None)
     );
 }

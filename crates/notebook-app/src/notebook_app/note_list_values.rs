@@ -10,9 +10,6 @@ use super::host_values::HostValues;
 use super::strip_values::StripValues;
 use crate::shell::{NoteListLookSources, NotebookShell};
 
-const NOTE_LIST_LOOK: &str = "note list look";
-const NOTE_ROWS: &str = "note rows";
-
 #[derive(Clone, Copy, Debug)]
 pub(super) struct NoteListValues {
     pub(super) look: Derived<NoteListLook>,
@@ -43,12 +40,12 @@ impl NoteListValues {
             shared.borrow().opened_notes_sidebar_dialog().cloned(),
         );
         let rows_shell = Rc::clone(shared);
-        let rows = derived(NOTE_ROWS, move || {
+        let rows = derived("note rows", move || {
             revisions.rows.with(|_| ());
             rows_shell.borrow().note_rows()
         });
         let look_shell = Rc::clone(shared);
-        let look = derived(NOTE_LIST_LOOK, move || {
+        let look = derived("note list look", move || {
             revisions.look.with(|_| ());
             search_text.with(|_| ());
             look_shell.borrow().note_list_look(NoteListLookSources {
@@ -82,14 +79,5 @@ impl NoteListValues {
             |held| held.as_ref() == shell.opened_notes_sidebar_dialog(),
             || shell.opened_notes_sidebar_dialog().cloned(),
         );
-    }
-
-    pub(super) fn runs_of(self, name: &str) -> Option<u64> {
-        [
-            (NOTE_LIST_LOOK, self.look.runs()),
-            (NOTE_ROWS, self.rows.runs()),
-        ]
-        .into_iter()
-        .find_map(|(derived_name, runs)| (derived_name == name).then_some(runs))
     }
 }

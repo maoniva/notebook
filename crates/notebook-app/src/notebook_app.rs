@@ -22,7 +22,7 @@ use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
-use sidebar_chrome::{SidePanelsDrawn, SidebarChromeValues};
+use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
 
@@ -144,7 +144,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         side_panels_place,
         sidebar_chrome: SidebarChromeValues::of(
             &shell.borrow(),
-            SidePanelsDrawn {
+            SidePanelsSources {
                 sidebars_beside,
                 place: side_panels_place,
                 paper: host.paper,

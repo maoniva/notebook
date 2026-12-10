@@ -634,7 +634,7 @@ half a microsecond:
 
 Measured on 10 December 2026 by ticket #539, on Linux, three runs of `livetree task speed-typing` on each side at one
 sitting under the quiet lease, before and after taken in turn, after a run on each that built the program. Before is
-`ce49aa12`, `phase-3.2-component-kit` ahead of #539's slices; after is `82457732`, where a stamp writes only facts. Between
+`ce49aa12`, `phase-3.2-component-kit` ahead of #539's slices; after is `9c769748`, where a stamp writes only facts. Between
 them lie #595, #596 and #597, #539's own work, and everything else the phase branch took in, such as #602's and #603's
 move of the toolbar and the new note control onto the kit's bar, so the runs do not tell apart what each saved. The
 one-minute load average was 6.30 before the first run and 1.91 to 5.04 around the others. In each run 200 keys were
@@ -653,7 +653,7 @@ typed, all presented in one frame each and all with timed parts.
 
 - **The rest of a stamp** is the stamp less its timed parts, each key's difference taken from the run's log. Before, the
   timed parts are the drawing and the values built to compare; after, the drawing alone. So the fall in the rest leaves
-  out the 0.015 and 0.012 ms those values took.
+  out what those values took, 0.015 and 0.012 ms by #544's record above.
 - **A key's stamps less the drawing fell** from about 0.15 ms to 0.055 ms in runs 2 and 3, less than half, about 0.1 ms
   of a key's 4.1 to 4.5 ms. Run 1's keys before took little more than half the time of the others' in every part, from a
   cause that was not looked for, so its medians are not compared with the others'. The work for one keystroke itself

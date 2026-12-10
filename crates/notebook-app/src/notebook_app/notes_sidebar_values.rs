@@ -9,9 +9,6 @@ use super::note_list_values::NoteListValues;
 use super::strip_values::StripValues;
 use crate::shell::NotebookShell;
 
-const NOTES_SIDEBAR_LOOK: &str = "notes sidebar look";
-const NOTEBOOK_SWITCHER_LOOK: &str = "notebook switcher look";
-
 #[derive(Clone, Copy, Debug)]
 pub(super) struct NotesSidebarValues {
     pub(super) look: Derived<NotesSidebarLook>,
@@ -35,7 +32,7 @@ impl NotesSidebarValues {
         let menu_opener = derived("notes sidebar menu opener", move || {
             notes_sidebar_menu.with(|menu| menu.as_ref().map(|menu| menu.opener))
         });
-        let look = derived(NOTES_SIDEBAR_LOOK, move || {
+        let look = derived("notes sidebar look", move || {
             let note_order_menu_open = menu_opener.get() == Some(NotesSidebarMenuOpener::NoteOrder);
             placed.header.with(|header| {
                 header
@@ -50,7 +47,7 @@ impl NotesSidebarValues {
                     })
             })
         });
-        let notebook_switcher = derived(NOTEBOOK_SWITCHER_LOOK, move || {
+        let notebook_switcher = derived("notebook switcher look", move || {
             let menu_open = menu_opener.get() == Some(NotesSidebarMenuOpener::NotebookSwitcher);
             let paper = host
                 .paper
@@ -72,13 +69,5 @@ impl NotesSidebarValues {
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
         self.opacity.set(shell.notes_sidebar_opacity());
-    }
-
-    pub(super) fn runs_of(self, name: &str) -> Option<u64> {
-        match name {
-            NOTES_SIDEBAR_LOOK => Some(self.look.runs()),
-            NOTEBOOK_SWITCHER_LOOK => Some(self.notebook_switcher.runs()),
-            _ => None,
-        }
     }
 }

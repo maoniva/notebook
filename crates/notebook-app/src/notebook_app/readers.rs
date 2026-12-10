@@ -11,21 +11,13 @@ use crate::key_store_services::KeyStoreServices;
 use crate::shell::{DrawnToolbarControl, NotebookShell};
 
 impl NotebookApp {
-    /// How many times the derived value named `name` among those the root's values keep the runs of has run, or `None` for any other name.
+    /// How many times the derived value named `name` has run, or `None` when there is none.
     ///
     /// A derived value that runs again to the same result changes no frame, so this is how a test sees that it did not
     /// run for nothing.
     #[must_use]
     pub fn derived_value_runs(&self, name: &str) -> Option<u64> {
-        let values = self.kit.values();
-        values
-            .note_list
-            .runs_of(name)
-            .or_else(|| values.notes_sidebar.runs_of(name))
-            .or_else(|| values.host.runs_of(name))
-            .or_else(|| values.strip.runs_of(name))
-            .or_else(|| values.covered_top.runs_of(name))
-            .or_else(|| values.sidebar_chrome.runs_of(name))
+        reactive_values::derived_value_runs(name)
     }
 
     /// The selection, or `None` until the notebook view opens with a block to put the caret in.

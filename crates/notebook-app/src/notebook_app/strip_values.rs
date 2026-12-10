@@ -6,10 +6,6 @@ use super::host_values::HostValues;
 use super::{AppNews, WHOLE_AREA};
 use crate::shell::{NotebookShell, StripBottomFade, StripListFades, strip_backing};
 
-const STRIP_BOTTOM_FADE: &str = "strip bottom fade";
-const STRIP_BACKING: &str = "strip backing";
-const STRIP_LIST_FADES: &str = "strip list fades";
-
 #[derive(Clone, Copy, Debug)]
 pub(super) struct StripValues {
     pub(super) place: PanesPlace,
@@ -26,11 +22,11 @@ impl StripValues {
         Self {
             place,
             holds_sidebars,
-            backing: derived(STRIP_BACKING, move || state_on_strip().map(strip_backing)),
-            list_fades: derived(STRIP_LIST_FADES, move || {
+            backing: derived("strip backing", move || state_on_strip().map(strip_backing)),
+            list_fades: derived("strip list fades", move || {
                 StripListFades::over_list_on(place, state_on_strip()?)
             }),
-            bottom_fade: derived(STRIP_BOTTOM_FADE, move || {
+            bottom_fade: derived("strip bottom fade", move || {
                 state_on_strip().map(StripBottomFade::over_notebook_view)
             }),
         }
@@ -49,14 +45,5 @@ impl StripValues {
                 }
             })
             .style(WHOLE_AREA)
-    }
-
-    pub(super) fn runs_of(self, name: &str) -> Option<u64> {
-        match name {
-            STRIP_BOTTOM_FADE => Some(self.bottom_fade.runs()),
-            STRIP_BACKING => Some(self.backing.runs()),
-            STRIP_LIST_FADES => Some(self.list_fades.runs()),
-            _ => None,
-        }
     }
 }

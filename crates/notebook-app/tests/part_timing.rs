@@ -29,8 +29,7 @@ fn stamps_and_the_parts_inside_them(parts: Vec<TimedPart>) -> Vec<TimedPart> {
 }
 
 #[test]
-fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_built_to_be_compared_apart()
- {
+fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart() {
     let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
     host.refresh();
     set_part_timing_clock(part_timing_clock_counting_reads);
