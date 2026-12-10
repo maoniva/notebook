@@ -23,8 +23,8 @@ pub struct BarSegment<A> {
     pub action: A,
 }
 
-/// A segmented control of a bar: `segments` side by side on one track, the one a property chooses, by its index, on a
-/// raised fill.
+/// A segmented control of a bar: `segments`, at least one, side by side on one track, the one a property chooses, by
+/// its index, on a raised fill. An index past the last segment chooses none.
 ///
 /// Each segment is a [`bar_button`], shown on while chosen. The control starts the theme's `segment_lead` after the item
 /// before it. When the chosen segment changes the raised fill slides from where it is drawn to the new one over the

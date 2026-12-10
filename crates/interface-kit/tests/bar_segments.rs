@@ -79,9 +79,9 @@ fn segment_button(label: &str, text: &str) -> Button {
     with_kit_fonts(|fonts| Button::segment(fonts, label, text, &Theme::LIGHT))
 }
 
-fn bar_of_segments(values: Values) -> View<Action> {
+fn segments() -> Vec<BarSegment<Action>> {
     let names = ["large segment", "small segment", "body segment"];
-    let segments = SEGMENTS
+    SEGMENTS
         .iter()
         .zip(names)
         .enumerate()
@@ -90,13 +90,16 @@ fn bar_of_segments(values: Values) -> View<Action> {
             button: segment_button(label, text),
             action: Action::Choose(Some(index)),
         })
-        .collect();
+        .collect()
+}
+
+fn bar_of_segments(values: Values) -> View<Action> {
     bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
         vec![
             bar_button("b button", Theme::LIGHT, lettered("B"), false),
-            bar_segmented_control(Theme::LIGHT, values.chosen, segments),
+            bar_segmented_control(Theme::LIGHT, values.chosen, segments()),
             bar_divider(Theme::LIGHT),
             bar_button("i button", Theme::LIGHT, lettered("I"), false),
         ],
@@ -119,6 +122,10 @@ fn root(values: &Values) -> View<Action> {
 type SegmentsApp = KitApp<Model, Values, Action>;
 
 fn app_with(chosen: Option<usize>) -> SegmentsApp {
+    app_showing(root, chosen)
+}
+
+fn app_showing(root: fn(&Values) -> View<Action>, chosen: Option<usize>) -> SegmentsApp {
     set_check_switch(CheckSwitch::On);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model {
@@ -210,6 +217,53 @@ fn a_bar_with_a_segmented_control_draws_as_the_old_row_of_the_same_items_draws()
 
         same_as_the_old_row(&mut app, &mut old_row(chosen), 0);
     }
+}
+
+fn bar_of_segments_alone(values: &Values) -> View<Action> {
+    bar(
+        Theme::LIGHT,
+        Point::new(100.0, 50.0),
+        vec![bar_segmented_control(
+            Theme::LIGHT,
+            values.chosen,
+            segments(),
+        )],
+    )
+}
+
+#[test]
+fn a_segmented_control_alone_on_its_bar_draws_as_the_old_row_s() {
+    let mut app = app_showing(bar_of_segments_alone, Some(1));
+    let mut row = Row::new(
+        SEGMENTS
+            .iter()
+            .map(|(label, text)| segment_button(label, text))
+            .collect(),
+        Theme::LIGHT,
+    );
+    row.place_at(Point::new(100.0, 50.0));
+    row.set_on(1, true);
+
+    same_as_the_old_row(&mut app, &mut row, 0);
+}
+
+#[test]
+fn an_index_past_the_last_segment_chooses_none() {
+    let mut app = app_with(Some(3));
+
+    assert_eq!(raised(&app.draw_frame(frame_at(10))), Vec::new());
+}
+
+#[test]
+fn a_fill_raised_at_once_is_in_place_in_a_frame_timed_before_the_choice() {
+    let mut app = app_with(None);
+
+    type_at(&mut app, 1000, "3");
+
+    assert_eq!(
+        raised(&app.draw_frame(frame_at(990))),
+        vec![raised_at(198.0)]
+    );
 }
 
 #[test]

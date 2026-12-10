@@ -91,7 +91,8 @@ fn pressed_words(pressed: Option<BarPageButton>) -> String {
 }
 
 /// The bar page: a bar of the kit's views at [`BAR_PAGE_BAR`], named `bar`, holding "Bold", "Italic", a divider,
-/// "Clear" and a segmented control of "Large Heading", "Small Heading" and "Body", and below it the words "Nothing Pressed", or "Pressed" and the button pressed last, named `pressed words`.
+/// "Clear" and a segmented control of "Large Heading", "Small Heading" and "Body", and below it the words "Nothing
+/// Pressed", or "Pressed" and the button pressed last, named `pressed words`.
 pub fn bar_page(values: BarPageValues) -> View<ControlsAction> {
     let theme = Theme::LIGHT;
     let clear = with_kit_fonts(|fonts| Button::worded(fonts, "Clear", &theme));

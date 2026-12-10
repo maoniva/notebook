@@ -195,6 +195,9 @@ impl AnimatedMove {
 
     fn eased(&self, ease: Ease, seconds: f64) -> (f64, f64) {
         let length = f64::from(ease.millis) / 1000.0;
+        if length <= 0.0 {
+            return (self.goal, 0.0);
+        }
         let share = seconds / length;
         let distance = self.goal - self.from;
         let carried = self.carried_speed_term(ease, length);
