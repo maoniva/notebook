@@ -345,7 +345,10 @@ the order they run; the new parts are those of #555 and #556, whose names in the
 `advance_animations`, `tell_wrapped_of_views` and `copy_last_frame`, are the code's `advance_wrapped_and_scrollers`,
 `tell_wrapped_of_views_and_end_stale_focus_wait` and `keep_frame_copy` here, and #543's parts are here to read them
 beside. The parts inside `apply_key` and `stamp_values`, #543's and #544's, are as in "The parts of a typed key" above
-and "The values a stamp builds only to compare" below, and are left out here.
+and "The values a stamp builds only to compare" below, and are left out here. #599 renamed two of these parts:
+`advance_wrapped_and_scrollers` is now `advance_leaves_and_scrollers`, and
+`tell_wrapped_of_views_and_end_stale_focus_wait` is now `tell_views_followers_and_end_stale_focus_wait`; the measured
+rows here keep the names they were measured under.
 
 | Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
 |---|---|---|---|---|---|---|---|
