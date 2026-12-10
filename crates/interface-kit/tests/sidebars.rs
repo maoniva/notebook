@@ -57,18 +57,28 @@ fn a_sidebar_with_room_beside_the_middle_part_slides_in_over_the_paper_and_moves
         (rect(0.0, 161.0), rect(-89.0, 250.0), 0.642_339_94)
     );
     assert_eq!(part_way.middle, rect(256.0, 688.0));
-    assert!(!sidebars.place.is_still());
+    assert!(sidebars.asks_for_frames_to_keep_moving());
     sidebars.advance(at(600));
     let open = sidebars.places();
     assert_eq!(
         (open.left.shown, open.left.progress, open.middle),
         (rect(0.0, 250.0), 1.0, rect(256.0, 688.0))
     );
-    assert!(sidebars.place.is_still());
+    assert!(!sidebars.asks_for_frames_to_keep_moving());
     assert_eq!(
         sidebars.window_requests(),
         [HostRequest::SetMinimumWindowSize(Size::new(690.0, 360.0))]
     );
+}
+
+#[test]
+fn a_sidebar_opened_after_a_still_while_starts_its_spring_then() {
+    let mut sidebars = closed_in(1200.0, WindowGrowth::EitherSide);
+    sidebars.advance(at(5_000));
+    sidebars.place.set_open(LEFT_OPEN, at(5_000));
+    assert_eq!(sidebars.places().left.shown, rect(0.0, 0.0));
+    sidebars.advance(at(5_100));
+    assert_eq!(sidebars.places().left.shown, rect(0.0, 161.0));
 }
 
 #[test]
@@ -127,7 +137,7 @@ fn a_sidebar_without_room_pushes_the_middle_part_and_asks_for_the_rest_on_its_ow
     assert_eq!(sidebars.places().middle, rect(161.0, 688.0));
     sidebars.advance(at(600));
     assert_eq!(sidebars.places().middle, rect(250.0, 688.0));
-    assert!(sidebars.place.is_still());
+    assert!(!sidebars.asks_for_frames_to_keep_moving());
 }
 
 #[test]
@@ -151,7 +161,7 @@ fn room_that_never_comes_narrows_the_middle_part_once_the_sidebar_settles() {
     assert_eq!(sidebars.places().middle, rect(212.0, 688.0));
     sidebars.advance(at(600));
     assert_eq!(sidebars.places().middle, rect(250.0, 650.0));
-    assert!(sidebars.place.is_still());
+    assert!(!sidebars.asks_for_frames_to_keep_moving());
 }
 
 #[test]
@@ -187,7 +197,7 @@ fn with_less_motion_a_sidebar_opens_at_once() {
     );
     sidebars.place.set_open(LEFT_OPEN, at(0));
     assert_eq!(sidebars.places().left.shown, rect(0.0, 250.0));
-    assert!(sidebars.place.is_still());
+    assert!(!sidebars.asks_for_frames_to_keep_moving());
 }
 
 #[test]
@@ -299,8 +309,8 @@ fn the_pointer_over_an_edge_is_over_it_until_it_leaves() {
     let over = sidebars.pointer(mouse(PointerPhase::Move, 250.0, 300.0), 10);
     let left = sidebars.pointer(mouse(PointerPhase::Leave, 270.0, 300.0), 20);
     assert_eq!(
-        (over.over_edge(), left.over_edge()),
-        (vec![true], vec![false])
+        (over.over_edge(), over.outcome, left.over_edge()),
+        (vec![true], EventOutcome::Ignored, vec![false])
     );
 }
 
@@ -366,7 +376,7 @@ fn the_panels_put_back_to_a_moment_lie_and_ask_as_they_did_then() {
     sidebars.advance(at(100));
     sidebars.place.put_back(moment);
     assert_eq!(sidebars.places(), before);
-    assert!(sidebars.place.is_still());
+    assert!(!sidebars.asks_for_frames_to_keep_moving());
     assert_eq!(
         sidebars.window_requests(),
         [HostRequest::SetMinimumWindowSize(Size::new(440.0, 360.0))]

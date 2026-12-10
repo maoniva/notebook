@@ -89,7 +89,7 @@ impl PanelsState {
     }
 
     pub(super) fn lay_out(&mut self, room: SidePanelsRoom, time: HostTime) {
-        self.follow_time(time);
+        self.follow_time_while_moving(time);
         self.window_buttons = room.window_buttons;
         let before = self.room.replace(room);
         let widened_by = before.map_or(0.0, |before| room.area.width - before.area.width);
@@ -129,7 +129,7 @@ impl PanelsState {
     }
 
     pub(super) fn advance(&mut self, time: HostTime) {
-        self.follow_time(time);
+        self.follow_time_while_moving(time);
         self.push_middle();
         if self.awaited_room.is_some() && self.springs_still() {
             self.awaited_room = None;
@@ -139,7 +139,7 @@ impl PanelsState {
         }
     }
 
-    fn follow_time(&mut self, time: HostTime) {
+    fn follow_time_while_moving(&mut self, time: HostTime) {
         if !self.springs_still() {
             self.now = self.now.max(time);
         }

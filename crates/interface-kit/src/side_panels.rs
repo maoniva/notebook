@@ -24,15 +24,15 @@ use state::PanelsState;
 /// Where the side panels and the middle part between them lie, and what moves them.
 ///
 /// It holds how wide and how far open each sidebar is, the spring each opens and closes on, the drag of an edge, a
-/// swipe, and what is asked of the host's window. Its user makes it in a set-up with [`side_panels_place`] and hands it to the [`side_panels`] view; it starts it
-/// with [`SidePanelsPlace::start`], tells it the room, the time and which sidebars are open, and reads where each
-/// part lies. It keeps the middle part's place, because a sidebar moves the middle part only as far as it must: the
-/// middle part slides clear of an opening sidebar while the area has room for both, and when it has none it asks the
-/// host to widen the window, on the sidebar's own side where it can, so that what the middle part shows stays where
-/// it is on the screen. Whatever room has not come when the sidebar's spring settles, the middle part takes by
-/// narrowing. On a host that cannot widen its window it narrows at once as the sidebar starts to open. A closing
-/// sidebar moves nothing. The middle part's width changes only then and when the area is resized, never frame by
-/// frame as a sidebar moves.
+/// swipe, and what is asked of the host's window. Its user makes it in a set-up with [`side_panels_place`] and hands
+/// it to the [`side_panels`] view; it starts it with [`SidePanelsPlace::start`], tells it the room, the time and
+/// which sidebars are open, and reads where each part lies. It keeps the middle part's place, because a sidebar moves
+/// the middle part only as far as it must: the middle part slides clear of an opening sidebar while the area has room
+/// for both, and when it has none it asks the host to widen the window, on the sidebar's own side where it can, so
+/// that what the middle part shows stays where it is on the screen. Whatever room has not come when the sidebar's
+/// spring settles, the middle part takes by narrowing. On a host that cannot widen its window it narrows at once as
+/// the sidebar starts to open. A closing sidebar moves nothing. The middle part's width changes only then and when
+/// the area is resized, never frame by frame as a sidebar moves.
 ///
 /// Dragging an open sidebar's inner edge, which the view takes itself, sets its width, within its range, pushing the
 /// middle part aside; when the middle part has nowhere left to go it asks for the room on the far side from the
@@ -84,7 +84,8 @@ impl SidePanelsPlace {
         self.change(|state| state.set_open(open, time));
     }
 
-    /// Moves what moves with time on to `time`: each sidebar's progress, and the middle part pushed by it.
+    /// Moves what moves with time on to `time`: each sidebar's progress on its spring, and the middle part pushed by
+    /// it. The time is kept only while a spring moves, so panels that lie still are not worked out again.
     pub fn advance(self, time: HostTime) {
         self.change(|state| state.advance(time));
     }
@@ -119,7 +120,7 @@ impl SidePanelsPlace {
     /// Everything held now, for a user that moves the panels and then puts them back.
     #[must_use]
     pub fn moment(self) -> SidePanelsMoment {
-        SidePanelsMoment(self.held())
+        SidePanelsMoment(self.state.get_untracked_for_kit())
     }
 
     /// Puts the panels back as they were at `moment`.
@@ -130,31 +131,25 @@ impl SidePanelsPlace {
     /// Whether the fingers on a trackpad are moving a sidebar now.
     #[must_use]
     pub fn is_swiped(self) -> bool {
-        self.held().is_swiped()
-    }
-
-    /// Whether nothing moves any more.
-    #[must_use]
-    pub fn is_still(self) -> bool {
-        self.held().is_still()
+        self.state.with(PanelsState::is_swiped)
     }
 
     /// Where each part lies now.
     #[must_use]
     pub fn places(self) -> SidebarPlaces {
-        self.held().places()
+        self.state.with(PanelsState::places)
     }
 
     /// The widths the person set, for saving.
     #[must_use]
     pub fn widths(self) -> SidebarWidths {
-        self.held().widths
+        self.state.with(|state| state.widths)
     }
 
     /// Whether `side`'s inner edge lies under `point` while the edge drags.
     #[must_use]
     pub fn edge_holds(self, side: SidebarSide, point: Point) -> bool {
-        self.held().edge_holds(side, point)
+        self.state.with(|state| state.edge_holds(side, point))
     }
 
     /// Where the button of `side` lies: at the top of the area, inset from its edge, and, where the platform draws the
@@ -162,27 +157,23 @@ impl SidePanelsPlace {
     /// sidebar.
     #[must_use]
     pub fn button_place(self, side: SidebarSide) -> Rect {
-        self.held().button_place(side)
+        self.state.with(|state| state.button_place(side))
     }
 
     /// The button of `side` as its view draws it: where it lies, its picture and the theme.
     #[must_use]
     pub fn button_drawing(self, side: SidebarSide) -> SidebarButtonDrawing {
-        self.held().button_drawing(side)
+        self.state.with(|state| state.button_drawing(side))
     }
 
     /// The panel of `side` as its view draws it in its own place, filled with `fill`.
     #[must_use]
     pub fn panel_drawing(self, side: SidebarSide, fill: Colour) -> SidebarPanelDrawing {
-        self.held().panel_drawing(side, fill)
-    }
-
-    fn held(self) -> PanelsState {
-        self.state.get_untracked_for_kit()
+        self.state.with(|state| state.panel_drawing(side, fill))
     }
 
     fn change<R>(self, change: impl FnOnce(&mut PanelsState) -> R) -> R {
-        let mut state = self.held();
+        let mut state = self.state.get_untracked_for_kit();
         let result = change(&mut state);
         self.state.set(state);
         result

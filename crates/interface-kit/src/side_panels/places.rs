@@ -39,7 +39,7 @@ pub struct SidebarWidthRange {
     pub most: f32,
 }
 
-/// The lengths the division keeps to, in pixels, which its user chooses.
+/// The lengths the side panels keep to, in pixels, which their user chooses.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SidePanelsSizes {
     /// The widths the left sidebar may be dragged between.
@@ -54,7 +54,7 @@ pub struct SidePanelsSizes {
     pub least_height: f32,
 }
 
-/// The room the division has, and what the host can do about it.
+/// The room the side panels have, and what the host can do about it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SidePanelsRoom {
     /// The app area's size.

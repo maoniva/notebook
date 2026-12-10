@@ -142,7 +142,7 @@ fn a_sidebar_let_go_part_way_springs_to_where_it_settles() {
     assert_eq!(progresses(&sidebars), (0.8, 0.0));
     sidebars.advance(at(2000));
     assert_eq!(progresses(&sidebars), (1.0, 0.0));
-    assert!(sidebars.place.is_still());
+    assert!(!sidebars.asks_for_frames_to_keep_moving());
 }
 
 #[test]

@@ -68,6 +68,7 @@ pub struct PanelsUnderTest {
     app: KitApp<PanelsModel, SidePanelsPlace, SidePanelsEdgePointer>,
     pub place: SidePanelsPlace,
     edge_news: EdgeNews,
+    window_requests: RefCell<Vec<HostRequest>>,
 }
 
 fn make_values(model: &PanelsModel) -> SidePanelsPlace {
@@ -155,6 +156,7 @@ pub fn panels_in(open: OpenSidebars, room: SidePanelsRoom) -> PanelsUnderTest {
         app,
         place,
         edge_news,
+        window_requests: RefCell::default(),
     }
 }
 
@@ -193,10 +195,23 @@ impl PanelsUnderTest {
     }
 
     pub fn window_requests(&self) -> Vec<HostRequest> {
+        self.drain_frame_requests();
+        self.window_requests.take()
+    }
+
+    pub fn asks_for_frames_to_keep_moving(&self) -> bool {
+        self.drain_frame_requests();
+        self.drain_frame_requests() > 0
+    }
+
+    fn drain_frame_requests(&self) -> usize {
         let mut requests = Vec::new();
         self.place.drain_requests(&mut requests);
-        requests.retain(|request| *request != HostRequest::Frame);
-        requests
+        let (frames, of_the_window): (Vec<_>, Vec<_>) = requests
+            .into_iter()
+            .partition(|request| *request == HostRequest::Frame);
+        self.window_requests.borrow_mut().extend(of_the_window);
+        frames.len()
     }
 }
 
