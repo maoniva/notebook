@@ -3,12 +3,12 @@ use std::cell::RefCell;
 use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
-    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase,
+    App, EventOutcome, HitKind, HostEventKind, HostTime, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase,
 };
 use interface_kit::{
     ControlSizes, DescribesControls, DrawContext, Leaf, LeafContext, Length, ListLook, ListRows,
-    Picture, Role, RowSwipe, Style, View, ViewsSeen, WrappedControl, column, leaf, list, wrapped,
+    Picture, Placing, Role, RowSwipe, Style, View, column, leaf, list,
 };
 use reactive_values::Reactive;
 
@@ -43,41 +43,72 @@ fn followed_content(_: ()) -> View<Action> {
         .on_pointer(Action::Followed)
 }
 
-fn control_content(_: ()) -> View<Action> {
+fn control_view(height: Length) -> View<Action> {
     column(())
         .named("control")
         .style(Style {
             width: Length::Fill,
-            height: Length::Fill,
+            height,
             ..Style::COLUMN
         })
         .hit_kind(HitKind::Control)
 }
 
-thread_local! {
-    static HEARD_UNDER_PANES: RefCell<Vec<PointerPhase>> = const { RefCell::new(Vec::new()) };
+fn control_content(_: ()) -> View<Action> {
+    control_view(Length::Fill)
 }
 
-struct WrappedUnderPanes;
+fn control_above_bare_content(_: ()) -> View<Action> {
+    column((control_view(Length::Fixed(100.0)),)).named("pane content")
+}
 
-impl WrappedControl for WrappedUnderPanes {
-    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        let HostEventKind::Pointer(pointer) = &event.kind else {
-            return None;
-        };
-        HEARD_UNDER_PANES.with_borrow_mut(|heard| heard.push(pointer.phase));
-        (pointer.phase != PointerPhase::Move).then_some(EventOutcome::Handled)
+thread_local! {
+    static HEARD_BY_LEAF: RefCell<Vec<(PointerPhase, PointerId)>> = const { RefCell::new(Vec::new()) };
+}
+
+struct PointerTakingLeaf;
+
+impl Leaf<Action> for PointerTakingLeaf {
+    fn measure(&self) -> Size {
+        Size::new(0.0, 0.0)
     }
 
-    fn draw(&mut self, _: &mut DisplayList) {}
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
 
-    fn hit_kind(&self, _: Point) -> HitKind {
-        HitKind::Control
+    fn takes_pointer(&self) -> bool {
+        true
     }
 
-    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
+    fn pointer(
+        &self,
+        pointer: &PointerEvent,
+        _: HostTime,
+        _: &mut LeafContext<'_, Action>,
+    ) -> EventOutcome {
+        HEARD_BY_LEAF.with_borrow_mut(|heard| heard.push((pointer.phase, pointer.pointer)));
+        EventOutcome::Handled
+    }
+}
 
-    fn follow_views(&mut self, _: &ViewsSeen) {}
+fn pointer_taking_leaf(placing: Placing) -> View<Action> {
+    leaf("pointer taker", PointerTakingLeaf).style(Style {
+        width: Length::Fill,
+        height: Length::Fill,
+        placing,
+        ..Style::COLUMN
+    })
+}
+
+fn pointer_taking_leaf_content(_: ()) -> View<Action> {
+    pointer_taking_leaf(Placing::InTurn)
+}
+
+fn leaf_under_the_panes() -> View<Action> {
+    pointer_taking_leaf(Placing::At(Point::new(0.0, 0.0)))
+}
+
+fn heard_by_leaf() -> Vec<(PointerPhase, PointerId)> {
+    HEARD_BY_LEAF.with_borrow(Clone::clone)
 }
 
 fn panes_with_a_toolbar(values: &Values) -> View<Action> {
@@ -88,27 +119,26 @@ fn panes_with_a_followed_view(values: &Values) -> View<Action> {
     panes_with(values, followed_content)
 }
 
-fn panes_over_a_wrapped_control(values: &Values) -> View<Action> {
-    column((
-        wrapped("wrapped under panes", WrappedUnderPanes),
-        panes_with(values, control_content),
-    ))
-    .named("root")
+fn panes_taking_the_pointer_over_a_leaf(values: &Values) -> View<Action> {
+    column((leaf_under_the_panes(), panes_with(values, control_content))).named("root")
 }
 
-fn panes_taking_no_pointer_over_a_wrapped_control(values: &Values) -> View<Action> {
+fn panes_taking_no_pointer_over_a_leaf(values: &Values) -> View<Action> {
+    column((leaf_under_the_panes(), panes_with(values, pane_content))).named("root")
+}
+
+fn panes_with_a_control_above_bare_content_over_a_leaf(values: &Values) -> View<Action> {
     column((
-        wrapped("wrapped under panes", WrappedUnderPanes),
-        panes_with(values, pane_content),
+        leaf_under_the_panes(),
+        panes_with(values, control_above_bare_content),
     ))
     .named("root")
 }
 
 #[test]
-fn a_pan_starts_where_the_pane_takes_no_pointer_and_a_wrapped_control_under_the_panes_takes_the_finger()
- {
-    HEARD_UNDER_PANES.with_borrow_mut(Vec::clear);
-    let mut run = started_with(panes_taking_no_pointer_over_a_wrapped_control);
+fn a_pan_where_the_pane_takes_no_pointer_cancels_the_finger_for_the_leaf_under_the_panes() {
+    HEARD_BY_LEAF.with_borrow_mut(Vec::clear);
+    let mut run = started_with(panes_taking_no_pointer_over_a_leaf);
     run.finger(PointerPhase::Down, 200.0, 0);
     run.finger(PointerPhase::Move, 210.0, 10);
     let started = run.finger(PointerPhase::Move, 220.0, 20);
@@ -116,8 +146,12 @@ fn a_pan_starts_where_the_pane_takes_no_pointer_and_a_wrapped_control_under_the_
     assert!(started.pan_started());
     assert_eq!(run.middle_at(30), 40.0);
     assert_eq!(
-        HEARD_UNDER_PANES.with_borrow(Clone::clone),
-        [PointerPhase::Down, PointerPhase::Move, PointerPhase::Cancel]
+        heard_by_leaf(),
+        [
+            (PointerPhase::Down, PointerId(0)),
+            (PointerPhase::Move, PointerId(0)),
+            (PointerPhase::Cancel, PointerId(0))
+        ]
     );
 }
 
@@ -379,41 +413,44 @@ fn a_pans_start_cancels_the_finger_for_the_view_following_it_under_the_panes() {
 }
 
 #[test]
-fn a_pans_start_cancels_the_finger_for_the_wrapped_control_under_the_panes() {
-    HEARD_UNDER_PANES.with_borrow_mut(Vec::clear);
-    let mut run = started_with(panes_over_a_wrapped_control);
+fn a_pan_where_the_pane_takes_the_pointer_gives_the_leaf_under_the_panes_nothing_of_the_finger() {
+    HEARD_BY_LEAF.with_borrow_mut(Vec::clear);
+    let mut run = started_with(panes_taking_the_pointer_over_a_leaf);
     run.finger(PointerPhase::Down, 200.0, 0);
     run.finger(PointerPhase::Move, 210.0, 10);
     run.finger(PointerPhase::Move, 220.0, 20);
     run.finger(PointerPhase::Move, 260.0, 30);
     run.finger(PointerPhase::Up, 260.0, 40);
-    assert_eq!(
-        HEARD_UNDER_PANES.with_borrow(Clone::clone),
-        [PointerPhase::Down, PointerPhase::Move, PointerPhase::Cancel]
-    );
+    assert_eq!(heard_by_leaf(), []);
     assert_eq!(run.middle_at(40), 40.0);
 }
 
 #[test]
-fn a_mouse_press_on_a_view_that_takes_the_pointer_reaches_no_wrapped_control_under_it() {
-    HEARD_UNDER_PANES.with_borrow_mut(Vec::clear);
-    let mut run = started_with(panes_over_a_wrapped_control);
-    let mouse = |phase, button| PointerEvent {
+fn a_mouse_press_on_a_view_that_takes_the_pointer_reaches_no_leaf_under_it() {
+    HEARD_BY_LEAF.with_borrow_mut(Vec::clear);
+    let mut run = started_with(panes_with_a_control_above_bare_content_over_a_leaf);
+    let mouse = |phase, button, y| PointerEvent {
         button: Some(button),
-        ..pointer(PointerKind::Mouse, phase, 200.0, 300.0)
+        ..pointer(PointerKind::Mouse, phase, 200.0, y)
     };
     for (millis, button) in [(0, PointerButton::Primary), (20, PointerButton::Secondary)] {
         let down = run.app.handle_event(at(
             millis,
-            HostEventKind::Pointer(mouse(PointerPhase::Down, button)),
+            HostEventKind::Pointer(mouse(PointerPhase::Down, button, 50.0)),
         ));
         run.app.handle_event(at(
             millis + 10,
-            HostEventKind::Pointer(mouse(PointerPhase::Up, button)),
+            HostEventKind::Pointer(mouse(PointerPhase::Up, button, 50.0)),
         ));
         assert_eq!(down, EventOutcome::Handled);
     }
-    assert_eq!(HEARD_UNDER_PANES.with_borrow(Clone::clone), []);
+    assert_eq!(heard_by_leaf(), []);
+    run.app.handle_event(at(
+        40,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, PointerButton::Primary, 300.0)),
+    ));
+    let heard_below_the_control = heard_by_leaf().into_iter().map(|(phase, _)| phase);
+    assert!(heard_below_the_control.eq([PointerPhase::Down]));
 }
 
 #[test]
@@ -463,56 +500,41 @@ fn a_second_finger_going_down_mid_pan_leaves_the_pan_to_the_first_which_settles_
     assert!(run.is_still());
 }
 
-#[test]
-fn a_hosts_cancel_mid_pan_over_a_wrapped_control_settles_the_panes() {
-    HEARD_UNDER_PANES.with_borrow_mut(Vec::clear);
-    let mut run = started_with(panes_over_a_wrapped_control);
+fn heard_by_leaf_when_the_host_cancels_mid_pan(
+    root: fn(&Values) -> View<Action>,
+) -> Vec<(PointerPhase, PointerId)> {
+    HEARD_BY_LEAF.with_borrow_mut(Vec::clear);
+    let mut run = started_with(root);
     run.finger(PointerPhase::Down, 200.0, 0);
     run.finger(PointerPhase::Move, 220.0, 20);
     run.finger(PointerPhase::Move, 260.0, 30);
     let cancelled = run.finger(PointerPhase::Cancel, 260.0, 40);
     assert_eq!(cancelled.settled(), Some(MIDDLE));
+    let heard = heard_by_leaf();
     assert_eq!(run.middle_at(3000), 0.0);
     assert!(run.is_still());
     run.finger(PointerPhase::Down, 200.0, 3000);
     let again = run.finger(PointerPhase::Move, 240.0, 3010);
     assert!(again.pan_started());
+    heard
 }
 
-thread_local! {
-    static HEARD_BY_LEAF: RefCell<Vec<(PointerPhase, PointerId)>> = const { RefCell::new(Vec::new()) };
+#[test]
+fn a_hosts_cancel_mid_pan_over_a_pane_that_takes_the_pointer_settles_the_panes() {
+    let heard = heard_by_leaf_when_the_host_cancels_mid_pan(panes_taking_the_pointer_over_a_leaf);
+    assert_eq!(heard, []);
 }
 
-struct PointerTakingLeaf;
-
-impl Leaf<Action> for PointerTakingLeaf {
-    fn measure(&self) -> Size {
-        Size::new(0.0, 0.0)
-    }
-
-    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
-
-    fn takes_pointer(&self) -> bool {
-        true
-    }
-
-    fn pointer(
-        &self,
-        pointer: &PointerEvent,
-        _: HostTime,
-        _: &mut LeafContext<'_, Action>,
-    ) -> EventOutcome {
-        HEARD_BY_LEAF.with_borrow_mut(|heard| heard.push((pointer.phase, pointer.pointer)));
-        EventOutcome::Handled
-    }
-}
-
-fn pointer_taking_leaf_content(_: ()) -> View<Action> {
-    leaf("pointer taker", PointerTakingLeaf).style(Style {
-        width: Length::Fill,
-        height: Length::Fill,
-        ..Style::COLUMN
-    })
+#[test]
+fn a_hosts_cancel_mid_pan_over_a_leaf_settles_the_panes_and_cancels_the_leaf_s_hold_only_once() {
+    let heard = heard_by_leaf_when_the_host_cancels_mid_pan(panes_taking_no_pointer_over_a_leaf);
+    assert_eq!(
+        heard,
+        [
+            (PointerPhase::Down, PointerId(0)),
+            (PointerPhase::Cancel, PointerId(0))
+        ]
+    );
 }
 
 fn panes_with_a_pointer_taking_leaf(values: &Values) -> View<Action> {
@@ -539,7 +561,7 @@ fn a_pan_from_a_leaf_that_takes_the_finger_s_press_pans_the_panes_and_cancels_th
     run.finger(PointerPhase::Up, 260.0, 40);
     assert_eq!(pressed.outcome, EventOutcome::Handled);
     assert_eq!(
-        HEARD_BY_LEAF.with_borrow(Clone::clone),
+        heard_by_leaf(),
         [
             (PointerPhase::Down, PointerId(0)),
             (PointerPhase::Move, PointerId(0)),
@@ -559,7 +581,7 @@ fn a_pan_cancels_a_leaf_s_hold_of_another_finger() {
     run.send_finger_of(1, PointerPhase::Move, 220.0, 20);
     run.send_finger_of(2, PointerPhase::Up, 100.0, 30);
     assert_eq!(
-        HEARD_BY_LEAF.with_borrow(Clone::clone),
+        heard_by_leaf(),
         [
             (PointerPhase::Down, PointerId(1)),
             (PointerPhase::Down, PointerId(2)),

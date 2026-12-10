@@ -2,12 +2,10 @@ use std::cell::Cell;
 
 use drawing::{Colour, DisplayItem, DisplayList, Group, Layer};
 use geometry::{Point, Rect, Size, Vector};
-use host_contract::{
-    App, EventOutcome, Frame, HitKind, HostEvent, HostEventKind, HostRequest, PointerPhase,
-};
+use host_contract::{App, Frame, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
     DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf, Placing, Style, View, column,
-    leaf, shown_when, wrapped,
+    leaf, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
@@ -214,34 +212,22 @@ fn a_layer_s_key_is_the_same_across_frames_and_when_its_view_is_made_again_in_th
     assert_eq!(made_again, vec![ROOT_KEY, PANE_KEY]);
 }
 
-struct TwoGroupsOfOneKey;
-
-impl interface_kit::WrappedControl for TwoGroupsOfOneKey {
-    fn handle_event(&mut self, _: &HostEvent) -> Option<EventOutcome> {
-        None
+fn draw_two_groups_of_one_key(_: &DrawContext, display_list: &mut DisplayList) {
+    for _ in 0..2 {
+        display_list.push(DisplayItem::Group(Group::new(DisplayList::new()).layered(
+            Layer {
+                key: 7,
+                content_number: 1,
+                covered: rect(0.0, 0.0, 10.0, 10.0),
+            },
+        )));
     }
-
-    fn draw(&mut self, display_list: &mut DisplayList) {
-        for _ in 0..2 {
-            display_list.push(DisplayItem::Group(Group::new(DisplayList::new()).layered(
-                Layer {
-                    key: 7,
-                    content_number: 1,
-                    covered: rect(0.0, 0.0, 10.0, 10.0),
-                },
-            )));
-        }
-    }
-
-    fn hit_kind(&self, _: Point) -> HitKind {
-        HitKind::Background
-    }
-
-    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
 }
 
 fn two_groups_of_one_key(_: &Values) -> View<Action> {
-    column((wrapped("two groups of one key", TwoGroupsOfOneKey),))
+    column((column(())
+        .style(sized(10.0, 10.0))
+        .draw(draw_two_groups_of_one_key),))
 }
 
 #[test]
@@ -253,93 +239,6 @@ fn a_frame_with_two_layer_groups_of_one_key_fails() {
     });
 
     assert_eq!(message, "two layer groups of the frame have the key 7");
-}
-
-thread_local! {
-    static WRAPPED_SHADE: Cell<u8> = const { Cell::new(10) };
-}
-
-struct ShadedWrapped;
-
-impl interface_kit::WrappedControl for ShadedWrapped {
-    fn handle_event(&mut self, _: &HostEvent) -> Option<EventOutcome> {
-        None
-    }
-
-    fn draw(&mut self, display_list: &mut DisplayList) {
-        display_list.push(DisplayItem::FillRect {
-            rect: rect(0.0, 0.0, 10.0, 10.0),
-            colour: Colour::opaque(WRAPPED_SHADE.get(), 0, 0),
-        });
-    }
-
-    fn hit_kind(&self, _: Point) -> HitKind {
-        HitKind::Background
-    }
-
-    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
-}
-
-fn shaded_wrapped(_: &Values) -> View<Action> {
-    column((wrapped("shaded wrapped", ShadedWrapped),))
-}
-
-#[test]
-fn a_layer_holding_a_wrapped_control_raises_its_content_number_only_when_the_control_draws_other_items()
- {
-    WRAPPED_SHADE.set(10);
-    let mut app = started_app(shaded_wrapped, Size::new(100.0, 100.0));
-    let first = content_numbers(&app.draw_frame(frame_at(0)));
-    let same = content_numbers(&app.draw_frame(frame_at(10)));
-    WRAPPED_SHADE.set(20);
-    let shaded = content_numbers(&app.draw_frame(frame_at(20)));
-    let shaded_again = content_numbers(&app.draw_frame(frame_at(30)));
-
-    assert_eq!(
-        (first, same, shaded, shaded_again),
-        (vec![3], vec![3], vec![4], vec![4])
-    );
-}
-
-fn wrapped_in_a_moved_layer(values: &Values) -> View<Action> {
-    column((
-        presses(),
-        column((wrapped("shaded wrapped", ShadedWrapped).style(sized(20.0, 20.0)),))
-            .style(placed_at(20.0, 20.0, sized(40.0, 40.0)))
-            .layer(LayerKind::Pane)
-            .group_numbers_from(values.offset, |offset| GroupNumbers {
-                offset: Vector::new(*offset, 0.0),
-                ..GroupNumbers::NONE
-            }),
-    ))
-}
-
-#[test]
-fn a_layer_whose_wrapped_control_leaves_sight_never_lowers_its_content_number() {
-    WRAPPED_SHADE.set(10);
-    let mut app = started_app(wrapped_in_a_moved_layer, Size::new(100.0, 100.0));
-    let mut numbers = vec![
-        the_declared_layer(&app.draw_frame(frame_at(0)))
-            .1
-            .content_number,
-    ];
-    for (millis, shade) in [(10, 20), (20, 30)] {
-        WRAPPED_SHADE.set(shade);
-        numbers.push(
-            the_declared_layer(&app.draw_frame(frame_at(millis)))
-                .1
-                .content_number,
-        );
-    }
-    for millis in [30, 50, 70, 90] {
-        press_at(&mut app, millis, MOVE_AT);
-        numbers.push(
-            the_declared_layer(&app.draw_frame(frame_at(millis + 10)))
-                .1
-                .content_number,
-        );
-    }
-    assert_eq!(numbers, vec![9, 10, 11, 11, 11, 12, 12]);
 }
 
 fn moved_layer(values: &Values) -> View<Action> {
