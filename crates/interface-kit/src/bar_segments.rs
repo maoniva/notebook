@@ -42,7 +42,7 @@ pub fn bar_segmented_control<A: 'static>(
         chosen.read_with(|chosen| chosen.filter(|index| *index < segment_count))
     });
     let lead = f32::from(sizes.segment_lead);
-    let mut children = vec![raised_fill(theme, chosen, segment_count)];
+    let mut children = vec![raised_fill(&theme, chosen, segment_count)];
     children.extend(segments.into_iter().enumerate().map(|(index, segment)| {
         let on = derived_for_kit("segment is chosen", move || chosen.get() == Some(index));
         bar_button(segment.name, theme, segment.button, on).on_release(segment.action)
@@ -64,16 +64,16 @@ pub fn bar_segmented_control<A: 'static>(
     control
 }
 
-fn raised_fill<A>(theme: Theme, chosen: Derived<Option<usize>>, segment_count: usize) -> View<A> {
+fn raised_fill<A>(theme: &Theme, chosen: Derived<Option<usize>>, segment_count: usize) -> View<A> {
     let sizes = theme.sizes;
     let segment_size = Size::new(
         f32::from(sizes.segment_width),
         f32::from(sizes.control_size),
     );
     let first_segment = Rect::new(Point::new(f32::from(sizes.segment_lead), 0.0), segment_size);
-    let place = raised_fill_rect(&theme, first_segment);
+    let place = raised_fill_rect(theme, first_segment);
     let last_segment_across =
-        pixels_from_f64(segment_across(&theme, segment_count.saturating_sub(1)));
+        pixels_from_f64(segment_across(theme, segment_count.saturating_sub(1)));
     let across = animated(
         "raised fill across",
         raised_fill_goal(theme, chosen),
@@ -83,6 +83,7 @@ fn raised_fill<A>(theme: Theme, chosen: Derived<Option<usize>>, segment_count: u
         let across = across.place();
         chosen.get().map(|_| across)
     });
+    let theme = *theme;
     let mut fill = column(()).named("raised fill").style(Style {
         width: Length::Fixed(place.size.width + last_segment_across),
         height: Length::Fixed(place.size.height),
@@ -99,7 +100,8 @@ fn raised_fill<A>(theme: Theme, chosen: Derived<Option<usize>>, segment_count: u
     fill
 }
 
-fn raised_fill_goal(theme: Theme, chosen: Derived<Option<usize>>) -> Derived<Goal> {
+fn raised_fill_goal(theme: &Theme, chosen: Derived<Option<usize>>) -> Derived<Goal> {
+    let theme = *theme;
     let last: Cell<Option<(usize, Goal)>> = Cell::new(None);
     derived_for_kit("raised fill goal", move || {
         let before = last.get();

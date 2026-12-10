@@ -1,4 +1,3 @@
-use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, Frame, HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState,
@@ -200,7 +199,7 @@ fn asks_for_a_frame_after_drawing(app: &mut SegmentsApp, millis: u64) -> bool {
 
 fn same_as_the_old_row(app: &mut SegmentsApp, row: &mut Row, millis: u64) {
     advance(row, millis);
-    let items: DisplayList = drawn(&app.draw_frame(frame_at(millis)));
+    let items = drawn(&app.draw_frame(frame_at(millis)));
     assert_eq!(items, drawn_by_the_old_row(row), "at {millis} ms");
 }
 
