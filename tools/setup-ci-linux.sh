@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the image the checks of .github/workflows/checks.yml run in (tools/ci-image/Dockerfile), as root: the system
 # packages, the fonts this machine has, so that text falls back to the same faces as on the owner's Linux machine,
-# rustup with the toolchain of rust-toolchain.toml, and cargo-nextest. Mesa's packages come at the Linux
+# Valgrind, for the instruction counts of #621, rustup with the toolchain of rust-toolchain.toml, and cargo-nextest. Mesa's packages come at the Linux
 # machine's version, mesa_version, from Ubuntu's archive as it stood on archive_snapshot (snapshot.ubuntu.com), since
 # the archive itself moves on: on 9 December 2026 it held Mesa 26.2.4 where the Linux machine has 26.0.8. Everything
 # else comes from the archive of today, since the snapshot service is slow and answers many requests with 500, 502 or
@@ -59,6 +59,7 @@ fonts-noto-core
 fonts-noto-mono
 fonts-ubuntu
 fonts-urw-base35
+valgrind
 "
 
 export DEBIAN_FRONTEND=noninteractive
