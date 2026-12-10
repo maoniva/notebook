@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use serde::Deserialize;
@@ -30,7 +30,6 @@ pub struct DependencyGraph {
     members: Vec<String>,
     names: HashMap<String, String>,
     member_ids: HashMap<String, String>,
-    member_folders: Vec<(String, PathBuf)>,
     dependencies: HashMap<String, Vec<(String, Vec<DependencyKind>)>>,
     features: HashMap<String, Vec<String>>,
 }
@@ -46,7 +45,6 @@ struct Metadata {
 struct MetadataPackage {
     id: String,
     name: String,
-    manifest_path: PathBuf,
 }
 
 #[derive(Deserialize)]
@@ -93,14 +91,6 @@ impl DependencyGraph {
     }
 
     fn from_metadata(metadata: Metadata) -> Self {
-        let mut member_folders: Vec<(String, PathBuf)> = (metadata.packages.iter())
-            .filter(|package| metadata.workspace_members.contains(&package.id))
-            .filter_map(|package| {
-                let folder = package.manifest_path.parent()?;
-                Some((package.name.clone(), folder.to_owned()))
-            })
-            .collect();
-        member_folders.sort();
         let names: HashMap<String, String> = metadata
             .packages
             .into_iter()
@@ -134,7 +124,6 @@ impl DependencyGraph {
             members,
             names,
             member_ids,
-            member_folders,
             dependencies,
             features,
         }
@@ -143,11 +132,6 @@ impl DependencyGraph {
     /// The names of the workspace's crates, sorted.
     pub fn members(&self) -> &[String] {
         &self.members
-    }
-
-    /// Each workspace crate's name with the folder that holds its `Cargo.toml`, as an absolute path, sorted by name.
-    pub fn member_folders(&self) -> &[(String, PathBuf)] {
-        &self.member_folders
     }
 
     /// The name of the package with a package id, as `cargo` prints the id in its messages.
