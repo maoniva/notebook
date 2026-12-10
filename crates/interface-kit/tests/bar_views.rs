@@ -439,16 +439,10 @@ fn a_disabled_button_takes_a_press_without_sending_it() {
 #[test]
 fn a_finger_s_press_nearest_a_disabled_button_is_taken_and_sends_nothing() {
     for (x, y) in [(168.0, 68.0), (183.0, 85.0), (196.5, 68.0)] {
-        let mut app = app_with_its_u_button_disabled();
-
-        let down = app.handle_event(at(
-            10,
-            HostEventKind::Pointer(finger_event_of(1, PointerPhase::Down, x, y)),
-        ));
-        finger(&mut app, 20, finger_event_of(1, PointerPhase::Up, x, y));
+        let (down, pressed) = pressed_by_a_finger_in(app_with_its_u_button_disabled(), x, y);
 
         assert_eq!(down, EventOutcome::Handled);
-        assert_eq!(presses_drawn(&mut app, 30), vec![Action::HideInner]);
+        assert_eq!(pressed, vec![Action::HideInner]);
     }
 }
 
@@ -516,6 +510,10 @@ const UNDERLINE: Rect = Rect::new(Point::new(170.0, 55.0), Size::new(26.0, 26.0)
 fn pressed_by_a_finger_at(x: f32, y: f32) -> (EventOutcome, Vec<Action>) {
     let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
+    pressed_by_a_finger_in(app, x, y)
+}
+
+fn pressed_by_a_finger_in(mut app: TestApp, x: f32, y: f32) -> (EventOutcome, Vec<Action>) {
     let down = app.handle_event(at(
         10,
         HostEventKind::Pointer(finger_event_of(1, PointerPhase::Down, x, y)),

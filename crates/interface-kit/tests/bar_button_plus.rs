@@ -37,28 +37,25 @@ fn strokes_of_the_plus(display_list: &DisplayList) -> Vec<Rect> {
 }
 
 #[track_caller]
-fn assert_at(strokes: &[Rect], expected: &[Rect]) {
-    let edges = |rects: &[Rect]| -> Vec<[f32; 4]> {
-        rects
-            .iter()
-            .map(|rect| {
-                [
-                    rect.origin.x,
-                    rect.origin.y,
-                    rect.size.width,
-                    rect.size.height,
-                ]
-            })
-            .collect()
+fn assert_rects_close(strokes: &[Rect], expected: &[Rect], scale: f32) {
+    let origin_and_size = |rect: &Rect| {
+        [
+            rect.origin.x,
+            rect.origin.y,
+            rect.size.width,
+            rect.size.height,
+        ]
     };
-    let (drawn, wanted) = (edges(strokes), edges(expected));
-    assert_eq!(drawn.len(), wanted.len());
-    for (drawn, wanted) in drawn.iter().flatten().zip(wanted.iter().flatten()) {
-        assert!(
-            (drawn - wanted).abs() < 0.0005,
-            "{strokes:?} is not at {expected:?}"
-        );
-    }
+    let close = strokes.len() == expected.len()
+        && strokes
+            .iter()
+            .flat_map(origin_and_size)
+            .zip(expected.iter().flat_map(origin_and_size))
+            .all(|(stroke, expected)| (stroke - expected).abs() < 0.0005);
+    assert!(
+        close,
+        "{strokes:?} is not at {expected:?}, at scale {scale}"
+    );
 }
 
 #[test]
@@ -73,7 +70,7 @@ fn a_plus_on_a_button_draws_on_the_device_pixels_as_the_old_row_s_at_each_device
 
         let old = strokes_of_the_plus(&drawn_by_the_old_row(&row));
         assert_eq!(old.len(), 3);
-        assert_at(&strokes_of_the_plus(&drawn), &old);
+        assert_rects_close(&strokes_of_the_plus(&drawn), &old, scale);
     }
 }
 
@@ -108,38 +105,42 @@ fn device_pixels_of_the_plus(root: fn(&Values) -> View<Action>, scale: f32) -> V
 }
 
 #[test]
-fn a_plus_on_a_button_draws_on_whole_device_pixels_at_a_fractional_scale_or_place() {
-    assert_at(
+fn a_plus_on_a_button_draws_on_whole_device_pixels_at_a_fractional_scale_or_place_or_both() {
+    assert_rects_close(
         &device_pixels_of_the_plus(bar_with_a_plus, 1.5),
         &[
             rect(172.0, 102.0, 12.0, 2.0),
             rect(177.0, 97.0, 2.0, 5.0),
             rect(177.0, 104.0, 2.0, 5.0),
         ],
+        1.5,
     );
-    assert_at(
+    assert_rects_close(
         &device_pixels_of_the_plus(bar_with_a_plus_between_pixels, 1.0),
         &[
             rect(114.0, 68.0, 9.0, 1.0),
             rect(118.0, 64.0, 1.0, 4.0),
             rect(118.0, 69.0, 1.0, 4.0),
         ],
+        1.0,
     );
-    assert_at(
+    assert_rects_close(
         &device_pixels_of_the_plus(bar_with_a_plus_between_pixels, 1.5),
         &[
             rect(172.0, 102.0, 12.0, 2.0),
             rect(177.0, 97.0, 2.0, 5.0),
             rect(177.0, 104.0, 2.0, 5.0),
         ],
+        1.5,
     );
-    assert_at(
+    assert_rects_close(
         &device_pixels_of_the_plus(bar_with_a_plus_between_pixels, 2.0),
         &[
             rect(229.0, 136.0, 17.0, 3.0),
             rect(236.0, 129.0, 3.0, 7.0),
             rect(236.0, 139.0, 3.0, 7.0),
         ],
+        2.0,
     );
 }
 
