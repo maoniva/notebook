@@ -17,7 +17,8 @@ pub fn usage() -> String {
         "usage: cargo xtask instruction-counts [--runs <n>] [--measured <file>] [--write <reason>]\n  \
          counts each script of {} under Callgrind and fails when a count moves past its baseline in {BASELINE_FILE};\n  \
          --runs counts each <n> times and prints the spread, holding the middle run to the baseline;\n  \
-         --measured takes the counts from a file of \"<interaction> <instructions>\" lines in place of Callgrind;\n  \
+         --measured takes the counts from a file of \"<interaction> <instructions>\" lines, or of the lines this \
+         prints for each count, in place of Callgrind;\n  \
          --write sets each baseline the count moved past to the count, with the reason\n",
         measuring::SCRIPTS_FOLDER
     )
@@ -65,9 +66,12 @@ pub fn run(root: &Path, arguments: &[String]) -> ExitCode {
 
 fn counted_and_judged(root: &Path, arguments: &Arguments) -> Result<bool, String> {
     let mut baselines = Baselines::read(root)?;
-    let counts = match &arguments.measured {
-        Some(file) => read_measured(&root.join(file))?,
-        None => measured(root, arguments.runs.unwrap_or(1))?,
+    let counts = match (&arguments.measured, arguments.runs) {
+        (Some(_), Some(_)) => {
+            return Err("--runs counts under Callgrind, so it takes no --measured file".to_owned());
+        }
+        (Some(file), None) => read_measured(&root.join(file))?,
+        (None, runs) => measured(root, runs.unwrap_or(1))?,
     };
     if let Some(reason) = &arguments.write {
         write_moved(root, &mut baselines, &counts, reason)?;
@@ -103,10 +107,14 @@ fn read_measured(file: &Path) -> Result<Vec<(String, u64)>, String> {
         .filter(|(_, line)| !line.trim().is_empty())
         .map(|(number, line)| {
             let mut words = line.split_whitespace();
-            match (words.next(), words.next().map(str::parse), words.next()) {
-                (Some(interaction), Some(Ok(count)), None) => Ok((interaction.to_owned(), count)),
+            let interaction = words.next().map(|word| word.strip_suffix(':').unwrap_or(word));
+            match (interaction, words.next().map(str::parse), words.next()) {
+                (Some(interaction), Some(Ok(count)), None | Some("instructions" | "instructions,")) => {
+                    Ok((interaction.to_owned(), count))
+                }
                 _ => Err(format!(
-                    "{}:{number}: expected \"<interaction> <instructions>\"",
+                    "{}:{number}: expected \"<interaction> <instructions>\", or a line the job prints, \
+                     \"<interaction>: <instructions> instructions, ...\"",
                     file.display()
                 )),
             }

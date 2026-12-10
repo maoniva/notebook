@@ -153,3 +153,38 @@ fn writing_moves_only_the_baselines_past_the_allowance_and_gives_them_the_reason
         )
     );
 }
+
+#[test]
+fn the_lines_the_job_prints_are_read_as_measured_counts() {
+    let outcome = compared(
+        "instruction_counts_printed_lines",
+        BASELINE,
+        "launch-to-first-frame: 60500000 instructions, +0.83% on its baseline of 60000000\n\
+         typing-a-key: 1200000 instructions, +20.00% on its baseline of 1000000\n",
+    );
+
+    assert_eq!(
+        outcome.output,
+        "launch-to-first-frame: 60500000 instructions, +0.83% on its baseline of 60000000\n\
+         typing-a-key: 1200000 instructions, +20.00% on its baseline of 1000000\n\
+         \n\
+         typing-a-key grew to 1200000 instructions, 20.00% over its baseline of 1000000, past the 1.00% allowed: \
+         make it do less, or raise its baseline in crates/notebook-test-support/instruction-counts/baseline.txt \
+         with the reason it grew\n"
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn counting_several_runs_of_a_measured_file_is_refused() {
+    let outcome = Fixture::new("instruction_counts_runs_of_measured")
+        .file(BASELINE_FILE, BASELINE)
+        .file("measured.txt", "typing-a-key 1000000\n")
+        .instruction_counts(&["--runs", "5", "--measured", "measured.txt"]);
+
+    assert_eq!(
+        outcome.output,
+        "--runs counts under Callgrind, so it takes no --measured file\n"
+    );
+    assert!(!outcome.succeeded);
+}
