@@ -12,7 +12,7 @@ when written; check it still holds before relying on it, and fix this file when 
   `livetree` from your worktree and `cd` inside the command:
   `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
 - A `git push` runs no checks: git runs no hooks of this repository. GitHub runs `verify`, `drive`, `end-to-end`,
-  the sync Worker's tests when sync changes, and the commit-message check on every pull request
+  the sync Worker's tests when sync changes, the commit-message check and the instruction counts on every pull request
   (`.github/workflows/checks.yml`), and a pull request merges only when they pass. A job there takes longer than
   here: the runners have 4 cores. When one fails, read its log (`gh run view <run> --log-failed`) and rerun only
   the failing test or script here.

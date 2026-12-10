@@ -53,6 +53,23 @@ pub enum SyncStep {
     ExpectTextInLiveNote(String),
 }
 
+impl SyncStep {
+    /// Whether the step is an expectation, rather than something done.
+    pub const fn is_expectation(&self) -> bool {
+        !matches!(
+            self,
+            Self::Sync { .. }
+                | Self::EngineSendsStatus(_)
+                | Self::Server(_)
+                | Self::RemoteChangePutsText { .. }
+                | Self::KeysReachEveryDevice
+                | Self::ServerDeletesEveryLibrary
+                | Self::ServerStartsNextGenerations
+                | Self::ServerLosesTheNextPullReply
+        )
+    }
+}
+
 /// What a step does to the server of a script of several devices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ServerStep {

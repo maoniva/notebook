@@ -260,6 +260,14 @@ impl Fixture {
         self.run_xtask("speed-budget", arguments)
     }
 
+    pub fn instruction_counts(&self, arguments: &[&str]) -> CheckOutcome {
+        self.run_xtask("instruction-counts", arguments)
+    }
+
+    pub fn read(&self, path: &str) -> String {
+        fs::read_to_string(self.root.join(path)).unwrap()
+    }
+
     fn run_xtask(&self, command: &str, arguments: &[&str]) -> CheckOutcome {
         self.write();
         let output = in_folder_repository(&mut Command::new(env!("CARGO_BIN_EXE_xtask")))

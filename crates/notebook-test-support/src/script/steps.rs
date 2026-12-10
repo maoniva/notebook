@@ -110,6 +110,7 @@ pub enum InputStep {
     Lifecycle(Lifecycle),
     Storage(StorageStep),
     PlaceWindow(WindowPlace),
+    CountInstructionsFromHere,
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -150,6 +151,9 @@ pub type ReadStep = fn(&mut Values) -> Result<Step, String>;
 const STEPS: &[(&str, ReadStep)] = &[
     ("refresh", |_| Ok(Step::Input(InputStep::Refresh))),
     ("force frame", |_| Ok(Step::Input(InputStep::ForceFrame))),
+    ("count instructions from here", |_| {
+        Ok(Step::Input(InputStep::CountInstructionsFromHere))
+    }),
     ("scroll", read_scroll),
     ("fingers down", |values| {
         Ok(Step::Input(InputStep::Fingers {
