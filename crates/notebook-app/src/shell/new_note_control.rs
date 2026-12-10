@@ -1,9 +1,6 @@
-use drawing::DisplayList;
 use geometry::{Point, Rect, Size, pixels_from_whole};
-use host_contract::{
-    EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
-};
-use interface_kit::{Button, ControlDescriptions, ControlId, Fade, Row};
+use host_contract::{HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase};
+use interface_kit::Fade;
 use notebook_drawing::NEW_NOTE_CONTROL_HEIGHT;
 use notebook_editor::{NamedAction, action_named};
 use notebook_view::NotebookView;
@@ -11,10 +8,9 @@ use notebook_view::NotebookView;
 use super::NotebookShell;
 use super::toolbar::theme_for;
 use crate::caret_placing::NotesShift;
+use crate::new_note_bar::{NewNoteBar, new_note_bar_size};
 
 const NEW_NOTE_ACTION_NAME: &str = "new note";
-
-pub(super) const NEW_NOTE_CONTROL: ControlId = ControlId::new("new note", 0);
 
 #[derive(Debug, Default)]
 pub struct NewNoteControl {
@@ -23,11 +19,9 @@ pub struct NewNoteControl {
 
 #[derive(Debug)]
 struct ShownControl {
-    row: Row,
-    action: NamedAction,
     fade: Fade,
     mouse_at: Option<Point>,
-    drawn: Option<Rect>,
+    look: NewNoteBar,
 }
 
 impl NotebookShell {
@@ -46,51 +40,43 @@ impl NotebookShell {
             return;
         }
         self.new_note_control.shown = Some(ShownControl {
-            row: Self::new_note_row(state),
-            action: new_note_action(),
             fade: Fade::default(),
             mouse_at: None,
-            drawn: None,
+            look: NewNoteBar {
+                theme: theme_for(state),
+                takes_pointer: true,
+                ..NewNoteBar::HIDDEN
+            },
         });
     }
 
-    pub(super) fn new_note_row(state: HostState) -> Row {
-        let mut row = Row::new(vec![Button::plus("New Note")], theme_for(state));
-        row.set_device_scale(state.area.scale);
-        row
+    pub(crate) fn press_new_note_control(&mut self) {
+        let _ = self.run_action(new_note_action(), self.last_event_time);
     }
 
-    pub(super) fn new_note_control_takes_pointer(
+    pub(super) fn follow_mouse_over_new_note_control_place(
         &mut self,
         pointer: &PointerEvent,
         time: HostTime,
-    ) -> Option<EventOutcome> {
-        if pointer.kind == PointerKind::Mouse {
-            let mouse_at = (pointer.phase != PointerPhase::Leave).then_some(pointer.position);
-            self.new_note_control.shown.as_mut()?.mouse_at = mouse_at;
+    ) {
+        if pointer.kind != PointerKind::Mouse {
+            return;
         }
-        let faded = self.fade_new_note_control(time, self.last_frame.shift);
-        let control = self.new_note_control.shown.as_mut()?;
-        if pointer.phase == PointerPhase::Down && control.drawn.is_none() {
-            return None;
-        }
-        let response = control.row.handle_pointer(pointer);
-        let action = control.action;
-        if faded || response.redraw {
+        let in_window = !matches!(pointer.phase, PointerPhase::Leave | PointerPhase::Cancel);
+        let mouse_at = (in_window && !self.strip_side_panes_hold(pointer.position))
+            .then_some(pointer.position);
+        let Some(control) = self.new_note_control.shown.as_mut() else {
+            return;
+        };
+        control.mouse_at = mouse_at;
+        if self.fade_new_note_control(time, self.last_frame.shift) {
             self.requests.push(HostRequest::Frame);
         }
-        if response.activated.is_some() {
-            return Some(self.run_action(action, time));
-        }
-        response.taken.then_some(EventOutcome::Handled)
     }
 
     pub(super) fn new_note_control_contains(&self, point: Point) -> bool {
-        self.new_note_control
-            .shown
-            .as_ref()
-            .and_then(|control| control.drawn)
-            .is_some_and(|rect| rect.contains(point))
+        let bar = self.new_note_bar();
+        bar.is_drawn() && bar.takes_pointer && bar.rect().contains(point)
     }
 
     pub(super) fn advance_new_note_control(
@@ -104,52 +90,28 @@ impl NotebookShell {
             return;
         };
         let theme = theme_for(state);
-        control.row.set_theme(theme);
-        control.row.set_device_scale(state.area.scale);
-        let opacity = control.fade.opacity(time, theme.control_fade);
-        control.drawn = (opacity > 0).then(|| control.row.control_rect(0)).flatten();
+        control.look.theme = theme;
+        control.look.opacity = control.fade.opacity(time, theme.control_fade);
         if !control.fade.is_still(time, theme.control_fade) {
             self.requests.push(HostRequest::Frame);
         }
     }
 
-    pub(super) fn draw_new_note_control(
-        &self,
-        state: HostState,
-        time: HostTime,
-        display_list: &mut DisplayList,
-    ) {
-        let Some(control) = self.new_note_control.shown.as_ref() else {
-            return;
-        };
-        let opacity = control.fade.opacity(time, theme_for(state).control_fade);
-        if opacity > 0 {
-            control.row.draw_faded(opacity, display_list);
-        }
+    /// How the new note control's bar looks, the notebook view's or the pull's, since an app has one or the other.
+    #[must_use]
+    pub fn new_note_bar(&self) -> NewNoteBar {
+        (self.new_note_control.shown.as_ref())
+            .map(|control| control.look)
+            .or(self.new_note_pull.look)
+            .filter(NewNoteBar::is_drawn)
+            .unwrap_or(NewNoteBar::HIDDEN)
     }
 
     /// Where the last frame drew the new note control, or the pull's, or `None` when it drew neither.
     #[must_use]
     pub fn drawn_new_note_control(&self) -> Option<Rect> {
-        self.new_note_control
-            .shown
-            .as_ref()
-            .and_then(|control| control.drawn)
-            .or_else(|| self.drawn_new_note_pull())
-    }
-
-    /// The new note control, while it is drawn.
-    #[must_use]
-    pub fn new_note_control_described(&self) -> ControlDescriptions {
-        let mut descriptions = ControlDescriptions::default();
-        let drawn =
-            (self.new_note_control.shown.as_ref()).filter(|control| control.drawn.is_some());
-        if let Some(description) =
-            drawn.and_then(|control| control.row.control_description(0, NEW_NOTE_CONTROL, None))
-        {
-            descriptions.push(description);
-        }
-        descriptions
+        let bar = self.new_note_bar();
+        bar.is_drawn().then(|| bar.button_rect())
     }
 
     fn fade_new_note_control(&mut self, time: HostTime, shift: NotesShift) -> bool {
@@ -167,11 +129,11 @@ impl NotebookShell {
                 .fade
                 .show(false, time, theme_for(state).control_fade);
         };
-        let row_size = control.row.size();
-        control.row.place_at(Point::new(
-            ((place.size.width - row_size.width) / 2.0).floor(),
-            place.origin.y + ((place.size.height - row_size.height) / 2.0).floor(),
-        ));
+        let bar_size = new_note_bar_size(&theme_for(state));
+        control.look.top_left = Point::new(
+            ((place.size.width - bar_size.width) / 2.0).floor(),
+            place.origin.y + ((place.size.height - bar_size.height) / 2.0).floor(),
+        );
         let over_place = control.mouse_at.is_some_and(|point| place.contains(point));
         control
             .fade

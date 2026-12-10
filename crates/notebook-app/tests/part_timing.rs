@@ -41,14 +41,12 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
     host.refresh();
 
     let the_stamp_inside_apply_key = [
-        part(STAMP_VALUES, Some("apply_key"), 5),
+        part(STAMP_VALUES, Some("apply_key"), 3),
         inside_the_stamp("draw_notebook_view_when_due"),
-        inside_the_stamp("new_note_control_described"),
     ];
     let a_stamp_outside_apply_key = [
-        part(STAMP_VALUES, None, 5),
+        part(STAMP_VALUES, None, 3),
         inside_the_stamp("draw_notebook_view_when_due"),
-        inside_the_stamp("new_note_control_described"),
     ];
     assert_eq!(
         stamps_and_the_parts_inside_them(take_timed_parts()),

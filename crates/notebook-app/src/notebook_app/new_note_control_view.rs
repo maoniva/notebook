@@ -1,42 +1,44 @@
-use interface_kit::{ControlDescriptions, View, column, presses_button};
-use part_timing::time_part;
+use interface_kit::{View, shown_when};
 use reactive_values::Reactive;
 
 use super::{AppNews, WHOLE_AREA};
-use crate::shell::{ControlUsedByKey, NotebookShell};
-
-const NEW_NOTE_CONTROL_DESCRIBED: &str = "new_note_control_described";
+use crate::new_note_bar::NewNoteBarValues;
+use crate::shell::NotebookShell;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct NewNoteControlValues {
-    described: Reactive<ControlDescriptions>,
+    bar: NewNoteBarValues,
+    at_root: Reactive<bool>,
 }
 
 impl NewNoteControlValues {
     pub(super) fn of(shell: &NotebookShell) -> Self {
         Self {
-            described: Reactive::new(
-                "new note control described",
-                shell.new_note_control_described(),
-            ),
+            bar: NewNoteBarValues::of(shell.new_note_bar()),
+            at_root: Reactive::new("new note control at root", !shell.sidebars_on_strip()),
         }
     }
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
-        self.described
-            .set(time_part(NEW_NOTE_CONTROL_DESCRIBED, || {
-                shell.new_note_control_described()
-            }));
+        self.bar.stamp(shell.new_note_bar());
+        self.at_root.set(!shell.sidebars_on_strip());
     }
 
-    pub(super) fn view(self) -> View<AppNews> {
-        column(Vec::new())
-            .named("new note control")
-            .describe_from(self.described)
-            .on_keys(
-                presses_button,
-                AppNews::ControlUsedByKey(ControlUsedByKey::NewNoteControl),
-            )
-            .style(WHOLE_AREA)
+    pub(super) fn view_at_root(self) -> View<AppNews> {
+        shown_when(
+            self.at_root,
+            "new note control at root",
+            self,
+            Self::view_in_pane,
+        )
+        .style(WHOLE_AREA)
+    }
+
+    pub(super) fn view_in_pane(self) -> View<AppNews> {
+        shown_when(self.bar.drawn(), "new note control", self.bar, |bar| {
+            bar.view(AppNews::NewNoteControlPressed)
+        })
+        .named("new note control when shown")
+        .style(WHOLE_AREA)
     }
 }

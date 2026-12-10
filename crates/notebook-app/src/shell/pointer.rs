@@ -28,9 +28,6 @@ impl NotebookShell {
         if pointer.phase == PointerPhase::Down && toolbar_still_shown {
             self.close_more_menu();
         }
-        if let Some(outcome) = self.new_note_control_takes_pointer(&pointer, time) {
-            return outcome;
-        }
         if let Some(outcome) = self.list_drag_takes_pointer(&pointer, time) {
             return outcome;
         }
@@ -143,7 +140,8 @@ impl NotebookShell {
         if is_mouse_enter_or_move(pointer)
             && !self.mouse_button_held
             && (self.strip_side_panes_hold(pointer.position)
-                || self.toolbar_contains(pointer.position))
+                || self.toolbar_contains(pointer.position)
+                || self.new_note_control_contains(pointer.position))
         {
             self.follow_mouse_hover(pointer.position, time);
         }

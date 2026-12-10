@@ -10,7 +10,7 @@ use notebook_toolbar::{
     SelectionHolds, TOOLBAR_ROW_SCROLLER, Toolbar, ToolbarState, still_toolbar_bar,
 };
 
-use super::{Pointed, PointedToolbarControl, ToolbarControl, ToolbarWidth, sample_notes};
+use super::{PointedToolbarControl, ToolbarControl, ToolbarWidth, sample_notes, show_pointed};
 use crate::shell::NotebookShell;
 use crate::shell::toolbar::{theme_for, toolbar_width};
 
@@ -44,11 +44,7 @@ impl NotebookShell {
             };
             let names = toolbar.control_names();
             if let Some(name) = names.get(place).or_else(|| names.first()) {
-                let found = match how {
-                    Pointed::Hovered => still_bar.show_hovered(name),
-                    Pointed::Held => still_bar.show_held(name),
-                };
-                debug_assert!(found, "the toolbar's bar shows the control `{name}`");
+                show_pointed(&still_bar, how, name);
             }
         }
         still_bar.draw(display_list);

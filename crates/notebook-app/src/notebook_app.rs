@@ -78,6 +78,7 @@ enum AppNews {
     SidebarEdgePointer(SidePanelsEdgePointer),
     DesktopSidebarFollowsPointer,
     ControlUsedByKey(crate::shell::ControlUsedByKey),
+    NewNoteControlPressed,
     NoteRowPressed(NoteRowPress),
     NotesSidebarMenuChose(NotesSidebarMenuItem),
     NotesSidebarMenuClosed,
@@ -160,6 +161,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::SidebarEdgePointer(edge) => shell.borrow_mut().follow_sidebar_edge_pointer(&edge),
         AppNews::DesktopSidebarFollowsPointer => {}
         AppNews::ControlUsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
+        AppNews::NewNoteControlPressed => shell.borrow_mut().press_new_note_control(),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
         AppNews::NotesSidebarMenuChose(item) => {
             shell.borrow_mut().choose_in_notes_sidebar_menu(item);
@@ -218,7 +220,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         values.notebook_view.paper_view(),
         values.notebook_view.scroll_around_the_notebook_view(),
         values.notebook_view.view_at_root(),
-        values.new_note_control.view(),
+        values.new_note_control.view_at_root(),
         shown_when(
             values.sidebars_on_strip,
             "strip",
