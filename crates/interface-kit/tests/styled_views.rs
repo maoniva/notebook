@@ -123,7 +123,7 @@ fn described_inside_a_group(values: &Values) -> View<&'static str> {
             .describe(Role::MenuButton, "Box")
             .describe_states_from(values.box_place, expanded_when_moved)
             .style_from(values.box_place, box_style),))
-        .describe_in(ControlId::new("group of a wrapped control", 0)),
+        .describe_in(ControlId::new("group outside the view tree", 0)),
     ))
     .named("root")
 }
@@ -146,7 +146,7 @@ fn a_view_described_inside_a_named_parent_says_so_with_states_read_from_a_value(
         HostEventKind::Pointer(mouse(PointerPhase::Down, 10.0, 10.0)),
     ));
 
-    let parent = Some(ControlId::new("group of a wrapped control", 0));
+    let parent = Some(ControlId::new("group outside the view tree", 0));
     assert_eq!(before, (parent, ControlStates::NONE));
     assert_eq!(
         box_of(&app),
