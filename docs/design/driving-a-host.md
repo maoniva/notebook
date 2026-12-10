@@ -106,8 +106,10 @@ windowing libraries and `notebook-desktop` never reaches the runner.
   another (`docs/not-yet.md`). The image comes from the graphics card target, on the Mac's graphics card or on Linux's
   software driver, not from the processor target the stored images were drawn with; `docs/design/scripts.md` says
   how far the two may differ.
-- **Frames only when something changed.** After the last step, the driver turns the event loop for half a second
-  with nothing happening, refreshing as the screen would, and fails if a frame is presented then; a frame equal to
+- **Frames only when something changed.** After the last step, the driver turns the event loop for 100 ms, six of the
+  screen's refreshes, with nothing happening, refreshing as the screen would, and fails if a frame is presented then.
+  The host's clock stays still meanwhile and no thread's wake is passed, so no timer, caret blink or reply can start
+  a frame, and only a frame the app goes on asking for can show, which the first refresh catches; a frame equal to
   the one on screen, which the macOS host does not draw again, is not presented. A script ends with
   the app at rest.
 - **The report.** The driver writes where its frames and input came from: each frame with the step that presented
