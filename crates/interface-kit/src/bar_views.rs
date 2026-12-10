@@ -13,7 +13,7 @@ use crate::{Button, ControlLook, ControlState, ControlStates, PointerLook, Theme
 /// The bar is as wide as its items with the theme's room at each end and between them, and as tall as a control with
 /// the theme's room above and below. It draws its glass under its items and cuts them to its capsule, and a press on
 /// it between its items is its own, so nothing under it takes the press.
-/// A finger's press anywhere on it goes to the button whose column of the bar it is in, split halfway across each gap.
+/// A finger's press anywhere on it goes to the button nearest along the bar, splitting each gap halfway.
 /// A fade draws nothing again.
 #[must_use]
 pub fn bar<A>(
@@ -36,7 +36,7 @@ pub fn bar<A>(
         })
         .clips_rounded(height / 2.0)
         .hit_kind(HitKind::Control)
-        .finger_presses_in_columns();
+        .finger_presses_the_nearest_view();
     glass.children = items;
     glass.looks.push(Box::new(move |context, display_list| {
         draw_glass(

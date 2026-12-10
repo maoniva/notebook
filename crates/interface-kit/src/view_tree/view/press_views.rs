@@ -40,9 +40,9 @@ pub struct ViewPressParts<A> {
 pub enum FingerPresses {
     /// The view under the finger, as a mouse's press does.
     UnderTheFinger,
-    /// The view taking a press whose column the finger is in, where the columns of the views inside, laid side by
-    /// side, meet halfway across the gaps between them.
-    InTheNearestColumn,
+    /// The nearest to the finger of the views inside that take a press, laid side by side, splitting each gap between
+    /// them halfway.
+    NearestTheFinger,
 }
 
 /// How a view takes presses: the haptic its press plays, whether it takes one now, and where a finger's press on it
@@ -118,8 +118,8 @@ impl<A> View<A> {
     }
 
     #[must_use]
-    pub(crate) const fn finger_presses_in_columns(mut self) -> Self {
-        self.press_taking.finger_presses = FingerPresses::InTheNearestColumn;
+    pub(crate) const fn finger_presses_the_nearest_view(mut self) -> Self {
+        self.press_taking.finger_presses = FingerPresses::NearestTheFinger;
         self
     }
 }

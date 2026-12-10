@@ -196,27 +196,13 @@ pub fn draw_control(theme: &Theme, control: ShownControl<'_>, display_list: &mut
             colour: theme.focus_ring,
         });
     }
-    let face = ControlFace {
-        face: &button.face,
-        enabled: look.enabled,
-    };
-    draw_face(theme, face, place, display_list);
+    draw_face(theme, control, display_list);
 }
 
-#[derive(Clone, Copy)]
-struct ControlFace<'button> {
-    face: &'button Face,
-    enabled: bool,
-}
-
-fn draw_face(
-    theme: &Theme,
-    ControlFace { face, enabled }: ControlFace<'_>,
-    place: ControlPlace,
-    display_list: &mut DisplayList,
-) {
+fn draw_face(theme: &Theme, control: ShownControl<'_>, display_list: &mut DisplayList) {
+    let (place, enabled) = (control.place, control.look.enabled);
     let rect = place.rect;
-    match face {
+    match &control.button.face {
         Face::Text(label) => {
             let left = crate::centring::centred_start(0.0, rect.size.width, label.width());
             let top =

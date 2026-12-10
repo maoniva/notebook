@@ -540,16 +540,20 @@ fn pressed_by_a_finger_at(x: f32, y: f32) -> (EventOutcome, Vec<Action>) {
 }
 
 #[test]
-fn a_finger_s_press_anywhere_on_the_bar_goes_to_the_button_whose_column_it_is_in() {
+fn a_finger_s_press_anywhere_on_the_bar_goes_to_the_nearest_button() {
     let bold = (EventOutcome::Handled, vec![Action::PressedOuter]);
     let italic = (EventOutcome::Handled, vec![Action::PressedInner]);
-    let other = (EventOutcome::Handled, vec![Action::HideInner]);
+    let underline = (EventOutcome::Handled, vec![Action::Widen]);
+    let clear = (EventOutcome::Handled, vec![Action::HideInner]);
 
     assert_eq!(pressed_by_a_finger_at(101.0, 51.0), bold);
     assert_eq!(pressed_by_a_finger_at(131.5, 85.0), bold);
     assert_eq!(pressed_by_a_finger_at(132.5, 85.0), italic);
     assert_eq!(pressed_by_a_finger_at(164.0, 68.0), italic);
-    assert_eq!(pressed_by_a_finger_at(165.0, 68.0), other);
+    assert_eq!(pressed_by_a_finger_at(165.0, 68.0), underline);
+    assert_eq!(pressed_by_a_finger_at(196.5, 85.0), underline);
+    assert_eq!(pressed_by_a_finger_at(197.5, 85.0), clear);
+    assert_eq!(pressed_by_a_finger_at(255.0, 51.0), clear);
     assert_eq!(
         pressed_by_a_finger_at(115.0, 87.0),
         (EventOutcome::Ignored, Vec::new())
@@ -557,7 +561,7 @@ fn a_finger_s_press_anywhere_on_the_bar_goes_to_the_button_whose_column_it_is_in
 }
 
 #[test]
-fn a_finger_s_press_shows_its_button_held_while_the_finger_is_in_its_column_of_the_bar() {
+fn a_finger_s_press_shows_its_button_held_while_it_is_the_nearest_to_the_finger_on_the_bar() {
     let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
     let mut held_after = |millis, phase, x, y| {
@@ -630,19 +634,56 @@ fn bar_its_button_fades(values: &Values) -> View<Action> {
     )
 }
 
+fn opacities_of_faded_groups(frame: &Frame) -> Vec<u8> {
+    drawn(frame)
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::Group(group) => Some(group.opacity),
+            _ => None,
+        })
+        .collect()
+}
+
+fn bar_faded_away(values: &Values) -> View<Action> {
+    column((
+        bar(
+            Theme::LIGHT,
+            Point::new(100.0, 50.0),
+            0,
+            vec![
+                bar_button("b button", Theme::LIGHT, lettered("B"), false, true)
+                    .on_release(Action::PressedOuter),
+            ],
+        ),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_button_of_a_bar_faded_to_nothing_still_sends_its_press() {
+    let mut app = started_app(bar_faded_away, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 115.0, 60.0);
+    pointer_at(&mut app, 20, PointerPhase::Up, 115.0, 60.0);
+
+    assert_eq!(presses_drawn(&mut app, 30), vec![Action::PressedOuter]);
+}
+
 #[test]
 fn a_bar_s_fade_draws_no_view_again() {
     let mut app = started_app(bar_its_button_fades, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
     key(&mut app, 10, NamedKey::Tab);
-    let whole = drawn(&app.draw_frame(frame_at(15)));
+    let whole = app.draw_frame(frame_at(15));
 
     key(&mut app, 20, NamedKey::Enter);
-    let faded = drawn(&app.draw_frame(frame_at(25)));
+    let faded = app.draw_frame(frame_at(25));
 
-    let mut expected = DisplayList::new();
-    expected.push(DisplayItem::Group(Group::new(whole).faded(64)));
-    assert_eq!(faded, expected);
+    assert_eq!(opacities_of_faded_groups(&whole), Vec::<u8>::new());
+    assert_eq!(opacities_of_faded_groups(&faded), vec![64]);
+    assert_eq!(drawn(&faded).items().len(), 1);
     assert_eq!(app.drawn_again(), &[] as &[String]);
 }
 
@@ -699,6 +740,65 @@ fn a_plus_on_a_button_draws_on_the_device_pixels_as_the_old_row_s_at_each_device
         }
         assert_eq!(plus_bars(&drawn).len(), 3);
     }
+}
+
+fn bar_with_a_plus_between_pixels(_: &Values) -> View<Action> {
+    bar(
+        Theme::LIGHT,
+        Point::new(100.3, 50.3),
+        u8::MAX,
+        vec![bar_button(
+            "add button",
+            Theme::LIGHT,
+            Button::plus("Add"),
+            false,
+            true,
+        )],
+    )
+}
+
+fn device_pixels_of_the_plus(root: fn(&Values) -> View<Action>, scale: f32) -> Vec<String> {
+    let mut app = started_app(root, Size::new(400.0, 200.0), scale);
+    plus_bars(&drawn(&app.draw_frame(frame_at(0))))
+        .iter()
+        .map(|bar| {
+            format!(
+                "{:.2} {:.2} {:.2} by {:.2}",
+                bar.origin.x * scale,
+                bar.origin.y * scale,
+                bar.size.width * scale,
+                bar.size.height * scale
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_plus_on_a_button_draws_on_whole_device_pixels_at_a_fractional_scale_or_place() {
+    assert_eq!(
+        device_pixels_of_the_plus(bar_with_a_plus, 1.5),
+        [
+            "172.00 102.00 12.00 by 2.00",
+            "177.00 97.00 2.00 by 5.00",
+            "177.00 104.00 2.00 by 5.00"
+        ]
+    );
+    assert_eq!(
+        device_pixels_of_the_plus(bar_with_a_plus_between_pixels, 1.0),
+        [
+            "114.00 68.00 9.00 by 1.00",
+            "118.00 64.00 1.00 by 4.00",
+            "118.00 69.00 1.00 by 4.00"
+        ]
+    );
+    assert_eq!(
+        device_pixels_of_the_plus(bar_with_a_plus_between_pixels, 2.0),
+        [
+            "229.00 136.00 17.00 by 3.00",
+            "236.00 129.00 3.00 by 7.00",
+            "236.00 139.00 3.00 by 7.00"
+        ]
+    );
 }
 
 #[test]

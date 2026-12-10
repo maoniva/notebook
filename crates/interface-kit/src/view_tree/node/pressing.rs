@@ -1,7 +1,8 @@
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{Haptic, PointerKind};
 use reactive_values::Reactive;
 
+use crate::nearest_control::nearest_control;
 use crate::view_tree::node::Node;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::{FingerPresses, PressSends};
@@ -19,14 +20,14 @@ pub struct ViewPress<'tree, A> {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// The press of the topmost view under `point` that takes one, or for a finger on a view that shares its presses
-    /// out by column, of the view in whose column the point is.
+    /// The press of the topmost view under `point` that takes one, or for a finger on a view that gives its presses to
+    /// the nearest view inside, of that view.
     pub fn press_at(&self, point: Point, kind: PointerKind) -> Option<ViewPress<'_, A>> {
         if self.is_hidden() || !self.rect.contains(point) {
             return None;
         }
-        if self.shares_presses_by_column(kind)
-            && let Some(nearest) = self.view_in_whose_column(point)
+        if self.gives_a_finger_s_presses_to_the_nearest_view(kind)
+            && let Some(nearest) = self.nearest_view_taking_presses(point)
         {
             return nearest.own_press();
         }
@@ -55,13 +56,13 @@ impl<A: Clone + 'static> Node<A> {
             .children
             .iter()
             .find_map(|child| child.press_of_path_is_over(path, point, kind))?;
-        if !self.shares_presses_by_column(kind) {
+        if !self.gives_a_finger_s_presses_to_the_nearest_view(kind) {
             return Some(over);
         }
         Some(
             self.rect.contains(point)
                 && self
-                    .view_in_whose_column(point)
+                    .nearest_view_taking_presses(point)
                     .is_some_and(|nearest| nearest.path == path),
         )
     }
@@ -96,25 +97,18 @@ impl<A: Clone + 'static> Node<A> {
             })
     }
 
-    fn shares_presses_by_column(&self, kind: PointerKind) -> bool {
+    fn gives_a_finger_s_presses_to_the_nearest_view(&self, kind: PointerKind) -> bool {
         kind == PointerKind::Finger
-            && self.press_taking.finger_presses == FingerPresses::InTheNearestColumn
+            && self.press_taking.finger_presses == FingerPresses::NearestTheFinger
     }
 
-    fn view_in_whose_column(&self, point: Point) -> Option<&Self> {
+    fn nearest_view_taking_presses(&self, point: Point) -> Option<&Self> {
         let mut pressed = Vec::new();
         for child in &self.children {
             child.gather_views_taking_presses(&mut pressed);
         }
-        let last = pressed.len().checked_sub(1)?;
-        let column = pressed
-            .windows(2)
-            .position(|pair| {
-                let (left, right) = (pair[0].rect, pair[1].rect);
-                point.x < f32::midpoint(left.origin.x + left.size.width, right.origin.x)
-            })
-            .unwrap_or(last);
-        Some(pressed[column])
+        let rects: Vec<Rect> = pressed.iter().map(|view| view.rect).collect();
+        nearest_control(&rects, point.x).map(|nearest| pressed[nearest])
     }
 
     fn gather_views_taking_presses<'tree>(&'tree self, pressed: &mut Vec<&'tree Self>) {

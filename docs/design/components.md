@@ -948,33 +948,34 @@ by the ticket that builds it.
   origin and where its top left corner goes, laid there at the row's size, or at no size drawing nothing for `None`.
   Its drawing reads only the row, compared by how each control looks. It draws; the row's input stays with its user
   while the old controls stay (`docs/not-yet.md`).
-- **The bar** (#601): `bar(theme, top_left, opacity, items)` lays `items`, views from
-  `bar_button(name, theme, button, on, enabled)` and `bar_divider(theme)`, side by side from the leading end on a rounded bar of glass, its top left corner at the point a
-  property gives. It is as wide as its items with the theme's room at each end and between them, and as tall as a
-  control with the theme's room above and below; it draws its glass, cuts its items to its capsule through
-  `clips_rounded`, and takes a mouse's press between its items, so nothing under it does. A button view is as large as
-  the old `Button` it shows, draws its fill for what the pointer does to it, held, on or hovered, and its label or
-  picture as the old row draws them, so a bar draws as the old row of the same items draws; it is described by the
-  button's role and label, and as on while its property is true, so a script finds it as it found the old one. A button
-  sends its action with `on_release(action)`: the kit holds it while a primary press on it stays over it, sends the
-  action when that press is let go over the view's place then, while the view is still there, and nothing when it is
-  let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a press hovers no
-  view while it does. To match, the old row now draws its dividers among its controls in item order rather than all
+- **The bar** (#601): `bar(theme, top_left, opacity, items)` lays `items`, views from `bar_button(name, theme, button,
+  on, enabled)` and `bar_divider(theme)`, side by side from the leading end on a rounded bar of glass, its top left
+  corner at the point a property gives. It is as wide as its items with the theme's room at each end and between them,
+  and as tall as a control with the theme's room above and below; it draws its glass, cuts its items to its capsule
+  through `clips_rounded`, and takes a mouse's press between its items, so nothing under it does. A button view is as
+  large as the old `Button` it shows, draws its fill for what the pointer does to it, held, on or hovered, and its
+  label or picture as the old row draws them, so a bar draws as the old row of the same items draws; it is described by
+  the button's role and label, and as on while its property is true, so a script finds it as it found the old one. A
+  button sends its action with `on_release(action)`: the kit holds it while a primary press on it stays over it, sends
+  the action when that press is let go over the view's place then, while the view is still there, and nothing when it
+  is let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a press hovers
+  no view while it does. To match, the old row now draws its dividers among its controls in item order rather than all
   before them, which changes no pixel since they never overlap. A button takes the keyboard's focus as any described
   view does, so it needs a name of its own. A plus on a button lies on the device pixels, by the drawing context's
   `device_scale`, and is drawn again when that changes. Still to come: scrolling sideways, and segmented controls with
   their sliding raised fill (`docs/not-yet.md`).
-  - **A disabled button** (#615), one whose `enabled` property is false, is a view with `enabled_from`: it takes no
-    press from the pointer or a key and is described as disabled, so Tab passes it. A press on it is taken, so nothing
-    under it is pressed, and sends nothing. The button draws its label or picture faded and no hover. Disabling a
-    button while a press holds it lets go of it: the press stays the views' until its pointer lifts, and sends
-    nothing even if the button is enabled again.
-  - **A finger's press** (#615) anywhere on a bar, its padding and gaps included, goes to the button whose column it
-    is in. The columns meet halfway between the buttons, across any divider between them, and while the finger moves
-    the button shows held as long as the finger is in its column of the bar. A finger in a disabled button's column
-    presses nothing, however near an enabled one is.
+  - **A disabled button** (#615), one whose `enabled` property is false, is a view with `enabled_from`, which any view
+    may have: while it is false the view takes no press from the pointer or a key and is described as disabled, so Tab
+    passes it. A press on it is taken, so nothing under it is pressed, and sends nothing. The button draws its label or
+    picture faded and no hover. Disabling a button while a press holds it lets go of it: the press stays the views'
+    until its pointer lifts, and sends nothing even if the button is enabled again.
+  - **A finger's press** (#615) anywhere on a bar, its padding and gaps included, goes to the button nearest along the
+    bar, splitting the room between two buttons halfway, any divider there included. While the finger moves the button
+    shows held as long as the finger is on the bar and no other button is nearer. A finger nearest a disabled button
+    presses nothing.
   - **The fade** (#615) lays the bar, drawn whole, over what is behind it at the `opacity` property's 255ths, through
-    the group numbers of the bar's place view, so a fade draws no view again.
+    the group numbers of the bar's place view, so a fade draws no view again. Like the old row's, it changes only what
+    is drawn: a bar faded to 0 still takes presses and is described.
 - **The paste control's slot** (#337, #341): `paste_control_slot(place)`, a leaf of no size that emits the slot of
   the platform's paste control where a property says, on a host whose paste control is the platform's, through the
   leaf trait's `paste_control`: the first such view in tree order that gives one. The slot goes at the end of the

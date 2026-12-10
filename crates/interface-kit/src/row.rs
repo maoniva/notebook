@@ -2,6 +2,7 @@ use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Scale, Size};
 use host_contract::{HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase};
 
+use crate::nearest_control::nearest_control;
 use crate::{
     Button, ButtonShape, ControlDescription, ControlId, ControlState, ControlStates, Theme,
 };
@@ -403,17 +404,7 @@ impl Row {
         let rects: Vec<Rect> = (0..self.control_count())
             .filter_map(|index| self.control_rect(index))
             .collect();
-        let last = rects.len().checked_sub(1)?;
-        Some(
-            rects
-                .windows(2)
-                .position(|pair| {
-                    let between =
-                        f32::midpoint(pair[0].origin.x + pair[0].size.width, pair[1].origin.x);
-                    point.x < between
-                })
-                .unwrap_or(last),
-        )
+        nearest_control(&rects, point.x)
     }
 
     fn held(&self) -> Option<Held> {

@@ -39,6 +39,7 @@ mod fade;
 mod header_button;
 mod keyboard_focus;
 mod menu;
+mod nearest_control;
 mod one_line;
 mod outline;
 mod panes;
