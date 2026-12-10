@@ -123,6 +123,44 @@ fn pointer_taker_under_a_pressable_view(_: &Values) -> View<Action> {
     .named("root")
 }
 
+fn pointer_taker_under_a_bare_view(_: &Values) -> View<Action> {
+    column((
+        leaf("pointer taker", PointerTakingLeaf),
+        column(())
+            .named("bare view")
+            .style(Style {
+                placing: Placing::At(Point::new(0.0, 0.0)),
+                ..sized(40.0, 20.0)
+            })
+            .hit_kind(HitKind::Control),
+    ))
+    .named("root")
+}
+
+fn pointer_taker_under_a_button_with_a_gap(_: &Values) -> View<Action> {
+    column((
+        leaf("pointer taker", PointerTakingLeaf),
+        column((
+            column(())
+                .named("pressable view")
+                .style(sized(80.0, 40.0))
+                .on_press(Action::PressedOuter),
+            column(())
+                .named("gap")
+                .style(Style {
+                    placing: Placing::At(Point::new(0.0, 0.0)),
+                    ..sized(30.0, 40.0)
+                })
+                .hit_kind(HitKind::Background),
+        ))
+        .style(Style {
+            placing: Placing::At(Point::new(0.0, 0.0)),
+            ..sized(80.0, 40.0)
+        }),
+    ))
+    .named("root")
+}
+
 const fn followed(_: PointerEvent, _: HostTime) -> Action {
     Action::PressedOuter
 }
@@ -683,6 +721,55 @@ fn a_mouse_s_move_over_a_leaf_while_a_view_holds_its_press_does_not_reach_the_le
     mouse_at(&mut app, 20, PointerPhase::Move, 60.0, 10.0);
 
     assert_eq!(pointer_seen(), Vec::new());
+}
+
+#[test]
+fn a_mouse_s_move_after_its_press_on_a_bare_view_reaches_no_leaf_until_the_release() {
+    let mut app = started_with(pointer_taker_under_a_bare_view);
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    mouse_at(&mut app, 20, PointerPhase::Move, 60.0, 10.0);
+    mouse_at(&mut app, 30, PointerPhase::Up, 60.0, 10.0);
+    mouse_at(&mut app, 40, PointerPhase::Move, 70.0, 10.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![(PointerPhase::Move, Point::new(70.0, 10.0))]
+    );
+}
+
+#[test]
+fn a_mouse_s_move_after_its_press_on_the_bare_root_reaches_no_leaf_until_the_release() {
+    let mut app =
+        started_with(|values| pointer_taker_under_a_spacer(values).hit_kind(HitKind::Control));
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 200.0, 150.0);
+    mouse_at(&mut app, 20, PointerPhase::Move, 20.0, 50.0);
+    mouse_at(&mut app, 30, PointerPhase::Up, 20.0, 50.0);
+    mouse_at(&mut app, 40, PointerPhase::Move, 30.0, 50.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![(PointerPhase::Move, Point::new(30.0, 10.0))]
+    );
+}
+
+#[test]
+fn a_view_whose_hit_kind_is_the_background_lets_a_press_through_to_the_leaf_under_the_views() {
+    let mut app = started_with(pointer_taker_under_a_button_with_a_gap);
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    mouse_at(&mut app, 20, PointerPhase::Up, 10.0, 10.0);
+    mouse_at(&mut app, 30, PointerPhase::Down, 60.0, 10.0);
+    mouse_at(&mut app, 40, PointerPhase::Up, 60.0, 10.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![
+            (PointerPhase::Down, Point::new(10.0, 10.0)),
+            (PointerPhase::Up, Point::new(10.0, 10.0)),
+        ]
+    );
 }
 
 #[test]

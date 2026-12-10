@@ -22,16 +22,14 @@ use crate::view_tree::layer::{LayerKind, ROOT_PATH};
 use crate::view_tree::leaf::{FrameValues, Leaf};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::leaf_document::LeafDocument;
-use crate::view_tree::node::{
-    Described, KeyTaken, Layouts, Mounting, Node, ParentPlace, compute_layout,
-};
+use crate::view_tree::node::{KeyTaken, Layouts, Mounting, Node, ParentPlace, compute_layout};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::sent::{ActionRecord, Sent};
 use crate::view_tree::view::View;
 
 mod applying;
 mod drag_events;
-mod draining_wrapped;
+mod draining;
 mod event_kinds;
 mod focus_at_start;
 mod following;
@@ -42,9 +40,10 @@ mod leaf_hover;
 mod overlay_events;
 mod panes_fingers;
 mod readers;
+mod routing;
 mod row_holds;
 mod timed_parts;
-mod views_among_wrapped;
+mod views_followers;
 mod warming_up;
 mod window_focus;
 
@@ -98,18 +97,17 @@ pub struct KitParts<M, V, A> {
 /// out, routes events through it and draws it (`docs/design/components.md`).
 ///
 /// It holds the keyboard's focus, whose main control is the root view, by its name with part 0, and whose stops are the
-/// views described in tree order, unless a view is marked to have it at the start. A key goes to every wrapped control
-/// first, the topmost first, then to the focus's own keys, then to the leaves inside the focused view, then to the
-/// focused view, or the root while the focus is on the main control, and up through the views around it, then to the
-/// app's `other_events`; Escape goes to the focus's own keys only once the views did not take it. Escape, and a focused
-/// view that is gone or disabled, give the focus back to the view marked to have it at the start while that may have
-/// it, else to the main control.
+/// views described in tree order, unless a view is marked to have it at the start. A key goes to the focus's own keys
+/// first, then to the leaves inside the focused view, then to the focused view, or the root while the focus is on the
+/// main control, and up through the views around it, then to the app's `other_events`; Escape goes to the
+/// focus's own keys only once the views did not take it. Escape, and a focused view that is gone or disabled, give
+/// the focus back to the view marked to have it at the start while that may have it, else to the main control.
 ///
 /// While a leaf that holds a text input document has the focus, the kit starts the host's text input with it and
 /// lends the host that document, and stops the text input when the focus leaves it.
 ///
-/// The model's values are stamped after each action, and after each event and each frame's advance, since a wrapped
-/// control changes a model it shares with the app by itself.
+/// The model's values are stamped after each action, and after each event and each frame's advance, since a leaf,
+/// such as the notebook view's, changes a model it shares with the app by itself.
 ///
 /// On a host that draws the selection, the view of the leaf whose text input document the kit lends the host is
 /// followed by the slot of the platform's selection views, at the view's place. On a host whose paste control is the
@@ -141,9 +139,9 @@ pub struct KitApp<M, V, A> {
     drawn_again: Vec<String>,
     dragging: Option<Dragging<A>>,
     row_hold: Option<row_holds::RowHold>,
-    views_pointer: Option<views_among_wrapped::PointerOfViews>,
+    pointer_with_taken_press: Option<PointerId>,
     touched_panes: Option<PanesParts<A>>,
-    focus_requests: views_among_wrapped::FocusRequestsHeld,
+    focus_requests: views_followers::FocusRequestsHeld,
     following: following::PointerFollowing<A>,
     root_scope: ScopeOwner,
     actions_pending: ActionRecord,
@@ -215,9 +213,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             drawn_again: Vec::new(),
             dragging: None,
             row_hold: None,
-            views_pointer: None,
+            pointer_with_taken_press: None,
             touched_panes: None,
-            focus_requests: views_among_wrapped::FocusRequestsHeld::default(),
+            focus_requests: views_followers::FocusRequestsHeld::default(),
             following: following::PointerFollowing::new(every_pointer),
             root_scope,
             actions_pending: None,
@@ -233,7 +231,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn views_descriptions(&self) -> ControlDescriptions {
-        let descriptions = self.describe_tree_and_overlays(Described::ViewsAndLeaves);
+        let descriptions = self.describe_tree_and_overlays();
         let stops = descriptions.as_slice();
         let main = self.focus.main();
         let first_inside_root = usize::from(self.tree.is_described());
@@ -321,19 +319,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         ) == EventOutcome::Handled
     }
 
-    fn route_to_views(&mut self, event: &HostEvent, input_taken: bool) -> bool {
+    fn route_to_views(&mut self, event: &HostEvent) -> bool {
         match &event.kind {
-            HostEventKind::Pointer(pointer) => self.route_pointer(pointer, event.time, input_taken),
-            HostEventKind::TextCommand(command) if !input_taken => {
-                self.route_text_command(*command)
-            }
-            HostEventKind::Key(key) if !input_taken => self.route_key(key),
-            HostEventKind::Scroll(scroll) if !input_taken => {
-                self.tree.scroll_at(scroll, &mut self.requests)
-            }
-            _ if is_platform_editing_or_menu_bar_choice(event) && !input_taken => {
-                self.route_platform_event(event)
-            }
+            HostEventKind::Pointer(pointer) => self.route_pointer(pointer, event.time),
+            HostEventKind::TextCommand(command) => self.route_text_command(*command),
+            HostEventKind::Key(key) => self.route_key(key),
+            HostEventKind::Scroll(scroll) => self.tree.scroll_at(scroll, &mut self.requests),
+            _ if is_platform_editing_or_menu_bar_choice(event) => self.route_platform_event(event),
             _ => false,
         }
     }
@@ -401,16 +393,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
-        let (mut outcome, taken_by_wrapped) = self.route_among_wrapped(event);
-        if !taken_by_wrapped
-            && outcome == EventOutcome::Ignored
+        let mut outcome = self.route(event);
+        if outcome == EventOutcome::Ignored
             && let Some(action) = (self.other_events)(self.model(), event)
         {
             self.requests.send(Sent::Action(action));
             outcome = EventOutcome::Handled;
         }
         self.follow_text_input();
-        self.tell_wrapped_of_views();
+        self.tell_followers_of_views();
         self.apply_sent_actions();
         self.take_focus_requests_made_by_actions();
         if take_in_answers() {
@@ -424,7 +415,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             if let Some(state) = self.state {
                 self.lay_out_and_start_focus(state.area);
                 self.follow_text_input();
-                self.tell_wrapped_of_views();
+                self.tell_followers_of_views();
             }
         }
         if self.tree.take_reveals(event.time) {
@@ -466,7 +457,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
         time_part(DRAIN_REQUESTS, || {
             self.take_written_text_input();
             self.tell_text_input_of_changes();
-            self.take_requests_of_wrapped_and_scrollers();
+            self.take_requests_of_leaves_and_scrollers();
             self.requests.drain_host_requests(requests);
         });
     }
@@ -480,6 +471,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> DescribesControls
     for KitApp<M, V, A>
 {
     fn control_descriptions(&self) -> ControlDescriptions {
-        self.describe_tree_and_overlays(Described::Everything)
+        self.describe_tree_and_overlays()
     }
 }

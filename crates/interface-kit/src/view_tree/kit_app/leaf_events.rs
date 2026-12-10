@@ -12,8 +12,8 @@ use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress};
+use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
-use crate::view_tree::kit_app::views_among_wrapped::cancelled;
 use crate::view_tree::kit_app::{KitApp, LeafHold};
 use crate::view_tree::leaf::{Leaf, LeafIdentity, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
@@ -21,13 +21,8 @@ use crate::view_tree::leaf_document::LeafDocument;
 use crate::view_tree::view::PressSends;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn route_pointer(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-        taken_by_wrapped: bool,
-    ) -> bool {
-        if self.route_drag(pointer, time) || self.follow_pointer(pointer, time, taken_by_wrapped) {
+    pub(super) fn route_pointer(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
+        if self.route_drag(pointer, time) || self.follow_pointer(pointer, time) {
             return true;
         }
         let point = match pointer.phase {
@@ -46,7 +41,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         if down
             && pointer.button == Some(PointerButton::Secondary)
-            && !taken_by_wrapped
             && let Some(action) = self.tree.menu_at(pointer.position)
         {
             self.requests.send(action);
@@ -59,17 +53,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .as_ref()
                 .is_some_and(|hold| hold.holds(pointer.pointer));
             return self.pointer_to_held_leaf(pointer, time)
-                || (!held_by_leaf && self.hover_leaf(pointer, time, taken_by_wrapped))
+                || (!held_by_leaf && self.hover_leaf(pointer, time))
                 || (down
-                    && !taken_by_wrapped
                     && (self.secondary_press_to_leaf(pointer, time)
                         || self.mouse_press_taken_at(pointer)));
         };
-        self.end_leaf_hold_for_press(pointer, point, taken_by_wrapped, time);
+        self.end_leaf_hold_for_press(pointer, point, time);
         self.focus.pointer_pressed();
-        if taken_by_wrapped {
-            return false;
-        }
         if let Some(control) = self.tree.focus_taker_at(point) {
             self.focus.move_to(control, FocusCause::Pointer);
             self.follow_text_input();
@@ -134,9 +124,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .held_press
                 .is_some_and(|press| press.holds(pointer.pointer))
             || self.release_press_held_by(pointer.pointer)
-            || self
-                .views_pointer
-                .is_some_and(|held| held.holds(pointer.pointer))
+            || self.pointer_with_taken_press == Some(pointer.pointer)
             || self
                 .row_hold
                 .is_some_and(|hold| hold.holds(pointer.pointer))
@@ -218,32 +206,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.pointer_to_leaf(&hold.leaf, hold.leaf_place, pointer, time)
     }
 
-    fn end_leaf_hold_for_press(
-        &mut self,
-        pointer: &PointerEvent,
-        point: Point,
-        taken_by_wrapped: bool,
-        time: HostTime,
-    ) {
+    fn end_leaf_hold_for_press(&mut self, pointer: &PointerEvent, point: Point, time: HostTime) {
         let Some(hold) = self.leaf_hold.take() else {
             return;
         };
-        if hold.holds(pointer.pointer)
-            || self.press_reaches_leaf(&hold.leaf, point, taken_by_wrapped)
-        {
+        if hold.holds(pointer.pointer) || self.press_reaches_leaf(&hold.leaf, point) {
             return;
         }
         self.send_cancel_to_leaf(&hold, time);
     }
 
-    fn press_reaches_leaf(
-        &self,
-        leaf: &Rc<dyn Leaf<A>>,
-        point: Point,
-        taken_by_wrapped: bool,
-    ) -> bool {
-        !taken_by_wrapped
-            && (self.dragging.is_some() || self.tree.drag_at(point).is_none())
+    fn press_reaches_leaf(&self, leaf: &Rc<dyn Leaf<A>>, point: Point) -> bool {
+        (self.dragging.is_some() || self.tree.drag_at(point).is_none())
             && self
                 .tree
                 .leaf_at(point)
@@ -372,7 +346,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.want_frame();
             if let Some(state) = self.state {
                 self.lay_out(state.area.size, state.area.scale.0);
-                self.tell_wrapped_of_views();
+                self.tell_followers_of_views();
             }
         }
     }
@@ -412,9 +386,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn lend_text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        let Some((leaf, place)) = self.leaf_lending_text_input() else {
-            return self.tree.text_input();
-        };
+        let (leaf, place) = self.leaf_lending_text_input()?;
         let written = self
             .lent_document
             .as_ref()

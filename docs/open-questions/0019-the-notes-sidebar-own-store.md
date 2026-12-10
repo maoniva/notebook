@@ -23,7 +23,7 @@ and says nothing outside a store changes it but its own actions.
 **What else was looked for:** the rest of the sidebar's state is the shell's or the interface model's and is shared
 in the same way: which notes the list shows (Recently Deleted is opened from a menu and by the notebook's actions), the
 note order (it orders the notebook view too), the marked, revealed and glided rows (they follow the notebook view),
-and the note order menu's being open (the menus are still the shell's wrapped controls). The sidebar holds no value
+and the note order menu's being open (the shell keeps whether a menu is open). The sidebar holds no value
 today that a script could see move without the behaviour changing.
 
 **Decided for now** (#346): the notes sidebar keeps no store, and the store page of `ControlsApp` is the proof of

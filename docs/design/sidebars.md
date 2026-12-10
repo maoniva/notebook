@@ -125,7 +125,7 @@ through.
   a sideways swipe reaches `SidePanelsPlace` from the notebook view's scroll, which its leaf takes (#571), and a mouse's move
   without a press over a desktop sidebar reaches the notebook view's leaf through the kit's hover, which passes over
   the sidebar's views, and over a sidebar pane of the strip the root's news of every pointer; each shapes the pointer
-  from the sidebars' places (#573, #580). Nothing of the sidebars is wrapped.
+  from the sidebars' places (#573, #580).
 - **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own
