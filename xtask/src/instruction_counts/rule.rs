@@ -1,6 +1,6 @@
 /// How far a count may grow past its baseline before `cargo xtask instruction-counts` fails, in hundredths of a
 /// percent: 100 is 1%. This constant and [`SHRINK_ALLOWED_HUNDREDTHS_OF_A_PERCENT`] are the gate's rule, and
-/// `docs/speed-measurements.md`, "Instruction counts", holds the noise they were set above.
+/// `docs/speed-measurements.md`, "Instruction counts on the test host", holds the noise they were set above.
 pub const GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT: i128 = 100;
 
 /// How far a count may shrink under its baseline before the check fails and asks for the baseline to be lowered, so

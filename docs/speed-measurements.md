@@ -761,6 +761,62 @@ toolbar and menus in `draw_over_notes`) and keeps the frame drawn (`keep_drawn_f
   the phase branch's sidebars, strip and toolbar draw as views in `display_list`.
 - **The Mac** was not measured: it was not free, and no conclusion here waits on it.
 
+## Instruction counts on the test host
+
+`cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind
+3.26.0's Callgrind, and the job `instruction-counts` of `.github/workflows/checks.yml` holds each count to its baseline
+in `crates/notebook-test-support/instruction-counts/baseline.txt` on every pull request (`docs/tasks.md`). Nothing is
+timed on GitHub's runners: the counts stand in for time there, and the millisecond budgets above stay on this machine.
+A count is what every thread ran inside the script's counted steps, the storage thread's SQLite work among them, and
+leaves out the library made before, the launch unless the script counts from it, and its `expect` steps.
+
+Measured on 10 December 2026 by ticket #589: five runs of every script, `--runs 5`, on GitHub's runner of 4 cores in
+the job's Ubuntu 26.04 container, four scripts at once, and on the Linux machine twelve at once at a load average of
+7 to 16. The baselines are the runner's middle runs. The spread is the most minus the least of the five, over the
+least.
+
+| Interaction | Count on the runner | Spread on the runner | Spread on the Linux machine |
+|---|---|---|---|
+| `applying-a-remote-change` | 4,028,356 | 0.08% | 0.04% |
+| `closing-the-info-sidebar` | 102,342,849 | 0.43% | 0.14% |
+| `closing-the-notes-sidebar` | 77,873,594 | 0.21% | 0.47% |
+| `formatting-a-selection` | 1,602,394 | 0.00% | 0.00% |
+| `going-to-a-note` | 20,691,889 | 0.02% | 0.18% |
+| `launch-to-first-frame` | 61,660,199 | 0.01% | 0.11% |
+| `opening-the-info-sidebar` | 124,133,161 | 0.31% | 0.05% |
+| `opening-the-notes-sidebar` | 106,996,880 | 0.29% | 0.18% |
+| `placing-the-caret` | 3,121,244 | 0.02% | 0.03% |
+| `saving` | 6,020,890 | 0.12% | 0.07% |
+| `scrolling-the-note-list` | 74,515,089 | 0.24% | 0.13% |
+| `scrolling-the-notebook-view` | 111,820,406 | 0.16% | 0.14% |
+| `searching` | 48,310,463 | 0.08% | 0.08% |
+| `splitting-a-block` | 4,037,485 | 0.00% | 0.09% |
+| `switching-notebooks` | 14,899,593 | 0.08% | 0.05% |
+| `typing-a-key` | 6,066,327 | 0.07% | 0.41% |
+
+What moves a count between runs, as each trap was looked for:
+
+- **Threads.** The storage thread's work in a counted step comes in whole, since the script's storage link waits for
+  every reply, but how its frees interleave with the main thread's moves `malloc`'s free lists, and with them
+  `memcpy` in a reallocation and the cost of `malloc` itself, by up to about 0.5% of a frame drawn in a busy run: the
+  two scripts of the most frames and sidebars spread most. One at a time on a quiet machine `typing-a-key` spread
+  0.004% over eight runs and `scrolling-the-notebook-view` 0.004% over five; twelve at once, 0.03% and 0.24%.
+  Valgrind's `--fair-sched=yes` left the spread as it was.
+- **The wall clock.** The test host's time is the script's and the app reads no clock of its own. The storage thread
+  checkpoints its write-ahead log after 50 ms idle by the wall clock, which can fall in a counted step under
+  Valgrind's slowdown; in sixteen runs of `scrolling-the-notebook-view` at once, `checkpoint_past` ran in no counted
+  step.
+- **HashMap's random seed.** The maps of `std`'s `RandomState` hash differently each run; the difference between two
+  runs' maps came to under a hundred instructions.
+- **The machine.** The runner's counts are within 0.4% of this machine's, by glibc's choice of `memcpy` for each
+  processor and the fonts each has: so the baselines come from the runner alone.
+
+The gate allows 1% either way (`xtask/src/instruction_counts/rule.rs`), twice the widest spread measured, so no run
+of unchanged code fails it, and a growth of 1% still does. A count that shrinks past 1% fails too, until its baseline
+is lowered, so that a later growth cannot take the room back unseen. To set a baseline again, take the job's lines
+from its log into a file of `<interaction> <instructions>` lines and run `cargo xtask instruction-counts --measured
+<file> --write "<why>"`; a change that adds a script adds its baseline the same way.
+
 ## A first use on Linux
 
 Measured on 5 December 2026 by ticket #301 with `livetree task speed -- first-use-arrangements`, under the quiet

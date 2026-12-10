@@ -3,3 +3,19 @@
 # the count is what it is. `cargo xtask instruction-counts` fails when a count moves past its baseline by more than
 # xtask/src/instruction_counts/rule.rs allows. A change that grows a count on purpose raises its baseline here, and
 # one that shrinks a count lowers it, each with the reason in one line (docs/tasks.md says how).
+applying-a-remote-change | 4028356 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+closing-the-info-sidebar | 102342849 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+closing-the-notes-sidebar | 77873594 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+formatting-a-selection | 1602394 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+going-to-a-note | 20691889 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+launch-to-first-frame | 61660199 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+opening-the-info-sidebar | 124133161 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+opening-the-notes-sidebar | 106996880 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+placing-the-caret | 3121244 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+saving | 6020890 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+scrolling-the-note-list | 74515089 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+scrolling-the-notebook-view | 111820406 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+searching | 48310463 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+splitting-a-block | 4037485 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+switching-notebooks | 14899593 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
+typing-a-key | 6066327 | the first count, the middle of 5 runs of the job on 10 December 2026 (#589)
