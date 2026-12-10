@@ -325,19 +325,6 @@ impl OpenLibrary {
         self.notebook.as_ref()
     }
 
-    /// The loaded blocks, next to each other in notebook order.
-    #[must_use]
-    pub fn loaded_blocks(&self) -> &[NoteBlock] {
-        &self.loaded_blocks
-    }
-
-    /// A number that changes each time the loaded blocks do, and with them whether they reach either end of the
-    /// notebook and the list numbering before them.
-    #[must_use]
-    pub const fn loaded_blocks_revision(&self) -> u64 {
-        self.loaded_blocks.revision()
-    }
-
     /// The list numbering in force before the first loaded block, counted from the blocks above it in its note
     /// whether or not they are loaded, so that numbering the loaded blocks from it gives each numbered item its
     /// number in its list.

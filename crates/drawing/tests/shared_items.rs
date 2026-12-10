@@ -1,4 +1,6 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use std::sync::Arc;
+
+use drawing::{Colour, DisplayItem, DisplayList, FontData, Glyph, GlyphRun};
 use geometry::{Point, Rect, Size};
 
 const fn square(at: f32) -> DisplayItem {
@@ -55,4 +57,25 @@ fn every_item_of_another_list_is_added_in_front_of_those_already_there() {
     taking.push_all_of(&list_of([square(20.0), square(40.0)]));
 
     assert_eq!(taking.items(), [square(0.0), square(20.0), square(40.0)]);
+}
+
+#[test]
+fn a_clone_of_a_glyph_run_copies_no_glyph() {
+    let run = GlyphRun {
+        font: FontData::new(Arc::new([]), 0),
+        font_size: 15.0,
+        normalized_coords: Vec::new(),
+        colour: Colour::opaque(0, 0, 0),
+        origin: Point::new(0.0, 0.0),
+        glyphs: [Glyph {
+            id: 1,
+            place: Point::new(0.0, 0.0),
+        }]
+        .into(),
+        label: None,
+    };
+
+    let clone = run.clone();
+
+    assert_eq!(clone.glyphs.as_ptr(), run.glyphs.as_ptr());
 }

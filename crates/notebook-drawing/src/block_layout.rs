@@ -44,7 +44,7 @@ pub struct SelectedInBlock {
 }
 
 /// What a laid out block is drawn with: what part of it is selected and marked, and the colours.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DrawnBlock {
     /// The part of its text a selection covers, if any.
     pub selected: Option<SelectedInBlock>,
@@ -82,8 +82,6 @@ pub struct BlockLayout {
     kept_drawing: KeptDrawing,
 }
 
-/// The block's drawing at the origin, kept since it last ran, and what it was drawn with. Layouts are equal whichever
-/// drawing they keep.
 #[derive(Clone, Debug, Default)]
 struct KeptDrawing(RefCell<Option<(DrawnBlock, DisplayList)>>);
 
@@ -204,7 +202,6 @@ impl BlockLayout {
         ))
     }
 
-    /// What the block draws with its top left corner at the origin, as it last drew it when `drawn` is the same.
     pub(crate) fn drawn_at_origin(&self, drawn: DrawnBlock) -> (DisplayList, BlockDrawing) {
         let mut kept = self.kept_drawing.0.borrow_mut();
         if let Some((kept_drawn, display_list)) = kept.as_ref()
@@ -218,29 +215,13 @@ impl BlockLayout {
     }
 
     fn draw_at_origin(&self, drawn: &DrawnBlock) -> DisplayList {
-        let DrawnBlock {
-            selected,
-            found_word,
-            theme,
-        } = drawn.clone();
+        let theme = drawn.theme;
         let mut display_list = DisplayList::new();
-        let found_word_rects = self.found_word_rects(found_word);
         let text_origin = Point::new(f32::from(self.text_left), f32::from(self.text_top));
-        let marker_right = text_origin.x - f32::from(self.marker_gap);
-        let touched = selected.is_some();
-        let selection_rects =
-            selected
-                .filter(|selected| selected.filled)
-                .map_or_else(Vec::new, |selected| {
-                    self.paragraph.selection_rects(
-                        selected.text,
-                        selected.runs_on.then_some(f32::from(self.line_break_width)),
-                        f32::from(self.text_width),
-                    )
-                });
+        let selection_rects = self.selection_rects(drawn.selected.as_ref());
         match &self.look {
             Look::Text => {}
-            Look::SectionBreak { .. } if touched => {}
+            Look::SectionBreak { .. } if drawn.selected.is_some() => {}
             Look::SectionBreak {
                 divider_width,
                 divider_thickness,
@@ -257,19 +238,8 @@ impl BlockLayout {
                 });
                 return display_list;
             }
-            Look::Bullet { marker } | Look::Numbered { marker, .. } => marker.draw(
-                Point::new(marker_right - marker.width(), text_origin.y),
-                theme.text_colours(false),
-                &mut display_list,
-            ),
-            Look::Checkbox { checked } => {
-                let box_right_top = Point::new(marker_right, text_origin.y);
-                for rect in self.checkbox(box_right_top, *checked) {
-                    display_list.push(DisplayItem::FillRect {
-                        rect,
-                        colour: theme.ink,
-                    });
-                }
+            Look::Bullet { .. } | Look::Numbered { .. } | Look::Checkbox { .. } => {
+                self.draw_marker(text_origin, theme, &mut display_list);
             }
         }
         let checked = matches!(self.look, Look::Checkbox { checked: true });
@@ -277,7 +247,7 @@ impl BlockLayout {
         self.paragraph
             .draw_highlights(text_origin, colours, &mut display_list);
         fill_selection(
-            &found_word_rects,
+            &self.found_word_rects(drawn.found_word.as_ref()),
             text_origin,
             theme.found_word,
             &mut display_list,
@@ -293,10 +263,43 @@ impl BlockLayout {
         display_list
     }
 
-    fn found_word_rects(&self, found_word: Option<Range<usize>>) -> Vec<Rect> {
+    fn draw_marker(&self, text_origin: Point, theme: Theme, display_list: &mut DisplayList) {
+        let marker_right = text_origin.x - f32::from(self.marker_gap);
+        match &self.look {
+            Look::Text | Look::SectionBreak { .. } => {}
+            Look::Bullet { marker } | Look::Numbered { marker, .. } => marker.draw(
+                Point::new(marker_right - marker.width(), text_origin.y),
+                theme.text_colours(false),
+                display_list,
+            ),
+            Look::Checkbox { checked } => {
+                let box_right_top = Point::new(marker_right, text_origin.y);
+                for rect in self.checkbox(box_right_top, *checked) {
+                    display_list.push(DisplayItem::FillRect {
+                        rect,
+                        colour: theme.ink,
+                    });
+                }
+            }
+        }
+    }
+
+    fn selection_rects(&self, selected: Option<&SelectedInBlock>) -> Vec<Rect> {
+        selected
+            .filter(|selected| selected.filled)
+            .map_or_else(Vec::new, |selected| {
+                self.paragraph.selection_rects(
+                    selected.text.clone(),
+                    selected.runs_on.then_some(f32::from(self.line_break_width)),
+                    f32::from(self.text_width),
+                )
+            })
+    }
+
+    fn found_word_rects(&self, found_word: Option<&Range<usize>>) -> Vec<Rect> {
         found_word.map_or_else(Vec::new, |text| {
             self.paragraph
-                .selection_rects(text, None, f32::from(self.text_width))
+                .selection_rects(text.clone(), None, f32::from(self.text_width))
                 .into_iter()
                 .map(widened_by_found_word_overhang)
                 .collect()

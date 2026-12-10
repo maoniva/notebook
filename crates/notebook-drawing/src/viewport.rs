@@ -166,31 +166,39 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             draw(placed.block, Point::new(text_left, y), &mut display_list);
         }
     }
-    for (block, offset) in contents.moved {
-        let Some(home) = view
-            .laid_out_blocks()
-            .iter()
-            .find(|placed| placed.block == *block)
-        else {
-            continue;
-        };
-        let Some(y) = screen_y_anywhere(view, picture, home.block_top) else {
-            continue;
-        };
-        let left_top = Point::new(text_left + offset.x, y + offset.y);
-        let height = layouts
-            .get(block)
-            .map_or(0.0, |layout| pixels_from_whole_u32(layout.height()));
-        if left_top.y + height > 0.0 && left_top.y < picture.area.height {
-            draw(*block, left_top, &mut display_list);
-        }
+    for (block, left_top) in moved_block_places(view, layouts, picture, contents.moved) {
+        draw(block, left_top, &mut display_list);
     }
-    put_in_notebook_order(view, &mut places);
+    if !contents.moved.is_empty() {
+        put_in_notebook_order(view, &mut places);
+    }
     DrawnViewport {
         display_list,
         places,
         drawn_again,
     }
+}
+
+fn moved_block_places<S: BuildHasher>(
+    view: &NotebookView,
+    layouts: &HashMap<BlockId, BlockLayout, S>,
+    picture: ViewportPicture,
+    moved: &[(BlockId, Vector)],
+) -> Vec<(BlockId, Point)> {
+    let text_left = geometry::pixels_from_whole(picture.text_left);
+    moved
+        .iter()
+        .filter_map(|(block, offset)| {
+            let home = view.placed(*block)?;
+            let y = screen_y_anywhere(view, picture, home.block_top)?;
+            let left_top = Point::new(text_left + offset.x, y + offset.y);
+            let height = layouts
+                .get(block)
+                .map_or(0.0, |layout| pixels_from_whole_u32(layout.height()));
+            (left_top.y + height > 0.0 && left_top.y < picture.area.height)
+                .then_some((*block, left_top))
+        })
+        .collect()
 }
 
 /// The label the viewport gives each glyph run of `block`: its id's bytes as one number.

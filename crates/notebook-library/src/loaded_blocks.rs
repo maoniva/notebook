@@ -2,7 +2,8 @@ use std::ops::{Deref, DerefMut};
 
 use notebook_store::NoteBlock;
 
-/// The loaded blocks, with a revision that each change of them raises.
+use crate::OpenLibrary;
+
 #[derive(Debug, Default)]
 pub struct LoadedBlocks {
     blocks: Vec<NoteBlock>,
@@ -27,5 +28,20 @@ impl DerefMut for LoadedBlocks {
     fn deref_mut(&mut self) -> &mut Self::Target {
         self.revision += 1;
         &mut self.blocks
+    }
+}
+
+impl OpenLibrary {
+    /// The loaded blocks, next to each other in notebook order.
+    #[must_use]
+    pub fn loaded_blocks(&self) -> &[NoteBlock] {
+        &self.loaded_blocks
+    }
+
+    /// A number that changes each time the loaded blocks do, and with them whether they reach either end of the
+    /// notebook and the list numbering before them.
+    #[must_use]
+    pub const fn loaded_blocks_revision(&self) -> u64 {
+        self.loaded_blocks.revision()
     }
 }
