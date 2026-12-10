@@ -45,3 +45,7 @@ refresh
 scroll 100 pixels up at 400 568
 refresh
 expect viewport offset 501
+wait 400 ms
+refresh
+refresh
+expect no frame

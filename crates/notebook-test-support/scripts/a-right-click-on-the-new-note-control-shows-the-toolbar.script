@@ -46,3 +46,7 @@ right click at 384 568
 refresh
 expect caret at note 2 block 2 offset 5
 expect toolbar at 12 242 326 by 36
+wait 400 ms
+refresh
+refresh
+expect no frame
