@@ -10,8 +10,8 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
-use crate::bar_views::{drawn, drawn_by_the_old_row, fills_in, lettered};
-use crate::support::mouse;
+use crate::bar_views::{fills_in, lettered};
+use crate::support::{drawn, drawn_by_the_old_row, mouse};
 use crate::view_tree::{at, frame_at, never_kept, state};
 
 const SEGMENTS: [(&str, &str); 3] = [

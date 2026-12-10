@@ -11,10 +11,9 @@ use interface_kit::{
 use reactive_values::{Reactive, Readable, derived};
 
 use crate::bar_views::{
-    TestApp, drawn, drawn_by_the_old_row, fills_in, finger, four_buttons_with_a_divider_among_them,
-    old_row, presses_drawn,
+    TestApp, fills_in, finger, four_buttons_with_a_divider_among_them, old_row, presses_drawn,
 };
-use crate::support::finger_event_of;
+use crate::support::{drawn, drawn_by_the_old_row, finger_event_of};
 use crate::view_tree::{
     Action, Values, at, drawn_presses, frame_at, pointer_at, presses, rect, sized, started_app,
     started_app_on, state,
