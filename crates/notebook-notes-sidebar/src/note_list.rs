@@ -20,7 +20,7 @@ mod views;
 
 pub use note_row::NoteRow;
 pub use note_row::row_key;
-use note_row::{ROWS_REVISIONS, note_list_row, row_width_in};
+use note_row::{LOOK_REVISIONS, ROWS_REVISIONS, note_list_row, row_width_in};
 
 pub use views::{NoteListLook, NoteListProps, note_list};
 
@@ -163,6 +163,7 @@ pub struct NoteList {
     no_matches: Option<SidebarWords>,
     rows: Vec<NoteRow>,
     rows_revision: u64,
+    look_revision: u64,
     marked: Option<u64>,
     revealed: Option<RowReveal>,
     glided: Option<RowGlide>,
@@ -172,7 +173,7 @@ impl NoteList {
     /// A note list in `theme`, whose empty notebook's hint names the key for a new note under `key_conventions`
     /// when the primary pointer is a mouse, and New Note's plus when it is a finger, as the Swift app's iPhone did.
     #[must_use]
-    pub const fn new(
+    pub fn new(
         theme: Theme,
         key_conventions: KeyConventions,
         primary_pointer: PointerKind,
@@ -193,6 +194,7 @@ impl NoteList {
             no_matches: None,
             rows: Vec::new(),
             rows_revision: 0,
+            look_revision: LOOK_REVISIONS.fetch_add(1, Ordering::Relaxed),
             marked: None,
             revealed: None,
             glided: None,
@@ -207,14 +209,23 @@ impl NoteList {
 
     /// Puts it in the notes sidebar where `place` says, below the search field, with a row for each of `note_count`
     /// notes.
-    pub const fn place(&mut self, place: NoteListPlace, note_count: usize) {
-        self.place = Some(place);
-        self.count = note_count;
+    pub fn place(&mut self, place: NoteListPlace, note_count: usize) {
+        if self.place != Some(place) || self.count != note_count {
+            self.place = Some(place);
+            self.count = note_count;
+            self.look_changed();
+        }
     }
 
     /// It stops showing, as the sidebar closes.
-    pub const fn hide(&mut self) {
-        self.place = None;
+    pub fn hide(&mut self) {
+        if self.place.take().is_some() {
+            self.look_changed();
+        }
+    }
+
+    pub(super) fn look_changed(&mut self) {
+        self.look_revision = LOOK_REVISIONS.fetch_add(1, Ordering::Relaxed);
     }
 
     fn region_and_rooms(&self) -> Option<(Rect, ListRooms)> {
@@ -264,8 +275,12 @@ impl NoteList {
         if self.shows_deleted != rows.are_deleted() {
             self.shows_deleted = rows.are_deleted();
             self.marked = None;
+            self.look_changed();
         }
-        self.searched = rows.is_searched();
+        if self.searched != rows.is_searched() {
+            self.searched = rows.is_searched();
+            self.look_changed();
+        }
         if self.searched {
             if !self.rows.is_empty() {
                 self.rows.clear();
@@ -398,6 +413,13 @@ impl NoteList {
     #[must_use]
     pub const fn rows_revision(&self) -> u64 {
         self.rows_revision
+    }
+
+    /// A number that changes each time what [`Self::look`] gives from it does, and that no other note list has had, so
+    /// its user works out its look again only then.
+    #[must_use]
+    pub const fn look_revision(&self) -> u64 {
+        self.look_revision
     }
 
     /// The key of the marked row, for its views.

@@ -1,6 +1,7 @@
-//! Tests of `cargo xtask check`, `cargo xtask speed` and `cargo xtask touches-sync`, each run on a small fixture
-//! workspace, and of `tools/sync-library-key.py`, `tools/warm-worktree.sh`, `tools/precheck.sh`,
-//! `tools/check-finding-commits.py` and `tools/check-commit-message.py`, run on folders under `/var/tmp`.
+//! Tests of `cargo xtask check`, `cargo xtask speed`, `cargo xtask touches-sync` and `cargo xtask tested-crates`,
+//! each run on a small fixture workspace, and of `tools/sync-library-key.py`, `tools/warm-worktree.sh`,
+//! `tools/precheck.sh`, `tools/check-finding-commits.py` and `tools/check-commit-message.py`, run on folders under
+//! `/var/tmp`.
 
 mod app_identifiers;
 mod blocking_work;
@@ -47,6 +48,7 @@ mod sync_engine;
 mod sync_exports;
 mod sync_library_key;
 mod task_rows;
+mod tested_crates;
 mod touches_sync;
 mod trim_build_folders;
 mod tuple_parameters;

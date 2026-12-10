@@ -8,11 +8,9 @@ use crate::view_tree::sent::{Sent, SentMap};
 use crate::view_tree::view::{OnPointer, View};
 
 /// What the kit keeps of a panes view, from its builder through its mounted node to the kit app while a finger is on
-/// the panes: where the panes lie, their shares of the view's width, and what it does with a finger, once it is
-/// panned by one.
+/// the panes: where the panes lie and what it does with a finger, once it is panned by one.
 pub struct PanesParts<A> {
     pub place: PanesPlace,
-    pub shares: Rc<[f64]>,
     pub finger_pan: Option<PanesFingerPan<A>>,
 }
 
@@ -28,7 +26,6 @@ impl<A> Clone for PanesParts<A> {
     fn clone(&self) -> Self {
         Self {
             place: self.place,
-            shares: Rc::clone(&self.shares),
             finger_pan: self.finger_pan.clone(),
         }
     }
@@ -49,7 +46,6 @@ impl<B: 'static> PanesParts<B> {
     pub fn across<A: 'static>(self, map: &SentMap<B, A>) -> PanesParts<A> {
         PanesParts {
             place: self.place,
-            shares: self.shares,
             finger_pan: self.finger_pan.map(|finger| {
                 let PanesFingerPan {
                     may_pan,
@@ -80,7 +76,7 @@ impl<A: 'static> View<A> {
     /// from then on the view takes the finger's events, moves the panes with it, and sends `on_pan_started` of the
     /// event that started it. A finger that leans into a list row's swipe before then is left to the row, and so is a
     /// finger held on the row until it opens the row's menu. When the finger lifts, the panes head for a resting
-    /// place, as [`Panes`](crate::Panes) says, and the view sends `on_settled` of the pane they settle on and the
+    /// place, as [`PanesPlace`](crate::PanesPlace) says, and the view sends `on_settled` of the pane they settle on and the
     /// lift's time. A touch while the panes settle holds them.
     ///
     /// # Panics

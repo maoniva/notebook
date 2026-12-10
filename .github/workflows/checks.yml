@@ -17,6 +17,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
   image:
@@ -52,6 +53,43 @@ jobs:
           docker build -f tools/ci-image/Dockerfile -t "$IMAGE" "$context"
           docker push "$IMAGE"
 
+  docs-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      docs-only: ${{ steps.paths.outputs.docs-only }}
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - name: Whether the pull request changes only docs/ and the Markdown files at the root
+        id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
+            || ! changed=$(git diff --no-renames --name-only "$BASE_SHA" HEAD) || [ -z "$changed" ]; then
+            echo "not a pull request, or its changes are unknown: drive and end-to-end run"
+            echo "docs-only=no" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          other=$(echo "$changed" | while IFS= read -r path; do
+            case "$path" in
+              docs/*) ;;
+              */*) echo "$path" ;;
+              *.md) ;;
+              *) echo "$path" ;;
+            esac
+          done)
+          if [ -z "$other" ]; then
+            echo "only docs change: drive and end-to-end skip"
+            echo "docs-only=yes" >>"$GITHUB_OUTPUT"
+          else
+            printf 'changed outside docs/ and the Markdown files at the root:\n%s\n' "$other"
+            echo "docs-only=no" >>"$GITHUB_OUTPUT"
+          fi
+
   verify:
     runs-on: ubuntu-latest
     needs: image
@@ -72,11 +110,14 @@ jobs:
           shared-key: verify
           save-if: ${{ github.event_name != 'pull_request' }}
       - name: verify
+        env:
+          VERIFY_TEST_BASE: ${{ github.event.pull_request.base.sha }}
         run: tools/verify.sh
 
   drive:
     runs-on: ubuntu-latest
-    needs: image
+    needs: [image, docs-only]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.docs-only.outputs.docs-only != 'yes' }}
     container:
       image: ${{ needs.image.outputs.name }}
       credentials:
@@ -106,7 +147,8 @@ jobs:
 
   end-to-end:
     runs-on: ubuntu-latest
-    needs: image
+    needs: [image, docs-only]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.docs-only.outputs.docs-only != 'yes' }}
     container:
       image: ${{ needs.image.outputs.name }}
       credentials:
