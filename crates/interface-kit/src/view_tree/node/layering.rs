@@ -103,6 +103,11 @@ impl NodeLayering {
         }
     }
 
+    /// Declares no layer from now on.
+    pub const fn declare_none(&mut self) {
+        self.kind = None;
+    }
+
     pub const fn declares_layer(&self) -> bool {
         self.kind.is_some()
     }

@@ -43,6 +43,10 @@ sidebars:
   the paste control's place into the root's values after each event and each frame's advance, and moves `BarComing` as
   the toolbar shows and hides.
 
+The renderer's warm-up draws the toolbar's looks from `notebook_toolbar::toolbar_bar`, the bar as the kit's bar views
+(`docs/design/components.md`, "The bar"), mounted apart from the app's views (#655); the toolbar the person uses does
+not yet.
+
 ## When it shows with a finger
 
 The owner's rule (spec #87, ticket #98): the toolbar shows at the moments iOS would show its own edit menu.

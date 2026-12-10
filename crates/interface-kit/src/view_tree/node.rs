@@ -39,6 +39,7 @@ mod reach;
 mod row_gestures;
 mod rows;
 mod scrolling;
+mod still_looks;
 mod views_followers;
 
 pub use focus_and_keys::{KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};

@@ -1,21 +1,19 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
-    ClippedPlace, EditMenu, HostAbilities, HostTime, PasteControl, PlatformPasteControl,
-    PointerEvent, PointerKind, PointerPhase, ScrollAxis, ScrollBar,
+    ClippedPlace, EditMenu, HostAbilities, HostTime, PlatformPasteControl, PointerEvent,
+    PointerKind, PointerPhase, ScrollAxis, ScrollBar,
 };
 use interface_kit::{
-    BarButtonContent, BarItemSized, Button, ControlLook, Letters, Row, RowItem, ScrollView, Theme,
-    bar_size,
+    BarButtonContent, BarItemSized, Button, ControlLook, Row, RowItem, ScrollView, Theme, bar_size,
 };
-use notebook_editor::{NamedAction, action_named};
+use notebook_editor::NamedAction;
 use notebook_model::{Formats, Kind};
 use text_layout::Fonts;
 
 use crate::TOOLBAR_ROW_SCROLLER;
-use crate::controls::{
-    ControlFace, ControlGroup, FINGER_CONTROLS, MOUSE_CONTROLS, NextList, ToolbarControl,
-};
+use crate::bar_controls::{BarControl, Press, controls_for};
+use crate::controls::NextList;
 
 /// What the toolbar's controls show and which of them are in its row.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -47,14 +45,6 @@ pub enum SelectionHolds {
     WholeNote,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Press {
-    Run(NamedAction),
-    List,
-    More,
-    PlatformPaste,
-}
-
 /// The more control's menu, open or closed: a bar of one item, which opens the platform's edit menu.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MoreMenu {
@@ -84,8 +74,7 @@ impl MoreMenu {
 pub struct Toolbar {
     pointer: PointerKind,
     pub(crate) theme: Theme,
-    controls: Vec<ToolbarControl>,
-    pub(crate) presses: Vec<Press>,
+    pub(crate) controls: Vec<BarControl>,
     pub(crate) in_row: Vec<usize>,
     state: ToolbarState,
     pub(crate) row: Row,
@@ -122,19 +111,6 @@ impl Toolbar {
         let pointer = abilities.primary_pointer;
         let edit_menu = abilities.edit_menu;
         let theme = theme.for_pointer(pointer);
-        let all = match pointer {
-            PointerKind::Finger => FINGER_CONTROLS,
-            PointerKind::Mouse | PointerKind::Pen => MOUSE_CONTROLS,
-        };
-        let controls: Vec<ToolbarControl> = all
-            .iter()
-            .filter(|control| control.group != ControlGroup::More || edit_menu != EditMenu::None)
-            .copied()
-            .collect();
-        let presses = controls
-            .iter()
-            .map(|control| press_of(control, abilities.paste_control))
-            .collect();
         let menu = match edit_menu {
             EditMenu::OnRequest(name) => Some(MoreMenu {
                 top_left: Point::new(0.0, 0.0),
@@ -146,8 +122,7 @@ impl Toolbar {
         let mut toolbar = Self {
             pointer,
             theme,
-            controls,
-            presses,
+            controls: controls_for(abilities),
             in_row: Vec::new(),
             state: ToolbarState::default(),
             row: Row::of_items(Vec::new(), theme),
@@ -241,7 +216,7 @@ impl Toolbar {
                 let middle = rect.origin.x + rect.size.width / 2.0;
                 (bar.origin.x..bar.origin.x + bar.size.width)
                     .contains(&middle)
-                    .then_some((self.controls[control].name, rect))
+                    .then_some((self.controls[control].listed.name, rect))
             })
             .collect()
     }
@@ -254,10 +229,10 @@ impl Toolbar {
             .iter()
             .enumerate()
             .filter_map(|(index, &control)| {
-                let name = match self.presses[control] {
+                let name = match self.controls[control].press {
                     Press::List => NextList::after(self.state.kind).described(),
                     Press::Run(_) | Press::More | Press::PlatformPaste => {
-                        self.controls[control].name
+                        self.controls[control].listed.name
                     }
                 };
                 Some((name, self.row.control_look(index)?))
@@ -275,7 +250,7 @@ impl Toolbar {
         let index = self
             .in_row
             .iter()
-            .position(|&control| self.presses[control] == Press::PlatformPaste)?;
+            .position(|&control| self.controls[control].press == Press::PlatformPaste)?;
         let rect = self.row.control_rect(index)?;
         let bar = self.row.rect();
         bar.overlap(rect)?;
@@ -323,7 +298,7 @@ impl Toolbar {
         let pressed = row_response
             .activated
             .and_then(|index| self.in_row.get(index))
-            .map(|&control| self.presses[control]);
+            .map(|&control| self.controls[control].press);
         match pressed {
             Some(Press::Run(action)) => response.action = Some(action),
             Some(Press::List) => response.action = Some(NextList::after(self.state.kind).action()),
@@ -355,15 +330,16 @@ impl Toolbar {
     fn fill_row(&mut self, fonts: &mut Fonts) {
         let state = self.state;
         let in_row: Vec<usize> = (0..self.controls.len())
-            .filter(|&index| shows_in_row(self.controls[index].group, state))
+            .filter(|&index| self.controls[index].shows_in_row(state))
             .collect();
         let mut items = Vec::new();
         for (place, &index) in in_row.iter().enumerate() {
             let control = self.controls[index];
-            if place > 0 && self.controls[in_row[place - 1]].group != control.group {
+            if place > 0 && self.controls[in_row[place - 1]].listed.group != control.listed.group {
                 items.push(RowItem::Divider);
             }
-            items.push(RowItem::Control(self.button_for(fonts, index)));
+            let content = control.content(fonts, &self.theme, state);
+            items.push(RowItem::Control(content.into()));
         }
         if in_row == self.in_row {
             for (place, button) in items.into_iter().filter_map(control_of).enumerate() {
@@ -374,32 +350,12 @@ impl Toolbar {
             self.row.set_items(items);
         }
         for (place, &index) in self.in_row.iter().enumerate() {
-            let (on, enabled) = look_for(self.presses[index], state);
-            self.row.set_on(place, on);
-            self.row.set_enabled(place, enabled);
+            let standing = self.controls[index].standing(state);
+            self.row.set_on(place, standing.on);
+            self.row.set_enabled(place, standing.enabled);
         }
         self.row.slide_segment_choices();
         self.fit_width();
-    }
-
-    fn button_for(&self, fonts: &mut Fonts, index: usize) -> Button {
-        let theme = &self.theme;
-        let label = self.controls[index].label;
-        match (self.presses[index], self.controls[index].face) {
-            (Press::List, _) => Button::pictured(label, NextList::after(self.state.kind).picture()),
-            (Press::PlatformPaste, ControlFace::Word(word)) => {
-                Button::worded_room(fonts, word, theme)
-            }
-            (_, ControlFace::Letters(text, style)) => {
-                Button::lettered(fonts, label, Letters { text, style }, theme)
-            }
-            (_, ControlFace::Word(word)) => Button::worded(fonts, word, theme),
-            (Press::More, ControlFace::Picture(picture)) => {
-                Button::pictured(label, picture).opening_menu()
-            }
-            (_, ControlFace::Picture(picture)) => Button::pictured(label, picture),
-            (_, ControlFace::Segment(text)) => Button::segment(fonts, label, text, theme),
-        }
     }
 
     fn fit_width(&mut self) {
@@ -420,7 +376,7 @@ impl Toolbar {
         let more = self
             .in_row
             .iter()
-            .position(|&control| self.presses[control] == Press::More)
+            .position(|&control| self.controls[control].press == Press::More)
             .and_then(|index| self.row.control_rect(index))
             .unwrap_or(bar);
         let size = menu.size();
@@ -434,48 +390,6 @@ impl Toolbar {
             bar.origin.y - gap - size.height
         };
         menu.top_left = Point::new(left, top.floor());
-    }
-}
-
-fn press_of(control: &ToolbarControl, paste_control: PasteControl) -> Press {
-    match control.name {
-        "list" => Press::List,
-        "more" => Press::More,
-        "paste" if paste_control == PasteControl::Platform => Press::PlatformPaste,
-        name => Press::Run(
-            action_named(name)
-                .unwrap_or_else(|| {
-                    panic!("the toolbar control {name:?} names no action from the table")
-                })
-                .action,
-        ),
-    }
-}
-
-const fn shows_in_row(group: ControlGroup, state: ToolbarState) -> bool {
-    match group {
-        ControlGroup::Cut | ControlGroup::Copy => !matches!(state.selection, SelectionHolds::Caret),
-        ControlGroup::Paste => state.clipboard_holds_paste,
-        ControlGroup::SelectAll => matches!(state.selection, SelectionHolds::Characters),
-        ControlGroup::Formats
-        | ControlGroup::List
-        | ControlGroup::Indents
-        | ControlGroup::Headings
-        | ControlGroup::UndoAndRedo
-        | ControlGroup::More => true,
-    }
-}
-
-fn look_for(press: Press, state: ToolbarState) -> (bool, bool) {
-    match press {
-        Press::Run(NamedAction::ToggleFormat(format)) => (state.formats.contains(format), true),
-        Press::Run(NamedAction::SetKind(kind)) => (
-            state.kind.map(Kind::unchecked) == Some(kind.unchecked()),
-            true,
-        ),
-        Press::Run(NamedAction::Undo) => (false, state.can_undo),
-        Press::Run(NamedAction::Redo) => (false, state.can_redo),
-        Press::Run(_) | Press::List | Press::More | Press::PlatformPaste => (false, true),
     }
 }
 

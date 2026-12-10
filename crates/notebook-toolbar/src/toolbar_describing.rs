@@ -2,7 +2,8 @@ use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
 };
 
-use crate::toolbar::{Press, Toolbar};
+use crate::bar_controls::Press;
+use crate::toolbar::Toolbar;
 
 impl Toolbar {
     /// Adds the toolbar to `descriptions`: a group labelled "Toolbar" holding each control of its row, scrolled into
@@ -27,7 +28,7 @@ impl Toolbar {
             else {
                 continue;
             };
-            if self.presses[control] == Press::More {
+            if self.controls[control].press == Press::More {
                 description.states = description
                     .states
                     .with_if(ControlState::Expanded, self.menu_open);

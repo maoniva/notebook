@@ -7,12 +7,15 @@
 //! selection's state on them and which of them apply, follows the pointer over them and says which action a press
 //! names. Its views ([`toolbar_views`]) show the more control's menu as a bar of the kit's. [`ToolbarPlacement`]
 //! decides where the toolbar floats beside the selection, and keeps it still while the person formats.
+//! [`toolbar_bar`] is the bar with one look, as the kit's bar views.
 
+mod bar_controls;
 mod controls;
 mod pictures;
 mod placement;
 mod row_scrolling;
 mod toolbar;
+mod toolbar_bar;
 mod toolbar_describing;
 mod toolbar_drawing;
 mod toolbar_views;
@@ -28,4 +31,5 @@ pub use placement::{
 };
 pub use row_scrolling::TOOLBAR_ROW_SCROLLER;
 pub use toolbar::{MoreMenu, SelectionHolds, Toolbar, ToolbarResponse, ToolbarState};
+pub use toolbar_bar::{ToolbarBarLook, toolbar_bar, toolbar_control_names};
 pub use toolbar_views::{ToolbarComingAndGoing, ToolbarProps, toolbar_views};

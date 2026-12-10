@@ -49,6 +49,7 @@ mod scrolling;
 mod side_panels_under_test;
 mod sidebar_swipe;
 mod sidebars;
+mod still_views;
 mod stores;
 mod styled_views;
 mod support;

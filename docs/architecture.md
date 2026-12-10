@@ -443,7 +443,10 @@ Time and randomness are passed in from outside, so a test can run the whole path
     the forwarder in `drift_log.rs`, `keep_note_list_in_place_showing`'s sample notes in `shell/note_list.rs`,
     `KeptFrame`'s `Clone` in `shell/kept_frame.rs`, and `toolbar_width`'s widening to `pub(super)` in
     `shell/toolbar.rs`; `interface-kit`'s `view_tree/kit_app/warming_up.rs` (`KitApp::warm_up_display_list`), which
-    draws the kit's views for it; `notebook-test-support`'s forwarder in `watched_app.rs`; and `TestHost::warm_up` in
+    draws the kit's views for it, and `view_tree/still_views.rs` with `view_tree/node/still_looks.rs` (`StillViews`), which
+    draw a bar hovered, held or scrolled with no events, `ScrollView::name`, `NodeScroller::is_named`,
+    `NodeLayering::declare_none` and `with_frame_time`; `notebook-toolbar`'s `toolbar_bar.rs`, until the toolbar itself
+    is built from it (#602); `notebook-test-support`'s forwarder in `watched_app.rs`; and `TestHost::warm_up` in
     `host-test`.
   - `host-shared`: `warm_up.rs` (`WarmUp`) and `FrameLog::warm_up_drawn`.
   - The hosts: `host-linux`'s `event_loop/warming_up.rs`, `WindowHost::warm_up_display_list`,
