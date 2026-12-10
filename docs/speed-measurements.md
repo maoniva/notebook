@@ -851,9 +851,9 @@ The gate allows 1% of growth (`xtask/src/instruction_counts/rule.rs`). With each
 run measured fell more than 0.19% from its baseline (`scrolling-the-notebook-view`), so unchanged code passes. A count
 may shrink by any amount: on 10 December 2026 a shrink past 1% failed too, and the small savings of several merges,
 together past it, failed pushes of the phase branch that had grown nothing. A pull request that shrinks a count by
-much lowers its baseline, or a later growth can take the room back unseen. To set a baseline again, put the job's line of each count that moved from its log into a file, from the
-interaction's name on, and run `cargo xtask instruction-counts --measured <file> --write "<why>"`; a change that adds
-a script adds its baseline the same way.
+much lowers its baseline, or a later growth can take the room back unseen. To set a baseline again, put the job's line
+of each count that moved from its log into a file, from the interaction's name on, and run `cargo xtask
+instruction-counts --measured <file> --write "<why>"`; a change that adds a script adds its baseline the same way.
 
 ## A first use on Linux
 
