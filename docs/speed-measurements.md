@@ -864,8 +864,7 @@ Measured on 10 December 2026 by ticket #669, on Linux with the build switch `par
 the merge of #560's built part, and "after" is `a59c8cb4`, three runs of `livetree task speed-typing` each at one
 sitting, each after a run that built it, at load averages of 4.93 falling to 2.71 and 4.59 falling to 2.81. In every
 run 200 keys were typed and each was presented in one frame. The output of the runs is kept in
-`/var/tmp/notebook-rust/speed-typing-smaller-steps-before.log` and
-`speed-typing-smaller-steps-after.log`.
+`/var/tmp/notebook-rust/speed-typing-smaller-steps-before.log` and `speed-typing-smaller-steps-after.log`.
 
 | Milliseconds | Before | After |
 |---|---|---|
@@ -892,14 +891,14 @@ run 200 keys were typed and each was presented in one frame. The output of the r
   the blocks drawn are put in notebook order only while a list drag moves some. The menu bar's menus are made only when
   an item of theirs would read otherwise.
 - **What was left, with its time in a sampled run.** The search for an open overlay, 0.04 ms, the two walks that drain
-  the views, 0.05 ms, and the copy of the side panels' state each drain makes, 0.02 ms, were left
-  because the saving would not pay for its code: telling which views nothing changed is #668's to build, and a second
-  way of telling it would be thrown away then. Telling the
-  followers of the views would fall by 0.02 ms if it described a control only when a follower asks of it, for a
-  `ViewsSeen` that borrows the views; it takes 0.004 ms longer than it did, likely because the key before it no longer
-  brings every view into the processor's cache. In `place_note_list` a typed key changes a note, so no revision of the
-  notes would save it comparing them, and what it compares is 0.02 ms of it. `keep_frame_copy` was left, since #668 had
-  not merged when this was built; it is a little shorter by the shared glyphs.
+  the views, 0.05 ms, and the copy of the side panels' state each drain makes, 0.02 ms, were left because the saving
+  would not pay for its code: telling which views nothing changed is #668's to build, and a second way of telling it
+  would be thrown away then. Telling the followers of the views would fall by 0.02 ms if it described a control only
+  when a follower asks of it, for a `ViewsSeen` that borrows the views; it takes 0.004 ms longer than it did, likely
+  because the key before it no longer brings every view into the processor's cache. In `place_note_list` a typed key
+  changes a note, so no revision of the notes would save it comparing them, and what it compares is 0.02 ms of it.
+  `keep_frame_copy` was left, since #668 had not merged when this was built; it is a little shorter by the shared
+  glyphs.
 - **The Mac** was not measured: no conclusion here waits on it.
 
 ## Instruction counts on the test host
