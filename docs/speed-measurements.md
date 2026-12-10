@@ -340,15 +340,16 @@ within 5.29, 5.14 and 5.21 ms, the median 4.32, 4.26 and 4.19 ms, and a key pres
 | Drawing on the graphics card and presenting | 4.13, 4.07, 4.06 | 6.15, 5.51, 5.61 | 6.82, 7.14, 6.36 | 8.98, 8.80, 6.99 |
 | A key press to its frame | 8.57, 8.40, 8.31 | 11.35, 10.51, 10.63 | 12.16, 13.00, 11.48 | 13.91, 15.44, 12.86 |
 
+#599 renamed two parts: `advance_wrapped_and_scrollers` is now `advance_leaves_and_scrollers`, and
+`tell_wrapped_of_views_and_end_stale_focus_wait` is now `tell_views_followers_and_end_stale_focus_wait`; the measured
+rows and the notes on them keep the names they were measured under.
+
 Each part at the top of a key, and the parts inside the host's `take_app_requests`, as the reports printed them, in
 the order they run; the new parts are those of #555 and #556, whose names in the coordinator's notes on #558,
 `advance_animations`, `tell_wrapped_of_views` and `copy_last_frame`, are the code's `advance_wrapped_and_scrollers`,
 `tell_wrapped_of_views_and_end_stale_focus_wait` and `keep_frame_copy` here, and #543's parts are here to read them
 beside. The parts inside `apply_key` and `stamp_values`, #543's and #544's, are as in "The parts of a typed key" above
-and "The values a stamp builds only to compare" below, and are left out here. #599 renamed two of these parts:
-`advance_wrapped_and_scrollers` is now `advance_leaves_and_scrollers`, and
-`tell_wrapped_of_views_and_end_stale_focus_wait` is now `tell_views_followers_and_end_stale_focus_wait`; the measured
-rows here keep the names they were measured under.
+and "The values a stamp builds only to compare" below, and are left out here.
 
 | Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
 |---|---|---|---|---|---|---|---|
@@ -1231,7 +1232,7 @@ the first, the app's part and the drawing on the main thread, in milliseconds.
 
 Measured on 7 December 2026 by `tools/speed-mac.sh` (#338), three runs at one sitting, on the same M1 Mac, display
 and library, at commit `f9d23e8a` of `phase-3.2-component-kit`: the notes sidebar, the info sidebar, the strip and the
-toolbar drawn by the kit's views, the rest of the app still today's controls, held by views. The load average was 2.8 to 4.7 at the
+toolbar drawn by the kit's views, the rest of the app still the controls from before them. The load average was 2.8 to 4.7 at the
 end of each run, falling from 10 over the sitting (1 and 15 minutes). Every run exited 0 with every budget holding.
 
 | What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
@@ -1251,7 +1252,7 @@ end of each run, falling from 10 over the sitting (1 and 15 minutes). Every run 
   model's values.
 - The notebook view's refreshes without a frame, at most 16.0 in 100 against #502's 13.8, follow where the wheel
   clicks fall on the 75 Hz display's beat (#501, above).
-- One more run after #338's fix, in which a layer holding today's controls keeps its content number while they draw
+- One more run after #338's fix, in which a layer holding controls from before the kit's views keeps its content number while they draw
   the same items, so that the host skips presenting again a frame equal to the last, held every budget: the work for
   one keystroke 95 in 100 within 2.63 ms, a key press to its frame 99 in 100 within 8.06 ms, saving within 1.54 ms,
   a frame's drawing within 6.29 to 6.73 ms, 48, 29 and 34 refreshes without a frame of 328 to 347 scrolling the

@@ -43,7 +43,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let taken = scrolled || self.route_to_views(event) || taken_by_scroller;
         self.let_go_of_release_press_when_its_pointer_lifts(event);
         self.leave_pressed_finger_to_its_press(event);
-        self.follow_pointer_of_views(event, taken);
+        self.remember_pointer_with_taken_press(event, taken);
         if taken {
             EventOutcome::Handled
         } else {
@@ -51,28 +51,20 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    fn follow_pointer_of_views(&mut self, event: &HostEvent, taken: bool) {
+    fn remember_pointer_with_taken_press(&mut self, event: &HostEvent, taken: bool) {
         let HostEventKind::Pointer(pointer) = &event.kind else {
             return;
         };
         match pointer.phase {
             PointerPhase::Down if taken => {
-                self.views_pointer = Some(pointer.pointer);
+                self.pointer_with_taken_press = Some(pointer.pointer);
             }
             PointerPhase::Up | PointerPhase::Cancel => {
-                self.views_pointer = self
-                    .views_pointer
+                self.pointer_with_taken_press = self
+                    .pointer_with_taken_press
                     .filter(|pressed| *pressed != pointer.pointer);
             }
             _ => {}
         }
-    }
-
-    pub(super) fn row_leans_into_swipe(&self, pointer: &PointerEvent) -> bool {
-        self.row_hold.is_some_and(|hold| {
-            self.tree
-                .list_of_path(hold.list())
-                .is_some_and(|list| list.swiping().finger_leans_into_swipe(pointer))
-        })
     }
 }

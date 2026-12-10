@@ -99,9 +99,9 @@ pub struct KitParts<M, V, A> {
 /// It holds the keyboard's focus, whose main control is the root view, by its name with part 0, and whose stops are the
 /// views described in tree order, unless a view is marked to have it at the start. A key goes to the focus's own keys
 /// first, then to the leaves inside the focused view, then to the focused view, or the root while the focus is on the
-/// main control, and up through the views around it, then to the app's `other_events`; Escape goes to the focus's own keys only once the views did not take it. Escape, and a focused
-/// view that is gone or disabled, give the focus back to the view marked to have it at the start while that may have
-/// it, else to the main control.
+/// main control, and up through the views around it, then to the app's `other_events`; Escape goes to the
+/// focus's own keys only once the views did not take it. Escape, and a focused view that is gone or disabled, give
+/// the focus back to the view marked to have it at the start while that may have it, else to the main control.
 ///
 /// While a leaf that holds a text input document has the focus, the kit starts the host's text input with it and
 /// lends the host that document, and stops the text input when the focus leaves it.
@@ -140,7 +140,7 @@ pub struct KitApp<M, V, A> {
     drawn_again: Vec<String>,
     dragging: Option<Dragging<A>>,
     row_hold: Option<row_holds::RowHold>,
-    views_pointer: Option<PointerId>,
+    pointer_with_taken_press: Option<PointerId>,
     touched_panes: Option<PanesParts<A>>,
     focus_requests: views_followers::FocusRequestsHeld,
     following: following::PointerFollowing<A>,
@@ -213,7 +213,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             drawn_again: Vec::new(),
             dragging: None,
             row_hold: None,
-            views_pointer: None,
+            pointer_with_taken_press: None,
             touched_panes: None,
             focus_requests: views_followers::FocusRequestsHeld::default(),
             following: following::PointerFollowing::new(every_pointer),

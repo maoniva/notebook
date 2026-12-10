@@ -234,8 +234,8 @@ pub trait Leaf<A>: 'static {
     }
 
     /// Whether it follows the views: the kit tells it what they describe and where the keyboard's focus is, and takes
-    /// its focus requests, after each event and before each frame. The kit tells the followers only while the tree holds a
-    /// leaf that follows the views, since telling them describes the tree, and never tells an overlay's leaf.
+    /// its focus requests, after each event and before each frame. The kit tells the followers only while the tree holds
+    /// a leaf that follows the views, since telling them describes the tree, and never tells an overlay's leaf.
     fn follows_views(&self) -> bool {
         false
     }

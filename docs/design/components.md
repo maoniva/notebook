@@ -575,7 +575,8 @@ app area's size.
   root's name, panic in a debug build when the kit gathers the views' descriptions.
 - As built (#327): an event that tells of the app as a whole (started, its state changed, its lifecycle, the window's
   focus or place, a wake) is offered to every scroll view, and the host's state to every leaf through `follow_host`;
-  any other event goes to the scroll views the topmost first until one takes it, then to the views. Every pointer
+  any other event goes to the scroll views, the topmost first until one takes it. A wheel's scroll that one takes
+  stops there; every other event, one a scroll view takes too, then goes to the views. Every pointer
   event, taken or not, marks hovered the views under it, at each level the topmost child that takes the pointer there
   (it or a view inside it has a press or a hit kind, follows the pointer, or is a leaf that takes the pointer or the
   focus), or the topmost child under it where none does, and every other view not hovered; a press of the primary

@@ -124,7 +124,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .held_press
                 .is_some_and(|press| press.holds(pointer.pointer))
             || self.release_press_held_by(pointer.pointer)
-            || self.views_pointer == Some(pointer.pointer)
+            || self.pointer_with_taken_press == Some(pointer.pointer)
             || self
                 .row_hold
                 .is_some_and(|hold| hold.holds(pointer.pointer))

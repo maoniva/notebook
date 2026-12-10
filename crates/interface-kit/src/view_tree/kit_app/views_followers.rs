@@ -11,8 +11,9 @@ pub struct FocusRequestsHeld {
     frames_drawn: u64,
 }
 
-/// A move of the focus that a leaf that follows the views asked for, kept while no view describes its control until a view does, a
-/// newer request replaces it, or a frame drawn after the one it was taken in ends without it.
+/// A move of the focus that a leaf that follows the views asked for, kept while no view describes its
+/// control until a view does, a newer request replaces it, or a frame drawn after the one it was taken in ends without
+/// it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FocusMove {
     control: ControlId,

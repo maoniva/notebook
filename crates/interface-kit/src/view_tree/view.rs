@@ -287,8 +287,8 @@ impl<A> View<A> {
     }
 
     /// What the host is told lies under a point of the view, unless a view over it says otherwise. [`HitKind::Background`]
-    /// lets the pointer through, it and the views under it among its siblings, to what lies under the view around it; any
-    /// other kind takes a mouse's press there, though nothing in the view acts on it.
+    /// lets the pointer through, it and the views under it among its siblings, to what lies under the view around it;
+    /// any other kind takes a mouse's press there, though nothing in the view acts on it.
     #[must_use]
     pub const fn hit_kind(mut self, kind: HitKind) -> Self {
         self.hit_kind = Some(kind);

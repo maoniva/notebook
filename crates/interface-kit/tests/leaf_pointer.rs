@@ -739,6 +739,22 @@ fn a_mouse_s_move_after_its_press_on_a_bare_view_reaches_no_leaf_until_the_relea
 }
 
 #[test]
+fn a_mouse_s_move_after_its_press_on_the_bare_root_reaches_no_leaf_until_the_release() {
+    let mut app =
+        started_with(|values| pointer_taker_under_a_spacer(values).hit_kind(HitKind::Control));
+
+    mouse_at(&mut app, 10, PointerPhase::Down, 200.0, 150.0);
+    mouse_at(&mut app, 20, PointerPhase::Move, 20.0, 50.0);
+    mouse_at(&mut app, 30, PointerPhase::Up, 20.0, 50.0);
+    mouse_at(&mut app, 40, PointerPhase::Move, 30.0, 50.0);
+
+    assert_eq!(
+        pointer_seen(),
+        vec![(PointerPhase::Move, Point::new(30.0, 10.0))]
+    );
+}
+
+#[test]
 fn a_view_whose_hit_kind_is_the_background_lets_a_press_through_to_the_leaf_under_the_views() {
     let mut app = started_with(pointer_taker_under_a_button_with_a_gap);
 

@@ -123,7 +123,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let cancel = cancelled(pointer);
         let _ = self.route_pointer(&cancel, time);
         self.cancel_leaf_hold(time);
-        self.views_pointer = None;
+        self.pointer_with_taken_press = None;
         let cancel_event = HostEvent {
             time,
             kind: HostEventKind::Pointer(cancel),
