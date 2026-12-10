@@ -1,6 +1,6 @@
 [package]
 name = "notebook-graphite-comparison"
-description = "The Graphite comparison off the screen: draws the app's real frame into a texture with the engine the build turns on, Ganesh or Graphite, and times the main thread, the graphics card and the first frame. A program of its own, and a section of the measuring build."
+description = "The Graphite comparison, off the screen: draws the app's real frame into a texture with the engine the build turns on, Ganesh or Graphite, and times the main thread, the graphics card and the first frame. A program of its own, and a section of the measuring build."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
