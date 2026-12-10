@@ -987,15 +987,15 @@ by the ticket that builds it.
   - **One group** (#653): a bar is the app's view to name and describe, so `named("toolbar").describe(Role::Group,
     "Toolbar")` describes it as a group that holds its buttons and segments, which Tab stops at once and whose
     buttons the left and right arrows move among.
-  - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views inside
-    it out of the person's reach while the property is true. They take no press, scroll, hover or key, so what lies
-    under them does, and are described not at all; the focus ring is not drawn on one, a held press lets go and sends
-    nothing, and a scroll view among them stops where it is, its scroller removed and no wake asked for. A drag, an
-    overlay or a text input one of them began before goes on (`docs/not-yet.md`). They are laid
-    out and drawn as ever, as a bar fading out is. A bar that fades or grows in is in reach as soon as the property is
-    false, and takes presses at its whole size, since its group's scaling moves only what is drawn.
-  - **Back to its leading end** (#653): `BarScroll`'s `leading_end_jump_count` is a number the app changes each time it
-    asks the bar to jump back, as `showing` is for a segmented control. The bar stops any scroll, and is at its
+  - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views
+    inside it out of the person's reach while the property is true. They take no press, scroll, hover or key, so what
+    lies under them does, and are described not at all; the focus ring is not drawn on one, a held press lets go and
+    sends nothing, and a scroll view among them stops where it is, its scroller removed and no wake asked for. A drag,
+    an overlay or a text input one of them began before goes on (`docs/not-yet.md`). They are laid out and drawn as
+    ever, as a bar fading out is. A bar that fades or grows in is in reach as soon as the property is false, and takes
+    presses at its whole size, since its group's scaling moves only what is drawn.
+  - **Back to its leading end** (#653): `BarScroll`'s `leading_end_jump_count` is a number the app changes each time
+    it asks the bar to jump back, as `showing` is for a segmented control. The bar stops any scroll, and is at its
     leading end in the next frame.
   - **The platform's paste control over a button** (#653): `platform_paste_control_over(look)`, on a button or any
     view, lays the platform's paste control over it, in the colours, opacity and scaling of a property's
