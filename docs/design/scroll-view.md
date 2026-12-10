@@ -7,8 +7,8 @@ prototype answered the questions about the platforms first (`docs/research/scrol
 
 The scroll view is a view of the kit's view tree, `scroll_view`, built by ticket #332 (spec #308); its first user is
 the kit's list of rows by key on ControlsApp's list page. Under it lies the kit's scroller, `ScrollView`, which
-tickets #103 and #104 built for the toolbar's row and the notebook view; those two still hold one directly until they
-move onto the tree. The contract's side is written into `docs/design/host-contract.md`, "Scrolling", which matches
+tickets #103 and #104 built for the toolbar's row and the notebook view; the toolbar's row is on the tree (#602), and
+the notebook view still holds one directly until it moves there. The contract's side is written into `docs/design/host-contract.md`, "Scrolling", which matches
 this note.
 
 ## Named scrollers in the contract
@@ -173,8 +173,8 @@ the adapters, the test-only crate and the tools from naming a host's scroller.
 
 ## The kit's scroller under it
 
-`interface_kit::ScrollView` is one scrolled region as a control, which the scroll view holds and which the toolbar's
-row and the notebook view still hold directly. It hides which of the two ways the host scrolls, so the code above it
+`interface_kit::ScrollView` is one scrolled region as a control, which the scroll view holds and which the
+notebook view still holds directly. It hides which of the two ways the host scrolls, so the code above it
 reads one offset.
 
 ```rust
