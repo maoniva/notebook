@@ -1,0 +1,16 @@
+# The key for bold on a selected word, with its frame.
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for move left
+press keys for extend selection word left
+refresh
+count instructions from here
+press keys for bold
+refresh
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 30 to 34

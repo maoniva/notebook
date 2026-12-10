@@ -34,6 +34,18 @@ ticket extends this one format with the steps and expectations it needs. The run
   `/var/tmp/notebook-rust/worktrees/<worktree>/driven/<time>-<process>/<name>/`, a folder of its own for each run of
   `drive`.
 
+## Scripts that count instructions
+
+A script `crates/notebook-test-support/instruction-counts/<interaction>.script` counts the instructions of one user
+interaction, such as `typing-a-key`, for `cargo xtask instruction-counts` (`docs/tasks.md`). It is a script of this
+format that sets up the interaction, marks where the count starts with `count instructions from here`, or with the
+scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. The
+runner takes each counted step inside `counted_step`, whose start and end Callgrind dumps at, so a count holds what
+every thread did in those steps, the storage thread's work and the test host's own work on a frame among them. It
+holds none of the setup before, of an `expect` step, or of the runner's own checks of a frame a `refresh` or `force
+frame` drew, which follow the count. Each step after the mark is a step of its own there. The test program and the
+script driver do not run this folder; `instruction-counts` runs each script and fails when one does not pass.
+
 ## The shape of a script
 
 A script is lines of words. A blank line is skipped, and so is a line whose first character, after any spaces, is
@@ -53,6 +65,7 @@ host starts the app there, at host time zero:
 | `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. `macos desktop` reports the band of 32 the title bar covers at the top and the window's own buttons where the macOS host reports them for a window with the standard title bar, at 9 9, 60 by 14, so the sidebars' buttons sit level with them, the notes sidebar's at 77 3 (`docs/design/sidebars.md`, "The buttons"); `linux desktop` and `ios` report no window buttons. |
 | `reduced motion` | The host's preferences ask for less motion (`Preferences::reduce_motion`) from the launch, as the platform's accessibility setting does; without it they do not. Only the test host can set it: the script driver passes over a script with this line, since a real window's platform reports its own setting. |
 | `test host only` | Only the test host runs the script, and the script driver passes it over and says so: for a script that takes too long on a real window, such as `scroll-large-library-to-start`, whose 7,941 frames took 200 s of `drive` on the software driver. A script beside it runs a part of the same on the real program, such as `scroll-large-library-part-way`, so `drive` still covers the behaviour. |
+| `instructions counted from launch` | A script of `instruction-counts` (below) counts from the launch: making the app and opening its host, and every step after but the expectations. Other runs take the line as no line. |
 | `app area <width> by <height>`, `app area <width> by <height> at scale <n>` | The size of the app area in pixels, at a scale of 1 or of `n` device pixels to a pixel, such as 3 for an iPhone |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 | `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
@@ -113,6 +126,7 @@ A step the app panics on is reported the same way, with the panic's message.
 |---|---|
 | `refresh` | The screen refreshes: the app draws a frame if it asked for one |
 | `force frame` | The app draws a frame whether or not it asked for one, as when the platform needs the window's content |
+| `count instructions from here` | A script of `instruction-counts` (below) counts every step after this one but the expectations. Other runs take the step as no step. |
 | `scroll <n> lines up` or `down`, `left` or `right` | A wheel that clicks turns by `n` lines, which may be a fraction, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it. On a host that owns its scrollers the platform's scrollers take it: the test host moves the last set of the scrollers under it when the wheel turns mostly along its axis, and its parent otherwise, by 10 pixels a line, and reports the move settled; the Mac's driven window sends the scroll view under the mouse a wheel event of AppKit's. |
 | `scroll <n> pixels up` or `down`, `left` or `right` | A smooth wheel moves `n` pixels, at the middle of the app area or `at <x> <y>`, taken as `scroll <n> lines` is |
 | `fingers down` | Fingers touch the trackpad, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it: a `FingerStart` with no movement. The moves and the lift that follow are at the same place. On a host that owns its scrollers the platform's scrollers take the gesture as they take a wheel, deciding once, at its first move: the test host moves the scroller under it dragging, and settled as the fingers lift, and passes a gesture across the axis of every scroller it could go to on to the app as it came, with its `FingerStart` sent at that first move (`docs/design/host-contract.md`, "What no scroller takes reaches the app"); the Mac's driven window sends the scroll view under the mouse `AppKit`'s scroll events with the gesture's phases. |

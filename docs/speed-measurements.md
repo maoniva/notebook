@@ -528,13 +528,13 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
 - `notebook-app` times `draw_notebook_view_when_due` inside each stamp, recorded for every stamp whether it draws or
   not, since a stamp with no drawing due or with the drawn frame kept returns at once, so a near-zero time there
   cannot be told from a fast drawing (#548), and each value the stamp builds only to compare with the kept one, the
-  toolbar's descriptions and the shell's four (#544); the note list's look is a derived value since #595, worked out
-  outside the stamp. The values it still builds on every stamp untimed (the notes sidebar's look, the notebook
-  switcher's look, the toolbar's four placed rows and the note list's look's sources, the strip's fades over it and
-  clones of its open menus and dialog), the facts it only copies and compares, and the rest of the stamp are no part
-  of their own, so their time is the stamp's less its parts. The composition, the search text and the info sidebar's
-  notes and look are compared in place with the values the app keeps and built only when they differ (#596), so no
-  part times them.
+  toolbar's descriptions and the shell's four (#544); the note list's look is a derived value since #595, and the
+  notes sidebar's look and the notebook switcher's since #597, worked out outside the stamp. The values it still
+  builds on every stamp untimed (the toolbar's four placed rows, the notes sidebar's strip backing and the note list's
+  look's sources, the strip's fades over it and clones of its open menus and dialog), the facts it only copies and
+  compares, and the rest of the stamp are no part of their own, so their time is the stamp's less its parts. The
+  composition, the search text and the info sidebar's notes and look are compared in place with the values the app
+  keeps and built only when they differ (#596), so no part times them.
 - The Linux host times its own work around the app, each a part of its own (#556): `take_app_requests` of `WindowHost`
   after each event it passes the app and each frame, and wherever else the host takes the app's requests (after typing
   a key the app ignores, after the part `type_over_selection`, and in its input method's handling), its check for a
@@ -766,6 +766,93 @@ toolbar and menus in `draw_over_notes`) and keeps the frame drawn (`keep_drawn_f
   shell advances in its `advance_frame`, inside `advance_wrapped_and_scrollers`, and its `draw_over_notes` draws what
   the phase branch's sidebars, strip and toolbar draw as views in `display_list`.
 - **The Mac** was not measured: it was not free, and no conclusion here waits on it.
+
+## Instruction counts on the test host
+
+`cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind
+3.26.0's Callgrind, and the job `instruction-counts` of `.github/workflows/checks.yml` holds each count to its baseline
+in `crates/notebook-test-support/instruction-counts/baseline.txt` on every pull request (`docs/tasks.md`). Nothing is
+timed on GitHub's runners: the counts stand in for time there, and the millisecond budgets above stay on this machine.
+A count is what every thread ran inside the script's counted steps, the storage thread's SQLite work among them, and
+leaves out the library made before, the launch unless the script counts from it, its `expect` steps and the runner's
+checks of each frame drawn.
+
+The baselines are the middle of three runs of the job on 10 December 2026, by ticket #589, on GitHub's runner of 4
+cores in the checks' image, four scripts at once. The spread is the most minus the least of the runs, over the least.
+
+| Interaction | Count on the runner | Spread over 3 runs |
+|---|---|---|
+| `applying-a-remote-change` | 3,898,038 | 0.07% |
+| `closing-the-info-sidebar` | 56,905,748 | 0.38% |
+| `closing-the-notes-sidebar` | 37,511,869 | 0.35% |
+| `formatting-a-selection` | 1,453,929 | 0.00% |
+| `going-to-a-note` | 18,300,075 | 0.28% |
+| `launch-to-first-frame` | 60,420,060 | 0.01% |
+| `opening-the-info-sidebar` | 77,062,662 | 0.29% |
+| `opening-the-notes-sidebar` | 61,828,486 | 0.32% |
+| `placing-the-caret` | 1,871,574 | 0.01% |
+| `saving` | 4,765,437 | 0.10% |
+| `scrolling-the-note-list` | 65,292,524 | 0.00% |
+| `scrolling-the-notebook-view` | 87,411,660 | 0.00% |
+| `searching` | 43,052,334 | 0.07% |
+| `splitting-a-block` | 3,864,928 | 0.01% |
+| `switching-notebooks` | 14,300,055 | 0.10% |
+| `typing-a-key` | 4,814,355 | 0.04% |
+
+The two scrolling counts hold growth from before the gate: on the Linux machine, #595, which made the note list's
+look and rows derived values, took `scrolling-the-notebook-view` from 79,421,685 to 86,877,329 and
+`scrolling-the-note-list` from 57,309,125 to 64,816,690.
+
+The first measurement, earlier that day, still counted the runner's checks of each frame drawn, 2% to 53% of a count
+and most in the sidebars' scripts: five runs of every script, `--runs 5`, on the runner in the job's own Ubuntu 26.04
+container, four at once, and on the Linux machine twelve at once at a load average of 7 to 16. Its counts in the
+checks' image, once it was built, were within 0.16% of those on the bare container. Leaving the checks out took
+little from the noise, which is mostly the allocator's, so the sidebars' spread in percent grew as their counts
+shrank.
+
+| Interaction | First count on the runner | Spread on the runner | Spread on the Linux machine |
+|---|---|---|---|
+| `applying-a-remote-change` | 4,028,356 | 0.08% | 0.04% |
+| `closing-the-info-sidebar` | 102,342,849 | 0.43% | 0.14% |
+| `closing-the-notes-sidebar` | 77,873,594 | 0.21% | 0.47% |
+| `formatting-a-selection` | 1,602,394 | 0.00% | 0.00% |
+| `going-to-a-note` | 20,691,889 | 0.02% | 0.18% |
+| `launch-to-first-frame` | 61,660,199 | 0.01% | 0.11% |
+| `opening-the-info-sidebar` | 124,133,161 | 0.31% | 0.05% |
+| `opening-the-notes-sidebar` | 106,996,880 | 0.29% | 0.18% |
+| `placing-the-caret` | 3,121,244 | 0.02% | 0.03% |
+| `saving` | 6,020,890 | 0.12% | 0.07% |
+| `scrolling-the-note-list` | 74,515,089 | 0.24% | 0.13% |
+| `scrolling-the-notebook-view` | 111,820,406 | 0.16% | 0.14% |
+| `searching` | 48,310,463 | 0.08% | 0.08% |
+| `splitting-a-block` | 4,037,485 | 0.00% | 0.09% |
+| `switching-notebooks` | 14,899,593 | 0.08% | 0.05% |
+| `typing-a-key` | 6,066,327 | 0.07% | 0.41% |
+
+What moves a count between runs, as each trap was looked for:
+
+- **Threads.** The storage thread's work in a counted step comes in whole, since the script's storage link waits for
+  every reply, but how its frees interleave with the main thread's moves `malloc`'s free lists, and with them
+  `memcpy` in a reallocation and the cost of `malloc` itself, by up to about 0.7% of a count in a busy run: the
+  two scripts of the most frames and sidebars spread most. One at a time on a quiet machine `typing-a-key` spread
+  0.004% over eight runs and `scrolling-the-notebook-view` 0.004% over five; twelve at once, 0.03% and 0.24%.
+  Valgrind's `--fair-sched=yes` left the spread as it was.
+- **The wall clock.** The test host's time is the script's and the app reads no clock of its own. The storage thread
+  checkpoints its write-ahead log after 50 ms idle by the wall clock, which can fall in a counted step under
+  Valgrind's slowdown; in sixteen runs of `scrolling-the-notebook-view` at once, `checkpoint_past` ran in no counted
+  step.
+- **HashMap's random seed.** The maps of `std`'s `RandomState` hash differently each run; the difference between two
+  runs' maps came to under a hundred instructions.
+- **The machine.** The runner's counts are within 0.4% of this machine's, by glibc's choice of `memcpy` for each
+  processor and the fonts each has: so the baselines come from the runner alone.
+
+The gate allows 1% either way (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, no
+run measured fell more than 0.36% from its baseline (`closing-the-info-sidebar`), so unchanged code passes; three runs
+of an earlier head fell up to 0.42%; the sidebars' scripts have the least room. A count that shrinks past 1% fails
+too, until its baseline is lowered, so that a later growth cannot take the room back unseen. To set a baseline again,
+put the job's line of each count that moved from its log into a file, from the interaction's name on, and run `cargo
+xtask instruction-counts --measured <file> --write "<why>"`; a change that adds a script adds its baseline the same
+way.
 
 ## A first use on Linux
 

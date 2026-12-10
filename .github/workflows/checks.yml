@@ -174,6 +174,26 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  instruction-counts:
+    runs-on: ubuntu-latest
+    needs: image
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Mark the checkout safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: instruction-counts
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: instruction-counts
+        run: cargo xtask instruction-counts
+
   sync-worker:
     runs-on: ubuntu-latest
     needs: image

@@ -215,6 +215,12 @@ impl NotesSidebarHeader {
         })
     }
 
+    /// Whether its note order button is placed.
+    #[must_use]
+    pub const fn shows_note_order(&self) -> bool {
+        self.note_order.is_some()
+    }
+
     /// How its buttons show, for the sidebar's views, with the search field at `search_field`, faded to `opacity`,
     /// the note order menu open or not.
     #[must_use]

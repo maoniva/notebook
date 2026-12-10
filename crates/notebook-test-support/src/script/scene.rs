@@ -1,6 +1,5 @@
 use geometry::{Scale, Size};
-use host_contract::{Haptics, HostState};
-use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
+use host_contract::HostState;
 use host_test_apps::ControlsPage;
 use notebook_model::Time;
 
@@ -11,39 +10,17 @@ use crate::recipe::Recipe;
 use crate::script::Failure;
 use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::launch_time::utc_time;
+use crate::script::run::CountingStart;
 use crate::script::window_steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
 use crate::script::written_library::{
     DEFAULT_NOTEBOOK_NAME, WrittenBlock, WrittenNote, WrittenNoteDates, WrittenNotebooks,
 };
 
-/// The hosts a script can run under, each reporting the abilities and preferences of that platform's host, and iOS's
-/// without haptics, as the iOS host reports so far.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HostKind {
-    LinuxDesktop,
-    MacosDesktop,
-    Ios,
-    IosWithoutHaptics,
-}
+mod hosts;
 
-impl HostKind {
-    pub const fn state(self, size: Size) -> HostState {
-        match self {
-            Self::LinuxDesktop => linux_desktop_state(size),
-            Self::MacosDesktop => macos_desktop_state(size),
-            Self::Ios => ios_state(size),
-            Self::IosWithoutHaptics => without_haptics(ios_state(size)),
-        }
-    }
-
-    pub fn words(self) -> &'static str {
-        HOSTS
-            .iter()
-            .find(|(_, host)| *host == self)
-            .map_or("an unnamed host", |(words, _)| words)
-    }
-}
+pub use hosts::HostKind;
+use hosts::read_hosts;
 
 /// Where a script's library comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,6 +57,9 @@ pub struct Scene {
     pub reduced_motion: bool,
     /// Whether every host runs the script, or only the test host, as the scene line `test host only` says.
     pub where_it_runs: WhereItRuns,
+    /// Where a script of `instruction-counts` starts counting: at the launch, as the scene line
+    /// `instructions counted from launch` says, or at its step `count instructions from here`.
+    pub counting_start: CountingStart,
 }
 
 /// Which hosts run a script.
@@ -152,6 +132,7 @@ enum SceneWord {
     ScriptedSyncEngine,
     ReducedMotion,
     TestHostOnly,
+    InstructionsCountedFromLaunch,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -172,22 +153,11 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("sync engine scripted", SceneWord::ScriptedSyncEngine),
     ("reduced motion", SceneWord::ReducedMotion),
     ("test host only", SceneWord::TestHostOnly),
+    (
+        "instructions counted from launch",
+        SceneWord::InstructionsCountedFromLaunch,
+    ),
 ];
-
-const HOSTS: &[(&str, HostKind)] = &[
-    ("linux desktop", HostKind::LinuxDesktop),
-    ("macos desktop", HostKind::MacosDesktop),
-    ("ios", HostKind::Ios),
-    ("ios without haptics", HostKind::IosWithoutHaptics),
-];
-
-const HOST_CHOICES: &str = "linux desktop, macos desktop, ios or ios without haptics";
-
-const fn without_haptics(state: HostState) -> HostState {
-    let mut state = state;
-    state.abilities.haptics = Haptics::NotPlayed;
-    state
-}
 
 /// Whether `words` set the scene rather than take a step.
 pub fn is_scene_line(words: &[Word]) -> bool {
@@ -210,6 +180,7 @@ pub struct SceneLines {
     scripted_sync_engine: Option<()>,
     reduced_motion: Option<()>,
     test_host_only: Option<()>,
+    instructions_counted_from_launch: Option<()>,
 }
 
 impl SceneLines {
@@ -261,11 +232,10 @@ impl SceneLines {
             SceneWord::Devices => {
                 set_once(&mut self.devices, read_devices(&mut values)?, "its devices")?;
             }
-            SceneWord::ScriptedSyncEngine => {
-                set_once(&mut self.scripted_sync_engine, (), "a scripted sync engine")?;
-            }
-            SceneWord::ReducedMotion => set_once(&mut self.reduced_motion, (), "reduced motion")?,
-            SceneWord::TestHostOnly => set_once(&mut self.test_host_only, (), "test host only")?,
+            SceneWord::ScriptedSyncEngine
+            | SceneWord::ReducedMotion
+            | SceneWord::TestHostOnly
+            | SceneWord::InstructionsCountedFromLaunch => self.set_switch(scene_word)?,
             SceneWord::SidebarsAtFirstLaunch => set_once(
                 &mut self.sidebars_at_first_launch,
                 read_sidebars_at_first_launch(&mut values)?,
@@ -273,6 +243,26 @@ impl SceneLines {
             )?,
         }
         values.end()
+    }
+
+    fn set_switch(&mut self, scene_word: SceneWord) -> Result<(), String> {
+        let (switch, words) = match scene_word {
+            SceneWord::ScriptedSyncEngine => {
+                (&mut self.scripted_sync_engine, "a scripted sync engine")
+            }
+            SceneWord::ReducedMotion => (&mut self.reduced_motion, "reduced motion"),
+            SceneWord::TestHostOnly => (&mut self.test_host_only, "test host only"),
+            SceneWord::InstructionsCountedFromLaunch => (
+                &mut self.instructions_counted_from_launch,
+                "instructions counted from launch",
+            ),
+            _ => {
+                return Err(format!(
+                    "{scene_word:?} is not a scene line that is on or off"
+                ));
+            }
+        };
+        set_once(switch, (), words)
     }
 
     fn start_note(&mut self, line: usize, dates: WrittenNoteDates) {
@@ -362,17 +352,9 @@ impl SceneLines {
             } else {
                 WhereItRuns::EveryHost
             },
+            counting_start: counting_start(self.instructions_counted_from_launch),
         })
     }
-}
-
-fn read_hosts(values: &mut Values<'_>) -> Result<Vec<HostKind>, String> {
-    let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
-    while values.next_is(",") {
-        values.exactly(",")?;
-        hosts.push(values.one_of(HOST_CHOICES, HOSTS)?);
-    }
-    Ok(hosts)
 }
 
 fn read_devices(values: &mut Values<'_>) -> Result<(Vec<String>, bool), String> {
@@ -487,6 +469,14 @@ fn read_sidebars_at_first_launch(values: &mut Values<'_>) -> Result<SidebarsAtFi
     values.exactly("the")?;
     values.exactly("app")?;
     Ok(SidebarsAtFirstLaunch::TheApps)
+}
+
+const fn counting_start(counted_from_launch: Option<()>) -> CountingStart {
+    if counted_from_launch.is_some() {
+        CountingStart::Launch
+    } else {
+        CountingStart::Step
+    }
 }
 
 fn set_once<T>(place: &mut Option<T>, value: T, what: &str) -> Result<(), String> {
