@@ -18,7 +18,7 @@ use crate::view_tree::sent::{Sent, SentMap};
 use crate::view_tree::view::{
     Drag, OnDescribedKey, OnKey, OnPointer, OnSecondaryPress, ShownWhen, View, ViewMotion,
 };
-use crate::view_tree::wrapped::{FocusRequest, ViewsSeen};
+use crate::view_tree::views_seen::{FocusRequest, ViewsSeen};
 
 struct BoundaryLeaf<B, A> {
     inner: Rc<dyn Leaf<B>>,

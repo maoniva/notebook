@@ -504,9 +504,9 @@ the leaf's `take_focus_request`, as search opening asks for its field. A dialog 
 an overlay that draws its own focus and holds the text input for its field, while the kit's focus stays on the control
 that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus"). A raise of the
 keyboard asked while the shell's request for the notebook view is asked or under way is sent once its text input starts.
-The kit's `WrappedFocusRequest` holds the request with its raise (#551): an ask for another control drops the raise, and
-the first views after the take that describe the notebook view settle it, raising the keyboard only when they show the
-focus there.
+The kit's `FocusRequestWithRaise` holds the request with its raise (#551): an ask for another control drops the raise,
+and the first views after the take that describe the notebook view settle it, raising the keyboard only when they show
+the focus there.
 
 ## The node
 
@@ -615,9 +615,9 @@ and the wrapped controls'.
 
 **Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
 state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
-`WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. The notebook has
+`LeafSharedState`, a value whose handle a set-up passes in its props and which compares by the pointer. The notebook has
 none left since #573, which removed `notebook view screen`, the last, once it held nothing (#584); the notebook view's
-leaf holds the state through `WrappedShared`. What follows holds for any app with a wrapped control, and the kit's
+leaf holds the state through `LeafSharedState`. What follows holds for any app with a wrapped control, and the kit's
 tests keep it. So:
 
 - A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
@@ -999,7 +999,7 @@ a running animation declares a layer.
 - **How it moves**, `Motion`, is one of four:
   - `Motion::Eased(Ease)`, an eased move over a set time by an `Easing`, as today's `Eased`;
   - `Motion::Spring(SpringTimes)`, a damped spring of mass 1 given by the time one swing takes undamped and how
-    damped it is, as today's `SpringValue`: below critical damping it swings past its goal, at it and above it it
+    damped it is, as today's `SpringValue`: below critical damping it swings past its goal, at it and above it, it
     creeps there. The kit's spring is the theme's `panel_spring`,
     the sidebars' own: a swing of 320 ms at 85 hundredths of critical damping, which comes within a pixel of a move
     of 200 in about 0.4 s and passes its end by about half a hundredth of the distance;
