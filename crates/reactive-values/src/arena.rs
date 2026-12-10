@@ -177,8 +177,9 @@ pub fn live_arena_values() -> Vec<Rc<dyn ArenaValue>> {
     })
 }
 
-/// How many times the derived value named `name` made first of those the thread's arena holds now has run, or `None`
-/// when it holds none, for tests: a run to the same result changes nothing else.
+/// How many times a derived value named `name` has run, or `None` when the thread's arena holds none, for tests.
+///
+/// A run to the same result changes nothing else. Which of several values with the name answers is not fixed.
 #[must_use]
 pub fn derived_value_runs(name: &str) -> Option<u64> {
     ARENA.with(|arena| {

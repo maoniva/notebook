@@ -601,16 +601,19 @@ app area's size.
 ## The kit's app
 
 `KitApp` implements `host_contract::App` for the `KitParts` an app gives: its model, `make_values`, which makes the
-model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action, each event and each frame's advance, `root`,
-the root's set-up, `apply`, and `other_events`, which turns a host event no view takes into an action.
-**`stamp_values` writes only facts that already exist, and everything built is a derived value.** A fact is a field
-the model keeps, or a number or a flag read off its fields; a kept value that is not `Copy`, such as an open menu, is
-compared in place and cloned only when it differs (`Reactive::set_when_changed`). A value put together from others,
-such as a look, is derived from them, so it runs only when one of them changed and some view reads it; where a source
-is not reactive, a fact or a revision number is stamped for it, not the built value. The one other work
-in it is drawing the notebook view when due, which writes only its drawing's number ("Running the app" below).
-`stamp_values` and `root` are given the values by reference, since a model's values grow with its fields. An action is applied at once and the values stamped after it, so the model changes only in `apply`, but for a model
-that a leaf shares and changes itself, as the notebook view's leaf does (below).
+model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action, each
+event and each frame's advance, `root`, the root's set-up, `apply`, and `other_events`, which turns a host event no view
+takes into an action.
+
+**`stamp_values` writes only facts that already exist, and everything built is a derived value.** A fact is a field the
+model keeps, or a number or a flag read off its fields; a kept value that is not `Copy`, such as an open menu, is
+compared in place and cloned only when it differs (`Reactive::set_when_changed`). A value put together from others, such
+as a look, is derived from them, so it runs only when one of them changed and some view reads it; where a source is not
+reactive, a fact or a revision number is stamped for it, not the built value. The one other work in it is drawing the
+notebook view when due, which writes only its drawing's number ("Running the app" below). `stamp_values` and `root` are
+given the values by reference, since a model's values grow with its fields. An action is applied at once and the values
+stamped after it, so the model changes only in `apply`, but for a model that a leaf shares and changes itself, as the
+notebook view's leaf does (below).
 
 The kit asks the host for a frame when the host's state changes, when an event changed a value that a view's measuring,
 drawing, group numbers or shown-when value read, and after a frame while any leaf is not still or any animated value a

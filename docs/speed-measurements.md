@@ -638,7 +638,8 @@ sitting under the quiet lease, before and after taken in turn, after a run on ea
 them lie #595, #596 and #597, #539's own work, and everything else the phase branch took in, such as #602's and #603's
 move of the toolbar and the new note control onto the kit's bar, so the runs do not tell apart what each saved. The
 one-minute load average was 6.30 before the first run and 1.91 to 5.04 around the others. In each run 200 keys were
-typed, all presented in one frame each and all with timed parts.
+typed, all presented in one frame each and all with timed parts. The runs came before
+#539 also made the toolbar's width a derived value, which takes two size calls out of each stamp and adds none.
 
 | Median and 95 in 100 for one key, ms | Before, runs 1, 2, 3 | After, runs 1, 2, 3 |
 |---|---|---|
