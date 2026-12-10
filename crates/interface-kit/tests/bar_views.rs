@@ -15,7 +15,7 @@ use crate::view_tree::{
 };
 use crate::views_among_wrapped::key;
 
-fn lettered(label: &str) -> Button {
+pub fn lettered(label: &str) -> Button {
     with_kit_fonts(|fonts| {
         let letters = Letters {
             text: label,
@@ -90,13 +90,13 @@ fn flattened(items: &DisplayList, into: &mut DisplayList) {
     }
 }
 
-fn drawn(frame: &Frame) -> DisplayList {
+pub fn drawn(frame: &Frame) -> DisplayList {
     let mut items = DisplayList::new();
     flattened(&frame.display_list, &mut items);
     items
 }
 
-fn drawn_by_the_old_row(row: &Row) -> DisplayList {
+pub fn drawn_by_the_old_row(row: &Row) -> DisplayList {
     let mut items = DisplayList::new();
     row.draw(&mut items);
     items
@@ -226,7 +226,7 @@ fn drawn_without_press_marks(frame: &Frame) -> DisplayList {
     bar_only
 }
 
-fn fills_in(frame: &Frame, colour: Colour) -> Vec<Rect> {
+pub fn fills_in(frame: &Frame, colour: Colour) -> Vec<Rect> {
     fn gather(items: &DisplayList, colour: Colour, rects: &mut Vec<Rect>) {
         for item in items.items() {
             match item {
