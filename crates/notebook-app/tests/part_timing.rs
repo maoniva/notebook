@@ -1,11 +1,13 @@
 use std::time::Duration;
 
-use host_contract::{KeyState, Modifiers};
+use host_contract::{KeyState, ModifierKey, Modifiers};
 use part_timing::{
     TimedPart, part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts,
 };
 
-use crate::support::{WINDOW_SHOWING_THE_LAST_TWO_BLOCKS, character_key, open_small_library};
+use crate::support::{
+    WINDOW_SHOWING_THE_LAST_TWO_BLOCKS, character_key, open_small_library, type_key,
+};
 
 const STAMP_VALUES: &str = "stamp_values";
 
@@ -55,6 +57,54 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_apart() {
             a_stamp_outside_apply_key
         ]
         .concat()
+    );
+}
+
+fn names_of_parts_inside(inside: &str, parts: &[TimedPart]) -> Vec<&'static str> {
+    parts
+        .iter()
+        .filter(|part| part.inside == Some(inside))
+        .map(|part| part.name)
+        .collect()
+}
+
+#[test]
+fn a_frame_after_a_typed_key_lays_out_no_run_of_blocks_when_storage_sent_nothing() {
+    let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
+    host.refresh();
+    host.send_key(character_key("n", Modifiers::NONE, KeyState::Pressed));
+    set_part_timing_clock(part_timing_clock_counting_reads);
+    let _parts_before_the_frame = take_timed_parts();
+
+    host.refresh();
+
+    let parts = take_timed_parts();
+    assert!(names_of_parts_inside("advance_frame", &parts).contains(&"load_around_viewport"));
+    assert_eq!(
+        names_of_parts_inside("load_around_viewport", &parts),
+        Vec::<&str>::new()
+    );
+}
+
+fn menu_bar_is_made_in(parts: &[TimedPart]) -> bool {
+    parts.iter().any(|part| part.name == "make_menu_bar")
+}
+
+#[test]
+fn the_menu_bar_is_made_as_a_sidebar_opens_and_not_as_a_key_is_typed() {
+    let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
+    host.refresh();
+    set_part_timing_clock(part_timing_clock_counting_reads);
+    let _parts_of_the_start = take_timed_parts();
+
+    type_key(&mut host, "n", Modifiers::NONE);
+    let made_as_a_key_is_typed = menu_bar_is_made_in(&take_timed_parts());
+    type_key(&mut host, "1", Modifiers::NONE.with(ModifierKey::Control));
+    let made_as_a_sidebar_opens = menu_bar_is_made_in(&take_timed_parts());
+
+    assert_eq!(
+        (made_as_a_key_is_typed, made_as_a_sidebar_opens),
+        (false, true)
     );
 }
 

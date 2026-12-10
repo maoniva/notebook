@@ -11,6 +11,7 @@ use notebook_store::{
     StoreError,
 };
 
+use crate::loaded_blocks::LoadedBlocks;
 use crate::saving::{SaveRequest, Saving, ViewToSave};
 use crate::search::Searching;
 use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
@@ -112,7 +113,7 @@ pub struct OpenLibrary {
     pub(crate) awaited: Vec<(RequestNumber, AwaitedAnswer)>,
     pub(crate) notebook: Option<OpenNotebook>,
     pub(crate) notebooks: Vec<notebook_store::NotebookSummary>,
-    pub(crate) loaded_blocks: Vec<NoteBlock>,
+    pub(crate) loaded_blocks: LoadedBlocks,
     pub(crate) list_numbering_before_loaded: ListNumbering,
     pub(crate) reaches_start: bool,
     pub(crate) reaches_end: bool,
@@ -143,7 +144,7 @@ impl OpenLibrary {
             awaited: Vec::new(),
             notebook: None,
             notebooks: Vec::new(),
-            loaded_blocks: Vec::new(),
+            loaded_blocks: LoadedBlocks::default(),
             list_numbering_before_loaded: ListNumbering::default(),
             reaches_start: false,
             reaches_end: false,
@@ -240,8 +241,8 @@ impl OpenLibrary {
         }
         match direction {
             Direction::Forward => {
-                self.loaded_blocks
-                    .truncate(self.loaded_blocks.len() - count);
+                let kept = self.loaded_blocks.len() - count;
+                self.loaded_blocks.truncate(kept);
                 self.reaches_end = false;
             }
             Direction::Backward => {
@@ -322,12 +323,6 @@ impl OpenLibrary {
     #[must_use]
     pub const fn notebook(&self) -> Option<&OpenNotebook> {
         self.notebook.as_ref()
-    }
-
-    /// The loaded blocks, next to each other in notebook order.
-    #[must_use]
-    pub fn loaded_blocks(&self) -> &[NoteBlock] {
-        &self.loaded_blocks
     }
 
     /// The list numbering in force before the first loaded block, counted from the blocks above it in its note

@@ -7,7 +7,7 @@ use geometry::{Point, Rect, Size, Vector, pixels_from_whole, pixels_from_whole_u
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_view::NotebookView;
 
-use crate::block_layout::{BlockLayout, DrawnBlock, SelectedInBlock};
+use crate::block_layout::{BlockDrawing, BlockLayout, DrawnBlock, SelectedInBlock};
 use crate::theme::{NOTE_VIEW_MARGINS, Theme};
 
 /// Where and how a viewport is drawn.
@@ -86,8 +86,8 @@ pub fn draw_viewport<S: BuildHasher>(
         moved: &[],
     };
     let mut display_list = draw_paper(picture);
-    let (notes, _) = draw_viewport_with_moved_blocks(view, layouts, picture, contents);
-    for item in notes.into_items() {
+    let notes = draw_viewport_with_moved_blocks(view, layouts, picture, contents);
+    for item in notes.display_list.into_items() {
         display_list.push(item);
     }
     display_list
@@ -105,18 +105,29 @@ pub struct ViewportContents<'a> {
     pub moved: &'a [(BlockId, Vector)],
 }
 
+/// What a viewport shows, as [`draw_viewport_with_moved_blocks`] draws it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DrawnViewport {
+    /// What it draws.
+    pub display_list: DisplayList,
+    /// The top left corner in the area of every block drawn, in notebook order.
+    pub places: Vec<(BlockId, Point)>,
+    /// The blocks whose drawing ran, in the order they are drawn: those whose layout, selection, found word or theme
+    /// is not what they were last drawn with. The others' drawing is the one their layout kept.
+    pub drawn_again: Vec<BlockId>,
+}
+
 /// Draws what the viewport of `view` shows as [`draw_viewport`] does, but for the paper, which the notebook view
 /// draws as an item of its own, with the blocks `contents` moves drawn away from their places.
 ///
-/// A moved block is drawn wherever its offset puts it in the viewport, over the others. Gives the display list, and
-/// the top left corner in the area of every block drawn, in notebook order.
+/// A moved block is drawn wherever its offset puts it in the viewport, over the others.
 #[must_use]
 pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
     view: &NotebookView,
     layouts: &HashMap<BlockId, BlockLayout, S>,
     picture: ViewportPicture,
     contents: ViewportContents<'_>,
-) -> (DisplayList, Vec<(BlockId, Point)>) {
+) -> DrawnViewport {
     let selected_blocks = contents
         .selection
         .and_then(|selection| SelectedBlocks::of(view, selection));
@@ -124,6 +135,7 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
     let text_left = geometry::pixels_from_whole(picture.text_left);
     draw_separators(view, picture, &mut display_list);
     let mut places = Vec::new();
+    let mut drawn_again = Vec::new();
     let mut draw = |block: BlockId, left_top: Point, display_list: &mut DisplayList| {
         if let Some(layout) = layouts.get(&block) {
             let selected = selected_blocks
@@ -132,17 +144,16 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             let found_word = contents
                 .found_word
                 .and_then(|marked| marked.in_block(block));
-            let mut block_list = DisplayList::new();
-            layout.draw(
-                DrawnBlock {
-                    left_top,
-                    selected,
-                    found_word,
-                },
-                picture.theme,
-                &mut block_list,
-            );
-            push_labelled(block_list, block, display_list);
+            let drawn = DrawnBlock {
+                selected,
+                found_word,
+                theme: picture.theme,
+            };
+            let (block_list, drawing) = layout.drawn_at_origin(drawn);
+            push_placed_and_labelled(&block_list, left_top, block, display_list);
+            if drawing == BlockDrawing::Again {
+                drawn_again.push(block);
+            }
             places.push((block, left_top));
         }
     };
@@ -155,27 +166,39 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             draw(placed.block, Point::new(text_left, y), &mut display_list);
         }
     }
-    for (block, offset) in contents.moved {
-        let Some(home) = view
-            .laid_out_blocks()
-            .iter()
-            .find(|placed| placed.block == *block)
-        else {
-            continue;
-        };
-        let Some(y) = screen_y_anywhere(view, picture, home.block_top) else {
-            continue;
-        };
-        let left_top = Point::new(text_left + offset.x, y + offset.y);
-        let height = layouts
-            .get(block)
-            .map_or(0.0, |layout| pixels_from_whole_u32(layout.height()));
-        if left_top.y + height > 0.0 && left_top.y < picture.area.height {
-            draw(*block, left_top, &mut display_list);
-        }
+    for (block, left_top) in moved_block_places(view, layouts, picture, contents.moved) {
+        draw(block, left_top, &mut display_list);
     }
-    put_in_notebook_order(view, &mut places);
-    (display_list, places)
+    if !contents.moved.is_empty() {
+        put_in_notebook_order(view, &mut places);
+    }
+    DrawnViewport {
+        display_list,
+        places,
+        drawn_again,
+    }
+}
+
+fn moved_block_places<S: BuildHasher>(
+    view: &NotebookView,
+    layouts: &HashMap<BlockId, BlockLayout, S>,
+    picture: ViewportPicture,
+    moved: &[(BlockId, Vector)],
+) -> Vec<(BlockId, Point)> {
+    let text_left = geometry::pixels_from_whole(picture.text_left);
+    moved
+        .iter()
+        .filter_map(|(block, offset)| {
+            let home = view.placed(*block)?;
+            let y = screen_y_anywhere(view, picture, home.block_top)?;
+            let left_top = Point::new(text_left + offset.x, y + offset.y);
+            let height = layouts
+                .get(block)
+                .map_or(0.0, |layout| pixels_from_whole_u32(layout.height()));
+            (left_top.y + height > 0.0 && left_top.y < picture.area.height)
+                .then_some((*block, left_top))
+        })
+        .collect()
 }
 
 /// The label the viewport gives each glyph run of `block`: its id's bytes as one number.
@@ -184,10 +207,16 @@ pub const fn glyph_run_label(block: BlockId) -> u128 {
     u128::from_be_bytes(block.id().to_bytes())
 }
 
-fn push_labelled(block_list: DisplayList, block: BlockId, display_list: &mut DisplayList) {
+fn push_placed_and_labelled(
+    block_list: &DisplayList,
+    left_top: Point,
+    block: BlockId,
+    display_list: &mut DisplayList,
+) {
     let label = glyph_run_label(block);
-    for item in block_list.into_items() {
-        display_list.push(match item {
+    let right_and_down = Vector::new(left_top.x, left_top.y);
+    for item in block_list.items() {
+        display_list.push(match item.clone().moved_by(right_and_down) {
             DisplayItem::GlyphRun(run) => DisplayItem::GlyphRun(GlyphRun {
                 label: Some(label),
                 ..run

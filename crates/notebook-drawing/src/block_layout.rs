@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::ops::Range;
 
 use drawing::{Colour, DisplayItem, DisplayList};
@@ -42,19 +43,28 @@ pub struct SelectedInBlock {
     pub filled: bool,
 }
 
-/// Where a block is drawn, and what part of it is selected and marked.
-#[derive(Clone, Debug, PartialEq)]
+/// What a laid out block is drawn with: what part of it is selected and marked, and the colours.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DrawnBlock {
-    /// The block's top left corner.
-    pub left_top: Point,
     /// The part of its text a selection covers, if any.
     pub selected: Option<SelectedInBlock>,
     /// The found word of the search hit opened last, as UTF-8 byte offsets into the block's text, if it is in this block.
     pub found_word: Option<Range<usize>>,
+    /// The colours.
+    pub theme: Theme,
+}
+
+/// Whether a block's drawing ran, or was the one its layout kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockDrawing {
+    /// It ran.
+    Again,
+    /// Its layout kept it.
+    Kept,
 }
 
 /// A block laid out in a text layout environment: its text as laid out, where the text sits in the block, and what
-/// is drawn beside it for its kind.
+/// is drawn beside it for its kind. It keeps what it last drew, which its equality ignores.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BlockLayout {
     paragraph: ParagraphLayout,
@@ -69,6 +79,16 @@ pub struct BlockLayout {
     checkbox_border: f32,
     caret_width: u16,
     line_break_width: u16,
+    kept_drawing: KeptDrawing,
+}
+
+#[derive(Clone, Debug, Default)]
+struct KeptDrawing(RefCell<Option<(DrawnBlock, DisplayList)>>);
+
+impl PartialEq for KeptDrawing {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
 }
 
 impl BlockLayout {
@@ -182,39 +202,61 @@ impl BlockLayout {
         ))
     }
 
-    pub(crate) fn draw(&self, drawn: DrawnBlock, theme: Theme, display_list: &mut DisplayList) {
-        let (block_left_top, selected) = (drawn.left_top, drawn.selected);
-        let found_word_rects = self.found_word_rects(drawn.found_word);
-        let text_origin = Point::new(
-            block_left_top.x + f32::from(self.text_left),
-            block_left_top.y + f32::from(self.text_top),
+    pub(crate) fn drawn_at_origin(&self, drawn: DrawnBlock) -> (DisplayList, BlockDrawing) {
+        let mut kept = self.kept_drawing.0.borrow_mut();
+        if let Some((kept_drawn, display_list)) = kept.as_ref()
+            && *kept_drawn == drawn
+        {
+            return (display_list.clone(), BlockDrawing::Kept);
+        }
+        let display_list = self.draw_at_origin(&drawn);
+        *kept = Some((drawn, display_list.clone()));
+        (display_list, BlockDrawing::Again)
+    }
+
+    fn draw_at_origin(&self, drawn: &DrawnBlock) -> DisplayList {
+        let theme = drawn.theme;
+        let mut display_list = DisplayList::new();
+        let text_origin = Point::new(f32::from(self.text_left), f32::from(self.text_top));
+        let selection_rects = self.selection_rects(drawn.selected.as_ref());
+        if let Look::SectionBreak {
+            divider_width,
+            divider_thickness,
+        } = &self.look
+            && drawn.selected.is_none()
+        {
+            display_list.push(DisplayItem::FillRect {
+                rect: self.divider(text_origin, *divider_width, *divider_thickness),
+                colour: theme.separator,
+            });
+            return display_list;
+        }
+        self.draw_marker(text_origin, theme, &mut display_list);
+        let checked = matches!(self.look, Look::Checkbox { checked: true });
+        let colours = theme.text_colours(checked);
+        self.paragraph
+            .draw_highlights(text_origin, colours, &mut display_list);
+        fill_selection(
+            &self.found_word_rects(drawn.found_word.as_ref()),
+            text_origin,
+            theme.found_word,
+            &mut display_list,
         );
+        fill_selection(
+            &selection_rects,
+            text_origin,
+            theme.selection,
+            &mut display_list,
+        );
+        self.paragraph
+            .draw_over_highlights(text_origin, colours, &mut display_list);
+        display_list
+    }
+
+    fn draw_marker(&self, text_origin: Point, theme: Theme, display_list: &mut DisplayList) {
         let marker_right = text_origin.x - f32::from(self.marker_gap);
-        let touched = selected.is_some();
-        let selection_rects =
-            selected
-                .filter(|selected| selected.filled)
-                .map_or_else(Vec::new, |selected| {
-                    self.paragraph.selection_rects(
-                        selected.text,
-                        selected.runs_on.then_some(f32::from(self.line_break_width)),
-                        f32::from(self.text_width),
-                    )
-                });
         match &self.look {
-            Look::Text => {}
-            Look::SectionBreak { .. } if touched => {}
-            Look::SectionBreak {
-                divider_width,
-                divider_thickness,
-            } => {
-                fill_selection(&selection_rects, text_origin, theme.selection, display_list);
-                display_list.push(DisplayItem::FillRect {
-                    rect: self.divider(text_origin, *divider_width, *divider_thickness),
-                    colour: theme.separator,
-                });
-                return;
-            }
+            Look::Text | Look::SectionBreak { .. } => {}
             Look::Bullet { marker } | Look::Numbered { marker, .. } => marker.draw(
                 Point::new(marker_right - marker.width(), text_origin.y),
                 theme.text_colours(false),
@@ -230,25 +272,24 @@ impl BlockLayout {
                 }
             }
         }
-        let checked = matches!(self.look, Look::Checkbox { checked: true });
-        let colours = theme.text_colours(checked);
-        self.paragraph
-            .draw_highlights(text_origin, colours, display_list);
-        fill_selection(
-            &found_word_rects,
-            text_origin,
-            theme.found_word,
-            display_list,
-        );
-        fill_selection(&selection_rects, text_origin, theme.selection, display_list);
-        self.paragraph
-            .draw_over_highlights(text_origin, colours, display_list);
     }
 
-    fn found_word_rects(&self, found_word: Option<Range<usize>>) -> Vec<Rect> {
+    fn selection_rects(&self, selected: Option<&SelectedInBlock>) -> Vec<Rect> {
+        selected
+            .filter(|selected| selected.filled)
+            .map_or_else(Vec::new, |selected| {
+                self.paragraph.selection_rects(
+                    selected.text.clone(),
+                    selected.runs_on.then_some(f32::from(self.line_break_width)),
+                    f32::from(self.text_width),
+                )
+            })
+    }
+
+    fn found_word_rects(&self, found_word: Option<&Range<usize>>) -> Vec<Rect> {
         found_word.map_or_else(Vec::new, |text| {
             self.paragraph
-                .selection_rects(text, None, f32::from(self.text_width))
+                .selection_rects(text.clone(), None, f32::from(self.text_width))
                 .into_iter()
                 .map(widened_by_found_word_overhang)
                 .collect()
@@ -352,6 +393,7 @@ pub fn lay_out_block(
         checkbox_border: typography.checkbox_border(),
         caret_width: typography.caret_width,
         line_break_width: typography.line_break_width,
+        kept_drawing: KeptDrawing::default(),
     }
 }
 

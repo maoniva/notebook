@@ -398,6 +398,16 @@ impl NotebookApp {
         self.shell().drawn_blocks().to_vec()
     }
 
+    /// The blocks whose drawing ran for the last frame, in the order they were drawn; the others in the viewport were
+    /// drawn as their layouts kept them.
+    ///
+    /// A block drawn again looks like one drawn as it was kept, so this is how a test sees that a frame draws only
+    /// the blocks that changed.
+    #[must_use]
+    pub fn blocks_drawn_again(&self) -> Vec<BlockId> {
+        self.shell().blocks_drawn_again().to_vec()
+    }
+
     /// The numbers the last frame drew before its numbered items, top to bottom.
     ///
     /// A frame holds a number as glyphs, so this is how a script sees which numbers were drawn.
