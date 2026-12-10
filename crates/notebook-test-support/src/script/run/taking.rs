@@ -1,0 +1,53 @@
+use notebook_model::NoteId;
+
+use crate::script::steps::{InputStep, Step};
+
+use super::{ScriptRun, counted_step, repeating};
+
+impl ScriptRun {
+    pub(super) fn take_one(&mut self, step: &Step) -> Result<(), String> {
+        let taken = match step {
+            Step::RepeatUntilNoFrame(steps) => {
+                return repeating::repeat_until_no_frame(self, steps);
+            }
+            Step::RepeatRounds(rounds, steps) => {
+                return repeating::repeat_rounds(self, *rounds, steps);
+            }
+            Step::Expect(expectation) => self.check(expectation),
+            Step::Input(InputStep::CountInstructionsFromHere) => {
+                self.counting_instructions = true;
+                Ok(())
+            }
+            _ if self.counting_instructions => counted_step(|| self.take_one_uncounted(step)),
+            _ => self.take_one_uncounted(step),
+        };
+        self.take_requests();
+        let app = self.host.app();
+        let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
+        app.with_loaded_run(|run| self.names.follow(&notes, run));
+        taken.and_then(|()| self.check_every_control_labelled())
+    }
+
+    fn take_one_uncounted(&mut self, step: &Step) -> Result<(), String> {
+        match step {
+            Step::Input(input) => self.take_input(input),
+            Step::Expect(expectation) => self.check(expectation),
+            Step::Toolbar(toolbar_step) => self.take_toolbar_step(toolbar_step),
+            Step::Touch(touch_step) => self.take_touch_step(touch_step),
+            Step::Clipboard(clipboard) if clipboard.is_input() => {
+                self.take_clipboard_input(clipboard)
+            }
+            Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
+            Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
+            Step::Sidebar(sidebar_step) => self.take_sidebar_step(sidebar_step),
+            Step::MenuBar(menu_bar_step) => self.take_menu_bar_step(menu_bar_step),
+            Step::Described(described_step) => self.take_described_step(described_step),
+            Step::RepeatUntilNoFrame(steps) => repeating::repeat_until_no_frame(self, steps),
+            Step::Sync(sync_step) => self.take_sync_step(sync_step),
+            Step::On { .. } => {
+                Err("the step names a device, and the scene names no devices".to_owned())
+            }
+            Step::RepeatRounds(rounds, steps) => repeating::repeat_rounds(self, *rounds, steps),
+        }
+    }
+}

@@ -1,0 +1,14 @@
+# The key that closes the info sidebar, and every frame, 16 ms apart, until it is gone.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for show or hide info sidebar
+repeat until no frame, wait 16 ms, refresh
+count instructions from here
+press keys for show or hide info sidebar
+repeat until no frame, wait 16 ms, refresh
+expect info sidebar shown 1200 0 0 by 800 progress 0

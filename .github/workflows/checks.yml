@@ -89,6 +89,23 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  instruction-counts:
+    runs-on: ubuntu-latest
+    container: ubuntu:resolute-20261123
+    timeout-minutes: 60
+    steps:
+      - name: Install git
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+      - uses: actions/checkout@v5
+      - name: Install the toolchain, the packages that build and Valgrind
+        run: tools/setup-ci-linux.sh --instruction-counts
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: instruction-counts
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: instruction-counts
+        run: cargo xtask instruction-counts --runs 5
+
   sync-worker:
     runs-on: ubuntu-latest
     container: ubuntu:resolute-20261123

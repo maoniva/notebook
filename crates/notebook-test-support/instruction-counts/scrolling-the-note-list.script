@@ -1,0 +1,13 @@
+# Ten turns of the wheel over the note list of the large generated library, a line each, each with its frame.
+library large
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+refresh
+scroll 1 lines down at 125 400
+refresh
+count instructions from here
+repeat 10 times, scroll 1 lines down at 125 400, refresh
+expect frame
