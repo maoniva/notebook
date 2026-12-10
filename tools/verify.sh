@@ -18,7 +18,8 @@ run_step() {
 run_step "formatting" cargo fmt --all --check
 run_step "clippy" cargo clippy --locked --workspace --all-targets -- -D warnings
 run_step "the architecture's checks" cargo xtask check
-run_step "tests" cargo nextest run --locked --workspace
+run_step "compiling the tests" cargo nextest run --locked --workspace --no-run
+run_step "running the tests" cargo nextest run --locked --workspace
 run_step "clippy of part-timing with its switch on" cargo clippy --locked -p part-timing --all-targets --features part-timing/on -- -D warnings
 run_step "part-timing's tests with its switch on" cargo nextest run --locked -p part-timing --features part-timing/on
 run_step "clippy of the kit with part timing switched on" cargo clippy --locked -p interface-kit --all-targets --features interface-kit/part-timing -- -D warnings
