@@ -7,9 +7,9 @@ use reactive_values::{CheckSwitch, check_derived_values, check_switch};
 use crate::animation::set_current_frame_time;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::timed_parts::{
-    ADVANCE_WRAPPED_AND_SCROLLERS, CHECK_FRAME, DISPLAY_LIST, FOLLOW_TEXT_INPUT,
-    GATHER_DRAWN_AGAIN, HAND_OUT_KEPT_FRAME, KEEP_FRAME_COPY, SHOW_FOCUS,
-    TELL_WRAPPED_OF_VIEWS_AND_END_STALE_FOCUS_WAIT, WANT_FRAME_UNLESS_STILL,
+    ADVANCE_LEAVES_AND_SCROLLERS, CHECK_FRAME, DISPLAY_LIST, FOLLOW_TEXT_INPUT, GATHER_DRAWN_AGAIN,
+    HAND_OUT_KEPT_FRAME, KEEP_FRAME_COPY, SHOW_FOCUS,
+    TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, WANT_FRAME_UNLESS_STILL,
 };
 use crate::view_tree::layer::{FrameDrawing, check_layer_keys};
 
@@ -27,8 +27,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         self.lay_out_and_start_focus(state.area);
         time_part(FOLLOW_TEXT_INPUT, || self.follow_text_input());
-        time_part(TELL_WRAPPED_OF_VIEWS_AND_END_STALE_FOCUS_WAIT, || {
-            self.tell_wrapped_of_views_and_end_stale_focus_wait();
+        time_part(TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, || {
+            self.tell_views_followers_and_end_stale_focus_wait();
         });
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
@@ -72,7 +72,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(pending) = &mut self.actions_pending {
             self.actions_applied = std::mem::take(pending);
         }
-        time_part(ADVANCE_WRAPPED_AND_SCROLLERS, || {
+        time_part(ADVANCE_LEAVES_AND_SCROLLERS, || {
             self.tree.advance_wrapped(time);
             self.tree.advance_scrollers(time);
         });

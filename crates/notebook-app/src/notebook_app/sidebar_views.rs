@@ -151,18 +151,15 @@ pub(super) const fn side_panels_props(values: &RootValues) -> SidePanelsProps {
 }
 
 pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
-    let [notes_share, notebook_share, info_share] = crate::shell::STRIP_SHARES;
     panes(
         props.place,
         vec![
             Pane {
                 name: "strip notes sidebar",
-                share: notes_share,
                 view: described_sidebar(Sidebar::Notes, props.sidebars.notes_sidebar_views()),
             },
             Pane {
                 name: "strip notebook view",
-                share: notebook_share,
                 view: column(vec![
                     props.notebook_view.view_in_pane(),
                     props.chrome.strip_bottom_view(),
@@ -171,7 +168,6 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             },
             Pane {
                 name: "strip info sidebar",
-                share: info_share,
                 view: described_sidebar(Sidebar::Info, props.sidebars.info_sidebar_views()),
             },
         ],

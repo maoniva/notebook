@@ -137,7 +137,7 @@ pub struct NotebookShell {
     new_note_pull: PulledNewNoteControl,
     sidebars: ShownSidebars,
     kit_focus: Option<interface_kit::ControlId>,
-    focus_request_with_raise: interface_kit::WrappedFocusRequest,
+    focus_request_with_raise: interface_kit::FocusRequestWithRaise,
     note_list_offset: Option<reactive_values::Reactive<f64>>,
     note_list_revisions: Option<note_list::NoteListRevisions>,
     search: search::SearchKept,
@@ -204,7 +204,7 @@ impl NotebookShell {
             new_note_pull: PulledNewNoteControl::default(),
             sidebars: ShownSidebars::default(),
             kit_focus: None,
-            focus_request_with_raise: interface_kit::WrappedFocusRequest::for_text_control(
+            focus_request_with_raise: interface_kit::FocusRequestWithRaise::for_text_control(
                 NOTEBOOK_VIEW,
             ),
             note_list_offset: None,

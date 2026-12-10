@@ -504,9 +504,9 @@ the leaf's `take_focus_request`, as search opening asks for its field. A dialog 
 an overlay that draws its own focus and holds the text input for its field, while the kit's focus stays on the control
 that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus"). A raise of the
 keyboard asked while the shell's request for the notebook view is asked or under way is sent once its text input starts.
-The kit's `WrappedFocusRequest` holds the request with its raise (#551): an ask for another control drops the raise, and
-the first views after the take that describe the notebook view settle it, raising the keyboard only when they show the
-focus there.
+The kit's `FocusRequestWithRaise` holds the request with its raise (#551): an ask for another control drops the raise,
+and the first views after the take that describe the notebook view settle it, raising the keyboard only when they show
+the focus there.
 
 ## The node
 
@@ -615,9 +615,9 @@ and the wrapped controls'.
 
 **Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
 state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
-`WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. The notebook has
+`LeafSharedState`, a value whose handle a set-up passes in its props and which compares by the pointer. The notebook has
 none left since #573, which removed `notebook view screen`, the last, once it held nothing (#584); the notebook view's
-leaf holds the state through `WrappedShared`. What follows holds for any app with a wrapped control, and the kit's
+leaf holds the state through `LeafSharedState`. What follows holds for any app with a wrapped control, and the kit's
 tests keep it. So:
 
 - A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
@@ -845,11 +845,12 @@ by the ticket that builds it.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
   scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
 - **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane {
-  name, share, view }` as wide as its share of the width, holding a component of the app's in a layer of the kind
-  `Pane`, and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
-  `panes_place(name)` while the app sets up its values. The place also holds the pane the panes rest on and the finger
-  on them, so that the view and `Panes`, a plain type the app keeps to show a pane, jump to one, lay them out and
-  read where each lies, move the same value: set directly while the finger pans, let go at the finger's speed on
+  name, view }` as wide as its share of the width, holding a component of the app's in a layer of the kind `Pane`,
+  and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
+  `panes_place(name, shares)` while the app sets up its values. The place also holds the panes' shares, their room,
+  the pane they rest on and the finger on them, so that the view and the app, which starts the place in its room
+  on a pane (`rest_in`), tells it a new room (`lay_out`), shows a pane (`show`), jumps to one (`jump_to`) and reads where each lies (`places`), move the same
+  value (#605): set directly while the finger pans, let go at the finger's speed on
   `Motion::Settle`, and settled on the pane nearest where a scroll's momentum would bring them to rest, at most one
   from where the pan began (#513). A pan and a settle draw nothing again
   (`docs/design/sidebars.md`, "The two views").
@@ -998,7 +999,7 @@ a running animation declares a layer.
 - **How it moves**, `Motion`, is one of four:
   - `Motion::Eased(Ease)`, an eased move over a set time by an `Easing`, as today's `Eased`;
   - `Motion::Spring(SpringTimes)`, a damped spring of mass 1 given by the time one swing takes undamped and how
-    damped it is, as today's `SpringValue`: below critical damping it swings past its goal, at it and above it it
+    damped it is, as today's `SpringValue`: below critical damping it swings past its goal, at it and above it, it
     creeps there. The kit's spring is the theme's `panel_spring`,
     the sidebars' own: a swing of 320 ms at 85 hundredths of critical damping, which comes within a pixel of a move
     of 200 in about 0.4 s and passes its end by about half a hundredth of the distance;

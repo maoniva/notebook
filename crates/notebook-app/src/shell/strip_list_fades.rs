@@ -8,7 +8,7 @@ impl NotebookShell {
     pub(super) fn strip_list_fades(&self) -> Option<StripListFades> {
         let state = self
             .host_state
-            .filter(|_| self.sidebars.strip.is_some() && self.notes_sidebar_shows())?;
+            .filter(|_| self.sidebars.laid_out_strip().is_some() && self.notes_sidebar_shows())?;
         let place = self
             .notes_sidebar_place()
             .map(super::sidebars::place_in_own_coordinates)?;
