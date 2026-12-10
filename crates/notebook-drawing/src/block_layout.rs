@@ -64,7 +64,7 @@ pub enum BlockDrawing {
 }
 
 /// A block laid out in a text layout environment: its text as laid out, where the text sits in the block, and what
-/// is drawn beside it for its kind.
+/// is drawn beside it for its kind. It keeps what it last drew, which its equality ignores.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BlockLayout {
     paragraph: ParagraphLayout,
@@ -219,29 +219,19 @@ impl BlockLayout {
         let mut display_list = DisplayList::new();
         let text_origin = Point::new(f32::from(self.text_left), f32::from(self.text_top));
         let selection_rects = self.selection_rects(drawn.selected.as_ref());
-        match &self.look {
-            Look::Text => {}
-            Look::SectionBreak { .. } if drawn.selected.is_some() => {}
-            Look::SectionBreak {
-                divider_width,
-                divider_thickness,
-            } => {
-                fill_selection(
-                    &selection_rects,
-                    text_origin,
-                    theme.selection,
-                    &mut display_list,
-                );
-                display_list.push(DisplayItem::FillRect {
-                    rect: self.divider(text_origin, *divider_width, *divider_thickness),
-                    colour: theme.separator,
-                });
-                return display_list;
-            }
-            Look::Bullet { .. } | Look::Numbered { .. } | Look::Checkbox { .. } => {
-                self.draw_marker(text_origin, theme, &mut display_list);
-            }
+        if let Look::SectionBreak {
+            divider_width,
+            divider_thickness,
+        } = &self.look
+            && drawn.selected.is_none()
+        {
+            display_list.push(DisplayItem::FillRect {
+                rect: self.divider(text_origin, *divider_width, *divider_thickness),
+                colour: theme.separator,
+            });
+            return display_list;
         }
+        self.draw_marker(text_origin, theme, &mut display_list);
         let checked = matches!(self.look, Look::Checkbox { checked: true });
         let colours = theme.text_colours(checked);
         self.paragraph

@@ -79,9 +79,6 @@ impl NotebookShell {
 
     /// The blocks whose drawing ran for the last frame, in the order they were drawn; the others in the viewport were
     /// drawn as their layouts kept them.
-    ///
-    /// A block drawn again looks like one drawn as it was kept, so this is how a test sees that a frame draws only
-    /// the blocks that changed.
     #[must_use]
     pub fn blocks_drawn_again(&self) -> &[BlockId] {
         &self.last_frame.blocks_drawn_again
@@ -198,20 +195,19 @@ impl NotebookShell {
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
         let contents = self.viewport_contents(&moved);
-        let drawn_viewport = self
+        let (drawn_viewport, blocks) = self
             .view
             .as_ref()
-            .map(|view| draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents))
+            .map(|view| {
+                let drawn = draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);
+                (drawn, view.blocks_in_viewport())
+            })
             .unwrap_or_default();
         let DrawnViewport {
             display_list: mut drawn,
             places,
             drawn_again,
         } = drawn_viewport;
-        let blocks = self
-            .view
-            .as_ref()
-            .map_or_else(Vec::new, NotebookView::blocks_in_viewport);
         let selection_rects = filled_with(&drawn, picture.theme.selection);
         let found_word_rects = filled_with(&drawn, picture.theme.found_word);
         let lifted_item = list_drag.lifted_item.and_then(|item| {

@@ -68,7 +68,7 @@ impl NotebookShell {
 
 impl NotebookShell {
     fn view_holds_the_loaded_blocks(&self) -> bool {
-        self.run_laid_out_of_revision == Some(self.library.loaded_blocks_revision())
+        self.loaded_blocks_revision_of_laid_out_run == Some(self.library.loaded_blocks_revision())
     }
 
     fn lay_out_run(&mut self, environment: TextLayoutEnvironment, laying_out: LayingOut) {
@@ -80,7 +80,7 @@ impl NotebookShell {
             self.view = self.open_view(environment, run);
             self.note_current_notebook();
         }
-        self.run_laid_out_of_revision = Some(self.library.loaded_blocks_revision());
+        self.loaded_blocks_revision_of_laid_out_run = Some(self.library.loaded_blocks_revision());
     }
 
     pub(super) fn lay_out_loaded_blocks(

@@ -13,8 +13,8 @@ impl NotebookShell {
             return;
         }
         let hides = self.sidebars_the_menu_bar_hides();
-        if self.sidebars.menu_bar_asked != Some(hides) {
-            self.sidebars.menu_bar_asked = Some(hides);
+        if self.sidebars.menu_bar_hides != Some(hides) {
+            self.sidebars.menu_bar_hides = Some(hides);
             let menus = part_timing::time_part(MAKE_MENU_BAR, || menu_bar_menus(hides));
             self.requests.push(HostRequest::SetMenuBar(menus));
         }

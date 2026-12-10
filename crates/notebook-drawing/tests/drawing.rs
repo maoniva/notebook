@@ -303,6 +303,30 @@ fn a_block_drawn_again_with_another_selection_found_word_or_theme_shows_it() {
 }
 
 #[test]
+fn a_block_drawn_as_it_was_kept_moves_with_the_scrolling() {
+    let (view, layouts) = laid_out_alone(&block(Kind::Body, 0, "Plain"), None);
+    let text_origin_at = |scroller_fraction| {
+        let picture = ViewportPicture {
+            scroller_fraction,
+            ..PICTURE
+        };
+        let contents = ViewportContents {
+            selection: None,
+            found_word: None,
+            moved: &[],
+        };
+        let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
+        match drawn.display_list.items() {
+            [DisplayItem::GlyphRun(glyph_run)] => (glyph_run.origin, drawn.drawn_again.len()),
+            items => panic!("one glyph run is drawn, not {items:?}"),
+        }
+    };
+
+    assert_eq!(text_origin_at(0.0), (Point::new(20.0, 106.0), 1));
+    assert_eq!(text_origin_at(0.5), (Point::new(20.0, 105.5), 0));
+}
+
+#[test]
 fn a_highlight_fills_behind_its_text_in_the_themes_highlight() {
     let highlight = "Colour { red: 255, green: 236, blue: 153, alpha: 255 }";
     assert_eq!(

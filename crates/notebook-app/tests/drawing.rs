@@ -44,5 +44,9 @@ fn the_frame_after_a_key_draws_again_only_the_block_typed_in() {
     let caret = host.app().selection().expect("the caret is placed").head;
     assert_eq!(drawn_at_first, [34, 35]);
     assert_eq!(place_in_small_library(caret.block), 35);
-    assert_eq!(places(host.app().blocks_drawn_again()), [35]);
+    assert_eq!(
+        places(host.app().blocks_drawn_again()),
+        [35],
+        "a block drawn again looks like one drawn as it was kept, so only this accessor tells them apart"
+    );
 }
