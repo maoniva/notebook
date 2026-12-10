@@ -104,6 +104,24 @@ fn a_linux_script_putting_a_finger_down_on_a_control_is_not_run_as_one_only_the_
 }
 
 #[test]
+fn a_script_kept_on_the_test_host_is_not_run_and_says_so() {
+    let output_folder = new_output_folder("kept-on-the-test-host");
+    let script = Path::new(SCRIPTS_FOLDER).join("scroll-large-library-to-start.script");
+
+    let output = run_driver(&[&script, &output_folder]);
+
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!(
+            "{}: not run: the script's scene keeps it on the test host\n",
+            script.display()
+        )
+    );
+    assert!(!output_folder.exists());
+}
+
+#[test]
 fn a_script_asking_for_reduced_motion_is_not_run_and_says_so() {
     assert_not_run(
         &Path::new(SCRIPTS_FOLDER)

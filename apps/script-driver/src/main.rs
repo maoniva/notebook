@@ -134,6 +134,9 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         );
         return ExitCode::from(NOT_RUN_ON_SEVERAL_DEVICES);
     }
+    if result == Ok(Some(PassedOver::KeptOnTheTestHost)) {
+        not_run = Some("the script's scene keeps it on the test host".to_owned());
+    }
     if result == Ok(Some(PassedOver::PageOfControls)) {
         not_run = Some(
             "the script runs on a page of the kit's controls, which only the test host shows"
