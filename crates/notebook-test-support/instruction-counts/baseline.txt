@@ -16,6 +16,6 @@ saving | 4196904 | a sidebar's spring at rest at its goal works out nothing, in 
 scrolling-the-note-list | 51088171 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 scrolling-the-notebook-view | 71505556 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 searching | 40558270 | the kit no longer offers each event to wrapped controls, nor walks the view tree to find, drain, advance and describe them (#599), as one run of the job on b462fbd7 counted
-splitting-a-block | 3596753 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
+splitting-a-block | 3558615 | describing the views takes fewer instructions since a view's role is read by a function as its label is (#652), which takes the count past the 1% allowed; it was already 0.95% under before that, at dd7792f0
 switching-notebooks | 13878035 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 typing-a-key | 4299829 | the kit no longer offers each event to wrapped controls, nor walks the view tree to find, drain, advance and describe them (#599)
