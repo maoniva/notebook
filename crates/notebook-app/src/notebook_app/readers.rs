@@ -98,15 +98,6 @@ impl NotebookApp {
         self.shell().drawn_toolbar()
     }
 
-    /// Where the last frame drew the raised fill of the toolbar's chosen heading, as it slides from one segment to
-    /// another, or `None` when it drew no toolbar or no heading is chosen.
-    ///
-    /// A frame holds the fill as one rounded rectangle among many, so this is how a script sees it slide.
-    #[must_use]
-    pub fn drawn_chosen_heading(&self) -> Option<Rect> {
-        self.shell().drawn_chosen_heading()
-    }
-
     /// How opaque the app put the toolbar in the last frame, from 0 for not drawn to 255 for drawn whole, as it fades
     /// in and out.
     ///
@@ -117,13 +108,12 @@ impl NotebookApp {
         self.shell().drawn_toolbar_opacity()
     }
 
-    /// The controls the last frame drew, the toolbar's and the new note control, each by the name of its action,
-    /// with where it is.
+    /// Where the last frame drew the new note control, or `None` when it drew none.
     ///
-    /// A frame holds the controls as shapes and glyphs, so this is how a script finds a control to press.
+    /// A frame holds the control as shapes, so this is how a script finds it to press.
     #[must_use]
-    pub fn drawn_controls(&self) -> Vec<(&'static str, Rect)> {
-        self.shell().drawn_controls()
+    pub fn drawn_new_note_control(&self) -> Option<Rect> {
+        self.shell().drawn_new_note_control()
     }
 
     /// Whether the last frame drawn was the one before it, kept as it was while the blocks of a far place were

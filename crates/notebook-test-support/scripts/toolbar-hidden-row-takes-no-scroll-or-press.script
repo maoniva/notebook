@@ -1,0 +1,49 @@
+# A toolbar that fades out takes no scroll and no press, and starts at its row's leading end when it next shows.
+#
+# The bar, 296 wide at 320, holds a row of 326, so bold starts at 119 and moves left as the row scrolls by up to 30.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop
+app area 320 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+click at 60 268
+click at 60 268
+refresh
+scroll 1 lines right at 150 230
+refresh
+expect control for bold at 93 217, 26 by 26
+
+# Escape hides it, and it starts to fade. A scroll over it leaves its row where it was, as the toolbar drawn again
+# halfway through its fade shows.
+press keys for cancel
+refresh
+expect no toolbar
+wait 30 ms
+refresh
+scroll 30 pixels left at 150 230
+refresh
+right click at 60 268
+refresh
+expect control for bold at 93 217, 26 by 26
+
+# A press of bold held as the toolbar hides runs nothing as it lifts.
+press at 106 230
+press keys for cancel
+refresh
+expect no toolbar
+release at 106 230
+refresh
+expect note 1 blocks body "Lunch with Sam on March 14 at noon."
+
+# Faded out wholly and shown again, the row is back at its leading end.
+wait 400 ms
+refresh
+expect toolbar opacity 0
+right click at 60 268
+refresh
+expect control for bold at 119 217, 26 by 26
+refresh
+expect no frame

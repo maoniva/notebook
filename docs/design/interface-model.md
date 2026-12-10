@@ -440,7 +440,8 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 
 | State | Owner | Why it is not in the model |
 |---|---|---|
-| Hover, a pressed control, the row's scroll offset, the more menu, where the toolbar was placed, whether the clipboard holds a paste | `Toolbar` in `notebook-toolbar`, held by the shell's `ShownToolbar` | Private to a control: no rule outside the toolbar reads it |
+| Hover, a pressed control and the row's scroll offset | The kit's views of the toolbar's bar | Private to a control |
+| The more menu, where the toolbar was placed, whether the clipboard holds a paste | `Toolbar` in `notebook-toolbar`, held by the shell's `ShownToolbar` | Private to a control: no rule outside the toolbar reads it |
 | The new note control's fade | `NewNoteControl` | Private to a control |
 | A press being dragged, its first unit, the click count | `PointerSelecting`, which holds a `ClickCounting` | Raw gestures; what they mean reaches the model as `Press` and `DragSelection` |
 | A list marker pressed or held, the pointer, the slides and the settling | `ListDragging` | A gesture and its animation; the model holds only which item is lifted |

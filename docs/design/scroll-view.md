@@ -7,8 +7,8 @@ prototype answered the questions about the platforms first (`docs/research/scrol
 
 The scroll view is a view of the kit's view tree, `scroll_view`, built by ticket #332 (spec #308); its first user is
 the kit's list of rows by key on ControlsApp's list page. Under it lies the kit's scroller, `ScrollView`, which
-tickets #103 and #104 built for the toolbar's row and the notebook view; those two still hold one directly until they
-move onto the tree. The contract's side is written into `docs/design/host-contract.md`, "Scrolling", which matches
+tickets #103 and #104 built for the toolbar's row and the notebook view; the toolbar's row is on the tree (#602), and
+the notebook view still holds one directly until it moves there. The contract's side is written into `docs/design/host-contract.md`, "Scrolling", which matches
 this note.
 
 ## Named scrollers in the contract
@@ -173,8 +173,8 @@ the adapters, the test-only crate and the tools from naming a host's scroller.
 
 ## The kit's scroller under it
 
-`interface_kit::ScrollView` is one scrolled region as a control, which the scroll view holds and which the toolbar's
-row and the notebook view still hold directly. It hides which of the two ways the host scrolls, so the code above it
+`interface_kit::ScrollView` is one scrolled region as a control, which the scroll view holds and which the
+notebook view still holds directly. It hides which of the two ways the host scrolls, so the code above it
 reads one offset.
 
 ```rust
@@ -271,15 +271,14 @@ area and whose content length is the notebook height with its margins. On top of
 
 ## The toolbar's row on it
 
-This section and the next describe the toolbar's row and the notebook view on the kit's scroller, `ScrollView`, as
-tickets #103 and #104 built them; neither is on the view tree's scroll view yet (`docs/not-yet.md`).
+This section describes the toolbar's row as ticket #103 built it, on the kit's scroller, `ScrollView`, and the next the
+notebook view as #104 did. The notebook view is not on the view tree's scroll view yet (`docs/not-yet.md`). The row is:
+its bar is the kit's `scrolled_bar` (#602), so the kit places the scroller, a hidden toolbar's bar is out of the
+person's reach, which removes it, and a bar set up afresh starts at its leading end.
 
-The row keeps laying out, hit testing and drawing its controls. Its own drag (`Press::dragging`, `scrolled`) goes,
-and a `ScrollView` named `toolbar row`, sideways, with no scroll bar, holds how far it is scrolled. The toolbar
-calls `place` with the bar's rectangle and the row's content width each time it is placed, `hide` when it hides,
-and `move_to(0.0, Jump)` where it goes back to its leading end. A press on a control still goes to the row. A drag
-that becomes a scroll reaches it as `Cancel`: from the host, whose scroller's pan cancels the touch, or from the app,
-when the row's scroll view takes a finger's drag with `AppMomentum`. A mouse's press never scrolls the row.
+The scroller is named `toolbar row`, sideways, with no scroll bar. A drag that becomes a scroll lets go of the control
+it pressed, whether the host's scroller takes the touch or, with `AppMomentum`, the kit's scroll view does. A mouse's
+press never scrolls the row.
 
 ## Scripts, the test host and the driven windows
 

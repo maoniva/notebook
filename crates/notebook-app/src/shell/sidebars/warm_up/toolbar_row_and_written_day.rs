@@ -7,8 +7,7 @@ use notebook_info_sidebar::{
 };
 use notebook_model::Formats;
 use notebook_toolbar::{
-    SelectionHolds, TOOLBAR_ROW_SCROLLER, ToolbarBarLook, ToolbarState, toolbar_bar,
-    toolbar_control_names,
+    SelectionHolds, TOOLBAR_ROW_SCROLLER, Toolbar, ToolbarState, still_toolbar_bar,
 };
 
 use super::{Pointed, PointedToolbarControl, ToolbarControl, ToolbarWidth, sample_notes};
@@ -26,36 +25,33 @@ impl NotebookShell {
         display_list: &mut DisplayList,
     ) {
         let whole_width = toolbar_width(state);
-        let look = ToolbarBarLook {
-            theme: theme_for(state),
-            abilities: state.abilities,
-            state: ToolbarState {
-                formats: Formats::BOLD,
-                can_undo: true,
-                selection: SelectionHolds::Characters,
-                ..ToolbarState::default()
-            },
-            room_width: match width {
-                ToolbarWidth::Whole => whole_width,
-                ToolbarWidth::Half => whole_width / 2.0,
-            },
+        let toolbar_state = ToolbarState {
+            formats: Formats::BOLD,
+            can_undo: true,
+            selection: SelectionHolds::Characters,
+            ..ToolbarState::default()
         };
-        let mut toolbar = self.still_toolbar(&look, state);
+        let room_width = match width {
+            ToolbarWidth::Whole => whole_width,
+            ToolbarWidth::Half => whole_width / 2.0,
+        };
+        let toolbar = self.toolbar_for_warm_up(state, toolbar_state, room_width);
+        let mut still_bar = self.still_bar(&toolbar, state);
         if let Some(PointedToolbarControl { how, control }) = pointed {
             let place = match control {
                 ToolbarControl::First => 0,
                 ToolbarControl::Second => 1,
             };
-            let names = toolbar_control_names(&look);
+            let names = toolbar.control_names();
             if let Some(name) = names.get(place).or_else(|| names.first()) {
                 let found = match how {
-                    Pointed::Hovered => toolbar.show_hovered(name),
-                    Pointed::Held => toolbar.show_held(name),
+                    Pointed::Hovered => still_bar.show_hovered(name),
+                    Pointed::Held => still_bar.show_held(name),
                 };
                 debug_assert!(found, "the toolbar's bar shows the control `{name}`");
             }
         }
-        toolbar.draw(display_list);
+        still_bar.draw(display_list);
     }
 
     pub(super) fn draw_toolbar_row_scrolled(
@@ -64,29 +60,35 @@ impl NotebookShell {
         display_list: &mut DisplayList,
     ) {
         let theme = theme_for(state);
-        let look = ToolbarBarLook {
-            theme,
-            abilities: state.abilities,
-            state: ToolbarState::default(),
-            room_width: toolbar_width(state) / 2.0,
-        };
+        let toolbar =
+            self.toolbar_for_warm_up(state, ToolbarState::default(), toolbar_width(state) / 2.0);
         let a_control = theme
             .for_pointer(state.abilities.primary_pointer)
             .sizes
             .control_size;
         let scrolled_back = f64::from(theme.sizes.control_size) - PART_OF_A_CONTROL;
-        let mut toolbar = self.still_toolbar(&look, state);
+        let mut still_bar = self.still_bar(&toolbar, state);
         for scrolled_by in [f64::from(a_control), f64::from(a_control) - scrolled_back] {
-            let scrolled = toolbar.scroll_to(TOOLBAR_ROW_SCROLLER, scrolled_by);
+            let scrolled = still_bar.scroll_to(TOOLBAR_ROW_SCROLLER, scrolled_by);
             debug_assert!(scrolled, "the toolbar's bar keeps its row's scroller");
-            toolbar.draw(display_list);
+            still_bar.draw(display_list);
         }
     }
 
-    fn still_toolbar(&mut self, look: &ToolbarBarLook, state: HostState) -> StillViews<()> {
-        StillViews::new(state.area, self.frame_time, || {
-            toolbar_bar(&mut self.fonts, look)
-        })
+    fn toolbar_for_warm_up(
+        &mut self,
+        state: HostState,
+        toolbar_state: ToolbarState,
+        room_width: f32,
+    ) -> Toolbar {
+        let mut toolbar = Toolbar::new(&mut self.fonts, theme_for(state), state.abilities);
+        toolbar.show_state(&mut self.fonts, toolbar_state);
+        toolbar.arrange_within(room_width);
+        toolbar
+    }
+
+    fn still_bar(&self, toolbar: &Toolbar, state: HostState) -> StillViews<()> {
+        StillViews::new(state.area, self.frame_time, || still_toolbar_bar(toolbar))
     }
 
     pub(super) fn open_written_day_calendar_for_warm_up(&mut self, time: HostTime) {

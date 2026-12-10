@@ -91,7 +91,7 @@ enum AppNews {
     WrittenDateCancelled,
     WrittenDaySet(CalendarDay),
     NoteActionsDialogAnswered(DialogAnswer),
-    ToolbarPointer(PointerEvent, HostTime),
+    ToolbarControlPressed(&'static str),
     EditMenuAsked,
     AnyPointer(PointerEvent, HostTime),
     StripPanStarted(HostTime),
@@ -179,8 +179,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteActionsDialogAnswered(answer) => {
             shell.borrow_mut().answer_note_actions_dialog(&answer);
         }
-        AppNews::ToolbarPointer(pointer, time) => {
-            shell.borrow_mut().take_toolbar_pointer(&pointer, time);
+        AppNews::ToolbarControlPressed(control) => {
+            shell.borrow_mut().press_toolbar_control(control);
         }
         AppNews::EditMenuAsked => shell.borrow_mut().ask_for_edit_menu(),
         AppNews::AnyPointer(pointer, time) => shell.borrow_mut().follow_any_pointer(&pointer, time),
@@ -233,7 +233,7 @@ fn root(values: &RootValues) -> View<AppNews> {
             |props| sidebar_views::beside_panels(&props),
         )
         .style(WHOLE_AREA),
-        component("toolbar", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
+        component("toolbar views", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
         values.chrome.covered_top_view(),
     ])
     .named(ROOT_VIEW_AND_MAIN_CONTROL)

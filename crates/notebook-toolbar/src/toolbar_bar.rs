@@ -1,143 +1,195 @@
 use geometry::Point;
-use host_contract::{HostAbilities, PointerKind};
+use host_contract::{HitKind, ScrollerName};
 use interface_kit::{
-    BarButtonContent, BarItemSized, BarScroll, BarSegment, Theme, View, bar_button, bar_divider,
-    bar_segmented_control, bar_size, scrolled_bar,
+    BarScroll, BarSegment, ControlState, ControlStates, ListRows, PasteControlLook, Role, Style,
+    Theme, View, bar_button, bar_divider, bar_items_by_key, bar_segmented_control, column,
+    scrolled_bar,
 };
-use reactive_values::Reactive;
-use text_layout::Fonts;
+use reactive_values::{Reactive, Readable};
 
-use crate::bar_controls::{BarControl, controls_for};
-use crate::controls::ControlFace;
-use crate::{TOOLBAR_ROW_SCROLLER, ToolbarState};
+use crate::bar_controls::Press;
+use crate::toolbar::{Toolbar, ToolbarCounts};
+use crate::toolbar_items::{ItemShown, ShownControl, ToolbarItem};
 
-const SEGMENTED_CONTROL_SHOWING: u32 = 0;
+/// The name of the scroller of the toolbar's row.
+pub const TOOLBAR_ROW_SCROLLER: ScrollerName = ScrollerName("toolbar row");
 
-/// How the toolbar's bar looks while nothing changes it: its theme, the abilities of the host it is for, the state its
-/// controls show, and the most room across it has.
+/// What the views of the toolbar's bar read, each value made in the current scope and written by [`Self::stamp`], but
+/// for how far the row is scrolled, which the bar writes.
 #[derive(Clone, Copy, Debug)]
-pub struct ToolbarBarLook {
-    /// The theme, which the bar sizes for the host's primary pointer.
-    pub theme: Theme,
-    /// What the host does, which says which controls the bar holds.
-    pub abilities: HostAbilities,
-    /// What the controls show, and which of them apply.
-    pub state: ToolbarState,
-    /// The most the bar may be across, which with a finger is how wide it is.
-    pub room_width: f32,
+pub struct ToolbarBarValues {
+    theme: Reactive<Theme>,
+    top_left: Reactive<Point>,
+    width: Reactive<f32>,
+    items: Reactive<Vec<ToolbarItem>>,
+    menu_open: Reactive<bool>,
+    counts: Reactive<ToolbarCounts>,
+    row_offset: Reactive<f64>,
+    paste_control: Reactive<Option<PasteControlLook>>,
 }
 
-/// The names of the bar's controls for a look, from the leading end, each the name of its view.
-///
-/// # Panics
-///
-/// As [`toolbar_bar`] does.
-#[must_use]
-pub fn toolbar_control_names(look: &ToolbarBarLook) -> Vec<&'static str> {
-    shown_controls(look)
-        .iter()
-        .map(|shown| shown.listed.name)
-        .collect()
-}
-
-/// The toolbar's bar with one look, as the kit's bar views at the app area's top left corner, whose controls
-/// take presses that do nothing.
-///
-/// Each control's view has the control's name, and the bar scrolls by the scroller [`TOOLBAR_ROW_SCROLLER`].
-///
-/// # Panics
-///
-/// If a control names no action from the action table.
-pub fn toolbar_bar(fonts: &mut Fonts, look: &ToolbarBarLook) -> View<()> {
-    let theme = look.theme.for_pointer(look.abilities.primary_pointer);
-    let controls: Vec<ShownInBar> = shown_controls(look)
-        .into_iter()
-        .map(|control| ShownInBar {
-            control,
-            content: control.content(fonts, &theme, look.state),
-        })
-        .collect();
-    let groups: Vec<&[ShownInBar]> = controls
-        .chunk_by(|one, next| one.control.listed.group == next.control.listed.group)
-        .collect();
-    let mut sizes = Vec::new();
-    let mut items = Vec::new();
-    for (place, group) in groups.into_iter().enumerate() {
-        if place > 0 {
-            sizes.push(BarItemSized::Divider);
-            items.push(bar_divider(theme));
-        }
-        if matches!(group[0].control.listed.face, ControlFace::Segment(_)) {
-            sizes.push(BarItemSized::SegmentedControl {
-                segments: u16::try_from(group.len()).unwrap_or(u16::MAX),
-            });
-            items.push(segmented_control(group, &theme, look.state));
-        } else {
-            for shown in group {
-                sizes.push(BarItemSized::Button(&shown.content));
-                items.push(button(shown, &theme, look.state));
-            }
+impl ToolbarBarValues {
+    /// The values of a bar that holds nothing yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            theme: Reactive::new("toolbar theme", Theme::LIGHT),
+            top_left: Reactive::new("toolbar top left", Point::new(0.0, 0.0)),
+            width: Reactive::new("toolbar width", 0.0),
+            items: Reactive::new("toolbar items", Vec::new()),
+            menu_open: Reactive::new("toolbar menu open", false),
+            counts: Reactive::new("toolbar counts", ToolbarCounts::default()),
+            row_offset: Reactive::new("toolbar row offset", 0.0),
+            paste_control: Reactive::new("toolbar paste control", None),
         }
     }
-    let whole_width = bar_size(&theme, &sizes).width;
-    let width = match look.abilities.primary_pointer {
-        PointerKind::Finger => look.room_width,
-        PointerKind::Mouse | PointerKind::Pen => whole_width.min(look.room_width),
-    };
+
+    /// Makes the bar look as `toolbar` does, with the platform's paste control, where the platform draws it, in the
+    /// look `paste_control`, or none.
+    pub fn stamp(self, toolbar: &Toolbar, paste_control: Option<PasteControlLook>) {
+        self.theme.set(toolbar.theme);
+        self.top_left.set(toolbar.rect().origin);
+        self.width.set(toolbar.size().width);
+        self.items
+            .set_when_changed(|held| *held == toolbar.items, || toolbar.items.clone());
+        self.menu_open.set(toolbar.open_menu().is_some());
+        self.counts.set(toolbar.counts);
+        self.paste_control.set(paste_control);
+    }
+
+    /// How far along from its leading end the bar has scrolled its row.
+    #[must_use]
+    pub const fn row_offset(self) -> Reactive<f64> {
+        self.row_offset
+    }
+}
+
+impl Default for ToolbarBarValues {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The toolbar's bar as `toolbar` looks, whose controls take presses that do nothing, for views mounted apart from the
+/// app's, such as the renderer's warm-up's.
+///
+/// They are the views the toolbar shows. Each control's view has the control's name, and the bar scrolls by the
+/// scroller [`TOOLBAR_ROW_SCROLLER`].
+#[must_use]
+pub fn still_toolbar_bar(toolbar: &Toolbar) -> View<()> {
+    let values = ToolbarBarValues::new();
+    values.stamp(toolbar, None);
+    bar_of_controls(values, |_| ())
+}
+
+pub fn bar_of_controls<A: Clone + 'static>(
+    values: ToolbarBarValues,
+    control_pressed: fn(&'static str) -> A,
+) -> View<A> {
+    let items = bar_items_by_key(
+        "toolbar item",
+        values.items,
+        ListRows {
+            key_of: |item: &ToolbarItem| item.key,
+            props: ItemProps {
+                values,
+                control_pressed,
+            },
+            set_up: |_, item, props| item_view(item, props),
+            on_press: None,
+            on_menu: None,
+        },
+    );
     scrolled_bar(
-        theme,
-        Point::new(0.0, 0.0),
+        values.theme,
+        values.top_left,
         u8::MAX,
         BarScroll {
             scroller: TOOLBAR_ROW_SCROLLER,
-            width,
-            offset_kept_in: None,
-            leading_end_jump_count: 0,
+            width: values.width,
+            offset_kept_in: Some(values.row_offset),
+            leading_end_jump_count: values.counts.map(|counts| counts.leading_end_jumps),
         },
         items,
     )
+    .named("toolbar")
+    .describe(Role::Group, "Toolbar")
+    .hit_kind_throughout(HitKind::Toolbar)
 }
 
-struct ShownInBar {
-    control: BarControl,
-    content: BarButtonContent,
+struct ItemProps<A> {
+    values: ToolbarBarValues,
+    control_pressed: fn(&'static str) -> A,
 }
 
-fn shown_controls(look: &ToolbarBarLook) -> Vec<BarControl> {
-    controls_for(look.abilities)
-        .into_iter()
-        .filter(|control| control.shows_in_row(look.state))
-        .collect()
+impl<A> Clone for ItemProps<A> {
+    fn clone(&self) -> Self {
+        *self
+    }
 }
 
-fn button(shown: &ShownInBar, theme: &Theme, state: ToolbarState) -> View<()> {
-    let standing = shown.control.standing(state);
-    bar_button(
-        shown.control.listed.name,
-        *theme,
-        shown.content.clone(),
-        standing.on,
-        standing.enabled,
+impl<A> Copy for ItemProps<A> {}
+
+fn item_view<A: Clone + 'static>(item: Reactive<ToolbarItem>, props: ItemProps<A>) -> View<A> {
+    match item.with(|item| item.shown.clone()) {
+        ItemShown::Divider => bar_divider(props.values.theme),
+        ItemShown::Button(control) => column((button(item, &control, props),)).style(Style {
+            shrink: 0.0,
+            ..Style::COLUMN
+        }),
+        ItemShown::Headings(segments) => headings(item, segments, props),
+    }
+}
+
+fn button<A: Clone + 'static>(
+    item: Reactive<ToolbarItem>,
+    shown: &ShownControl,
+    props: ItemProps<A>,
+) -> View<A> {
+    let control = shown.control;
+    let name = control.listed.name;
+    let view = bar_button(
+        name,
+        props.values.theme,
+        item.map(|item| button_of(item).content.clone()),
+        item.map(|item| button_of(item).standing.on),
+        item.map(|item| button_of(item).standing.enabled),
     )
-    .on_release(())
+    .on_release((props.control_pressed)(name));
+    match control.press {
+        Press::PlatformPaste => view.platform_paste_control_over(props.values.paste_control),
+        Press::More => view.describe_states_from(props.values.menu_open, |open| {
+            ControlStates::NONE.with_if(ControlState::Expanded, *open)
+        }),
+        Press::Run(_) | Press::List => view,
+    }
 }
 
-fn segmented_control(group: &[ShownInBar], theme: &Theme, state: ToolbarState) -> View<()> {
-    let chosen = group
-        .iter()
-        .position(|shown| shown.control.standing(state).on);
-    let segments = group
-        .iter()
-        .map(|shown| BarSegment {
-            name: shown.control.listed.name,
-            content: shown.content.clone(),
-            action: (),
+const fn button_of(item: &ToolbarItem) -> &ShownControl {
+    item.button()
+        .expect("an item keeps its key, and a button's key is never another kind of item's")
+}
+
+fn headings<A: Clone + 'static>(
+    item: Reactive<ToolbarItem>,
+    segments: Vec<ShownControl>,
+    props: ItemProps<A>,
+) -> View<A> {
+    let segments = segments
+        .into_iter()
+        .map(|segment| {
+            let name = segment.control.listed.name;
+            BarSegment {
+                name,
+                content: segment.content,
+                action: (props.control_pressed)(name),
+            }
         })
         .collect();
     bar_segmented_control(
-        *theme,
-        Reactive::new("toolbar heading", chosen),
-        SEGMENTED_CONTROL_SHOWING,
+        props.values.theme,
+        item.map(ToolbarItem::chosen_heading),
+        props.values.counts.map(|counts| counts.fresh_showings),
         segments,
     )
 }

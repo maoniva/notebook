@@ -363,7 +363,7 @@ impl NotebookShell {
     }
 
     pub(crate) fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.drain_scroll_requests();
+        self.drain_notebook_scroll_requests();
         self.drain_sidebar_requests();
         self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);

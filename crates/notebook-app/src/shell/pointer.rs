@@ -92,7 +92,7 @@ impl NotebookShell {
         time: HostTime,
     ) {
         self.hide_toolbar_for_finger_pressed_on_a_sidebar(pointer);
-        self.follow_mouse_hover_over_the_strip_side_panes(pointer, time);
+        self.follow_mouse_hover_where_no_leaf_lies(pointer, time);
     }
 
     fn hide_toolbar_for_finger_pressed_on_a_sidebar(&mut self, pointer: &PointerEvent) {
@@ -139,14 +139,11 @@ impl NotebookShell {
         }
     }
 
-    fn follow_mouse_hover_over_the_strip_side_panes(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-    ) {
+    fn follow_mouse_hover_where_no_leaf_lies(&mut self, pointer: &PointerEvent, time: HostTime) {
         if is_mouse_enter_or_move(pointer)
             && !self.mouse_button_held
-            && self.strip_side_panes_hold(pointer.position)
+            && (self.strip_side_panes_hold(pointer.position)
+                || self.toolbar_contains(pointer.position))
         {
             self.follow_mouse_hover(pointer.position, time);
         }

@@ -39,14 +39,6 @@ enum ViewportMove {
 }
 
 impl NotebookViewScrolling {
-    pub(super) const fn scroll_view(&self) -> &ScrollView {
-        &self.scroll_view
-    }
-
-    pub(super) const fn scroll_view_mut(&mut self) -> &mut ScrollView {
-        &mut self.scroll_view
-    }
-
     fn bounce(&self, view: &NotebookView) -> i32 {
         self.bounce_at(self.scroll_view.offset(), view)
     }
@@ -168,12 +160,26 @@ impl NotebookShell {
         scrolling.followed_viewport_offset = Some(viewport_offset);
     }
 
+    pub(super) fn drain_notebook_scroll_requests(&mut self) {
+        let scroll_view = &mut self.notebook_view_scrolling.scroll_view;
+        scroll_view.drain_requests(&mut self.requests);
+        self.wakes.momentum = scroll_view.wake_at();
+    }
+
+    pub(super) fn wake_notebook_scroll_view(&mut self, time: HostTime) -> bool {
+        let wake = HostEvent {
+            time,
+            kind: HostEventKind::Wake,
+        };
+        self.notebook_view_scrolling
+            .scroll_view
+            .handle_event(&wake)
+            .taken
+    }
+
     pub(super) fn take_scroller_move(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         if matches!(event.kind, HostEventKind::Wake) {
             return None;
-        }
-        if self.toolbar_row_scroll_view_takes(event) {
-            return Some(EventOutcome::Handled);
         }
         self.notebook_view_scroller_takes(event)
     }
@@ -200,7 +206,7 @@ impl NotebookShell {
         Some(self.follow_new_note_pull(motion, event.time))
     }
 
-    pub(super) fn offer_scroll_to_toolbar_row_then_notebook_view_then_sidebars(
+    pub(super) fn offer_scroll_to_notebook_view_then_sidebars(
         &mut self,
         scroll: ScrollEvent,
         time: HostTime,
@@ -209,9 +215,6 @@ impl NotebookShell {
             time,
             kind: HostEventKind::Scroll(scroll),
         };
-        if self.toolbar_row_scroll_view_takes(&event) {
-            return;
-        }
         if scroll.phase != ScrollPhase::FingerStart && !self.scroll_may_be_a_swipe(&scroll) {
             self.hide_toolbar();
             self.rest_chrome_for_scroll(time);

@@ -277,7 +277,7 @@ no selection drawn`, `expect found word drawn` and `expect no found word drawn`,
 and `expect focus on <control> not drawn`, and `expect toolbar at`. `expect frame like`, `expect over the selection
 like` and the device pixel expectations draw it into pixels. `expect blocks drawn` passes when the frame drew a glyph
 run labelled with a block.
-`expect paper in place of blocks` and `expect chosen heading at` still read the app's records (`docs/not-yet.md`), and those
+`expect paper in place of blocks` still read the app's records (`docs/not-yet.md`), and those
 that say a state rather than a drawing stay on the app: `expect viewport offset`, `expect bounce`, `expect no toolbar` (the toolbar is not shown
 taking presses, though it may still be drawn fading out), `expect
 toolbar controls` and the sidebars' places. `expect control for`, its `ink at` form, and `press control for` and
@@ -335,7 +335,7 @@ them out, before clips, fades and scalings, and checks:
   bounce, since the app's record still names the blocks a bounce moves out of the viewport (#374);
 - the caret the app records (`NotebookApp::drawn_caret`) against a caret filled in the ink at that rectangle;
 - the toolbar the app records shown, while its opacity is above 0, against a rounded rectangle in the row fill with
-  its shadow at that rectangle, and each control the app records inside it (`NotebookApp::drawn_controls`) against
+  its shadow at that rectangle, and each control the app describes wholly inside it against
   an item laid out inside the control's rectangle, but for the platform's paste control, which the host draws;
 - each sidebar that shows beside the notebook view, while its chrome is not faded to nothing, against a fill of the
   paper at the rectangle it shows, to a hundredth of a pixel; and each sidebar that shows on the strip against a fill

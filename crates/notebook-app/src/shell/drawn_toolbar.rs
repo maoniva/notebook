@@ -1,27 +1,33 @@
-use drawing::Colour;
 use geometry::{Rect, Scaling};
-use host_contract::PlatformPasteControl;
-use interface_kit::{ControlDescriptions, PlacedRow};
-use notebook_toolbar::{MoreMenu, Toolbar, ToolbarComingAndGoing};
+use interface_kit::PasteControlLook;
+use notebook_toolbar::{MoreMenu, Toolbar, ToolbarBarValues, ToolbarComingAndGoing};
 
 use super::NotebookShell;
 use super::toolbar::DrawnToolbarControl;
 
 impl NotebookShell {
-    /// The toolbar's bar as its view draws it, while the toolbar is drawn.
+    /// Keeps how far along the toolbar's bar has scrolled its row, which the bar writes in `values`.
+    pub const fn keep_toolbar_row_offset(&mut self, values: ToolbarBarValues) {
+        self.toolbar.row_offset = Some(values.row_offset());
+    }
+
+    /// Whether the toolbar is placed beside the selection or still drawn.
     #[must_use]
-    pub fn toolbar_placed_bar(&self) -> PlacedRow {
-        self.drawn_toolbar_parts()
-            .map_or_else(PlacedRow::hidden, Toolbar::placed_bar)
+    pub fn toolbar_bar_shown(&self) -> bool {
+        self.shown_toolbar_parts().is_some()
+    }
+
+    /// Writes how the toolbar's bar looks to `values`, while it is placed or still drawn.
+    pub fn stamp_toolbar_bar(&self, values: ToolbarBarValues) {
+        if let Some(toolbar) = self.shown_toolbar_parts() {
+            values.stamp(toolbar, self.paste_control_drawn(toolbar));
+        }
     }
 
     /// The toolbar's open menu, while the toolbar is placed or still drawn.
     #[must_use]
     pub fn toolbar_open_menu(&self) -> Option<MoreMenu> {
-        self.placed_toolbar_parts()
-            .or_else(|| self.drawn_toolbar_parts())?
-            .open_menu()
-            .cloned()
+        self.shown_toolbar_parts()?.open_menu().cloned()
     }
 
     /// How the toolbar comes and goes, and the point it grows from.
@@ -34,42 +40,18 @@ impl NotebookShell {
         }
     }
 
-    /// The toolbar's bar where it takes the pointer, while it is placed, drawn or not.
-    #[must_use]
-    pub fn toolbar_input_bar(&self) -> PlacedRow {
-        self.placed_toolbar_parts()
-            .map_or_else(PlacedRow::hidden, Toolbar::placed_bar)
-    }
-
-    /// Whether the toolbar is placed beside the selection, when it takes the pointer over its bar and presses on its
-    /// open menu.
+    /// Whether the toolbar is placed beside the selection, when its bar and its open menu take the pointer.
     #[must_use]
     pub const fn toolbar_placed(&self) -> bool {
         self.toolbar.placed
     }
 
-    /// The toolbar's controls, while it is placed.
-    #[must_use]
-    pub fn toolbar_descriptions(&self) -> ControlDescriptions {
-        let mut descriptions = ControlDescriptions::default();
-        if let Some(toolbar) = self.placed_toolbar_parts() {
-            toolbar.describe(&mut descriptions);
-        }
-        descriptions
-    }
-
-    fn placed_toolbar_parts(&self) -> Option<&Toolbar> {
+    fn shown_toolbar_parts(&self) -> Option<&Toolbar> {
+        let drawn = self.toolbar.coming_and_going.look.opacity > 0;
         self.toolbar
             .toolbar
             .as_ref()
-            .filter(|_| self.toolbar.placed)
-    }
-
-    fn drawn_toolbar_parts(&self) -> Option<&Toolbar> {
-        self.toolbar
-            .toolbar
-            .as_ref()
-            .filter(|_| self.toolbar.coming_and_going.look.opacity > 0)
+            .filter(|_| self.toolbar.placed || drawn)
     }
 
     /// The toolbar the last frame drew shown, taking presses, with where it was and each control of its row, from the
@@ -85,28 +67,15 @@ impl NotebookShell {
             .as_ref()
             .filter(|_| self.toolbar.placed)?;
         let controls = toolbar
-            .control_looks()
+            .control_standings()
             .into_iter()
-            .map(|(action_name, look)| DrawnToolbarControl {
+            .map(|(action_name, standing)| DrawnToolbarControl {
                 action_name,
-                on: look.on,
-                enabled: look.enabled,
+                on: standing.on,
+                enabled: standing.enabled,
             })
             .collect();
         Some((toolbar.rect(), controls))
-    }
-
-    /// Where the last frame drew the raised fill of the toolbar's chosen heading, as it slides from one segment to
-    /// another, or `None` when it drew no toolbar or no heading is chosen.
-    ///
-    /// A frame holds the fill as one rounded rectangle among many, so this is how a script sees it slide.
-    #[must_use]
-    pub fn drawn_chosen_heading(&self) -> Option<Rect> {
-        self.toolbar
-            .toolbar
-            .as_ref()
-            .filter(|_| self.toolbar.coming_and_going.look.opacity > 0)?
-            .chosen_heading_rect()
     }
 
     /// How opaque the app put the toolbar in the last frame, from 0 for not drawn to 255 for drawn whole, as it fades
@@ -119,39 +88,16 @@ impl NotebookShell {
         self.toolbar.coming_and_going.look.opacity
     }
 
-    /// The controls the last frame drew, the toolbar's and the new note control, each by the name of its action,
-    /// with where it is.
-    ///
-    /// A frame holds the controls as shapes and glyphs, so this is how a script finds a control to press.
-    #[must_use]
-    pub fn drawn_controls(&self) -> Vec<(&'static str, Rect)> {
-        let mut controls = match &self.toolbar.toolbar {
-            Some(toolbar) if self.toolbar.placed => toolbar.control_rects(),
-            _ => Vec::new(),
-        };
-        controls.extend(self.drawn_new_note_control());
-        controls
-    }
-
-    /// Where the platform's paste control goes over the toolbar's Paste control, as the frame being drawn lays it, while
-    /// the platform draws it and the toolbar is drawn.
-    #[must_use]
-    pub fn paste_control_drawn(&self) -> Option<PlatformPasteControl> {
+    fn paste_control_drawn(&self, toolbar: &Toolbar) -> Option<PasteControlLook> {
+        let coming = &self.toolbar.coming_and_going;
         let paper = self.bounced_picture(self.host_state?).theme.paper;
-        self.drawn_paste_control(paper)
-    }
-
-    fn drawn_paste_control(&self, paper: Colour) -> Option<PlatformPasteControl> {
-        let toolbar = self.toolbar.toolbar.as_ref()?;
-        let control = toolbar.platform_paste_control(paper)?;
-        (self.toolbar.coming_and_going.look.opacity > 0).then_some(PlatformPasteControl {
-            opacity: self.toolbar.coming_and_going.look.opacity,
-            scaling: Scaling::new(
-                self.toolbar.coming_and_going.grows_from,
-                self.toolbar.coming_and_going.look.scale,
-            ),
-            takes_presses: self.toolbar.placed && self.toolbar.coming_and_going.come_wholly,
-            ..control
+        let (ink, fill) = toolbar.paste_control_colours(paper);
+        (coming.look.opacity > 0).then_some(PasteControlLook {
+            ink,
+            fill,
+            opacity: coming.look.opacity,
+            scaling: Scaling::new(coming.grows_from, coming.look.scale),
+            takes_presses: self.toolbar.placed && coming.come_wholly,
         })
     }
 }

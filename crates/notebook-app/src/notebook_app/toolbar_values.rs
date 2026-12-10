@@ -1,69 +1,58 @@
-use host_contract::PlatformPasteControl;
-use interface_kit::{BarComing, ControlDescriptions, PlacedRow, bar_coming};
-use notebook_toolbar::{MoreMenu, ToolbarComingAndGoing, ToolbarProps};
-use part_timing::time_part;
+use interface_kit::{BarComing, bar_coming};
+use notebook_toolbar::{MoreMenu, ToolbarBarValues, ToolbarComingAndGoing, ToolbarProps};
 use reactive_values::Reactive;
 
 use super::{AppNews, SharedShell};
 use crate::shell::NotebookShell;
 
-const TOOLBAR_DESCRIPTIONS: &str = "toolbar_descriptions";
-
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ToolbarValues {
-    bar: Reactive<PlacedRow>,
+    bar_shown: Reactive<bool>,
+    bar: ToolbarBarValues,
     menu: Reactive<Option<MoreMenu>>,
     coming_progress: BarComing,
     coming_motion: Reactive<ToolbarComingAndGoing>,
-    paste_control: Reactive<Option<PlatformPasteControl>>,
     takes_pointer: Reactive<bool>,
-    input_bar: Reactive<PlacedRow>,
-    described: Reactive<ControlDescriptions>,
 }
 
 impl ToolbarValues {
     pub(super) fn of(shell: &SharedShell) -> Self {
         let coming = bar_coming("toolbar coming");
+        let bar = ToolbarBarValues::new();
         shell.borrow_mut().keep_toolbar_coming(coming);
+        shell.borrow_mut().keep_toolbar_row_offset(bar);
         let shell = shell.borrow();
+        shell.stamp_toolbar_bar(bar);
         Self {
-            bar: Reactive::new("toolbar placed bar", shell.toolbar_placed_bar()),
+            bar_shown: Reactive::new("toolbar bar shown", shell.toolbar_bar_shown()),
+            bar,
             menu: Reactive::new("toolbar open menu", shell.toolbar_open_menu()),
             coming_progress: coming,
             coming_motion: Reactive::new(
                 "toolbar coming and going",
                 shell.toolbar_coming_and_going(),
             ),
-            paste_control: Reactive::new("toolbar paste control", shell.paste_control_drawn()),
             takes_pointer: Reactive::new("toolbar takes pointer", shell.toolbar_placed()),
-            input_bar: Reactive::new("toolbar input bar", shell.toolbar_input_bar()),
-            described: Reactive::new("toolbar described", shell.toolbar_descriptions()),
         }
     }
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
-        self.bar.set(shell.toolbar_placed_bar());
+        self.bar_shown.set(shell.toolbar_bar_shown());
+        shell.stamp_toolbar_bar(self.bar);
         self.menu.set(shell.toolbar_open_menu());
         self.coming_motion.set(shell.toolbar_coming_and_going());
-        self.paste_control.set(shell.paste_control_drawn());
         self.takes_pointer.set(shell.toolbar_placed());
-        self.input_bar.set(shell.toolbar_input_bar());
-        self.described.set(time_part(TOOLBAR_DESCRIPTIONS, || {
-            shell.toolbar_descriptions()
-        }));
     }
 
     pub(super) const fn props(self) -> ToolbarProps<AppNews> {
         ToolbarProps {
+            bar_shown: self.bar_shown,
             bar: self.bar,
             menu: self.menu,
             coming_progress: self.coming_progress,
             coming_motion: self.coming_motion,
-            paste_control: self.paste_control,
             takes_pointer: self.takes_pointer,
-            input_bar: self.input_bar,
-            described: self.described,
-            pointer: AppNews::ToolbarPointer,
+            control_pressed: AppNews::ToolbarControlPressed,
             edit_menu_asked: || AppNews::EditMenuAsked,
         }
     }
