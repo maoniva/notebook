@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, HostEventKind, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase,
+    App, EventOutcome, HostEventKind, Key, KeyEvent, KeyState, Modifiers, NamedKey, PointerButton,
+    PointerEvent, PointerId, PointerKind, PointerPhase,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
 use interface_kit::{Button, KitApp, KitParts, Letters, Row, Theme};
@@ -59,6 +59,19 @@ pub fn mouse_at<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static>(
         millis,
         HostEventKind::Pointer(mouse(phase, x, y)),
     ))
+}
+
+pub fn key(app: &mut impl App, millis: u64, named: NamedKey) {
+    app.handle_event(crate::view_tree::at(
+        millis,
+        HostEventKind::Key(KeyEvent {
+            key: Key::Named(named),
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+            text: None,
+        }),
+    ));
 }
 
 pub fn kit_app_offered_its_thread_s_working_time<
