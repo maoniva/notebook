@@ -277,7 +277,7 @@ fn segments_share_a_track_and_the_one_on_is_raised() {
     row.set_on(1, true);
     let inside = inside_the_bar(&row);
     assert_eq!(
-        inside[..4],
+        inside[..5],
         [
             Drawn::Rounded(
                 Rect::new(Point::new(108.0, 56.0), Size::new(60.0, 24.0)),
@@ -289,14 +289,18 @@ fn segments_share_a_track_and_the_one_on_is_raised() {
                 10.0,
                 Colour::opaque(255, 254, 252)
             ),
-            Drawn::Line(
-                Rect::new(Point::new(173.0, 60.0), Size::new(1.0, 16.0)),
-                ink(38)
-            ),
             Drawn::Glyphs {
                 colour: INK,
                 inside: Some(0)
             },
+            Drawn::Glyphs {
+                colour: INK,
+                inside: Some(1)
+            },
+            Drawn::Line(
+                Rect::new(Point::new(173.0, 60.0), Size::new(1.0, 16.0)),
+                ink(38)
+            ),
         ]
     );
 }

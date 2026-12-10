@@ -18,6 +18,7 @@ use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::node::{Layouts, Mounting, Node, ParentPlace, compute_layout};
 use crate::view_tree::row_swipe::RowSwiping;
 use crate::view_tree::sent::Sent;
+use crate::view_tree::view::{PressSends, ViewPressParts};
 
 /// What the view that places a list's rows keeps: where they come from and their sizes.
 pub struct NodeRows<A> {
@@ -372,7 +373,10 @@ impl<A: Clone + 'static> Node<A> {
     ) -> Self {
         let mut view = set_up_in_scope_for_kit(self.scope, || source.set_up_row(index));
         if view.press.is_none() {
-            view.press = source.press(key);
+            view.press = source.press(key).map(|action| ViewPressParts {
+                action,
+                sends_when: PressSends::OnDown,
+            });
         }
         view.name = source.list_name();
         view.named_by_builder = false;

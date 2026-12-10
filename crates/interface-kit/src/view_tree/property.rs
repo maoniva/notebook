@@ -52,3 +52,9 @@ impl Property<Self> for bool {
         read(self)
     }
 }
+
+impl Property<Self> for geometry::Point {
+    fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
+        read(self)
+    }
+}

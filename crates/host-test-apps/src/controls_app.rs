@@ -12,6 +12,7 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
+use crate::bar_page::{BarPageButton, BarPageValues, bar_page};
 use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
 use crate::dialog_page::{Asking, DialogPageValues, answered, dialog_page};
 use crate::field_page::{field_page, finish_words_for};
@@ -95,6 +96,11 @@ pub enum ControlsPage {
     /// page, which the words `done words` below the form show, "Nothing Done" or "Done", the name and the step; Escape
     /// in the field empties the draft.
     Store,
+    /// The kit's bar of controls: a bar at [`crate::BAR_PAGE_BAR`], named `bar`, holding the buttons "Bold" and
+    /// "Italic", showing "B" and "I", a divider and the worded button "Clear", named `bold button`, `italic button` and
+    /// `clear button`, each sending its press when let go over it; "Bold" is shown on after an odd number of its presses.
+    /// Below the bar the words "Nothing Pressed", or "Pressed" and the button pressed last, named `pressed words`.
+    Bar,
 }
 
 impl ControlsPage {
@@ -111,6 +117,7 @@ impl ControlsPage {
             "layer" => Some(Self::Layer),
             "animation" => Some(Self::Animation),
             "store" => Some(Self::Store),
+            "bar" => Some(Self::Bar),
             _ => None,
         }
     }
@@ -121,6 +128,8 @@ impl ControlsPage {
 pub enum ControlsAction {
     /// A button of the page of views was pressed.
     Pressed(ViewsButton),
+    /// A button of the bar page was pressed.
+    BarPressed(BarPageButton),
     /// The field page's text field holds this text after an edit.
     FieldEdited(String),
     /// Return or Escape asked the field page's text field to finish.
@@ -187,6 +196,8 @@ struct ControlsModel {
     asking: Option<Asking>,
     day: CalendarDay,
     calendar_open: Option<bool>,
+    bar_pressed: Option<BarPageButton>,
+    bold_on: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -204,6 +215,7 @@ struct ControlsValues {
     menu: MenuPageValues,
     dialog: DialogPageValues,
     calendar: CalendarPageValues,
+    bar: BarPageValues,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -235,6 +247,10 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
             day: Reactive::new("day", model.day),
             open: Reactive::new("calendar open", model.calendar_open),
         },
+        bar: BarPageValues {
+            pressed: Reactive::new("bar pressed", model.bar_pressed),
+            bold_on: Reactive::new("bold on", model.bold_on),
+        },
     }
 }
 
@@ -255,11 +271,17 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
     values.dialog.asking.set(model.asking);
     values.calendar.day.set(model.day);
     values.calendar.open.set(model.calendar_open);
+    values.bar.pressed.set(model.bar_pressed);
+    values.bar.bold_on.set(model.bold_on);
 }
 
 fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
     match action {
         ControlsAction::Pressed(button) => model.pressed = Some(button),
+        ControlsAction::BarPressed(button) => {
+            model.bar_pressed = Some(button);
+            model.bold_on ^= button == BarPageButton::Bold;
+        }
         ControlsAction::FieldEdited(text) => model.field_text = text,
         ControlsAction::FieldFinished(end) => {
             model.finish_words = finish_words_for(end, &model.field_text);
@@ -348,6 +370,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Menu => menu_page(values.menu),
         ControlsPage::Dialog => dialog_page(values.dialog),
         ControlsPage::Calendar => calendar_page(values.calendar),
+        ControlsPage::Bar => bar_page(values.bar),
     }
 }
 
@@ -387,6 +410,8 @@ impl ControlsApp {
                     asking: None,
                     day: FIRST_CHOSEN,
                     calendar_open: None,
+                    bar_pressed: None,
+                    bold_on: false,
                 },
                 make_values,
                 stamp_values,
