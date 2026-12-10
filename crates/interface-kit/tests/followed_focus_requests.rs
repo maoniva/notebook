@@ -553,14 +553,7 @@ const fn search_field_asked() -> FocusRequest {
     }
 }
 
-fn open_search(
-    app: &mut KitApp<SearchModel, SearchValues, SearchAction>,
-    millis: u64,
-    asked: Option<FocusRequest>,
-) {
-    if let Some(asked) = asked {
-        give_follower_a_focus_request(asked);
-    }
+fn open_search(app: &mut KitApp<SearchModel, SearchValues, SearchAction>, millis: u64) {
     app.handle_event(at(millis, HostEventKind::Wake));
 }
 
@@ -570,7 +563,8 @@ fn a_leaf_that_asks_for_the_focus_on_a_field_the_same_event_shows_gives_it_the_f
     let mut app = search_started();
     text_input_drained(&mut app);
 
-    open_search(&mut app, 10, Some(search_field_asked()));
+    give_follower_a_focus_request(search_field_asked());
+    open_search(&mut app, 10);
     let told = last_focus_seen().focused;
     let text_input = text_input_drained(&mut app);
     key(&mut app, 20, NamedKey::Enter);
@@ -633,7 +627,7 @@ fn a_waiting_focus_request_is_replaced_by_a_newer_one() {
             cause: FocusCause::App,
         },
     );
-    open_search(&mut app, 30, None);
+    open_search(&mut app, 30);
 
     assert_eq!(last_focus_seen().focused, ControlId::new("the button", 0));
 }
@@ -649,7 +643,7 @@ fn a_waiting_focus_request_is_replaced_by_a_newer_one_taken_as_its_control_is_sh
             cause: FocusCause::App,
         });
     });
-    open_search(&mut app, 20, None);
+    open_search(&mut app, 20);
 
     assert_eq!(last_focus_seen().focused, ControlId::new("root", 0));
 }
@@ -662,7 +656,7 @@ fn a_waiting_focus_request_ends_with_the_next_frame_that_does_not_show_its_contr
     let requests = requests_drained(&mut app);
     app.draw_frame(frame_at(20));
 
-    open_search(&mut app, 30, None);
+    open_search(&mut app, 30);
     app.draw_frame(frame_at(40));
 
     assert_eq!(requests, vec![HostRequest::Frame]);
