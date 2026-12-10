@@ -44,7 +44,7 @@ impl NotebookShell {
     /// A frame draws a faded region as one picture, so this is how a script sees how far a fade has gone.
     #[must_use]
     pub fn chrome_opacity(&self, region: ChromeRegion) -> Option<f32> {
-        self.sidebars.sidebars.as_ref()?;
+        self.sidebars.started_side_panels()?;
         Some(geometry::pixels_from_f64(
             self.sidebars.chrome.opacity(region),
         ))
@@ -56,7 +56,7 @@ impl NotebookShell {
     }
 
     pub(super) fn follow_chrome(&mut self) {
-        if self.sidebars.sidebars.is_none() {
+        if self.sidebars.started_side_panels().is_none() {
             return;
         }
         let chrome = self.model.chrome();
@@ -92,7 +92,7 @@ impl NotebookShell {
     }
 
     pub(super) fn follow_pointer_with_chrome(&mut self, pointer: &PointerEvent, time: HostTime) {
-        if pointer.kind != PointerKind::Mouse || self.sidebars.sidebars.is_none() {
+        if pointer.kind != PointerKind::Mouse || self.sidebars.started_side_panels().is_none() {
             return;
         }
         match pointer.phase {
@@ -124,7 +124,9 @@ impl NotebookShell {
 
     pub(super) fn rest_chrome_for_scroll(&mut self, time: HostTime) {
         let chrome = self.model.chrome();
-        if self.sidebars.sidebars.is_some() && (chrome.is_hidden() || !chrome.is_resting()) {
+        if self.sidebars.started_side_panels().is_some()
+            && (chrome.is_hidden() || !chrome.is_resting())
+        {
             self.apply_action(Action::RestChrome, time);
         }
     }
@@ -142,7 +144,7 @@ impl NotebookShell {
     }
 
     pub(super) fn sidebar_opacity(&self, sidebar: Sidebar) -> u8 {
-        if self.sidebars.sidebars.is_some() {
+        if self.sidebars.started_side_panels().is_some() {
             self.chrome_region_opacity(ChromeRegion::Sidebar(sidebar))
         } else {
             u8::MAX
@@ -150,15 +152,15 @@ impl NotebookShell {
     }
 
     fn chrome_region_rect(&self, region: ChromeRegion) -> Option<Rect> {
-        let sidebars = self.sidebars.sidebars.as_ref()?;
-        let places = sidebars.places();
+        let panels = self.sidebars.started_side_panels()?;
+        let places = panels.places();
         let side = side_of(region.sidebar());
         match region {
             ChromeRegion::Sidebar(_) => Some(match side {
                 SidebarSide::Left => places.left.shown,
                 SidebarSide::Right => places.right.shown,
             }),
-            ChromeRegion::SidebarButton(_) => sidebars.button_place(side),
+            ChromeRegion::SidebarButton(_) => Some(panels.button_place(side)),
         }
     }
 }

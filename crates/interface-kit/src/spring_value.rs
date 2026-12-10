@@ -75,6 +75,16 @@ impl SpringValue {
         away.abs() <= distance && speed.abs() <= distance
     }
 
+    #[must_use]
+    pub(crate) fn settled_value(&self, time: HostTime, times: SpringTimes, distance: f64) -> f64 {
+        let (away, speed) = self.motion(time, times);
+        if away.abs() <= distance && speed.abs() <= distance {
+            self.goal
+        } else {
+            self.goal + away
+        }
+    }
+
     fn motion(&self, time: HostTime, times: SpringTimes) -> (f64, f64) {
         let seconds = time.0.saturating_sub(self.changed_at.0).as_secs_f64();
         spring_motion(self.start - self.goal, self.start_speed, seconds, times)
@@ -84,7 +94,8 @@ impl SpringValue {
 /// How far from its goal, and how fast, a spring is `seconds` after it was `away` from its goal at `speed`: worked out
 /// in closed form for a damped spring of mass 1, below, at or above the damping that just stops it overshooting.
 pub fn spring_motion(away: f64, speed: f64, seconds: f64, times: SpringTimes) -> (f64, f64) {
-    if seconds <= 0.0 {
+    let rests_at_its_goal = away == 0.0 && speed == 0.0;
+    if seconds <= 0.0 || rests_at_its_goal {
         return (away, speed);
     }
     match spring_kind(times) {

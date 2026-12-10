@@ -11,12 +11,12 @@
 //! rounded bar of glass, says which control a point hits, follows the pointer to hover, hold and activate them,
 //! scrolls sideways inside the bar when it is narrower than its controls, slides the raised fill of a segmented control
 //! to a newly chosen segment, and draws them into a display list, faded part way when a [`Fade`] says so. A [`ScrollView`] is one region that scrolls along one axis, through the host's
-//! scroller where the host has scrollers and with momentum of its own where it has none. [`Sidebars`] divides the
-//! area between a middle part and a sidebar on each side, which open and close on a [`SpringValue`], drag wider and
-//! narrower by their inner edges, and ask the host for a wider window when there is no room; the views those sidebars
-//! hold lie in [`side_panels`], moved by their groups' offsets. [`panes`] lays panes side by side, moved only by their
+//! scroller where the host has scrollers and with momentum of its own where it has none. [`side_panels`] lays a middle
+//! part out between a sidebar on each side, moved by their groups' offsets: their [`SidePanelsPlace`] opens and closes
+//! them on a [`SpringValue`] and asks the host for a wider window when there is no room, and the view drags them wider
+//! and narrower by their inner edges. [`panes`] lays panes side by side, moved only by their
 //! group offset: a finger pans between them, they settle on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one
-//! height in a column that scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A [`DrawnHeaderButton`] is
+//! height in a column that scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButtonDrawing`] is
 //! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`Calendar`] shows a month to choose a day from, and a
 //! [`CalendarPanel`] holds one with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose
 //! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
@@ -48,7 +48,6 @@ mod plus;
 mod row;
 mod scroll_view;
 mod side_panels;
-mod sidebars;
 mod spring_value;
 mod text_field;
 mod theme;
@@ -81,7 +80,7 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use header_button::{DrawnHeaderButton, HeaderButtonLook, ShownHeaderButton};
+pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
 pub use menu::{
     Menu, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening,
@@ -95,10 +94,11 @@ pub use row::{ControlLook, PlacedRow, PointerLook, Row, RowItem, RowResponse, ba
 pub use scroll_view::{
     FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView, is_host_scroller_move,
 };
-pub use side_panels::{SidePanelsPlace, side_panels};
-pub use sidebars::{
-    DrawnSidebarButton, DrawnSidebarPanel, OpenSidebars, SidebarPlace, SidebarPlaces, SidebarSide,
-    SidebarWidthRange, SidebarWidths, Sidebars, SidebarsResponse, SidebarsRoom, SidebarsSizes,
+pub use side_panels::{
+    OpenSidebars, SidePanelsEdgePointer, SidePanelsMoment, SidePanelsPlace, SidePanelsRoom,
+    SidePanelsSizes, SidePanelsStart, SidePanelsSwipe, SidebarButtonDrawing, SidebarPanelDrawing,
+    SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths, side_panels,
+    side_panels_place,
 };
 pub use spring_value::{SpringTimes, SpringValue};
 pub use text_field::{

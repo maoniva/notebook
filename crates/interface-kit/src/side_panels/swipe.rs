@@ -3,7 +3,8 @@ use std::time::Duration;
 use geometry::Vector;
 use host_contract::{HostRequest, HostTime, ScrollDelta, ScrollEvent, ScrollPhase};
 
-use super::{OpenSidebars, SidebarSide, Sidebars, SidebarsResponse};
+use super::places::{OpenSidebars, SidePanelsSwipe, SidebarSide, SidebarWidths};
+use super::state::PanelsState;
 
 const CLAIMING_TRAVEL: f32 = 8.0;
 const SIDEWAYS_OVER_UP_AND_DOWN: f32 = 1.2;
@@ -12,7 +13,7 @@ const WHEEL_STEP_TRAVEL: f32 = 70.0;
 const WHEEL_BURST_GAP: Duration = Duration::from_millis(300);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum FingersGesture {
+pub enum FingersGesture {
     Undecided {
         right: f32,
         down: f32,
@@ -32,30 +33,19 @@ pub(super) enum FingersGesture {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(super) struct WheelBurst {
+pub struct WheelBurst {
     travel: f32,
     last_at: Option<HostTime>,
     stepped: bool,
 }
 
-impl Sidebars {
-    /// Takes a sideways swipe that no scroll view took: the fingers on a trackpad moving a sidebar with them and
-    /// letting it settle as they lift, or a wheel's clicks opening or closing one in a step. A line of a wheel is
-    /// `line_length` pixels.
-    ///
-    /// A swipe is claimed once its travel passes 8, when it is more sideways than up and down by 1.2 times. If its
-    /// travel would close a sidebar that shows, it moves only that sidebar; otherwise travel to the right opens the
-    /// left sidebar and to the left the right one, and travel back closes the one it opened and opens the other. As
-    /// the fingers lift each sidebar part way goes the way its last move went, when that was more than 3, and
-    /// otherwise to the nearer end, and the response says which are then open, for its user to apply as
-    /// [`Sidebars::set_open`]. A wheel's sideways clicks within 300 ms of one another step once at 70, and then
-    /// wait for 300 ms of quiet.
-    pub fn handle_scroll(
+impl PanelsState {
+    pub(super) fn take_swipe(
         &mut self,
         scroll: &ScrollEvent,
         line_length: f32,
         time: HostTime,
-    ) -> SidebarsResponse {
+    ) -> SidePanelsSwipe {
         self.advance(time);
         let delta = match scroll.delta {
             ScrollDelta::Lines(lines) => Vector::new(lines.x * line_length, lines.y * line_length),
@@ -83,9 +73,9 @@ impl Sidebars {
         }
     }
 
-    fn move_with_fingers(&mut self, right: f32, down: f32, time: HostTime) -> SidebarsResponse {
+    fn move_with_fingers(&mut self, right: f32, down: f32, time: HostTime) -> SidePanelsSwipe {
         let Some(gesture) = self.fingers else {
-            return SidebarsResponse::default();
+            return SidePanelsSwipe::default();
         };
         let gesture = match gesture {
             FingersGesture::Undecided {
@@ -116,13 +106,13 @@ impl Sidebars {
         };
         self.fingers = Some(gesture);
         if !is_a_swipe(gesture) {
-            return SidebarsResponse::default();
+            return SidePanelsSwipe::default();
         }
         self.follow_fingers(gesture, time);
-        SidebarsResponse {
+        self.requests.push(HostRequest::Frame);
+        SidePanelsSwipe {
             taken: true,
-            redraw: true,
-            ..SidebarsResponse::default()
+            ..SidePanelsSwipe::default()
         }
     }
 
@@ -194,11 +184,10 @@ impl Sidebars {
         ) != (left_now, right_now)
         {
             self.push_middle();
-            self.requests.push(HostRequest::Frame);
         }
     }
 
-    fn let_go(&mut self, gesture: FingersGesture, time: HostTime) -> SidebarsResponse {
+    fn let_go(&mut self, gesture: FingersGesture, time: HostTime) -> SidePanelsSwipe {
         let last_travel = match gesture {
             FingersGesture::Locked { last_travel, .. }
             | FingersGesture::Free { last_travel, .. } => last_travel,
@@ -216,15 +205,13 @@ impl Sidebars {
             self.move_progress(side, open, time);
         }
         self.requests.push(HostRequest::Frame);
-        SidebarsResponse {
+        SidePanelsSwipe {
             taken: true,
-            redraw: true,
             settled_open: Some(settled_open),
-            ..SidebarsResponse::default()
         }
     }
 
-    fn step_for_wheel(&mut self, right: f32, down: f32, time: HostTime) -> SidebarsResponse {
+    fn step_for_wheel(&mut self, right: f32, down: f32, time: HostTime) -> SidePanelsSwipe {
         let burst = &mut self.wheel_burst;
         let in_burst = burst
             .last_at
@@ -236,19 +223,19 @@ impl Sidebars {
         }
         let sideways = right.abs() > down.abs();
         if !sideways {
-            return SidebarsResponse::default();
+            return SidePanelsSwipe::default();
         }
         if burst.stepped {
-            return SidebarsResponse {
+            return SidePanelsSwipe {
                 taken: true,
-                ..SidebarsResponse::default()
+                ..SidePanelsSwipe::default()
             };
         }
         burst.travel += right;
         if burst.travel.abs() < WHEEL_STEP_TRAVEL {
-            return SidebarsResponse {
+            return SidePanelsSwipe {
                 taken: true,
-                ..SidebarsResponse::default()
+                ..SidePanelsSwipe::default()
             };
         }
         burst.stepped = true;
@@ -260,10 +247,9 @@ impl Sidebars {
             (false, OpenSidebars { left: true, .. }) => open.left = false,
             (false, _) => open.right = true,
         }
-        SidebarsResponse {
+        SidePanelsSwipe {
             taken: true,
             settled_open: Some(open),
-            ..SidebarsResponse::default()
         }
     }
 
@@ -280,10 +266,7 @@ const fn is_a_swipe(gesture: FingersGesture) -> bool {
     )
 }
 
-fn progresses_under(
-    gesture: FingersGesture,
-    widths: super::SidebarWidths,
-) -> (Option<f32>, Option<f32>) {
+fn progresses_under(gesture: FingersGesture, widths: SidebarWidths) -> (Option<f32>, Option<f32>) {
     match gesture {
         FingersGesture::Locked {
             side: SidebarSide::Left,

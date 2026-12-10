@@ -23,6 +23,17 @@ impl<A: 'static> View<A> {
         self
     }
 
+    #[must_use]
+    pub(crate) fn on_pointer_answered(
+        mut self,
+        answer: impl Fn(PointerEvent, HostTime) -> A + Copy + 'static,
+    ) -> Self {
+        self.on_pointer = Some(Rc::new(move |pointer, time| {
+            Sent::ToStore(Rc::new(move |_| Some(Sent::Action(answer(pointer, time)))))
+        }));
+        self
+    }
+
     /// The root view sending the action a plain function gives of every pointer event the app is given that no open
     /// menu or dialog takes, before any view takes it, as the notebook's shell asks for the focus on a press. Only the
     /// root's is followed.

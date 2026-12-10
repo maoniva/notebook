@@ -406,7 +406,7 @@ it acts with the focus on a sidebar or the search field.
 It takes the notebook view's scroll through `scroll`, a scroll whose point lies in its rectangle that no view over it
 took (#571), moving the point back into the app area as it does for a hit kind. The shell offers it to the toolbar's row
 first, which keeps it while the row scrolls, then to the notebook view's scroll view, which hides the toolbar, rests the
-chrome, follows storage and moves the scroller, and what that leaves goes to `Sidebars` as the sideways swipe. The leaf
+chrome, follows storage and moves the scroller, and what that leaves goes to the side panels' `SidePanelsPlace` as the sideways swipe. The leaf
 does not cover the whole app area: on the strip it lies in the middle pane, and at the root its group offset moves it up
 by the part of a point the host's scroller lies past a whole one, leaving that thin a band along the bottom. So a leaf
 of the whole app area under it, `scroll around the notebook view`, takes for the notebook view's scroll a scroll that no
@@ -853,9 +853,14 @@ by the ticket that builds it.
     the event that started the pan and its time, so the app stops what it runs for the touch, the kit having cancelled
     the touch itself, and on the finger's lift `on_settled` of the pane the panes settle on and the lift's time. It
     knows nothing of sidebars.
-- **The side panels** (#336): `side_panels(place, left, middle, right)` lays out a left and a right panel and a middle
-  part each at its size and moves each to where a property of `SidePanelsPlace` says it lies by its group's offset, in a
-  layer of the kind `Pane`. It knows nothing of what the panels hold nor what moves them.
+- **The side panels** (#336): `side_panels(place, left, middle, right, on_edge)` lays out a left and a right panel and a
+  middle part each at its size and moves each to where `place` says it lies by its group's offset, in a layer of the
+  kind `Pane`. Since #606 `place` is a `SidePanelsPlace`, a handle made in a set-up with `side_panels_place(sizes)`,
+  which holds each panel's width, progress and spring, the swipe, an edge's drag and what is asked of the host's
+  window; the app starts it, tells it the room, the time, which panels are open and the swipe, and reads the places
+  through it. The view lays each panel's inner edge over the parts, drags the panel's width itself, and sends `on_edge`
+  of each pointer event an edge was given, once it has done its part, so the app saves the width and shapes the
+  pointer. It knows nothing of what the panels hold.
 - **The list** (#332): `list(name, rows, ListRows { key_of, props, set_up, on_press, on_menu }, ListLook { scroller,
   room_above, room_below })` is a scroll view, up and down with the platform's bar, whose wheel line is one row and
   its gap, holding rows of one height by key, from a property of a `Vec` of the rows' data.
