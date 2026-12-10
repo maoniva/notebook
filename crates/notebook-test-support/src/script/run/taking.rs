@@ -20,7 +20,8 @@ impl ScriptRun {
             }
             _ if self.counting_instructions => counted_step(|| self.take_one_uncounted(step)),
             _ => self.take_one_uncounted(step),
-        };
+        }
+        .and_then(|()| self.note_frame_if_drawn());
         self.take_requests();
         let app = self.host.app();
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();

@@ -41,8 +41,8 @@ interaction, such as `typing-a-key`, for `cargo xtask instruction-counts` (`docs
 format that sets up the interaction, marks where the count starts with `count instructions from here`, or with the
 scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. The
 runner takes each counted step inside `counted_step`, whose start and end Callgrind dumps at, so a count holds what
-every thread did in those steps, the storage thread's work among them, and none of the setup before or of an `expect`
-step between. Each step after the mark is a step of its own there: a step that is no `expect` step but checks
+every thread did in those steps, the storage thread's work among them, and none of the setup before, of an `expect`
+step between, or of the runner's own checks of a frame a `refresh` or `force frame` drew, which follow the count. Each step after the mark is a step of its own there: a step that is no `expect` step but checks
 something, such as `expect handled` inside a `repeat`, is counted too. The test program and the script driver do not
 run this folder; `instruction-counts` runs each script and fails when one does not pass.
 

@@ -768,7 +768,8 @@ toolbar and menus in `draw_over_notes`) and keeps the frame drawn (`keep_drawn_f
 in `crates/notebook-test-support/instruction-counts/baseline.txt` on every pull request (`docs/tasks.md`). Nothing is
 timed on GitHub's runners: the counts stand in for time there, and the millisecond budgets above stay on this machine.
 A count is what every thread ran inside the script's counted steps, the storage thread's SQLite work among them, and
-leaves out the library made before, the launch unless the script counts from it, and its `expect` steps.
+leaves out the library made before, the launch unless the script counts from it, its `expect` steps and the runner's
+checks of each frame drawn.
 
 Measured on 10 December 2026 by ticket #589: five runs of every script, `--runs 5`, on GitHub's runner of 4 cores in
 the job's Ubuntu 26.04 container, four scripts at once, and on the Linux machine twelve at once at a load average of
@@ -813,8 +814,8 @@ What moves a count between runs, as each trap was looked for:
 
 The gate allows 1% either way (`xtask/src/instruction_counts/rule.rs`), twice the widest spread measured, so no run
 of unchanged code fails it, and a growth of 1% still does. A count that shrinks past 1% fails too, until its baseline
-is lowered, so that a later growth cannot take the room back unseen. To set a baseline again, take the job's lines
-from its log into a file of `<interaction> <instructions>` lines and run `cargo xtask instruction-counts --measured
+is lowered, so that a later growth cannot take the room back unseen. To set a baseline again, paste the job's line
+of each count from its log into a file and run `cargo xtask instruction-counts --measured
 <file> --write "<why>"`; a change that adds a script adds its baseline the same way.
 
 ## A first use on Linux

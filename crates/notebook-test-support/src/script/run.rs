@@ -83,6 +83,7 @@ pub struct ScriptRun {
     scripted_sync: Option<ScriptedSync>,
     menu_bar: Vec<host_contract::MenuBarMenu>,
     counting_instructions: bool,
+    frame_drawn_unnoted: bool,
 }
 
 impl ScriptRun {
@@ -161,6 +162,7 @@ impl ScriptRun {
             scripted_sync,
             menu_bar: Vec::new(),
             counting_instructions: scene.counting_start == CountingStart::Launch,
+            frame_drawn_unnoted: false,
         };
         run.hand_over_key_store().map_err(failure)?;
         run.take_requests();
@@ -171,6 +173,14 @@ impl ScriptRun {
     pub fn take(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
         self.host.step_starting(line, text);
         self.take_one(step)
+    }
+
+    fn note_frame_if_drawn(&mut self) -> Result<(), String> {
+        if std::mem::take(&mut self.frame_drawn_unnoted) {
+            self.note_frame_drawn()
+        } else {
+            Ok(())
+        }
     }
 
     fn note_frame_drawn(&mut self) -> Result<(), String> {
@@ -208,15 +218,13 @@ impl ScriptRun {
             InputStep::Refresh => {
                 let drew = self.host.refresh()?;
                 self.last_refresh_drew = Some(drew);
-                return if drew {
-                    self.note_frame_drawn()
-                } else {
-                    Ok(())
-                };
+                self.frame_drawn_unnoted = drew;
+                return Ok(());
             }
             InputStep::ForceFrame => {
                 self.host.force_frame()?;
-                return self.note_frame_drawn();
+                self.frame_drawn_unnoted = true;
+                return Ok(());
             }
             InputStep::Wait(duration) => {
                 self.host.advance_time(duration);
