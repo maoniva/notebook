@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const CONFLICT_LIST_REFUSED: &str = "commit-msg: the message holds git's list of conflicted files (a line \
+const CONFLICT_LIST_REFUSED: &str = "check-commit-message: the message holds git's list of conflicted files (a line \
 \"Conflicts:\" and the paths under it); delete the list\n";
 
 const ADD_THE_LINE: &str = "add a line to the message that starts with \"Expected value:\" and says why the old \
@@ -24,7 +24,9 @@ fn repository_root() -> PathBuf {
 }
 
 fn expected_values_refused(changes: &str) -> String {
-    format!("commit-msg: the commit changes what existing tests expect:\n{changes}{ADD_THE_LINE}")
+    format!(
+        "check-commit-message: the commit changes what existing tests expect:\n{changes}{ADD_THE_LINE}"
+    )
 }
 
 impl Repository {
@@ -36,19 +38,13 @@ impl Repository {
         };
         fs::create_dir_all(&repository.root).expect("a scratch folder");
         repository.git(&["init", "--quiet", "--initial-branch=main"]);
-        repository.git(&["config", "core.hooksPath", ".githooks"]);
-        for file in [".githooks/commit-msg", "tools/check-commit-message.py"] {
-            fs::create_dir_all(repository.root.join(file).parent().expect("a folder"))
-                .expect("a folder");
-            fs::copy(repository_root().join(file), repository.root.join(file)).expect("a copy");
-        }
         repository
             .write("scripts/stored-images/toolbar.png", "the toolbar")
             .write("scripts/stored-images/caret.png", "the caret")
             .write("scripts/caret.script", "note\n  body \"One\"\nexpect frame\nexpect viewport offset 0\non A: expect sync status up to date\n")
             .write("crates/model/tests/main.rs", "assert_eq!(width(), 12);\n")
             .write("notes.txt", "one\n");
-        repository.commit(&["--all", "--message", "Start"]);
+        repository.commit_unchecked(&["--all", "--message", "Start"]);
         repository
     }
 
@@ -84,10 +80,31 @@ impl Repository {
     }
 
     fn commit(&self, arguments: &[&str]) -> Run {
+        let committed = self.commit_unchecked(arguments);
+        if !committed.succeeded {
+            return committed;
+        }
+        let checked = self.check_commit("HEAD");
+        if !checked.succeeded {
+            self.git(&["reset", "--quiet", "--soft", "HEAD~1"]);
+        }
+        checked
+    }
+
+    fn commit_unchecked(&self, arguments: &[&str]) -> Run {
         self.git(&["add", "--all"]);
         let mut all = vec!["commit", "--quiet"];
         all.extend_from_slice(arguments);
         self.git(&all)
+    }
+
+    fn checked(&self, arguments: &[&str]) -> Run {
+        let made = self.git(arguments);
+        if made.succeeded {
+            self.check_commit("HEAD")
+        } else {
+            made
+        }
     }
 
     fn check_commit(&self, commit: &str) -> Run {
@@ -124,15 +141,18 @@ const fn outcome(run: &Run) -> (bool, &str) {
 
 #[test]
 fn a_merge_message_that_keeps_the_conflict_list_is_refused_and_one_git_strips_passes() {
-    let repository = Repository::new("conflict-list");
-    repository.conflicted_merge();
+    let kept_repository = Repository::new("conflict-list-kept");
+    kept_repository.conflicted_merge();
+    let stripped_repository = Repository::new("conflict-list-stripped");
+    stripped_repository.conflicted_merge();
 
-    let kept = repository.git(&["commit", "--quiet", "--no-edit"]);
-    let stripped = repository.git(&["commit", "--quiet"]);
+    let kept = kept_repository.checked(&["commit", "--quiet", "--no-edit"]);
+    let stripped = stripped_repository.checked(&["commit", "--quiet"]);
 
     assert_eq!(outcome(&kept), (false, CONFLICT_LIST_REFUSED));
     assert_eq!(outcome(&stripped), (true, ""));
-    repository.remove();
+    kept_repository.remove();
+    stripped_repository.remove();
 }
 
 #[test]
@@ -159,10 +179,7 @@ fn a_changed_stored_image_needs_a_line_saying_why_the_old_one_was_wrong() {
 
     let silent = repository.commit(&["-m", "Draw a fainter shadow"]);
     let empty = repository.commit(&["-m", "Draw a fainter shadow\n\nExpected value:"]);
-    let said = repository.git(&[
-        "commit",
-        "--quiet",
-        "--all",
+    let said = repository.commit(&[
         "-m",
         "Draw a fainter shadow\n\nExpected value: the shadow is as faint as iOS's own now",
     ]);
@@ -493,129 +510,27 @@ fn a_merge_is_not_checked_for_expected_values() {
     repository.git(&["checkout", "--quiet", "-b", "side"]);
     repository
         .write("scripts/stored-images/toolbar.png", "a fainter shadow")
-        .commit(&["--no-verify", "-m", "Draw a fainter shadow"]);
+        .commit_unchecked(&["-m", "Draw a fainter shadow"]);
     repository.git(&["checkout", "--quiet", "main"]);
     repository
         .write("notes.txt", "two\n")
         .commit(&["-m", "Two"]);
 
-    let merged = repository.git(&["merge", "--quiet", "--no-edit", "side"]);
+    let merged = repository.checked(&["merge", "--quiet", "--no-edit", "side"]);
 
     assert_eq!(outcome(&merged), (true, ""));
     repository.remove();
 }
 
 #[test]
-fn an_amend_is_checked_for_what_it_stages() {
-    let repository = Repository::new("amend");
-    repository
-        .write("scripts/stored-images/toolbar.png", "a fainter shadow")
-        .commit(&["--no-verify", "-m", "Draw a fainter shadow"]);
-
-    let reworded = repository.commit(&["--amend", "-m", "Draw the shadow fainter"]);
-    let restaged = repository
-        .write("scripts/stored-images/toolbar.png", "the faintest shadow")
-        .commit(&["--amend", "-m", "Draw the shadow fainter"]);
-
-    let refused =
-        expected_values_refused("  scripts/stored-images/toolbar.png: the stored image\n");
-    assert_eq!(outcome(&reworded), (true, ""));
-    assert_eq!(outcome(&restaged), (false, refused.as_str()));
-    repository.remove();
-}
-
-#[test]
-fn a_cherry_pick_runs_no_commit_msg_hook_until_its_conflict_is_committed_by_hand() {
-    let repository = Repository::new("cherry-pick");
-    repository.git(&["checkout", "--quiet", "-b", "side"]);
-    repository
-        .write("scripts/stored-images/toolbar.png", "a fainter shadow")
-        .commit(&["--no-verify", "-m", "Draw a fainter shadow"]);
-    repository
-        .write("notes.txt", "side\n")
-        .commit(&["-m", "Side"]);
-    repository.git(&["checkout", "--quiet", "main"]);
-    repository
-        .write("notes.txt", "main\n")
-        .commit(&["-m", "Main"]);
-
-    let picked = repository.git(&["cherry-pick", "side~1"]);
-    let conflicted = repository.git(&["cherry-pick", "side"]);
-    repository.write("notes.txt", "both\n");
-    repository.git(&["add", "notes.txt"]);
-    let by_hand = repository.git(&["commit", "--quiet", "--no-edit"]);
-
-    assert!(picked.succeeded, "{}", picked.errors);
-    assert!(!conflicted.succeeded);
-    assert_eq!(outcome(&by_hand), (false, CONFLICT_LIST_REFUSED));
-    repository.remove();
-}
-
-#[test]
-fn a_rebase_runs_no_commit_msg_hook() {
-    let repository = Repository::new("rebase");
-    repository.git(&["checkout", "--quiet", "-b", "side"]);
-    repository
-        .write("scripts/stored-images/toolbar.png", "a fainter shadow")
-        .commit(&["--no-verify", "-m", "Draw a fainter shadow"]);
-    repository.git(&["checkout", "--quiet", "main"]);
-    repository
-        .write("notes.txt", "two\n")
-        .commit(&["-m", "Two"]);
-
-    let rebased = repository.git(&["rebase", "--quiet", "main", "side"]);
-
-    assert!(rebased.succeeded, "{}", rebased.errors);
-    repository.remove();
-}
-
-#[test]
-fn a_commit_and_a_merge_in_a_worktree_are_checked_as_in_the_main_checkout() {
-    let repository = Repository::new("worktree");
-    let worktree = repository.root.join("../worktree");
-    let worktree_path = worktree.to_str().expect("a path");
-    repository.git(&["worktree", "add", "--quiet", "-b", "side", worktree_path]);
-    fs::write(
-        worktree.join("scripts/stored-images/toolbar.png"),
-        "a fainter shadow",
-    )
-    .expect("a file");
-    repository.git(&["branch", "other"]);
-    repository.git(&["checkout", "--quiet", "other"]);
-    repository
-        .write("scripts/stored-images/caret.png", "a thinner caret")
-        .commit(&["--no-verify", "-m", "Thinner"]);
-
-    let silent = Repository::run(&["commit", "--quiet", "--all", "-m", "Fainter"], &worktree);
-    let said = Repository::run(
-        &[
-            "commit",
-            "--quiet",
-            "--all",
-            "-m",
-            "Fainter\n\nExpected value: as iOS's",
-        ],
-        &worktree,
-    );
-    let merged = Repository::run(&["merge", "--quiet", "--no-edit", "other"], &worktree);
-
-    let refused =
-        expected_values_refused("  scripts/stored-images/toolbar.png: the stored image\n");
-    assert_eq!(outcome(&silent), (false, refused.as_str()));
-    assert_eq!(outcome(&said), (true, ""));
-    assert_eq!(outcome(&merged), (true, ""));
-    repository.remove();
-}
-
-#[test]
-fn a_commit_made_without_the_hook_is_refused_when_checked_by_its_id() {
+fn a_commit_is_checked_by_its_id_and_a_merge_for_its_conflict_list_alone() {
     let repository = Repository::new("by-id");
     repository
         .write("scripts/stored-images/toolbar.png", "a fainter shadow")
-        .commit(&["--no-verify", "-m", "Draw a fainter shadow"]);
+        .commit_unchecked(&["-m", "Draw a fainter shadow"]);
     let image = repository.check_commit("HEAD");
     repository.conflicted_merge();
-    repository.git(&["commit", "--quiet", "--no-edit", "--no-verify"]);
+    repository.git(&["commit", "--quiet", "--no-edit"]);
     let merge = repository.check_commit("HEAD");
     let start = repository.check_commit("HEAD~3");
 

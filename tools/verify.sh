@@ -3,17 +3,6 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-verified_heads_file="$(git rev-parse --path-format=absolute --git-common-dir)/notebook-verified-heads"
-starting_head=$(git rev-parse HEAD)
-tree_is_clean() {
-    tree_status=$(git status --porcelain) && [ -z "$tree_status" ]
-}
-if tree_is_clean; then
-    started_clean=yes
-else
-    started_clean=no
-fi
-
 run_step() {
     step_name=$1
     shift
@@ -41,14 +30,3 @@ run_step "the Linux host's tests with part timing switched on" cargo nextest run
 run_step "clippy of notebook-app with part timing switched on" cargo clippy --locked -p notebook-app --all-targets --features notebook-app/part-timing -- -D warnings
 run_step "notebook-app's tests with part timing switched on" cargo nextest run --locked -p notebook-app --features notebook-app/part-timing
 echo "verify: all passed"
-
-if [ "$started_clean" = no ]; then
-    echo "verify: the worktree had changes not committed when verify started, so no commit is recorded as verified"
-elif [ "$(git rev-parse HEAD)" != "$starting_head" ]; then
-    echo "verify: HEAD moved while verify ran, so no commit is recorded as verified"
-elif ! tree_is_clean; then
-    echo "verify: the worktree changed while verify ran, so no commit is recorded as verified"
-else
-    echo "$starting_head" >>"$verified_heads_file"
-    echo "verify: recorded $starting_head as verified"
-fi

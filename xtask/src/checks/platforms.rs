@@ -207,6 +207,7 @@ fn lint_for_target(
     command.current_dir(root).args([
         "clippy",
         "--keep-going",
+        "--color=never",
         "--message-format=json",
         "--target",
         target,
