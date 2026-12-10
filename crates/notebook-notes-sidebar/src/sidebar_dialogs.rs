@@ -3,7 +3,7 @@ use interface_kit::{
     dialog_checking,
 };
 use notebook_model::{NoteId, notebook_name};
-use reactive_values::{Reactive, Readable, derived};
+use reactive_values::{Derived, Readable, derived};
 
 use crate::note_list::{NoteListLook, row_key};
 
@@ -145,7 +145,7 @@ impl NotesSidebarDialog {
 #[derive(Debug)]
 pub struct NotesSidebarDialogProps<A> {
     /// How the note list shows, which holds the dialog open on one of the sidebar's controls.
-    pub look: Reactive<NoteListLook>,
+    pub look: Derived<NoteListLook>,
     /// The control this overlay belongs to.
     pub opener: NotesSidebarDialogOpener,
     /// The action of a button pressed.

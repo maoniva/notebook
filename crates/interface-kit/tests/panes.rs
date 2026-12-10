@@ -8,8 +8,8 @@ use host_contract::{
     PointerPhase,
 };
 use interface_kit::{
-    DescribesControls, DrawContext, KitApp, KitParts, Length, Pane, PanePlace, Panes, PanesRoom,
-    Role, Style, View, column, component, panes, panes_place,
+    DescribesControls, DrawContext, KitApp, KitParts, Length, Pane, PanePlace, PanesPlace,
+    PanesRoom, Role, Style, View, column, component, panes, panes_place,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
@@ -56,7 +56,7 @@ impl FingerHeard {
 
 #[derive(Debug, Default)]
 struct PanesUnderTest {
-    panes: Option<Panes>,
+    panes: Option<PanesPlace>,
     asked: Option<Asked>,
     may_pan: bool,
     sent: PanesSent,
@@ -82,7 +82,7 @@ enum Action {
 
 #[derive(Clone, Copy)]
 struct Values {
-    place: interface_kit::PanesPlace,
+    place: PanesPlace,
     may_pan: Reactive<bool>,
 }
 
@@ -94,9 +94,10 @@ const fn room(width: f32) -> PanesRoom {
 }
 
 fn make_values(model: &Model) -> Values {
-    let place = panes_place("panes shift");
+    let place = panes_place("panes shift", &SHARES);
+    place.rest_in(room(400.0), MIDDLE);
     let mut under_test = model.borrow_mut();
-    under_test.panes = Some(Panes::new(place, &SHARES, room(400.0), MIDDLE));
+    under_test.panes = Some(place);
     Values {
         place,
         may_pan: Reactive::new("panes may pan", under_test.may_pan),
@@ -124,7 +125,7 @@ fn apply(model: Model, action: Action) -> Model {
             row_swipes,
             ..
         } = &mut *under_test;
-        let panes = panes.as_mut().expect("the panes are made at set-up");
+        let panes = panes.expect("the panes are made at set-up");
         match (action, asked) {
             (Action::Followed(finger, time), _) => followed.push((finger.phase, time)),
             (Action::PanStarted(finger, time), _) => sent.pan_started = Some((finger, time)),
@@ -181,17 +182,14 @@ fn panes_with(values: &Values, middle: fn(()) -> View<Action>) -> View<Action> {
         vec![
             Pane {
                 name: "first pane",
-                share: SHARES[FIRST],
                 view: component("first", (), pane_content),
             },
             Pane {
                 name: "middle pane",
-                share: SHARES[MIDDLE],
                 view: component("middle", (), middle),
             },
             Pane {
                 name: "last pane",
-                share: SHARES[LAST],
                 view: component("last", (), pane_content),
             },
         ],
@@ -218,22 +216,41 @@ fn described_panes_under_test(values: &Values) -> View<Action> {
         vec![
             Pane {
                 name: "first pane",
-                share: SHARES[FIRST],
                 view: component("first", "first described", side_pane_content),
             },
             Pane {
                 name: "middle pane",
-                share: SHARES[MIDDLE],
                 view: component("middle", (), pane_content),
             },
             Pane {
                 name: "last pane",
-                share: SHARES[LAST],
                 view: component("last", "last described", side_pane_content),
             },
         ],
     )
     .panned_by_finger(values.may_pan, Action::PanStarted, Action::Settled)
+}
+
+fn two_panes_for_three_shares(values: &Values) -> View<Action> {
+    panes(
+        values.place,
+        vec![
+            Pane {
+                name: "first pane",
+                view: component("first", (), pane_content),
+            },
+            Pane {
+                name: "middle pane",
+                view: component("middle", (), pane_content),
+            },
+        ],
+    )
+}
+
+#[test]
+#[should_panic(expected = "a panes view has a pane for each of its place's shares")]
+fn a_panes_view_with_fewer_panes_than_its_place_has_shares_panics() {
+    started_with(two_panes_for_three_shares);
 }
 
 fn started_with(root: fn(&Values) -> View<Action>) -> Run {
@@ -282,8 +299,7 @@ impl Run {
         self.model
             .borrow()
             .panes
-            .as_ref()
-            .map(Panes::places)
+            .map(PanesPlace::places)
             .unwrap_or_default()
     }
 
@@ -293,11 +309,7 @@ impl Run {
     }
 
     fn is_still(&self) -> bool {
-        self.model
-            .borrow()
-            .panes
-            .as_ref()
-            .is_some_and(Panes::is_still)
+        self.model.borrow().panes.is_some_and(PanesPlace::is_still)
     }
 }
 

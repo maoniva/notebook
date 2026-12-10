@@ -6,7 +6,7 @@ use host_contract::{
 use text_layout::{Fonts, Paragraph, ParagraphLayout};
 
 use crate::calendar::{Calendar, CalendarContent, CalendarDay};
-use crate::list::width_of;
+use crate::one_line::width_of;
 use crate::{BarAppearance, ControlId, Theme};
 
 mod calendar_view;

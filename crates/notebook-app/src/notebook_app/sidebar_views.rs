@@ -12,7 +12,7 @@ use notebook_notes_sidebar::{
 };
 use std::rc::Rc;
 
-use reactive_values::{Reactive, Readable, Worker, worker_on};
+use reactive_values::{Derived, Reactive, Readable, Worker, worker_on};
 
 use super::chrome_values::ChromeValues;
 use super::notebook_view_leaf::NotebookViewValues;
@@ -28,8 +28,8 @@ struct SidebarValues {
     notes_sidebar: Reactive<NotesSidebarLook>,
     search_text: Reactive<String>,
     notebook_switcher: Reactive<SwitcherLook>,
-    note_list: Reactive<NoteListLook>,
-    note_rows: Reactive<Vec<NoteRow>>,
+    note_list: Derived<NoteListLook>,
+    note_rows: Derived<Vec<NoteRow>>,
     notes_found: Worker<NotesFound>,
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<interface_kit::RowReveal>>,
@@ -45,8 +45,8 @@ impl SidebarValues {
             notes_sidebar: values.notes_sidebar,
             search_text: values.interface.search_text,
             notebook_switcher: values.notebook_switcher,
-            note_list: values.note_list,
-            note_rows: values.note_rows,
+            note_list: values.note_list.look,
+            note_rows: values.note_list.rows,
             notes_found: values.notes_found,
             marked_note_row: values.marked_note_row,
             revealed_note_row: values.revealed_note_row,
@@ -151,18 +151,15 @@ pub(super) const fn side_panels_props(values: &RootValues) -> SidePanelsProps {
 }
 
 pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
-    let [notes_share, notebook_share, info_share] = crate::shell::STRIP_SHARES;
     panes(
         props.place,
         vec![
             Pane {
                 name: "strip notes sidebar",
-                share: notes_share,
                 view: described_sidebar(Sidebar::Notes, props.sidebars.notes_sidebar_views()),
             },
             Pane {
                 name: "strip notebook view",
-                share: notebook_share,
                 view: column(vec![
                     props.notebook_view.view_in_pane(),
                     props.chrome.strip_bottom_view(),
@@ -171,7 +168,6 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             },
             Pane {
                 name: "strip info sidebar",
-                share: info_share,
                 view: described_sidebar(Sidebar::Info, props.sidebars.info_sidebar_views()),
             },
         ],

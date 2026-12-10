@@ -1,6 +1,6 @@
 use interface_kit::{MenuEvents, MenuShown, View, menu};
 use notebook_model::{NoteOrder, NotebookId};
-use reactive_values::{Reactive, Readable, derived};
+use reactive_values::{Derived, Readable, derived};
 
 use crate::note_list::NoteListLook;
 use crate::row_menu::NoteRowMenuItem;
@@ -51,7 +51,7 @@ pub struct NotesSidebarMenu {
 #[derive(Debug)]
 pub struct NotesSidebarMenuProps<A> {
     /// How the note list shows, which holds the menu open on one of the sidebar's controls.
-    pub look: Reactive<NoteListLook>,
+    pub look: Derived<NoteListLook>,
     /// The control this overlay belongs to.
     pub opener: NotesSidebarMenuOpener,
     /// The action of an item chosen.

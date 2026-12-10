@@ -50,39 +50,37 @@ impl NoteList {
     }
 
     pub(super) fn lay_out_words(&mut self, fonts: &mut Fonts) {
-        if self.no_deleted_notes.is_none() {
-            self.no_deleted_notes = Some(SidebarWords::new(
-                ControlId::new("no deleted notes", 0),
-                NO_DELETED_NOTES.to_owned(),
-                self.theme.sizes.list_first_line,
+        if self.empty_lines.is_some() {
+            return;
+        }
+        let first_line = self.theme.sizes.list_first_line;
+        self.no_deleted_notes = Some(SidebarWords::new(
+            ControlId::new("no deleted notes", 0),
+            NO_DELETED_NOTES.to_owned(),
+            first_line,
+            fonts,
+        ));
+        self.no_matches = Some(SidebarWords::new(
+            ControlId::new("no matches", 0),
+            NO_MATCHES.to_owned(),
+            first_line,
+            fonts,
+        ));
+        self.empty_lines = Some((
+            SidebarWords::new(
+                ControlId::new("no notes", 0),
+                NO_NOTES.to_owned(),
+                first_line,
                 fonts,
-            ));
-        }
-        if self.no_matches.is_none() {
-            self.no_matches = Some(SidebarWords::new(
-                ControlId::new("no matches", 0),
-                NO_MATCHES.to_owned(),
-                self.theme.sizes.list_first_line,
+            ),
+            SidebarWords::new(
+                ControlId::new("no notes hint", 0),
+                self.hint.to_owned(),
+                self.theme.sizes.list_second_line,
                 fonts,
-            ));
-        }
-        let style = self.theme.sizes.list_second_line;
-        if self.empty_lines.is_none() {
-            self.empty_lines = Some((
-                SidebarWords::new(
-                    ControlId::new("no notes", 0),
-                    NO_NOTES.to_owned(),
-                    self.theme.sizes.list_first_line,
-                    fonts,
-                ),
-                SidebarWords::new(
-                    ControlId::new("no notes hint", 0),
-                    self.hint.to_owned(),
-                    style,
-                    fonts,
-                ),
-            ));
-        }
+            ),
+        ));
+        self.look_changed();
     }
 
     pub(super) fn empty_places(
