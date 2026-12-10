@@ -1,9 +1,8 @@
 //! The checks that enforce the rules of `docs/architecture.md`, run as `cargo xtask check`, the speed
 //! measurements that hold the program to its budgets, run as `cargo xtask speed`, a budget printed for a script
-//! that measures outside `xtask`, run as `cargo xtask speed-budget`, and the choices of the pull request's checks
-//! whether to run the real Worker's tests, run as `cargo xtask touches-sync`, and which crates to test, run as
-//! `cargo xtask tested-crates`, and the instruction count of each user interaction held to its baseline, run as
-//! `cargo xtask instruction-counts`.
+//! that measures outside `xtask`, run as `cargo xtask speed-budget`, the choice of the pull request's checks
+//! whether to run the real Worker's tests, run as `cargo xtask touches-sync`, and the instruction count of each user
+//! interaction held to its baseline, run as `cargo xtask instruction-counts`.
 
 mod checks;
 mod dependency_graph;
@@ -15,7 +14,6 @@ mod runner;
 mod source_files;
 mod speed;
 mod speed_budgets;
-mod tested_crates;
 mod touches_sync;
 mod tracked_files;
 mod version_lists;
@@ -44,7 +42,6 @@ fn main() -> ExitCode {
         Some((command, count_arguments)) if command == "instruction-counts" => {
             instruction_counts::run(&root, count_arguments)
         }
-        Some((command, base)) if command == "tested-crates" => tested_crates::run(&root, base),
         _ => {
             eprint!("{USAGE}");
             for check in checks::ALL {
@@ -60,7 +57,6 @@ fn main() -> ExitCode {
                 "\nusage: cargo xtask touches-sync < <changed paths>\n  says yes when a push changes the sync Worker, \
                  the sync engine, the sync contract or what runs the real Worker's tests\n"
             );
-            eprint!("\n{}", tested_crates::usage());
             ExitCode::FAILURE
         }
     }
