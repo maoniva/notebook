@@ -157,15 +157,18 @@ impl PanelsState {
     }
 
     pub(super) fn places(&self) -> SidebarPlaces {
-        let area = self.area();
         SidebarPlaces {
             left: self.place_of(SidebarSide::Left),
-            middle: Rect::new(
-                Point::new(self.middle_left, 0.0),
-                Size::new(self.middle_width, area.height),
-            ),
+            middle: self.middle(),
             right: self.place_of(SidebarSide::Right),
         }
+    }
+
+    pub(super) fn middle(&self) -> Rect {
+        Rect::new(
+            Point::new(self.middle_left, 0.0),
+            Size::new(self.middle_width, self.area().height),
+        )
     }
 
     pub(super) fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
@@ -199,17 +202,14 @@ impl PanelsState {
             SidebarSide::Left => self.left_progress,
             SidebarSide::Right => self.right_progress,
         };
-        if self.spring_still(spring, self.width_of(side)) {
-            return spring.goal();
-        }
+        let distance = still_within(self.width_of(side));
         spring
-            .value(self.now, self.theme.panel_spring)
+            .settled_value(self.now, self.theme.panel_spring, distance)
             .clamp(0.0, 1.0)
     }
 
     pub(super) fn spring_still(&self, spring: SpringValue, width: f32) -> bool {
-        let distance = STILL_WITHIN_PIXELS / f64::from(width.max(1.0));
-        spring.is_still(self.now, self.theme.panel_spring, distance)
+        spring.is_still(self.now, self.theme.panel_spring, still_within(width))
     }
 
     pub(super) fn springs_still(&self) -> bool {
@@ -227,10 +227,11 @@ impl PanelsState {
     pub(super) fn place_of(&self, side: SidebarSide) -> SidebarPlace {
         let area = self.area();
         let width = self.width_of(side);
-        let shown_width = if self.progress_of(side) <= SHOWN_PROGRESS {
+        let progress = self.progress_of(side);
+        let shown_width = if progress <= SHOWN_PROGRESS {
             0.0
         } else {
-            self.shown_width(side)
+            self.shown_width_at(side, progress)
         };
         let (shown_left, content_left) = match side {
             SidebarSide::Left => (0.0, shown_width - width),
@@ -242,7 +243,7 @@ impl PanelsState {
                 Size::new(shown_width, area.height),
             ),
             content: Rect::new(Point::new(content_left, 0.0), Size::new(width, area.height)),
-            progress: geometry::pixels_from_f64(self.progress_of(side)),
+            progress: geometry::pixels_from_f64(progress),
         }
     }
 
@@ -269,6 +270,10 @@ impl PanelsState {
     }
 
     pub(super) fn edge_drags(&self, side: SidebarSide) -> bool {
-        self.place_of(side).progress > EDGE_DRAGS_FROM_PROGRESS
+        geometry::pixels_from_f64(self.progress_of(side)) > EDGE_DRAGS_FROM_PROGRESS
     }
+}
+
+fn still_within(width: f32) -> f64 {
+    STILL_WITHIN_PIXELS / f64::from(width.max(1.0))
 }

@@ -260,9 +260,13 @@ pub fn side_panels<A: 'static>(
     right: View<A>,
     on_edge: fn(SidePanelsEdgePointer) -> A,
 ) -> View<A> {
-    let left_place = place.part("left panel place", |state| state.places().left.content);
-    let middle_place = place.part("middle part place", |state| state.places().middle);
-    let right_place = place.part("right panel place", |state| state.places().right.content);
+    let left_place = place.part("left panel place", |state| {
+        state.place_of(SidebarSide::Left).content
+    });
+    let middle_place = place.part("middle part place", PanelsState::middle);
+    let right_place = place.part("right panel place", |state| {
+        state.place_of(SidebarSide::Right).content
+    });
     column((
         part_view("left panel", left_place, left),
         part_view("middle part", middle_place, middle),
