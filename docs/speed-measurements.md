@@ -771,8 +771,8 @@ toolbar and menus in `draw_over_notes`) and keeps the frame drawn (`keep_drawn_f
   frame's walk of the view tree about 0.76 ms more, of which `layout` 0.30 to 0.33 ms and the focus, text input and
   frame-checking steps other than `show_focus`, 0.13 to 0.14 ms, have no counterpart, `show_focus`, 0.05 ms, has its
   counterpart inside `draw_over_notes` (see "What has no counterpart" below), and `display_list` is 0.23 to 0.27 ms
-  over the base's `draw_over_notes`; stamping about 0.15 ms, the stamp inside `apply_key` and the frame's stamp less its drawing;
-  `keep_frame_copy` 0.06 to 0.08 ms over the base's keeping; the notebook view's drawing 0.035 to 0.04 ms;
+  over the base's `draw_over_notes`; stamping about 0.15 ms, the stamp inside `apply_key` and the frame's stamp less its
+  drawing; `keep_frame_copy` 0.06 to 0.08 ms over the base's keeping; the notebook view's drawing 0.035 to 0.04 ms;
   `take_app_requests` 0.03 to 0.04 ms and `after_events` 0.01 ms. These come to about 2.1 ms; the edit, about 0.11 ms
   faster on the phase branch, brings them to about 2.0 ms, with the rest in medians that do not add and in what no part
   holds.
@@ -843,10 +843,11 @@ each was presented in one frame. The after reports are kept in
   0.29 ms; and `show_focus` 0.20 ms.
 - **What was cut.** A note list row is worked out again only when its note, the day, the note order or the width
   changes; every row is when the notes listed or their sequence change, or the list turns to or from deleted notes. A
-  key that moves no focus asks the views only which controls they describe. A key or event that nothing took and that
-  changed no value leaves the views' reads, focus and followers alone. A typed letter is such a key, the edit being the
-  notebook view's own, so `tell_followers_of_views`, `show_focus` and `check_reads_changed` never run in its
-  `apply_key`. A display list's clone shares its items, so keeping the frame copies none.
+  key that moves no focus asks the views only which controls they describe. A key or event that is not about the host,
+  that nothing took and that changed no value and left the focus leaves the views' reads and focus alone and tells their
+  followers nothing. A typed letter is such a key, the edit being the notebook view's own, so `tell_followers_of_views`,
+  `show_focus` and `check_reads_changed` never run in its `apply_key`. A display list's clone shares its items, so
+  keeping the frame copies none.
 - **What `keep_frame_copy` still holds** is freeing the frame kept before, and `layout` takes longer than it did, likely
   because the walks that ran before it in a key brought the views into the processor's cache.
 - **What is left.** The work for one keystroke is 0.69 to 0.77 ms over its budget of 3 ms for 95 in 100 keys. The edit

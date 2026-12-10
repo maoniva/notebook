@@ -129,20 +129,18 @@ fn the_followers_are_told_the_controls_the_full_descriptions_hold_enabled_where_
             .map(|control| (control.id, !control.states.contains(ControlState::Disabled))),
     );
 
-    assert_eq!(told, in_full);
-    assert_eq!(
-        told,
-        [
-            ("first", 0, true),
-            ("in dialog", 0, true),
-            ("in leaf", 1, true),
-            ("in leaf", 2, false),
-            ("log", 0, true),
-            ("off", 0, false),
-            ("off in dialog", 0, false),
-            ("rows", 1, true),
-            ("rows", 2, true),
-            ("rows list", 0, true),
-        ]
-    );
+    let expected = [
+        ("first", 0, true),
+        ("in dialog", 0, true),
+        ("in leaf", 1, true),
+        ("in leaf", 2, false),
+        ("log", 0, true),
+        ("off", 0, false),
+        ("off in dialog", 0, false),
+        ("rows", 1, true),
+        ("rows", 2, true),
+        ("rows list", 0, true),
+    ];
+    assert_eq!(told, expected);
+    assert_eq!(in_full, expected);
 }

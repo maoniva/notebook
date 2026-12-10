@@ -85,8 +85,7 @@ impl PlacedNoteList {
 }
 
 #[test]
-fn the_same_notes_given_again_work_out_no_row_which_only_the_count_shows_as_the_rows_would_read_the_same()
- {
+fn the_same_notes_given_again_work_out_no_row_as_only_the_count_shows() {
     let mut placed = PlacedNoteList::with_three_notes();
     let revision = placed.note_list.rows_revision();
 

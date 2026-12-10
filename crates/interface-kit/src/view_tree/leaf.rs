@@ -263,13 +263,13 @@ pub trait Leaf<A>: 'static {
     /// Where it asks the kit to move the keyboard's focus, while it follows the views. The kit takes it after each
     /// event and before each frame: once before telling the leaves that follow the views of them and once after, or
     /// only once when the event leaves them untold ([`ViewsSeen`]) and no request moves the focus, and once more after
-    /// an event's actions are applied. The kit moves the focus, follows the text
-    /// input to it and tells those leaves the new focus. `None` asks nothing. Requests from several leaves are applied
-    /// in tree order, so the last usable one wins. A `MoveTo` whose control no view describes yet is kept and applied
-    /// once a view describes it, within the same event when an action of that event shows it; when it starts to wait
-    /// the kit asks for a frame, and it ends when a newer request replaces it or when the first frame drawn after the
-    /// one it was taken in still shows no such view, or, for a request made while actions are applied in an event that
-    /// does not lay the tree out again, the frame after the one that first tries it.
+    /// an event's actions are applied. The kit moves the focus, follows the text input to it and tells those leaves the
+    /// new focus. `None` asks nothing. Requests from several leaves are applied in tree order, so the last usable one
+    /// wins. A `MoveTo` whose control no view describes yet is kept and applied once a view describes it, within the
+    /// same event when an action of that event shows it; when it starts to wait the kit asks for a frame, and it ends
+    /// when a newer request replaces it or when the first frame drawn after the one it was taken in still shows no such
+    /// view, or, for a request made while actions are applied in an event that does not lay the tree out again, the
+    /// frame after the one that first tries it.
     fn take_focus_request(&self) -> Option<FocusRequest> {
         None
     }

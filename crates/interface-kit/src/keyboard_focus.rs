@@ -20,8 +20,13 @@ pub enum FocusCause {
 }
 
 enum FocusKey {
-    AmongStops { backward: bool, control: bool },
-    WithinGroup { backward: bool },
+    AmongStops {
+        backward: bool,
+        with_control_key: bool,
+    },
+    WithinGroup {
+        backward: bool,
+    },
     BackToStart,
 }
 
@@ -33,7 +38,7 @@ impl FocusKey {
         match key.key {
             Key::Named(NamedKey::Tab) => Some(Self::AmongStops {
                 backward: key.modifiers.contains(ModifierKey::Shift),
-                control: key.modifiers.contains(ModifierKey::Control),
+                with_control_key: key.modifiers.contains(ModifierKey::Control),
             }),
             Key::Named(NamedKey::ArrowLeft) if key.modifiers == Modifiers::NONE => {
                 Some(Self::WithinGroup { backward: true })
@@ -117,9 +122,10 @@ impl KeyboardFocus {
     /// stop to move to is not taken.
     pub fn handle_key(&mut self, key: &KeyEvent, controls: &ControlDescriptions) -> bool {
         match FocusKey::of(key) {
-            Some(FocusKey::AmongStops { backward, control })
-                if control || !self.is_on_text_area(controls) =>
-            {
+            Some(FocusKey::AmongStops {
+                backward,
+                with_control_key,
+            }) if with_control_key || !self.is_on_text_area(controls) => {
                 self.move_among(controls, backward)
             }
             Some(FocusKey::WithinGroup { backward }) => self.move_within_group(controls, backward),
