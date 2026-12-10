@@ -5,8 +5,7 @@ use host_contract::{
 };
 use interface_kit::{
     OpenSidebars as OpenSides, SidePanelsEdgePointer, SidePanelsPlace, SidePanelsRoom,
-    SidePanelsSizes, SidePanelsStart, SidebarButtonDrawing, SidebarPanelDrawing, SidebarSide,
-    SidebarWidthRange, SidebarWidths,
+    SidePanelsSizes, SidePanelsStart, SidebarSide, SidebarWidthRange, SidebarWidths,
 };
 use notebook_drawing::{
     INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, LONGEST_TEXT_WIDTH,
@@ -308,22 +307,6 @@ impl NotebookShell {
         swipe.taken
     }
 
-    /// How the panel of `sidebar` is drawn beside the notebook view, in its own place, or `None` on the strip or
-    /// before the app starts.
-    #[must_use]
-    pub fn side_panel_drawn(&self, sidebar: Sidebar) -> Option<SidebarPanelDrawing> {
-        let panels = self.sidebars.started_side_panels()?;
-        let paper = self.bounced_picture(self.host_state?).theme.paper;
-        Some(panels.panel_drawing(side_of(sidebar), paper))
-    }
-
-    /// How the button of `sidebar` is drawn, or `None` on the strip or before the app starts.
-    #[must_use]
-    pub fn sidebar_button_drawn(&self, sidebar: Sidebar) -> Option<SidebarButtonDrawing> {
-        let panels = self.sidebars.started_side_panels()?;
-        Some(panels.button_drawing(side_of(sidebar)))
-    }
-
     /// Whether `sidebar` is open, as its button is described.
     #[must_use]
     pub const fn sidebar_open(&self, sidebar: Sidebar) -> bool {
@@ -398,7 +381,7 @@ fn range_of(widths: notebook_drawing::SidebarWidths) -> SidebarWidthRange {
     }
 }
 
-pub(super) const fn side_of(sidebar: Sidebar) -> SidebarSide {
+pub const fn side_of(sidebar: Sidebar) -> SidebarSide {
     match sidebar {
         Sidebar::Notes => SidebarSide::Left,
         Sidebar::Info => SidebarSide::Right,

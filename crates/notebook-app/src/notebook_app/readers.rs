@@ -11,8 +11,7 @@ use crate::key_store_services::KeyStoreServices;
 use crate::shell::{DrawnToolbarControl, NotebookShell};
 
 impl NotebookApp {
-    /// How many times the derived value named `name` among the note list's look and rows, the notes sidebar's look
-    /// and the notebook switcher's look has run, or `None` for any other name.
+    /// How many times the derived value named `name` among those the root's values keep the runs of has run, or `None` for any other name.
     ///
     /// A derived value that runs again to the same result changes no frame, so this is how a test sees that it did not
     /// run for nothing.
@@ -23,6 +22,10 @@ impl NotebookApp {
             .note_list
             .runs_of(name)
             .or_else(|| values.notes_sidebar.runs_of(name))
+            .or_else(|| values.host.runs_of(name))
+            .or_else(|| values.strip.runs_of(name))
+            .or_else(|| values.covered_top.runs_of(name))
+            .or_else(|| values.sidebar_chrome.runs_of(name))
     }
 
     /// The selection, or `None` until the notebook view opens with a block to put the caret in.

@@ -68,12 +68,16 @@ const OVER_THE_APP_AREA: Style = Style {
 #[must_use]
 pub fn toolbar_views<A: Clone + 'static>(props: ToolbarProps<A>) -> View<A> {
     let bars = column((
-        shown_when(props.bar_shown, "toolbar bar", props, toolbar_bar)
-            .named("toolbar bar when shown")
-            .style(OVER_THE_APP_AREA),
-        shown_when(props.menu.map(Option::is_some), MORE_MENU, props, more_menu)
-            .named("toolbar menu")
-            .style(OVER_THE_APP_AREA),
+        shown_when(props.bar_shown, "toolbar bar", props, |props| {
+            toolbar_bar(&props)
+        })
+        .named("toolbar bar when shown")
+        .style(OVER_THE_APP_AREA),
+        shown_when(props.menu.map(Option::is_some), MORE_MENU, props, |props| {
+            more_menu(&props)
+        })
+        .named("toolbar menu")
+        .style(OVER_THE_APP_AREA),
     ))
     .named("toolbar rows")
     .style(OVER_THE_APP_AREA);
@@ -89,15 +93,16 @@ pub fn toolbar_views<A: Clone + 'static>(props: ToolbarProps<A>) -> View<A> {
     .timed()
 }
 
-fn toolbar_bar<A: Clone + 'static>(props: ToolbarProps<A>) -> View<A> {
-    bar_of_controls(props.bar, props.control_pressed).out_of_reach_while(not_placed(props))
+fn toolbar_bar<A: Clone + 'static>(props: &ToolbarProps<A>) -> View<A> {
+    bar_of_controls(props.bar, props.control_pressed)
+        .out_of_reach_while(not_placed(props.takes_pointer))
 }
 
-fn not_placed<A>(props: ToolbarProps<A>) -> impl Property<bool> {
-    props.takes_pointer.map(|takes_pointer| !takes_pointer)
+fn not_placed(takes_pointer: Reactive<bool>) -> impl Property<bool> {
+    takes_pointer.map(|takes_pointer| !takes_pointer)
 }
 
-fn more_menu<A: Clone + 'static>(props: ToolbarProps<A>) -> View<A> {
+fn more_menu<A: Clone + 'static>(props: &ToolbarProps<A>) -> View<A> {
     let Some(item) = props
         .menu
         .with(|menu| menu.as_ref().map(|menu| menu.item.clone()))
@@ -120,7 +125,7 @@ fn more_menu<A: Clone + 'static>(props: ToolbarProps<A>) -> View<A> {
         .named(MORE_MENU)
         .describe(Role::Menu, MORE.label)
         .hit_kind_throughout(HitKind::Toolbar)
-        .out_of_reach_while(not_placed(props))
+        .out_of_reach_while(not_placed(props.takes_pointer))
 }
 
 fn toolbar_numbers(come: f64, coming_motion: &ToolbarComingAndGoing) -> GroupNumbers {

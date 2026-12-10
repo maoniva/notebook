@@ -238,7 +238,7 @@ impl NotebookShell {
 
     /// How the note list shows from `sources`, for its views, with the strip's fades drawn over it.
     #[must_use]
-    pub fn note_list_look(&self, sources: &NoteListLookSources) -> NoteListLook {
+    pub fn note_list_look(&self, sources: NoteListLookSources) -> NoteListLook {
         let (Some(note_list), Some(paper)) = (self.sidebars.note_list.as_ref(), sources.paper)
         else {
             return NoteListLook::not_started();
@@ -251,22 +251,27 @@ impl NotebookShell {
         let found_gone = self.search_found().map_or_else(Vec::new, |(_, gone)| gone);
         note_list
             .look(paper, swipes, over_list, found_gone)
-            .with_row_menu(sources.row_menu.clone())
-            .with_menu(sources.notes_sidebar_menu.clone())
-            .with_dialog(sources.notes_sidebar_dialog.clone())
+            .with_row_menu(sources.row_menu)
+            .with_menu(sources.notes_sidebar_menu)
+            .with_dialog(sources.notes_sidebar_dialog)
     }
 
-    /// What the note list's look is made from besides the note list itself, as the shell holds it now.
+    /// The menu open on a row of the note list.
     #[must_use]
-    pub fn note_list_look_sources(&self) -> NoteListLookSources {
-        NoteListLookSources {
-            paper: self.paper(),
-            primary_pointer: self.primary_pointer(),
-            strip_fades: self.strip_list_fades(),
-            row_menu: self.sidebars.note_row_menu.clone(),
-            notes_sidebar_menu: self.sidebars.notes_sidebar_menu.clone(),
-            notes_sidebar_dialog: self.sidebars.notes_sidebar_dialog.clone(),
-        }
+    pub const fn opened_note_row_menu(&self) -> Option<&NoteRowMenu> {
+        self.sidebars.note_row_menu.as_ref()
+    }
+
+    /// The menu open in the notes sidebar.
+    #[must_use]
+    pub const fn opened_notes_sidebar_menu(&self) -> Option<&NotesSidebarMenu> {
+        self.sidebars.notes_sidebar_menu.as_ref()
+    }
+
+    /// The dialog open over the notes sidebar.
+    #[must_use]
+    pub const fn opened_notes_sidebar_dialog(&self) -> Option<&NotesSidebarDialog> {
+        self.sidebars.notes_sidebar_dialog.as_ref()
     }
 
     /// Runs the press of New Note in the notes sidebar's header, which its views sent.

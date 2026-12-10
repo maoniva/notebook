@@ -1,4 +1,3 @@
-use drawing::Colour;
 use geometry::{Point, Rect, Size};
 use host_contract::{EditMenu, HostAbilities, PointerKind};
 use interface_kit::{BarButtonContent, BarItemSized, Theme, bar_size};
@@ -209,14 +208,6 @@ impl Toolbar {
                 (name, shown.standing)
             })
             .collect()
-    }
-
-    /// The ink and the fill of the platform's paste control over the Paste control, with the toolbar over `paper`: the
-    /// toolbar's ink on the bar's fill as it shows over the paper, which the bar's shadow leaves clear, opaque, since
-    /// the platform draws a see-through fill as black.
-    #[must_use]
-    pub fn paste_control_colours(&self, paper: Colour) -> (Colour, Colour) {
-        (self.theme.ink, self.theme.row_fill.over(paper))
     }
 
     /// Shows the state of the selection on the controls and in which of them the row holds.

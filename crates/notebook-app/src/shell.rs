@@ -87,9 +87,9 @@ pub use notebook_view_events::is_taken_by_the_app;
 use notebook_view_scrolling::NotebookViewScrolling;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
-pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
+pub use sidebar_strip::{STRIP_SHARES, StripBottomFade, strip_backing};
 use sidebars::ShownSidebars;
-pub use sidebars::side_panels_sizes;
+pub use sidebars::{side_of, side_panels_sizes};
 pub use strip_list_fades::StripListFades;
 use text_input::InputStretch;
 use text_size::text_size_steps;
@@ -320,6 +320,12 @@ impl NotebookShell {
         }
         self.follow_keyboard(before, state);
         self.requests.push(HostRequest::Frame);
+    }
+
+    /// The host's state, or `None` before its first.
+    #[must_use]
+    pub const fn host_state(&self) -> Option<HostState> {
+        self.host_state
     }
 
     fn viewport_height(&self) -> u32 {

@@ -11,12 +11,13 @@ use interface_kit::{
     DescribesControls, DrawContext, KitApp, KitParts, Length, Pane, PanePlace, PanesPlace,
     PanesRoom, Role, Style, View, column, component, panes, panes_place,
 };
-use reactive_values::{CheckSwitch, Reactive, set_check_switch};
+use reactive_values::{CheckSwitch, Derived, Reactive, derived, set_check_switch};
 
 use crate::support::pointer;
 use crate::view_tree::{at, frame_at, never_kept, state};
 
 mod fingers;
+mod values_worked_out;
 
 const SHARES: [f64; 3] = [1.0, 1.0, 0.6];
 const FIRST: usize = 0;
@@ -57,6 +58,7 @@ impl FingerHeard {
 #[derive(Debug, Default)]
 struct PanesUnderTest {
     panes: Option<PanesPlace>,
+    first_pane_worked_out: Option<Derived<PanePlace>>,
     asked: Option<Asked>,
     may_pan: bool,
     sent: PanesSent,
@@ -98,6 +100,8 @@ fn make_values(model: &Model) -> Values {
     place.rest_in(room(400.0), MIDDLE);
     let mut under_test = model.borrow_mut();
     under_test.panes = Some(place);
+    under_test.first_pane_worked_out =
+        Some(derived("first pane's place", move || place.places()[FIRST]));
     Values {
         place,
         may_pan: Reactive::new("panes may pan", under_test.may_pan),

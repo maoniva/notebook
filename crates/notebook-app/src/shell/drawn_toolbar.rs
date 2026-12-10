@@ -1,6 +1,7 @@
 use geometry::{Rect, Scaling};
-use interface_kit::PasteControlLook;
-use notebook_toolbar::{MoreMenu, Toolbar, ToolbarBarValues, ToolbarComingAndGoing};
+use notebook_toolbar::{
+    MoreMenu, PasteControlComing, Toolbar, ToolbarBarValues, ToolbarComingAndGoing,
+};
 
 use super::NotebookShell;
 use super::toolbar::DrawnToolbarControl;
@@ -20,14 +21,14 @@ impl NotebookShell {
     /// Writes how the toolbar's bar looks to `values`, while it is placed or still drawn.
     pub fn stamp_toolbar_bar(&self, values: ToolbarBarValues) {
         if let Some(toolbar) = self.shown_toolbar_parts() {
-            values.stamp(toolbar, self.paste_control_drawn(toolbar));
+            values.stamp(toolbar, self.paste_control_coming());
         }
     }
 
     /// The toolbar's open menu, while the toolbar is placed or still drawn.
     #[must_use]
-    pub fn toolbar_open_menu(&self) -> Option<MoreMenu> {
-        self.shown_toolbar_parts()?.open_menu().cloned()
+    pub fn toolbar_open_menu(&self) -> Option<&MoreMenu> {
+        self.shown_toolbar_parts()?.open_menu()
     }
 
     /// How the toolbar comes and goes, and the point it grows from.
@@ -88,16 +89,12 @@ impl NotebookShell {
         self.toolbar.coming_and_going.look.opacity
     }
 
-    fn paste_control_drawn(&self, toolbar: &Toolbar) -> Option<PasteControlLook> {
+    const fn paste_control_coming(&self) -> PasteControlComing {
         let coming = &self.toolbar.coming_and_going;
-        let paper = self.bounced_picture(self.host_state?).theme.paper;
-        let (ink, fill) = toolbar.paste_control_colours(paper);
-        (coming.look.opacity > 0).then_some(PasteControlLook {
-            ink,
-            fill,
+        PasteControlComing {
             opacity: coming.look.opacity,
             scaling: Scaling::new(coming.grows_from, coming.look.scale),
             takes_presses: self.toolbar.placed && coming.come_wholly,
-        })
+        }
     }
 }

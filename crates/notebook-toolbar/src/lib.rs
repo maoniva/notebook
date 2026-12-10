@@ -28,5 +28,7 @@ pub use placement::{
     width_for_toolbar,
 };
 pub use toolbar::{MoreMenu, SelectionHolds, Toolbar, ToolbarState};
-pub use toolbar_bar::{TOOLBAR_ROW_SCROLLER, ToolbarBarValues, still_toolbar_bar};
+pub use toolbar_bar::{
+    PasteControlComing, TOOLBAR_ROW_SCROLLER, ToolbarBarValues, still_toolbar_bar,
+};
 pub use toolbar_views::{ToolbarComingAndGoing, ToolbarProps, toolbar_views};

@@ -2,6 +2,7 @@ use interface_kit::{BarComing, bar_coming};
 use notebook_toolbar::{MoreMenu, ToolbarBarValues, ToolbarComingAndGoing, ToolbarProps};
 use reactive_values::Reactive;
 
+use super::host_values::HostValues;
 use super::{AppNews, SharedShell};
 use crate::shell::NotebookShell;
 
@@ -16,9 +17,9 @@ pub(super) struct ToolbarValues {
 }
 
 impl ToolbarValues {
-    pub(super) fn of(shell: &SharedShell) -> Self {
+    pub(super) fn of(shell: &SharedShell, host: HostValues) -> Self {
         let coming = bar_coming("toolbar coming");
-        let bar = ToolbarBarValues::new();
+        let bar = ToolbarBarValues::new(host.paper);
         shell.borrow_mut().keep_toolbar_coming(coming);
         shell.borrow_mut().keep_toolbar_row_offset(bar);
         let shell = shell.borrow();
@@ -26,7 +27,7 @@ impl ToolbarValues {
         Self {
             bar_shown: Reactive::new("toolbar bar shown", shell.toolbar_bar_shown()),
             bar,
-            menu: Reactive::new("toolbar open menu", shell.toolbar_open_menu()),
+            menu: Reactive::new("toolbar open menu", shell.toolbar_open_menu().cloned()),
             coming_progress: coming,
             coming_motion: Reactive::new(
                 "toolbar coming and going",
@@ -39,7 +40,10 @@ impl ToolbarValues {
     pub(super) fn stamp(self, shell: &NotebookShell) {
         self.bar_shown.set(shell.toolbar_bar_shown());
         shell.stamp_toolbar_bar(self.bar);
-        self.menu.set(shell.toolbar_open_menu());
+        self.menu.set_when_changed(
+            |held| held.as_ref() == shell.toolbar_open_menu(),
+            || shell.toolbar_open_menu().cloned(),
+        );
         self.coming_motion.set(shell.toolbar_coming_and_going());
         self.takes_pointer.set(shell.toolbar_placed());
     }

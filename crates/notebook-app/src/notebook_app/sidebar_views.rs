@@ -1,7 +1,5 @@
 use host_contract::{HitKind, HostTime, PointerEvent};
-use interface_kit::{
-    Pane, PanesPlace, Role, SidePanelsPlace, View, column, component, panes, side_panels,
-};
+use interface_kit::{Pane, Role, SidePanelsPlace, View, column, component, panes, side_panels};
 use notebook_editor::Sidebar;
 use notebook_info_sidebar::{
     HeaderNote, InfoSidebarLook, InfoSidebarProps, NoteActionsEvents, info_sidebar,
@@ -14,10 +12,10 @@ use std::rc::Rc;
 
 use reactive_values::{Derived, Reactive, Readable, Worker, worker_on};
 
-use super::chrome_values::ChromeValues;
 use super::new_note_control_view::NewNoteControlValues;
 use super::notebook_view_leaf::NotebookViewValues;
 use super::sidebar_chrome::SidebarChromeValues;
+use super::strip_values::StripValues;
 use super::{AppNews, RootValues, WHOLE_AREA};
 use crate::interface_values::InterfaceValues;
 use crate::shell::{
@@ -120,11 +118,10 @@ impl SidebarValues {
 #[derive(Clone, Copy)]
 pub(super) struct StripProps {
     sidebars: SidebarValues,
-    place: PanesPlace,
+    strip: StripValues,
     pan_may_start: Reactive<bool>,
     notebook_view: NotebookViewValues,
     new_note_control: NewNoteControlValues,
-    chrome: ChromeValues,
 }
 
 #[derive(Clone, Copy)]
@@ -137,11 +134,10 @@ pub(super) struct SidePanelsProps {
 pub(super) const fn strip_props(values: &RootValues) -> StripProps {
     StripProps {
         sidebars: SidebarValues::of(values),
-        place: values.strip_place,
+        strip: values.strip,
         pan_may_start: values.strip_pan_may_start,
         notebook_view: values.notebook_view,
         new_note_control: values.new_note_control,
-        chrome: values.chrome,
     }
 }
 
@@ -155,7 +151,7 @@ pub(super) const fn side_panels_props(values: &RootValues) -> SidePanelsProps {
 
 pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
     panes(
-        props.place,
+        props.strip.place,
         vec![
             Pane {
                 name: "strip notes sidebar",
@@ -166,7 +162,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
                 view: column(vec![
                     props.notebook_view.view_in_pane(),
                     props.new_note_control.view_in_pane(),
-                    props.chrome.strip_bottom_view(),
+                    props.strip.bottom_fade_view(),
                 ])
                 .style(WHOLE_AREA),
             },

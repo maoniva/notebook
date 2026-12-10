@@ -1,11 +1,12 @@
 use geometry::Point;
 use host_contract::{KeyState, ModifierKey, Modifiers, PointerPhase};
-use host_test::TestHost;
+use host_test::{TestHost, ios_state};
 use notebook_app::NotebookApp;
 use notebook_editor::OpenSidebars;
 
 use crate::support::{
-    WIDE_WINDOW, character_key, described_control, mouse, open_small_library_with,
+    WIDE_WINDOW, WINDOW, character_key, described_control, mouse, open_small_library_on,
+    open_small_library_with,
 };
 
 const NOTE_ROWS: &str = "note rows";
@@ -134,4 +135,75 @@ fn a_name_that_is_no_derived_value_of_the_app_has_no_runs() {
     host.refresh();
 
     assert_eq!(host.app().derived_value_runs("no such value"), None);
+}
+
+fn runs_of_each<const COUNT: usize>(
+    names: [&'static str; COUNT],
+    host: &TestHost<NotebookApp>,
+) -> [(&'static str, Option<u64>); COUNT] {
+    names.map(|name| (name, host.app().derived_value_runs(name)))
+}
+
+fn check_each_runs_for_a_wider_window_but_not_for_a_typed_key<const COUNT: usize>(
+    mut host: TestHost<NotebookApp>,
+    names: [&'static str; COUNT],
+) {
+    host.refresh();
+    let at_the_start = runs_of_each(names, &host);
+
+    for _ in 0..3 {
+        type_key(&mut host, "n", Modifiers::NONE);
+    }
+    let after_typing = runs_of_each(names, &host);
+    let mut wider = host.state();
+    wider.area.size.width += 40.0;
+    host.set_state(wider);
+    host.refresh();
+    let in_a_wider_window = runs_of_each(names, &host);
+
+    assert_eq!(after_typing, at_the_start);
+    for ((name, before), (_, after)) in after_typing.into_iter().zip(in_a_wider_window) {
+        assert!(
+            before.is_some_and(|before| before > 0) && after > before,
+            "{name} runs to be drawn and again in a wider window: {before:?}, then {after:?}"
+        );
+    }
+}
+
+#[test]
+fn what_is_drawn_beside_the_notebook_view_runs_only_when_a_source_changes_counted_by_the_app_as_no_frame_shows_it()
+ {
+    let (host, _library_folder) = open_small_library_with(WIDE_WINDOW, |app| {
+        app.with_sidebars_at_first_launch(OpenSidebars {
+            notes: true,
+            info: true,
+        })
+    });
+
+    check_each_runs_for_a_wider_window_but_not_for_a_typed_key(
+        host,
+        [
+            "paper",
+            "notes sidebar panel drawn",
+            "info sidebar panel drawn",
+            "notes sidebar button drawn",
+            "info sidebar button drawn",
+        ],
+    );
+}
+
+#[test]
+fn what_is_drawn_on_the_strip_runs_only_when_a_source_changes_counted_by_the_app_as_no_frame_shows_it()
+ {
+    let (host, _library_folder) = open_small_library_on(ios_state(WINDOW));
+
+    check_each_runs_for_a_wider_window_but_not_for_a_typed_key(
+        host,
+        [
+            "covered top fade",
+            "strip bottom fade",
+            "strip backing",
+            "strip list fades",
+        ],
+    );
 }

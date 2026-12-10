@@ -1,11 +1,12 @@
-use geometry::Point;
+use drawing::Colour;
+use geometry::{Point, Scaling};
 use host_contract::{HitKind, ScrollerName};
 use interface_kit::{
     BarScroll, BarSegment, ControlState, ControlStates, ListRows, PasteControlLook, Role, Style,
     Theme, View, bar_button, bar_divider, bar_items_by_key, bar_segmented_control, column,
     scrolled_bar,
 };
-use reactive_values::{Reactive, Readable};
+use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::bar_controls::Press;
 use crate::toolbar::{Toolbar, ToolbarCounts};
@@ -13,6 +14,30 @@ use crate::toolbar_items::{ItemShown, ShownControl, ToolbarItem};
 
 /// The name of the scroller of the toolbar's row.
 pub const TOOLBAR_ROW_SCROLLER: ScrollerName = ScrollerName("toolbar row");
+
+/// How the platform's paste control comes and goes with the toolbar it lies over.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PasteControlComing {
+    /// How opaque it is, from 0 for not drawn to 255 for drawn whole.
+    pub opacity: u8,
+    /// How far it has grown, and from where.
+    pub scaling: Scaling,
+    /// Whether it takes presses.
+    pub takes_presses: bool,
+}
+
+impl PasteControlComing {
+    fn look(self, theme: &Theme, paper: Colour) -> Option<PasteControlLook> {
+        let opaque_fill_as_the_platform_draws_a_see_through_one_black = theme.row_fill.over(paper);
+        (self.opacity > 0).then_some(PasteControlLook {
+            ink: theme.ink,
+            fill: opaque_fill_as_the_platform_draws_a_see_through_one_black,
+            opacity: self.opacity,
+            scaling: self.scaling,
+            takes_presses: self.takes_presses,
+        })
+    }
+}
 
 /// What the views of the toolbar's bar read, each value made in the current scope and written by [`Self::stamp`], but
 /// for how far the row is scrolled, which the bar writes.
@@ -25,28 +50,41 @@ pub struct ToolbarBarValues {
     menu_open: Reactive<bool>,
     counts: Reactive<ToolbarCounts>,
     row_offset: Reactive<f64>,
-    paste_control: Reactive<Option<PasteControlLook>>,
+    paste_control_coming: Reactive<Option<PasteControlComing>>,
+    paste_control: Derived<Option<PasteControlLook>>,
 }
 
 impl ToolbarBarValues {
-    /// The values of a bar that holds nothing yet.
+    /// The values of a bar that holds nothing yet, over the paper in `paper`, with no platform's paste control while
+    /// there is none.
     #[must_use]
-    pub fn new() -> Self {
+    pub fn new(paper: Derived<Option<Colour>>) -> Self {
+        let theme = Reactive::new("toolbar theme", Theme::LIGHT);
+        let paste_control_coming = Reactive::new("toolbar paste control coming", None);
         Self {
-            theme: Reactive::new("toolbar theme", Theme::LIGHT),
+            theme,
             top_left: Reactive::new("toolbar top left", Point::new(0.0, 0.0)),
             width: Reactive::new("toolbar width", 0.0),
             items: Reactive::new("toolbar items", Vec::new()),
             menu_open: Reactive::new("toolbar menu open", false),
             counts: Reactive::new("toolbar counts", ToolbarCounts::default()),
             row_offset: Reactive::new("toolbar row offset", 0.0),
-            paste_control: Reactive::new("toolbar paste control", None),
+            paste_control_coming,
+            paste_control: derived("toolbar paste control", move || {
+                let coming: PasteControlComing = paste_control_coming.get()?;
+                theme.with(|theme| coming.look(theme, paper.get()?))
+            }),
         }
     }
 
-    /// Makes the bar look as `toolbar` does, with the platform's paste control, where the platform draws it, in the
-    /// look `paste_control`, or none.
-    pub fn stamp(self, toolbar: &Toolbar, paste_control: Option<PasteControlLook>) {
+    /// Makes the bar look as `toolbar` does, with the platform's paste control, where the platform draws it, coming
+    /// and going as `paste_control_coming` says.
+    pub fn stamp(self, toolbar: &Toolbar, paste_control_coming: PasteControlComing) {
+        self.paste_control_coming.set(Some(paste_control_coming));
+        self.show(toolbar);
+    }
+
+    fn show(self, toolbar: &Toolbar) {
         self.theme.set(toolbar.theme);
         self.top_left.set(toolbar.rect().origin);
         self.width.set(toolbar.size().width);
@@ -54,19 +92,12 @@ impl ToolbarBarValues {
             .set_when_changed(|held| *held == toolbar.items, || toolbar.items.clone());
         self.menu_open.set(toolbar.open_menu().is_some());
         self.counts.set(toolbar.counts);
-        self.paste_control.set(paste_control);
     }
 
     /// How far along from its leading end the bar has scrolled its row.
     #[must_use]
     pub const fn row_offset(self) -> Reactive<f64> {
         self.row_offset
-    }
-}
-
-impl Default for ToolbarBarValues {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -77,8 +108,8 @@ impl Default for ToolbarBarValues {
 /// scroller [`TOOLBAR_ROW_SCROLLER`].
 #[must_use]
 pub fn still_toolbar_bar(toolbar: &Toolbar) -> View<()> {
-    let values = ToolbarBarValues::new();
-    values.stamp(toolbar, None);
+    let values = ToolbarBarValues::new(derived("still toolbar's paper", || None));
+    values.show(toolbar);
     bar_of_controls(values, |_| ())
 }
 

@@ -100,11 +100,17 @@ impl NotebookShell {
         let owned = self.view.as_ref().filter(|_| self.owns_scroller());
         ViewportPicture {
             bounce: owned.map_or(0, |view| self.notebook_view_scrolling.bounce(view)),
-            scroller_fraction: owned.map_or(0.0, |_| {
-                self.notebook_view_scrolling
-                    .scroller_fraction(state.area.scale)
-            }),
+            scroller_fraction: self.scroller_fraction(state),
             ..self.picture(state)
+        }
+    }
+
+    pub(super) fn scroller_fraction(&self, state: HostState) -> f32 {
+        if self.view.is_some() && self.owns_scroller() {
+            self.notebook_view_scrolling
+                .scroller_fraction(state.area.scale)
+        } else {
+            0.0
         }
     }
 

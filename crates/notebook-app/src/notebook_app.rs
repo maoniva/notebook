@@ -10,8 +10,8 @@ use host_contract::{
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace,
-    Style, View, column, component, current_event_time, panes_place, shown_when, side_panels_place,
+    Length, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace, Style, View,
+    column, component, current_event_time, panes_place, shown_when, side_panels_place,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
@@ -22,11 +22,12 @@ use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
-use sidebar_chrome::SidebarChromeValues;
+use sidebar_chrome::{SidePanelsDrawn, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
 
-mod chrome_values;
+mod covered_top_value;
+mod host_values;
 mod new_note_control_view;
 mod note_list_values;
 mod notebook_view_leaf;
@@ -35,6 +36,7 @@ mod readers;
 mod sidebar_chrome;
 mod sidebar_views;
 mod stamping;
+mod strip_values;
 mod toolbar_values;
 mod value_stamps;
 mod warm_up_dialog;
@@ -55,15 +57,15 @@ struct RootValues {
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
     warm_up_dialog: warm_up_dialog::WarmUpDialogValue,
-    strip_place: PanesPlace,
+    host: host_values::HostValues,
+    strip: strip_values::StripValues,
     strip_pan_may_start: Reactive<bool>,
-    sidebars_on_strip: Reactive<bool>,
     sidebars_beside: Reactive<bool>,
     side_panels_place: SidePanelsPlace,
     sidebar_chrome: SidebarChromeValues,
     toolbar: ToolbarValues,
     notebook_view: notebook_view_leaf::NotebookViewValues,
-    chrome: chrome_values::ChromeValues,
+    covered_top: covered_top_value::CoveredTopValue,
     new_note_control: new_note_control_view::NewNoteControlValues,
 }
 
@@ -111,11 +113,14 @@ fn make_values(shell: &SharedShell) -> RootValues {
     shell.borrow_mut().keep_strip_place(strip_place);
     let side_panels_place = side_panels_place(crate::shell::side_panels_sizes());
     shell.borrow_mut().keep_side_panels_place(side_panels_place);
-    let toolbar = ToolbarValues::of(shell);
-    let note_list = note_list_values::NoteListValues::of(shell, interface.search_text);
+    let host = host_values::HostValues::of(&shell.borrow());
+    let strip = strip_values::StripValues::of(&shell.borrow(), strip_place, host);
+    let sidebars_beside = Reactive::new("sidebars beside", shell.borrow().sidebars_beside());
+    let toolbar = ToolbarValues::of(shell, host);
+    let note_list = note_list_values::NoteListValues::of(shell, interface.search_text, host, strip);
     RootValues {
         interface,
-        notes_sidebar: notes_sidebar_values::NotesSidebarValues::of(shell, note_list),
+        notes_sidebar: notes_sidebar_values::NotesSidebarValues::of(shell, note_list, host, strip),
         note_list,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
@@ -129,18 +134,25 @@ fn make_values(shell: &SharedShell) -> RootValues {
             shell.borrow().info_sidebar_notes().to_vec(),
         ),
         warm_up_dialog: warm_up_dialog::WarmUpDialogValue::new(),
-        strip_place,
+        host,
+        strip,
         strip_pan_may_start: Reactive::new(
             "strip pan may start",
             shell.borrow().strip_pan_may_start(),
         ),
-        sidebars_on_strip: Reactive::new("sidebars on strip", shell.borrow().sidebars_on_strip()),
-        sidebars_beside: Reactive::new("sidebars beside", shell.borrow().sidebars_beside()),
+        sidebars_beside,
         side_panels_place,
-        sidebar_chrome: SidebarChromeValues::of(&shell.borrow()),
+        sidebar_chrome: SidebarChromeValues::of(
+            &shell.borrow(),
+            SidePanelsDrawn {
+                sidebars_beside,
+                place: side_panels_place,
+                paper: host.paper,
+            },
+        ),
         toolbar,
-        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
-        chrome: chrome_values::ChromeValues::of(&shell.borrow()),
+        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell, host),
+        covered_top: covered_top_value::CoveredTopValue::of(host),
         new_note_control: new_note_control_view::NewNoteControlValues::of(&shell.borrow()),
     }
 }
@@ -222,7 +234,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         values.notebook_view.view_at_root(),
         values.new_note_control.view_at_root(),
         shown_when(
-            values.sidebars_on_strip,
+            values.strip.holds_sidebars,
             "strip",
             sidebar_views::strip_props(values),
             |props| sidebar_views::strip_panes(&props),
@@ -236,7 +248,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         )
         .style(WHOLE_AREA),
         component("toolbar views", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
-        values.chrome.covered_top_view(),
+        values.covered_top.view(),
     ])
     .named(ROOT_VIEW_AND_MAIN_CONTROL)
     .on_any_pointer(AppNews::AnyPointer)

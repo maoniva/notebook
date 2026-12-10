@@ -11,6 +11,7 @@ use notebook_view::{NotebookView, PlacedBlock};
 use super::NotebookShell;
 use super::list_dragging::block_moves;
 use crate::caret_placing::NotesShift;
+use crate::environment::paper;
 
 const DRAW_NOTEBOOK_VIEW_WHEN_DUE: &str = "draw_notebook_view_when_due";
 
@@ -171,11 +172,7 @@ impl NotebookShell {
 
     pub(crate) fn notebook_scroller_fraction(&self) -> f32 {
         self.host_state
-            .map_or(0.0, |state| self.bounced_picture(state).scroller_fraction)
-    }
-
-    pub(crate) fn paper(&self) -> Option<Colour> {
-        self.host_state.map(|state| self.picture(state).theme.paper)
+            .map_or(0.0, |state| self.scroller_fraction(state))
     }
 
     fn draw_notebook_view(&mut self, state: HostState, display_list: &mut DisplayList) {
@@ -279,27 +276,23 @@ pub struct CoveredTopFade {
 }
 
 impl CoveredTopFade {
+    /// The fade under the covered top in `state`, or `None` where the host covers no top but for text.
+    pub fn where_covered(state: HostState) -> Option<Self> {
+        let covered_top = state.area.covered.top;
+        if state.abilities.covered_top != CoveredTop::TextOnly || covered_top <= 0.0 {
+            return None;
+        }
+        Some(Self {
+            depth: covered_top * FADE_DEPTH_IN_COVERED_TOPS,
+            paper: paper(state),
+        })
+    }
+
     /// Draws it over the top of `size`.
     pub fn draw(self, size: Size, display_list: &mut DisplayList) {
         display_list.push(DisplayItem::FillRectFadingDown {
             rect: Rect::new(Point::default(), Size::new(size.width, self.depth)),
             colour: self.paper,
         });
-    }
-}
-
-impl NotebookShell {
-    /// The fade under the covered top, or `None` where the host covers no top but for text.
-    #[must_use]
-    pub fn covered_top_fade(&self) -> Option<CoveredTopFade> {
-        let state = self.host_state?;
-        let covered_top = state.area.covered.top;
-        if state.abilities.covered_top != CoveredTop::TextOnly || covered_top <= 0.0 {
-            return None;
-        }
-        Some(CoveredTopFade {
-            depth: covered_top * FADE_DEPTH_IN_COVERED_TOPS,
-            paper: self.bounced_picture(state).theme.paper,
-        })
     }
 }
