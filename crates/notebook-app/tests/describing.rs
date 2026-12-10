@@ -7,7 +7,9 @@ use interface_kit::{ControlId, DescribesControls, Role};
 use notebook_app::NotebookApp;
 use notebook_editor::OpenSidebars;
 
-use crate::support::{WIDE_WINDOW, character_key, open_small_library_on, open_small_library_with};
+use crate::support::{
+    WIDE_WINDOW, character_key, described_control, open_small_library_on, open_small_library_with,
+};
 
 const PHONE_SCREEN: Size = Size::new(390.0, 844.0);
 
@@ -94,11 +96,7 @@ fn the_strip_describes_the_notebook_view_plain_at_its_pane_after_the_notes_sideb
             "notebook view",
         ]
     );
-    let notebook_view = descriptions
-        .as_slice()
-        .iter()
-        .find(|description| description.id.control == "notebook view")
-        .expect("the notebook view is described");
+    let notebook_view = described_control(&host, "notebook view");
     assert_eq!(notebook_view.states, interface_kit::ControlStates::NONE);
     assert_eq!(
         notebook_view.rect,

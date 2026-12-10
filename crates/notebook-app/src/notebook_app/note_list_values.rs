@@ -13,7 +13,7 @@ const NOTE_ROWS: &str = "note rows";
 pub(super) struct NoteListValues {
     pub(super) look: Derived<NoteListLook>,
     pub(super) rows: Derived<Vec<NoteRow>>,
-    look_sources: Reactive<NoteListLookSources>,
+    pub(super) look_sources: Reactive<NoteListLookSources>,
 }
 
 impl NoteListValues {

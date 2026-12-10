@@ -4,6 +4,7 @@ use host_contract::{
     PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use host_test::{TestHost, linux_desktop_state};
+use interface_kit::{ControlDescription, DescribesControls};
 use notebook_app::NotebookApp;
 use notebook_model::{BlockId, Time};
 use notebook_test_support::{
@@ -26,6 +27,17 @@ pub fn character_key(character: &str, modifiers: Modifiers, state: KeyState) -> 
         modifiers,
         text: (modifiers == Modifiers::NONE).then(|| character.to_owned()),
     }
+}
+
+/// How the app describes the first control named `control`.
+pub fn described_control(host: &TestHost<NotebookApp>, control: &str) -> ControlDescription {
+    host.app()
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .find(|description| description.id.control == control)
+        .unwrap_or_else(|| panic!("the app describes no control `{control}`"))
+        .clone()
 }
 
 /// Presses and releases the key for `character` with `modifiers` held, and draws the frame after it.

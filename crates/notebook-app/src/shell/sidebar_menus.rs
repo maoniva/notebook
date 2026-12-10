@@ -4,8 +4,7 @@ use notebook_editor::NoteListShows;
 use notebook_editor::{Action, NamedAction};
 use notebook_notes_sidebar::{
     CountedNotes, LibraryNotebooks, NoteDialogAsks, NoteOrderMenuOffers, NotebookDialogKind,
-    NotebookSwitcher, NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener,
-    SwitcherPlace,
+    NotebookSwitcher, NotesSidebarMenu, NotesSidebarMenuItem, SwitcherPlace,
 };
 
 use super::NotebookShell;
@@ -151,12 +150,5 @@ impl NotebookShell {
     pub(super) fn close_open_menu(&mut self) {
         self.close_note_actions();
         self.forget_notes_sidebar_menus();
-    }
-
-    pub(super) fn notes_sidebar_menu_open(&self, opener: NotesSidebarMenuOpener) -> bool {
-        self.sidebars
-            .notes_sidebar_menu
-            .as_ref()
-            .is_some_and(|menu| menu.opener == opener)
     }
 }

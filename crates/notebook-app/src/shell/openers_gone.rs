@@ -1,7 +1,8 @@
 use geometry::Point;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
-    NoteListAsk, NoteRowPress, NotesSidebarDialog, NotesSidebarDialogOpener, NotesSidebarMenuOpener,
+    NoteListAsk, NoteRowPress, NotebookSwitcher, NotesSidebarDialog, NotesSidebarDialogOpener,
+    NotesSidebarHeader, NotesSidebarMenuOpener,
 };
 
 use super::NotebookShell;
@@ -16,10 +17,8 @@ impl NotebookShell {
             .notes_sidebar_menu
             .as_ref()
             .is_none_or(|menu| match menu.opener {
-                NotesSidebarMenuOpener::NotebookSwitcher => {
-                    self.notebook_switcher_look().is_shown()
-                }
-                NotesSidebarMenuOpener::NoteOrder => self.notes_sidebar_look().note_order.is_some(),
+                NotesSidebarMenuOpener::NotebookSwitcher => self.notebook_switcher_shows(),
+                NotesSidebarMenuOpener::NoteOrder => self.note_order_button_shows(),
             });
         if !opener_shows || !self.notes_sidebar_shows() {
             self.sidebars.notes_sidebar_menu = None;
@@ -39,16 +38,20 @@ impl NotebookShell {
     fn notes_sidebar_dialog_opener_shows(&self, opener: NotesSidebarDialogOpener) -> bool {
         self.notes_sidebar_shows()
             && match opener {
-                NotesSidebarDialogOpener::NotebookSwitcher => {
-                    self.notebook_switcher_look().is_shown()
-                }
-                NotesSidebarDialogOpener::NoteOrder => {
-                    self.notes_sidebar_look().note_order.is_some()
-                }
+                NotesSidebarDialogOpener::NotebookSwitcher => self.notebook_switcher_shows(),
+                NotesSidebarDialogOpener::NoteOrder => self.note_order_button_shows(),
                 NotesSidebarDialogOpener::Row(key) => (self.sidebars.notes_sidebar_dialog.as_ref())
                     .and_then(NotesSidebarDialog::deletes_note)
                     .is_some_and(|note| self.row_shows_note(key, note)),
             }
+    }
+
+    fn notebook_switcher_shows(&self) -> bool {
+        (self.sidebars.notebook_switcher.as_ref()).is_some_and(NotebookSwitcher::is_shown)
+    }
+
+    fn note_order_button_shows(&self) -> bool {
+        (self.sidebars.notes_header.as_ref()).is_some_and(NotesSidebarHeader::shows_note_order)
     }
 
     fn forget_note_row_menu_of_row_gone(&mut self) {
