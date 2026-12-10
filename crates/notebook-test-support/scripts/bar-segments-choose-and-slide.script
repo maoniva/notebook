@@ -1,0 +1,40 @@
+# A segment of the bar page's segmented control, let go over, sends its press and is chosen, which its description
+# says. The raised fill slides to it from the segment chosen before over 220 ms, easing out as a cubic, 0.875 of the
+# way after 110 ms, and only it draws again, in the frames asked for while it slides. A press let go away from its
+# segment chooses nothing.
+controls bar
+host linux desktop
+app area 400 by 200
+
+refresh
+expect segment "Large Heading" is on
+expect segment "Small Heading" is plain
+expect segment "Body" is plain
+press segment "Body"
+refresh
+expect segment "Large Heading" is on
+expect text "Nothing Pressed" is plain
+release on segment "Body"
+refresh
+expect text "Pressed Body" is plain
+expect segment "Large Heading" is plain
+expect segment "Body" is on
+expect drawn in 148 29 90 by 1 rounded rect hovered fill 148 26 90 by 24 radius 12, rounded rect paper 150 28 26 by 20 radius 10
+wait 110 ms
+refresh
+expect frame
+expect drawn again raised fill
+expect drawn in 148 29 90 by 1 rounded rect hovered fill 148 26 90 by 24 radius 12, rounded rect paper 202.5 28 26 by 20 radius 10
+wait 110 ms
+refresh
+expect drawn again raised fill
+expect drawn in 148 29 90 by 1 rounded rect hovered fill 148 26 90 by 24 radius 12, rounded rect paper 210 28 26 by 20 radius 10
+refresh
+expect no frame
+
+press segment "Small Heading"
+move pointer to 66 120
+release at 66 120
+refresh
+expect text "Pressed Body" is plain
+expect segment "Body" is on

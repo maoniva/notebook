@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 
@@ -13,20 +15,15 @@ impl Row {
         let radius = rect.size.height / 2.0;
         draw_glass(theme, rect, display_list);
         let mut inside = DisplayList::new();
-        self.draw_segment_tracks(theme, &mut inside);
-        for rect in self.segment_choice_rects() {
-            rounded(
-                &mut inside,
-                rect,
-                rect.size.width.min(rect.size.height) / 2.0,
-                theme.segment_on_fill,
-            );
-        }
+        let runs = self.segment_runs();
         let mut control = 0;
         for (index, item) in self.items.iter().enumerate() {
             if *item == RowItem::Divider {
                 self.draw_divider(theme, index, &mut inside);
             } else {
+                if let Some(choice) = runs.iter().position(|run| run.start == control) {
+                    self.draw_under_segments(theme, choice, &runs[choice], &mut inside);
+                }
                 self.draw_control_at(theme, control, &mut inside);
                 control += 1;
             }
@@ -48,47 +45,30 @@ impl Row {
         );
     }
 
-    fn draw_segment_tracks(&self, theme: &Theme, display_list: &mut DisplayList) {
-        let mut run: Option<(Rect, Rect)> = None;
-        for index in 0..=self.control_count() {
-            let segment = self
-                .button(index)
-                .filter(|button| button.shape == ButtonShape::Segment)
-                .and_then(|_| self.segment_rect(theme, index));
-            run = match (run, segment) {
-                (Some((first, _)), Some(rect)) => Some((first, rect)),
-                (None, Some(rect)) => Some((rect, rect)),
-                (Some((first, last)), None) => {
-                    let track = Rect::new(
-                        first.origin,
-                        Size::new(
-                            last.origin.x + last.size.width - first.origin.x,
-                            first.size.height,
-                        ),
-                    );
-                    rounded(
-                        display_list,
-                        track,
-                        track.size.height / 2.0,
-                        theme.segment_track,
-                    );
-                    None
-                }
-                (None, None) => None,
-            };
+    fn draw_under_segments(
+        &self,
+        theme: &Theme,
+        choice_index: usize,
+        run: &Range<usize>,
+        display_list: &mut DisplayList,
+    ) {
+        let ends = (
+            self.segment_rect(theme, run.start),
+            self.segment_rect(theme, run.end - 1),
+        );
+        if let (Some(first), Some(last)) = ends {
+            let length = last.origin.x + last.size.width - first.origin.x;
+            let track = Rect::new(first.origin, Size::new(length, first.size.height));
+            draw_segment_track(theme, track, display_list);
+        }
+        if let Some(raised) = self.raised_rect(choice_index, run) {
+            draw_raised_fill(theme, raised, display_list);
         }
     }
 
     pub(super) fn segment_rect(&self, theme: &Theme, index: usize) -> Option<Rect> {
-        let rect = self.control_rect(index)?;
-        let height = f32::from(theme.sizes.segment_track_height);
-        Some(Rect::new(
-            Point::new(
-                rect.origin.x,
-                rect.origin.y + (rect.size.height - height) / 2.0,
-            ),
-            Size::new(rect.size.width, height),
-        ))
+        self.control_rect(index)
+            .map(|rect| segment_track_rect(theme, rect))
     }
 
     fn draw_control_at(&self, theme: &Theme, index: usize, display_list: &mut DisplayList) {
@@ -99,13 +79,6 @@ impl Row {
         ) else {
             return;
         };
-        let fill_rect = if button.shape == ButtonShape::Segment {
-            self.segment_rect(theme, index).map_or(rect, |segment| {
-                inset(segment, f32::from(theme.sizes.segment_on_inset))
-            })
-        } else {
-            rect
-        };
         let place = ControlPlace {
             rect,
             device_scale: self.device_scale,
@@ -113,11 +86,60 @@ impl Row {
         let control = ShownControl {
             button,
             place,
-            fill_rect,
+            fill_rect: control_fill_rect(theme, button.shape, rect),
             look,
         };
         draw_control(theme, control, display_list);
     }
+}
+
+/// Where the track of a segmented control lies behind controls at `rect`: as wide, and as tall as the theme's track,
+/// halfway down.
+pub fn segment_track_rect(theme: &Theme, rect: Rect) -> Rect {
+    let height = f32::from(theme.sizes.segment_track_height);
+    Rect::new(
+        Point::new(
+            rect.origin.x,
+            rect.origin.y + (rect.size.height - height) / 2.0,
+        ),
+        Size::new(rect.size.width, height),
+    )
+}
+
+/// Where the raised fill of a segment at `rect` lies: inside its part of the track.
+pub fn raised_fill_rect(theme: &Theme, rect: Rect) -> Rect {
+    inset(
+        segment_track_rect(theme, rect),
+        f32::from(theme.sizes.segment_on_inset),
+    )
+}
+
+/// Where the fill of a control of `shape` at `rect` goes: its place, or a segment's raised fill.
+pub fn control_fill_rect(theme: &Theme, shape: ButtonShape, rect: Rect) -> Rect {
+    match shape {
+        ButtonShape::Segment => raised_fill_rect(theme, rect),
+        ButtonShape::Square | ButtonShape::Worded => rect,
+    }
+}
+
+/// Adds a segmented control's track, at `rect`, to a display list.
+pub fn draw_segment_track(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
+    rounded(
+        display_list,
+        rect,
+        rect.size.height / 2.0,
+        theme.segment_track,
+    );
+}
+
+/// Adds the raised fill of a segmented control's chosen segment, at `rect`, to a display list.
+pub fn draw_raised_fill(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
+    rounded(
+        display_list,
+        rect,
+        rect.size.width.min(rect.size.height) / 2.0,
+        theme.segment_on_fill,
+    );
 }
 
 /// Adds a bar's glass to a display list: its shadow, see-through fill and hairline edge, rounded to a capsule.
