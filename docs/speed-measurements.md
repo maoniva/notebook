@@ -519,12 +519,14 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
   scale, finding the leaf that holds text input while building the frame's drawing, clearing the views drawn again,
   and wrapping the root group in a display list and a frame. Ending a leaving control's composition
   (`end_composition_of` in `kit_app/leaf_events.rs`) hands its written text to the leaf in no part of its own.
-- Inside `apply_key` the kit times steps, only for a key press: `route_event`, and, when the key was taken or changed a
-  value, `tell_followers_of_views`, `show_focus` and `check_reads_changed` (#560). Inside `advance_leaves_and_scrollers`
+- Inside `apply_key` the kit times steps, only for a key press (#560): `route_event`; `tell_followers_of_views` and
+  `show_focus` when the key was taken, changed a value or moved the focus; and `check_reads_changed` when it changed a
+  value. Inside `advance_leaves_and_scrollers`
   it times `advance_leaves` and `advance_scrollers`, and the shell `advance_frame` with `load_around_viewport` and
   `place_note_list`.
-- The kit times `follow_text_input` only in a frame, not while handling an event, and `start_focus` on each layout of a frame, at the top level, and of an event's handling,
-  inside `apply_key` when a key lays out, but not on the layout after written text input or the warm-up's.
+- The kit times `follow_text_input` only in a frame, not while handling an event, and `start_focus` on each layout of
+  a frame, at the top level, and of an event's handling, inside `apply_key` when a key lays out, but not on the layout
+  after written text input or the warm-up's.
   `written_text_input` and `text_input_changes` are recorded only when a document was written or a control holds text
   input, so their counts differ from the frames'.
 - The Linux host and `host-driving`'s Linux driven window write the parts to the frame log after each frame they
@@ -768,8 +770,8 @@ toolbar and menus in `draw_over_notes`) and keeps the frame drawn (`keep_drawn_f
   `apply_key` outside its stamp about 0.48 ms, untimed inside, where the base dispatches the key in 0.014 ms; the
   frame's walk of the view tree about 0.76 ms more, of which `layout` 0.30 to 0.33 ms and the focus, text input and
   frame-checking steps other than `show_focus`, 0.13 to 0.14 ms, have no counterpart, `show_focus`, 0.05 ms, has its
-  counterpart inside `draw_over_notes` (see "What has no counterpart" below), and `display_list` is 0.23 to 0.27 ms over the
-  base's `draw_over_notes`; stamping about 0.15 ms, the stamp inside `apply_key` and the frame's stamp less its drawing;
+  counterpart inside `draw_over_notes` (see "What has no counterpart" below), and `display_list` is 0.23 to 0.27 ms
+  over the base's `draw_over_notes`; stamping about 0.15 ms, the stamp inside `apply_key` and the frame's stamp less its drawing;
   `keep_frame_copy` 0.06 to 0.08 ms over the base's keeping; the notebook view's drawing 0.035 to 0.04 ms;
   `take_app_requests` 0.03 to 0.04 ms and `after_events` 0.01 ms. These come to about 2.1 ms; the edit, about 0.11 ms
   faster on the phase branch, brings them to about 2.0 ms, with the rest in medians that do not add and in what no part
@@ -838,9 +840,10 @@ each was presented in one frame. The after reports are kept in `/var/tmp/noteboo
   the views 0.20 ms, both describing every view with its words and place; checking whether any view's reads changed
   0.29 ms; and `show_focus` 0.20 ms.
 - **What was cut.** A note list row is worked out again only when its note, the day, the note order or the width
-  changes. A key that moves no focus asks the views only which controls they describe. A key or event that nothing
-  took and that changed no value leaves the views' reads, focus and followers alone. A view that shows no focus, and
-  showed none, writes nothing. A display list's clone shares its items, so keeping the frame copies none.
+  changes; every row is when the notes listed or their sequence change, or the list turns to or from deleted notes. A key that moves no focus asks the views only which controls they describe. A key or event that nothing
+  took and that changed no value leaves the views' reads, focus and followers alone. A typed letter is such a key, the
+  edit being the notebook view's own, so `tell_followers_of_views`, `show_focus` and `check_reads_changed` never run in
+  its `apply_key`. A display list's clone shares its items, so keeping the frame copies none.
 - **What `keep_frame_copy` still holds** is freeing the frame kept before, and `layout` takes longer than it did, likely
   because the walks that ran before it in a key brought the views into the processor's cache.
 - **What is left.** The work for one keystroke is 0.58 to 0.91 ms over its budget of 3 ms for 95 in 100 keys. The edit

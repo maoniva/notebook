@@ -19,6 +19,34 @@ pub enum FocusCause {
     App,
 }
 
+enum FocusKey {
+    AmongStops { backward: bool, control: bool },
+    WithinGroup { backward: bool },
+    BackToStart,
+}
+
+impl FocusKey {
+    fn of(key: &KeyEvent) -> Option<Self> {
+        if key.state == KeyState::Released {
+            return None;
+        }
+        match key.key {
+            Key::Named(NamedKey::Tab) => Some(Self::AmongStops {
+                backward: key.modifiers.contains(ModifierKey::Shift),
+                control: key.modifiers.contains(ModifierKey::Control),
+            }),
+            Key::Named(NamedKey::ArrowLeft) if key.modifiers == Modifiers::NONE => {
+                Some(Self::WithinGroup { backward: true })
+            }
+            Key::Named(NamedKey::ArrowRight) if key.modifiers == Modifiers::NONE => {
+                Some(Self::WithinGroup { backward: false })
+            }
+            Key::Named(NamedKey::Escape) => Some(Self::BackToStart),
+            _ => None,
+        }
+    }
+}
+
 /// Which one control has the keyboard's focus: where typed text and the keys that are not shortcuts go.
 ///
 /// The focus starts on the main control, the one that takes typing when nothing else does, or on the control the app
@@ -88,24 +116,17 @@ impl KeyboardFocus {
     /// Moves the focus if `key` is one that moves it between `controls`, and says whether it took the key; Tab with no
     /// stop to move to is not taken.
     pub fn handle_key(&mut self, key: &KeyEvent, controls: &ControlDescriptions) -> bool {
-        if key.state == KeyState::Released {
-            return false;
-        }
-        let control = key.modifiers.contains(ModifierKey::Control);
-        let backward = key.modifiers.contains(ModifierKey::Shift);
-        match &key.key {
-            Key::Named(NamedKey::Tab) if control || !self.is_on_text_area(controls) => {
+        match FocusKey::of(key) {
+            Some(FocusKey::AmongStops { backward, control })
+                if control || !self.is_on_text_area(controls) =>
+            {
                 self.move_among(controls, backward)
             }
-            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight)
-                if key.modifiers == Modifiers::NONE =>
-            {
-                self.move_within_group(controls, key.key == Key::Named(NamedKey::ArrowLeft))
-            }
-            Key::Named(NamedKey::Escape) => {
+            Some(FocusKey::WithinGroup { backward }) => self.move_within_group(controls, backward),
+            Some(FocusKey::BackToStart) => {
                 self.go_back_to_start(&DescribedControls::of(controls), FocusCause::App)
             }
-            _ => false,
+            Some(FocusKey::AmongStops { .. }) | None => false,
         }
     }
 
@@ -124,13 +145,7 @@ impl KeyboardFocus {
     /// Whether `key` is one of the keys that move the focus, whatever controls it moves among.
     #[must_use]
     pub fn is_moved_by(key: &KeyEvent) -> bool {
-        key.state == KeyState::Pressed
-            && matches!(
-                key.key,
-                Key::Named(
-                    NamedKey::Tab | NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::Escape
-                )
-            )
+        FocusKey::of(key).is_some()
     }
 
     /// A press of the pointer gave `control` the focus, or the app or a key did.

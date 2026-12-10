@@ -12,6 +12,7 @@ mod bar_segments;
 mod bar_views;
 mod bar_views_scrolled;
 mod cut_text;
+mod described_controls;
 mod describing;
 mod dialog_overlay;
 mod drawn_words;

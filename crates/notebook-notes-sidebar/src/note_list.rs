@@ -386,9 +386,6 @@ impl NoteList {
     }
 
     /// How many times it has worked out a row.
-    ///
-    /// A row worked out again to the same words shows nothing, so this is how a test sees that the notes that did not
-    /// change left their rows alone.
     #[must_use]
     pub const fn rows_worked_out(&self) -> u64 {
         self.rows_given.worked_out()

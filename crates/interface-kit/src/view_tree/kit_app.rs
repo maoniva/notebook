@@ -26,6 +26,7 @@ use crate::view_tree::node::{KeyTaken, Layouts, Mounting, Node, ParentPlace, com
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::sent::{ActionRecord, Sent};
 use crate::view_tree::view::View;
+use crate::view_tree::views_seen::FocusSeen;
 
 mod applying;
 mod described_controls;
@@ -161,6 +162,11 @@ impl<M, V, A> std::fmt::Debug for KitApp<M, V, A> {
             .field("root_scope", &self.root_scope)
             .finish_non_exhaustive()
     }
+}
+
+struct BeforeEvent {
+    revision: u64,
+    focus: FocusSeen,
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -363,8 +369,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     fn untimed_handle_event(&mut self, event: &HostEvent) -> EventOutcome {
         set_current_frame_time(self.frame.time, event.time);
         self.now = event.time;
-        let revision_before = revision();
-        let focus_before = self.focus_seen();
+        let before = BeforeEvent {
+            revision: revision(),
+            focus: self.focus_seen(),
+        };
         self.take_written_text_input();
         self.take_finger_held(event.time);
         self.follow_window_focus(event);
@@ -387,7 +395,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         self.follow_text_input();
         let nothing_took_it = outcome == EventOutcome::Ignored && !is_about_the_host(event);
-        if nothing_took_it && revision() == revision_before && self.focus_seen() == focus_before {
+        if nothing_took_it && !self.changed_anything_since(&before) {
             self.tell_followers_of_a_moved_focus();
         } else {
             time_step(TELL_FOLLOWERS_OF_VIEWS, || self.tell_followers_of_views());
@@ -399,12 +407,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         self.stamp();
         self.let_go_of_release_press_on_a_view_that_lets_go();
-        if !nothing_took_it || revision() != revision_before || self.focus_seen() != focus_before {
+        if !nothing_took_it || self.changed_anything_since(&before) {
             time_step(SHOW_FOCUS, || self.show_focus());
         }
-        let reads_changed = revision() != revision_before
+        let reads_changed = revision() != before.revision
             && time_step(CHECK_READS_CHANGED, || {
-                self.tree.reads_changed_after(revision_before)
+                self.tree.reads_changed_after(before.revision)
             });
         if reads_changed || is_about_the_host(event) {
             self.want_frame();
@@ -418,6 +426,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.want_frame();
         }
         outcome
+    }
+
+    fn changed_anything_since(&self, before: &BeforeEvent) -> bool {
+        revision() != before.revision || self.focus_seen() != before.focus
     }
 
     fn want_frame(&mut self) {

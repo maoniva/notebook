@@ -1,4 +1,3 @@
-use std::cell::Cell;
 use std::rc::Rc;
 
 use drawing::DisplayList;
@@ -82,7 +81,6 @@ pub struct Node<A> {
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
-    shows_focus: Cell<bool>,
     frame: FrameValues,
     path: u64,
     layering: NodeLayering,
@@ -267,7 +265,6 @@ impl<A: Clone + 'static> Node<A> {
             held: values.held,
             focused: values.focused,
             shown_focus_ring: values.shown_focus_ring,
-            shows_focus: Cell::new(false),
             frame,
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),

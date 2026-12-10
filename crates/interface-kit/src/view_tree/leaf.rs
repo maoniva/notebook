@@ -247,8 +247,9 @@ pub trait Leaf<A>: 'static {
     }
 
     /// Whether it follows the views: the kit tells it what they describe and where the keyboard's focus is, and takes
-    /// its focus requests, after each event and before each frame. The kit tells the followers only while the tree holds
-    /// a leaf that follows the views, since telling them describes the tree, and never tells an overlay's leaf.
+    /// its focus requests, after each event, but for those that leave it untold ([`ViewsSeen`]), and before each frame.
+    /// The kit tells the followers only while the tree holds a leaf that follows the views, since telling them
+    /// describes the tree, and never tells an overlay's leaf.
     fn follows_views(&self) -> bool {
         false
     }
@@ -259,9 +260,10 @@ pub trait Leaf<A>: 'static {
         let _ = views;
     }
 
-    /// Where it asks the kit to move the keyboard's focus, while it follows the views. The kit takes it each time it
-    /// tells the leaves that follow the views of them, after each event and before each frame, once before telling them
-    /// and once after, and once more after an event's actions are applied. The kit moves the focus, follows the text
+    /// Where it asks the kit to move the keyboard's focus, while it follows the views. The kit takes it after each
+    /// event and before each frame: once before telling the leaves that follow the views of them and once after, or
+    /// only once when the event leaves them untold ([`ViewsSeen`]) and no request moves the focus, and once more after
+    /// an event's actions are applied. The kit moves the focus, follows the text
     /// input to it and tells those leaves the new focus. `None` asks nothing. Requests from several leaves are applied
     /// in tree order, so the last usable one wins. A `MoveTo` whose control no view describes yet is kept and applied
     /// once a view describes it, within the same event when an action of that event shows it; when it starts to wait

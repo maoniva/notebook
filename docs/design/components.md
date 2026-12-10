@@ -328,8 +328,9 @@ words lays it out and measures it again.
 
 A leaf may follow the kit's keyboard focus (#569). One that says it follows the views (`follows_views`) is told
 through `follow_views` which controls the views describe and where the kit's focus is, a `ViewsSeen`, after each
-event that something took or that changed a value or the focus, and before each frame. It asks the kit to move the focus through `take_focus_request` ("The kit's app"), with every leaf's
-request in one take in tree order, so the last usable one wins. The rule does not ask where the leaf's description is:
+event about the host or that something took, or that changed a value or the focus, and before each frame. It asks the
+kit to move the focus through `take_focus_request` ("The kit's app"), which the kit asks after every event all the
+same, with every leaf's request in one take in tree order, so the last usable one wins. The rule does not ask where the leaf's description is:
 a leaf whose control is a view around it, as the notebook view's column is around its component,
 reads whether the focus is on that view's control and asks to move the focus there by that control's id. The kit tells
 the followers only while the tree holds a leaf that follows the views, since telling them describes the tree. Only the
@@ -643,9 +644,11 @@ and which compares by the pointer. So:
   record and decides whether to keep the frame while a far place is read; that drawing changes neither the interface
   model nor the library is held by a test (`notebook-app`'s `tests/drawing.rs`), not by the drawing's type (ADR 0014).
 
-**The leaves that follow the views (#532).** After each event, but one that nothing took and that changed no value and
-left the focus (#560), and before each frame, the kit tells every leaf that follows the views ("Leaves"), through
-`Leaf::follow_views`, which controls the views describe and where its focus is, and takes where the leaf asks to move the focus. So:
+**The leaves that follow the views (#532).** After each event and before each frame, the kit tells every leaf that follows the
+views ("Leaves"), through `Leaf::follow_views`, which controls the views describe and where its focus is, and takes
+where the leaf asks to move the focus. After an event that is not about the host, that nothing took and that changed
+no value and left the focus, it tells them nothing (#560); it still takes and applies their focus requests, and tells
+them when one moved the focus. So:
 
 - `ViewsSeen::focus`, a `FocusSeen`, tells each such leaf the control the kit's focus is on and whether the kit draws
   its ring, every time and not only when a view moved it. A leaf asks to move the focus through
