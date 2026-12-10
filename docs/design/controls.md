@@ -529,7 +529,7 @@ the app area is dimmed.
 
 ```rust
 impl Dialog {
-    pub fn show(id: ControlId, content: DialogContent, theme: &Theme, time: HostTime) -> Self;
+    pub fn show(content: DialogContent, theme: &Theme, time: HostTime) -> Self;
     pub fn place(&mut self, room: Rect);
     pub fn set_problem(&mut self, problem: Option<String>);
     pub fn text(&self) -> Option<&str>;
@@ -575,12 +575,13 @@ pub struct DialogButton { pub key: u32, pub label: String, pub kind: DialogButto
   The focus starts on the field when there is one, on `Cancel` in a dialog with a `Destructive` button, and on the
   `Default` button otherwise. In a dialog the focus is drawn from the start, since no press put it there.
 - **As built** (#130): `Dialog::show(content, theme, time)` takes no fonts; `place((area, room), fonts)` lays it out,
-called before each event and frame, with the scrim over `area`. Its user says `set_accepts` beside `set_problem`, and
-`is_touched` says whether the text differs from what it opened with or Return met a disabled `Default` button, so
-that a user holds a problem back until then: New Notebook… does not open saying a name is needed. The dialog keeps
-the keyboard's focus among its own field and buttons itself, and the kit's `KeyboardFocus` stays where it was
-underneath, so nothing needs giving back when it closes. A key with text that the field
-does not take answers `taken: false`, so that the host types it through the field's document, and its user offers it to nothing else. Its field is described with the problem as the field's `problem`.
+  called before each event and frame, with the scrim over `area`. Its user says `set_accepts` beside `set_problem`,
+  and `is_touched` says whether the text differs from what it opened with or Return met a disabled `Default` button,
+  so that a user holds a problem back until then: New Notebook… does not open saying a name is needed. The dialog
+  keeps the keyboard's focus among its own field and buttons itself, and the kit's `KeyboardFocus` stays where it was
+  underneath, so nothing needs giving back when it closes. A key with text that the field does not take answers
+  `taken: false`, so that the host types it through the field's document, and its user offers it to nothing else. Its
+  field is described with the problem as the field's `problem`.
 
 - **The pointer.** A press on a button holds it and its release presses it. A press anywhere else in the app area,
   on the panel or on the scrim, is taken and does nothing. The app answers `HitKind::Toolbar` everywhere while a
@@ -607,7 +608,7 @@ finger, and in a panel beside the control that opened it with a mouse.
 pub struct CalendarDay { pub year: i32, pub month: u8, pub day: u8 }
 
 impl Calendar {
-    pub fn new(id: ControlId, label: &str, chosen: CalendarDay, today: CalendarDay, words: CalendarWords, theme: &Theme) -> Self;
+    pub fn new(content: CalendarContent, theme: &Theme) -> Self;
     pub fn chosen(&self) -> CalendarDay;
     // place, handle_pointer, handle_key, draw, describe
 }
