@@ -293,6 +293,7 @@ fn page_bar(values: BarPageValues) -> View<ControlsAction> {
             bar_segmented_control(
                 theme,
                 values.chosen_segment,
+                true,
                 vec![
                     segment("large heading segment", "T1", BarPageButton::LargeHeading),
                     segment("small heading segment", "T2", BarPageButton::SmallHeading),
