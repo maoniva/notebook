@@ -17,6 +17,7 @@ pub struct BranchReads {
     own: GatheredReads,
     inside: Vec<Rc<Self>>,
     moves_by_itself: bool,
+    may_miss_some: bool,
     newest_stamp_at_revision: Cell<Option<(u64, u64)>>,
 }
 
@@ -116,7 +117,8 @@ impl KeptBranch {
     }
 
     fn reads_may_differ(&self) -> bool {
-        (self.reads_gathered_at).is_none_or(|stamp| self.reads.changed_after(stamp))
+        self.reads.may_miss_some
+            || (self.reads_gathered_at).is_none_or(|stamp| self.reads.changed_after(stamp))
     }
 
     fn kept_drawing(&self, surroundings: BranchSurroundings) -> Option<&BranchDrawing> {
@@ -209,10 +211,12 @@ impl<A: Clone + 'static> Node<A> {
     fn gather_branch_reads(&self, reads: &mut BranchReads) {
         self.gather_own_reads(&mut reads.own);
         reads.moves_by_itself |= self.moves_by_itself();
+        reads.may_miss_some |= self.scroller.is_some() || !self.layering.is_in_shown_area();
         for child in &self.children {
             match &child.kept_branch {
                 Some(inside) => {
                     reads.moves_by_itself |= inside.reads.moves_by_itself;
+                    reads.may_miss_some |= inside.reads.may_miss_some;
                     reads.inside.push(Rc::clone(&inside.reads));
                 }
                 None => child.gather_branch_reads(reads),

@@ -343,6 +343,40 @@ fn a_frame_that_scrolls_a_branch_visits_it_and_draws_it_where_the_scroll_put_it(
     assert_eq!(places_of_shade(&frame, 0), [rect(0.0, 0.0, 40.0, 20.0)]);
 }
 
+fn branch_below_what_shows(values: Values) -> View<Change> {
+    column((column(()).style(sized(10.0, 90.0)), branch(values))).style(sized(40.0, 300.0))
+}
+
+fn scrolled_branch_below_what_shows(values: &Values) -> View<Change> {
+    beside(
+        values,
+        scroll_view(
+            ScrollViewOptions {
+                scroller: ScrollerName("scrolled"),
+                axis: ScrollAxis::Vertical,
+                scroll_bar: ScrollBar::Shown,
+                line_length: 50.0,
+            },
+            component("branch", *values, branch_below_what_shows),
+        )
+        .style(sized(100.0, 80.0)),
+    )
+}
+
+#[test]
+fn a_view_scrolled_into_sight_in_a_branch_is_drawn_again_when_what_it_reads_changes() {
+    let mut app = started(scrolled_branch_below_what_shows, Scrolling::AppMomentum);
+    app.handle_event(at(10, wheel_lines_at(1.0, 20.0, 50.0)));
+    for millis in 20..24 {
+        app.draw_frame(frame_at(millis));
+    }
+
+    press(&mut app, 30, "i");
+    let frame = app.draw_frame(frame_at(40));
+
+    assert_eq!(places_of_shade(&frame, 1), [rect(0.0, 50.0, 40.0, 20.0)]);
+}
+
 fn moving_branch(values: Values) -> View<Change> {
     let place = animated("place", values.goal, 0.01);
     column((column(())

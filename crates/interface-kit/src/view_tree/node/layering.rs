@@ -118,6 +118,10 @@ impl NodeLayering {
         self.kind = None;
     }
 
+    pub const fn is_in_shown_area(&self) -> bool {
+        self.in_shown_area
+    }
+
     pub const fn declares_layer(&self) -> bool {
         self.kind.is_some()
     }

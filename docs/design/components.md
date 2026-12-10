@@ -938,11 +938,13 @@ to give it back.
   out a branch nothing changed: the view of a component or of a list's row, and every view inside it. Asking each view
   what it read is itself a walk, so each such view keeps a flat list of the reactive values and worker values its branch
   was last worked out from, through any derived values between (`reactive_values::GatheredReads`), and a branch inside it
-  keeps its own. The list is gathered again in the frame that draws the branch after a value in it changed.
+  keeps its own. The list is gathered again in the frame that draws the branch after a value in it changed, and in every
+  frame that draws it while a view in it is a scroll view or is out of sight, since one coming into sight reads values
+  it had not.
   A branch is visited when a value in its list has a newer stamp than the walk's last visit, when its parent's place, the
   app area, the scale or its laid-out place or size changes, and in the frame's later walks once an earlier one visited
-  it. The walk that draws gives the last frame's group again, with the stamps and the covered
-  rectangle it added to its layer. Dropping any scope that held values counts as a change of every list, since a value
+  it. The walk that draws gives the last frame's group again, with the stamps and the covered rectangle it added to its
+  layer. Dropping any scope that held values counts as a change of every list, since a value
   between may be gone. The frame's time is in a list only while the branch's last run read it, so a branch that has come
   to rest is left out. Three things move without a value in the list changing, so a branch that holds one is visited in
   every frame while it does: a list's row gliding into place, a scroll view whose host's scroller is not settled, and an
