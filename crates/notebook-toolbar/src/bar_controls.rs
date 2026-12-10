@@ -20,7 +20,7 @@ pub enum Press {
 /// A control the bar can hold, and what a press on it does.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarControl {
-    pub control: ToolbarControl,
+    pub listed: ToolbarControl,
     pub press: Press,
 }
 
@@ -35,7 +35,7 @@ pub fn controls_for(abilities: HostAbilities) -> Vec<BarControl> {
             control.group != ControlGroup::More || abilities.edit_menu != EditMenu::None
         })
         .map(|control| BarControl {
-            control: *control,
+            listed: *control,
             press: press_of(control, abilities.paste_control),
         })
         .collect()
@@ -64,8 +64,8 @@ impl BarControl {
         theme: &Theme,
         state: ToolbarState,
     ) -> BarButtonContent {
-        let label = self.control.label;
-        match (self.press, self.control.face) {
+        let label = self.listed.label;
+        match (self.press, self.listed.face) {
             (Press::List, _) => {
                 BarButtonContent::pictured(label, NextList::after(state.kind).picture())
             }
@@ -86,7 +86,7 @@ impl BarControl {
 
     /// Whether the bar holds it while the toolbar shows `state`.
     pub const fn shows_in_row(self, state: ToolbarState) -> bool {
-        match self.control.group {
+        match self.listed.group {
             ControlGroup::Cut | ControlGroup::Copy => {
                 !matches!(state.selection, SelectionHolds::Caret)
             }
@@ -101,9 +101,9 @@ impl BarControl {
         }
     }
 
-    /// Whether it is shown on, and whether it takes a press, while the toolbar shows `state`.
-    pub fn on_and_enabled(self, state: ToolbarState) -> (bool, bool) {
-        match self.press {
+    /// How it stands while the toolbar shows `state`.
+    pub fn standing(self, state: ToolbarState) -> ControlStanding {
+        let (on, enabled) = match self.press {
             Press::Run(NamedAction::ToggleFormat(format)) => (state.formats.contains(format), true),
             Press::Run(NamedAction::SetKind(kind)) => (
                 state.kind.map(Kind::unchecked) == Some(kind.unchecked()),
@@ -112,6 +112,14 @@ impl BarControl {
             Press::Run(NamedAction::Undo) => (false, state.can_undo),
             Press::Run(NamedAction::Redo) => (false, state.can_redo),
             Press::Run(_) | Press::List | Press::More | Press::PlatformPaste => (false, true),
-        }
+        };
+        ControlStanding { on, enabled }
     }
+}
+
+/// Whether a control is shown on, and whether it takes a press.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ControlStanding {
+    pub on: bool,
+    pub enabled: bool,
 }

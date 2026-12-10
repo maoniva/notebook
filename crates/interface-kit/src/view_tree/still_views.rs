@@ -4,6 +4,7 @@ use host_contract::{AppArea, HostTime, ScrollerName};
 use reactive_values::{Reactive, ScopeOwner, scope};
 use taffy::TaffyTree;
 
+use crate::animation::with_frame_time;
 use crate::view_tree::layer::{FrameDrawing, ROOT_PATH};
 use crate::view_tree::leaf::FrameValues;
 use crate::view_tree::node::{Layouts, Mounting, Node, ParentPlace, compute_layout};
@@ -38,7 +39,7 @@ impl<A: Clone + 'static> StillViews<A> {
                 time: Reactive::new_for_kit("frame time", time),
                 device_scale: Reactive::new_for_kit("device pixel scale", area.scale.0),
             };
-            let over_the_area = column((set_up(),)).style(Style {
+            let over_the_area = column((with_frame_time(frame.time, time, set_up),)).style(Style {
                 width: Length::Fixed(area.size.width),
                 height: Length::Fixed(area.size.height),
                 ..Style::COLUMN
@@ -64,20 +65,24 @@ impl<A: Clone + 'static> StillViews<A> {
         views
     }
 
-    /// Shows the first view named `name` with the pointer over it, if there is one.
-    pub fn show_hovered(&self, name: &str) {
-        self.tree.show_hovered(name);
+    /// Shows the first view named `name` with the pointer over it, and says whether there is one.
+    #[must_use]
+    pub fn show_hovered(&self, name: &str) -> bool {
+        self.tree.show_hovered(name)
     }
 
-    /// Shows the first view named `name` with a press held on it, if there is one that takes presses.
-    pub fn show_held(&self, name: &str) {
-        self.tree.show_held(name);
+    /// Shows the first view named `name` with a press held on it, and says whether there is one and it
+    /// takes presses.
+    #[must_use]
+    pub fn show_held(&self, name: &str) -> bool {
+        self.tree.show_held(name)
     }
 
-    /// Scrolls the scroll view that keeps the scroller `scroller`, if there is one, to `offset` from its start, no further
-    /// than its ends.
-    pub fn scroll_to(&mut self, scroller: ScrollerName, offset: f64) {
-        self.tree.scroll_scroller_to(scroller, offset);
+    /// Scrolls the scroll view that keeps the scroller `scroller` to `offset` from its start, no further than its ends,
+    /// and says whether there is one.
+    #[must_use]
+    pub fn scroll_to(&self, scroller: ScrollerName, offset: f64) -> bool {
+        self.tree.scroll_scroller_to(scroller, offset)
     }
 
     /// Draws the views over `display_list`.

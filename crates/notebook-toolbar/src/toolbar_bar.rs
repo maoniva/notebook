@@ -11,7 +11,7 @@ use crate::bar_controls::{BarControl, controls_for};
 use crate::controls::ControlFace;
 use crate::{TOOLBAR_ROW_SCROLLER, ToolbarState};
 
-const NO_SEGMENT_SHOWING_YET: u32 = 0;
+const SEGMENTED_CONTROL_SHOWING: u32 = 0;
 
 /// How the toolbar's bar looks while nothing changes it: its theme, the abilities of the host it is for, the state its
 /// controls show, and the most room across it has.
@@ -36,23 +36,19 @@ pub struct ToolbarBarLook {
 pub fn toolbar_control_names(look: &ToolbarBarLook) -> Vec<&'static str> {
     shown_controls(look)
         .iter()
-        .map(|shown| shown.control.name)
+        .map(|shown| shown.listed.name)
         .collect()
 }
 
-/// The toolbar's bar with one look, as the kit's bar views at the app area's top left corner, each of whose controls sends
-/// `press`.
+/// The toolbar's bar with one look, as the kit's bar views at the app area's top left corner, whose controls
+/// take presses that do nothing.
 ///
 /// Each control's view has the control's name, and the bar scrolls by the scroller [`TOOLBAR_ROW_SCROLLER`].
 ///
 /// # Panics
 ///
 /// If a control names no action from the action table.
-pub fn toolbar_bar<A: Clone + 'static>(
-    fonts: &mut Fonts,
-    look: &ToolbarBarLook,
-    press: &A,
-) -> View<A> {
+pub fn toolbar_bar(fonts: &mut Fonts, look: &ToolbarBarLook) -> View<()> {
     let theme = look.theme.for_pointer(look.abilities.primary_pointer);
     let controls: Vec<ShownInBar> = shown_controls(look)
         .into_iter()
@@ -62,7 +58,7 @@ pub fn toolbar_bar<A: Clone + 'static>(
         })
         .collect();
     let groups: Vec<&[ShownInBar]> = controls
-        .chunk_by(|one, next| one.control.control.group == next.control.control.group)
+        .chunk_by(|one, next| one.control.listed.group == next.control.listed.group)
         .collect();
     let mut sizes = Vec::new();
     let mut items = Vec::new();
@@ -71,15 +67,15 @@ pub fn toolbar_bar<A: Clone + 'static>(
             sizes.push(BarItemSized::Divider);
             items.push(bar_divider(theme));
         }
-        if matches!(group[0].control.control.face, ControlFace::Segment(_)) {
+        if matches!(group[0].control.listed.face, ControlFace::Segment(_)) {
             sizes.push(BarItemSized::SegmentedControl {
                 segments: u16::try_from(group.len()).unwrap_or(u16::MAX),
             });
-            items.push(segmented_control(group, &theme, look.state, press));
+            items.push(segmented_control(group, &theme, look.state));
         } else {
             for shown in group {
                 sizes.push(BarItemSized::Button(&shown.content));
-                items.push(button(shown, &theme, look.state, press));
+                items.push(button(shown, &theme, look.state));
             }
         }
     }
@@ -114,44 +110,34 @@ fn shown_controls(look: &ToolbarBarLook) -> Vec<BarControl> {
         .collect()
 }
 
-fn button<A: Clone + 'static>(
-    shown: &ShownInBar,
-    theme: &Theme,
-    state: ToolbarState,
-    press: &A,
-) -> View<A> {
-    let (on, enabled) = shown.control.on_and_enabled(state);
+fn button(shown: &ShownInBar, theme: &Theme, state: ToolbarState) -> View<()> {
+    let standing = shown.control.standing(state);
     bar_button(
-        shown.control.control.name,
+        shown.control.listed.name,
         *theme,
         shown.content.clone(),
-        on,
-        enabled,
+        standing.on,
+        standing.enabled,
     )
-    .on_release(press.clone())
+    .on_release(())
 }
 
-fn segmented_control<A: Clone + 'static>(
-    group: &[ShownInBar],
-    theme: &Theme,
-    state: ToolbarState,
-    press: &A,
-) -> View<A> {
+fn segmented_control(group: &[ShownInBar], theme: &Theme, state: ToolbarState) -> View<()> {
     let chosen = group
         .iter()
-        .position(|shown| shown.control.on_and_enabled(state).0);
+        .position(|shown| shown.control.standing(state).on);
     let segments = group
         .iter()
         .map(|shown| BarSegment {
-            name: shown.control.control.name,
+            name: shown.control.listed.name,
             content: shown.content.clone(),
-            action: press.clone(),
+            action: (),
         })
         .collect();
     bar_segmented_control(
         *theme,
         Reactive::new("toolbar heading", chosen),
-        NO_SEGMENT_SHOWING_YET,
+        SEGMENTED_CONTROL_SHOWING,
         segments,
     )
 }

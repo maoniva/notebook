@@ -15,7 +15,7 @@ use super::{Pointed, PointedToolbarControl, ToolbarControl, ToolbarWidth, sample
 use crate::shell::NotebookShell;
 use crate::shell::toolbar::{theme_for, toolbar_width};
 
-const SCROLLED_BACK_FROM_A_CONTROL: f64 = 22.0;
+const PART_OF_A_CONTROL: f64 = 4.0;
 
 impl NotebookShell {
     pub(super) fn draw_toolbar_with_a_control_on(
@@ -47,11 +47,12 @@ impl NotebookShell {
                 ToolbarControl::Second => 1,
             };
             let names = toolbar_control_names(&look);
-            if let Some(name) = names.get(place) {
-                match how {
+            if let Some(name) = names.get(place).or_else(|| names.first()) {
+                let found = match how {
                     Pointed::Hovered => toolbar.show_hovered(name),
                     Pointed::Held => toolbar.show_held(name),
-                }
+                };
+                debug_assert!(found, "the toolbar's bar shows the control `{name}`");
             }
         }
         toolbar.draw(display_list);
@@ -73,19 +74,18 @@ impl NotebookShell {
             .for_pointer(state.abilities.primary_pointer)
             .sizes
             .control_size;
+        let scrolled_back = f64::from(theme.sizes.control_size) - PART_OF_A_CONTROL;
         let mut toolbar = self.still_toolbar(&look, state);
-        for scrolled_by in [
-            f64::from(a_control),
-            f64::from(a_control) - SCROLLED_BACK_FROM_A_CONTROL,
-        ] {
-            toolbar.scroll_to(TOOLBAR_ROW_SCROLLER, scrolled_by);
+        for scrolled_by in [f64::from(a_control), f64::from(a_control) - scrolled_back] {
+            let scrolled = toolbar.scroll_to(TOOLBAR_ROW_SCROLLER, scrolled_by);
+            debug_assert!(scrolled, "the toolbar's bar keeps its row's scroller");
             toolbar.draw(display_list);
         }
     }
 
     fn still_toolbar(&mut self, look: &ToolbarBarLook, state: HostState) -> StillViews<()> {
         StillViews::new(state.area, self.frame_time, || {
-            toolbar_bar(&mut self.fonts, look, &())
+            toolbar_bar(&mut self.fonts, look)
         })
     }
 

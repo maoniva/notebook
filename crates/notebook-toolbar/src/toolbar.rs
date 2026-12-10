@@ -191,7 +191,7 @@ impl Toolbar {
                 let middle = rect.origin.x + rect.size.width / 2.0;
                 (bar.origin.x..bar.origin.x + bar.size.width)
                     .contains(&middle)
-                    .then_some((self.controls[control].control.name, rect))
+                    .then_some((self.controls[control].listed.name, rect))
             })
             .collect();
         if let Some(rect) = self.open_menu().and_then(|menu| menu.control_rect(0)) {
@@ -211,7 +211,7 @@ impl Toolbar {
                 let name = match self.controls[control].press {
                     Press::List => NextList::after(self.state.kind).described(),
                     Press::Run(_) | Press::More | Press::PlatformPaste => {
-                        self.controls[control].control.name
+                        self.controls[control].listed.name
                     }
                 };
                 Some((name, self.row.control_look(index)?))
@@ -322,8 +322,7 @@ impl Toolbar {
         let mut items = Vec::new();
         for (place, &index) in in_row.iter().enumerate() {
             let control = self.controls[index];
-            if place > 0 && self.controls[in_row[place - 1]].control.group != control.control.group
-            {
+            if place > 0 && self.controls[in_row[place - 1]].listed.group != control.listed.group {
                 items.push(RowItem::Divider);
             }
             let content = control.content(fonts, &self.theme, state);
@@ -338,9 +337,9 @@ impl Toolbar {
             self.row.set_items(items);
         }
         for (place, &index) in self.in_row.iter().enumerate() {
-            let (on, enabled) = self.controls[index].on_and_enabled(state);
-            self.row.set_on(place, on);
-            self.row.set_enabled(place, enabled);
+            let standing = self.controls[index].standing(state);
+            self.row.set_on(place, standing.on);
+            self.row.set_enabled(place, standing.enabled);
         }
         self.row.slide_segment_choices();
         self.fit_width();
