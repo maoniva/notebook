@@ -1,7 +1,7 @@
 use std::cell::Cell;
 
 use host_contract::{App, EventOutcome, Haptics};
-use interface_kit::{KitApp, Role, View, column, leaf};
+use interface_kit::{ControlStates, KitApp, Role, View, column, leaf};
 
 use crate::view_tree::logged_app::{
     Log, Logged, Model, Values, letter, log_view, press_key, started,
@@ -12,6 +12,28 @@ use crate::views_follower::{ViewsFollower, forget_views_seen, views_seen_count};
 
 thread_local! {
     static LABELS_READ: Cell<usize> = const { Cell::new(0) };
+    static STATES_READ: Cell<usize> = const { Cell::new(0) };
+}
+
+fn counted_states(_: &Log) -> ControlStates {
+    STATES_READ.set(STATES_READ.get() + 1);
+    ControlStates::NONE
+}
+
+fn a_button_after_a_focused_text_area(values: &Values) -> View<Logged> {
+    column((
+        column(())
+            .named("text area")
+            .describe(Role::TextArea, "Notes")
+            .focused_at_start()
+            .style(sized(100.0, 60.0)),
+        column(())
+            .named("button")
+            .describe(Role::Button, "Press")
+            .describe_states_from(values.log, counted_states)
+            .style(sized(100.0, 60.0)),
+        log_view(values),
+    ))
 }
 
 fn counted_label(_: &Log) -> String {
@@ -45,6 +67,16 @@ fn a_key_that_nothing_takes_works_out_no_view_s_label() {
     app.draw_frame(frame_at(16));
 
     assert_eq!((outcome, LABELS_READ.get()), (EventOutcome::Ignored, 0));
+}
+
+#[test]
+fn a_key_works_out_the_states_of_no_control_after_the_focused_one() {
+    let mut app = started(a_button_after_a_focused_text_area, Haptics::NotPlayed);
+    STATES_READ.set(0);
+
+    press_key(&mut app, 10, letter("x"));
+
+    assert_eq!(STATES_READ.get(), 0);
 }
 
 #[test]

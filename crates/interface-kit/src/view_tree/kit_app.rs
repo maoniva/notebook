@@ -246,7 +246,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         }
         if !KeyboardFocus::is_moved_by(key) {
-            self.focus.keep_among(&self.described_controls());
+            let focused = self.focus.focused();
+            if focused != self.focus.main() && !self.describes_enabled(focused) {
+                self.focus.keep_among(&self.described_controls());
+            }
             return false;
         }
         let stops = self.views_descriptions();

@@ -2,8 +2,13 @@ use std::collections::HashMap;
 
 use drawing::{Colour, DisplayItem};
 use geometry::{Point, Rect, Size};
-use notebook_drawing::{Theme, ViewportPicture, ViewportSelection, draw_viewport, lay_out_block};
-use notebook_model::{Block, Formats, Id, Kind, NoteId, Selection, TextOffset, TextPosition, Time};
+use notebook_drawing::{
+    BlockLayout, FoundWordDrawn, Theme, ViewportContents, ViewportPicture, ViewportSelection,
+    draw_viewport, draw_viewport_with_moved_blocks, lay_out_block,
+};
+use notebook_model::{
+    Block, BlockId, Formats, Id, Kind, NoteId, Selection, TextOffset, TextPosition, Time,
+};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
@@ -53,15 +58,10 @@ impl std::fmt::Debug for Drawn {
     }
 }
 
-fn drawn_block(block: &Block, list_number: Option<u32>) -> Vec<String> {
-    drawn_block_with(block, list_number, None)
-}
-
-fn drawn_block_with(
+fn laid_out_alone(
     block: &Block,
     list_number: Option<u32>,
-    selection: Option<ViewportSelection>,
-) -> Vec<String> {
+) -> (NotebookView, HashMap<BlockId, BlockLayout>) {
     let note = NoteId::new(Id::new(Time::from_unix_millis(1_700_000_000_000), [1; 10]));
     let layout = lay_out_block(&mut Fonts::bundled(), block, list_number, ENVIRONMENT);
     let mut view = NotebookView::new(
@@ -88,10 +88,22 @@ fn drawn_block_with(
         reaches_start: true,
         reaches_end: true,
     });
+    (view, HashMap::from([(block.id(), layout)]))
+}
+
+fn drawn_block(block: &Block, list_number: Option<u32>) -> Vec<String> {
+    drawn_block_with(block, list_number, None)
+}
+
+fn drawn_block_with(
+    block: &Block,
+    list_number: Option<u32>,
+    selection: Option<ViewportSelection>,
+) -> Vec<String> {
+    let (view, layouts) = laid_out_alone(block, list_number);
     let block_top = f32::from(
         u16::try_from(view.blocks_in_viewport()[0].block_top).expect("a block top near 0"),
     );
-    let layouts = HashMap::from([(block.id(), layout)]);
     draw_viewport(&view, &layouts, PICTURE, selection).items()[1..]
         .iter()
         .map(|item| match item {
@@ -247,6 +259,71 @@ fn a_selection_the_host_draws_is_not_filled() {
         drawn_block_with(&plain, None, Some(selected(&plain, 0, 5, true))).len(),
         2
     );
+}
+
+#[test]
+fn a_block_drawn_again_with_another_selection_found_word_or_theme_shows_it() {
+    let plain = block(Kind::Body, 0, "Plain");
+    let (view, layouts) = laid_out_alone(&plain, None);
+    let items_drawn = |picture, selection, found_word| {
+        let contents = ViewportContents {
+            selection,
+            found_word,
+            moved: &[],
+        };
+        let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
+        (drawn.display_list.items().len(), drawn.drawn_again.len())
+    };
+    let found_word = FoundWordDrawn {
+        block: plain.id(),
+        found_word: &(0..2),
+    };
+    let selection = Some(selected(&plain, 0, 5, true));
+    let dark = ViewportPicture {
+        theme: Theme::DARK,
+        ..PICTURE
+    };
+    let scrolled_part_of_a_pixel = ViewportPicture {
+        scroller_fraction: 0.5,
+        ..PICTURE
+    };
+
+    assert_eq!(
+        [
+            items_drawn(PICTURE, None, None),
+            items_drawn(PICTURE, None, None),
+            items_drawn(scrolled_part_of_a_pixel, None, None),
+            items_drawn(PICTURE, selection, None),
+            items_drawn(PICTURE, selection, Some(found_word)),
+            items_drawn(PICTURE, None, None),
+            items_drawn(dark, None, None),
+        ],
+        [(1, 1), (1, 0), (1, 0), (2, 1), (3, 1), (1, 1), (1, 1)]
+    );
+}
+
+#[test]
+fn a_block_drawn_as_it_was_kept_moves_with_the_scrolling() {
+    let (view, layouts) = laid_out_alone(&block(Kind::Body, 0, "Plain"), None);
+    let text_origin_at = |scroller_fraction| {
+        let picture = ViewportPicture {
+            scroller_fraction,
+            ..PICTURE
+        };
+        let contents = ViewportContents {
+            selection: None,
+            found_word: None,
+            moved: &[],
+        };
+        let drawn = draw_viewport_with_moved_blocks(&view, &layouts, picture, contents);
+        match drawn.display_list.items() {
+            [DisplayItem::GlyphRun(glyph_run)] => (glyph_run.origin, drawn.drawn_again.len()),
+            items => panic!("one glyph run is drawn, not {items:?}"),
+        }
+    };
+
+    assert_eq!(text_origin_at(0.0), (Point::new(20.0, 106.0), 1));
+    assert_eq!(text_origin_at(0.5), (Point::new(20.0, 105.5), 0));
 }
 
 #[test]

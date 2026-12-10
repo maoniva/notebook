@@ -2,7 +2,8 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    ViewportContents, draw_caret, draw_composing_underlines, draw_viewport_with_moved_blocks,
+    DrawnViewport, ViewportContents, draw_caret, draw_composing_underlines,
+    draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
 use notebook_model::BlockId;
@@ -44,6 +45,7 @@ impl NotebookViewDrawing {
 #[derive(Clone, Debug, Default)]
 pub(super) struct LastFrame {
     pub(super) blocks: Vec<PlacedBlock>,
+    pub(super) blocks_drawn_again: Vec<BlockId>,
     pub(super) paper_in_place_of_blocks: u32,
     pub(super) scrolled_distance: i64,
     pub(super) viewport_offset: u64,
@@ -73,6 +75,13 @@ impl NotebookShell {
     #[must_use]
     pub const fn drawn_viewport_offset(&self) -> u64 {
         self.last_frame.viewport_offset
+    }
+
+    /// The blocks whose drawing ran for the last frame, in the order they were drawn; the others in the viewport were
+    /// drawn as their layouts kept them.
+    #[must_use]
+    pub fn blocks_drawn_again(&self) -> &[BlockId] {
+        &self.last_frame.blocks_drawn_again
     }
 
     /// Where the text of `block` sits from the block's top left corner: right by its indent and list marker, down by
@@ -186,14 +195,19 @@ impl NotebookShell {
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
         let contents = self.viewport_contents(&moved);
-        let (mut drawn, places, blocks) = self.view.as_ref().map_or_else(
-            || (DisplayList::new(), Vec::new(), Vec::new()),
-            |view| {
-                let (display_list, places) =
-                    draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);
-                (display_list, places, view.blocks_in_viewport())
-            },
-        );
+        let (drawn_viewport, blocks) = self
+            .view
+            .as_ref()
+            .map(|view| {
+                let drawn = draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);
+                (drawn, view.blocks_in_viewport())
+            })
+            .unwrap_or_default();
+        let DrawnViewport {
+            display_list: mut drawn,
+            places,
+            drawn_again,
+        } = drawn_viewport;
         let selection_rects = filled_with(&drawn, picture.theme.selection);
         let found_word_rects = filled_with(&drawn, picture.theme.found_word);
         let lifted_item = list_drag.lifted_item.and_then(|item| {
@@ -212,6 +226,7 @@ impl NotebookShell {
         }
         self.last_frame = LastFrame {
             blocks,
+            blocks_drawn_again: drawn_again,
             paper_in_place_of_blocks: self.paper_in_place_of_blocks(),
             scrolled_distance: self
                 .view

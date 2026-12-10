@@ -45,7 +45,7 @@ pub struct ShownSidebars {
     pub(super) note_row_menu: Option<notebook_notes_sidebar::NoteRowMenu>,
     pub(super) notes_sidebar_menu: Option<notebook_notes_sidebar::NotesSidebarMenu>,
     pub(super) notes_sidebar_dialog: Option<notebook_notes_sidebar::NotesSidebarDialog>,
-    pub(super) menu_bar_asked: Option<Vec<host_contract::MenuBarMenu>>,
+    pub(super) menu_bar_hides: Option<super::menu_bar::SidebarsTheMenuBarHides>,
     pub(super) warm_up_dialog: Option<interface_kit::DialogContent>,
 }
 

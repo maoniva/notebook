@@ -523,7 +523,7 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
   `show_focus` when the key was taken, changed a value or moved the focus; and `check_reads_changed` when it changed a
   value. Inside `advance_leaves_and_scrollers`
   it times `advance_leaves` and `advance_scrollers`, and the shell `advance_frame` with `load_around_viewport` and
-  `place_note_list`.
+  `place_note_list`, and `lay_out_run` inside the first while it lays out the run of blocks again (#669).
 - The kit times `follow_text_input` only in a frame, not while handling an event, and `start_focus` on each layout of
   a frame, at the top level, and of an event's handling, inside `apply_key` when a key lays out, but not on the layout
   after written text input or the warm-up's.
@@ -535,7 +535,8 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
   not, since a stamp with no drawing due or with the drawn frame kept returns at once, so a near-zero time there
   cannot be told from a fast drawing (#548). The rest of a stamp, the facts it copies or compares in place, is no
   part of its own, so its time is the stamp's less the drawing's. What is built from the facts is a derived value,
-  worked out outside the stamp (#539), in whichever part reads it.
+  worked out outside the stamp (#539), in whichever part reads it. Inside `drain_requests` it times
+  `make_menu_bar`, whenever it makes the menu bar's menus (#669).
 - The Linux host times its own work around the app, each a part of its own (#556): `take_app_requests` of `WindowHost`
   after each event it passes the app and each frame, and wherever else the host takes the app's requests (after typing
   a key the app ignores, after the part `type_over_selection`, and in its input method's handling), its check for a
@@ -855,6 +856,49 @@ each was presented in one frame. The after reports are kept in
   tree, `layout` and `display_list`, 0.63 ms, which still visits every view. `show_focus` would fall to 0.02 ms if a
   view that shows no focus, and showed none, wrote nothing, as three runs of `59fae906` showed; that was dropped, since
   nothing outside the kit shows it and so no test can. #560 waits for the slices split out of it.
+- **The Mac** was not measured: no conclusion here waits on it.
+
+### A typed key's smaller steps
+
+Measured on 10 December 2026 by ticket #669, on Linux with the build switch `part-timing` on. "Before" is `9e3dfbb5`,
+the merge of #560's built part, and "after" is `a59c8cb4`, three runs of `livetree task speed-typing` each at one
+sitting, each after a run that built it, at load averages of 4.93 falling to 2.71 and 4.59 falling to 2.81. In every
+run 200 keys were typed and each was presented in one frame. The output of the runs is kept in
+`/var/tmp/notebook-rust/speed-typing-smaller-steps-before.log` and `speed-typing-smaller-steps-after.log`.
+
+| Milliseconds | Before | After |
+|---|---|---|
+| Handling the key: the edit, median | 1.85, 1.97, 1.89 | 1.83, 1.84, 1.84 |
+| The frame's app part, median | 1.32, 1.28, 1.34 | 1.19, 1.17, 1.17 |
+| The work for one keystroke, median | 3.20, 3.24, 3.24 | 3.07, 3.03, 3.03 |
+| The work for one keystroke, 95 in 100 within | 3.70, 3.92, 4.07 | 3.55, 3.48, 3.53 |
+
+| Part, median in milliseconds | Before | After |
+|---|---|---|
+| `route_event` inside `apply_key` | 0.076, 0.077, 0.077 | 0.036, 0.036, 0.036 |
+| `take_app_requests` | 0.093, 0.086, 0.093 | 0.067, 0.066, 0.065 |
+| `advance_frame`, the shell's | 0.149, 0.146, 0.158 | 0.106, 0.106, 0.106 |
+| `load_around_viewport` inside `advance_frame` | 0.057, 0.054, 0.058 | 0.012, 0.012, 0.013 |
+| `place_note_list` inside `advance_frame` | 0.054, 0.053, 0.055 | 0.053, 0.054, 0.054 |
+| `draw_notebook_view_when_due` inside the frame's `stamp_values` | 0.188, 0.191, 0.188 | 0.124, 0.125, 0.124 |
+| `tell_views_followers_and_end_stale_focus_wait` | 0.038, 0.037, 0.037 | 0.041, 0.041, 0.041 |
+| `keep_frame_copy` | 0.061, 0.061, 0.060 | 0.057, 0.055, 0.055 |
+
+- **What was cut.** A key that moves no focus looks for the focused control alone, and stops at it. A frame lays out
+  the run of blocks only when the loaded blocks changed since it was last laid out, which the open library's revision
+  of them says. A block's layout keeps what the block last drew, so a frame draws again only the blocks whose layout,
+  selection, found word or colours changed, wherever scrolling moved them; a glyph run's clone shares its glyphs, and
+  the blocks drawn are put in notebook order only while a list drag moves some. The menu bar's menus are made only when
+  an item of theirs would read otherwise.
+- **What was left, with its time in a sampled run.** The search for an open overlay, 0.04 ms, the two walks that drain
+  the views, 0.05 ms, and the copy of the side panels' state each drain makes, 0.02 ms, were left because the saving
+  would not pay for its code: telling which views nothing changed is #668's to build, and a second way of telling it
+  would be thrown away then. Telling the followers of the views would fall by 0.02 ms if it described a control only
+  when a follower asks of it, for a `ViewsSeen` that borrows the views; it takes 0.004 ms longer than it did, likely
+  because the key before it no longer brings every view into the processor's cache. In `place_note_list` a typed key
+  changes a note, so no revision of the notes would save it comparing them, and what it compares is 0.02 ms of it.
+  `keep_frame_copy` was left, since #668 had not merged when this was built; it is a little shorter by the shared
+  glyphs.
 - **The Mac** was not measured: no conclusion here waits on it.
 
 ## Instruction counts on the test host

@@ -1,3 +1,5 @@
+use std::ops::ControlFlow;
+
 use crate::describing::{ControlDescriptions, ControlId, DescribedControls};
 use crate::view_tree::kit_app::KitApp;
 
@@ -15,13 +17,33 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn described_controls(&self) -> DescribedControls {
         let mut described = DescribedControls::default();
-        self.tree.gather_described_controls(&mut described);
-        self.tree
-            .gather_controls_described_in_overlays(&mut described);
+        let _ = self.visit_described_controls(|id, is_disabled| {
+            described.push(id, is_disabled());
+            ControlFlow::Continue(())
+        });
         if cfg!(debug_assertions) {
             self.refuse_ids_described_twice(&described.ids().collect::<Vec<_>>());
         }
         described
+    }
+
+    pub(super) fn describes_enabled(&self, control: ControlId) -> bool {
+        self.visit_described_controls(|id, is_disabled| {
+            if id == control && !is_disabled() {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        })
+        .is_break()
+    }
+
+    fn visit_described_controls(
+        &self,
+        mut visit: impl FnMut(ControlId, &dyn Fn() -> bool) -> ControlFlow<()>,
+    ) -> ControlFlow<()> {
+        self.tree.visit_described_controls(&mut visit)?;
+        self.tree.visit_controls_described_in_overlays(&mut visit)
     }
 
     fn refuse_ids_described_twice(&self, ids: &[ControlId]) {

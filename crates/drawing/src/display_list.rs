@@ -384,8 +384,8 @@ pub struct GlyphRun {
     pub colour: Colour,
     /// The point the glyphs' places are measured from.
     pub origin: Point,
-    /// The glyphs.
-    pub glyphs: Vec<Glyph>,
+    /// The glyphs, which a clone shares.
+    pub glyphs: Arc<[Glyph]>,
     /// What the run belongs to, as a number the code that drew it chose, such as a block's id, so that a reader of
     /// the display list can tie the run to it where its place alone cannot: `None` for a run that names nothing. A
     /// renderer ignores it.
