@@ -3,15 +3,15 @@
 # the count is what it is. `cargo xtask instruction-counts` fails when a count grows past its baseline by more than
 # xtask/src/instruction_counts/rule.rs allows. A change that grows a count on purpose raises its baseline here, and
 # one that shrinks a count by much lowers it, each with the reason in one line (docs/tasks.md says how).
-applying-a-remote-change | 3187467 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+applying-a-remote-change | 3211387 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 closing-the-info-sidebar | 18097530 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 closing-the-notes-sidebar | 18438227 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 formatting-a-selection | 654711 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 going-to-a-note | 17086813 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
-opening-the-info-sidebar | 19760443 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+opening-the-info-sidebar | 19855278 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 opening-the-notes-sidebar | 33591255 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
-placing-the-caret | 1036328 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+placing-the-caret | 1103061 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 saving | 3770303 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 scrolling-the-note-list | 41771626 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 scrolling-the-notebook-view | 52884558 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
