@@ -12,24 +12,61 @@ concurrency:
 
 permissions:
   contents: read
+  packages: read
 
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
 
 jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      name: ${{ steps.name.outputs.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: The image's name, from the files that build it
+        id: name
+        run: |
+          tag=$(cat tools/ci-image/Dockerfile tools/setup-ci-linux.sh tools/install-nextest.sh rust-toolchain.toml \
+            | sha256sum | cut -c1-16)
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/checks:$tag" >>"$GITHUB_OUTPUT"
+      - name: Build the image, unless the registry has it
+        env:
+          IMAGE: ${{ steps.name.outputs.name }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "$IMAGE is in the registry"
+            exit 0
+          fi
+          context=$(mktemp -d)
+          mkdir "$context/tools"
+          cp rust-toolchain.toml "$context/"
+          cp tools/setup-ci-linux.sh tools/install-nextest.sh "$context/tools/"
+          docker build -f tools/ci-image/Dockerfile -t "$IMAGE" "$context"
+          docker push "$IMAGE"
+
   verify:
     runs-on: ubuntu-latest
-    container: ubuntu:resolute-20261123
+    needs: image
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     timeout-minutes: 150
     steps:
-      - name: Install git
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Install the toolchain and the system packages
-        run: tools/setup-ci-linux.sh
+      - name: Mark the checkout safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: verify
@@ -39,14 +76,17 @@ jobs:
 
   drive:
     runs-on: ubuntu-latest
-    container: ubuntu:resolute-20261123
+    needs: image
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     timeout-minutes: 90
     steps:
-      - name: Install git
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
       - uses: actions/checkout@v5
-      - name: Install the toolchain and the system packages
-        run: tools/setup-ci-linux.sh
+      - name: Mark the checkout safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: drive
@@ -66,14 +106,17 @@ jobs:
 
   end-to-end:
     runs-on: ubuntu-latest
-    container: ubuntu:resolute-20261123
+    needs: image
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     timeout-minutes: 90
     steps:
-      - name: Install git
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
       - uses: actions/checkout@v5
-      - name: Install the toolchain and the system packages
-        run: tools/setup-ci-linux.sh
+      - name: Mark the checkout safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: end-to-end
@@ -91,14 +134,17 @@ jobs:
 
   instruction-counts:
     runs-on: ubuntu-latest
-    container: ubuntu:resolute-20261123
+    needs: image
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     timeout-minutes: 60
     steps:
-      - name: Install git
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
       - uses: actions/checkout@v5
-      - name: Install the toolchain, the packages that build and Valgrind
-        run: tools/setup-ci-linux.sh --instruction-counts
+      - name: Mark the checkout safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: instruction-counts
@@ -108,16 +154,19 @@ jobs:
 
   sync-worker:
     runs-on: ubuntu-latest
-    container: ubuntu:resolute-20261123
+    needs: image
+    container:
+      image: ${{ needs.image.outputs.name }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     timeout-minutes: 90
     steps:
-      - name: Install git
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Install the toolchain and the system packages
-        run: tools/setup-ci-linux.sh
+      - name: Mark the checkout safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: sync-worker
