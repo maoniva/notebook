@@ -157,7 +157,7 @@ impl<A> DialogLeaf<A> {
         let host = self.host.get()?;
         let mut opened = self.opened.borrow_mut();
         if opened.is_none() {
-            let dialog = Dialog::show(self.content.get(), host.theme, current_event_time());
+            let dialog = Dialog::show(self.content.get(), &host.theme, current_event_time());
             *opened = Some(dialog);
         }
         let mut dialog = RefMut::map(opened, |opened| {
@@ -367,7 +367,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
             .as_ref()
             .filter(|dialog| dialog.is_open())
         {
-            dialog.describe(None, descriptions);
+            dialog.describe(descriptions);
         }
     }
 }

@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
@@ -18,28 +16,20 @@ pub enum FocusCause {
     App,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct EnteredDialog {
-    dialog: ControlId,
-    returns_to: ControlId,
-}
-
 /// Which one control has the keyboard's focus: where typed text and the keys that are not shortcuts go.
 ///
 /// The focus starts on the main control, the one that takes typing when nothing else does, or on the control the app
 /// starts it on, which may come later while the focus is still on the main control. Tab and Shift+Tab move it from stop to stop among the controls described, in their order and going
 /// round, except out of a text area, where Tab is the text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead; a
 /// control inside a text field, such as its clear button, is no stop. Escape, and a focused control that is gone or
-/// disabled, give it back to the control it started on while that may have it, and to the main control otherwise. A
-/// dialog keeps it among its own controls until it closes, and then gives it back to where it was. It is drawn only
-/// after a key moved it, until the pointer next presses.
+/// disabled, give it back to the control it started on while that may have it, and to the main control otherwise. It is
+/// drawn only after a key moved it, until the pointer next presses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyboardFocus {
     main: ControlId,
     focused_at_start: Option<ControlId>,
     focused: ControlId,
     shows: bool,
-    dialogs: Vec<EnteredDialog>,
 }
 
 impl KeyboardFocus {
@@ -51,7 +41,6 @@ impl KeyboardFocus {
             focused_at_start: None,
             focused: main,
             shows: false,
-            dialogs: Vec::new(),
         }
     }
 
@@ -110,9 +99,7 @@ impl KeyboardFocus {
             {
                 self.move_within_group(controls, key.key == Key::Named(NamedKey::ArrowLeft))
             }
-            Key::Named(NamedKey::Escape) if self.dialogs.is_empty() => {
-                self.go_back_to_start(controls, FocusCause::App)
-            }
+            Key::Named(NamedKey::Escape) => self.go_back_to_start(controls, FocusCause::App),
             _ => false,
         }
     }
@@ -149,28 +136,6 @@ impl KeyboardFocus {
         self.shows = false;
     }
 
-    /// A dialog opened: the focus goes to `first`, and stays among the dialog's controls until it closes.
-    pub fn enter(&mut self, dialog: ControlId, first: ControlId) {
-        self.dialogs.push(EnteredDialog {
-            dialog,
-            returns_to: self.focused,
-        });
-        self.focused = first;
-        self.shows = true;
-    }
-
-    /// The dialog closed: the focus goes back to where it was when the dialog opened.
-    pub fn leave(&mut self, dialog: ControlId) {
-        if let Some(place) = self
-            .dialogs
-            .iter()
-            .rposition(|entered| entered.dialog == dialog)
-        {
-            self.focused = self.dialogs[place].returns_to;
-            self.dialogs.truncate(place);
-        }
-    }
-
     /// Puts the focus right after the controls changed: a focused control that is gone or disabled gives the focus
     /// back to the control it started on, or to the main control when that may not have it.
     pub fn keep_among(&mut self, controls: &ControlDescriptions) {
@@ -204,7 +169,7 @@ impl KeyboardFocus {
     }
 
     fn move_among(&mut self, controls: &ControlDescriptions, backward: bool) -> bool {
-        let stops = self.stops(controls);
+        let stops = Self::stops(controls);
         if stops.is_empty() {
             return false;
         }
@@ -269,24 +234,8 @@ impl KeyboardFocus {
         true
     }
 
-    fn stops(&self, controls: &ControlDescriptions) -> Vec<ControlId> {
+    fn stops(controls: &ControlDescriptions) -> Vec<ControlId> {
         let all = controls.as_slice();
-        let parents: HashMap<ControlId, Option<ControlId>> = all
-            .iter()
-            .map(|description| (description.id, description.parent))
-            .collect();
-        let within_dialog = |id: ControlId| {
-            self.dialogs.last().is_none_or(|entered| {
-                let mut at = Some(id);
-                while let Some(current) = at {
-                    if current == entered.dialog {
-                        return true;
-                    }
-                    at = parents.get(&current).copied().flatten();
-                }
-                false
-            })
-        };
         let group_stops: Vec<ControlId> = all
             .iter()
             .filter(|description| is_group_of_buttons(description, all))
@@ -303,7 +252,6 @@ impl KeyboardFocus {
                     !group_stops.contains(&parent) && !text_fields.contains(&parent)
                 }) && (group_stops.contains(&description.id) || is_stop(description))
                     && shows_some_area(description)
-                    && within_dialog(description.id)
             })
             .map(|description| description.id)
             .collect()

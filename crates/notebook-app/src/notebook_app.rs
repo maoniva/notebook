@@ -37,6 +37,7 @@ mod sidebar_views;
 mod stamping;
 mod toolbar_values;
 mod value_stamps;
+mod warm_up_dialog;
 
 type SharedShell = Rc<RefCell<NotebookShell>>;
 
@@ -53,6 +54,7 @@ struct RootValues {
     notes_found: Worker<NotesFound>,
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
+    warm_up_dialog: warm_up_dialog::WarmUpDialogValue,
     strip_place: PanesPlace,
     strip_pan_may_start: Reactive<bool>,
     sidebars_on_strip: Reactive<bool>,
@@ -124,6 +126,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "info sidebar notes",
             shell.borrow().info_sidebar_notes().to_vec(),
         ),
+        warm_up_dialog: warm_up_dialog::WarmUpDialogValue::new(),
         strip_place,
         strip_pan_may_start: Reactive::new(
             "strip pan may start",
@@ -209,7 +212,7 @@ const WHOLE_AREA: Style = Style {
 const ROOT_VIEW_AND_MAIN_CONTROL: &str = "notebook";
 
 fn root(values: &RootValues) -> View<AppNews> {
-    column(vec![
+    let views = column(vec![
         values.notebook_view.paper_view(),
         values.notebook_view.scroll_around_the_notebook_view(),
         values.notebook_view.view_at_root(),
@@ -237,7 +240,8 @@ fn root(values: &RootValues) -> View<AppNews> {
         width: Length::Fill,
         height: Length::Fill,
         ..Style::COLUMN
-    })
+    });
+    values.warm_up_dialog.dialog_over(views)
 }
 
 /// Notebook, as an app any host can run.

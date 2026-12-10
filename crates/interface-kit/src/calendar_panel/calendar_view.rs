@@ -93,7 +93,7 @@ impl<A> CalendarLeaf<A> {
                         by_key: shown.by_key,
                         time: current_event_time(),
                     },
-                    theme,
+                    &theme,
                     fonts,
                 )
             });
@@ -198,7 +198,7 @@ impl<A: 'static> Leaf<A> for CalendarLeaf<A> {
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
         if let Some((_, panel)) = self.opened.borrow().as_ref() {
-            panel.describe(None, descriptions);
+            panel.describe(descriptions);
         }
     }
 }

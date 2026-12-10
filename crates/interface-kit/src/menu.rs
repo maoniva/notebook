@@ -1,5 +1,5 @@
 use geometry::{Point, Rect};
-use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime};
+use host_contract::{HostEvent, HostEventKind, HostTime};
 use text_layout::{Fonts, ParagraphLayout};
 
 use crate::{BarAppearance, ControlId, Theme};
@@ -152,15 +152,6 @@ pub struct MenuOpening {
     pub time: HostTime,
 }
 
-/// When a menu opens, and whether a key opened it rather than a press.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MenuOpened {
-    /// Whether a key opened it, so that it starts with its first item highlighted.
-    pub by_key: bool,
-    /// When it opened.
-    pub time: HostTime,
-}
-
 /// What a menu did with an event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MenuResponse<K> {
@@ -250,17 +241,17 @@ impl<K: MenuItemKey> Menu<K> {
     pub fn open(
         content: MenuContent<K>,
         opening: MenuOpening,
-        theme: Theme,
+        theme: &Theme,
         fonts: &mut Fonts,
     ) -> Self {
-        let room = placing::room_inside(opening.within, &theme);
+        let room = placing::room_inside(opening.within, theme);
         let mut submenus = Vec::new();
         let items = content
             .items
             .into_iter()
             .map(|item| match item {
                 MenuItem::Submenu { label, items } => {
-                    submenus.push(placing::lay_out_panel(items, &theme, fonts, room));
+                    submenus.push(placing::lay_out_panel(items, theme, fonts, room));
                     MenuItem::Submenu {
                         label,
                         items: Vec::new(),
@@ -269,8 +260,8 @@ impl<K: MenuItemKey> Menu<K> {
                 other => other,
             })
             .collect();
-        let mut panel = placing::lay_out_panel(items, &theme, fonts, room);
-        placing::place_panel(&mut panel, opening.from, room, &theme);
+        let mut panel = placing::lay_out_panel(items, theme, fonts, room);
+        placing::place_panel(&mut panel, opening.from, room, theme);
         let grows_from = placing::nearest_edge_point(panel.rect, opening.from);
         if opening.by_key {
             panel.highlighted = keys::first_stop(&panel);
@@ -280,7 +271,7 @@ impl<K: MenuItemKey> Menu<K> {
         Self {
             id: content.id,
             label: content.label,
-            theme,
+            theme: *theme,
             room,
             panels: vec![panel],
             submenus,
@@ -347,32 +338,10 @@ impl<K: MenuItemKey> Menu<K> {
         }
     }
 
-    /// When a submenu is next to open or close as the mouse rests, for a wake.
-    #[must_use]
-    pub fn wake_at(&self) -> Option<HostTime> {
-        self.resting.map(|(_, since)| self.rest_ends(since))
-    }
-
     /// Whether nothing of its own moves at `time`: shown wholly, or gone.
     #[must_use]
     pub fn is_still(&self, time: HostTime) -> bool {
         self.appearance.is_still(time, self.theme.bar_motion) && self.resting.is_none()
-    }
-
-    /// Whether it has gone wholly after closing, so that its user can let go of it.
-    #[must_use]
-    pub fn is_gone(&self, time: HostTime) -> bool {
-        !self.is_open() && self.appearance.is_still(time, self.theme.bar_motion)
-    }
-
-    /// What it asks of the host: a frame while it comes or goes, and a wake while the mouse rests on an item.
-    pub fn drain_requests(&mut self, time: HostTime, requests: &mut Vec<HostRequest>) {
-        if !self.appearance.is_still(time, self.theme.bar_motion) {
-            requests.push(HostRequest::Frame);
-        }
-        if let Some(wake) = self.wake_at() {
-            requests.push(HostRequest::WakeAt(wake));
-        }
     }
 
     /// Whether `point` lies on one of its open panels.

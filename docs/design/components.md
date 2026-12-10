@@ -798,21 +798,21 @@ by the ticket that builds it.
 - **The button** (#327): a row around a text of its label, padded and rounded by the theme's sizes, filled with the
   theme's row fill, or its hovered fill while the pointer is over it, and with the control hit kind; it sends its action
   with `on_press`.
-- **The text field** (#333): `text_field(name, label, look, events)` holds today's `TextField`
+- **The text field** (#333): `text_field(name, label, look, events)` holds one line of text a person edits
   (`docs/design/controls.md`, "The text field"), with its shapes, placeholder, clear button, keys, clipboard and
   one-line text, as a leaf described as `name` with part 0. It is as tall as the theme's text field, and as wide as
   its style says. It takes the focus on a press, and its text input document is the field's own, so typing, an input
   method's composition with its surrounding text and caret, and the platform's selection reach it while it has the
   focus. It makes its actions through `TextFieldEvents`, two plain functions: `edited`, given its text after every
   change of it, typed, composed, pasted, cut or cleared, and `finished`, given `FieldEnd` for Return or Escape. It
-  asks the host for the clipboard through its context and takes the paste in its reply. It follows the host's appearance
-  and pointer kind for its theme, and whether the host draws the caret and the selection. Its drawing reads a reactive
-  count of its changes, its theme and whether it is focused, so typing draws again only the field. The field's text
-  is its own. `text_field_following(name, label, look, events, text)` (#334) makes one whose text follows the reactive
-  value `text`, which its user changes through `edited`, such as an app's search text: a change of the value that the
-  field did not send, such as the search emptied by New Note, replaces the field's text before the next event or
-  frame, and the host's text input is told with a `Changed` of everything while the field has it. Over its text it says the text hit kind, and the control hit kind
-  elsewhere.
+  asks the host for the clipboard through its context and takes the paste in its reply. It follows the host's
+  appearance and pointer kind for its theme, and whether the host draws the caret and the selection. Its drawing reads
+  a reactive count of its changes, its theme and whether it is focused, so typing draws again only the field. The
+  field's text is its own. `text_field_following(name, label, look, events, text)` (#334) makes one whose text follows
+  the reactive value `text`, which its user changes through `edited`, such as an app's search text: a change of the
+  value that the field did not send, such as the search emptied by New Note, replaces the field's text before the next
+  event or frame, and the host's text input is told with a `Changed` of everything while the field has it. Over its
+  text it says the text hit kind, and the control hit kind elsewhere.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
   scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
 - **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane {
@@ -1013,19 +1013,19 @@ by the ticket that builds it.
   `platform_paste_control_over`. The slot goes at the end of the
   root's list, over everything, and carries the toolbar's opacity, scaling and colours, since a slot sits in no group
   that fades or scales.
-- **The menu** (#339): `menu(shown, MenuEvents { chosen, closed })` shows today's `Menu` from a property of a
+- **The menu** (#339): `menu(shown, MenuEvents { chosen, closed })` shows a menu from a property of a
   `MenuShown`: its content, where it opens from and whether a key opened it. It is meant as an overlay: it opens once,
   when it is mounted, at the time of the event that mounted it, inside the app area, takes every pointer while it is
   open, since a press outside it closes it, and its keys, and takes no focus. It sends `chosen(key)` with an item
   chosen and `closed()` when it closes, after which its opener's value turns false and it fades. `on_secondary_press`
   gives any view the action of a secondary press at a point, as a list's `on_menu` gives a row.
-- **The dialog** (#339): `dialog(content, DialogEvents { answered })` shows today's `Dialog` from a property of a
+- **The dialog** (#339): `dialog(content, DialogEvents { answered })` shows a dialog from a property of a
   `DialogContent`, centred over a scrim in the room the host leaves uncovered, and `dialog_checking(content, checked,
   problem, events)` asks `problem` what is wrong with its field's text against a property it reads, so a name already
   taken is refused as it is typed. It takes every press, and every key but one that types text, which it leaves for
   the host's text input to bring to its field, so a shortcut does nothing under it. It holds the host's text input
   while it has a field, and sends `answered` with the button pressed, the field's text and the day.
-- **The calendar** (#339): `calendar(shown, CalendarEvents { set, cancelled })` shows today's calendar panel from a
+- **The calendar** (#339): `calendar(shown, CalendarEvents { set, cancelled })` shows a calendar in a panel from a
   property of a `CalendarShown`, opened once when mounted, and sends `set(day)` or `cancelled()`.
 
 ## Animation

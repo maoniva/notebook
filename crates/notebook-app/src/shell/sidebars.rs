@@ -47,6 +47,7 @@ pub struct ShownSidebars {
     pub(super) notes_sidebar_menu: Option<notebook_notes_sidebar::NotesSidebarMenu>,
     pub(super) notes_sidebar_dialog: Option<notebook_notes_sidebar::NotesSidebarDialog>,
     pub(super) menu_bar_asked: Option<Vec<host_contract::MenuBarMenu>>,
+    pub(super) warm_up_dialog: Option<interface_kit::DialogContent>,
 }
 
 impl ShownSidebars {

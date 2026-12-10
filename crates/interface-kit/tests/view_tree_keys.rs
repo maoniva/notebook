@@ -15,7 +15,8 @@ use interface_kit::{
 
 use crate::support::mouse;
 use crate::view_tree::logged_app::{
-    BUTTON, Logged, Model, Values, letter, log_view, logged, press_key, started, tab,
+    BUTTON, Logged, Model, Values, letter, log_view, logged, press_control_tab, press_key, started,
+    tab,
 };
 use crate::view_tree::{at, frame_at, rect, sized, state};
 
@@ -663,6 +664,35 @@ fn the_kit_draws_the_ring_around_the_view_a_key_focused_until_the_pointer_presse
     assert_eq!(drawn_again_by_keys, vec!["a", "b"]);
     assert_eq!(after_press, vec![]);
     assert_eq!(focused(&app.control_descriptions()), vec!["b"]);
+}
+
+fn text_area_and_button(_: &Values) -> View<Logged> {
+    column((
+        column(())
+            .named("text area")
+            .style(sized(200.0, 100.0))
+            .describe(Role::TextArea, "Text Area")
+            .focused_at_start(),
+        button("A")
+            .named("a")
+            .style(BUTTON)
+            .describe(Role::Button, "A")
+            .on_press(Logged::Pressed("a")),
+    ))
+    .named("root")
+}
+
+#[test]
+fn control_tab_out_of_a_text_area_draws_the_ring_around_the_next_view() {
+    let mut app = started(text_area_and_button, Haptics::NotPlayed);
+    let before = ring_places(&mut app, 10);
+
+    press_control_tab(&mut app, 20);
+
+    assert_eq!(
+        [before, ring_places(&mut app, 30)],
+        [vec![], vec![Point::new(0.0, 100.0)]]
+    );
 }
 
 fn change_appearance(app: &mut KitApp<Model, Values, Logged>, millis: u64, appearance: Appearance) {

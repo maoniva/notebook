@@ -86,7 +86,7 @@ fn field_view<A: 'static>(
     events: TextFieldEvents<A>,
     followed: Option<Reactive<String>>,
 ) -> View<A> {
-    let mut field = TextField::new(ControlId::new(name, 0), label, look, Theme::LIGHT);
+    let mut field = TextField::new(ControlId::new(name, 0), label, look, &Theme::LIGHT);
     let sent_text = followed.map_or_else(String::new, |text| text.get_untracked_for_kit());
     field.set_text(&sent_text, false);
     let mut view = leaf(
@@ -247,7 +247,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
         let theme = Theme::for_host(state);
         let host = FieldHost::from_state(state);
         let mut field = self.field.borrow_mut();
-        field.set_theme(theme);
+        field.set_theme(&theme);
         field.set_host(host);
         drop(field);
         self.theme.set(theme);
@@ -279,7 +279,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn text_input_content_type(&self) -> Option<InputContentType> {
-        Some(self.field.borrow().content_type())
+        Some(TextField::content_type())
     }
 
     fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
