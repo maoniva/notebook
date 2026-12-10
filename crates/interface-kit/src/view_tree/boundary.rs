@@ -192,6 +192,27 @@ fn rows_across<B: 'static, A: 'static>(
     })
 }
 
+fn rows_parts_across<B: 'static, A: 'static>(
+    rows: RowsParts<B>,
+    map: &SentMap<B, A>,
+) -> RowsParts<A> {
+    RowsParts {
+        source: rows_across(rows.source, map),
+        sizes: rows.sizes,
+        swiping: rows.swiping,
+    }
+}
+
+fn keyed_parts_across<B: 'static, A: 'static>(
+    keyed: KeyedParts<B>,
+    map: &SentMap<B, A>,
+) -> KeyedParts<A> {
+    KeyedParts {
+        source: rows_across(keyed.source, map),
+        keys: keyed.keys,
+    }
+}
+
 impl<B: 'static> View<B> {
     pub(crate) fn across<A: 'static>(self, map: &SentMap<B, A>) -> View<A> {
         View {
@@ -223,6 +244,9 @@ impl<B: 'static> View<B> {
                 .map(|on_press| secondary_press_across(on_press, map)),
             description: self.description,
             hit_kind: self.hit_kind,
+            hit_kind_throughout: self.hit_kind_throughout,
+            out_of_reach: self.out_of_reach,
+            paste_control_look: self.paste_control_look,
             shown_when: self
                 .shown_when
                 .map(|shown_when| shown_when_across(shown_when, map)),
@@ -236,15 +260,8 @@ impl<B: 'static> View<B> {
             scroller: self.scroller,
             panes: self.panes.map(|panes| panes.across(map)),
             list: self.list.map(|list| list_across(list, map)),
-            rows: self.rows.map(|rows| RowsParts {
-                source: rows_across(rows.source, map),
-                sizes: rows.sizes,
-                swiping: rows.swiping,
-            }),
-            keyed: self.keyed.map(|keyed| KeyedParts {
-                source: rows_across(keyed.source, map),
-                keys: keyed.keys,
-            }),
+            rows: self.rows.map(|rows| rows_parts_across(rows, map)),
+            keyed: self.keyed.map(|keyed| keyed_parts_across(keyed, map)),
             shown_while_row_hovered: self.shown_while_row_hovered,
             focused_at_start: self.focused_at_start,
             described_focus: self.described_focus,

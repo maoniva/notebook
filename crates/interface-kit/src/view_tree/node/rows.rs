@@ -425,7 +425,7 @@ impl<A: Clone + 'static> Node<A> {
 
     /// The action a secondary press at `point` sends: the topmost list's under it, for its row under it.
     pub fn menu_at(&self, point: Point) -> Option<Sent<A>> {
-        if !self.rect.contains(point) {
+        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return None;
         }
         if let Some(action) = self

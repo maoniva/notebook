@@ -198,6 +198,7 @@ fn narrow_bar(values: &Values) -> View<Action> {
         scroller: ScrollerName("narrow bar"),
         width: 150.0,
         offset_kept_in: None,
+        leading_end_jump_count: 0,
     };
     column((scrolled_bar(
         values.theme,

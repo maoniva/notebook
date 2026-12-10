@@ -1,0 +1,23 @@
+# The bar page's narrow bar, scrolled to its end, jumps back to its leading end when "Jump Back" asks it to, and again
+# when asked again, and scrolls as before after it.
+controls bar
+host linux desktop, macos desktop
+app area 400 by 200
+
+refresh
+expect button "Underline" at 25 145, 26 by 26
+scroll 500 pixels right at 60 158
+refresh
+expect button "Underline" at 20 145, 0 by 26
+expect button "Cut" at 73 145, 42 by 26
+click button "Jump Back"
+refresh
+expect button "Underline" at 25 145, 26 by 26
+expect button "Cut" at 120 145, 0 by 26
+
+scroll 20 pixels right at 60 158
+refresh
+expect button "Underline" at 20 145, 11 by 26
+click button "Jump Back"
+refresh
+expect button "Underline" at 25 145, 26 by 26

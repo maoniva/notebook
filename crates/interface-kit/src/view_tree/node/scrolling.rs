@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use geometry::{Rect, Size};
 use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, Scrolling};
@@ -18,6 +18,8 @@ pub struct NodeScroller {
     axis: ScrollAxis,
     line_length: f32,
     line_length_from: Option<Derived<f32>>,
+    start_jump_count: Option<Derived<u32>>,
+    start_jumps_made: Cell<Option<u32>>,
 }
 
 impl NodeScroller {
@@ -34,6 +36,8 @@ impl NodeScroller {
             axis: options.axis,
             line_length: options.line_length,
             line_length_from: parts.line_length_from,
+            start_jump_count: parts.start_jump_count,
+            start_jumps_made: Cell::new(None),
         }
     }
 
@@ -50,6 +54,25 @@ impl NodeScroller {
             .borrow_mut()
             .move_to(offset, host_contract::ScrollerMove::Jump);
         self.write_offset();
+    }
+
+    /// Whether the count of jumps back to its start has changed after the stamp `stamp`.
+    pub fn jump_asked_after(&self, stamp: u64) -> bool {
+        self.start_jump_count
+            .is_some_and(|jumps| jumps.newest_read_stamp() > stamp)
+    }
+
+    fn jump_to_start_if_asked(&self) {
+        let Some(jumps) = self.start_jump_count.map(|jumps| jumps.get()) else {
+            return;
+        };
+        if self
+            .start_jumps_made
+            .replace(Some(jumps))
+            .is_some_and(|made| made != jumps)
+        {
+            self.jump_to(0.0);
+        }
     }
 
     fn write_offset(&self) {
@@ -140,6 +163,7 @@ impl<A: Clone + 'static> Node<A> {
             if let Some(scrolling) = scrolling {
                 scroller.view.borrow_mut().set_scrolling(scrolling);
             }
+            scroller.jump_to_start_if_asked();
             match self.rect.overlap(shown) {
                 Some(region) => scroller.place(region, content_size),
                 None => scroller.view.borrow_mut().hide(),

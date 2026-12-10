@@ -369,6 +369,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             shown: Rect::new(origin, area),
             scale,
             host_state: self.state,
+            out_of_reach: false,
         };
         self.tree.read_layout(&mut self.layouts, place);
         for overlay in self.tree.overlays_mut() {
@@ -408,7 +409,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.want_frame();
         }
         self.stamp();
-        self.let_go_of_release_press_on_a_disabled_view();
+        self.let_go_of_release_press_on_a_view_that_lets_go();
         self.show_focus();
         if self.tree.reads_changed_after(revision_before) || is_about_the_host(event) {
             self.want_frame();

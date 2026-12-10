@@ -1,0 +1,33 @@
+# The bar page's narrow bar is a group that holds its buttons. "Hide" hides it, though it is drawn still, faded: it is
+# described not at all, and a press or a scroll where it is drawn is not its own. "Hide" again shows it, scrolled as far
+# as it was, and it takes both.
+controls bar
+host linux desktop, macos desktop
+app area 400 by 200
+
+refresh
+expect group "Narrow Bar" holds button "Underline", button "Strikethrough", button "Select All", button "Cut"
+scroll 20 pixels right at 60 158
+refresh
+click button "Hide"
+refresh
+expect no group "Narrow Bar"
+expect no button "Strikethrough"
+expect drawn in 60 170 20 by 1 rounded rect #fffefc58 20 140 100 by 36 radius 18
+press at 46 158
+expect ignored
+release at 46 158
+scroll 20 pixels right at 60 158
+expect ignored
+refresh
+expect text "Pressed Hide" is plain
+
+click button "Hide"
+refresh
+expect group "Narrow Bar" holds button "Underline", button "Strikethrough", button "Select All", button "Cut"
+expect button "Strikethrough" at 33 145, 26 by 26
+click button "Strikethrough"
+scroll 20 pixels right at 60 158
+expect handled
+refresh
+expect text "Pressed Strikethrough" is plain

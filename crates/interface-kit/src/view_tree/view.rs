@@ -25,6 +25,7 @@ mod overlay_views;
 pub use overlay_views::{OnSecondaryPress, ShownWhen};
 mod paste_control_views;
 mod press_views;
+mod reach_views;
 
 pub use press_views::{Clipping, FingerPresses, PressSends, PressTaking, ViewPressParts};
 mod timed_views;
@@ -32,7 +33,7 @@ mod timed_views;
 pub use timed_views::VisitTiming;
 
 pub use motion_views::{Drag, ViewMotion, animation, animation_with};
-pub use paste_control_views::paste_control_slot;
+pub use paste_control_views::{PasteControlLook, paste_control_slot};
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 
@@ -97,6 +98,9 @@ pub struct View<A> {
     pub(crate) on_secondary_press: Option<OnSecondaryPress<A>>,
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
+    pub(crate) hit_kind_throughout: Option<HitKind>,
+    pub(crate) out_of_reach: Option<Derived<bool>>,
+    pub(crate) paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
     pub(crate) overlays: Vec<ShownWhen<A>>,
     pub(crate) layer: Option<LayerKind>,
@@ -149,6 +153,9 @@ impl<A> View<A> {
             on_secondary_press: None,
             description: None,
             hit_kind: None,
+            hit_kind_throughout: None,
+            out_of_reach: None,
+            paste_control_look: None,
             shown_when: None,
             overlays: Vec::new(),
             layer: None,
@@ -292,6 +299,14 @@ impl<A> View<A> {
     #[must_use]
     pub const fn hit_kind(mut self, kind: HitKind) -> Self {
         self.hit_kind = Some(kind);
+        self
+    }
+
+    /// What the host is told lies under a point of the view or of any view inside it, in place of what they say, where
+    /// one of them says anything, such as a bar of controls that is all of the toolbar.
+    #[must_use]
+    pub const fn hit_kind_throughout(mut self, kind: HitKind) -> Self {
+        self.hit_kind_throughout = Some(kind);
         self
     }
 }

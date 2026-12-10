@@ -111,10 +111,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn let_go_of_release_press_on_a_disabled_view(&mut self) {
+    pub(super) fn let_go_of_release_press_on_a_view_that_lets_go(&mut self) {
         if let Some(press) = &mut self.release_press
             && let Some(view) = &press.view
-            && self.tree.view_of_path_is_disabled(view.path)
+            && self.tree.view_of_path_lets_go(view.path)
         {
             press.show_held(false);
             press.view = None;

@@ -21,13 +21,15 @@ pub struct ScrollViewOptions {
 }
 
 /// What the kit keeps of a scroll view between its builder and its mounting: its options, the offset its content
-/// layer is moved by, and the line length in place of its options', if it comes from a value.
+/// layer is moved by, the line length in place of its options', if it comes from a value, and the count, if any, whose
+/// every change jumps it back to its start.
 #[derive(Clone, Copy, Debug)]
 pub struct ScrollerParts {
     pub options: ScrollViewOptions,
     pub offset: Reactive<f64>,
     pub kept_in: Option<Reactive<f64>>,
     pub line_length_from: Option<Derived<f32>>,
+    pub start_jump_count: Option<Derived<u32>>,
 }
 
 fn moved_up(offset: f64) -> GroupNumbers {
@@ -82,6 +84,7 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A> {
         offset,
         kept_in: None,
         line_length_from: None,
+        start_jump_count: None,
     });
     view
 }

@@ -41,7 +41,7 @@ pub use scrolled::{ScrollViewOptions, scroll_view};
 pub use store::{Store, StoreParts, store};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{
-    Children, View, animation, animation_with, button, column, component, cut_text, leaf,
-    paste_control_slot, row, shown_when, text,
+    Children, PasteControlLook, View, animation, animation_with, button, column, component,
+    cut_text, leaf, paste_control_slot, row, shown_when, text,
 };
 pub use views_seen::{FocusRequest, FocusSeen, ViewsSeen};
