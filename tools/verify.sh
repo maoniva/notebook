@@ -42,7 +42,7 @@ if ! tested_crates=$(cargo xtask tested-crates ${VERIFY_TEST_BASE:+"$VERIFY_TEST
 fi
 if [ -n "$tested_crates" ]; then
     run_step "compiling the tests" cargo nextest run --locked $tested_crates --no-run
-    run_step "running the tests" cargo nextest run --locked $tested_crates
+    run_step "running the tests" cargo nextest run --locked --no-tests=pass $tested_crates
 else
     echo "verify: the tests skipped, since no crate's tests can change"
 fi
