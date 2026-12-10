@@ -16,7 +16,8 @@ pub struct BarScroll<W> {
     pub scroller: ScrollerName,
     /// How wide the bar is, in pixels.
     pub width: W,
-    /// The app's value that holds how far along from its leading end the bar is scrolled, if any.
+    /// A value of the app's that the bar writes how far along from its leading end it is scrolled to, if any. The bar
+    /// never reads it.
     pub offset_kept_in: Option<Reactive<f64>>,
 }
 

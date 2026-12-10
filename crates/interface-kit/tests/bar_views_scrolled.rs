@@ -4,7 +4,10 @@ use host_contract::{
     App, HostEventKind, HostRequest, Modifiers, PointerPhase, ScrollAxis, ScrollBar, ScrollDelta,
     ScrollEvent, ScrollPhase, Scroller, ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
 };
-use interface_kit::{BarScroll, DescribesControls, Property, Theme, View, column, scrolled_bar};
+use interface_kit::{
+    BarScroll, DescribesControls, Property, ScrollViewOptions, Theme, View, column, scroll_view,
+    scrolled_bar,
+};
 use reactive_values::{Reactive, Readable, derived};
 
 use crate::bar_views::{
@@ -41,11 +44,15 @@ fn narrow_bar_and_presses(values: &Values) -> View<Action> {
 }
 
 fn wheel_sideways(app: &mut TestApp, millis: u64, pixels: f32) {
+    scroll_sideways(app, millis, ScrollPhase::Wheel, pixels);
+}
+
+fn scroll_sideways(app: &mut TestApp, millis: u64, phase: ScrollPhase, pixels: f32) {
     app.handle_event(at(
         millis,
         HostEventKind::Scroll(ScrollEvent {
             delta: ScrollDelta::Pixels(Vector::new(pixels, 0.0)),
-            phase: ScrollPhase::Wheel,
+            phase,
             position: Point::new(150.0, 68.0),
             modifiers: Modifiers::NONE,
         }),
@@ -69,6 +76,86 @@ fn a_narrow_bar_draws_as_the_old_row_at_the_same_width_and_scroll_offset() {
         drawn(&app.draw_frame(frame_at(20))),
         drawn_by_the_old_row(&row)
     );
+}
+
+fn bar_wider_than_its_buttons(_: &Values) -> View<Action> {
+    narrow_bar_of(200.0, None)
+}
+
+fn bar_narrower_by_less_than_a_button(_: &Values) -> View<Action> {
+    narrow_bar_of(140.0, None)
+}
+
+#[test]
+fn a_bar_at_the_end_of_its_scroll_and_one_wider_than_its_buttons_draw_as_the_old_row() {
+    let size = Size::new(400.0, 200.0);
+    let mut at_end = started_app(bar_narrower_by_less_than_a_button, size, 1.0);
+    at_end.draw_frame(frame_at(0));
+    wheel_sideways(&mut at_end, 10, 500.0);
+    let mut row = old_row();
+    row.set_width(Some(140.0));
+    row.set_scroll_offset(16.0);
+    assert_eq!(
+        drawn(&at_end.draw_frame(frame_at(20))),
+        drawn_by_the_old_row(&row)
+    );
+
+    let mut wide = started_app(bar_wider_than_its_buttons, size, 1.0);
+    let mut row = old_row();
+    row.set_width(Some(200.0));
+    assert_eq!(
+        drawn(&wide.draw_frame(frame_at(0))),
+        drawn_by_the_old_row(&row)
+    );
+}
+
+#[test]
+fn a_trackpad_scrolls_the_bar() {
+    let mut app = started_app(narrow_bar, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    scroll_sideways(&mut app, 10, ScrollPhase::FingerStart, 0.0);
+    scroll_sideways(&mut app, 20, ScrollPhase::FingerMove, 20.0);
+    let frame = app.draw_frame(frame_at(30));
+
+    assert_eq!(
+        fills_in(&frame, Theme::LIGHT.on_fill),
+        vec![rect(113.0, 55.0, 26.0, 26.0)]
+    );
+}
+
+fn view_in_a_scroll_view_up_and_down(values: &Values) -> View<Action> {
+    let options = ScrollViewOptions {
+        scroller: ScrollerName("up and down"),
+        axis: ScrollAxis::Vertical,
+        scroll_bar: ScrollBar::Hidden,
+        line_length: 20.0,
+    };
+    let pressed_view = column(())
+        .style(sized(100.0, 300.0))
+        .on_release(Action::PressedInner);
+    column((
+        scroll_view(options, pressed_view).style(sized(100.0, 100.0)),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_drag_that_any_scroll_view_takes_lets_go_of_the_press_it_began_with() {
+    let size = Size::new(400.0, 200.0);
+    let mut app = started_app(view_in_a_scroll_view_up_and_down, size, 1.0);
+    app.draw_frame(frame_at(0));
+    let mut finger_in_view = |millis, phase, y| {
+        finger(&mut app, millis, finger_event_of(1, phase, 50.0, y));
+    };
+
+    finger_in_view(10, PointerPhase::Down, 68.0);
+    finger_in_view(20, PointerPhase::Up, 68.0);
+    finger_in_view(40, PointerPhase::Down, 68.0);
+    finger_in_view(50, PointerPhase::Move, 40.0);
+    finger_in_view(400, PointerPhase::Up, 40.0);
+
+    assert_eq!(presses_drawn(&mut app, 410), vec![Action::PressedInner]);
 }
 
 fn finger_at(app: &mut TestApp, millis: u64, phase: PointerPhase, x: f32) {
@@ -95,16 +182,48 @@ fn a_finger_s_drag_scrolls_the_bar_and_its_press_lets_go_and_sends_nothing() {
     assert_eq!(presses_drawn(&mut app, 410), Vec::new());
 }
 
+fn very_narrow_bar_and_presses(values: &Values) -> View<Action> {
+    column((narrow_bar_of(60.0, None), presses(values)))
+}
+
+fn tap_where_clear_comes_into_sight(app: &mut TestApp) -> Vec<Action> {
+    finger_at(app, 50, PointerPhase::Down, 120.0);
+    finger_at(app, 60, PointerPhase::Up, 120.0);
+    presses_drawn(app, 70)
+}
+
 #[test]
 fn a_press_on_a_button_scrolled_into_sight_sends_its_action() {
-    let mut app = started_app(narrow_bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    let mut app = started_app(very_narrow_bar_and_presses, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
+    wheel_sideways(&mut app, 10, 96.0);
 
-    wheel_sideways(&mut app, 10, 36.0);
-    finger_at(&mut app, 20, PointerPhase::Down, 200.0);
-    finger_at(&mut app, 30, PointerPhase::Up, 200.0);
+    assert_eq!(
+        tap_where_clear_comes_into_sight(&mut app),
+        vec![Action::HideInner]
+    );
+}
 
-    assert_eq!(presses_drawn(&mut app, 40), vec![Action::HideInner]);
+#[test]
+fn on_a_host_with_scrollers_a_press_on_a_button_scrolled_into_sight_sends_its_action() {
+    let mut host_state = state(Size::new(400.0, 200.0), 1.0);
+    host_state.abilities.scrolling = Scrolling::HostScroller;
+    let mut app = started_app_on(very_narrow_bar_and_presses, host_state);
+    app.draw_frame(frame_at(0));
+    app.drain_requests(&mut Vec::new());
+    app.handle_event(at(
+        10,
+        HostEventKind::ScrollerMoved {
+            scroller: NARROW_BAR,
+            scroller_offset: 96.0,
+            motion: ScrollerMotion::Settled,
+        },
+    ));
+
+    assert_eq!(
+        tap_where_clear_comes_into_sight(&mut app),
+        vec![Action::HideInner]
+    );
 }
 
 #[test]
@@ -180,7 +299,7 @@ fn a_button_scrolled_out_is_described_cut_to_the_bar_or_at_its_nearer_end_with_n
     );
 }
 
-const KEPT_OFFSET: Colour = Colour::opaque(1, 2, 3);
+const KEPT_OFFSET_MARK_COLOUR: Colour = Colour::opaque(1, 2, 3);
 
 fn mark_at(offset: f64) -> DisplayItem {
     DisplayItem::FillRoundedRect {
@@ -189,7 +308,7 @@ fn mark_at(offset: f64) -> DisplayItem {
             Size::new(1.0, 1.0),
         ),
         corner_radius: 0.0,
-        colour: KEPT_OFFSET,
+        colour: KEPT_OFFSET_MARK_COLOUR,
     }
 }
 
@@ -210,7 +329,7 @@ fn the_bar_s_scroll_offset_is_kept_in_the_app_s_value() {
     wheel_sideways(&mut app, 10, 24.0);
 
     assert_eq!(
-        fills_in(&app.draw_frame(frame_at(20)), KEPT_OFFSET),
+        fills_in(&app.draw_frame(frame_at(20)), KEPT_OFFSET_MARK_COLOUR),
         vec![rect(24.0, 0.0, 1.0, 1.0)]
     );
 }

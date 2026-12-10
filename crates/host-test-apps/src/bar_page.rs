@@ -1,8 +1,8 @@
 use geometry::{Insets, Point};
 use host_contract::ScrollerName;
 use interface_kit::{
-    BarScroll, Button, Letters, Role, Style, TextLook, Theme, View, bar, bar_button, bar_divider,
-    column, scrolled_bar, text, with_kit_fonts,
+    BarScroll, Button, Letters, Property, Role, Style, TextLook, Theme, View, bar, bar_button,
+    bar_divider, column, scrolled_bar, text, with_kit_fonts,
 };
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::TextStyle;
@@ -76,11 +76,18 @@ fn worded(word: &str) -> Button {
     with_kit_fonts(|fonts| Button::worded(fonts, word, &Theme::LIGHT))
 }
 
+fn pressing_button(
+    name: &'static str,
+    shown: Button,
+    on: impl Property<bool> + Copy,
+    pressed: BarPageButton,
+) -> View<ControlsAction> {
+    bar_button(name, Theme::LIGHT, shown, on).on_release(ControlsAction::BarPressed(pressed))
+}
+
 fn narrow_bar() -> View<ControlsAction> {
     let theme = Theme::LIGHT;
-    let button = |name, shown, pressed: BarPageButton| {
-        bar_button(name, theme, shown, false).on_release(ControlsAction::BarPressed(pressed))
-    };
+    let button = |name, shown, pressed| pressing_button(name, shown, false, pressed);
     scrolled_bar(
         theme,
         BAR_PAGE_NARROW_BAR,
@@ -131,13 +138,20 @@ pub fn bar_page(values: BarPageValues) -> View<ControlsAction> {
             theme,
             BAR_PAGE_BAR,
             vec![
-                bar_button("bold button", theme, lettered("Bold", "B"), values.bold_on)
-                    .on_release(ControlsAction::BarPressed(BarPageButton::Bold)),
-                bar_button("italic button", theme, lettered("Italic", "I"), false)
-                    .on_release(ControlsAction::BarPressed(BarPageButton::Italic)),
+                pressing_button(
+                    "bold button",
+                    lettered("Bold", "B"),
+                    values.bold_on,
+                    BarPageButton::Bold,
+                ),
+                pressing_button(
+                    "italic button",
+                    lettered("Italic", "I"),
+                    false,
+                    BarPageButton::Italic,
+                ),
                 bar_divider(theme),
-                bar_button("clear button", theme, worded("Clear"), false)
-                    .on_release(ControlsAction::BarPressed(BarPageButton::Clear)),
+                pressing_button("clear button", worded("Clear"), false, BarPageButton::Clear),
             ],
         ),
         text(TextLook::WORDS, shown_words)
