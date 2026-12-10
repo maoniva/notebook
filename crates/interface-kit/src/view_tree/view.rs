@@ -13,7 +13,6 @@ use crate::view_tree::leaf::{CutTextLeaf, DrawContext, Leaf, TextLeaf, TextLook}
 use crate::view_tree::list::{ListParts, RowsParts};
 use crate::view_tree::scrolled::ScrollerParts;
 use crate::view_tree::style::{Alignment, Style};
-use crate::view_tree::wrapped::WrappedControl;
 use crate::view_tree::{property::Property, sent::Sent};
 
 mod describing_views;
@@ -87,7 +86,6 @@ pub struct View<A> {
     pub(crate) style_from: Option<Box<dyn Fn() -> Style>>,
     pub(crate) children: Vec<Self>,
     pub(crate) leaf: Option<Rc<dyn Leaf<A>>>,
-    pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
     pub(crate) looks: Vec<Look>,
     pub(crate) press: Option<ViewPressParts<A>>,
     pub(crate) haptic_on_press: Option<Haptic>,
@@ -140,7 +138,6 @@ impl<A> View<A> {
             style_from: None,
             children,
             leaf: None,
-            wrapped: None,
             looks: Vec::new(),
             press: None,
             haptic_on_press: None,
@@ -290,8 +287,8 @@ impl<A> View<A> {
     }
 
     /// What the host is told lies under a point of the view, unless a view over it says otherwise. [`HitKind::Background`]
-    /// lets the pointer through, it and the views under it, to a wrapped control under the views; any other kind keeps
-    /// a mouse's press there from that control, though nothing in the view takes the press.
+    /// lets the pointer through, it and the views under it among its siblings, to what lies under the view around it; any
+    /// other kind takes a mouse's press there, though nothing in the view acts on it.
     #[must_use]
     pub const fn hit_kind(mut self, kind: HitKind) -> Self {
         self.hit_kind = Some(kind);
@@ -450,22 +447,5 @@ pub fn shown_when<A: 'static, P: Copy + 'static>(
         shown: derived_for_kit("shown when", move || shown.read_with(|shown| *shown)),
         set_up: Box::new(move || component(name, props, set_up)),
     });
-    view
-}
-
-/// A view that holds one of today's controls while the interface moves onto the tree, and fills the room its parent
-/// gives it.
-#[must_use]
-pub fn wrapped<A>(name: &'static str, control: impl WrappedControl) -> View<A> {
-    let mut view = View::new(
-        name,
-        Style {
-            grow: 1.0,
-            ..Style::COLUMN
-        },
-        Vec::new(),
-    );
-    view.named_by_builder = false;
-    view.wrapped = Some(Box::new(control));
     view
 }

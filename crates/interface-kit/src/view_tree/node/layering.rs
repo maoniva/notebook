@@ -5,7 +5,7 @@ use reactive_values::{Readable, revision};
 use reactive_values::{Derived, Reactive};
 
 use crate::keyboard_focus::draw_focus_ring;
-use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LastDrawn, LayerContent, LayerKind};
+use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LayerContent, LayerKind};
 use crate::view_tree::leaf::{DrawContext, Leaf, leaf_identity};
 use crate::view_tree::node::Node;
 use crate::view_tree::node::ShownFocusRing;
@@ -31,7 +31,7 @@ pub struct NodeLayering {
     moved_at: u64,
     in_shown_area: bool,
     content_number_before: Option<u64>,
-    last_drawn: Option<LastDrawn>,
+    last_content_number: Option<u64>,
     checked: Option<CheckedItems>,
 }
 
@@ -65,7 +65,7 @@ impl NodeLayering {
             moved_at: 0,
             in_shown_area: false,
             content_number_before: None,
-            last_drawn: None,
+            last_content_number: None,
             checked: None,
         }
     }
@@ -93,7 +93,7 @@ impl NodeLayering {
             self.kind.is_some() && self.layer_while.is_none_or(|layer_while| layer_while.get());
         if declared != self.declared {
             self.declared = declared;
-            self.last_drawn = None;
+            self.last_content_number = None;
             self.checked = None;
         }
         if self.declared {
@@ -109,7 +109,7 @@ impl NodeLayering {
 
     fn content_number_unchanged(&self) -> bool {
         self.content_number_before.is_some()
-            && self.content_number_before == self.last_drawn.as_ref().map(LastDrawn::content_number)
+            && self.content_number_before == self.last_content_number
     }
 }
 
@@ -171,19 +171,14 @@ impl<A: Clone + 'static> Node<A> {
         let mut own = LayerContent::new(self.drawn_place);
         own.note_stamp(frame.scale_stamp);
         let group = self.group_in_content(frame, &mut own).moved(offset);
-        let content_number = own.content_number(self.layering.last_drawn.as_ref());
-        self.layering.content_number_before = self
-            .layering
-            .last_drawn
-            .as_ref()
-            .map(LastDrawn::content_number);
+        let content_number = own.newest_stamp;
+        self.layering.content_number_before =
+            self.layering.last_content_number.replace(content_number);
         let covered = own.covered_rect();
         if group.items.holds_slot() && self.layering.kind != Some(LayerKind::Root) {
             content.take_in(&own, place_in_layer);
-            self.layering.last_drawn = Some(own.into_last_drawn(content_number));
             return group;
         }
-        self.layering.last_drawn = Some(own.into_last_drawn(content_number));
         group.layered(Layer {
             key: self.path,
             content_number,
@@ -238,25 +233,12 @@ impl<A: Clone + 'static> Node<A> {
         content.note_stamp(self.size.changed_at());
         self.layering.in_shown_area =
             self.rect.overlap(shown_area).is_some() || shown_area.contains(self.rect.origin);
-        if let Some(drawing) = self.drawing
-            && !self.layering.in_shown_area
-        {
-            content.note_stamp(drawing.newest_read_stamp());
-        }
-        let mut items = if !self.layering.in_shown_area {
-            DisplayList::new()
-        } else if let Some(drawing) = self.drawing {
-            let items = drawing.get();
-            content.note_stamp(drawing.newest_read_stamp());
-            items
-        } else if let Some(wrapped) = &mut self.wrapped {
-            let mut display_list = DisplayList::new();
-            wrapped.draw(&mut display_list);
-            content.note_wrapped_drawn(&display_list);
-            display_list
+        let mut items = if self.layering.in_shown_area {
+            self.drawing.get()
         } else {
             DisplayList::new()
         };
+        content.note_stamp(self.drawing.newest_read_stamp());
         if !items.items().is_empty() {
             content.cover(Rect::new(place_in_content, self.rect.size));
         }
@@ -325,7 +307,7 @@ impl<A: Clone + 'static> Node<A> {
             layer
         };
         match layer {
-            Some(layer) if self.layering.in_shown_area && self.drawing.is_some() => {
+            Some(layer) if self.layering.in_shown_area => {
                 let context = DrawContext {
                     size: self.size.get(),
                     hovered: self.hovered,

@@ -7,7 +7,6 @@ use reactive_values::Reactive;
 use crate::scroll_view::axis::AlongAxis;
 use crate::scroll_view::{ScrollPlace, ScrollView};
 use crate::view_tree::node::Node;
-use crate::view_tree::node::wrapped_controls::{EventReach, event_reach};
 use crate::view_tree::scrolled::ScrollerParts;
 
 /// What a scroll view's node keeps: the scroll view that follows the host's scroller or makes its own momentum, and
@@ -162,5 +161,36 @@ impl<A: Clone + 'static> Node<A> {
         for child in &mut self.children {
             child.drain_scrollers(requests, wake);
         }
+    }
+}
+
+#[derive(PartialEq, Eq)]
+enum EventReach {
+    EveryScrollView,
+    FirstTaker,
+}
+
+const fn event_reach(event: &HostEvent) -> EventReach {
+    match event.kind {
+        HostEventKind::Started(_)
+        | HostEventKind::StateChanged(_)
+        | HostEventKind::Lifecycle(_)
+        | HostEventKind::WindowFocus(_)
+        | HostEventKind::Wake
+        | HostEventKind::WokenByThread
+        | HostEventKind::WindowPlaced(_) => EventReach::EveryScrollView,
+        HostEventKind::Pointer(_)
+        | HostEventKind::Key(_)
+        | HostEventKind::Scroll(_)
+        | HostEventKind::ScrollerMoved { .. }
+        | HostEventKind::TextCommand(_)
+        | HostEventKind::EditMenuWanted { .. }
+        | HostEventKind::PlatformSelectionDragStarted
+        | HostEventKind::PlatformSelectionDragEnded
+        | HostEventKind::KeyboardCaretFloatStarted
+        | HostEventKind::KeyboardCaretFloatEnded
+        | HostEventKind::PlatformPasteControlPressed
+        | HostEventKind::ServiceReply { .. }
+        | HostEventKind::MenuBarItemChosen { .. } => EventReach::FirstTaker,
     }
 }

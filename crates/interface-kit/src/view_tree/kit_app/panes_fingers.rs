@@ -4,7 +4,7 @@ use host_contract::{
 };
 
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::kit_app::views_among_wrapped::cancelled;
+use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::panned_panes::PanesParts;
 
 const fn finger_of(event: &HostEvent) -> Option<&PointerEvent> {
@@ -121,7 +121,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn cancel_finger_under_panes(&mut self, pointer: &PointerEvent, time: HostTime) {
         let cancel = cancelled(pointer);
-        let _ = self.route_pointer(&cancel, time, false);
+        let _ = self.route_pointer(&cancel, time);
         self.cancel_leaf_hold(time);
         self.views_pointer = None;
         let cancel_event = HostEvent {
@@ -129,6 +129,5 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             kind: HostEventKind::Pointer(cancel),
         };
         let _ = self.tree.offer_to_scrollers(&cancel_event);
-        self.cancel_for_wrapped(pointer, time);
     }
 }

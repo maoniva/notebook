@@ -168,8 +168,8 @@ own result. It holds exactly what its view shows.
   through its props. A service it needs, such as a worker value that reads the library, comes in its props as a
   handle. A helper that makes values in its caller's scope and returns their handles is allowed, since it runs in
   that scope.
-- **What is built** (#327): the builders `column`, `row`, `text`, `button`, `leaf`, `component`, `shown_when` and
-  `wrapped`, and the properties `named`, `style`, `draw`, `draw_from`, `fill_from`, `on_press` and `hit_kind`; #328
+- **What is built** (#327): the builders `column`, `row`, `text`, `button`, `leaf`, `component` and
+  `shown_when`, and the properties `named`, `style`, `draw`, `draw_from`, `fill_from`, `on_press` and `hit_kind`; #328
   added `describe`, `on_key` and `haptic_on_press`. A
   property takes a plain `&'static str`, `String` or `bool`, or a `Reactive`, a `Derived` or a `Mapped` handle,
   through the kit's `Property` trait; any other value comes through a handle. A
@@ -305,11 +305,10 @@ to a service it asked for, and its descriptions, in its own coordinates. A key, 
 `LeafContext`, through which the leaf sends the app an action (`send`), asks the host for a service (`ask`, which
 gives the request's id), or asks for something with no reply, such as a scroller (`request`), whose region the kit
 moves from the leaf's own coordinates into the app area; no other request's places are moved. The kit gives its own
-services ids from 2³² up, leaving the lower ones to the wrapped controls, and keeps which leaf asked and where it was
-then: a reply to one of its ids goes to that leaf, if it is still mounted, with a context at that place, and is taken
-whether or not it is; a reply to a service a leaf drained goes as the paragraph on the platform's events below says; any
-other host event goes on to the wrapped controls, the views and the app's
-`other_events`.
+services ids from 2³² up, leaving the lower ones to the services the leaves drain, and keeps which leaf asked and
+where it was then: a reply to one of its ids goes to that leaf, if it is still mounted, with a context at that place,
+and is taken whether or not it is; a reply to a service a leaf drained goes as the paragraph on the platform's events
+below says; any other host event goes on to the views and the app's `other_events`.
 
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
 view under it that takes the pointer, and, once it used that press, every pointer event of the primary button up to and
@@ -323,24 +322,21 @@ composition. A leaf's `ScrollerMoved` still comes with the first leaf that sets 
 kit's text leaf lays its words out on one line through `text-layout` (ADR 0005) as a derived value, so a change of its
 words lays it out and measures it again.
 
-A leaf follows the kit's keyboard focus as a wrapped control does (#569). One that says it follows the views
-(`follows_views`) is told through `follow_views` what the views describe and where the kit's focus is, the same
-`ViewsSeen` a wrapped control is told, at the same times: after each event and before each frame. It asks the kit to
-move the focus through `take_focus_request`, taken and applied as a wrapped control's request is, with the leaves' and
-the wrapped controls' requests in one take in tree order, so the last usable one wins. The rule does not ask where the
-leaf's description is: a leaf whose control is a view around it, as the notebook view's column is around its component,
+A leaf may follow the kit's keyboard focus (#569). One that says it follows the views (`follows_views`) is told
+through `follow_views` what the views describe and where the kit's focus is, a `ViewsSeen`, after each event and
+before each frame. It asks the kit to move the focus through `take_focus_request` ("The kit's app"), with every leaf's
+request in one take in tree order, so the last usable one wins. The rule does not ask where the leaf's description is:
+a leaf whose control is a view around it, as the notebook view's column is around its component,
 reads whether the focus is on that view's control and asks to move the focus there by that control's id. The kit tells
-the followers only while the tree holds a wrapped control or a leaf that follows the views, since telling them
-describes the tree. Only the tree's leaves follow the views: a leaf of an overlay is neither told nor asked
-(`docs/not-yet.md`).
+the followers only while the tree holds a leaf that follows the views, since telling them describes the tree. Only the
+tree's leaves follow the views: a leaf of an overlay is neither told nor asked (`docs/not-yet.md`).
 
 The platform's editing events and the menu bar's choices reach the leaf outside the overlays that the kit lends the
 host's text input (#569): the focused leaf that holds a text input document, else the first leaf that holds its own
 text input (`holds_own_text_input`), as "Text input" says, even while an overlay holds the text input. An open overlay's
 first leaf is offered the edit menu wanted and the paste control pressed first, and a dialog settles them; every kind
-an overlay did not settle is offered to the wrapped controls in turn, since these events carry no point, until one
-settles it, used or not; only while none settled it does it go to that leaf through `platform_event`: the edit menu
-wanted, the platform's selection drag started and ended, the keyboard caret float started and ended, the paste control
+an overlay did not settle goes to that leaf through `platform_event`: the edit menu wanted, the
+platform's selection drag started and ended, the keyboard caret float started and ended, the paste control
 pressed and a menu bar item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`;
 the notebook view's leaf ignores every menu bar item chosen, which the app's `other_events` take ("The notebook view's
 leaf").
@@ -349,7 +345,7 @@ choices, such as Bold or Paste, act on it too; it skips the overlays so that a m
 the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. A leaf of the tree that puts a
 service on the requests it drains (`drain_requests`), with an id of its own below the kit's, takes the reply through
 `reply_to_drained`; the kit keeps which leaf drained each service until the reply comes or the leaf is gone, and a reply
-the leaf ignores, or whose leaf is gone, goes on to the wrapped controls and `other_events`. A leaf that neither is lent
+the leaf ignores, or whose leaf is gone, goes on to `other_events`. A leaf that neither is lent
 the text input nor would be but for an overlay gets none of these events, so a menu bar choice that must act whatever
 the focus, such as New Note, belongs in the app's `other_events`. Following the views, asking to move the focus and
 taking these events do not depend on the leaf being shown: a hidden leaf that follows the views is told and asked as a
@@ -442,8 +438,8 @@ the leaf's hold, of that finger or another, so the tap in the margin places no c
 takes the pointer too, for a press in the band along the bottom, which no view takes; the strip's sidebar panes take the
 pointer themselves. A mouse's move without a press reaches the leaf that takes the pointer under it, passing over the
 views that follow the pointer with every view inside them, such as the toolbar's input and a sidebar's edge, and a leave
-reaches that leaf when a later move goes off it or a wrapped control takes it, or the mouse leaves the window or is
-cancelled (#579); a move no hold takes counts, so the moves after a press nothing holds hover too, as with the middle
+reaches that leaf when a later move goes off it, or the mouse leaves the window or is cancelled
+(#579); a move no hold takes counts, so the moves after a press nothing holds hover too, as with the middle
 button held or after a primary press the leaf did not use, since the kit knows a button only through what holds its
 press (#582). So the notebook view's leaf, or `scroll around the notebook view` in the band, shapes the pointer, shows
 the toolbar for the move, hovers and fades the new note control and shows the list marker's grab, and where the notebook
@@ -474,9 +470,8 @@ secondary's after a press no view used or the primary's after a press the leaf d
 host `Ignored` (#582). The root's news of every pointer ends a selection still going for a mouse's primary release,
 which matters only for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an event of the
 held pointer. So a right click during the leaf's hold of the primary press reaches nothing, its release too, and leaves
-the drag to the primary button. Nothing of the notebook is wrapped: the wrapped screen `notebook view screen`, the last
-of today's screens, took nothing once #584 moved its last input, and #573 removed it from the root. A finger's drag over
-the toolbar's row, where the app scrolls its own views, goes to the toolbar's views, which lie over the notebook view
+the drag to the primary button. A finger's drag over the toolbar's row, where the app scrolls its
+own views, goes to the toolbar's views, which lie over the notebook view
 and, while its more menu is closed, offer it to the row's scroll view before its controls. The row's scroll view hears
 only the presses the toolbar's views take, so a second finger's press over the notebook view leaves a first finger's
 drag on the row going. A host scroller's moves, with the new note pull that follows the notebook view's scroller, go to
@@ -538,17 +533,17 @@ app area's size.
 - A pointer is routed by hit testing down the tree, the topmost view that takes it first; a scroll likewise. A key goes
   to the leaves inside the focused view, then to the focused view, then up through its parents, then to the app's
   actions that apply wherever the focus is. An open menu or dialog is offered everything first: the topmost open
-  overlay's leaf takes each pointer, key, text command and scroll before any view or wrapped control, and one it takes
+  overlay's leaf takes each pointer, key, text command and scroll before any view, and one it takes
   lets go of what held the pointer under it.
 - The focus follows today's rules (`docs/design/controls.md`, "The keyboard's focus"), with the focus order read
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
   default.
 - As built (#328): `KitApp` holds one `KeyboardFocus`, whose main control is the root view, by its name with part 0, and
-  whose stops are the views' and leaves' descriptions in tree order, without the wrapped controls'. Tab from a main
-  control that is not described moves as from any control but the text area, and Tab with no stop to move to is not
-  taken. A key that no wrapped control takes goes to the focus's own keys, then to the view that describes the focused
-  control, or the root while the focus is on an undescribed main control: for a described view the leaves inside it
+  whose stops are the views' and leaves' descriptions in tree order. Tab from a main control that
+  is not described moves as from any control but the text area, and Tab with no stop to move to is not
+  taken. A key goes to the focus's own keys, then to the view that describes the focused control,
+  or the root while the focus is on an undescribed main control: for a described view the leaves inside it
   that describe nothing (#575, "Leaves"), then its leaf, then its `on_key`, then, for Return or Space, its press;
   then up through the views around it, each its leaf and then its `on_key`; then to `other_events`.
   Since the focus's own keys come first, a focused leaf never sees Tab or Left and Right in a group of buttons. Escape
@@ -556,18 +551,18 @@ app area's size.
   with it and keeps the focus. A view marked `focused_at_start` has the focus when the app starts. When no such view
   describes a control then, such as one shown only once the app's data loads, the first one described gets it
   after the event or frame in which it is first described, if the focus is on the main control then, however it got back
-  there; a warm-up starts nothing (#536). The host's text input follows, and the wrapped controls are told where the
-  focus is. Escape that no view takes, a focused control that is gone or disabled when the next key comes, and
-  `FocusRequest::BackToStart` share one rule (`KeyboardFocus::go_back_to_start`, #534): the focus goes back to the view
-  focused at start while it is described and not disabled, and to the main control otherwise, Escape from the main
-  control too, so in the notebook the notebook view gets it back after Escape on a sidebar's control. Escape leaves
-  whether the focus is drawn as it was, and Escape while the focus is already where it would go back to is not taken, so
-  it goes on to `other_events`. An app with no view focused at start goes back to the main control. A dialog still gives
-  the focus back to where it was when it opened. A control inside a text field, such as its clear button, is no stop of
-  the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the focus, unless a
-  leaf inside it took it ("Leaves"). A press of the primary button stops drawing the focus, and when no wrapped control
-  took it and the topmost view under it that takes the pointer is a leaf that takes the focus, that leaf gets it. A
-  scroll that no wrapped control takes goes to the topmost leaf under its point that takes it. Each view's node holds
+  there; a warm-up starts nothing (#536). The host's text input follows, and the leaves that follow the views are told
+  where the focus is. Escape that no view takes, a focused control that is gone or disabled when the next key comes,
+  and `FocusRequest::BackToStart` share one rule (`KeyboardFocus::go_back_to_start`, #534): the focus goes back to the
+  view focused at start while it is described and not disabled, and to the main control otherwise, Escape from the
+  main control too, so in the notebook the notebook view gets it back after Escape on a sidebar's control. Escape
+  leaves whether the focus is drawn as it was, and Escape while the focus is already where it would go back to is not
+  taken, so it goes on to `other_events`. An app with no view focused at start goes back to the main control. A dialog
+  still gives the focus back to where it was when it opened. A control inside a text field, such as its clear button,
+  is no stop of the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the
+  focus, unless a leaf inside it took it ("Leaves"). A press of the primary button stops drawing the focus, and when
+  the topmost view under it that takes the pointer is a leaf that takes the focus, that leaf gets it. A
+  scroll that no scroll view takes goes to the topmost leaf under its point that takes it. Each view's node holds
   whether it describes the focused control and whether its ring shows, as reactive values that the kit writes after each
   event and before each frame; the ring shows while the focus is drawn and off the main control, around the whole view,
   for any role but a list or a text area, whose caret shows its focus, and is drawn after the view's own drawing, so
@@ -578,19 +573,23 @@ app area's size.
   press with `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics are
   played to play it, and the reply is dropped. Two described views of one name, or a view inside the root with the
   root's name, panic in a debug build when the kit gathers the views' descriptions.
-- As built (#327): an event of the app as a whole (started, its state changed, its lifecycle, the window's focus or
-  place, a wake) goes to every wrapped control. Any other event is offered to the wrapped controls, the topmost
-  first, until one takes it, each given the event's points in its own coordinates, from the place it was drawn at.
-  A wrapped control is offered a point wherever it lies, and ignores one outside its size. Every pointer event, taken
-  or not, marks hovered the views under it, at each level the topmost child that takes the pointer there (it or a
-  view inside it has a press, a hit kind or a wrapped control), or the topmost child under it where none does, and
-  every other view not hovered; a press of the primary button that no wrapped control takes sends the action of the
-  topmost view under it that has one, and the hit kind is the topmost one given, a wrapped control's background
-  counting as none. A wrapped control is never marked hovered: it follows the pointer itself.
+- As built (#327): an event that tells of the app as a whole (started, its state changed, its lifecycle, the window's
+  focus or place, a wake) is offered to every scroll view, and the host's state to every leaf through `follow_host`;
+  any other event goes to the scroll views the topmost first until one takes it, then to the views. Every pointer
+  event, taken or not, marks hovered the views under it, at each level the topmost child that takes the pointer there
+  (it or a view inside it has a press or a hit kind, follows the pointer, or is a leaf that takes the pointer or the
+  focus), or the topmost child under it where none does, and every other view not hovered; a press of the primary
+  button sends the action of the topmost view under it that has one, and the hit kind is the topmost one given. A view
+  whose hit kind is the background lets the pointer through, it and the views under it among its siblings, to what
+  lies under the view around it. A mouse's press, either button, on a view that takes the pointer is taken even when
+  no view acts on it, as a press on a sidebar's bare fill is (#563) and a right click on the toolbar's bar; a finger's
+  or a pen's press with nothing to act on it is ignored, and so is a press that a leaf taking the pointer only through
+  `Leaf::takes_pointer` says it did not use. Until a pointer whose press was taken lifts or is cancelled, its moves
+  hover no leaf.
 - As built (#342): `.on_pointer(action)` makes a view follow the pointer, each event sent as an action made from the
   event, in the app area, and the time. A view under the pointer gets its moves, and a leave once the pointer is off
-  it; a press of the primary button that no wrapped control takes and that lands on it, as the topmost view under the
-  point that takes the pointer, makes every later event of that pointer its own until the pointer lifts or is
+  it; a press of the primary button that lands on it, as the topmost view under the point that takes
+  the pointer, makes every later event of that pointer its own until the pointer lifts or is
   cancelled, and each such event counts as taken. The toolbar's input views follow the pointer this way.
 - As built (#342): `.on_any_pointer(action)` on the root sends an action for every pointer event that no open menu or
   dialog takes, and takes nothing. The action is sent before the event is routed but, like every action, applied after
@@ -604,30 +603,24 @@ app area's size.
 model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action, each event and each frame's advance, `root`,
 the root's set-up, `apply`, and `other_events`, which turns a host event no view takes into an action. `stamp_values`
 and `root` are given the values by reference, since a model's values grow with its fields. An action is applied at once and the values stamped after it, so the model changes only in `apply`, but for a model
-that wrapped controls share and change themselves, as the notebook's screens did until #573 (below).
+that a leaf shares and changes itself, as the notebook view's leaf does (below).
 
 The kit asks the host for a frame when the host's state changes, when an event changed a value that a view's measuring,
 drawing, group numbers or shown-when value read, and after a frame while any leaf is not still or any animated value a
 view keeps is moving (#345), or when a worker value took in an answer on the host's wake. A value nothing in the tree reads, such as a field of the model that only a
-wrapped control uses, asks for no frame; the wrapped control asks for its own. The frame's time is a reactive value,
-written before each frame, that a view's drawing reads through its context. `drain_requests` gives the views' requests
-and the wrapped controls'.
+leaf that shares it uses, asks for no frame; the leaf asks for its own. The frame's time is a reactive value,
+written before each frame, that a view's drawing reads through its context. `drain_requests` gives the kit's requests,
+the leaves' and the scroll views'.
 
-**Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
-state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
-`LeafSharedState`, a value whose handle a set-up passes in its props and which compares by the pointer. The notebook has
-none left since #573, which removed `notebook view screen`, the last, once it held nothing (#584); the notebook view's
-leaf holds the state through `LeafSharedState`. What follows holds for any app with a wrapped control, and the kit's
-tests keep it. So:
+**Running the app (#331).** The notebook's model is state that its views and the notebook view's leaf share, in an
+`Rc<RefCell<..>>`, which the leaf holds through `LeafSharedState`, a value whose handle a set-up passes in its props
+and which compares by the pointer. So:
 
-- A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
-  settled event reaches no wrapped control under it, no view, and not `other_events`. The kit offers an event to the
-  wrapped controls the topmost first.
-- The values are stamped after every event and after the wrapped controls move on before a frame, since a wrapped
-  control changes the shared state outside `apply`.
+- The values are stamped after every event and after the leaves move on before a frame, since the notebook view's leaf
+  changes the shared state outside `apply`.
 - `KitParts::keeps_last_frame` says from the model whether to hand the host the last frame again, as the notebook does
   while a far place is read (ADR 0013).
-  A kept frame skips the focus ring's drawing, the check switch's pass and the wrapped controls' wish for another frame.
+  A kept frame skips the focus ring's drawing, the check switch's pass and the leaves' wish for another frame.
 - On a host that draws the selection, the view of the leaf whose text input document the kit lends the host, the
   focused leaf that holds one or else a leaf that holds its own, is followed in its parent's group by the slot of the
   platform's selection views, at the view's laid-out place less its group numbers' offset, clipped to what of it
@@ -640,57 +633,37 @@ tests keep it. So:
   record and decides whether to keep the frame while a far place is read; that drawing changes neither the interface
   model nor the library is held by a test (`notebook-app`'s `tests/drawing.rs`), not by the drawing's type (ADR 0014).
 
-**Views among wrapped screens (#334).** In an app whose screens are wrapped controls, as the notebook's were until
-#573 and the kit's tests' pages still are, a child of the root that holds no wrapped control lies among the wrapped
-screens. So:
+**The leaves that follow the views (#532).** After each event and before each frame, the kit tells every leaf that
+follows the views ("Leaves"), through `Leaf::follow_views`, what the views describe and where its focus is, and takes
+where the leaf asks to move the focus. So:
 
-- A pointer or scroll event over such a child, the topmost that takes the pointer there, goes first to the wrapped
-  controls in the children above it, then to the views and scrollers, then to the wrapped controls in the children under
-  it. A mouse's press, either button, on a view that takes the pointer there is the views' even when no view takes the
-  press itself, so it never reaches a wrapped control under them, as a press on a sidebar's bare fill does not reach the
-  notebook view (#563), nor a right click on the toolbar's bar; a finger's or a pen's press with nothing to take it
-  still goes on to them. A pointer pressed on the views stays theirs until it is let go, with every other event going as
-  before. A press on a leaf that takes the pointer only through `Leaf::takes_pointer` is the exception: the leaf,
-  offered a press of either button, says itself whether it used it, and one it does not use goes on to the wrapped
-  controls under.
-- A finger pressed on a list's row is offered to the wrapped controls under the list too, so that a pan the screen
-  under the list follows still starts there: a move that screen takes lets go of the row, and once the row's swipe
-  starts, every wrapped control is offered a `Cancel` of the finger.
-- After each event and before each frame, every wrapped control, and every leaf that follows the views ("Leaves"), is
-  told through `WrappedControl::follow_views` or `Leaf::follow_views` what the views describe and where the kit's focus
-  is.
-- The kit's focus runs the other way too (#532), so that an app's wrapped controls can follow it rather than keep a
-  focus of their own. Since #570 no wrapped control of the notebook follows it, only wrapped controls in the kit's tests
-  do; the notebook view's leaf follows it through the same hooks on `Leaf`, and the wrapped controls' hooks go with the
-  deletion of the old controls (`docs/not-yet.md`). `ViewsSeen::focus`, a `FocusSeen`, tells every wrapped control,
-  after each event and before each frame, the control the kit's focus is on and whether the kit draws its ring, every
-  time and not only when a view moved it. A wrapped control asks to move the focus through
-  `WrappedControl::take_focus_request`, and a leaf that follows the views through `Leaf::take_focus_request`. The kit
-  takes the requests each time it tells the wrapped controls and the leaves that follow the views, once before telling
+- `ViewsSeen::focus`, a `FocusSeen`, tells each such leaf the control the kit's focus is on and whether the kit draws
+  its ring, every time and not only when a view moved it. A leaf asks to move the focus through
+  `Leaf::take_focus_request`. The kit takes the requests each time it tells the leaves, once before telling
   them and once after, and once more after an event's actions are applied, when it asks for a frame. There are two kinds
   of request. `FocusRequest::MoveTo { control, cause }` moves the focus to a control a view describes, and
   `FocusRequest::BackToStart { cause }` moves it to the view marked focused at start, or else the main control. Of
   several requests in one take the last usable one wins. The `FocusCause` says whether the ring shows
   (`FocusSeen::ring_shows`): a `Key` shows it, a `Pointer` hides it and the `App` leaves it as it was. The kit moves the
-  focus, follows the host's text input to it as a move by a view does, and tells the wrapped controls the new focus in
+  focus, follows the host's text input to it as a move by a view does, and tells the leaves the new focus in
   the same event.
 - As built (#533): the kit keeps a `MoveTo` whose control no view describes yet, so that a request for a field that an
   action of the same event shows, such as search's field when search opens, moves the focus once the actions are applied
   and the tree laid out, within that event. When a request starts to wait the kit asks for a frame, and it tries the
-  request again each time it tells the wrapped controls and the leaves that follow the views where the focus is. A newer
+  request again each time it tells the leaves that follow the views where the focus is. A newer
   request replaces a waiting one, and the wait ends with the first frame drawn after the one the request was taken in,
   if that frame still shows no view that describes the control. A request made while an event's actions are applied, in
   an event that does not lay the tree out again, is first tried by the next frame, so its wait ends with the frame after
   that one. A frame handed out again while `keeps_last_frame` holds is not drawn and does not end a wait. A request for
   a control that is described and disabled is dropped, as `KeyboardFocus::keep_among` would drop it, and a `BackToStart`
   whose view focused at start is not usable moves the focus to the main control, as Escape does (#534).
-- As built (#334, #526): the kit takes the wrapped controls' focus requests again after it applies the actions an event
-  sent, so that an action that moves the focus, such as a press on a note row, stops a view's text input in the same
-  requests as the wrapped control starts its own. A dialog the notebook opens over one of its controls holds the host's
+- As built (#334, #526): the kit takes the leaves' focus requests again after it applies the actions an event sent, so
+  that an action that moves the focus, such as a press on a note row, stops a view's text input in the same requests
+  as the notebook view's leaf starts its own. A dialog the notebook opens over one of its controls holds the host's
   text input while it has a field, so the notebook leaves its own text input started for the field, as it does for the
-  search field, and stops it for a dialog without one. Since the kit's requests go to the host before the wrapped
-  controls', a wrapped control whose focus moves onto a view's text field leaves the text input started for the field to
-  start again, sending no stop of its own after the field's start.
+  search field, and stops it for a dialog without one. Since the kit's requests go to the host before the
+  leaves', a leaf that starts the host's text input itself leaves the text input started for a view's text field the
+  focus moves onto, sending no stop of its own after the field's start.
 
 ## Text input
 
@@ -706,10 +679,11 @@ input with the focused leaf's content type when that leaf holds a document, and 
 (#334), stops it when the focus leaves such a
 leaf, and stops and starts it again when the focus moves from one to another. Before it stops the text input for a
 leaf, it ends that leaf's composition, keeping its text, since the platform throws its own away. `text_input` lends
-the focused leaf's document, wrapped so that its rectangles are moved from the leaf's own coordinates into the app
-area and a point the host gives is moved back; while no such leaf has the focus it answers from the wrapped controls.
-The wrapper notes whether the host wrote to the document, through a replacement, composition, the end of one or the
-selection, and when the host next takes the app's requests, sends the next event or moves the focus, whichever comes
+the focused leaf's document, inside one that moves its rectangles from the leaf's own coordinates into the app
+area and a point the host gives back; while no such leaf has the focus and none holds its own text input it gives
+none. The document around it notes whether the host wrote to the document, through a replacement,
+composition, the end of one or the selection, and when the host next takes the app's requests, sends
+the next event or moves the focus, whichever comes
 first, the kit gives that leaf `text_input_written` with a context, applies the actions it sent, and asks for a frame
 and lays the tree out again if a value changed, so that the views shown while a value is true follow before anything
 describes them (#334). A leaf that changes itself, such as on a key, tells the host through a `TextInputRequest::Changed`
@@ -729,8 +703,7 @@ marked `.described_focused_with_window()`, such as a text area whose caret shows
 keyboard's focus, has the focused control, when it describes it itself or through its leaf, marked `Focused` by the kit
 only while the window has it too (a `Focused` the view or its leaf sets itself stays, and the views inside it keep their
 own rule), which the kit follows from the host's
-`WindowFocus` events and lacks until the first (#537); the focus, its keys and its ring are as for any view. A
-wrapped control's descriptions are gathered at its place in tree order, moved into the app area as before.
+`WindowFocus` events and lacks until the first (#537); the focus, its keys and its ring are as for any view.
 
 As built (#334): `.describe_in(group)` makes a view's descriptions a part of `group`, a control described elsewhere,
 such as through another view's `describe_from`, in place of the nearest described view around it.
@@ -780,10 +753,7 @@ ending a composition and making the note list reveal the new note's row.
   `Root` layer. The key is an FNV-1a hash of the view's places from the root, so it holds across frames and when a
   view is made again in the same place. The content number is the newest stamp among every view's size in the layer,
   the group numbers of each view inside it but the layer's own, and the values read by the drawing of each view that
-  shows. No stamp tracks what a wrapped control draws, so a layer that holds one, held one in the last frame, or has
-  a number that ran ahead of its stamps keeps its last number while the stamps and what its wrapped controls drew are
-  unchanged, and otherwise takes the newest stamp or one above its last, whichever is higher, so its number never
-  falls (#338). Its covered rectangle is the union of the rectangles of the views in it that drew any item,
+  shows. Its covered rectangle is the union of the rectangles of the views in it that drew any item,
   in the layer's own coordinates. A layer inside a layer is its own: the outer layer's number and check stop at it.
 - **Group numbers.** `View::group_numbers_from(property, fn)` gives a view's offset, scaling, turn and opacity
   (`GroupNumbers`) as a derived value of their own, read when the tree is laid out. The offset moves the view, its
@@ -807,8 +777,8 @@ ending a composition and making the note list reveal the new note's row.
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
 - **Slots.** A platform view slot names a view the host owns, where it goes and what clips it (#341). A view whose
   group holds a slot gets no layer group, even when it declares one: the kit adds what its layer would have added up
-  to, its stamps, its wrapped controls' drawing and what it covers, to the layer around it, and the layers inside it
-  stay. The root is the one layer group that may hold slots. The display list refuses a slot in a layer group below
+  to, its stamps and what it covers, to the layer around it, and the layers inside it stay. The
+  root is the one layer group that may hold slots. The display list refuses a slot in a layer group below
   the top level, and in a group that is scaled, turned or faded, in debug builds; the kit's views keep it out of both,
   as no fade or scaling lies around a text holder or the root's end.
 - The frame is one group, the root's, holding each view's group in tree order: its own drawing, then its children's.
@@ -818,8 +788,7 @@ ending a composition and making the note list reveal the new note's row.
 ## The kit's views
 
 A text leaf, buttons and rows, a scroll view (ADR 0015), a scrolled list of rows by key, a text field, a menu, a
-dialog, a calendar, panes panned between, side panels, an animation, a platform view slot, and while the interface
-moves, the wrapped control: a leaf that holds one of today's controls, drawn again every frame. Each is described here
+dialog, a calendar, panes panned between, side panels, an animation and a platform view slot. Each is described here
 by the ticket that builds it.
 
 - **The text** (#327): one line of a property's words in a `TextLook`, its paragraph style and its ink, measured by
@@ -854,14 +823,12 @@ by the ticket that builds it.
   `Motion::Settle`, and settled on the pane nearest where a scroll's momentum would bring them to rest, at most one
   from where the pan began (#513). A pan and a settle draw nothing again
   (`docs/design/sidebars.md`, "The two views").
-  - **The view takes the finger** (#566) once it is `.panned_by_finger(may_pan, on_pan_started, on_settled)`. For a
-    finger, the kit counts a child of the root that holds such a view among the views that come first, as it does a
-    child that takes the pointer, even where the pane under the finger takes no pointer (#567). So the kit offers a
-    touch going down on the panes to them after an open overlay and a wrapped control over them, and before the views
-    and the wrapped controls under them, whatever a wrapped control under them answers: a pan that starts over a pane
-    whose views take no pointer, or over a leaf that takes the finger's press, such as the strip's notebook view (#578),
-    still pans. Once the panes hold a touch, every later event of that finger goes to them first, before an overlay or
-    any wrapped control, and a second finger's touch neither pans nor takes the first's place. The panes are offered a
+  - **The view takes the finger** (#566) once it is `.panned_by_finger(may_pan, on_pan_started, on_settled)`. The kit
+    offers a touch going down on the panes to them after an open overlay and before the views under them, even where
+    the pane under the finger takes no pointer (#567): a pan that starts over a pane whose views
+    take no pointer, or over a leaf that takes the finger's press, such as the strip's notebook view (#578),
+    still pans. Once the panes hold a touch, every later event of that finger goes to them first, before an overlay,
+    and a second finger's touch neither pans nor takes the first's place. The panes are offered a
     touch before a view laid over them that holds no panes, where the app's `may_pan`, the toolbar's hit kind and a
     view's press that takes the touch are what refuse a pan.
   - A touch going down on it may become a pan where the property `may_pan`, a value the app writes, says so and the
@@ -870,17 +837,15 @@ by the ticket that builds it.
     list is held, not pressed, as the touch goes down, so a pan may start from it. A touch while the panes settle
     holds them, and a touch a press takes holds them only until the panes let go of it. A pan starts once the finger
     has gone 12 from where it went down, further sideways than up or down. A finger that leans into a list row's swipe
-    before the pan starts is the row's: the panes let go of its touch, as a row's swipe takes the finger from a
-    wrapped control under its list. So is a finger held still on a row until the row's menu opens: the panes let go
-    of its touch as the menu's action is sent, and its later moves pan nothing (#564). Panes that were settling when
-    the touch went down settle on under the menu, as after a lift without a pan.
-  - From a pan's start the view takes the finger's events, and the kit cancels the finger for everything under it, as
-    a row's swipe does for a wrapped control: a pointer a view holds or follows, a row held or swiped, and the finger
-    of every scroll view in the tree, under the panes or not. The topmost wrapped control that takes the finger's
-    `Cancel` is sent it, as a pointer event goes to the first wrapped control that takes it. Since the panes move
-    under every finger on them, a leaf holding another finger's touch is cancelled too. The root's `on_any_pointer`
+    before the pan starts is the row's: the panes let go of its touch. So is a finger held still on a row until the
+    row's menu opens: the panes let go of its touch as the menu's action is sent, and its later moves pan nothing
+    (#564). Panes that were settling when the touch went down settle on under the menu, as after a lift without a pan.
+  - From a pan's start the view takes the finger's events, and the kit cancels the finger for everything under it: a
+    pointer a view holds or follows, a row held or swiped, and the finger of every scroll view in
+    the tree, under the panes or not. Since the panes move under every finger on them, a leaf holding
+    another finger's touch is cancelled too. The root's `on_any_pointer`
     hears the pan's moves and its lift but not the `Cancel` the kit makes. A second finger going down while the first
-    pans reaches the views and wrapped controls under the panes as any touch does.
+    pans reaches the views under the panes as any touch does.
   - When the app shows or jumps to a pane, or lays the panes out at a new width, during a pan, the touch is dropped:
     the finger's later events go where any finger's do and no `on_settled` is sent. The view sends `on_pan_started` of
     the event that started the pan and its time, so the app stops what it runs for the touch, the kit having cancelled
@@ -982,14 +947,6 @@ by the ticket that builds it.
   while it has a field, and sends `answered` with the button pressed, the field's text and the day.
 - **The calendar** (#339): `calendar(shown, CalendarEvents { set, cancelled })` shows today's calendar panel from a
   property of a `CalendarShown`, opened once when mounted, and sends `set(day)` or `cancelled()`.
-- **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
-  takes every host event before the views, moves its animations on before each frame, draws in its view's
-  coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's
-  controls do, with points in its view's coordinates. The kit moves its descriptions' rectangles and its scrollers'
-  regions into the app area; its text input document stays in its own coordinates (`docs/not-yet.md`). Its frame
-  requests are asked for once. It fills the room its
-  parent gives it. Its drawing is not a derived value, so the check for missed
-  reads passes over it and `expect drawn again` never names it.
 
 ## Animation
 

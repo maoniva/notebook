@@ -2,8 +2,7 @@
 # sideways scrolls the row once it has moved 10 along it. At 320 wide the bar of a mouse is 296 wide and floats at
 # 12 212 above "Lunch" (`toolbar-row-scrolls-on-linux`), and its row of 326 scrolls inside it by at most 30. Bold starts
 # 107 along the row, at 119, and moves left by as far as the row scrolls. The toolbar's views, which lie over the
-# notebook view, take the drag, as they did before #584 took the wrapped screen's offer of it away, and offer it to the
-# row's scroll view before its controls, so no control under the finger runs its action, "Lunch" stays plain, and the
+# notebook view, take the drag and offer it to the row's scroll view before its controls, so no control under the finger runs its action, "Lunch" stays plain, and the
 # toolbar stays shown.
 
 note

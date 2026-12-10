@@ -112,8 +112,8 @@ impl<A> View<A> {
         self
     }
 
-    /// The view and the views inside it described inside `parent`, a control described elsewhere, such as by a wrapped
-    /// control, in place of the described view around it.
+    /// The view and the views inside it described inside `parent`, a control described elsewhere, such as by another
+    /// view, in place of the described view around it.
     #[must_use]
     pub const fn describe_in(mut self, parent: ControlId) -> Self {
         self.described_place.group = Some(parent);

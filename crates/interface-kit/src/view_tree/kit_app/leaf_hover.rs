@@ -4,7 +4,7 @@ use geometry::Point;
 use host_contract::{HostTime, PointerEvent, PointerKind, PointerPhase};
 
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::kit_app::views_among_wrapped::leave_of;
+use crate::view_tree::kit_app::routing::leave_of;
 use crate::view_tree::leaf::{Leaf, is_same_leaf};
 
 pub(super) struct HoveredLeaf<A> {
@@ -13,12 +13,7 @@ pub(super) struct HoveredLeaf<A> {
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn hover_leaf(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-        taken_by_wrapped: bool,
-    ) -> bool {
+    pub(super) fn hover_leaf(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
         if pointer.kind != PointerKind::Mouse || self.a_press_is_held(pointer) {
             return false;
         }
@@ -32,7 +27,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let under = self
             .tree
             .leaf_hovered_at(pointer.position)
-            .filter(|(leaf, _)| !taken_by_wrapped && leaf.takes_pointer());
+            .filter(|(leaf, _)| leaf.takes_pointer());
         let still_over_hovered = self.hovered_leaf.as_ref().is_some_and(|hover| {
             under
                 .as_ref()

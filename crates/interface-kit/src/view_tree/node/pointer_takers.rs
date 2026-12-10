@@ -47,9 +47,6 @@ impl<A: Clone + 'static> Node<A> {
         (self.press.is_some()
             || self.on_pointer.is_some()
             || self.hit_kind.is_some()
-            || self.wrapped.as_ref().is_some_and(|wrapped| {
-                wrapped.hit_kind(self.in_own_coordinates(point)) != HitKind::Background
-            })
             || self.leaf.as_ref().is_some_and(|leaf| {
                 leaf.takes_focus()
                     || (takers != PointerTakers::WithoutPointerLeaves && leaf.takes_pointer())

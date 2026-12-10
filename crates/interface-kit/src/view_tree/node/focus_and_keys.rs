@@ -23,16 +23,6 @@ pub enum KeyTaken {
     ByLeafInside,
 }
 
-/// Which descriptions the kit gathers: the views' and leaves' alone, among which the keyboard's focus finds its
-/// stops, or every one, the wrapped controls' too.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Described {
-    /// The views' and the leaves'.
-    ViewsAndLeaves,
-    /// The views', the leaves' and the wrapped controls'.
-    Everything,
-}
-
 /// The control the kit's keyboard focus is on and whether the window has the keyboard's focus, which together say
 /// which control each view's description marks `Focused`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,7 +59,7 @@ enum KeyReach {
 impl<A: Clone + 'static> Node<A> {
     /// The control a press at `point` gives the keyboard's focus, the first that its leaf describes, when the topmost
     /// view under `point` that takes the pointer is a leaf that takes the focus; none when a view over it, with a
-    /// press, a hit kind or a wrapped control, takes the pointer there.
+    /// press or a hit kind, takes the pointer there.
     pub fn focus_taker_at(&self, point: Point) -> Option<ControlId> {
         if !self.rect.contains(point) {
             return None;
@@ -342,13 +332,11 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Adds the descriptions of this view and every view inside it, in tree order but for views described before
-    /// their siblings, each a part of the nearest described view around it, with the wrapped controls' for
-    /// [`Described::Everything`].
+    /// their siblings, each a part of the nearest described view around it.
     pub fn describe(
         &self,
         parent: Option<ControlId>,
         focused: KeyboardAndWindowFocus,
-        described: Described,
         descriptions: &mut ControlDescriptions,
     ) {
         if self.is_hidden() {
@@ -364,22 +352,15 @@ impl<A: Clone + 'static> Node<A> {
             overlay.set_described_parent(parent_inside);
         }
         descriptions.append_from_leaf(self.leaf_descriptions(), place, parent_inside, own_focused);
-        if described == Described::Everything
-            && let Some(wrapped) = &self.wrapped
-        {
-            let mut own = ControlDescriptions::default();
-            wrapped.describe(&mut own);
-            descriptions.append_moved(own, place);
-        }
         if !self.clips_children() {
             for child in self.children_in_described_order() {
-                child.describe(parent_inside, focused, described, descriptions);
+                child.describe(parent_inside, focused, descriptions);
             }
             return;
         }
         let mut inside = ControlDescriptions::default();
         for child in self.children_in_described_order() {
-            child.describe(parent_inside, focused, described, &mut inside);
+            child.describe(parent_inside, focused, &mut inside);
         }
         let region = Rect::new(place, self.rect.size);
         inside.edit(|description| description.rect = clipped_to(description.rect, region));

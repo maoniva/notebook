@@ -4,8 +4,7 @@
 //! The view tree is built from [`View`]s, made by builders such as [`column`], [`row`], [`text`], [`button`] and
 //! [`component`], laid out by a [`Style`], and drawn from reactive values. A [`Leaf`] measures and draws itself. A
 //! [`KitApp`] mounts the tree, lays it out, routes events and draws each frame, timing its parts behind the feature
-//! `part-timing` (`docs/architecture.md`, rule 29), and a [`WrappedControl`] holds one of today's controls inside a
-//! view while the interface moves onto the tree.
+//! `part-timing` (`docs/architecture.md`, rule 29).
 //!
 //! A [`Button`] is a control, square with letters or a [`Picture`], wide with a word, or one segment of a segmented
 //! control, which can be shown on and can be disabled. A [`Row`] lays controls and dividers out side by side on a
@@ -109,8 +108,7 @@ pub use view_tree::{
     GroupNumbers, KitApp, KitParts, LayerKind, Leaf, LeafContext, LeafSharedState, Length,
     ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows, Placing, Property,
     RowAction, RowActionShows, RowGlide, RowReveal, RowSwipe, ScrollViewOptions, Store, StoreParts,
-    Style, TextLook, View, ViewsSeen, WrappedControl, animation, animation_with, button, column,
-    component, cut_text, draw_list_row_action, leaf, list, list_row_action_places,
-    paste_control_slot, row, scroll_view, shown_when, store, text, views_by_key, with_kit_fonts,
-    wrapped,
+    Style, TextLook, View, ViewsSeen, animation, animation_with, button, column, component,
+    cut_text, draw_list_row_action, leaf, list, list_row_action_places, paste_control_slot, row,
+    scroll_view, shown_when, store, text, views_by_key, with_kit_fonts,
 };

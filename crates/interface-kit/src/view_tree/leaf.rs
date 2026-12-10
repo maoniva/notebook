@@ -99,10 +99,9 @@ pub trait Leaf<A>: 'static {
     /// pointer, and only while no press of a view, a row or a leaf, and no drag, is held; no other button's press or
     /// release reaches it while it holds the pointer. A leaf that takes the pointer is also given a mouse's enter and
     /// move over it that no hold takes, passing over the views that follow the pointer with every view inside them, and
-    /// a leave once a later move goes off it or a wrapped control takes it, or the mouse leaves the window or is
-    /// cancelled; while a leaf holds any pointer or a view or a row holds the mouse's press, no such move and no leave
-    /// reaches a leaf, and the hover stays as it was. Says whether it used it; a press it uses is the views' presses no
-    /// more.
+    /// a leave once a later move goes off it, or the mouse leaves the window or is cancelled; while a leaf holds any
+    /// pointer or a view or a row holds the mouse's press, no such move and no leave reaches a leaf, and the hover
+    /// stays as it was. Says whether it used it; a press it uses is the views' presses no more.
     fn pointer(
         &self,
         pointer: &PointerEvent,
@@ -123,8 +122,8 @@ pub trait Leaf<A>: 'static {
     /// Takes an event of the platform's editing or its menu bar: the edit menu wanted, the paste control pressed, the
     /// selection drag's start and end, the keyboard caret float's start and end, and a menu bar item chosen. An open
     /// overlay's first leaf is offered the edit menu and the paste control; every kind that no overlay settled is
-    /// offered to the wrapped controls in turn until one settles it, and then, while none settled it, to the leaf
-    /// outside the overlays that the kit lends the host's text input, or would while no overlay holds it.
+    /// offered to the leaf outside the overlays that the kit lends the host's text input, or would while no overlay
+    /// holds it.
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (event, context);
         EventOutcome::Ignored
@@ -138,8 +137,7 @@ pub trait Leaf<A>: 'static {
 
     /// Whether it takes a press of either button on its rectangle, where no view over it takes the pointer, even when
     /// it takes no focus and its view gives no hit kind, as a view that runs its own selection does. Its node then
-    /// takes the pointer, so a move, a press and a scroll over it are offered to the views before the wrapped
-    /// controls under them.
+    /// takes the pointer.
     fn takes_pointer(&self) -> bool {
         false
     }
@@ -217,9 +215,9 @@ pub trait Leaf<A>: 'static {
     }
 
     /// Takes the host's reply to a service it put, with an id of its own, on the requests it drained as a leaf of the
-    /// tree, and says whether it used it; a reply it ignores goes on to the wrapped controls and the app's
-    /// `other_events`. The kit keeps which leaf drained each service, at its place when it drained it, until the reply
-    /// comes or that leaf is gone; a later leaf that drains the same id takes its reply.
+    /// tree, and says whether it used it; a reply it ignores goes on to the app's `other_events`. The kit keeps
+    /// which leaf drained each service, at its place when it drained it, until the reply comes or that leaf is gone; a
+    /// later leaf that drains the same id takes its reply.
     fn reply_to_drained(
         &self,
         id: RequestId,
@@ -236,9 +234,8 @@ pub trait Leaf<A>: 'static {
     }
 
     /// Whether it follows the views: the kit tells it what they describe and where the keyboard's focus is, and takes
-    /// its focus requests, as it does a wrapped control's, after each event and before each frame. The kit tells the
-    /// followers only while the tree holds a leaf that follows the views or a wrapped control, since telling them
-    /// describes the tree, and never tells an overlay's leaf.
+    /// its focus requests, after each event and before each frame. The kit tells the followers only while the tree holds a
+    /// leaf that follows the views, since telling them describes the tree, and never tells an overlay's leaf.
     fn follows_views(&self) -> bool {
         false
     }
@@ -249,9 +246,15 @@ pub trait Leaf<A>: 'static {
         let _ = views;
     }
 
-    /// Where it asks the kit to move the keyboard's focus, while it follows the views, taken and applied as a wrapped
-    /// control's is ([`crate::WrappedControl::take_focus_request`]), with the leaves' and the wrapped controls'
-    /// requests in tree order.
+    /// Where it asks the kit to move the keyboard's focus, while it follows the views. The kit takes it each time it
+    /// tells the leaves that follow the views of them, after each event and before each frame, once before telling them
+    /// and once after, and once more after an event's actions are applied. The kit moves the focus, follows the text
+    /// input to it and tells those leaves the new focus. `None` asks nothing. Requests from several leaves are applied
+    /// in tree order, so the last usable one wins. A `MoveTo` whose control no view describes yet is kept and applied
+    /// once a view describes it, within the same event when an action of that event shows it; when it starts to wait
+    /// the kit asks for a frame, and it ends when a newer request replaces it or when the first frame drawn after the
+    /// one it was taken in still shows no such view, or, for a request made while actions are applied in an event that
+    /// does not lay the tree out again, the frame after the one that first tries it.
     fn take_focus_request(&self) -> Option<FocusRequest> {
         None
     }

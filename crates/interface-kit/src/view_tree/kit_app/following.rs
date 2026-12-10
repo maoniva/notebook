@@ -3,7 +3,7 @@ use host_contract::{
 };
 
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::kit_app::views_among_wrapped::leave_of;
+use crate::view_tree::kit_app::routing::leave_of;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::OnPointer;
 
@@ -23,10 +23,6 @@ impl<A> PointerFollowing<A> {
             every_event,
         }
     }
-
-    pub fn holds(&self, pointer: PointerId) -> bool {
-        matches!(self.pressed, Some((pressed, _)) if pressed == pointer)
-    }
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -39,12 +35,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn follow_pointer(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-        taken_by_wrapped: bool,
-    ) -> bool {
+    pub(super) fn follow_pointer(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
         if let Some((pressed, on_pointer)) = self.following.pressed.clone()
             && pressed == pointer.pointer
         {
@@ -57,10 +48,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return true;
         }
         self.follow_hover(pointer, time);
-        if pointer.phase != PointerPhase::Down
-            || pointer.button != Some(PointerButton::Primary)
-            || taken_by_wrapped
-        {
+        if pointer.phase != PointerPhase::Down || pointer.button != Some(PointerButton::Primary) {
             return false;
         }
         let Some(on_pointer) = self.tree.follower_at(pointer.position) else {
