@@ -134,7 +134,7 @@ jobs:
           save-if: ${{ github.event_name != 'pull_request' }}
       - name: drive
         env:
-          DRIVE_SCRIPTS_AT_ONCE: 4
+          DRIVE_SCRIPTS_AT_ONCE: 6
         run: tools/drive-linux.sh
       - name: Keep the reports of the scripts that failed
         if: failure()

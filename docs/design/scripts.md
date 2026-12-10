@@ -590,7 +590,7 @@ Every step means what it means on the test host, with these differences:
   `stored_images::compare_pixels`, on the Intel card and on the software driver in one test, after checking the frame
   read back is the size it was drawn at. A stored image is drawn on the processor and never stored from the graphics
   card.
-- After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
+- After the last step the driver waits 100 ms with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest. The test host fails too when, after the last step, the app asks for a frame
   that differs from the one it last drew, so that a script whose last step changes what is drawn ends with a
   `refresh` under `verify` as well as under `drive`.

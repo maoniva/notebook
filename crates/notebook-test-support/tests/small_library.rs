@@ -150,3 +150,23 @@ fn a_library_goes_under_var_tmp_in_a_folder_for_its_library_file_version_and_tab
         )
     );
 }
+
+#[test]
+fn a_recipe_makes_the_same_library_file_to_the_byte_every_time() {
+    let test_folder = new_test_folder();
+    for recipe in Recipe::ALL {
+        let made = |name: &str| {
+            let path = test_folder
+                .path()
+                .join(format!("{}-{name}.sqlite", recipe.name));
+            make_generated_library(&recipe, &path).expect("the library is made");
+            std::fs::read(path).expect("the library file is read")
+        };
+
+        assert!(
+            made("first") == made("second"),
+            "the {} library differs",
+            recipe.name
+        );
+    }
+}

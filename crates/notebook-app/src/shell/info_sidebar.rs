@@ -123,14 +123,29 @@ impl NotebookShell {
         }
     }
 
+    /// Whether `look` is how the info sidebar shows, as [`NotebookShell::info_sidebar_look`] gives it, compared field by
+    /// field with the look last placed for a frame and what is open over a note's Note Actions button, cloning neither.
+    #[must_use]
+    pub fn info_sidebar_look_is(&self, look: &InfoSidebarLook) -> bool {
+        let placed = &self.sidebars.info_sidebar_look;
+        look.note_actions == self.sidebars.note_actions
+            && InfoSidebarLook {
+                note_actions: None,
+                ..*look
+            } == InfoSidebarLook {
+                note_actions: None,
+                ..*placed
+            }
+    }
+
     pub(super) fn info_sidebar_shows(&self) -> bool {
         self.info_sidebar_place().is_some_and(|place| place.shows())
     }
 
     /// The notes whose headers the info sidebar may show, where their text lies on screen, as last placed for a frame.
     #[must_use]
-    pub fn info_sidebar_notes(&self) -> Vec<HeaderNote> {
-        self.sidebars.info_sidebar_notes.clone()
+    pub fn info_sidebar_notes(&self) -> &[HeaderNote] {
+        &self.sidebars.info_sidebar_notes
     }
 
     /// Takes a press on a header's date line, which switches how every date reads.

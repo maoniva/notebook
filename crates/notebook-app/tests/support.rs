@@ -28,6 +28,13 @@ pub fn character_key(character: &str, modifiers: Modifiers, state: KeyState) -> 
     }
 }
 
+/// Presses and releases the key for `character` with `modifiers` held, and draws the frame after it.
+pub fn type_key(host: &mut TestHost<NotebookApp>, character: &str, modifiers: Modifiers) {
+    host.send_key(character_key(character, modifiers, KeyState::Pressed));
+    host.send_key(character_key(character, modifiers, KeyState::Released));
+    host.refresh();
+}
+
 /// A new, empty folder for one test's files, removed when the test passes.
 pub fn new_test_folder() -> ScratchFolder {
     ScratchFolder::new("tests/notebook-app").expect("the test folder is made")

@@ -271,3 +271,69 @@ fn typing_into_or_tracing_a_library_file_in_the_apps_own_data_folder_is_refused_
     );
     assert!(!folder.exists());
 }
+
+fn run_script_on_libraries_made_once(script: &Path, libraries_folder: &Path) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_notebook-script-driver"))
+        .args([script, &new_output_folder("libraries-made-once-output")])
+        .env_clear()
+        .env("NOTEBOOK_GENERATED_LIBRARIES_FOLDER", libraries_folder)
+        .output()
+        .expect("the driver runs");
+    assert_eq!(output.status.code(), Some(1));
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn a_script_runs_on_a_copy_of_its_library_made_once_for_the_run_and_fails_when_there_is_none() {
+    let folder = new_output_folder("libraries-made-once");
+    let script = Path::new(SCRIPTS_FOLDER).join("small-library-first-frame.script");
+    let small_library = folder.join("small.sqlite");
+
+    let missing_library_output = run_script_on_libraries_made_once(&script, &folder);
+    notebook_test_support::make_generated_library(
+        &notebook_test_support::Recipe::SMALL,
+        &small_library,
+    )
+    .expect("the small library is made");
+    let made_once = std::fs::read(&small_library).expect("the small library is read");
+    let copied_library_output = run_script_on_libraries_made_once(&script, &folder);
+
+    assert_eq!(
+        missing_library_output,
+        format!(
+            "{}:8: the library cannot be made: {}: No such file or directory (os error 2)\n",
+            script.display(),
+            small_library.display()
+        )
+    );
+    assert!(
+        copied_library_output.starts_with(&format!(
+            "{}:8: the window cannot be opened",
+            script.display()
+        )),
+        "{copied_library_output}"
+    );
+    assert_eq!(
+        std::fs::read(&small_library).expect("the small library is read"),
+        made_once
+    );
+}
+
+#[test]
+fn a_library_made_once_in_the_apps_own_data_folder_is_refused() {
+    let folder = new_output_folder("libraries-made-once-protected");
+    let stand_in_data_folder = folder.join("share/com.maoniva.notebook");
+    let script = Path::new(SCRIPTS_FOLDER).join("small-library-first-frame.script");
+
+    let output = run_script_on_libraries_made_once(&script, &stand_in_data_folder);
+
+    assert_eq!(
+        output,
+        format!(
+            "{}:8: the library cannot be made: {} is inside an app's data folder, where a generated library is \
+             never written\n",
+            script.display(),
+            stand_in_data_folder.join("small.sqlite").display()
+        )
+    );
+}
