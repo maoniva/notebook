@@ -10,3 +10,6 @@ typed key's second stamp, which follows the first with little in between, costs 
 median of a typed key's 4.0 to 4.3 ms, against a kit that would have to know that nothing changed since the last
 stamp. The figures and how they were taken are in `docs/speed-measurements.md`, "The values a stamp builds only to
 compare", and #545's "A typed key on the phase branch beside its base" counts stamping among what grew in Phase 3.2.
+
+**Checked at #539's end:** the rest of a key's two stamps is about 0.055 ms, so it did not come up
+(`docs/speed-measurements.md`, "A typed key's stamps once they write only facts").

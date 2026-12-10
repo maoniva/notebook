@@ -528,14 +528,9 @@ out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points
   present.
 - `notebook-app` times `draw_notebook_view_when_due` inside each stamp, recorded for every stamp whether it draws or
   not, since a stamp with no drawing due or with the drawn frame kept returns at once, so a near-zero time there
-  cannot be told from a fast drawing (#548), and each value the stamp builds only to compare with the kept one, the
-  toolbar's descriptions and the shell's four (#544); the note list's look is a derived value since #595, and the
-  notes sidebar's look and the notebook switcher's since #597, worked out outside the stamp. The values it still
-  builds on every stamp untimed (the toolbar's four placed rows, the notes sidebar's strip backing and the note list's
-  look's sources, the strip's fades over it and clones of its open menus and dialog), the facts it only copies and
-  compares, and the rest of the stamp are no part of their own, so their time is the stamp's less its parts. The
-  composition, the search text and the info sidebar's notes and look are compared in place with the values the app
-  keeps and built only when they differ (#596), so no part times them.
+  cannot be told from a fast drawing (#548). The rest of a stamp, the facts it copies or compares in place, is no
+  part of its own, so its time is the stamp's less the drawing's. What is built from the facts is a derived value,
+  worked out outside the stamp (#539), in whichever part reads it.
 - The Linux host times its own work around the app, each a part of its own (#556): `take_app_requests` of `WindowHost`
   after each event it passes the app and each frame, and wherever else the host takes the app's requests (after typing
   a key the app ignores, after the part `type_over_selection`, and in its input method's handling), its check for a
@@ -634,6 +629,38 @@ half a microsecond:
   `docs/open-questions/0020-skipping-a-stamp-with-nothing-changed.md`.
 - **`notebook_view_described` is no longer built in a stamp** since #568: the notebook view describes itself, read
   only when the kit describes the app, so its 0.001 ms at the median left the stamp.
+
+### A typed key's stamps once they write only facts
+
+Measured on 10 December 2026 by ticket #539, on Linux, three runs of `livetree task speed-typing` on each side at one
+sitting under the quiet lease, before and after taken in turn, after a run on each that built the program. Before is
+`ce49aa12`, `phase-3.2-component-kit` ahead of #539's slices; after is `82457732`, where a stamp writes only facts. Between
+them lie #595, #596 and #597, #539's own work, and everything else the phase branch took in, such as #602's and #603's
+move of the toolbar and the new note control onto the kit's bar, so the runs do not tell apart what each saved. The
+one-minute load average was 6.30 before the first run and 1.91 to 5.04 around the others. In each run 200 keys were
+typed, all presented in one frame each and all with timed parts.
+
+| Median and 95 in 100 for one key, ms | Before, runs 1, 2, 3 | After, runs 1, 2, 3 |
+|---|---|---|
+| The work for one keystroke | 2.53 and 4.91, 4.51 and 5.06, 4.33 and 5.20 | 4.14 and 4.84, 4.16 and 5.26, 4.35 and 4.96 |
+| `apply_key` | 0.422 and 0.664, 0.628 and 0.739, 0.610 and 0.689 | 0.538 and 0.616, 0.543 and 0.695, 0.550 and 0.663 |
+| `stamp_values` inside `apply_key` | 0.061 and 0.104, 0.085 and 0.117, 0.084 and 0.113 | 0.034 and 0.042, 0.033 and 0.047, 0.034 and 0.053 |
+| The frame's `stamp_values` | 0.148 and 0.331, 0.271 and 0.364, 0.247 and 0.338 | 0.203 and 0.301, 0.202 and 0.298, 0.208 and 0.293 |
+| `draw_notebook_view_when_due` inside it | 0.117 and 0.247, 0.202 and 0.270, 0.183 and 0.255 | 0.181 and 0.271, 0.180 and 0.272, 0.186 and 0.262 |
+| The rest of the stamp inside `apply_key` | 0.056 and 0.093, 0.077 and 0.108, 0.076 and 0.103 | 0.033 and 0.041, 0.032 and 0.045, 0.033 and 0.056 |
+| The rest of the frame's stamp | 0.034 and 0.083, 0.059 and 0.088, 0.058 and 0.081 | 0.021 and 0.034, 0.021 and 0.031, 0.021 and 0.031 |
+| Stamps per key | 2, 2, 2 | 2, 2, 2 |
+
+- **The rest of a stamp** is the stamp less its timed parts, each key's difference taken from the run's log. Before, the
+  timed parts are the drawing and the values built to compare; after, the drawing alone. So the fall in the rest leaves
+  out the 0.015 and 0.012 ms those values took.
+- **A key's stamps less the drawing fell** from about 0.15 ms to 0.055 ms in runs 2 and 3, less than half, about 0.1 ms
+  of a key's 4.1 to 4.5 ms. Run 1's keys before took little more than half the time of the others' in every part, from a
+  cause that was not looked for, so its medians are not compared with the others'. The work for one keystroke itself
+  moved less than it does between runs.
+- **The check of "The values a stamp builds only to compare" did not fire**: the rest of a key's two stamps sums to
+  about 0.055 ms, against 0.3 ms, and the report counts two stamps a key. So skipping a stamp with nothing changed
+  stays put off.
 
 ### The hidden toolbar's views in a typed key's frame
 
