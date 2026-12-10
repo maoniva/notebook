@@ -102,7 +102,10 @@ pub enum ControlsPage {
     /// `large heading segment`, `small heading segment` and `body segment`, each sending its press when let go over it;
     /// "Bold" is shown on after an odd number of its presses, and a segment, "Large Heading" at the start, is chosen
     /// by its press.
-    /// Below the bar the words "Nothing Pressed", or "Pressed" and the button pressed last, named `pressed words`.
+    /// Below the bar the words "Nothing Pressed", or "Pressed" and the button pressed last, named `pressed words`. At
+    /// [`crate::BAR_PAGE_NARROW_BAR`] a second bar, [`crate::BAR_PAGE_NARROW_BAR_WIDTH`] wide, scrolls its buttons
+    /// "Underline", "Strikethrough", "Select All" and "Cut" sideways, in the scroller `narrow bar` on a host with
+    /// scrollers.
     Bar,
 }
 

@@ -390,8 +390,8 @@ impl<A: Clone + 'static> Node<A> {
 
     const fn clip_corner_radius(&self) -> f32 {
         match self.clipping {
-            Clipping::ToOwnRect { corner_radius } if self.scroller.is_none() => corner_radius,
-            Clipping::Free | Clipping::ToOwnRect { .. } => 0.0,
+            Clipping::ToOwnRect { corner_radius } => corner_radius,
+            Clipping::Free => 0.0,
         }
     }
 

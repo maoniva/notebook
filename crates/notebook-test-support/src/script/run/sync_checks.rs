@@ -11,10 +11,37 @@ use notebook_sync_contract::ToApp;
 
 use crate::generated_library::{copy_library_file, make_library_file};
 use crate::script::run::{DeviceSync, ScriptRun};
+use crate::script::steps::BlockName;
 use crate::script::sync_steps::SyncStep;
 use crate::sync_harness::{AppSide, RoundDone, RoundEnd};
 
 impl ScriptRun {
+    pub(super) fn remote_change_of_text(
+        &mut self,
+        block: BlockName,
+        text: &str,
+    ) -> Result<ToApp, String> {
+        let block = self.names.block(block)?;
+        self.scripted_sync
+            .as_mut()
+            .ok_or("the scene's app syncs through no scripted sync engine")?
+            .change_of_block_text(block, text)
+    }
+
+    pub(super) fn send_remote_change(&mut self, change: ToApp) -> Result<(), String> {
+        self.scripted_sync
+            .as_ref()
+            .ok_or("the scene's app syncs through no scripted sync engine")?
+            .send(change);
+        self.take_engine_message();
+        Ok(())
+    }
+
+    fn take_engine_message(&mut self) {
+        self.host.pass_thread_wakes();
+        self.take_requests();
+    }
+
     pub(super) fn take_sync_step(&mut self, step: &SyncStep) -> Result<(), String> {
         match step {
             SyncStep::ExpectSyncStatus(expected) => {
@@ -32,8 +59,7 @@ impl ScriptRun {
                     "the scene names no scripted sync engine, as in \"sync engine scripted\"",
                 )?;
                 engine.send(ToApp::Status(*status));
-                self.host.pass_thread_wakes();
-                self.take_requests();
+                self.take_engine_message();
                 Ok(())
             }
             SyncStep::Server(_) => Err(
@@ -50,14 +76,8 @@ impl ScriptRun {
                 }
             }
             SyncStep::RemoteChangePutsText { block, text } => {
-                let block = self.names.block(*block)?;
-                self.scripted_sync
-                    .as_mut()
-                    .ok_or("the scene's app syncs through no scripted sync engine")?
-                    .put_block_text(block, text)?;
-                self.host.pass_thread_wakes();
-                self.take_requests();
-                Ok(())
+                let change = self.remote_change_of_text(*block, text)?;
+                self.send_remote_change(change)
             }
             SyncStep::ExpectLibraryKeys(expected) => self.check_library_keys(*expected),
             SyncStep::ExpectRoundStatuses(expected) => self.check_round_statuses(expected),

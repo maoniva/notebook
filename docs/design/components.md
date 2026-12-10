@@ -94,9 +94,10 @@ read, and the check fails screen code that calls it too, as it does `set_up_in_s
 
 - **The check switch.** While it is on, every live derived value that is up to date is worked out again at the end of
   each frame, and the frame fails naming the first whose result differs from the kept one: a read that went untracked.
-  Every script runs with it on. A derived value not read since the last write or drop is skipped: it has no kept
-  result for this revision to compare. The next read brings it up to date, and the check covers it from then. Working a
-  value out again does not count as one of its runs, though a derived value it reads may be brought up to date.
+  Every script runs with it on, except one that counts instructions (`scripts.md`, "Scripts that count instructions").
+  A derived value not read since the last write or drop is skipped: it has no kept result for this revision to
+  compare. The next read brings it up to date, and the check covers it from then. Working a value out again does not
+  count as one of its runs, though a derived value it reads may be brought up to date.
 - **A write made while a derived value runs** panics in debug builds, naming the value written and the derived value
   that ran. A derived value has no effects.
 - **The time limit** (#325): a derived value, or a worker value's inputs, whose own run takes longer than the limit
@@ -927,16 +928,23 @@ by the ticket that builds it.
   let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a press hovers no
   view while it does. To match, the old row now draws its dividers among its controls in item order rather than all
   before them, and each segmented control's track and raised fill just before its segments, which changes no pixel
-  since the items never overlap. A button takes the keyboard's focus as any described
-  view does, so it needs a name of its own. `bar_segmented_control(theme, chosen, segments)` (#617) is
-  an item too: `segments`, each a name, a `Button::segment` and the action it sends, side by side with no gap on one
-  track, after the theme's `segment_lead`. The segment a property gives by its index is described as on and drawn on a
-  raised fill, a view of its own under the segments that slides when the choice changes, on an animated value by
-  `Motion::EasedFromRest` over the theme's `segment_slide_millis`: only that view draws again, and frames are asked
-  for only while it moves. With no segment chosen before, or the control shown afresh, the fill is in place at once. It
-  draws itself at its place, and is no moved group, since a group's place is rounded to whole device pixels and the
-  old row's fill slides through the places between. Still to come: disabled buttons, the finger's press on the nearest
-  button, scrolling sideways, and the bar's fade (`docs/not-yet.md`).
+  since the items never overlap. A button takes the keyboard's focus as any described view does, so it needs a name of
+  its own. `scrolled_bar(theme, top_left, BarScroll { scroller, width, offset_kept_in }, items)` is the same bar as
+  wide as a property says (#616), which scrolls its items sideways through a `scroll_view` cut to its capsule when
+  they are wider: in the host's scroller of that name, with no scroll bar, or by a wheel, a trackpad and a finger's
+  drag over it, and writes how far into `offset_kept_in` if given one. A press held on a button that a scroll view
+  takes over for a finger's drag is let go and sends nothing. A press is over its button where the button shows, so it
+  follows the button as the bar scrolls and ends at the bar's edge. A button scrolled partly out is described cut to
+  the bar, and one wholly out at the bar's nearer end with no width, as the old row's is.
+  `bar_segmented_control(theme, chosen, segments)` (#617) is an item too: `segments`, each a name, a `Button::segment`
+  and the action it sends, side by side with no gap on one track, after the theme's `segment_lead`. The segment a
+  property gives by its index is described as on and drawn on a raised fill, a view of its own under the segments that
+  slides when the choice changes, on an animated value by `Motion::EasedFromRest` over the theme's
+  `segment_slide_millis`: only that view draws again, and frames are asked for only while it moves. With no segment
+  chosen before, or the control shown afresh, the fill is in place at once. It draws itself at its place, and is no
+  moved group, since a group's place is rounded to whole device pixels and the old row's fill slides through the
+  places between. Still to come: disabled buttons, the finger's press on the nearest button, and the bar's fade
+  (`docs/not-yet.md`).
 - **The paste control's slot** (#337, #341): `paste_control_slot(place)`, a leaf of no size that emits the slot of
   the platform's paste control where a property says, on a host whose paste control is the platform's, through the
   leaf trait's `paste_control`: the first such view in tree order that gives one. The slot goes at the end of the
