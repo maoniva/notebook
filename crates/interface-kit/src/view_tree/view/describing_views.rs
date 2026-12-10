@@ -16,10 +16,19 @@ impl<A> View<A> {
     /// The view described as a `role` labelled by a property's text, with the id of its name and part 0; a view
     /// described as a focus stop's role, such as a button, is one of the stops the keyboard's focus moves among.
     #[must_use]
-    pub fn describe(mut self, role: Role, label: impl Property<String>) -> Self {
+    pub fn describe(self, role: Role, label: impl Property<String>) -> Self {
+        self.described_by(move || role, move || label.read_with(Clone::clone))
+    }
+
+    #[must_use]
+    pub(crate) fn described_by(
+        mut self,
+        role: impl Fn() -> Role + 'static,
+        label: impl Fn() -> String + 'static,
+    ) -> Self {
         self.description = Some(ViewDescription {
-            role,
-            label: Box::new(move || label.read_with(Clone::clone)),
+            role: Box::new(role),
+            label: Box::new(label),
             value: None,
             states: ControlStates::NONE,
             states_from: None,

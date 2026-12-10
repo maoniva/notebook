@@ -123,7 +123,7 @@ impl<A: Clone + 'static> Node<A> {
             return self
                 .description
                 .as_ref()
-                .map(|description| description.role);
+                .map(|description| (description.role)());
         }
         self.leaf_descriptions()
             .as_slice()
@@ -322,7 +322,7 @@ impl<A: Clone + 'static> Node<A> {
         descriptions.push(ControlDescription {
             id,
             parent,
-            role: description.role,
+            role: (description.role)(),
             label: (description.label)(),
             value: description.value.as_ref().map(|value| value()),
             rect,

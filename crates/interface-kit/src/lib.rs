@@ -23,7 +23,9 @@
 //! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
 mod animation;
+mod bar_button_content;
 mod bar_coming;
+mod bar_items;
 mod bar_motion;
 mod bar_segments;
 mod bar_views;
@@ -57,11 +59,13 @@ pub use animation::{
     Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleTimes, animated,
     current_event_time,
 };
+pub use bar_button_content::{BarButtonContent, ButtonShape, Letters};
 pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
+pub use bar_items::{BarItemSized, BarItems, bar_items_by_key, bar_size};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
-pub use button::{Button, ButtonShape, Letters};
+pub use button::Button;
 pub use calendar::{
     Calendar, CalendarContent, CalendarDay, CalendarResponse, CalendarWords, Weekday,
 };

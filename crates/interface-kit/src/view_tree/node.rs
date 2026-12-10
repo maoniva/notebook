@@ -380,13 +380,13 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     const fn clips_children(&self) -> bool {
-        self.scroller.is_some() || matches!(self.clipping, Clipping::ToOwnRect { .. })
+        self.scroller.is_some() || !matches!(self.clipping, Clipping::Free)
     }
 
     const fn clip_corner_radius(&self) -> f32 {
         match self.clipping {
-            Clipping::ToOwnRect { corner_radius } => corner_radius,
-            Clipping::Free => 0.0,
+            Clipping::ToOwnCapsule => self.rect.size.height / 2.0,
+            Clipping::ToOwnRect | Clipping::Free => 0.0,
         }
     }
 

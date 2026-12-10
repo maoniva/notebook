@@ -920,14 +920,14 @@ by the ticket that builds it.
   origin and where its top left corner goes, laid there at the row's size, or at no size drawing nothing for `None`.
   Its drawing reads only the row, compared by how each control looks. It draws; the row's input stays with its user
   while the old controls stay (`docs/not-yet.md`).
-- **The bar** (#601): `bar(theme, top_left, opacity, items)` lays `items`, views from `bar_button(name, theme, button,
+- **The bar** (#601): `bar(theme, top_left, opacity, items)` lays `items`, views from `bar_button(name, theme, content,
   on, enabled)` and `bar_divider(theme)`, side by side from the leading end on a rounded bar of glass, its top left
   corner at the point a property gives. It is as wide as its items with the theme's room at each end and between them,
   and as tall as a control with the theme's room above and below; it draws its glass, cuts its items to its capsule
-  through `clips_rounded`, and takes a mouse's press between its items, so nothing under it does. A button view is as
-  large as the old `Button` it shows, draws its fill for what the pointer does to it, held, on or hovered, and its
+  through `clips_to_capsule`, and takes a mouse's press between its items, so nothing under it does. A button view is as
+  large as the content it shows, draws its fill for what the pointer does to it, held, on or hovered, and its
   label or picture as the old row draws them, so a bar draws as the old row of the same items draws; it is described
-  by the button's role and label, and as on while its property is true, so a script finds it as it found the old one.
+  by its content's role and label, and as on while its property is true, so a script finds it as it found the old one.
   A button sends its action with `on_release(action)`: the kit holds it while a primary press on it stays over it,
   sends the action when that press is let go over the view's place then, while the view is still there, and nothing
   when it is let go elsewhere or cancelled; a second press lets go of the first, and the pointer that holds such a
@@ -944,7 +944,7 @@ by the ticket that builds it.
   press is over its button where the button shows, so it follows the button as the bar scrolls and ends at the bar's
   edge. A button scrolled partly out is described cut to the bar, and one wholly out at the bar's nearer end with no
   width, as the old row's is. `bar_segmented_control(theme, chosen, showing, segments)` (#617) is an item too:
-  `segments`, each a name, a `Button::segment` and the action it sends, side by side with no gap on one track, after
+  `segments`, each a name, a `BarButtonContent::segment` and the action it sends, side by side with no gap on one track, after
   the theme's `segment_lead`. The segment a property gives by its index is described as on and drawn on a raised fill,
   a view of its own under the segments that slides when the choice changes, on an animated value by
   `Motion::EasedFromRest` over the theme's `segment_slide_millis`: only that view draws again, and frames are asked for
@@ -952,6 +952,23 @@ by the ticket that builds it.
   is when `showing` changes, a number the app changes each time it shows again a bar that stayed mounted at no opacity
   (#602), also when the choice changes in the same event. It draws itself at its place, and is no moved group, since a
   group's place is rounded to whole device pixels and the old row's fill slides through the places between.
+  - **What a button shows** (#652) is a `BarButtonContent`, which is no control: the letters, word, picture, plus,
+    segment's text or empty room it shows, with its label and its role, a menu button's and a menu item's included.
+  - **Items that come and go** (#652): `items` is a `Vec` of views, or `bar_items_by_key(name, items, ListRows)`, one
+    view for each item of a property's `Vec`, by key, set up as "Views by key" sets them up. An item that goes leaves
+    no gap, and one that stays keeps its view, so a press held on it, or a segmented control's raised fill mid slide,
+    goes on, and a scrolled bar stays scrolled as far as it was, within its new ends. A press on a button that goes
+    sends nothing, even if a button of its key is back when the press is let go. A bar with no items is its glass
+    alone, as wide as its room at each end. An item's view is named
+    after `name` and its key, whatever its set-up names it, so a button that a script names by a name of its own sits in
+    a view around it. The key 0, or two items of one key, panics.
+  - **The theme and a button's content** (#652) are properties: a change draws again, and lays out again at the new
+    sizes, in place. A theme of other sizes puts a raised fill in place at once; one of other colours alone leaves
+    its slide going. A content's letters are laid out in one theme's type, so an app whose type sizes change gives its
+    buttons new contents.
+  - **A bar's size** (#652): `bar_size(theme, items)` gives the width and height of a `bar` of `BarItemSized` items, a
+    button's content, a divider or a segmented control of so many segments, for placing the bar before its views are
+    laid out.
   - **A disabled button** (#615), one whose `enabled` property is false, is a view with `enabled_from`, which any view
     may have: while it is false the view takes no press from the pointer or a key and is described as disabled, so Tab
     passes it. A press on it is taken, so nothing under it is pressed, and sends nothing. The button draws its label or

@@ -4,10 +4,10 @@ use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep, RoundedRectShado
 use geometry::{Point, Rect, Size};
 
 use super::{ControlLook, PointerLook, Row, RowItem};
-use crate::button::Face;
+use crate::bar_button_content::Face;
 use crate::outline::{QUARTER_CIRCLE_CONTROL, inset};
 use crate::plus::{ControlPlace, draw_plus};
-use crate::{Button, ButtonShape, Theme};
+use crate::{BarButtonContent, ButtonShape, Theme};
 
 impl Row {
     pub(super) fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
@@ -84,9 +84,9 @@ impl Row {
             device_scale: self.device_scale,
         };
         let control = ShownControl {
-            button,
+            content: &button.content,
             place,
-            fill_rect: control_fill_rect(theme, button.shape, rect),
+            fill_rect: control_fill_rect(theme, button.content.shape, rect),
             look,
         };
         draw_control(theme, control, display_list);
@@ -178,11 +178,11 @@ pub fn draw_divider_line(theme: &Theme, start_and_middle: Point, display_list: &
     });
 }
 
-/// A control of a bar as it is drawn: its button, its place, where its fill goes and how it looks.
+/// A control of a bar as it is drawn: what it shows, its place, where its fill goes and how it looks.
 #[derive(Clone, Copy, Debug)]
-pub struct ShownControl<'button> {
-    /// Its button.
-    pub button: &'button Button,
+pub struct ShownControl<'content> {
+    /// What it shows.
+    pub content: &'content BarButtonContent,
     /// Where it is, and the device scale it is drawn for.
     pub place: ControlPlace,
     /// Where its fill goes: its place, or a segment's raised fill.
@@ -195,13 +195,13 @@ pub struct ShownControl<'button> {
 /// picture in the middle of its place.
 pub fn draw_control(theme: &Theme, control: ShownControl<'_>, display_list: &mut DisplayList) {
     let ShownControl {
-        button,
+        content,
         place,
         fill_rect,
         look,
     } = control;
     let radius = fill_rect.size.width.min(fill_rect.size.height) / 2.0;
-    let fill = match (look.pointer, look.on, button.shape) {
+    let fill = match (look.pointer, look.on, content.shape) {
         (PointerLook::Held, _, _) => Some(theme.held_fill),
         (_, true, ButtonShape::Square | ButtonShape::Worded) => Some(theme.on_fill),
         (PointerLook::Hovered, false, _) => Some(theme.hovered_fill),
@@ -224,7 +224,7 @@ pub fn draw_control(theme: &Theme, control: ShownControl<'_>, display_list: &mut
 fn draw_face(theme: &Theme, control: ShownControl<'_>, display_list: &mut DisplayList) {
     let (place, enabled) = (control.place, control.look.enabled);
     let rect = place.rect;
-    match &control.button.face {
+    match &control.content.face {
         Face::Text(label) => {
             let left = crate::centring::centred_start(0.0, rect.size.width, label.width());
             let top =

@@ -2,6 +2,7 @@ use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Scale, Size};
 use host_contract::{HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase};
 
+use crate::bar_items::divider_width;
 use crate::nearest_control::nearest_control;
 use crate::{
     Button, ButtonShape, ControlDescription, ControlId, ControlState, ControlStates, Theme,
@@ -291,8 +292,8 @@ impl Row {
         Some(ControlDescription {
             id,
             parent,
-            role: button.role,
-            label: button.label.clone(),
+            role: button.content.role,
+            label: button.content.label.clone(),
             value: None,
             rect: shown,
             states: ControlStates::NONE
@@ -433,13 +434,10 @@ impl Row {
         let mut after_segment = false;
         for item in &self.items {
             let (width, segment) = match item {
-                RowItem::Divider => (
-                    f32::from(sizes.divider_width + sizes.divider_side_room * 2),
-                    false,
-                ),
+                RowItem::Divider => (divider_width(&self.theme), false),
                 RowItem::Control(button) => (
-                    button.width(&self.theme),
-                    button.shape == ButtonShape::Segment,
+                    button.content.width(&self.theme),
+                    button.content.shape == ButtonShape::Segment,
                 ),
             };
             if segment && !after_segment {
