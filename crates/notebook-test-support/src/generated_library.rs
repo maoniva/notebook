@@ -73,14 +73,18 @@ pub fn library_made_once_for_the_run(recipe: &Recipe) -> Option<PathBuf> {
 ///
 /// # Errors
 ///
-/// As [`make_generated_library`], and when `made_once` cannot be read.
+/// As [`make_generated_library`], and when `made_once` lies in an app's data folder or cannot be read.
 pub fn copy_library_file(made_once: &Path, path: &Path) -> Result<(), GeneratedLibraryError> {
-    let path = std::path::absolute(path)?;
-    if !app_data_folders_holding(&path).is_empty() {
-        return Err(GeneratedLibraryError::InAppDataFolder(path));
+    for file in [made_once, path] {
+        let file = std::path::absolute(file)?;
+        if !app_data_folders_holding(&file).is_empty() {
+            return Err(GeneratedLibraryError::InAppDataFolder(file));
+        }
     }
-    remove_library_file_and_sqlite_files(&path)?;
-    std::fs::copy(made_once, &path)?;
+    remove_library_file_and_sqlite_files(path)?;
+    std::fs::copy(made_once, path).map_err(|error| {
+        io::Error::new(error.kind(), format!("{}: {error}", made_once.display()))
+    })?;
     Ok(())
 }
 

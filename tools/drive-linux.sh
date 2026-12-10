@@ -11,7 +11,7 @@
 # from running on the real program fails it. Run it through `livetree task drive`, with script names after `--`.
 # DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of the processors unless set. A run ends with the time each
 # script took, slowest first, in script-times.txt of its folder, and prints the slowest 20. Each generated library
-# the scripts name is made once, in the run's generated-libraries/, and each script runs on a copy of it.
+# any script names is made once, in the run's generated-libraries/, and each script runs on a copy of it.
 #
 # Usage: tools/drive-linux.sh [script-name ...]
 set -eu

@@ -4,6 +4,9 @@ use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 use host_test_apps::ControlsPage;
 use notebook_model::Time;
 
+use std::path::PathBuf;
+
+use crate::generated_library::library_made_once_for_the_run;
 use crate::recipe::Recipe;
 use crate::script::Failure;
 use crate::script::block_lines::{BlockLine, read_block_line};
@@ -96,6 +99,15 @@ impl Scene {
         state.area.scale = self.scale;
         state.preferences.reduce_motion = self.reduced_motion;
         state
+    }
+
+    /// The file of the scene's generated library that the run made once for every script, when the scene names a
+    /// recipe and the run made each once.
+    pub fn library_made_once_for_the_run(&self) -> Option<PathBuf> {
+        match &self.library {
+            SceneLibrary::Generated(recipe) => library_made_once_for_the_run(recipe),
+            _ => None,
+        }
     }
 }
 

@@ -109,9 +109,10 @@ windowing libraries and `notebook-desktop` never reaches the runner.
 - **Frames only when something changed.** After the last step, the driver turns the event loop for 100 ms, six of the
   screen's refreshes, with nothing happening, refreshing as the screen would, and fails if a frame is presented then.
   The host's clock stays still meanwhile and no thread's wake is passed, so no timer, caret blink or reply can start
-  a frame, and only a frame the app goes on asking for can show, which the first refresh catches; a frame equal to
-  the one on screen, which the macOS host does not draw again, is not presented. A script ends with
-  the app at rest.
+  a frame. On Linux every platform event is dropped too, so only a frame the app goes on asking for can show, which
+  the first refresh catches; on the Mac the window still takes AppKit's own events, such as a change of the screen's
+  scale, which could show later in the rest. A frame equal to the one on screen, which the macOS host does not draw
+  again, is not presented. A script ends with the app at rest.
 - **The report.** The driver writes where its frames and input came from: each frame with the step that presented
   it, and each input with the host entry point it was given to.
 
