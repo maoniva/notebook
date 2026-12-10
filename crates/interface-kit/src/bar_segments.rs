@@ -45,7 +45,7 @@ pub fn bar_segmented_control<A: 'static>(
     let mut children = vec![raised_fill(&theme, chosen, segment_count)];
     children.extend(segments.into_iter().enumerate().map(|(index, segment)| {
         let on = derived_for_kit("segment is chosen", move || chosen.get() == Some(index));
-        bar_button(segment.name, theme, segment.button, on).on_release(segment.action)
+        bar_button(segment.name, theme, segment.button, on, true).on_release(segment.action)
     }));
     let mut control = row(children).named("segmented control").style(Style {
         height: Length::Fixed(f32::from(sizes.control_size)),

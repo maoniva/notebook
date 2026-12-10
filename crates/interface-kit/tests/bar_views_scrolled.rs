@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector, pixels_from_f64};
 use host_contract::{
     App, HostEventKind, HostRequest, Modifiers, PointerPhase, ScrollAxis, ScrollBar, ScrollDelta,
@@ -26,6 +26,7 @@ fn narrow_bar_of(width: impl Property<f32>, kept: Option<Reactive<f64>>) -> View
     scrolled_bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
+        u8::MAX,
         BarScroll {
             scroller: NARROW_BAR,
             width,
@@ -257,6 +258,51 @@ fn a_press_let_go_past_the_bar_s_end_sends_nothing_though_its_button_reaches_the
     pointer_at(&mut app, 20, PointerPhase::Up, 230.0, 68.0);
 
     assert_eq!(presses_drawn(&mut app, 30), Vec::new());
+}
+
+#[test]
+fn a_finger_s_press_on_a_scrolled_bar_s_padding_goes_to_the_nearest_button() {
+    let mut app = started_app(narrow_bar_and_presses, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+    wheel_sideways(&mut app, 10, 20.0);
+
+    finger(
+        &mut app,
+        20,
+        finger_event_of(1, PointerPhase::Down, 125.0, 85.0),
+    );
+    finger(
+        &mut app,
+        30,
+        finger_event_of(1, PointerPhase::Up, 125.0, 85.0),
+    );
+
+    assert_eq!(presses_drawn(&mut app, 40), vec![Action::PressedInner]);
+}
+
+fn faded_narrow_bar(_: &Values) -> View<Action> {
+    scrolled_bar(
+        Theme::LIGHT,
+        Point::new(100.0, 50.0),
+        128,
+        BarScroll {
+            scroller: NARROW_BAR,
+            width: 120.0,
+            offset_kept_in: None,
+        },
+        four_buttons_with_a_divider_among_them(),
+    )
+}
+
+#[test]
+fn a_faded_narrow_bar_draws_as_the_old_row_drawn_faded() {
+    let mut app = started_app(faded_narrow_bar, Size::new(400.0, 200.0), 1.0);
+    let mut row = old_row();
+    row.set_width(Some(120.0));
+    let mut old = DisplayList::new();
+    row.draw_faded(128, &mut old);
+
+    assert_eq!(drawn(&app.draw_frame(frame_at(0))), old);
 }
 
 fn very_narrow_bar(_: &Values) -> View<Action> {

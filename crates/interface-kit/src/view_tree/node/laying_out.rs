@@ -45,7 +45,7 @@ impl<A: Clone + 'static> Node<A> {
         let shown = shown_when.shown.get();
         if shown && self.children.is_empty() {
             let view = set_up_in_scope_for_kit(self.scope, || (shown_when.set_up)());
-            let mut child = Self::mount(view, mounting.frame_time, child_path(self.path, 0));
+            let mut child = Self::mount(view, mounting.frame, child_path(self.path, 0));
             child.set_part(self.part);
             if let Some(state) = &mounting.host_state {
                 child.follow_host(state);

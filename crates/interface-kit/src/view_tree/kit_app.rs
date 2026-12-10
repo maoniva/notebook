@@ -19,7 +19,7 @@ use crate::keyboard_focus::KeyboardFocus;
 use crate::theme::Theme;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::layer::{LayerKind, ROOT_PATH};
-use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf::{FrameValues, Leaf};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::leaf_document::LeafDocument;
 use crate::view_tree::node::{
@@ -126,9 +126,8 @@ pub struct KitApp<M, V, A> {
     tree: Node<A>,
     layouts: Layouts,
     laid_out_area: Option<Size>,
-    frame_time: Reactive<HostTime>,
+    frame: FrameValues,
     now: HostTime,
-    scale: Reactive<f32>,
     state: Option<HostState>,
     focus: KeyboardFocus,
     window_focused: bool,
@@ -174,15 +173,17 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             other_events,
             keeps_last_frame,
         } = parts;
-        let ((values, frame_time, scale, tree), root_scope) = scope("root", || {
-            let frame_time = Reactive::new_for_kit("frame time", HostTime::default());
-            set_current_frame_time(frame_time, HostTime::default());
+        let ((values, frame, tree), root_scope) = scope("root", || {
+            let frame = FrameValues {
+                time: Reactive::new_for_kit("frame time", HostTime::default()),
+                device_scale: Reactive::new_for_kit("device pixel scale", 1.0_f32),
+            };
+            set_current_frame_time(frame.time, HostTime::default());
             let values = make_values(&model);
-            let scale = Reactive::new_for_kit("device pixel scale", 1.0_f32);
             let mut root_view = root(&values);
             let every_pointer = root_view.on_any_pointer.take();
-            let tree = Node::mount(root_view.layer(LayerKind::Root), frame_time, ROOT_PATH);
-            (values, frame_time, scale, (tree, every_pointer))
+            let tree = Node::mount(root_view.layer(LayerKind::Root), frame, ROOT_PATH);
+            (values, frame, (tree, every_pointer))
         });
         let (tree, every_pointer) = tree;
         let mut layouts = TaffyTree::new();
@@ -199,9 +200,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             tree,
             layouts,
             laid_out_area: None,
-            frame_time,
+            frame,
             now: HostTime::default(),
-            scale,
             state: None,
             focus,
             window_focused: false,
@@ -350,7 +350,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn untimed_lay_out(&mut self, area: Size, scale: f32) {
         let mounting = Mounting {
-            frame_time: self.frame_time,
+            frame: self.frame,
             time: self.now,
             host_state: self.state,
         };
@@ -385,7 +385,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn untimed_handle_event(&mut self, event: &HostEvent) -> EventOutcome {
-        set_current_frame_time(self.frame_time, event.time);
+        set_current_frame_time(self.frame.time, event.time);
         self.now = event.time;
         let revision_before = revision();
         self.take_written_text_input();
@@ -417,6 +417,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.want_frame();
         }
         self.stamp();
+        self.let_go_of_release_press_on_a_disabled_view();
         self.show_focus();
         if self.tree.reads_changed_after(revision_before) || is_about_the_host(event) {
             self.want_frame();
