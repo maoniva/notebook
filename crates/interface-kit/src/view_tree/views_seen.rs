@@ -1,4 +1,4 @@
-use crate::describing::{ControlDescriptions, ControlId};
+use crate::describing::{ControlId, DescribedControls};
 use crate::keyboard_focus::FocusCause;
 
 /// Where the kit's keyboard focus is, as a leaf that follows the views is told after each event and before each frame.
@@ -31,11 +31,12 @@ pub enum FocusRequest {
     },
 }
 
-/// What a leaf that follows the views is told of the views after each event and before each frame.
-#[derive(Clone, Debug, PartialEq)]
+/// What a leaf that follows the views is told of the views before each frame and after each event about the host or
+/// that something took, or that changed a value or the focus.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ViewsSeen {
-    /// What the views describe, in tree order, in the app area.
-    pub descriptions: ControlDescriptions,
+    /// The controls the views describe, in tree order.
+    pub described: DescribedControls,
     /// Where the kit's keyboard focus is and whether it shows, every time, wherever it moved from.
     pub focus: FocusSeen,
 }

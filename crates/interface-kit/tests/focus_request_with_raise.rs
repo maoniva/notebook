@@ -1,34 +1,19 @@
-use geometry::{Point, Rect, Size};
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlStates, FocusCause, FocusRequest,
-    FocusRequestWithRaise, FocusSeen, Role, ViewsSeen,
+    ControlId, DescribedControls, FocusCause, FocusRequest, FocusRequestWithRaise, FocusSeen,
+    ViewsSeen,
 };
 
 const TEXT_AREA: ControlId = ControlId::new("text area", 0);
 const FIELD: ControlId = ControlId::new("field", 0);
 const BUTTON: ControlId = ControlId::new("button", 0);
 
-fn described(control: ControlId) -> ControlDescription {
-    ControlDescription {
-        id: control,
-        parent: None,
-        role: Role::Button,
-        label: control.control.to_owned(),
-        value: None,
-        rect: Rect::new(Point::new(0.0, 0.0), Size::new(100.0, 20.0)),
-        states: ControlStates::NONE,
-        place_in_set: None,
-        problem: None,
-    }
-}
-
 fn views_with_focus_on(focused: ControlId, controls: &[ControlId]) -> ViewsSeen {
-    let mut descriptions = ControlDescriptions::default();
+    let mut described = DescribedControls::default();
     for &control in controls {
-        descriptions.push(described(control));
+        described.push(control, false);
     }
     ViewsSeen {
-        descriptions,
+        described,
         focus: FocusSeen {
             focused,
             ring_shows: false,

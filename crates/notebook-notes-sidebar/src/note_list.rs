@@ -8,7 +8,6 @@ use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
 use interface_kit::{ListRooms, RowGlide, RowReveal, Theme};
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, NotebookId, Time};
-use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
 use text_layout::Fonts;
@@ -16,17 +15,18 @@ use text_layout::Fonts;
 mod empty_words;
 mod note_row;
 mod row_lists;
+mod rows_given;
 mod views;
 
 pub use note_row::NoteRow;
 pub use note_row::row_key;
-use note_row::{LOOK_REVISIONS, ROWS_REVISIONS, note_list_row, row_width_in};
+use note_row::{LOOK_REVISIONS, ROWS_REVISIONS};
+use rows_given::RowsGiven;
 
 pub use views::{NoteListLook, NoteListProps, note_list};
 
 use crate::note_list_rows::NoteListRows;
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
-use crate::row_date::row_date_in_order;
 use crate::search_field::search_band;
 use crate::sidebar_words::SidebarWords;
 
@@ -162,6 +162,7 @@ pub struct NoteList {
     no_deleted_notes: Option<SidebarWords>,
     no_matches: Option<SidebarWords>,
     rows: Vec<NoteRow>,
+    rows_given: RowsGiven,
     rows_revision: u64,
     look_revision: u64,
     marked: Option<u64>,
@@ -193,6 +194,7 @@ impl NoteList {
             no_deleted_notes: None,
             no_matches: None,
             rows: Vec::new(),
+            rows_given: RowsGiven::default(),
             rows_revision: 0,
             look_revision: LOOK_REVISIONS.fetch_add(1, Ordering::Relaxed),
             marked: None,
@@ -284,45 +286,13 @@ impl NoteList {
         if self.searched {
             if !self.rows.is_empty() {
                 self.rows.clear();
+                self.rows_given.forget();
                 self.rows_revision = ROWS_REVISIONS.fetch_add(1, Ordering::Relaxed);
             }
             self.lay_out_words(fonts);
             return;
         }
-        let deleted = rows.are_deleted();
-        let row_width = self.region_and_rooms().map_or(0.0, |(region, _)| {
-            row_width_in(region.size.width, &self.theme)
-        });
-        let old_keys: Vec<u64> = self.rows.iter().map(|row| row.row.key).collect();
-        let mut kept: HashMap<u64, NoteRow> = std::mem::take(&mut self.rows)
-            .into_iter()
-            .map(|row| (row.row.key, row))
-            .collect();
-        let mut any_new = false;
-        self.rows = (0..rows.len())
-            .filter_map(|row| {
-                let note = rows.summary(row)?;
-                let second_line = row_date_in_order(note, note_order, now);
-                let row = NoteRow::new(
-                    note_list_row(note.id, note.preview.as_deref(), second_line, deleted),
-                    row_width,
-                    &self.theme,
-                );
-                Some(match kept.remove(&row.row.key) {
-                    Some(kept) if kept == row => kept,
-                    kept => {
-                        if kept.is_some_and(|kept| kept.lines_laid_out()) {
-                            row.lay_out_lines();
-                        }
-                        any_new = true;
-                        row
-                    }
-                })
-            })
-            .collect();
-        if any_new || !self.rows.iter().map(|row| row.row.key).eq(old_keys) {
-            self.rows_revision = ROWS_REVISIONS.fetch_add(1, Ordering::Relaxed);
-        }
+        self.work_out_rows(rows, note_order, now);
         self.lay_out_words(fonts);
     }
 
@@ -413,6 +383,12 @@ impl NoteList {
     #[must_use]
     pub const fn rows_revision(&self) -> u64 {
         self.rows_revision
+    }
+
+    /// How many times it has worked out a row.
+    #[must_use]
+    pub const fn rows_worked_out(&self) -> u64 {
+        self.rows_given.worked_out()
     }
 
     /// A number that changes each time what [`Self::look`] gives from it does, and that no other note list has had, so

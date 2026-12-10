@@ -69,7 +69,7 @@ pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
 pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
-    ControlStates, DescribesControls, PlaceInSet, Role,
+    ControlStates, DescribedControls, DescribesControls, PlaceInSet, Role,
 };
 pub use dialog::{
     DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents, dialog,

@@ -46,11 +46,7 @@ fn a_leaf_that_follows_the_views_is_told_what_the_views_describe_and_where_the_k
     let told = first_views_seen();
     assert_eq!(told.focus.focused, ControlId::new("the button", 0));
     assert_eq!(
-        told.descriptions
-            .as_slice()
-            .iter()
-            .map(|description| description.id)
-            .collect::<Vec<_>>(),
+        told.described.ids().collect::<Vec<_>>(),
         vec![ControlId::new("the button", 0), ControlId::new("log", 0)]
     );
 }

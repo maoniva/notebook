@@ -240,6 +240,51 @@ impl ControlDescriptions {
     }
 }
 
+/// Which controls are described, and which of them are disabled, worked out without the rest of their descriptions.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DescribedControls {
+    controls: Vec<(ControlId, bool)>,
+}
+
+impl DescribedControls {
+    /// Adds `control` after the others, disabled or not.
+    pub fn push(&mut self, control: ControlId, disabled: bool) {
+        self.controls.push((control, disabled));
+    }
+
+    /// Whether `control` is among them.
+    #[must_use]
+    pub fn describes(&self, control: ControlId) -> bool {
+        self.ids().any(|id| id == control)
+    }
+
+    /// Whether `control` is among them and not disabled.
+    #[must_use]
+    pub fn describes_enabled(&self, control: ControlId) -> bool {
+        self.controls.contains(&(control, false))
+    }
+
+    /// Their ids, in the order they were added.
+    pub fn ids(&self) -> impl Iterator<Item = ControlId> {
+        self.controls.iter().map(|(id, _)| *id)
+    }
+
+    pub(crate) fn of(descriptions: &ControlDescriptions) -> Self {
+        let mut controls = Self::default();
+        controls.push_all_of(descriptions);
+        controls
+    }
+
+    pub(crate) fn push_all_of(&mut self, descriptions: &ControlDescriptions) {
+        for description in descriptions.as_slice() {
+            self.push(
+                description.id,
+                description.states.contains(ControlState::Disabled),
+            );
+        }
+    }
+}
+
 /// Something that shows controls and can say what they are.
 pub trait DescribesControls {
     /// Its controls as they were last placed, in the order they are drawn, worked out when asked.

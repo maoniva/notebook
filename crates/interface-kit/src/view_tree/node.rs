@@ -22,6 +22,7 @@ use crate::view_tree::view::{
     VisitTiming,
 };
 
+mod described_controls;
 mod drag_handles;
 mod focus_and_keys;
 mod following;

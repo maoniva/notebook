@@ -13,6 +13,7 @@ use super::list_dragging::block_moves;
 use crate::caret_placing::NotesShift;
 use crate::environment::paper;
 
+const ADVANCE_FRAME: &str = "advance_frame";
 const DRAW_NOTEBOOK_VIEW_WHEN_DUE: &str = "draw_notebook_view_when_due";
 
 #[derive(Clone, Debug, Default)]
@@ -97,6 +98,10 @@ impl NotebookShell {
     }
 
     pub(crate) fn advance_frame(&mut self, time: HostTime) {
+        part_timing::time_step(ADVANCE_FRAME, || self.untimed_advance_frame(time));
+    }
+
+    fn untimed_advance_frame(&mut self, time: HostTime) {
         self.remember_selection_head_note();
         self.frame_time = time;
         self.advance_to(time);

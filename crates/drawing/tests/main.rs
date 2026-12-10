@@ -145,3 +145,4 @@ fn an_item_moved_by_a_vector_is_drawn_that_far_away_with_whatever_it_holds() {
     two_moved.push(fill(0.0, 0.5));
     assert_eq!(two.moved_by(by), two_moved);
 }
+mod shared_items;

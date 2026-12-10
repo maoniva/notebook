@@ -45,11 +45,17 @@ fn a_key_s_frame_is_timed_part_by_part_with_each_stamp_of_the_values_apart() {
     assert_eq!(
         take_timed_parts(),
         [
-            part("apply_key", None, 5),
+            part("apply_key", None, 13),
+            part("route_event", Some("apply_key"), 1),
+            part("tell_followers_of_views", Some("apply_key"), 1),
             part("stamp_values", Some("apply_key"), 1),
             part("stamp_values", Some("apply_key"), 1),
+            part("show_focus", Some("apply_key"), 1),
+            part("check_reads_changed", Some("apply_key"), 1),
             part("drain_requests", None, 1),
-            part("advance_leaves_and_scrollers", None, 1),
+            part("advance_leaves_and_scrollers", None, 5),
+            part("advance_leaves", Some("advance_leaves_and_scrollers"), 1),
+            part("advance_scrollers", Some("advance_leaves_and_scrollers"), 1),
             part("stamp_values", None, 1),
             part("layout", None, 3),
             part("view_tree_update", Some("layout"), 1),
@@ -90,13 +96,19 @@ fn a_key_that_changes_what_layout_reads_is_laid_out_inside_applying_the_key_and_
     assert_eq!(
         take_timed_parts(),
         [
-            part("apply_key", None, 11),
+            part("apply_key", None, 19),
+            part("route_event", Some("apply_key"), 1),
+            part("tell_followers_of_views", Some("apply_key"), 1),
             part("stamp_values", Some("apply_key"), 1),
             part("stamp_values", Some("apply_key"), 1),
+            part("show_focus", Some("apply_key"), 1),
+            part("check_reads_changed", Some("apply_key"), 1),
             part("layout", Some("apply_key"), 3),
             part("view_tree_update", Some("layout"), 1),
             part("start_focus", Some("apply_key"), 1),
-            part("advance_leaves_and_scrollers", None, 1),
+            part("advance_leaves_and_scrollers", None, 5),
+            part("advance_leaves", Some("advance_leaves_and_scrollers"), 1),
+            part("advance_scrollers", Some("advance_leaves_and_scrollers"), 1),
             part("stamp_values", None, 1),
             part("layout", None, 3),
             part("view_tree_update", Some("layout"), 1),
@@ -109,6 +121,22 @@ fn a_key_that_changes_what_layout_reads_is_laid_out_inside_applying_the_key_and_
             part("check_frame", None, 1),
             part("want_frame_unless_still", None, 1),
             part("keep_frame_copy", None, 1),
+        ]
+    );
+}
+
+#[test]
+fn a_key_that_nothing_takes_is_routed_and_stamped_and_the_views_left_unread() {
+    let mut app = started_on_the_fixed_clock(log_view);
+
+    press_key(&mut app, 10, letter("x"));
+
+    assert_eq!(
+        take_timed_parts(),
+        [
+            part("apply_key", None, 5),
+            part("route_event", Some("apply_key"), 1),
+            part("stamp_values", Some("apply_key"), 1),
         ]
     );
 }
@@ -177,7 +205,9 @@ fn a_kept_frame_is_timed_as_handed_out_after_the_frame_s_advance_and_stamp() {
     assert_eq!(
         take_timed_parts(),
         [
-            part("advance_leaves_and_scrollers", None, 1),
+            part("advance_leaves_and_scrollers", None, 5),
+            part("advance_leaves", Some("advance_leaves_and_scrollers"), 1),
+            part("advance_scrollers", Some("advance_leaves_and_scrollers"), 1),
             part("stamp_values", None, 1),
             part("hand_out_kept_frame", None, 1),
         ]

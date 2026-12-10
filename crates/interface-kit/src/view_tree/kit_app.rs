@@ -6,7 +6,7 @@ use host_contract::{
     HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerId, RequestId,
     ServiceResult, TextInputDocument, ThreadWaker,
 };
-use part_timing::time_part;
+use part_timing::{time_part, time_part_and_its_steps, time_step};
 use reactive_values::{
     Reactive, ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers,
 };
@@ -14,7 +14,7 @@ use taffy::TaffyTree;
 use taffy::prelude::length;
 
 use crate::animation::set_current_frame_time;
-use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
+use crate::describing::{ControlDescriptions, ControlId, DescribedControls, DescribesControls};
 use crate::keyboard_focus::KeyboardFocus;
 use crate::theme::Theme;
 use crate::view_tree::dragging::Dragging;
@@ -26,8 +26,10 @@ use crate::view_tree::node::{KeyTaken, Layouts, Mounting, Node, ParentPlace, com
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::sent::{ActionRecord, Sent};
 use crate::view_tree::view::View;
+use crate::view_tree::views_seen::FocusSeen;
 
 mod applying;
+mod described_controls;
 mod drag_events;
 mod draining;
 mod event_kinds;
@@ -49,7 +51,10 @@ mod warming_up;
 mod window_focus;
 
 use event_kinds::{is_about_the_host, is_key_press, is_platform_editing_or_menu_bar_choice};
-use timed_parts::{APPLY_KEY, DRAIN_REQUESTS, LAYOUT, VIEW_TREE_UPDATE};
+use timed_parts::{
+    APPLY_KEY, CHECK_READS_CHANGED, DRAIN_REQUESTS, LAYOUT, ROUTE_EVENT, SHOW_FOCUS,
+    TELL_FOLLOWERS_OF_VIEWS, VIEW_TREE_UPDATE,
+};
 
 pub(super) struct LeafHold<A> {
     leaf: Rc<dyn Leaf<A>>,
@@ -159,6 +164,11 @@ impl<M, V, A> std::fmt::Debug for KitApp<M, V, A> {
     }
 }
 
+struct BeforeEvent {
+    revision: u64,
+    focus: FocusSeen,
+}
+
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     /// The app with `parts`, its root set up in a scope of its own with the model's values.
     #[must_use]
@@ -231,39 +241,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .expect("the model is back once its action is applied")
     }
 
-    fn views_descriptions(&self) -> ControlDescriptions {
-        let descriptions = self.describe_tree_and_overlays();
-        let stops = descriptions.as_slice();
-        let main = self.focus.main();
-        let first_inside_root = usize::from(self.tree.is_described());
-        for description in stops.iter().skip(first_inside_root) {
-            debug_assert!(
-                description.id != main,
-                "a view inside the root describes the control `{}` part {}, the root's own id and the keyboard \
-                 focus's main control: a described view needs a name of its own",
-                main.control,
-                main.part
-            );
-        }
-        for (place, description) in stops.iter().enumerate() {
-            debug_assert!(
-                stops[..place]
-                    .iter()
-                    .all(|earlier| earlier.id != description.id),
-                "two views describe the control `{}` part {}: a described view needs a name of its own",
-                description.id.control,
-                description.id.part
-            );
-        }
-        descriptions
-    }
-
     fn focus_keys(&mut self, key: &KeyEvent) -> bool {
         if !self.focus.may_move_on(key) {
             return false;
         }
+        if !KeyboardFocus::is_moved_by(key) {
+            self.focus.keep_among(&self.described_controls());
+            return false;
+        }
         let stops = self.views_descriptions();
-        self.focus.keep_among(&stops);
+        self.focus.keep_among(&DescribedControls::of(&stops));
         self.focus.handle_key(key, &stops)
     }
 
@@ -382,7 +369,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     fn untimed_handle_event(&mut self, event: &HostEvent) -> EventOutcome {
         set_current_frame_time(self.frame.time, event.time);
         self.now = event.time;
-        let revision_before = revision();
+        let before = BeforeEvent {
+            revision: revision(),
+            focus: self.focus_seen(),
+        };
         self.take_written_text_input();
         self.take_finger_held(event.time);
         self.follow_window_focus(event);
@@ -396,7 +386,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
-        let mut outcome = self.route(event);
+        let mut outcome = time_step(ROUTE_EVENT, || self.route(event));
         if outcome == EventOutcome::Ignored
             && let Some(action) = (self.other_events)(self.model(), event)
         {
@@ -404,7 +394,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             outcome = EventOutcome::Handled;
         }
         self.follow_text_input();
-        self.tell_followers_of_views();
+        let nothing_took_it = outcome == EventOutcome::Ignored && !is_about_the_host(event);
+        if nothing_took_it && !self.changed_a_value_or_the_focus_since(&before) {
+            self.tell_followers_of_a_moved_focus();
+        } else {
+            time_step(TELL_FOLLOWERS_OF_VIEWS, || self.tell_followers_of_views());
+        }
         self.apply_sent_actions();
         self.take_focus_requests_made_by_actions();
         if take_in_answers() {
@@ -412,8 +407,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         self.stamp();
         self.let_go_of_release_press_on_a_view_that_lets_go();
-        self.show_focus();
-        if self.tree.reads_changed_after(revision_before) || is_about_the_host(event) {
+        if !nothing_took_it || self.changed_a_value_or_the_focus_since(&before) {
+            time_step(SHOW_FOCUS, || self.show_focus());
+        }
+        let reads_changed = revision() != before.revision
+            && time_step(CHECK_READS_CHANGED, || {
+                self.tree.reads_changed_after(before.revision)
+            });
+        if reads_changed || is_about_the_host(event) {
             self.want_frame();
             if let Some(state) = self.state {
                 self.lay_out_and_start_focus(state.area);
@@ -427,6 +428,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         outcome
     }
 
+    fn changed_a_value_or_the_focus_since(&self, before: &BeforeEvent) -> bool {
+        revision() != before.revision || self.focus_seen() != before.focus
+    }
+
     fn want_frame(&mut self) {
         self.requests.want_frame();
     }
@@ -435,7 +440,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, V, A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         if is_key_press(&event) {
-            return time_part(APPLY_KEY, || self.untimed_handle_event(&event));
+            return time_part_and_its_steps(APPLY_KEY, || self.untimed_handle_event(&event));
         }
         self.untimed_handle_event(&event)
     }

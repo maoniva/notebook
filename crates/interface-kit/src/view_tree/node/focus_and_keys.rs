@@ -277,23 +277,13 @@ impl<A: Clone + 'static> Node<A> {
         own_focused: Option<ControlId>,
         descriptions: &mut ControlDescriptions,
     ) {
-        let place = self.drawn_place;
         let (Some(description), Some(id)) = (&self.description, self.control_id()) else {
             return;
         };
-        let mut rect = Rect::new(place, self.rect.size);
-        if description.where_shown {
-            let Some(shown) = rect.overlap(self.shown_area) else {
-                return;
-            };
-            rect = shown;
-        }
-        let states = description
-            .states_from
-            .as_ref()
-            .map_or(description.states, |states| {
-                states().union(description.states)
-            });
+        let Some(rect) = self.described_rect(description) else {
+            return;
+        };
+        let states = self.described_states(description);
         descriptions.push(ControlDescription {
             id,
             parent,
@@ -301,9 +291,7 @@ impl<A: Clone + 'static> Node<A> {
             label: (description.label)(),
             value: description.value.as_ref().map(|value| value()),
             rect,
-            states: states
-                .with_if(ControlState::Focused, Some(id) == own_focused)
-                .with_if(ControlState::Disabled, !self.is_enabled()),
+            states: states.with_if(ControlState::Focused, Some(id) == own_focused),
             place_in_set: (description.place_in_set_from.as_ref()).and_then(|place| place()),
             problem: None,
         });

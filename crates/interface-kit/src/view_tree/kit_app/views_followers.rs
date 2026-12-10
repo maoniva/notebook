@@ -1,4 +1,4 @@
-use crate::describing::{ControlDescriptions, ControlId};
+use crate::describing::{ControlId, DescribedControls};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::views_seen::{FocusRequest, FocusSeen, ViewsSeen};
@@ -27,6 +27,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return;
         }
         self.apply_focus_requests();
+        self.tell_followers_what_is_seen();
+    }
+
+    pub(super) fn tell_followers_of_a_moved_focus(&mut self) {
+        if self.tree.holds_views_follower() && self.apply_focus_requests() {
+            self.tell_followers_what_is_seen();
+        }
+    }
+
+    fn tell_followers_what_is_seen(&mut self) {
         self.tree.tell_views_followers(&self.views_seen());
         if self.apply_focus_requests() {
             self.tree.tell_views_followers(&self.views_seen());
@@ -35,11 +45,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn views_seen(&self) -> ViewsSeen {
         ViewsSeen {
-            descriptions: self.views_descriptions(),
-            focus: FocusSeen {
-                focused: self.focus.focused(),
-                ring_shows: self.focus.ring_shows(),
-            },
+            described: self.described_controls(),
+            focus: self.focus_seen(),
+        }
+    }
+
+    pub(super) fn focus_seen(&self) -> FocusSeen {
+        FocusSeen {
+            focused: self.focus.focused(),
+            ring_shows: self.focus.ring_shows(),
         }
     }
 
@@ -65,8 +79,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if requests.is_empty() && waiting.is_none() {
             return false;
         }
-        let before = (self.focus.focused(), self.focus.ring_shows());
-        let described = self.views_descriptions();
+        let before = self.focus_seen();
+        let described = self.described_controls();
         if requests.is_empty()
             && let Some(waiting) = waiting
         {
@@ -92,14 +106,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 }
             }
         }
-        if (self.focus.focused(), self.focus.ring_shows()) == before {
+        if self.focus_seen() == before {
             return false;
         }
         self.follow_text_input();
         true
     }
 
-    fn move_focus_or_wait(&mut self, focus_move: FocusMove, described: &ControlDescriptions) {
+    fn move_focus_or_wait(&mut self, focus_move: FocusMove, described: &DescribedControls) {
         if self.focus.may_focus(focus_move.control, described) {
             self.focus.move_to(focus_move.control, focus_move.cause);
         } else if !described.describes(focus_move.control) {

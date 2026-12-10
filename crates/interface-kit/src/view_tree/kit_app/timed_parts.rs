@@ -1,4 +1,7 @@
 pub(super) const APPLY_KEY: &str = "apply_key";
+pub(super) const ROUTE_EVENT: &str = "route_event";
+pub(super) const TELL_FOLLOWERS_OF_VIEWS: &str = "tell_followers_of_views";
+pub(super) const CHECK_READS_CHANGED: &str = "check_reads_changed";
 pub(super) const STAMP_VALUES: &str = "stamp_values";
 pub(super) const LAYOUT: &str = "layout";
 pub(super) const VIEW_TREE_UPDATE: &str = "view_tree_update";
@@ -7,6 +10,8 @@ pub(super) const DRAIN_REQUESTS: &str = "drain_requests";
 pub(super) const WRITTEN_TEXT_INPUT: &str = "written_text_input";
 pub(super) const TEXT_INPUT_CHANGES: &str = "text_input_changes";
 pub(super) const ADVANCE_LEAVES_AND_SCROLLERS: &str = "advance_leaves_and_scrollers";
+pub(super) const ADVANCE_LEAVES: &str = "advance_leaves";
+pub(super) const ADVANCE_SCROLLERS: &str = "advance_scrollers";
 pub(super) const FOLLOW_TEXT_INPUT: &str = "follow_text_input";
 pub(super) const TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT: &str =
     "tell_views_followers_and_end_stale_focus_wait";

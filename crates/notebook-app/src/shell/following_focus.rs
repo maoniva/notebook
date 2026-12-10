@@ -61,7 +61,7 @@ impl NotebookShell {
 
     fn follow_kit_focus_onto_or_off_notebook_view(&mut self, views: &ViewsSeen) {
         let focused = views.focus.focused;
-        if !views.descriptions.describes(focused) || self.kit_focus == Some(focused) {
+        if self.kit_focus == Some(focused) || !views.described.describes(focused) {
             return;
         }
         let was_on_notebook_view = self.kit_focus.map_or_else(

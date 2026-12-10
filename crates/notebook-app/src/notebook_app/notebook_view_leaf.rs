@@ -156,9 +156,7 @@ impl Leaf<AppNews> for NotebookViewLeaf {
 
     fn draw(&self, _: &DrawContext, display_list: &mut DisplayList) {
         self.follow_drawing();
-        for item in self.shell.borrow().notebook_view_items().items() {
-            display_list.push(item.clone());
-        }
+        display_list.push_all_of(self.shell.borrow().notebook_view_items());
     }
 
     fn advance(&self, time: HostTime) {
