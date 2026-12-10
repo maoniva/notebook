@@ -158,7 +158,7 @@ impl NotebookShell {
     /// the toolbar hides and stops scrolling, and text input stops.
     pub fn start_strip_pan(&mut self, time: HostTime) {
         self.apply_action(Action::HideToolbar, time);
-        self.stop_toolbar_scrolling();
+        self.put_toolbar_out_of_reach();
         self.stop_text_input();
     }
 

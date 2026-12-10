@@ -271,8 +271,10 @@ area and whose content length is the notebook height with its margins. On top of
 
 ## The toolbar's row on it
 
-This section and the next describe the toolbar's row and the notebook view on the kit's scroller, `ScrollView`, as
-tickets #103 and #104 built them; neither is on the view tree's scroll view yet (`docs/not-yet.md`).
+This section describes the toolbar's row as ticket #103 built it, on the kit's scroller, `ScrollView`, and the next the
+notebook view as #104 did. The notebook view is not on the view tree's scroll view yet (`docs/not-yet.md`). The row is:
+its bar is the kit's `scrolled_bar` (#602), so the kit places the scroller, a hidden toolbar's bar is out of the
+person's reach, which removes it, and a bar set up afresh starts at its leading end.
 
 The row keeps laying out, hit testing and drawing its controls. Its own drag (`Press::dragging`, `scrolled`) goes,
 and a `ScrollView` named `toolbar row`, sideways, with no scroll bar, holds how far it is scrolled. The toolbar

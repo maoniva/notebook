@@ -128,14 +128,14 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn drawn_new_note_control(&self) -> Option<(&'static str, Rect)> {
-        let rect = self
-            .new_note_control
+    /// Where the last frame drew the new note control, or the pull's, or `None` when it drew neither.
+    #[must_use]
+    pub fn drawn_new_note_control(&self) -> Option<Rect> {
+        self.new_note_control
             .shown
             .as_ref()
             .and_then(|control| control.drawn)
-            .or_else(|| self.drawn_new_note_pull())?;
-        Some((NEW_NOTE_ACTION_NAME, rect))
+            .or_else(|| self.drawn_new_note_pull())
     }
 
     /// The new note control, while it is drawn.

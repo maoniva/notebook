@@ -1,12 +1,14 @@
 use drawing::Colour;
 use geometry::{Point, Rect};
 use host_contract::{Appearance, Frame};
-use interface_kit::SidebarPlace;
+use interface_kit::{DescribesControls, SidebarPlace};
 use notebook_app::NotebookApp;
 use notebook_drawing::Typography;
 use notebook_editor::{ChromeRegion, Sidebar};
+use notebook_toolbar::{FINGER_CONTROLS, MOUSE_CONTROLS};
 
 use super::ScriptRun;
+use super::control_checks::TOOLBAR_CONTROL;
 use super::drawn_checks::block_top_of;
 use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, laid_out_items};
 use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
@@ -148,7 +150,17 @@ fn check_toolbar_against_frame(
         .iter()
         .filter(|item| !is_toolbar_background(item, toolbar, colours))
         .collect();
-    for (action_name, control) in app.drawn_controls() {
+    let descriptions = app.control_descriptions();
+    for described in descriptions.as_slice() {
+        let control = described.rect;
+        let in_the_toolbar = described
+            .parent
+            .is_some_and(|parent| parent.control == TOOLBAR_CONTROL && parent.part == 0);
+        let cut_to_the_bar = control.origin.x <= toolbar.origin.x
+            || control.origin.x + control.size.width >= toolbar.origin.x + toolbar.size.width;
+        if !in_the_toolbar || cut_to_the_bar {
+            continue;
+        }
         if !toolbar.holds_within(control, SAME_PLACE_SLACK) || host_draws == Some(control) {
             continue;
         }
@@ -160,13 +172,22 @@ fn check_toolbar_against_frame(
         }
         return Err(disagreement(
             &format!(
-                "the toolbar's control for \"{action_name}\" at {}",
+                "the toolbar's control for \"{}\" at {}",
+                toolbar_control_name(&described.label),
                 written_rect(control)
             ),
             "draws nothing inside it",
         ));
     }
     Ok(())
+}
+
+fn toolbar_control_name(label: &str) -> &str {
+    FINGER_CONTROLS
+        .iter()
+        .chain(MOUSE_CONTROLS)
+        .find(|control| control.label == label)
+        .map_or(label, |control| control.name)
 }
 
 fn is_toolbar_background(item: &DrawnItem, toolbar: Rect, colours: RecordColours) -> bool {

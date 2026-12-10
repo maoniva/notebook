@@ -404,8 +404,8 @@ control, such as the note list, no longer acts on the notebook view. A key for a
 is, such as New Note's, that no view took goes with the focus off the notebook view to the app's `other_events` too, so
 it acts with the focus on a sidebar or the search field.
 It takes the notebook view's scroll through `scroll`, a scroll whose point lies in its rectangle that no view over it
-took (#571), moving the point back into the app area as it does for a hit kind. The shell offers it to the toolbar's row
-first, which keeps it while the row scrolls, then to the notebook view's scroll view, which hides the toolbar, rests the
+took (#571), moving the point back into the app area as it does for a hit kind. The shell offers it to the
+notebook view's scroll view first, which hides the toolbar, rests the
 chrome, follows storage and moves the scroller, and what that leaves goes to the side panels' `SidePanelsPlace` as the sideways swipe. The leaf
 does not cover the whole app area: on the strip it lies in the middle pane, and at the root its group offset moves it up
 by the part of a point the host's scroller lies past a whole one, leaving that thin a band along the bottom. So a leaf
@@ -438,7 +438,7 @@ press before the leaf, so a finger that pans the strip from the notebook view st
 the leaf's hold, of that finger or another, so the tap in the margin places no caret. `scroll around the notebook view`
 takes the pointer too, for a press in the band along the bottom, which no view takes; the strip's sidebar panes take the
 pointer themselves. A mouse's move without a press reaches the leaf that takes the pointer under it, passing over the
-views that follow the pointer with every view inside them, such as the toolbar's input and a sidebar's edge, and a leave
+views that follow the pointer with every view inside them, such as a sidebar's edge, and a leave
 reaches that leaf when a later move goes off it, or the mouse leaves the window or is cancelled
 (#579); a move no hold takes counts, so the moves after a press nothing holds hover too, as with the middle
 button held or after a primary press the leaf did not use, since the kit knows a button only through what holds its
@@ -452,12 +452,12 @@ Each desktop sidebar's view and each sidebar's button follow the pointer (#573),
 notebook view's leaf under them, which shapes the pointer and shows the toolbar there as over the notebook view, and
 holds the toolbar back over a sidebar's edge. A desktop sidebar's view takes a primary press where its contents leave it
 bare and holds it until the button lifts, so a drag begun there hovers nothing it passes over. A primary press that any
-view following the pointer takes, the toolbar's and a sidebar's edge's among them, hides the focus ring as any press
+view following the pointer takes, a sidebar's edge's among them, hides the focus ring as any press
 does. The root's news of every pointer, which the kit sends before any view takes the event and the shell applies after
 the views and the leaf have taken it, hides the toolbar for a finger's press over any sidebar, desktop or on the strip,
 whichever view takes it, a row that holds it shared among them, as for one on the notebook view, but for a press on the
 toolbar where it floats over a sidebar; a mouse's or a pen's press over a sidebar does nothing. Over a sidebar pane of
-the strip, where no leaf lies, that news also shapes the pointer and shows the toolbar for a mouse's enter or move with
+the strip or the toolbar, where no leaf takes the pointer, that news also shapes the pointer and shows the toolbar for a mouse's enter or move with
 no mouse button held, so that news hovers nothing while any mouse button is held, as when a press a row or the toolbar
 holds passes over a pane (#580). A mouse's leave of the window, and its cancel with no hold on, reach each part of the
 shell once: the leave the kit gives the hovered leaf clears the new note control's hover, and the root's news of every
@@ -472,11 +472,9 @@ host `Ignored` (#582). The root's news of every pointer ends a selection still g
 which matters only for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an event of the
 held pointer. So a right click during the leaf's hold of the primary press reaches nothing, its release too, and leaves
 the drag to the primary button. A finger's drag over the toolbar's row, where the app scrolls its
-own views, goes to the toolbar's views, which lie over the notebook view
-and, while its more menu is closed, offer it to the row's scroll view before its controls. The row's scroll view hears
-only the presses the toolbar's views take, so a second finger's press over the notebook view leaves a first finger's
-drag on the row going. A host scroller's moves, with the new note pull that follows the notebook view's scroller, go to
-the app's other events, which offer them to the toolbar row's scroll view and then the notebook view's scroller (#583);
+own views, goes to the toolbar's bar, whose scroll view hears only the presses on it, so a second finger's press over the
+notebook view leaves a first finger's drag on the row going. A host scroller's moves, with the new note pull that follows the notebook view's scroller, go to
+the app's other events, which offer them to the notebook view's scroller (#583);
 a script sees one applied as the app's own action, `expect actions applied`. The notebook view describes itself since
 #568: a column named `notebook view` around its component, whose name is the shell's `NOTEBOOK_VIEW`, is described as a
 text area labelled "Notebook" at its own place. The column is a view of its own because a component adds none, so a
@@ -592,7 +590,7 @@ app area's size.
   event, in the app area, and the time. A view under the pointer gets its moves, and a leave once the pointer is off
   it; a press of the primary button that lands on it, as the topmost view under the point that takes
   the pointer, makes every later event of that pointer its own until the pointer lifts or is
-  cancelled, and each such event counts as taken. The toolbar's input views follow the pointer this way.
+  cancelled, and each such event counts as taken. A sidebar's edge follows the pointer this way.
 - As built (#342): `.on_any_pointer(action)` on the root sends an action for every pointer event that no open menu or
   dialog takes, and takes nothing. The action is sent before the event is routed but, like every action, applied after
   it, so the views and the leaf take the event before the action is followed. The notebook's shell follows presses
@@ -723,7 +721,7 @@ sidebar's Note Actions menu, calendar and dialog, which beside the notebook view
 sidebar's group is described at its pane's place in tree order, after the notebook view's pane.
 
 As built (#342): `.describe_from(descriptions)` adds a property's `ControlDescriptions` as a leaf adds its own, in the
-view's coordinates, for a view whose controls a plain model describes, such as the toolbar's.
+view's coordinates, for a view whose controls a plain model describes, such as the new note control's.
 
 As built (#565): `.describe_place_in_set_from(source, place_in_set)` describes a view's place in a set of controls, the
 `PlaceInSet` a plain function gives of a property's value, for a set that is not the view's list, such as the info

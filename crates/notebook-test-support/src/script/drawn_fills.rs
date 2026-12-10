@@ -1,6 +1,7 @@
 use drawing::Colour;
-use geometry::Rect;
+use geometry::{Rect, Size};
 use host_contract::{Appearance, Frame};
+use interface_kit::Theme;
 
 use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, drawn_items};
 use crate::script::drawn_in_steps::{themes, written_rect};
@@ -51,6 +52,31 @@ pub fn toolbars_of(items: &[DrawnItem], row_fill: Colour, row_shadow: Colour) ->
         })
         .map(|pair| pair[1].bounds)
         .collect()
+}
+
+/// The raised fills of the chosen segments of segmented controls among `items`, in drawing order: each a rounded
+/// rectangle in the fill `theme` gives one, as large as it lies inside a segment.
+pub fn chosen_segments_of(items: &[DrawnItem], theme: &Theme) -> Vec<Rect> {
+    let sizes = theme.sizes;
+    let inside = |length: u16| f32::from(length - 2 * sizes.segment_on_inset);
+    let size = Size::new(
+        inside(sizes.segment_width),
+        inside(sizes.segment_track_height),
+    );
+    items
+        .iter()
+        .filter(|item| {
+            matches!(item.shape, DrawnShape::RoundedRect { .. })
+                && item.colour == theme.segment_on_fill
+                && same_place(Rect::new(item.bounds.origin, size), item.bounds)
+        })
+        .map(|item| item.bounds)
+        .collect()
+}
+
+/// Whether `one` and `other` are the same rectangle, but for what rounding leaves.
+pub fn same_place(one: Rect, other: Rect) -> bool {
+    one.holds_within(other, SAME_PLACE_SLACK) && other.holds_within(one, SAME_PLACE_SLACK)
 }
 
 /// The colour the theme of `appearance` fills `fill` in.

@@ -15,11 +15,13 @@ The toolbar is drawn by views of the kit's view tree (#337), set up by `notebook
 function of `ToolbarProps`, as a component named `toolbar` among the root's children, over the notebook view and the
 sidebars:
 
-- **The bar** is the kit's row of controls as a view, `interface_kit::bar_row`, named `toolbar bar`, laid at its place
-  in the app area and as large as its row, drawing the row in its own coordinates from a reactive value of a
-  `PlacedRow`, the row placed at its own origin beside where it floats. A row is compared by how each control looks,
-  so a press let go away from its control, which draws nothing new, changes nothing, and a still row forgets the time
-  it was last advanced to. It is `None` while the toolbar is not drawn, so a gone toolbar's views draw nothing.
+- **The bar** is the kit's bar of controls (`interface_kit::scrolled_bar`, `docs/design/components.md`, "The bar"),
+  named `toolbar`, each control a view of its own that sends its press as `AppNews::ToolbarControlPressed` with the
+  control's name, so a hover or a press draws one control again. It is all of the toolbar to the host
+  (`HitKind::Toolbar`), describes itself as a group labelled "Toolbar", and is out of the person's reach while the
+  toolbar is hidden but still drawn. It is set up only while the toolbar is placed beside the selection or still
+  drawn, so a gone toolbar has no views, and one shown afresh starts at its leading end with the chosen heading's fill
+  in place.
 - **Its open menu** is the kit's bar of one button (`interface_kit::bar`), named `more menu`, set up while the menu is
   open and the toolbar is placed or still drawn. It is all of the toolbar to the host (`HitKind::Toolbar`), describes
   itself as a menu labelled "More", and is out of the person's reach while the toolbar is hidden but still drawn.
@@ -30,22 +32,17 @@ sidebars:
   layer of the kind `Animation`, covering the bar, only while it runs (`toolbar-fade-draws-nothing-again`). With a
   mouse the fade is the kit's paced motion, and with a finger the grow and the shrink are its spring from rest, both
   below, which keep the timings of "How it comes and goes" to the 255th.
-- **The paste control's slot** is a view of no size the toolbar holds, the kit's `paste_control_slot`, which emits the
-  slot of the platform's paste control at the end of the root's list, with the toolbar's opacity, scaling and colours,
-  on a host whose paste control is the platform's (#341).
-- **Its input** is a view over the bar, `toolbar bar input`, inside `toolbar input`, shown while the toolbar is placed
-  beside the selection, drawn or not. It follows the pointer (`View::on_pointer`, `docs/design/components.md`, "Events
-  and the focus") and says the toolbar lies under it, and `toolbar input` describes the toolbar's controls
-  (`View::describe_from`). The pointer's events over it come to the shell as `AppNews::ToolbarPointer`, which hands
-  them to `notebook_toolbar::Toolbar`, a plain type the shell keeps that holds the hovering, holding and pressing, the
-  row's scrolling, whether the more menu is open, the placement and the state. A scroll over the toolbar still comes
-  through the notebook view's input (`docs/not-yet.md`). The shell stamps the bar, the menu, the toolbar's growth and
-  the paste control's place into the root's values after each event and each frame's advance, and moves `BarComing` as
-  the toolbar shows and hides.
+- **The platform's paste control** lies over the Paste button's view (`View::platform_paste_control_over`), with the
+  toolbar's opacity, scaling and colours, on a host whose paste control is the platform's (#341). A press on the button
+  that the platform's control leaves scrolls the row back to its leading end.
 
-The renderer's warm-up draws the toolbar's looks from `notebook_toolbar::toolbar_bar`, the bar as the kit's bar views
-(`docs/design/components.md`, "The bar"), mounted apart from the app's views (#655); the toolbar the person uses does
-not yet.
+`notebook_toolbar::Toolbar`, a plain type the shell keeps, says which controls the row holds and how each stands, which
+action a press names, where the bar and its menu lie, and whether the menu is open. The shell stamps them, with the
+toolbar's growth, into the root's values after each event and each frame's advance, and moves `BarComing` as the
+toolbar shows and hides. The kit scrolls the row, and writes how far into a value the shell places the menu by.
+
+The renderer's warm-up draws the toolbar's looks from the same views, mounted apart from the app's
+(`notebook_toolbar::still_toolbar_bar`).
 
 ## When it shows with a finger
 
@@ -296,7 +293,7 @@ From the leading end, with dividers (`|`) between groups:
   segment, by a key or by the selection changing while the toolbar shows; changed again while it slides, it slides
   on from where it is drawn. It does not slide as the toolbar shows, but starts at the chosen segment, nor when no
   segment was chosen before or none is now. It is drawn under every segment's label, and the interface kit slides
-  any segmented control's this way (`Row::slide_segment_choices`, `Theme::segment_slide_millis`), by the time of the
+  any segmented control's this way (`bar_segmented_control`, `Theme::segment_slide_millis`), by the time of the
   frame, so the app asks for frames only while it slides.
 - **Undo and redo** are on a finger's toolbar only, since a phone has no keys for them, and are disabled while there is
   no step to undo or redo.

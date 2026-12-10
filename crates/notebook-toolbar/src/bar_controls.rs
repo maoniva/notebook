@@ -120,6 +120,8 @@ impl BarControl {
 /// Whether a control is shown on, and whether it takes a press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ControlStanding {
+    /// It is shown on, such as a format that the selection has.
     pub on: bool,
+    /// It takes a press.
     pub enabled: bool,
 }

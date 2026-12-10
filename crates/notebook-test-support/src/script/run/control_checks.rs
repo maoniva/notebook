@@ -8,17 +8,15 @@ use crate::script::expectations::DevicePixelRect;
 use super::ScriptRun;
 
 const NEW_NOTE_CONTROL: &str = "new note";
-const TOOLBAR_CONTROL: &str = "toolbar";
+pub(super) const TOOLBAR_CONTROL: &str = "toolbar";
 
 impl ScriptRun {
     pub(super) fn described_control_rect(&self, name: &str) -> Option<Rect> {
         self.control_rect_in_descriptions(name).or_else(|| {
-            (name == NEW_NOTE_CONTROL)
-                .then(|| self.host.app().drawn_controls())
-                .into_iter()
-                .flatten()
-                .find(|(action_name, _)| *action_name == name)
-                .map(|(_, rect)| rect)
+            self.host
+                .app()
+                .drawn_new_note_control()
+                .filter(|_| name == NEW_NOTE_CONTROL)
         })
     }
 

@@ -41,15 +41,13 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
     host.refresh();
 
     let the_stamp_inside_apply_key = [
-        part(STAMP_VALUES, Some("apply_key"), 7),
+        part(STAMP_VALUES, Some("apply_key"), 5),
         inside_the_stamp("draw_notebook_view_when_due"),
-        inside_the_stamp("toolbar_descriptions"),
         inside_the_stamp("new_note_control_described"),
     ];
     let a_stamp_outside_apply_key = [
-        part(STAMP_VALUES, None, 7),
+        part(STAMP_VALUES, None, 5),
         inside_the_stamp("draw_notebook_view_when_due"),
-        inside_the_stamp("toolbar_descriptions"),
         inside_the_stamp("new_note_control_described"),
     ];
     assert_eq!(
@@ -63,7 +61,7 @@ fn each_stamp_of_a_typed_key_times_drawing_the_notebook_view_and_each_value_buil
     );
 }
 
-const TOOLBAR_ROOT_VIEW: &str = "toolbar";
+const TOOLBAR_ROOT_VIEW: &str = "toolbar views";
 
 #[derive(Debug, PartialEq, Eq)]
 struct ToolbarVisit {
@@ -100,8 +98,8 @@ fn toolbar_visits(parts: Vec<TimedPart>) -> Vec<ToolbarVisit> {
 }
 
 #[test]
-fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing()
- {
+fn a_typing_frame_with_the_toolbar_hidden_visits_its_five_views_in_each_pass_of_layout_and_drawing()
+{
     let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
     host.refresh();
     set_part_timing_clock(part_timing_clock_counting_reads);
@@ -117,13 +115,11 @@ fn a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of
         "the toolbar must be hidden for this count"
     );
     let toolbar_views = [
-        "toolbar",
+        "toolbar views",
         "toolbar animation",
         "toolbar rows",
-        "toolbar bar",
+        "toolbar bar when shown",
         "toolbar menu",
-        "paste control slot",
-        "shown when",
     ];
     assert_eq!(
         toolbar_visits(take_timed_parts()),

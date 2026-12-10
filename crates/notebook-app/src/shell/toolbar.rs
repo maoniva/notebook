@@ -1,8 +1,7 @@
-use geometry::{Point, Rect, Size, whole_pixels_covering};
+use geometry::{Point, Rect, Size, pixels_from_f64, whole_pixels_covering};
 use host_contract::{
-    Appearance, EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime,
-    PLAIN_TEXT_FORMAT, PointerEvent, PointerKind, RequestId, ScrollerMotion, ServiceRequest,
-    ServiceResult,
+    Appearance, EventOutcome, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT, PointerKind,
+    RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
 };
 use interface_kit::{BarMotion, Theme};
 use notebook_editing::FRAGMENT_FORMAT;
@@ -12,8 +11,10 @@ use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
     placement_input, toolbar_grows_from, toolbar_reach_below_caret, width_for_toolbar,
 };
+use reactive_values::{Reactive, Readable};
 
 mod coming_and_going;
+mod control_presses;
 mod more_menu;
 
 use super::NotebookShell;
@@ -33,6 +34,7 @@ pub struct ShownToolbar {
     clipboard_check: Option<RequestId>,
     clipboard_holds_paste: bool,
     hidden_over: Option<Selection>,
+    pub(super) row_offset: Option<Reactive<f64>>,
 }
 
 /// A toolbar control as the last frame drew it: the name of its action and the state it showed.
@@ -183,31 +185,6 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn toolbar_takes_pointer(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-    ) -> Option<EventOutcome> {
-        if !self.toolbar.placed {
-            return None;
-        }
-        let response = self.toolbar.toolbar.as_mut()?.handle_pointer(pointer, time);
-        if response.redraw {
-            self.requests.push(HostRequest::Frame);
-        }
-        if let Some(action) = response.action {
-            return Some(self.run_action(action, time));
-        }
-        response.taken.then_some(EventOutcome::Handled)
-    }
-
-    /// Takes a pointer's event that the toolbar's views followed, as the toolbar's bar takes it.
-    pub fn take_toolbar_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
-        if self.toolbar_takes_pointer(pointer, time).is_some() {
-            self.remember_selection_head_note();
-        }
-    }
-
     pub(super) fn toolbar_contains(&self, point: Point) -> bool {
         self.toolbar.placed
             && self
@@ -217,29 +194,16 @@ impl NotebookShell {
                 .is_some_and(|toolbar| toolbar.contains(point))
     }
 
-    pub(super) fn place_toolbar_for_frame(
-        &mut self,
-        state: HostState,
-        time: HostTime,
-        shift: NotesShift,
-    ) {
+    pub(super) fn place_toolbar_for_frame(&mut self, state: HostState, shift: NotesShift) {
         let mut shown = std::mem::take(&mut self.toolbar);
         let wanted = self.model.toolbar() == ToolbarShowing::Shown;
         if let Some(toolbar) = shown.toolbar.as_mut() {
-            let coming = &shown.coming_and_going;
-            let gone = !coming.bar().is_shown();
-            if wanted && gone && coming.look.opacity == 0 {
-                toolbar.hide();
-            }
-            if wanted && (!shown.placed || coming.hidden_since_last_frame) {
+            let hidden = shown.coming_and_going.hidden_since_last_frame;
+            if wanted && (!shown.placed || hidden) {
                 toolbar.close_menu();
             }
-            toolbar.advance(time);
         }
         shown.placed = wanted && self.place_toolbar(state, &mut shown, shift).is_some();
-        if let Some(toolbar) = shown.toolbar.as_mut().filter(|_| !shown.placed) {
-            toolbar.stop_scrolling();
-        }
         let motion = bar_motion_for(state);
         let coming = &mut shown.coming_and_going;
         let hidden_between_frames = std::mem::take(&mut coming.hidden_since_last_frame);
@@ -251,68 +215,11 @@ impl NotebookShell {
         bar.show(shown.placed, motion);
         coming.look = bar.look(motion);
         coming.come_wholly = bar.is_whole();
-        let sliding = shown
-            .toolbar
-            .as_ref()
-            .is_some_and(|toolbar| coming.look.opacity > 0 && !toolbar.is_still());
-        if sliding {
-            self.requests.push(HostRequest::Frame);
-        }
         self.toolbar = shown;
     }
 
-    pub(super) const fn stop_toolbar_scrolling(&mut self) {
-        if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
-            toolbar.stop_scrolling();
-        }
-    }
-
-    pub(super) fn drain_scroll_requests(&mut self) {
-        self.notebook_view_scrolling
-            .scroll_view_mut()
-            .drain_requests(&mut self.requests);
-        let toolbar = self.toolbar.toolbar.as_mut();
-        let toolbar_wake = toolbar.as_ref().and_then(|toolbar| toolbar.wake_at());
-        if let Some(toolbar) = toolbar {
-            toolbar.drain_requests(&mut self.requests);
-        }
-        self.wakes.momentum = [
-            self.notebook_view_scrolling.scroll_view().wake_at(),
-            toolbar_wake,
-        ]
-        .into_iter()
-        .flatten()
-        .min();
-    }
-
-    pub(super) fn wake_scroll_views(&mut self, time: HostTime) -> bool {
-        let wake = HostEvent {
-            time,
-            kind: HostEventKind::Wake,
-        };
-        let toolbar_woken = self.toolbar_row_scroll_view_takes(&wake);
-        let notebook_woken = self
-            .notebook_view_scrolling
-            .scroll_view_mut()
-            .handle_event(&wake)
-            .taken;
-        toolbar_woken || notebook_woken
-    }
-
-    pub(super) fn toolbar_row_scroll_view_takes(&mut self, event: &HostEvent) -> bool {
-        let Some(toolbar) = self
-            .toolbar
-            .toolbar
-            .as_mut()
-            .filter(|_| self.toolbar.placed)
-        else {
-            return false;
-        };
-        let response = toolbar.handle_scroll_event(event);
-        if response.moved {
-            self.requests.push(HostRequest::Frame);
-        }
-        response.taken
+    pub(super) const fn put_toolbar_out_of_reach(&mut self) {
+        self.toolbar.placed = false;
     }
 
     pub(super) fn toolbar_reach_below_caret(&mut self, state: HostState) -> u32 {
@@ -367,7 +274,8 @@ impl NotebookShell {
         );
         let top_left = placement.place(&input)?;
         let room = input_room(state).uncovered();
-        toolbar.place_at(top_left, room);
+        let row_offset = shown.row_offset.map_or(0.0, |offset| offset.get());
+        toolbar.place_at(top_left, room, pixels_from_f64(row_offset));
         shown.coming_and_going.grows_from = toolbar_grows_from(toolbar.rect(), rect);
         Some(())
     }

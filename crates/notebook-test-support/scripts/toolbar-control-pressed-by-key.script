@@ -1,0 +1,35 @@
+# While the toolbar has the keyboard's focus, Left and Right move among its controls, and Return or Space presses the
+# one the focus is on, as a click does.
+#
+# A double click selects "noon" and shows the toolbar, whose first controls are list, outdent, indent and bold.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+click at 398 279
+click at 398 279
+refresh
+press key control tab
+press key tab
+press key tab
+refresh
+expect focus on group "Toolbar" drawn
+press key right
+press key right
+press key right
+press key right
+refresh
+expect focus on button "Bold" drawn
+press key return
+refresh
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 30 to 34
+refresh
+expect focus on button "Bold" drawn
+press key space
+expect note 1 blocks body "Lunch with Sam on March 14 at noon."
+refresh
