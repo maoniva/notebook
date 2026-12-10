@@ -110,43 +110,8 @@ fn the_menu_bar_is_made_as_a_sidebar_opens_and_not_as_a_key_is_typed() {
 
 const TOOLBAR_ROOT_VIEW: &str = "toolbar views";
 
-#[derive(Debug, PartialEq, Eq)]
-struct ToolbarVisit {
-    pass: Option<&'static str>,
-    views: Vec<&'static str>,
-}
-
-fn visit(pass: &'static str, views: &[&'static str]) -> ToolbarVisit {
-    ToolbarVisit {
-        pass: Some(pass),
-        views: views.to_vec(),
-    }
-}
-
-fn toolbar_visits(parts: Vec<TimedPart>) -> Vec<ToolbarVisit> {
-    let mut toolbar_visits: Vec<ToolbarVisit> = Vec::new();
-    let mut visited: Vec<&'static str> = Vec::new();
-    for timed in parts {
-        let inside_a_visit = timed.inside.is_some_and(|inside| visited.contains(&inside));
-        if timed.name == TOOLBAR_ROOT_VIEW && !inside_a_visit {
-            toolbar_visits.push(ToolbarVisit {
-                pass: timed.inside,
-                views: vec![timed.name],
-            });
-            visited = vec![timed.name];
-        } else if inside_a_visit && let Some(visit) = toolbar_visits.last_mut() {
-            visit.views.push(timed.name);
-            visited.push(timed.name);
-        } else {
-            visited.clear();
-        }
-    }
-    toolbar_visits
-}
-
 #[test]
-fn a_typing_frame_with_the_toolbar_hidden_visits_its_five_views_in_each_pass_of_layout_and_drawing()
-{
+fn a_typing_frame_with_the_toolbar_hidden_visits_none_of_its_views_in_layout_or_drawing() {
     let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
     host.refresh();
     set_part_timing_clock(part_timing_clock_counting_reads);
@@ -161,22 +126,14 @@ fn a_typing_frame_with_the_toolbar_hidden_visits_its_five_views_in_each_pass_of_
         None,
         "the toolbar must be hidden for this count"
     );
-    let toolbar_views = [
-        "toolbar views",
-        "toolbar animation",
-        "toolbar rows",
-        "toolbar bar when shown",
-        "toolbar menu",
-    ];
+    let walks_and_toolbar_visits: Vec<&str> = take_timed_parts()
+        .into_iter()
+        .map(|timed| timed.name)
+        .filter(|name| ["layout", "display_list", TOOLBAR_ROOT_VIEW].contains(name))
+        .collect();
     assert_eq!(
-        toolbar_visits(take_timed_parts()),
-        [
-            visit("view_tree_update", &toolbar_views),
-            visit("layout", &toolbar_views),
-            visit("view_tree_update", &toolbar_views),
-            visit("layout", &toolbar_views),
-            visit("display_list", &toolbar_views),
-        ]
+        walks_and_toolbar_visits,
+        ["layout", "layout", "display_list"]
     );
 }
 

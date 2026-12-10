@@ -291,6 +291,10 @@ impl<T: PartialEq + 'static> ArenaValue for WorkerNode<T> {
             .then_some(self.name)
     }
 
+    fn gather_written_reads(self: Rc<Self>, gathered: &mut Vec<Rc<dyn ArenaValue>>) {
+        gathered.push(self);
+    }
+
     fn mark_dropped(&self) {
         self.dropped.set(true);
         self.latest_stop_flag.borrow().ask_to_stop();

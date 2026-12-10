@@ -36,6 +36,10 @@ impl<T: 'static> ArenaValue for ReactiveNode<T> {
         None
     }
 
+    fn gather_written_reads(self: Rc<Self>, gathered: &mut Vec<Rc<dyn ArenaValue>>) {
+        gathered.push(self);
+    }
+
     fn mark_dropped(&self) {
         self.changed_at.set(DROPPED);
     }

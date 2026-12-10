@@ -18,6 +18,7 @@ struct DerivedRun {
 
 struct Graph {
     revision: Cell<u64>,
+    last_drop_stamp: Cell<u64>,
     running: RefCell<Vec<DerivedRun>>,
 }
 
@@ -47,7 +48,7 @@ fn read_time_limit_clock() -> Option<Duration> {
 }
 
 thread_local! {
-    static GRAPH: Graph = const { Graph { revision: Cell::new(FIRST_REVISION), running: RefCell::new(Vec::new()) } };
+    static GRAPH: Graph = const { Graph { revision: Cell::new(FIRST_REVISION), last_drop_stamp: Cell::new(0), running: RefCell::new(Vec::new()) } };
 }
 
 /// The thread's revision: it starts at 1, and each write that changes a value and each drop of a scope that held values
@@ -68,7 +69,16 @@ pub fn next_stamp() -> u64 {
 /// Raises the revision when values were dropped, so that a derived value that read one is brought up to date, runs
 /// again and reads it. Does nothing while the thread ends.
 pub fn stamp_dropped_values() {
-    let _thread_ending = GRAPH.try_with(|graph| graph.revision.set(graph.revision.get() + 1));
+    let _thread_ending = GRAPH.try_with(|graph| {
+        let stamp = graph.revision.get() + 1;
+        graph.revision.set(stamp);
+        graph.last_drop_stamp.set(stamp);
+    });
+}
+
+/// The revision of the thread's last drop of a scope that held values, or 0 before any.
+pub fn last_drop_stamp() -> u64 {
+    GRAPH.with(|graph| graph.last_drop_stamp.get())
 }
 
 pub fn record_read(source: &Rc<dyn ArenaValue>) {
@@ -88,6 +98,12 @@ pub struct Sources(Vec<Rc<dyn ArenaValue>>);
 impl Sources {
     pub fn changed_since(&self, revision: u64) -> bool {
         self.0.iter().any(|source| source.changed_at() > revision)
+    }
+
+    pub fn gather_written_reads(&self, gathered: &mut Vec<Rc<dyn ArenaValue>>) {
+        for source in &self.0 {
+            Rc::clone(source).gather_written_reads(gathered);
+        }
     }
 
     pub fn newest_stamp(&self) -> u64 {

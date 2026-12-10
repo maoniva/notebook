@@ -1,8 +1,6 @@
 use drawing::{ClippedPlace, DisplayItem, DisplayList, Group, Layer, PlatformViewSlot};
 use geometry::{Point, Rect, Size, Vector};
-use reactive_values::{Readable, revision};
-
-use reactive_values::{Derived, Reactive};
+use reactive_values::{Derived, GatheredReads, Reactive, Readable, revision};
 
 use crate::keyboard_focus::draw_focus_ring;
 use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LayerContent, LayerKind};
@@ -12,10 +10,13 @@ use crate::view_tree::node::ShownFocusRing;
 use crate::view_tree::view::Look;
 use std::rc::Rc;
 
-/// The layer a view is checked in: its name, and whether its content number is the last frame's.
+/// The layer a view is checked in: its name, whether its content number is the last frame's, and whether the view is in
+/// a branch the frame left out.
+#[derive(Clone, Copy)]
 pub struct CheckedLayer {
     name: &'static str,
     unchanged: bool,
+    left_out_of_frame: bool,
 }
 
 /// What a view keeps of the layer it declares, if any, and of its group numbers and the item check.
@@ -76,6 +77,15 @@ impl NodeLayering {
             .is_some_and(|numbers| numbers.newest_read_stamp() > stamp)
     }
 
+    pub fn gather_reads(&self, reads: &mut GatheredReads) {
+        if let Some(numbers) = self.group_numbers {
+            reads.gather(numbers);
+        }
+        if let Some(layer_while) = self.layer_while {
+            reads.gather(layer_while);
+        }
+    }
+
     /// Reads the view's group numbers for this frame's layout, and keeps them for its group.
     pub fn read_group_numbers(&mut self) -> GroupNumbers {
         self.group_numbers_now = self
@@ -108,6 +118,10 @@ impl NodeLayering {
         self.kind = None;
     }
 
+    pub const fn is_in_shown_area(&self) -> bool {
+        self.in_shown_area
+    }
+
     pub const fn declares_layer(&self) -> bool {
         self.kind.is_some()
     }
@@ -128,7 +142,9 @@ impl<A: Clone + 'static> Node<A> {
         parent_in_layer: Point,
         content: &mut LayerContent,
     ) -> Group {
-        self.timed_visit(|node| node.untimed_group(frame, parent_in_layer, content))
+        self.group_of_branch(frame, parent_in_layer, content, |node, content| {
+            node.timed_visit(|node| node.untimed_group(frame, parent_in_layer, content))
+        })
     }
 
     fn untimed_group(
@@ -294,22 +310,27 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,
-    /// drawn again, and its place in the layer, as rounded for its group, must equal the last frame's. A view that
+    /// drawn again, and its place in the layer, as rounded for its group, must equal the last frame's. So must those of
+    /// each view of a branch the frame left out, whatever its layer's content number. A view that
     /// came into sight or left it is not compared.
     ///
     /// # Errors
     ///
     /// The first view, in tree order, whose items or place differ, named with its layer.
-    pub fn check_layer_items(&mut self, layer: Option<&CheckedLayer>) -> Result<(), String> {
-        let own;
+    pub fn check_layer_items(&mut self, layer: Option<CheckedLayer>) -> Result<(), String> {
+        let left_out_of_frame =
+            self.last_frame_left_branch_out() || layer.is_some_and(|layer| layer.left_out_of_frame);
         let layer = if self.layering.declared {
-            own = CheckedLayer {
+            Some(CheckedLayer {
                 name: self.name,
                 unchanged: self.layering.content_number_unchanged(),
-            };
-            Some(&own)
+                left_out_of_frame,
+            })
         } else {
-            layer
+            layer.map(|layer| CheckedLayer {
+                left_out_of_frame,
+                ..layer
+            })
         };
         match layer {
             Some(layer) if self.layering.in_shown_area => {
@@ -329,14 +350,21 @@ impl<A: Clone + 'static> Node<A> {
                         self.shown_focus_ring,
                     ),
                 };
-                if layer.unchanged
+                if (layer.unchanged || layer.left_out_of_frame)
                     && let Some(last) = &self.layering.checked
                     && *last != drawn
                 {
-                    return Err(format!(
-                        "the view `{}` drew other items, or moved, in the layer `{}`, whose content number did not \
-                         change: a read went untracked",
+                    let drew_other_items = format!(
+                        "the view `{}` drew other items, or moved, in the layer `{}`",
                         self.name, layer.name
+                    );
+                    let why_it_should_not = if layer.unchanged {
+                        "whose content number did not change"
+                    } else {
+                        "in a branch of the view tree the frame left out"
+                    };
+                    return Err(format!(
+                        "{drew_other_items}, {why_it_should_not}: a read went untracked"
                     ));
                 }
                 self.layering.checked = Some(drawn);

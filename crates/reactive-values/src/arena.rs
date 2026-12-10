@@ -18,6 +18,8 @@ pub trait ArenaValue: Any {
     fn runs_when_derived(&self) -> Option<u64> {
         None
     }
+    /// Adds the reactive values and worker values it was last worked out from, or itself when it is one.
+    fn gather_written_reads(self: Rc<Self>, gathered: &mut Vec<Rc<dyn ArenaValue>>);
     fn mark_dropped(&self);
     fn as_any(&self) -> &dyn Any;
 }

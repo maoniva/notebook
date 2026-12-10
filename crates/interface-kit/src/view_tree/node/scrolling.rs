@@ -2,9 +2,10 @@ use std::cell::{Cell, RefCell};
 
 use geometry::{Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollerName, Scrolling,
+    HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollerMotion, ScrollerName,
+    Scrolling,
 };
-use reactive_values::{Derived, Reactive, Readable};
+use reactive_values::{Derived, GatheredReads, Reactive, Readable};
 
 use crate::kit_scroller::axis::AlongAxis;
 use crate::kit_scroller::{KitScroller, KitScrollerPlace};
@@ -60,6 +61,19 @@ impl NodeScroller {
             .borrow_mut()
             .move_to(offset, host_contract::ScrollerMove::Jump);
         self.write_offset();
+    }
+
+    pub fn is_settled(&self) -> bool {
+        self.kit_scroller.borrow().motion() == ScrollerMotion::Settled
+    }
+
+    pub fn gather_reads(&self, reads: &mut GatheredReads) {
+        if let Some(line_length) = self.line_length_from {
+            reads.gather(line_length);
+        }
+        if let Some(jumps) = self.start_jump_count {
+            reads.gather(jumps);
+        }
     }
 
     /// Whether the count of jumps back to its start has changed after the stamp `stamp`.

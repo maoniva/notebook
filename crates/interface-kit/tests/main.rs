@@ -34,6 +34,8 @@ mod leaf_frames;
 mod leaf_inside_focused_view;
 mod leaf_platform_events;
 mod leaf_pointer;
+#[cfg(feature = "part-timing")]
+mod left_out_branches;
 mod list_rooms;
 mod menu;
 mod overlays;

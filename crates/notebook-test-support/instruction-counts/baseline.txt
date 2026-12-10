@@ -3,19 +3,19 @@
 # the count is what it is. `cargo xtask instruction-counts` fails when a count grows past its baseline by more than
 # xtask/src/instruction_counts/rule.rs allows. A change that grows a count on purpose raises its baseline here, and
 # one that shrinks a count by much lowers it, each with the reason in one line (docs/tasks.md says how).
-applying-a-remote-change | 3392352 | the kit offers each event to fewer parts, and no longer walks the view tree to find, drain, advance and describe anything but views (#599)
-closing-the-info-sidebar | 30001372 | a toolbar that is not shown has no views of its bar and describes none of its controls after each event and frame (#602), counted on the Linux machine
-closing-the-notes-sidebar | 23618341 | a toolbar that is not shown has no views of its bar and describes none of its controls after each event and frame (#602), counted on the Linux machine
-formatting-a-selection | 1111786 | a toolbar that is not shown has no views of its bar and describes none of its controls after each event and frame (#602), counted on the Linux machine
-going-to-a-note | 17652606 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
+applying-a-remote-change | 3211387 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+closing-the-info-sidebar | 18097530 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+closing-the-notes-sidebar | 18438227 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+formatting-a-selection | 654711 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+going-to-a-note | 17086813 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
-opening-the-info-sidebar | 32212787 | a toolbar that is not shown has no views of its bar and describes none of its controls after each event and frame (#602), counted on the Linux machine
-opening-the-notes-sidebar | 42871619 | a toolbar that is not shown has no views of its bar and describes none of its controls after each event and frame (#602), counted on the Linux machine
-placing-the-caret | 1300658 | a toolbar that is not shown has no views of its bar and describes none of its controls after each event and frame (#602), counted on the Linux machine
-saving | 4150072 | a toolbar that is not shown has no views of its bar and describes none of its controls after each event and frame (#602), counted on the Linux machine
-scrolling-the-note-list | 51088171 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
-scrolling-the-notebook-view | 71505556 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
-searching | 40558270 | the kit offers each event to fewer parts, and no longer walks the view tree to find, drain, advance and describe anything but views (#599), as one run of the job on b462fbd7 counted
-splitting-a-block | 3558615 | describing the views takes fewer instructions since a view's role is read by a function as its label is (#652), which takes the count past the 1% allowed; it was already 0.95% under before that, at dd7792f0
-switching-notebooks | 13878035 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
-typing-a-key | 4299829 | the kit offers each event to fewer parts, and no longer walks the view tree to find, drain, advance and describe anything but views (#599)
+opening-the-info-sidebar | 19855278 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+opening-the-notes-sidebar | 33591255 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+placing-the-caret | 1103061 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+saving | 3770303 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+scrolling-the-note-list | 41771626 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+scrolling-the-notebook-view | 52884558 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+searching | 38353570 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+splitting-a-block | 3290756 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+switching-notebooks | 13534749 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+typing-a-key | 3591080 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
