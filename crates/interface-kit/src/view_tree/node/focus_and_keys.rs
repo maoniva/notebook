@@ -137,8 +137,8 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Marks focused the view that describes `focused`, every other view not, and shows the ring around it in
-    /// `ring_theme` when `ring_shown`, unless it is out of reach, or a list, which draws its own ring around the row its keys are on,
-    /// or a text area, whose caret shows its focus.
+    /// `ring_theme` when `ring_shown`, unless it is out of reach, or a list, which draws its own ring around the row
+    /// its keys are on, or a text area, whose caret shows its focus.
     pub fn show_focus(&self, focused: ControlId, ring_shown: bool, ring_theme: &Theme) {
         self.show_focus_with_keys_row(focused, ring_shown, ring_theme, None);
     }

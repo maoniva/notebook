@@ -290,7 +290,7 @@ fn narrow_bar(values: BarPageValues) -> View<ControlsAction> {
             scroller: ScrollerName("narrow bar"),
             width: BAR_PAGE_NARROW_BAR_WIDTH,
             offset_kept_in: None,
-            jumps_to_leading_end: values.narrow_bar_jumps,
+            leading_end_jump_count: values.narrow_bar_jumps,
         },
         bar_items_by_key(
             "narrow bar item",

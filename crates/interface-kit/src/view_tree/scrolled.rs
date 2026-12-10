@@ -29,7 +29,7 @@ pub struct ScrollerParts {
     pub offset: Reactive<f64>,
     pub kept_in: Option<Reactive<f64>>,
     pub line_length_from: Option<Derived<f32>>,
-    pub jumps_to_start: Option<Derived<u32>>,
+    pub start_jump_count: Option<Derived<u32>>,
 }
 
 fn moved_up(offset: f64) -> GroupNumbers {
@@ -84,7 +84,7 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A> {
         offset,
         kept_in: None,
         line_length_from: None,
-        jumps_to_start: None,
+        start_jump_count: None,
     });
     view
 }

@@ -40,25 +40,17 @@ impl<A: Clone + 'static> Node<A> {
     /// Whether the view at `path`, in this view's subtree, lets go of a press held on it: it is disabled, or it or a
     /// view around it is out of reach.
     pub fn view_of_path_lets_go(&self, path: u64) -> bool {
-        self.view_of_path_lets_go_when_held(path, HeldWithin::Reach)
-    }
-
-    fn view_of_path_lets_go_when_held(&self, path: u64, held: HeldWithin) -> bool {
-        let held = if self.reach.is_out_of_reach() {
-            HeldWithin::ViewOutOfReach
-        } else {
-            held
-        };
-        (self.path == path && (held == HeldWithin::ViewOutOfReach || !self.is_enabled()))
+        if self.reach.is_out_of_reach() {
+            return self.holds_path(path);
+        }
+        (self.path == path && !self.is_enabled())
             || self
                 .children
                 .iter()
-                .any(|child| child.view_of_path_lets_go_when_held(path, held))
+                .any(|child| child.view_of_path_lets_go(path))
     }
-}
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum HeldWithin {
-    Reach,
-    ViewOutOfReach,
+    fn holds_path(&self, path: u64) -> bool {
+        self.path == path || self.children.iter().any(|child| child.holds_path(path))
+    }
 }

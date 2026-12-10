@@ -1,8 +1,7 @@
 use drawing::Colour;
 use geometry::{Point, Scaling, Size};
 use host_contract::{
-    App, ClippedPlace, HostEventKind, Modifiers, PasteControl, PlatformPasteControl, PointerPhase,
-    ScrollDelta, ScrollEvent, ScrollPhase,
+    App, ClippedPlace, PasteControl, PlatformPasteControl, PointerPhase, ScrollPhase,
 };
 use interface_kit::{
     BarScroll, PasteControlLook, Theme, View, bar_button, column, paste_control_slot, scrolled_bar,
@@ -10,9 +9,8 @@ use interface_kit::{
 use reactive_values::{Reactive, Readable, derived};
 
 use crate::bar_views::{TestApp, lettered, worded};
-use crate::view_tree::{
-    Action, Values, at, frame_at, pointer_at, rect, sized, started_app_on, state,
-};
+use crate::bar_views_scrolled::{column_whose_press_hides_inner, scroll_sideways};
+use crate::view_tree::{Action, Values, frame_at, pointer_at, rect, started_app_on, state};
 
 const LOOK: PasteControlLook = PasteControlLook {
     ink: Colour::opaque(1, 2, 3),
@@ -34,7 +32,7 @@ fn narrow_bar(values: &Values) -> View<Action> {
             scroller: host_contract::ScrollerName("narrow bar"),
             width: 60.0,
             offset_kept_in: None,
-            jumps_to_leading_end: 0,
+            leading_end_jump_count: 0,
         },
         vec![
             plain("b button", lettered("B")),
@@ -44,14 +42,8 @@ fn narrow_bar(values: &Values) -> View<Action> {
     )
 }
 
-fn toggle() -> View<Action> {
-    column(())
-        .style(sized(50.0, 20.0))
-        .on_press(Action::HideInner)
-}
-
 fn bar_in_reach(values: &Values) -> View<Action> {
-    column((toggle(), narrow_bar(values)))
+    column((column_whose_press_hides_inner(), narrow_bar(values)))
 }
 
 fn started_with(root: fn(&Values) -> View<Action>, paste_control: PasteControl) -> TestApp {
@@ -61,15 +53,7 @@ fn started_with(root: fn(&Values) -> View<Action>, paste_control: PasteControl) 
 }
 
 fn slot_after_scrolling(app: &mut TestApp, millis: u64, pixels: f32) -> Option<ClippedPlace> {
-    app.handle_event(at(
-        millis,
-        HostEventKind::Scroll(ScrollEvent {
-            delta: ScrollDelta::Pixels(geometry::Vector::new(pixels, 0.0)),
-            phase: ScrollPhase::Wheel,
-            position: Point::new(130.0, 68.0),
-            modifiers: Modifiers::NONE,
-        }),
-    ));
+    scroll_sideways(app, millis, ScrollPhase::Wheel, pixels);
     app.draw_frame(frame_at(millis + 1))
         .display_list
         .paste_control_slot()
@@ -153,6 +137,33 @@ fn hidden_bar(values: &Values) -> View<Action> {
 #[test]
 fn a_hidden_bar_s_paste_control_takes_no_press() {
     let mut app = started_with(hidden_bar, PasteControl::Platform);
+
+    let frame = app.draw_frame(frame_at(0));
+
+    assert_eq!(
+        frame
+            .display_list
+            .paste_control_slot()
+            .map(|control| control.takes_presses),
+        Some(false)
+    );
+}
+
+fn hidden_slot(_: &Values) -> View<Action> {
+    let control = PlatformPasteControl {
+        place: clipped_to_the_bar(133.0),
+        ink: LOOK.ink,
+        fill: LOOK.fill,
+        opacity: LOOK.opacity,
+        scaling: LOOK.scaling,
+        takes_presses: true,
+    };
+    paste_control_slot(Reactive::new("paste control", Some(control))).out_of_reach_while(true)
+}
+
+#[test]
+fn a_hidden_slot_s_paste_control_takes_no_press() {
+    let mut app = started_with(hidden_slot, PasteControl::Platform);
 
     let frame = app.draw_frame(frame_at(0));
 

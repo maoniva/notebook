@@ -18,8 +18,8 @@ pub struct NodeScroller {
     axis: ScrollAxis,
     line_length: f32,
     line_length_from: Option<Derived<f32>>,
-    jumps_to_start: Option<Derived<u32>>,
-    jumps_made: Cell<Option<u32>>,
+    start_jump_count: Option<Derived<u32>>,
+    start_jumps_made: Cell<Option<u32>>,
 }
 
 impl NodeScroller {
@@ -36,8 +36,8 @@ impl NodeScroller {
             axis: options.axis,
             line_length: options.line_length,
             line_length_from: parts.line_length_from,
-            jumps_to_start: parts.jumps_to_start,
-            jumps_made: Cell::new(None),
+            start_jump_count: parts.start_jump_count,
+            start_jumps_made: Cell::new(None),
         }
     }
 
@@ -58,16 +58,16 @@ impl NodeScroller {
 
     /// Whether the count of jumps back to its start has changed after the stamp `stamp`.
     pub fn jump_asked_after(&self, stamp: u64) -> bool {
-        self.jumps_to_start
+        self.start_jump_count
             .is_some_and(|jumps| jumps.newest_read_stamp() > stamp)
     }
 
     fn jump_to_start_if_asked(&self) {
-        let Some(jumps) = self.jumps_to_start.map(|jumps| jumps.get()) else {
+        let Some(jumps) = self.start_jump_count.map(|jumps| jumps.get()) else {
             return;
         };
         if self
-            .jumps_made
+            .start_jumps_made
             .replace(Some(jumps))
             .is_some_and(|made| made != jumps)
         {

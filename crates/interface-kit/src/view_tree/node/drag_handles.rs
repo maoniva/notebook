@@ -17,7 +17,7 @@ impl<A: Clone + 'static> Node<A> {
     /// The drag of the topmost view under `point` that is a handle for one: the children from the last, then this
     /// view.
     pub fn drag_at(&self, point: Point) -> Option<&Drag<A>> {
-        if !self.rect.contains(point) {
+        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return None;
         }
         self.children

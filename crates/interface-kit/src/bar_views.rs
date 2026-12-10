@@ -27,7 +27,7 @@ pub struct BarScroll<W, J> {
     pub offset_kept_in: Option<Reactive<f64>>,
     /// A count the app changes each time it asks the bar to jump back to its leading end, such as when it shows the
     /// bar afresh, or 0 for a bar that never does.
-    pub jumps_to_leading_end: J,
+    pub leading_end_jump_count: J,
 }
 
 /// A bar of controls: `items` laid side by side on a rounded bar of glass, its top left corner at a property's point.
@@ -85,8 +85,8 @@ pub fn scrolled_bar<A>(
         .clips_to_capsule();
     if let Some(scroller) = &mut scrolling.scroller {
         scroller.line_length_from = Some(derived_for_kit("bar line length", line_length));
-        let jumps = scroll.jumps_to_leading_end;
-        scroller.jumps_to_start = Some(derived_for_kit("bar jumps", move || {
+        let jumps = scroll.leading_end_jump_count;
+        scroller.start_jump_count = Some(derived_for_kit("bar jumps", move || {
             jumps.read_with(|jumps| *jumps)
         }));
     }

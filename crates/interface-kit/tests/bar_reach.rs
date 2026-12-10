@@ -1,11 +1,11 @@
 use geometry::{Point, Scaling, Size};
 use host_contract::{
-    App, EventOutcome, HitKind, HostEventKind, HostRequest, HostState, HostTime, Modifiers,
-    NamedKey, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, ScrollerName, Scrolling,
+    App, EventOutcome, HitKind, HostEventKind, HostRequest, HostState, HostTime, NamedKey,
+    PointerButton, PointerEvent, PointerPhase, ScrollPhase, Scrolling,
 };
 use interface_kit::{
-    BarScroll, BarSegment, ControlState, DescribesControls, GroupNumbers, Role, Theme, View, bar,
-    bar_segmented_control, column, scrolled_bar,
+    BarSegment, CoastTimes, ControlState, DescribesControls, DragAxis, Goal, GroupNumbers, Motion,
+    Placing, Role, Style, Theme, View, animated, bar, bar_segmented_control, column,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -13,15 +13,16 @@ use crate::bar_segments::{SEGMENTS, segment_button};
 use crate::bar_views::{
     TestApp, fills_in, finger, four_buttons_with_a_divider_among_them, presses_drawn,
 };
-use crate::support::{finger_event_of, key, outlines_of_focus_rings};
+use crate::bar_views_scrolled::{
+    NARROW_BAR, column_whose_press_hides_inner, narrow_bar_of, scroll_sideways,
+};
+use crate::support::{finger_event_of, key, mouse, outlines_of_focus_rings};
 use crate::view_tree::{
     Action, Values, at, frame_at, pointer_at, presses, rect, sized, started_app, started_app_on,
     state,
 };
 
 const SIZE: Size = Size::new(400.0, 200.0);
-
-const NARROW_BAR: ScrollerName = ScrollerName("narrow bar");
 
 fn whole_bar() -> View<Action> {
     bar(
@@ -33,18 +34,7 @@ fn whole_bar() -> View<Action> {
 }
 
 fn narrow_bar() -> View<Action> {
-    scrolled_bar(
-        Theme::LIGHT,
-        Point::new(100.0, 50.0),
-        u8::MAX,
-        BarScroll {
-            scroller: NARROW_BAR,
-            width: 120.0,
-            offset_kept_in: None,
-            jumps_to_leading_end: 0,
-        },
-        four_buttons_with_a_divider_among_them(),
-    )
+    narrow_bar_of(120.0, None)
 }
 
 fn toolbar_kind_bar(_: &Values) -> View<Action> {
@@ -227,24 +217,12 @@ fn a_hidden_bar_takes_no_press_or_hover_and_is_described_not_at_all_though_it_is
     );
 }
 
-fn scroll(app: &mut TestApp, millis: u64, phase: ScrollPhase, pixels: f32) -> EventOutcome {
-    app.handle_event(at(
-        millis,
-        HostEventKind::Scroll(ScrollEvent {
-            delta: ScrollDelta::Pixels(geometry::Vector::new(pixels, 0.0)),
-            phase,
-            position: Point::new(150.0, 68.0),
-            modifiers: Modifiers::NONE,
-        }),
-    ))
-}
-
 #[test]
 fn a_hidden_bar_takes_no_scroll() {
     let mut app = started_app(hidden_bar_over_a_pressed_view, SIZE, 1.0);
     app.draw_frame(frame_at(0));
 
-    let outcome = scroll(&mut app, 10, ScrollPhase::Wheel, 20.0);
+    let outcome = scroll_sideways(&mut app, 10, ScrollPhase::Wheel, 20.0);
     let frame = app.draw_frame(frame_at(20));
 
     assert_eq!(outcome, EventOutcome::Ignored);
@@ -258,9 +236,7 @@ fn narrow_bar_a_press_hides(values: &Values) -> View<Action> {
     let shown = values.inner_shown;
     let hidden = derived("bar hidden", move || !shown.get());
     column((
-        column(())
-            .style(sized(50.0, 20.0))
-            .on_press(Action::HideInner),
+        column_whose_press_hides_inner(),
         narrow_bar().out_of_reach_while(hidden),
         presses(values),
     ))
@@ -301,10 +277,10 @@ fn wakes_asked_for_after_a_flick(
 ) -> bool {
     let mut app = started_app(root, SIZE, 1.0);
     app.draw_frame(frame_at(0));
-    scroll(&mut app, 10, ScrollPhase::FingerStart, 0.0);
-    scroll(&mut app, 40, ScrollPhase::FingerMove, 2.0);
-    scroll(&mut app, 70, ScrollPhase::FingerMove, 2.0);
-    scroll(&mut app, 75, ScrollPhase::FingerEnd, 0.0);
+    scroll_sideways(&mut app, 10, ScrollPhase::FingerStart, 0.0);
+    scroll_sideways(&mut app, 40, ScrollPhase::FingerMove, 2.0);
+    scroll_sideways(&mut app, 70, ScrollPhase::FingerMove, 2.0);
+    scroll_sideways(&mut app, 75, ScrollPhase::FingerEnd, 0.0);
     then(&mut app);
     (8..300).any(|refresh| {
         app.draw_frame(frame_at(refresh * 10));
@@ -368,9 +344,7 @@ fn hiding_a_bar_lets_go_of_the_press_held_on_it_and_shows_no_focus_on_it() {
 
 fn bar_shown_by_a_press(values: &Values) -> View<Action> {
     column((
-        column(())
-            .style(sized(50.0, 20.0))
-            .on_press(Action::HideInner),
+        column_whose_press_hides_inner(),
         narrow_bar().out_of_reach_while(values.inner_shown),
         presses(values),
     ))
@@ -422,4 +396,112 @@ fn a_bar_drawn_small_while_it_grows_takes_a_press_where_it_will_be_whole() {
     pointer_at(&mut app, 20, PointerPhase::Up, 210.0, 68.0);
 
     assert_eq!(presses_drawn(&mut app, 30), vec![Action::HideInner]);
+}
+
+const OVER_EVERYTHING: Style = Style {
+    placing: Placing::At(Point::new(0.0, 0.0)),
+    ..sized(400.0, 200.0)
+};
+
+fn pressed_view_under(over: View<Action>, values: &Values) -> View<Action> {
+    column((
+        column(())
+            .style(OVER_EVERYTHING)
+            .on_press(Action::Widen)
+            .on_secondary_press(|_| Action::Widen),
+        column((over.style(OVER_EVERYTHING),))
+            .style(OVER_EVERYTHING)
+            .out_of_reach_while(true),
+        presses(values),
+    ))
+}
+
+fn view_under_a_hidden_drag_handle(values: &Values) -> View<Action> {
+    let still = Goal {
+        place: 0.0,
+        motion: Motion::Coast(CoastTimes {
+            time_constant_millis: 300,
+        }),
+    };
+    let dragged = animated("dragged", Reactive::new("dragged goal", still), 0.1);
+    pressed_view_under(
+        column(()).drag(dragged, DragAxis::X, |_| Action::PressedInner),
+        values,
+    )
+}
+
+#[test]
+fn a_hidden_drag_handle_leaves_its_press_to_the_view_under_it() {
+    let mut app = started_app(view_under_a_hidden_drag_handle, SIZE, 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 50.0, 50.0);
+    pointer_at(&mut app, 20, PointerPhase::Up, 50.0, 50.0);
+
+    assert_eq!(presses_drawn(&mut app, 30), vec![Action::Widen]);
+}
+
+fn view_under_a_hidden_opener_of_a_menu(values: &Values) -> View<Action> {
+    pressed_view_under(
+        column(()).on_secondary_press(|_| Action::PressedInner),
+        values,
+    )
+}
+
+#[test]
+fn a_hidden_view_leaves_a_secondary_press_to_the_view_under_it() {
+    let mut app = started_app(view_under_a_hidden_opener_of_a_menu, SIZE, 1.0);
+    app.draw_frame(frame_at(0));
+
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(PointerEvent {
+            button: Some(PointerButton::Secondary),
+            ..mouse(PointerPhase::Down, 50.0, 50.0)
+        }),
+    ));
+
+    assert_eq!(presses_drawn(&mut app, 20), vec![Action::Widen]);
+}
+
+fn button_outside_and_a_bar_its_clear_button_hides(values: &Values) -> View<Action> {
+    column((
+        column(())
+            .named("outside")
+            .style(sized(50.0, 20.0))
+            .describe(Role::Button, "Outside"),
+        bar_its_clear_button_hides(values),
+    ))
+}
+
+#[test]
+fn tab_from_a_button_whose_bar_is_hidden_goes_to_a_button_outside_it() {
+    let mut app = started_app(button_outside_and_a_bar_its_clear_button_hides, SIZE, 1.0);
+    app.draw_frame(frame_at(0));
+    for millis in [10, 11, 12, 13, 14] {
+        key(&mut app, millis, NamedKey::Tab);
+    }
+    assert_eq!(focused_label(&app), "Clear");
+    key(&mut app, 20, NamedKey::Enter);
+
+    key(&mut app, 30, NamedKey::Tab);
+
+    assert_eq!(focused_label(&app), "Outside");
+}
+
+fn toolbar_kind_narrow_bar(_: &Values) -> View<Action> {
+    narrow_bar().hit_kind_throughout(HitKind::Toolbar)
+}
+
+#[test]
+fn a_scrolled_bar_answers_the_hit_kind_given_throughout_wherever_it_shows() {
+    let mut app = started_app(toolbar_kind_narrow_bar, SIZE, 1.0);
+    app.draw_frame(frame_at(0));
+    scroll_sideways(&mut app, 10, ScrollPhase::Wheel, 20.0);
+    app.draw_frame(frame_at(20));
+
+    for x in [101.0, 120.0, 112.0, 219.0] {
+        assert_eq!(app.hit_kind(Point::new(x, 68.0)), HitKind::Toolbar);
+    }
+    assert_eq!(app.hit_kind(Point::new(230.0, 68.0)), HitKind::Background);
 }

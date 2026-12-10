@@ -1,8 +1,9 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector, pixels_from_f64};
 use host_contract::{
-    App, HostEventKind, HostRequest, Modifiers, PointerPhase, ScrollAxis, ScrollBar, ScrollDelta,
-    ScrollEvent, ScrollPhase, Scroller, ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
+    App, EventOutcome, HostEventKind, HostRequest, Modifiers, PointerPhase, ScrollAxis, ScrollBar,
+    ScrollDelta, ScrollEvent, ScrollPhase, Scroller, ScrollerMotion, ScrollerMove, ScrollerName,
+    Scrolling,
 };
 use interface_kit::{
     BarScroll, DescribesControls, Property, ScrollViewOptions, Theme, View, column, scroll_view,
@@ -19,9 +20,9 @@ use crate::view_tree::{
     started_app_on, state,
 };
 
-const NARROW_BAR: ScrollerName = ScrollerName("narrow bar");
+pub const NARROW_BAR: ScrollerName = ScrollerName("narrow bar");
 
-fn narrow_bar_of(width: impl Property<f32>, kept: Option<Reactive<f64>>) -> View<Action> {
+pub fn narrow_bar_of(width: impl Property<f32>, kept: Option<Reactive<f64>>) -> View<Action> {
     scrolled_bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
@@ -30,7 +31,7 @@ fn narrow_bar_of(width: impl Property<f32>, kept: Option<Reactive<f64>>) -> View
             scroller: NARROW_BAR,
             width,
             offset_kept_in: kept,
-            jumps_to_leading_end: 0,
+            leading_end_jump_count: 0,
         },
         four_buttons_with_a_divider_among_them(),
     )
@@ -48,7 +49,12 @@ fn wheel_sideways(app: &mut TestApp, millis: u64, pixels: f32) {
     scroll_sideways(app, millis, ScrollPhase::Wheel, pixels);
 }
 
-fn scroll_sideways(app: &mut TestApp, millis: u64, phase: ScrollPhase, pixels: f32) {
+pub fn scroll_sideways(
+    app: &mut TestApp,
+    millis: u64,
+    phase: ScrollPhase,
+    pixels: f32,
+) -> EventOutcome {
     app.handle_event(at(
         millis,
         HostEventKind::Scroll(ScrollEvent {
@@ -57,7 +63,13 @@ fn scroll_sideways(app: &mut TestApp, millis: u64, phase: ScrollPhase, pixels: f
             position: Point::new(150.0, 68.0),
             modifiers: Modifiers::NONE,
         }),
-    ));
+    ))
+}
+
+pub fn column_whose_press_hides_inner() -> View<Action> {
+    column(())
+        .style(sized(50.0, 20.0))
+        .on_press(Action::HideInner)
 }
 
 #[test]
@@ -289,7 +301,7 @@ fn faded_narrow_bar(_: &Values) -> View<Action> {
             scroller: NARROW_BAR,
             width: 120.0,
             offset_kept_in: None,
-            jumps_to_leading_end: 0,
+            leading_end_jump_count: 0,
         },
         four_buttons_with_a_divider_among_them(),
     )
@@ -422,9 +434,7 @@ fn bar_a_press_jumps_to_its_leading_end(values: &Values) -> View<Action> {
     let not_asked = values.inner_shown;
     let jumps = derived("bar jumps", move || u32::from(!not_asked.get()));
     column((
-        column(())
-            .style(sized(50.0, 20.0))
-            .on_press(Action::HideInner),
+        column_whose_press_hides_inner(),
         scrolled_bar(
             Theme::LIGHT,
             Point::new(100.0, 50.0),
@@ -433,7 +443,7 @@ fn bar_a_press_jumps_to_its_leading_end(values: &Values) -> View<Action> {
                 scroller: NARROW_BAR,
                 width: 120.0,
                 offset_kept_in: None,
-                jumps_to_leading_end: jumps,
+                leading_end_jump_count: jumps,
             },
             four_buttons_with_a_divider_among_them(),
         ),
@@ -497,12 +507,7 @@ fn on_a_host_with_scrollers_a_bar_asked_to_jumps_its_scroller_back() {
 fn bar_whose_width_a_press_changes(values: &Values) -> View<Action> {
     let narrow = values.inner_shown;
     let width = derived("bar width", move || if narrow.get() { 60.0 } else { 90.0 });
-    column((
-        narrow_bar_of(width, None),
-        column(())
-            .style(sized(50.0, 20.0))
-            .on_press(Action::HideInner),
-    ))
+    column((narrow_bar_of(width, None), column_whose_press_hides_inner()))
 }
 
 #[test]

@@ -30,7 +30,10 @@ impl<A: Clone + 'static> Node<A> {
             ..around
         };
         if let Some(control) = self.leaf.as_ref().and_then(|leaf| leaf.paste_control()) {
-            return Some(control);
+            return Some(PlatformPasteControl {
+                takes_presses: control.takes_presses && !around.out_of_reach,
+                ..control
+            });
         }
         if let Some(control) = self.paste_control_over_own_place(around) {
             return Some(control);
