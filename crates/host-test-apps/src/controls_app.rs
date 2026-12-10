@@ -98,14 +98,18 @@ pub enum ControlsPage {
     Store,
     /// The kit's bar of controls: a bar at [`crate::BAR_PAGE_BAR`], named `bar`, holding the buttons "Bold" and
     /// "Italic", showing "B" and "I", a divider, the worded button "Clear", a segmented control of "Large Heading",
-    /// "Small Heading" and "Body", showing "T1", "T2" and "Aa", "Undo", showing "U", and "Add", showing a plus, named
+    /// "Small Heading" and "Body", showing "T1", "T2" and "Aa", "Undo", showing "U", and "Add", showing a plus, or the
+    /// word "Added" while "Undo" is enabled, named
     /// `bold button`, `italic button`, `large heading segment` and so on, each sending its press when let go over it;
     /// "Bold" is shown on after an odd number of its presses, "Undo" is disabled until an odd number of presses of
     /// "Add", and a segment, "Large Heading" at the start, is chosen by its press. Below the bar the words "Nothing
     /// Pressed", or "Pressed" and the button pressed last, named `pressed words`, and at 20 104 a button "Fade", 100 by
-    /// 28, named `fade button`, which fades the bar after an odd number of its presses. At
+    /// 28, named `fade button`, which fades the bar after an odd number of its presses. Beside it at
+    /// 128 104 "Show Paste" puts a divider and the worded button "Paste" before the second bar's "Select All", or takes
+    /// them away, and at 236 104 "Dark" shows both bars in the dark theme, or the light. At
     /// [`crate::BAR_PAGE_NARROW_BAR`] a second bar, [`crate::BAR_PAGE_NARROW_BAR_WIDTH`] wide, scrolls its buttons
-    /// "Underline", "Strikethrough", "Select All" and "Cut" sideways, in the scroller `narrow bar` on a host with
+    /// "Underline", "Strikethrough", "Select All" and "Cut", named
+    /// `underline button` and so on, sideways, in the scroller `narrow bar` on a host with
     /// scrollers.
     Bar,
 }

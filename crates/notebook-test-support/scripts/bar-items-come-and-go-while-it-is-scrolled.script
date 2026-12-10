@@ -1,0 +1,39 @@
+# "Show Paste" puts a divider and "Paste" before "Select All" on the bar page's narrow bar while it is scrolled. The
+# buttons before them stay where they were and "Select All" moves along by their width, and back to where it was when
+# they go. They go with the bar scrolled to its end too, which leaves it at its new end. "Dark" draws both bars in the
+# dark theme and moves nothing.
+controls bar
+host linux desktop, macos desktop
+app area 400 by 200
+
+refresh
+scroll 20 pixels right at 60 158
+refresh
+expect button "Underline" at 20 145, 11 by 26
+expect button "Strikethrough" at 33 145, 26 by 26
+expect button "Select All" at 61 145, 59 by 26
+click button "Show Paste"
+refresh
+expect button "Underline" at 20 145, 11 by 26
+expect button "Strikethrough" at 33 145, 26 by 26
+expect button "Paste" at 70 145, 50 by 26
+expect button "Select All" at 120 145, 0 by 26
+click button "Show Paste"
+refresh
+expect button "Underline" at 20 145, 11 by 26
+expect button "Strikethrough" at 33 145, 26 by 26
+expect button "Select All" at 61 145, 59 by 26
+
+click button "Show Paste"
+click button "Dark"
+refresh
+expect button "Strikethrough" at 33 145, 26 by 26
+click button "Paste"
+refresh
+expect text "Pressed Paste" is plain
+scroll 500 pixels right at 60 158
+refresh
+expect button "Cut" at 73 145, 42 by 26
+click button "Show Paste"
+refresh
+expect button "Cut" at 73 145, 42 by 26

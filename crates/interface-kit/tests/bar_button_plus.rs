@@ -1,7 +1,7 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scale, Size};
 use host_contract::{App, HostEventKind};
-use interface_kit::{Button, Row, Theme, View, bar, bar_button};
+use interface_kit::{BarButtonContent, Button, Row, Theme, View, bar, bar_button};
 
 use crate::support::{drawn, drawn_by_the_old_row};
 use crate::view_tree::{Action, Values, at, frame_at, rect, started_app, state};
@@ -14,7 +14,7 @@ fn bar_with_a_plus(_: &Values) -> View<Action> {
         vec![bar_button(
             "add button",
             Theme::LIGHT,
-            Button::plus("Add"),
+            BarButtonContent::plus("Add"),
             false,
             true,
         )],
@@ -82,7 +82,7 @@ fn bar_with_a_plus_between_pixels(_: &Values) -> View<Action> {
         vec![bar_button(
             "add button",
             Theme::LIGHT,
-            Button::plus("Add"),
+            BarButtonContent::plus("Add"),
             false,
             true,
         )],

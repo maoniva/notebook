@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use geometry::{Rect, Size};
 use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, Scrolling};
-use reactive_values::Reactive;
+use reactive_values::{Derived, Reactive, Readable};
 
 use crate::scroll_view::axis::AlongAxis;
 use crate::scroll_view::{ScrollPlace, ScrollView};
@@ -17,6 +17,7 @@ pub struct NodeScroller {
     kept_in: Option<Reactive<f64>>,
     axis: ScrollAxis,
     line_length: f32,
+    line_length_from: Option<Derived<f32>>,
 }
 
 impl NodeScroller {
@@ -32,6 +33,7 @@ impl NodeScroller {
             kept_in: parts.kept_in,
             axis: options.axis,
             line_length: options.line_length,
+            line_length_from: parts.line_length_from,
         }
     }
 
@@ -76,7 +78,9 @@ impl NodeScroller {
         self.view.borrow_mut().place(ScrollPlace {
             region,
             content_length: f64::from(self.axis.of_size(content_size)),
-            line_length: self.line_length,
+            line_length: self
+                .line_length_from
+                .map_or(self.line_length, |length| length.get()),
         });
         self.write_offset();
     }

@@ -5,16 +5,15 @@ use crate::view_tree::sent::Sent;
 use crate::view_tree::view::View;
 
 /// Whether a view cuts what the views inside it show to its own rectangle.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Clipping {
     /// The views inside it show wherever they lie.
     Free,
-    /// They show, are described and are taken only inside its rectangle, which shows them with its corners rounded to
-    /// quarter circles of `corner_radius`.
-    ToOwnRect {
-        /// The radius of its rectangle's corners where it cuts what the views inside it show, 0 for square corners.
-        corner_radius: f32,
-    },
+    /// They show, are described and are taken only inside its rectangle.
+    ToOwnRect,
+    /// They are described and taken as inside its rectangle, and show with its corners rounded to quarter circles of
+    /// half its height.
+    ToOwnCapsule,
 }
 
 /// When a view's press sends its action.
@@ -95,15 +94,15 @@ impl<A> View<A> {
     /// does.
     #[must_use]
     pub const fn clips(mut self) -> Self {
-        self.clipping = Clipping::ToOwnRect { corner_radius: 0.0 };
+        self.clipping = Clipping::ToOwnRect;
         self
     }
 
-    /// The view cutting what the views inside it show to its own rectangle as [`Self::clips`] does, with its corners
-    /// rounded to quarter circles of `corner_radius`.
+    /// The view cutting what the views inside it show to its own rectangle as [`Self::clips`] does, rounded
+    /// to quarter circles of half its height.
     #[must_use]
-    pub const fn clips_rounded(mut self, corner_radius: f32) -> Self {
-        self.clipping = Clipping::ToOwnRect { corner_radius };
+    pub const fn clips_to_capsule(mut self) -> Self {
+        self.clipping = Clipping::ToOwnCapsule;
         self
     }
 

@@ -64,9 +64,9 @@ impl DescribedPlace {
     };
 }
 
-/// What a described view says it is: its role, and its label read when the kit describes it.
+/// What a described view says it is: its role and its label, read when the kit describes it.
 pub struct ViewDescription {
-    pub role: Role,
+    pub role: Box<dyn Fn() -> Role>,
     pub label: Box<dyn Fn() -> String>,
     pub value: Option<Box<dyn Fn() -> String>>,
     pub states: ControlStates,
