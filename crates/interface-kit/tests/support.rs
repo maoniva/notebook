@@ -1,7 +1,8 @@
+use drawing::{DisplayItem, DisplayList, Group};
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, HostEventKind, Key, KeyEvent, KeyState, Modifiers, NamedKey, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase,
+    App, EventOutcome, Frame, HostEventKind, Key, KeyEvent, KeyState, Modifiers, NamedKey,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
 use interface_kit::{Button, KitApp, KitParts, Letters, Row, Theme};
@@ -83,4 +84,49 @@ pub fn kit_app_offered_its_thread_s_working_time<
 ) -> KitApp<M, V, A> {
     offer_thread_working_time_to_time_limit();
     KitApp::new(parts)
+}
+
+fn flattened(items: &DisplayList, into: &mut DisplayList) {
+    for item in items.items() {
+        match item {
+            DisplayItem::Group(group) => {
+                let mut inside = DisplayList::new();
+                flattened(&group.items, &mut inside);
+                let moved = inside.moved_by(group.offset);
+                if group.opacity < u8::MAX {
+                    into.push(DisplayItem::Group(Group::new(moved).faded(group.opacity)));
+                } else {
+                    for item in moved.items() {
+                        into.push(item.clone());
+                    }
+                }
+            }
+            DisplayItem::Clip {
+                rect,
+                corner_radius,
+                items,
+            } => {
+                let mut inside = DisplayList::new();
+                flattened(items, &mut inside);
+                into.push(DisplayItem::Clip {
+                    rect: *rect,
+                    corner_radius: *corner_radius,
+                    items: inside,
+                });
+            }
+            other => into.push(other.clone()),
+        }
+    }
+}
+
+pub fn drawn(frame: &Frame) -> DisplayList {
+    let mut items = DisplayList::new();
+    flattened(&frame.display_list, &mut items);
+    items
+}
+
+pub fn drawn_by_the_old_row(row: &Row) -> DisplayList {
+    let mut items = DisplayList::new();
+    row.draw(&mut items);
+    items
 }

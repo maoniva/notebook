@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList, Group};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, HostEventKind, NamedKey, PointerButton, PointerEvent, PointerPhase,
@@ -9,7 +9,7 @@ use interface_kit::{
 };
 use text_layout::TextStyle;
 
-use crate::support::{finger_event_of, key};
+use crate::support::{drawn, drawn_by_the_old_row, finger_event_of, key};
 use crate::view_tree::{
     Action, Model, Values, at, drawn_presses, frame_at, pointer_at, presses, started_app,
 };
@@ -64,51 +64,6 @@ pub fn old_row() -> Row {
     row.set_on(1, true);
     row.place_at(Point::new(100.0, 50.0));
     row
-}
-
-fn flattened(items: &DisplayList, into: &mut DisplayList) {
-    for item in items.items() {
-        match item {
-            DisplayItem::Group(group) => {
-                let mut inside = DisplayList::new();
-                flattened(&group.items, &mut inside);
-                let moved = inside.moved_by(group.offset);
-                if group.opacity < u8::MAX {
-                    into.push(DisplayItem::Group(Group::new(moved).faded(group.opacity)));
-                } else {
-                    for item in moved.items() {
-                        into.push(item.clone());
-                    }
-                }
-            }
-            DisplayItem::Clip {
-                rect,
-                corner_radius,
-                items,
-            } => {
-                let mut inside = DisplayList::new();
-                flattened(items, &mut inside);
-                into.push(DisplayItem::Clip {
-                    rect: *rect,
-                    corner_radius: *corner_radius,
-                    items: inside,
-                });
-            }
-            other => into.push(other.clone()),
-        }
-    }
-}
-
-pub fn drawn(frame: &Frame) -> DisplayList {
-    let mut items = DisplayList::new();
-    flattened(&frame.display_list, &mut items);
-    items
-}
-
-pub fn drawn_by_the_old_row(row: &Row) -> DisplayList {
-    let mut items = DisplayList::new();
-    row.draw(&mut items);
-    items
 }
 
 #[test]
@@ -482,6 +437,22 @@ fn a_disabled_button_takes_a_press_without_sending_it() {
 }
 
 #[test]
+fn a_finger_s_press_nearest_a_disabled_button_is_taken_and_sends_nothing() {
+    for (x, y) in [(168.0, 68.0), (183.0, 85.0), (196.5, 68.0)] {
+        let mut app = app_with_its_u_button_disabled();
+
+        let down = app.handle_event(at(
+            10,
+            HostEventKind::Pointer(finger_event_of(1, PointerPhase::Down, x, y)),
+        ));
+        finger(&mut app, 20, finger_event_of(1, PointerPhase::Up, x, y));
+
+        assert_eq!(down, EventOutcome::Handled);
+        assert_eq!(presses_drawn(&mut app, 30), vec![Action::HideInner]);
+    }
+}
+
+#[test]
 fn a_disabled_button_is_described_disabled_and_tab_passes_it() {
     let mut app = app_with_its_u_button_disabled();
 
@@ -677,6 +648,21 @@ fn a_button_of_a_bar_faded_to_nothing_still_sends_its_press() {
     pointer_at(&mut app, 20, PointerPhase::Up, 115.0, 60.0);
 
     assert_eq!(presses_drawn(&mut app, 30), vec![Action::PressedOuter]);
+}
+
+#[test]
+fn a_button_of_a_bar_faded_to_nothing_is_still_described() {
+    let mut app = started_app(bar_faded_away, Size::new(400.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    let described: Vec<(Role, String, Rect)> = app
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .map(|control| (control.role, control.label.clone(), control.rect))
+        .collect();
+
+    assert_eq!(described, vec![(Role::Button, "B".to_owned(), BOLD)]);
 }
 
 #[test]

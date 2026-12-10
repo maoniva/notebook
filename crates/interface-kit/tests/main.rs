@@ -2,8 +2,8 @@
 
 mod animated_drags;
 mod animated_springs;
+mod bar_button_plus;
 mod bar_motion;
-mod bar_plus;
 mod bar_segments;
 mod bar_views;
 mod bar_views_scrolled;
