@@ -1,0 +1,17 @@
+# One letter typed into the middle of the 8,200-block note of the large generated library, with the frame that shows
+# it, as `livetree task speed-typing` types.
+library large
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-09 09:00:00
+sidebars at first launch of the app
+
+launch again with the viewport anchor saved at note 121 block 4100, 0 pixels below the viewport top
+refresh
+type "a"
+refresh
+count instructions from here
+type "b"
+refresh
+expect frame
+expect caret at note 121 block 4100 offset 2

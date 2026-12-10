@@ -84,6 +84,22 @@ impl<'a> NoteBlocks<'a> {
         }
     }
 
+    pub fn with_block(&self, changed: Block, before: Selection, after: Selection) -> PlannedEdit {
+        let old = &self.blocks[self.index];
+        let mut planned = PlannedEdit {
+            patch: Patch::unchanged(after),
+            inverse: Patch::unchanged(before),
+        };
+        if changed != old.block {
+            planned.patch.put.push(NoteBlock {
+                note: old.note,
+                block: changed,
+            });
+            planned.inverse.put.push(old.clone());
+        }
+        planned
+    }
+
     pub fn finish(&self, edited: &[NoteBlock], before: Selection, after: Selection) -> PlannedEdit {
         let is_in = |blocks: &[NoteBlock], id: BlockId| {
             blocks

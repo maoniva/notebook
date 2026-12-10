@@ -18,4 +18,5 @@ scrolling-the-notebook-view | 52884558 | a frame's walks of the view tree leave 
 searching | 38353570 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 splitting-a-block | 3290756 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
 switching-notebooks | 13534749 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
-typing-a-key | 3591080 | a frame's walks of the view tree leave out the branches nothing changed (#668), counted on the Linux machine
+typing-a-key | 3454280 | a key typed plans its one block alone and not each loaded block of the note (#560), counted on the Linux machine
+typing-a-key-in-a-long-note | 2313893 | a key typed plans its one block alone and not each loaded block of the note (#560), counted on the Linux machine
