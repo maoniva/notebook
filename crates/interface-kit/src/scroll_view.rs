@@ -116,6 +116,10 @@ impl ScrollView {
         }
     }
 
+    pub(crate) const fn name(&self) -> ScrollerName {
+        self.name
+    }
+
     /// Follows a host whose scrolling ability is `scrolling`, as the host's state says: what [`Self::handle_event`]
     /// does with a [`HostEventKind::Started`] or [`HostEventKind::StateChanged`].
     pub const fn set_scrolling(&mut self, scrolling: Scrolling) {

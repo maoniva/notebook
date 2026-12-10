@@ -1,7 +1,9 @@
 use std::cell::{Cell, RefCell};
 
 use geometry::{Rect, Size};
-use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, Scrolling};
+use host_contract::{
+    HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollerName, Scrolling,
+};
 use reactive_values::{Derived, Reactive, Readable};
 
 use crate::scroll_view::axis::AlongAxis;
@@ -43,6 +45,10 @@ impl NodeScroller {
 
     pub fn offset(&self) -> f64 {
         self.view.borrow().offset()
+    }
+
+    pub fn is_named(&self, name: ScrollerName) -> bool {
+        self.view.borrow().name() == name
     }
 
     pub fn region_length(&self, size: Size) -> f32 {
