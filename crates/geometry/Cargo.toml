@@ -1,6 +1,6 @@
 [package]
 name = "geometry"
-description = "Points, sizes and rectangles, in pixels that do not depend on the screen's density."
+description = "Points, sizes and rectangles in pixels that do not depend on the screen's density."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
