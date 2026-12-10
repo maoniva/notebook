@@ -200,8 +200,9 @@ impl PanelsUnderTest {
     }
 
     pub fn asks_for_frames_to_keep_moving(&self) -> bool {
-        self.drain_frame_requests();
-        self.drain_frame_requests() > 0
+        let _asked_for_before = self.drain_frame_requests();
+        let asked_for_now = self.drain_frame_requests();
+        asked_for_now > 0
     }
 
     fn drain_frame_requests(&self) -> usize {
