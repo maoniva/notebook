@@ -4,14 +4,13 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Size, Vector};
 use host_contract::{
     App, Appearance, ClipboardContent, ClipboardRepresentation, EventOutcome, Haptic, Haptics,
-    HostEvent, HostEventKind, HostRequest, Key, KeyEvent, Modifiers, NamedKey, PLAIN_TEXT_FORMAT,
-    PointerPhase, RequestId, ScrollAxis, ScrollBar, ScrollDelta, ScrollEvent, ScrollPhase,
-    Scroller, ScrollerMove, ScrollerName, ServiceRequest, ServiceResult,
+    HostEventKind, HostRequest, HostTime, Key, KeyEvent, Modifiers, NamedKey, PLAIN_TEXT_FORMAT,
+    PointerEvent, PointerPhase, RequestId, ScrollAxis, ScrollBar, ScrollDelta, ScrollEvent,
+    ScrollPhase, Scroller, ScrollerMove, ScrollerName, ServiceRequest, ServiceResult,
 };
 use interface_kit::{
     Alignment, ControlDescriptions, ControlId, ControlState, DescribesControls, DrawContext,
-    KitApp, Leaf, LeafContext, Placing, Role, Style, View, WrappedControl, button, column, leaf,
-    row, wrapped,
+    KitApp, Leaf, LeafContext, Placing, Role, Style, View, button, column, leaf, row,
 };
 
 use crate::support::mouse;
@@ -528,28 +527,25 @@ impl Leaf<Logged> for Field {
 
 struct PressTaker;
 
-impl WrappedControl for PressTaker {
-    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        match &event.kind {
-            HostEventKind::Pointer(pointer)
-                if pointer.position.x >= 0.0
-                    && pointer.position.x < 25.0
-                    && pointer.position.y >= 0.0
-                    && pointer.position.y < 20.0 =>
-            {
-                Some(EventOutcome::Handled)
-            }
-            _ => None,
-        }
+impl Leaf<Logged> for PressTaker {
+    fn measure(&self) -> Size {
+        Size::new(25.0, 20.0)
     }
 
-    fn draw(&mut self, _: &mut DisplayList) {}
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
 
-    fn hit_kind(&self, _: Point) -> host_contract::HitKind {
-        host_contract::HitKind::Background
+    fn takes_pointer(&self) -> bool {
+        true
     }
 
-    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
+    fn pointer(
+        &self,
+        _: &PointerEvent,
+        _: HostTime,
+        _: &mut LeafContext<'_, Logged>,
+    ) -> EventOutcome {
+        EventOutcome::Handled
+    }
 }
 
 fn covered_fields(values: &Values) -> View<Logged> {
@@ -564,7 +560,7 @@ fn covered_fields(values: &Values) -> View<Logged> {
                 ..sized(25.0, 20.0)
             })
             .on_press(Logged::Pressed("cover")),
-        wrapped("press taker", PressTaker).style(Style {
+        leaf("press taker", PressTaker).style(Style {
             placing: Placing::At(Point::new(75.0, 0.0)),
             ..sized(25.0, 20.0)
         }),
