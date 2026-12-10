@@ -9,11 +9,10 @@ use interface_kit::{
 };
 use text_layout::TextStyle;
 
-use crate::support::finger_event_of;
+use crate::support::{finger_event_of, key};
 use crate::view_tree::{
     Action, Model, Values, at, drawn_presses, frame_at, pointer_at, presses, started_app,
 };
-use crate::views_among_wrapped::key;
 
 fn lettered(label: &str) -> Button {
     with_kit_fonts(|fonts| {
