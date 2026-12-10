@@ -8,7 +8,7 @@ prototype answered the questions about the platforms first (`docs/research/scrol
 The scroll view is a view of the kit's view tree, `scroll_view`, built by ticket #332 (spec #308); its first user is
 the kit's list of rows by key on ControlsApp's list page. Under it lies the kit scroller, `KitScroller`, which
 tickets #103 and #104 built for the toolbar's row and the notebook view; the toolbar's row is on the tree (#602), and
-the notebook view's leaf holds one itself (#604). The contract's side is written into
+the notebook view keeps one of its own, held by the shell for its leaf (#604). The contract's side is written into
 `docs/design/host-contract.md`, "Scrolling", which matches this note.
 
 ## Named scrollers in the contract
@@ -174,8 +174,8 @@ the adapters, the test-only crate and the tools from naming a host's scroller.
 ## The kit scroller under it
 
 `interface_kit::KitScroller` turns scrolling into the motion of one region. It is no control: it draws and describes
-nothing, and a scroll view of the tree or a leaf holds it. It hides which of the two ways the host scrolls, so the code above it
-reads one offset.
+nothing, and a scroll view of the tree or a leaf holds it. It hides which of the two ways the host scrolls, so the
+code above it reads one offset.
 
 ```rust
 pub struct KitScroller { /* private */ }
@@ -225,8 +225,8 @@ pub struct KitScrollerResponse { pub taken: bool, pub moved: bool }
   at frames while its next whole pixel is within a refresh and at a wake for that pixel otherwise, so that no frame
   is drawn in which it did not move, stopping at either end and after its last whole pixel. It reads the delta along its own axis, so the row scrolls sideways
   as the notebook does up and down. A finger's drag (a `PointerEvent` of `PointerKind::Finger`) that starts in its
-  region scrolls it too, with momentum after it lifts, as a touch screen needs; a mouse's drag never scrolls a
-  scroll view, as on the Mac. There is no bounce on this side, as now (`docs/not-yet.md`).
+  region scrolls it too, with momentum after it lifts, as a touch screen needs; a mouse's drag never moves a
+  kit scroller, as on the Mac. There is no bounce on this side, as now (`docs/not-yet.md`).
 - **One gesture, one scroller.** With `AppMomentum` the app offers a scroll event to its kit scrollers from the
   top down. A kit scroller takes a gesture that starts in its region only if the gesture's first move is mostly
   along its axis, decides once, and keeps or declines the whole gesture and its momentum; a wheel click with no
@@ -240,16 +240,17 @@ pub struct KitScrollerResponse { pub taken: bool, pub moved: bool }
 - **Whole pixels** are the user's business: `notebook-view` floors the offset as it does today, and `notebook-app`
   draws the notes further up by the rest of the host's offset, floored to a device pixel (below).
 
-It is deep in the codebase design sense: the row and the notebook view each call `place`, `handle_event`,
+It is deep in the codebase design sense: the tree's scroll view and the notebook view each call `place`, `handle_event`,
 `advance` and `offset`, and the two ways of scrolling, the gesture rule, momentum, line units and the request
 bookkeeping stay behind them. Tests reach it through scripts on the test host under either ability, and its own
 tests in `interface-kit`'s test program feed it events and read its requests.
 
 ## What stays the notebook view's own
 
-The notebook view's leaf keeps one `KitScroller`, in the shell it shares with the rest of `notebook-app` (its
-`LeafSharedState`), so that its motion and its place outlive the leaf, which is set up again whenever the sidebars
-move between the desktop's places and the strip. It is named `notebook`, vertical, with its scroll bar shown; its
+The shell (`NotebookShell`) holds one `KitScroller` for the notebook view's leaf, which shares the shell
+(`LeafSharedState`), and places, advances and drains it. The leaf does not hold it itself because the leaf is set up
+again whenever the sidebars move between the desktop's places and the strip, and the scroller's motion and place
+outlive it. It is named `notebook`, vertical, with its scroll bar shown; its
 region is the app area and its content length the notebook height with its margins. On top of it, the notebook's own:
 
 - **The viewport anchor.** `notebook-view` still keeps the viewport offset and the anchor, and `notebook-app` turns

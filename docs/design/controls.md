@@ -37,8 +37,7 @@ implements and no tree that owns them: a control's user holds it, and calls the 
 | `describe(parent, &mut ControlDescriptions)` | Adds its role, label, place and state, and those of its parts (below). |
 
 A control never talks to the host. What it needs of the host comes back in its response, for its user to carry out:
-a haptic, a clipboard read or write, a scroller's requests through `KitScroller::drain_requests`, as now. A control
-that activates gives back a value its user named, such as the key of a menu item, and the user turns it into an
+a haptic, a clipboard read or write. A control that activates gives back a value its user named, such as the key of a menu item, and the user turns it into an
 action; the kit knows no action.
 
 The tests of each control are scripts on a small test app (below, "Scripts"), and the tests in `interface-kit`'s own

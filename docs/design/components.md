@@ -405,7 +405,7 @@ is, such as New Note's, that no view took goes with the focus off the notebook v
 it acts with the focus on a sidebar or the search field.
 It takes the notebook view's scroll through `scroll`, a scroll whose point lies in its rectangle that no view over it
 took (#571), moving the point back into the app area as it does for a hit kind. The shell offers it to the
-notebook view's scroll view first, which hides the toolbar, rests the
+notebook view's kit scroller first, which hides the toolbar, rests the
 chrome, follows storage and moves the scroller, and what that leaves goes to the side panels' `SidePanelsPlace` as the sideways swipe. The leaf
 does not cover the whole app area: on the strip it lies in the middle pane, and at the root its group offset moves it up
 by the part of a point the host's scroller lies past a whole one, leaving that thin a band along the bottom. So a leaf
