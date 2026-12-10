@@ -1,6 +1,10 @@
 use std::path::{Path, PathBuf};
 
-use notebook_test_support::{StoredImageUpdate, run_script, run_script_with_stored_image_update};
+use host_test::TestHost;
+use notebook_test_support::{
+    StoredImageUpdate, run_script, run_script_on, run_script_with_stored_image_update,
+};
+use reactive_values::{CheckSwitch, check_switch};
 
 use crate::support::{new_test_folder, remove_kept_library};
 
@@ -482,6 +486,55 @@ fn a_script_that_counts_instructions_takes_its_steps_as_one_that_does_not() {
             run_script(&script_path("counted-from-launch"), &counted_from_launch),
         ),
         (Ok(()), Ok(()))
+    );
+}
+
+#[test]
+fn only_a_script_that_counts_instructions_launches_with_the_checks_of_derived_values_off() {
+    let scripts = [
+        format!("{SCENE}refresh\n"),
+        format!("{SCENE}refresh\ncount instructions from here\nrefresh\n"),
+        format!("{SCENE}refresh\n"),
+        format!("{SCENE}instructions counted from launch\nrefresh\n"),
+        format!("{SCENE}repeat 1 times, count instructions from here, refresh\n"),
+    ];
+
+    let at_launch_and_after = scripts.map(|text| {
+        let mut at_launch = None;
+        let path = script_path("derived-value-checks");
+        run_script_on(&path, &text, &mut |app, state, _, _| {
+            at_launch = Some(check_switch());
+            Ok(Some(Box::new(TestHost::new(app, state))))
+        })
+        .expect("the script passes");
+        (at_launch, check_switch())
+    });
+
+    let (on, off) = (
+        (Some(CheckSwitch::On), CheckSwitch::On),
+        (Some(CheckSwitch::Off), CheckSwitch::Off),
+    );
+    assert_eq!(at_launch_and_after, [on, off, on, off, off]);
+}
+
+#[test]
+fn a_counted_step_presses_the_control_it_names() {
+    let steps = "refresh\nclick list row 1\nrefresh\nexpect caret at note 1 block 1 offset 0\n";
+    let scene =
+        SCENE.replace("480 by 360", "1200 by 800") + "sidebars at first launch of the app\n";
+    let counted = format!("{scene}refresh\ncount instructions from here\n{steps}");
+
+    assert_eq!(run_script(&script_path("counted-press"), &counted), Ok(()));
+}
+
+#[test]
+fn a_counted_step_that_names_no_control_says_so() {
+    let text = format!("{SCENE}refresh\ncount instructions from here\nclick list row 99\n");
+    let uncounted = format!("{SCENE}refresh\nwait 0 ms\nclick list row 99\n");
+
+    assert_eq!(
+        failure_of("counted-press-of-nothing", &text),
+        failure_of("press-of-nothing", &uncounted)
     );
 }
 

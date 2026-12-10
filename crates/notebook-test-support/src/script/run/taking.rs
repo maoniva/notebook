@@ -1,5 +1,6 @@
 use notebook_model::NoteId;
 
+use crate::script::pointer_place::PointerPlace;
 use crate::script::steps::{InputStep, Step};
 
 use super::{ScriptRun, counted_step, repeating};
@@ -17,9 +18,9 @@ impl ScriptRun {
                 self.counting_instructions = true;
                 Ok(())
             }
-            _ if self.counting_instructions && !step.is_expectation() => {
-                counted_step(|| self.take_one_uncounted(step))
-            }
+            _ if self.counting_instructions && !step.is_expectation() => self
+                .with_place_found(step)
+                .and_then(|step| counted_step(|| self.take_one_uncounted(&step))),
             _ => self.take_one_uncounted(step),
         }
         .and_then(|()| self.note_frame_if_drawn());
@@ -30,7 +31,18 @@ impl ScriptRun {
         taken.and_then(|()| self.check_every_control_labelled())
     }
 
-    fn take_one_uncounted(&mut self, step: &Step) -> Result<(), String> {
+    fn with_place_found(&self, step: &Step) -> Result<Step, String> {
+        match step {
+            Step::Described(step) => self.described_step_at_its_place(step),
+            Step::Input(InputStep::Pointer(pointer_step, place)) => {
+                let at = PointerPlace::At(self.point_of(*place)?);
+                Ok(Step::Input(InputStep::Pointer(*pointer_step, at)))
+            }
+            _ => Ok(step.clone()),
+        }
+    }
+
+    pub(super) fn take_one_uncounted(&mut self, step: &Step) -> Result<(), String> {
         match step {
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),

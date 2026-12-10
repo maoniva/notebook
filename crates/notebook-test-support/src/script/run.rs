@@ -11,7 +11,7 @@ use stored_images::{DrawnImage, StoredImages};
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
-use crate::script::controls_run::check_every_value;
+use crate::script::controls_run::set_value_checks;
 use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
@@ -116,7 +116,7 @@ impl ScriptRun {
             host,
             stored_images,
         } = place;
-        check_every_value();
+        set_value_checks(scene.counting_start.check_switch());
         let line = scene.first_step_line;
         let failure = |message: String| Failure { line, message };
         let save = scene_library_content(scene)?;
