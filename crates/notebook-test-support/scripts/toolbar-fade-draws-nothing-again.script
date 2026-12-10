@@ -4,7 +4,7 @@
 # draw nothing.
 #
 # A double click selects "noon", which draws the notebook view again, and the toolbar floats 8 above it at 241, 222,
-# as in `toolbar-fades`, and the views that take the pointer over its bar and its menu come with it, drawing nothing.
+# as in `toolbar-fades`, and the view that takes the pointer over its bar comes with it, drawing nothing.
 # The notebook view's content is a layer of its own over the whole app area, and the desktop's
 # side panels lie beside it, each a layer of its own that draws nothing here, since the sidebars are closed.
 
@@ -19,7 +19,7 @@ click at 398 279
 click at 398 279
 refresh
 expect toolbar opacity 255
-expect drawn again notebook view, toolbar bar, toolbar input, toolbar bar input, toolbar menu input
+expect drawn again notebook view, toolbar bar, toolbar input, toolbar bar input
 expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0
 
 press keys for cancel

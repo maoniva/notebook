@@ -2,7 +2,7 @@ use drawing::Colour;
 use geometry::{Rect, Scaling};
 use host_contract::PlatformPasteControl;
 use interface_kit::{ControlDescriptions, PlacedRow};
-use notebook_toolbar::{Toolbar, ToolbarComingAndGoing};
+use notebook_toolbar::{MoreMenu, Toolbar, ToolbarComingAndGoing};
 
 use super::NotebookShell;
 use super::toolbar::DrawnToolbarControl;
@@ -15,11 +15,13 @@ impl NotebookShell {
             .map_or_else(PlacedRow::hidden, Toolbar::placed_bar)
     }
 
-    /// The toolbar's open menu as its view draws it, while the toolbar is drawn.
+    /// The toolbar's open menu, while the toolbar is placed or still drawn.
     #[must_use]
-    pub fn toolbar_placed_menu(&self) -> PlacedRow {
-        self.drawn_toolbar_parts()
-            .map_or_else(PlacedRow::hidden, Toolbar::placed_menu)
+    pub fn toolbar_open_menu(&self) -> Option<MoreMenu> {
+        self.placed_toolbar_parts()
+            .or_else(|| self.drawn_toolbar_parts())?
+            .open_menu()
+            .cloned()
     }
 
     /// How the toolbar comes and goes, and the point it grows from.
@@ -39,20 +41,14 @@ impl NotebookShell {
             .map_or_else(PlacedRow::hidden, Toolbar::placed_bar)
     }
 
-    /// The toolbar's open menu where it takes the pointer, while it is placed, drawn or not.
-    #[must_use]
-    pub fn toolbar_input_menu(&self) -> PlacedRow {
-        self.placed_toolbar_parts()
-            .map_or_else(PlacedRow::hidden, Toolbar::placed_menu)
-    }
-
-    /// Whether the toolbar is placed beside the selection, when it takes the pointer over its bar and its open menu.
+    /// Whether the toolbar is placed beside the selection, when it takes the pointer over its bar and presses on its
+    /// open menu.
     #[must_use]
     pub const fn toolbar_placed(&self) -> bool {
         self.toolbar.placed
     }
 
-    /// The toolbar's controls and its open menu's, while it is placed.
+    /// The toolbar's controls, while it is placed.
     #[must_use]
     pub fn toolbar_descriptions(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();

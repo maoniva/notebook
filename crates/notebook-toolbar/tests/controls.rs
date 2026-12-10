@@ -7,8 +7,7 @@ use interface_kit::Theme;
 use notebook_editor::{NamedAction, action_named};
 use notebook_model::{Formats, Kind};
 use notebook_toolbar::{
-    FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, SelectionHolds, Toolbar, ToolbarResponse,
-    ToolbarState,
+    FINGER_CONTROLS, MOUSE_CONTROLS, SelectionHolds, Toolbar, ToolbarResponse, ToolbarState,
 };
 use text_layout::Fonts;
 
@@ -228,7 +227,7 @@ fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
 }
 
 #[test]
-fn the_more_control_opens_a_menu_whose_item_asks_for_the_edit_menu_and_closes_it() {
+fn the_more_control_opens_a_menu_8_below_the_bar_which_a_press_on_the_bar_closes() {
     let (mut toolbar, _) = toolbar_for(
         PointerKind::Finger,
         EditMenu::OnRequest("Open iOS Menu"),
@@ -237,12 +236,12 @@ fn the_more_control_opens_a_menu_whose_item_asks_for_the_edit_menu_and_closes_it
     let opened = press_control(&mut toolbar, PointerKind::Finger, "more");
     assert_eq!(opened.action, None);
     assert!(opened.redraw);
-    let menu_item = toolbar.control_rects().last().copied();
-    assert_eq!(menu_item.map(|(name, _)| name), Some(OPEN_EDIT_MENU));
-    let asked = press_control(&mut toolbar, PointerKind::Finger, OPEN_EDIT_MENU);
-    assert!(asked.edit_menu_asked && asked.taken);
-    assert_ne!(
-        toolbar.control_rects().last().map(|(name, _)| *name),
-        Some(OPEN_EDIT_MENU)
-    );
+    let menu = toolbar.open_menu().expect("an open menu").clone();
+    assert_eq!(menu.item.label(), "Open iOS Menu");
+    assert_eq!(menu.rect().size, Size::new(145.0, 50.0));
+    assert!((menu.top_left.y - 78.0).abs() < f32::EPSILON);
+    assert!((menu.top_left.x - 451.0).abs() < f32::EPSILON, "{menu:?}");
+
+    press_control(&mut toolbar, PointerKind::Finger, "bold");
+    assert_eq!(toolbar.open_menu(), None);
 }

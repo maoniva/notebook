@@ -1,0 +1,56 @@
+# The more menu closes on a press anywhere outside it: on another control of the toolbar, which the press still works,
+# and on the text, which the platform takes, so that the toolbar stays as it is. A press let go away from its item
+# leaves it open. A toolbar that hid with its menu open shows again with it closed, even while it still shrinks away.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+wait 300 ms
+refresh
+move scroller "toolbar row" to 499 settled
+refresh
+tap menu button "More"
+refresh
+expect menu "More" holds menu item "Open iOS Menu"
+
+finger down on menu item "Open iOS Menu"
+finger moves to 295 460
+finger up at 295 460
+refresh
+expect menu "More" holds menu item "Open iOS Menu"
+expect edit menus shown 0
+
+expect hit kind at 100 372 text
+tap at 100 372
+refresh
+expect no menu "More"
+expect toolbar at 16 299 358 by 50
+
+tap menu button "More"
+refresh
+expect menu "More" holds menu item "Open iOS Menu"
+tap segment "Large Heading"
+expect note 1 blocks large heading "Lunch with Sam on March 14 at noon."
+refresh
+expect no menu "More"
+expect menu button "More" is plain
+
+tap menu button "More"
+refresh
+expect menu "More" holds menu item "Open iOS Menu"
+platform starts dragging the selection
+refresh
+wait 30 ms
+refresh
+platform stops dragging the selection
+refresh
+expect toolbar at 16 293 358 by 50
+expect no menu "More"
+expect menu button "More" is plain

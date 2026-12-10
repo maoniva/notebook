@@ -90,6 +90,7 @@ enum AppNews {
     WrittenDaySet(CalendarDay),
     NoteActionsDialogAnswered(DialogAnswer),
     ToolbarPointer(PointerEvent, HostTime),
+    EditMenuAsked,
     AnyPointer(PointerEvent, HostTime),
     StripPanStarted(HostTime),
     StripSettled(usize, HostTime),
@@ -178,6 +179,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::ToolbarPointer(pointer, time) => {
             shell.borrow_mut().take_toolbar_pointer(&pointer, time);
         }
+        AppNews::EditMenuAsked => shell.borrow_mut().ask_for_edit_menu(),
         AppNews::AnyPointer(pointer, time) => shell.borrow_mut().follow_any_pointer(&pointer, time),
         AppNews::StripPanStarted(time) => shell.borrow_mut().start_strip_pan(time),
         AppNews::StripSettled(pane, time) => shell.borrow_mut().settle_strip(pane, time),

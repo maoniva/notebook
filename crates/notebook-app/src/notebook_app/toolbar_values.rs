@@ -1,6 +1,6 @@
 use host_contract::PlatformPasteControl;
 use interface_kit::{BarComing, ControlDescriptions, PlacedRow, bar_coming};
-use notebook_toolbar::{ToolbarComingAndGoing, ToolbarProps};
+use notebook_toolbar::{MoreMenu, ToolbarComingAndGoing, ToolbarProps};
 use part_timing::time_part;
 use reactive_values::Reactive;
 
@@ -12,13 +12,12 @@ const TOOLBAR_DESCRIPTIONS: &str = "toolbar_descriptions";
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ToolbarValues {
     bar: Reactive<PlacedRow>,
-    menu: Reactive<PlacedRow>,
+    menu: Reactive<Option<MoreMenu>>,
     coming_progress: BarComing,
     coming_motion: Reactive<ToolbarComingAndGoing>,
     paste_control: Reactive<Option<PlatformPasteControl>>,
     takes_pointer: Reactive<bool>,
     input_bar: Reactive<PlacedRow>,
-    input_menu: Reactive<PlacedRow>,
     described: Reactive<ControlDescriptions>,
 }
 
@@ -29,7 +28,7 @@ impl ToolbarValues {
         let shell = shell.borrow();
         Self {
             bar: Reactive::new("toolbar placed bar", shell.toolbar_placed_bar()),
-            menu: Reactive::new("toolbar placed menu", shell.toolbar_placed_menu()),
+            menu: Reactive::new("toolbar open menu", shell.toolbar_open_menu()),
             coming_progress: coming,
             coming_motion: Reactive::new(
                 "toolbar coming and going",
@@ -38,19 +37,17 @@ impl ToolbarValues {
             paste_control: Reactive::new("toolbar paste control", shell.paste_control_drawn()),
             takes_pointer: Reactive::new("toolbar takes pointer", shell.toolbar_placed()),
             input_bar: Reactive::new("toolbar input bar", shell.toolbar_input_bar()),
-            input_menu: Reactive::new("toolbar input menu", shell.toolbar_input_menu()),
             described: Reactive::new("toolbar described", shell.toolbar_descriptions()),
         }
     }
 
     pub(super) fn stamp(self, shell: &NotebookShell) {
         self.bar.set(shell.toolbar_placed_bar());
-        self.menu.set(shell.toolbar_placed_menu());
+        self.menu.set(shell.toolbar_open_menu());
         self.coming_motion.set(shell.toolbar_coming_and_going());
         self.paste_control.set(shell.paste_control_drawn());
         self.takes_pointer.set(shell.toolbar_placed());
         self.input_bar.set(shell.toolbar_input_bar());
-        self.input_menu.set(shell.toolbar_input_menu());
         self.described.set(time_part(TOOLBAR_DESCRIPTIONS, || {
             shell.toolbar_descriptions()
         }));
@@ -65,9 +62,9 @@ impl ToolbarValues {
             paste_control: self.paste_control,
             takes_pointer: self.takes_pointer,
             input_bar: self.input_bar,
-            input_menu: self.input_menu,
             described: self.described,
             pointer: AppNews::ToolbarPointer,
+            edit_menu_asked: || AppNews::EditMenuAsked,
         }
     }
 }

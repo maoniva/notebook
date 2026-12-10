@@ -24,6 +24,10 @@ impl NotebookShell {
     ) -> EventOutcome {
         let toolbar_shown_at_down = self.model.toolbar() == ToolbarShowing::Shown;
         self.hide_toolbar_for_finger_press(&pointer);
+        let toolbar_still_shown = self.model.toolbar() == ToolbarShowing::Shown;
+        if pointer.phase == PointerPhase::Down && toolbar_still_shown {
+            self.close_more_menu();
+        }
         if let Some(outcome) = self.new_note_control_takes_pointer(&pointer, time) {
             return outcome;
         }

@@ -15,12 +15,15 @@ The toolbar is drawn by views of the kit's view tree (#337), set up by `notebook
 function of `ToolbarProps`, as a component named `toolbar` among the root's children, over the notebook view and the
 sidebars:
 
-- **The bar and its open menu** are each the kit's row of controls as a view, `interface_kit::bar_row`: one named
-  `toolbar bar` and one named `toolbar menu`, each laid at its place in the app area and as large as its row, drawing
-  the row in its own coordinates from a reactive value of a `PlacedRow`, the row placed at its own origin beside where
-  it floats. A row is compared by how each control looks, so a press let go away from its control, which draws nothing
-  new, changes nothing, and a still row forgets the time it was last advanced to. Each is `None` while the toolbar is
-  not drawn, so a gone toolbar's views draw nothing.
+- **The bar** is the kit's row of controls as a view, `interface_kit::bar_row`, named `toolbar bar`, laid at its place
+  in the app area and as large as its row, drawing the row in its own coordinates from a reactive value of a
+  `PlacedRow`, the row placed at its own origin beside where it floats. A row is compared by how each control looks,
+  so a press let go away from its control, which draws nothing new, changes nothing, and a still row forgets the time
+  it was last advanced to. It is `None` while the toolbar is not drawn, so a gone toolbar's views draw nothing.
+- **Its open menu** is the kit's bar of one button (`interface_kit::bar`), named `more menu`, set up while the menu is
+  open and the toolbar is placed or still drawn. It is all of the toolbar to the host (`HitKind::Toolbar`), describes
+  itself as a menu labelled "More", and is out of the person's reach while the toolbar is hidden but still drawn.
+  Its button's press comes to the shell as `AppNews::EditMenuAsked`.
 - **Its coming and going** is an animation view around both, `toolbar animation`, which fades and scales their group
   by the kit's animated value of how far the toolbar has come, `BarComing` (`docs/design/components.md`,
   "Animation"), and the point it grows from: so a fade or a grow draws nothing again, and the animation declares a
@@ -30,15 +33,15 @@ sidebars:
 - **The paste control's slot** is a view of no size the toolbar holds, the kit's `paste_control_slot`, which emits the
   slot of the platform's paste control at the end of the root's list, with the toolbar's opacity, scaling and colours,
   on a host whose paste control is the platform's (#341).
-- **Its input** is a view over the bar, `toolbar bar input`, and one over the open menu, `toolbar menu input`, inside
-  `toolbar input`, shown while the toolbar is placed beside the selection, drawn or not. Each follows the pointer
-  (`View::on_pointer`, `docs/design/components.md`, "Events and the focus") and says the toolbar lies under it, and
-  `toolbar input` describes the toolbar's controls (`View::describe_from`). The pointer's events over them come to the
-  shell as `AppNews::ToolbarPointer`, which hands them to `notebook_toolbar::Toolbar`, a plain type the shell keeps
-  that holds the hovering, holding and pressing, the row's scrolling, the more menu, the placement and the state. A
-  scroll over the toolbar still comes through the notebook view's input (`docs/not-yet.md`). The shell stamps the bar, the menu, the toolbar's growth and the paste
-  control's place into the root's values after each event and each frame's advance, and moves `BarComing` as the
-  toolbar shows and hides.
+- **Its input** is a view over the bar, `toolbar bar input`, inside `toolbar input`, shown while the toolbar is placed
+  beside the selection, drawn or not. It follows the pointer (`View::on_pointer`, `docs/design/components.md`, "Events
+  and the focus") and says the toolbar lies under it, and `toolbar input` describes the toolbar's controls
+  (`View::describe_from`). The pointer's events over it come to the shell as `AppNews::ToolbarPointer`, which hands
+  them to `notebook_toolbar::Toolbar`, a plain type the shell keeps that holds the hovering, holding and pressing, the
+  row's scrolling, whether the more menu is open, the placement and the state. A scroll over the toolbar still comes
+  through the notebook view's input (`docs/not-yet.md`). The shell stamps the bar, the menu, the toolbar's growth and
+  the paste control's place into the root's values after each event and each frame's advance, and moves `BarComing` as
+  the toolbar shows and hides.
 
 ## When it shows with a finger
 
@@ -221,8 +224,9 @@ Either way:
   other display item changes. The iOS host gives the platform's paste control the same scaling as its view's transform.
 - A motion starts with the first frame after the toolbar shows or hides.
 - While it goes it stays where it was, showing what it showed, and **takes no press**: the pointer and a finger reach
-  what is under it, the platform's paste control takes no touch, and `HitKind::Toolbar` is not answered over it. Its
-  row and menu go back to their start when it is shown again after it has gone wholly.
+  what is under it, the platform's paste control takes no touch, and `HitKind::Toolbar` is not answered over it. Its row
+  goes back to its start when it is shown again after it has gone wholly, and its menu is closed whenever it is shown
+  again.
 - The app asks for frames only while it comes or goes, and draws nothing more once it is still.
 
 ## What a press on Cut, Copy or Paste does to it
@@ -292,11 +296,12 @@ From the leading end, with dividers (`|`) between groups:
   frame, so the app asks for frames only while it slides.
 - **Undo and redo** are on a finger's toolbar only, since a phone has no keys for them, and are disabled while there is
   no step to undo or redo.
-- **More** opens a small menu by the toolbar: its items as worded controls on the same glass, 8 below the bar with
-  its right end at the more control's when it fits, and 8 above the bar otherwise. It holds the item that opens the platform's edit menu, named by the host
-  (`HostAbilities::edit_menu`, below), such as "Open iOS Menu". On a host with no such menu the menu would be empty,
-  so the more control and its divider are left out. A press on an item runs it and closes the menu; a press anywhere
-  else, or the toolbar hiding, closes it too.
+- **More** opens a small menu by the toolbar: its items as worded controls on the same glass, 8 below the bar with its
+  right end at the more control's when it fits, and 8 above the bar otherwise. It holds the item that opens the
+  platform's edit menu, named by the host (`HostAbilities::edit_menu`, below), such as "Open iOS Menu". On a host with
+  no such menu the menu would be empty, so the more control and its divider are left out. A press on an item runs it
+  and closes the menu; a press anywhere else closes it too, and a toolbar that hid with the menu open shows again with
+  it closed.
 - Left out of the Swift toolbar, as Phase 1 has no such feature: transcribing photos, and "Split Note Here" in the
   more menu.
 

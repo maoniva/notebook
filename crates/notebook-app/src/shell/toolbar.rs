@@ -6,7 +6,7 @@ use host_contract::{
 };
 use interface_kit::{BarMotion, Theme};
 use notebook_editing::FRAGMENT_FORMAT;
-use notebook_editor::{Action, NamedAction, TextUnitsAt, ToolbarShowing, formats_throughout};
+use notebook_editor::{Action, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
@@ -14,6 +14,7 @@ use notebook_toolbar::{
 };
 
 mod coming_and_going;
+mod more_menu;
 
 use super::NotebookShell;
 use crate::caret_placing::NotesShift;
@@ -194,16 +195,13 @@ impl NotebookShell {
         if response.redraw {
             self.requests.push(HostRequest::Frame);
         }
-        if response.edit_menu_asked {
-            return Some(self.apply_action(Action::Named(NamedAction::ShowEditMenu), time));
-        }
         if let Some(action) = response.action {
             return Some(self.run_action(action, time));
         }
         response.taken.then_some(EventOutcome::Handled)
     }
 
-    /// Takes a pointer's event that the toolbar's views followed, as the toolbar's bar and menu take it.
+    /// Takes a pointer's event that the toolbar's views followed, as the toolbar's bar takes it.
     pub fn take_toolbar_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         if self.toolbar_takes_pointer(pointer, time).is_some() {
             self.remember_selection_head_note();
@@ -232,6 +230,9 @@ impl NotebookShell {
             let gone = !coming.bar().is_shown();
             if wanted && gone && coming.look.opacity == 0 {
                 toolbar.hide();
+            }
+            if wanted && (!shown.placed || coming.hidden_since_last_frame) {
+                toolbar.close_menu();
             }
             toolbar.advance(time);
         }
