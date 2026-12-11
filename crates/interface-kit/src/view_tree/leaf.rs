@@ -86,6 +86,12 @@ pub trait Leaf<A>: 'static {
     /// Draws the leaf into `display_list`, in its own coordinates.
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList);
 
+    /// Whether measuring and drawing is all it does, as of words, so that the kit's walks of what the leaves ask for,
+    /// describe and follow may leave it out. A leaf that answers yes implements nothing else.
+    fn only_draws(&self) -> bool {
+        false
+    }
+
     /// Whether the leaf is at rest; the kit asks the host for frames while any leaf is not.
     fn is_still(&self) -> bool {
         true
@@ -334,6 +340,10 @@ impl TextLeaf {
 }
 
 impl<A> Leaf<A> for TextLeaf {
+    fn only_draws(&self) -> bool {
+        true
+    }
+
     fn measure(&self) -> Size {
         self.laid_out.with(|layout| {
             Size::new(
@@ -369,6 +379,10 @@ impl CutTextLeaf {
 }
 
 impl<A> Leaf<A> for CutTextLeaf {
+    fn only_draws(&self) -> bool {
+        true
+    }
+
     fn measure(&self) -> Size {
         Size::new(0.0, f32::from(self.look.paragraph.line_height))
     }

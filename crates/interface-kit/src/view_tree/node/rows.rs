@@ -327,7 +327,7 @@ impl<A: Clone + 'static> Node<A> {
         let mounting = Mounting {
             frame: self.frame,
             time: self.frame.time.get_untracked_for_kit(),
-            host_state: inside.host_state,
+            host_state: inside.host_state.state,
         };
         let mut kept: HashMap<u64, Self> = self
             .children
@@ -453,6 +453,9 @@ impl<A: Clone + 'static> Node<A> {
     /// Lets each list take the reveal its app asked for since it last took one, at `time`, and says whether any
     /// started.
     pub fn take_reveals(&self, time: HostTime) -> bool {
+        if self.holds_plain_views_only {
+            return false;
+        }
         let mut started = match (&self.list, &self.scroller) {
             (Some(list), Some(scroller)) => list.take_reveal(time, scroller, self.rect.size),
             _ => false,

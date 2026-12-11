@@ -26,7 +26,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         set_up: impl FnOnce(&M) -> Option<(HostTime, T)>,
         put_back: impl FnOnce(&M, T, &mut DisplayList),
     ) -> Option<DisplayList> {
-        let state = self.state?;
+        let state = self.host_state.state?;
         let (time, kept) = set_up(self.model())?;
         let frame_time = self.frame.time.get();
         self.stamp_and_lay_out_at(time);
@@ -55,7 +55,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         set_current_frame_time(self.frame.time, self.now);
         self.frame.time.set(time);
         self.stamp();
-        if let Some(state) = self.state {
+        if let Some(state) = self.host_state.state {
             self.lay_out(state.area.size, state.area.scale.0);
         }
     }

@@ -37,6 +37,7 @@ mod leaf_requests;
 mod overlays;
 mod panned_panes;
 mod paste_control;
+mod plain_views;
 mod pointer_takers;
 mod pressing;
 mod reach;
@@ -51,7 +52,7 @@ pub use focus_and_keys::{KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
 use kept_branches::KeptBranch;
 use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
-pub use laying_out::{ParentPlace, compute_layout};
+pub use laying_out::{HostStateSeen, ParentPlace, compute_layout};
 use overlays::NodeOverlay;
 use reach::NodeReach;
 pub use rows::NodeList;
@@ -87,6 +88,9 @@ pub struct Node<A> {
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
     last_shown_focus: Cell<LastShownFocus>,
     last_hovered: Cell<bool>,
+    left_by_pointer: Cell<bool>,
+    holds_plain_views_only: bool,
+    shows_focus_inside: bool,
     frame: FrameValues,
     path: u64,
     layering: NodeLayering,
@@ -255,14 +259,21 @@ impl<A: Clone + 'static> Node<A> {
     pub fn mount(mut view: View<A>, frame: FrameValues, path: u64) -> Self {
         let keeps_branch =
             !view.scope_owners.is_empty() || (path != ROOT_PATH && !view.children.is_empty());
+        let is_plain = plain_views::is_plain(&view);
+        let shows_focus = !is_plain || view.description.is_some();
         let rows = view.rows.take().map(NodeRows::new);
         let looks = Rc::new(std::mem::take(&mut view.looks));
         let values = NodeValues::in_scope(ValuesOf::of(&mut view, frame, rows.as_ref(), &looks));
+        let children = Self::mount_children(view.children, frame, path);
         Self {
             name: view.name,
             style: view.style,
             styled: values.styled,
-            children: Self::mount_children(view.children, frame, path),
+            shows_focus_inside: shows_focus
+                || children.iter().any(|child| child.shows_focus_inside),
+            holds_plain_views_only: is_plain
+                && children.iter().all(|child| child.holds_plain_views_only),
+            children,
             measured: values.measured,
             measured_size: None,
             leaf: view.leaf,
@@ -276,6 +287,7 @@ impl<A: Clone + 'static> Node<A> {
             shown_focus_ring: values.shown_focus_ring,
             last_shown_focus: Cell::default(),
             last_hovered: Cell::default(),
+            left_by_pointer: Cell::default(),
             frame,
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),

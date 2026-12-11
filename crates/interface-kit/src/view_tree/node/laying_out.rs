@@ -20,8 +20,28 @@ pub struct ParentPlace {
     pub layer_drawn: Point,
     pub shown: Rect,
     pub scale: f32,
-    pub host_state: Option<HostState>,
+    pub host_state: HostStateSeen,
     pub out_of_reach: bool,
+}
+
+/// The host's state, once the host has started the app, and how many times it has changed, which tells two apart.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HostStateSeen {
+    pub state: Option<HostState>,
+    pub changes: u64,
+}
+
+impl PartialEq for HostStateSeen {
+    fn eq(&self, other: &Self) -> bool {
+        self.changes == other.changes
+    }
+}
+
+impl HostStateSeen {
+    pub fn follow(&mut self, state: HostState) {
+        self.state = Some(state);
+        self.changes += 1;
+    }
 }
 
 impl ParentPlace {
@@ -222,7 +242,7 @@ impl<A: Clone + 'static> Node<A> {
             .expect("a mounted view's layout node is in the layout tree");
         self.place_scroller(
             Size::new(laid_out.size.width, laid_out.size.height),
-            parent.host_state.map(|state| state.abilities.scrolling),
+            parent.host_state.state,
             if out_of_reach {
                 Rect::default()
             } else {

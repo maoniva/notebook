@@ -3,14 +3,15 @@ use std::time::Duration;
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
-    App, Frame, HostEvent, HostEventKind, HostRequest, HostState, HostTime, Key, PasteControl,
-    PlatformViewSlot, PointerPhase, ScrollAxis, ScrollBar, ScrollerMotion, ScrollerName, Scrolling,
+    App, Frame, HostEvent, HostEventKind, HostRequest, HostState, HostTime, Key, NamedKey,
+    PasteControl, PlatformViewSlot, PointerPhase, ScrollAxis, ScrollBar, ScrollerMotion,
+    ScrollerName, Scrolling,
 };
 use interface_kit::{
     ControlId, ControlSizes, DrawContext, Ease, Easing, Goal, KitApp, KitParts, Leaf, ListLook,
     ListRows, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, PasteControlLook,
-    Picture, RowGlide, RowSwipe, ScrollViewOptions, Style, View, animated, column, component, leaf,
-    list, menu, scroll_view,
+    Picture, Role, RowGlide, RowSwipe, ScrollViewOptions, Style, View, animated, column, component,
+    leaf, list, menu, scroll_view,
 };
 use part_timing::{part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts};
 use reactive_values::{
@@ -19,7 +20,7 @@ use reactive_values::{
 
 use crate::bar_segments::type_at;
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::finger_event_of;
+use crate::support::{finger_event_of, key, mouse};
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, rect, sized, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -703,6 +704,105 @@ fn a_branch_whose_host_scroller_settles_past_its_end_is_visited_and_put_back_wit
 
     assert_eq!((dragged, settled), (Some(-140.0), Some(-110.0)));
     assert_eq!(after, Vec::<&str>::new());
+}
+
+#[test]
+fn a_branch_at_rest_is_laid_out_again_for_a_host_that_starts_to_scroll_itself() {
+    let mut app = started(beside_a_host_scrolled_branch, Scrolling::AppMomentum);
+    let scrollers_set = |app: &mut KitApp<Model, Values, Change>| {
+        let mut requests = Vec::new();
+        app.drain_requests(&mut requests);
+        (requests.iter())
+            .filter(|request| matches!(request, HostRequest::SetScroller(_)))
+            .count()
+    };
+    let before = scrollers_set(&mut app);
+
+    let mut host_state = state(Size::new(200.0, 100.0), 1.0);
+    host_state.abilities.scrolling = Scrolling::HostScroller;
+    app.handle_event(at(10, HostEventKind::StateChanged(host_state)));
+    app.draw_frame(frame_at(20));
+
+    assert_eq!((before, scrollers_set(&mut app)), (0, 1));
+}
+
+fn row_with_a_mark_on_hover(_: u64, _: Reactive<u64>, values: Values) -> View<Change> {
+    column((column(())
+        .style(sized(10.0, 10.0))
+        .draw_from(values.shade_inside, |shade, context, display_list| {
+            fill_shade(*shade, context, display_list);
+        })
+        .shown_while_row_hovered(),))
+    .style(sized(100.0, 20.0))
+}
+
+fn beside_plain_rows(values: &Values) -> View<Change> {
+    beside(values, component("plain rows", *values, plain_rows))
+}
+
+fn plain_rows(values: Values) -> View<Change> {
+    list(
+        "rows",
+        Reactive::new("two rows", vec![1, 2]),
+        ListRows {
+            key_of: |key| *key,
+            props: values,
+            set_up: row_with_a_mark_on_hover,
+            on_press: None,
+            on_menu: None,
+        },
+        ListLook {
+            scroller: ScrollerName("rows"),
+            room_above: 0.0,
+            room_below: 0.0,
+            sizes: ControlSizes::MOUSE,
+        },
+    )
+    .describe(Role::List, "Rows")
+    .style(sized(100.0, 80.0))
+}
+
+#[test]
+fn a_mark_shown_while_its_row_is_hovered_shows_in_the_row_the_pointer_is_over_and_goes_as_it_leaves()
+ {
+    let mut app = started(beside_plain_rows, Scrolling::AppMomentum);
+
+    type_at(&mut app, 5, "o");
+
+    let marks = [75.0, 30.0, 75.0, 95.0].map(|down| {
+        app.handle_event(at(
+            10,
+            HostEventKind::Pointer(mouse(PointerPhase::Move, 50.0, down)),
+        ));
+        (places_of_shade(&app.draw_frame(frame_at(20)), 0).iter())
+            .map(|place| place.origin.y)
+            .collect::<Vec<f32>>()
+    });
+
+    assert_eq!(marks, [vec![68.0], vec![10.0], vec![68.0], vec![]]);
+}
+
+fn rings_among(display_list: &DisplayList) -> usize {
+    (display_list.items().iter())
+        .map(|item| match item {
+            DisplayItem::StrokePath { .. } => 1,
+            DisplayItem::Group(group) => rings_among(&group.items),
+            DisplayItem::Clip { items, .. } => rings_among(items),
+            _ => 0,
+        })
+        .sum()
+}
+
+#[test]
+fn the_ring_is_drawn_on_the_undescribed_row_the_keys_are_on() {
+    let mut app = started(beside_plain_rows, Scrolling::AppMomentum);
+    let before = rings_among(&app.draw_frame(frame_at(10)).display_list);
+
+    key(&mut app, 20, NamedKey::Tab);
+    key(&mut app, 30, NamedKey::ArrowDown);
+    let after = rings_among(&app.draw_frame(frame_at(40)).display_list);
+
+    assert_eq!((before, after), (0, 1));
 }
 
 fn menu_view(values: Values) -> View<Change> {
