@@ -466,8 +466,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         time_part(DRAIN_REQUESTS, || {
+            let written = self
+                .lent_document
+                .as_ref()
+                .is_some_and(|document| document.written);
             self.take_written_text_input();
-            self.tell_text_input_of_changes();
+            self.tell_text_input_of_changes(written);
             self.take_requests_of_leaves_and_scrollers();
             self.requests.drain_host_requests(requests);
         });

@@ -363,7 +363,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn tell_text_input_of_changes(&mut self) {
+    pub(super) fn tell_text_input_of_changes(&mut self, after_its_own_write: bool) {
         let Some(taker) = self.text_input_taker else {
             return;
         };
@@ -381,7 +381,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             let moved = taker
                 .first_caret_rect_told
                 .zip(first_caret_rect_now)
-                .is_some_and(|(told, now)| told != now);
+                .is_some_and(|(told, now)| told != now && !after_its_own_write);
             let changes = leaf.text_input_changed();
             if moved || changes.is_some() {
                 let changes = changes.unwrap_or_default();
