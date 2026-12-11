@@ -52,6 +52,7 @@ case "$step" in
       sleep 0.6
       [ ! -e "$(data)/Documents/state.json" ] || break
     done
+    [ -e "$(data)/Documents/state.json" ] || { echo "the app wrote no state.json when asked for its state" >&2; exit 1; }
     cp "$(data)/Documents/state.json" "$1.json"
     ;;
   shot)

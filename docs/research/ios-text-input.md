@@ -149,11 +149,11 @@ those a lease that ran out cut off. s24, typing into the notes sidebar's search 
 
 ## With every screen on the component kit and the old controls deleted, 10 December 2026
 
-#344 ran the scenarios with the platform's views as slots in one display list, at `6f911611` with a log of each frame's
-stretches, and s24 to s26 again at `ab569693`, whose fix (below) touches them. s25, typing into a dialog's field, and
-s26, a press of the paste control and a pan of the strip with a word selected, are new with it. The frame log of one of the
-batches says 1126 frames were drawn in two stretches, under the platform's selection views and over them, and 24 in
-one, when no view of the platform's was placed.
+#344 ran the scenarios with the platform's views as slots in one display list, at `afb04b9e` with a log of each frame's
+stretches, and s24 to s26 again at `ffa5e9ac`, whose fix (below) touches them. s25, typing into a dialog's field, and
+s26, a press of the paste control and a pan of the strip with a word selected, are new with it. The frame log kept
+from the first batch says 1126 frames were drawn in two stretches, under the platform's selection views
+and over them, and 24 in one, when no view of the platform's was placed.
 
 | Scenario | Result |
 |---|---|

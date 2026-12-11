@@ -1507,9 +1507,11 @@ holding.
 ### With every screen on the component kit and the old controls deleted
 
 Measured on 10 December 2026 by `tools/speed-mac.sh` (#344), three runs at one sitting, on the same M1 Mac, display
-and library, at commit `ab569693` of `phase-3.2-component-kit`'s ticket #344: every screen the kit's views, the
+and library, at commit `ffa5e9ac` of `phase-3.2-component-kit`'s ticket #344: every screen the kit's views, the
 platform's views slots in one display list. The load average was 3.5 before the runs and 2.9 after them. Every run
-exited 0 with every budget holding.
+exited 0 with every budget holding. The three `MAC_SCROLLING_*` budgets, which #75 set against `NSTextView`, were not
+measured again. `livetree task drive` at the same commit passed 191 scripts on the Mac app and failed none, with 382 not
+run there.
 
 | What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
 |---|---|---|---|
@@ -1832,7 +1834,7 @@ recorded no problem. The load average was 3.6 at the end, 6.9 over 15 minutes.
 ### With every screen on the component kit and the old controls deleted
 
 Measured on 10 December 2026 by #344 on the same M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro, by three runs of
-`tools/measuring-simulator.sh` at commit `ab569693`: the same pass as #338's, above, each run a first launch after an
+`tools/measuring-simulator.sh` at commit `ffa5e9ac`: the same pass as #338's, above, each run a first launch after an
 install, with the warm-up. Each run held both budgets and recorded no problem. The load average was 2.7 at the end,
 9.4 over 15 minutes.
 
@@ -1851,7 +1853,8 @@ install, with the warm-up. Each run held both budgets and recorded no problem. T
 - The warm-up's slowest step fell from 397 to 469 ms because each view is now drawn first on a thread of its own
   (#521), as "Each view readied on a thread of its own", above, records.
 - Splitting a frame's display list at its slots into its two stretches took at most 0.020 ms, the median 0.004, over
-  1411 frames of the text input scenarios, by the frame log's `stretches` line (#344). A renderer that draws only the
+  1411 frames of the text input scenarios, the 1150 of the log `docs/research/ios-text-input.md` counts and 261 of a
+  run while s25 and s26 were being written, by the frame log's `stretches` line (#344). A renderer that draws only the
   items between two slots would save no more than that, so the split stays as it is.
 
 ## Scrolling on the Mac

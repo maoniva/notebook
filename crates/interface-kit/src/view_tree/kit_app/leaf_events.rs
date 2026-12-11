@@ -24,7 +24,7 @@ use crate::view_tree::view::PressSends;
 #[derive(Clone, Copy)]
 pub(super) struct TextInputTaker {
     control: ControlId,
-    place_told: Option<Rect>,
+    first_caret_rect_told: Option<Rect>,
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -313,7 +313,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         self.text_input_taker = taking.map(|control| TextInputTaker {
             control,
-            place_told: None,
+            first_caret_rect_told: None,
         });
         self.lent_document = None;
     }
@@ -371,22 +371,24 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             let Some((leaf, place)) = self.leaf_of_input_control(taker.control) else {
                 return;
             };
-            let place_now = leaf
+            let first_caret_rect_now = leaf
                 .text_input()
                 .map(|document| moved_to_place(document.caret_rect(InputOffset(0)), place));
             self.text_input_taker = Some(TextInputTaker {
-                place_told: place_now,
+                first_caret_rect_told: first_caret_rect_now,
                 ..taker
             });
-            let moved = taker.place_told.is_some() && taker.place_told != place_now;
-            let changes = leaf.text_input_changed().or_else(|| {
-                moved.then_some(InputChanges {
-                    text: false,
-                    selection: false,
-                    geometry: true,
-                })
-            });
-            if let Some(changes) = changes {
+            let moved = taker
+                .first_caret_rect_told
+                .zip(first_caret_rect_now)
+                .is_some_and(|(told, now)| told != now);
+            let changes = leaf.text_input_changed();
+            if moved || changes.is_some() {
+                let changes = changes.unwrap_or_default();
+                let changes = InputChanges {
+                    geometry: changes.geometry || moved,
+                    ..changes
+                };
                 self.requests
                     .request(HostRequest::TextInput(TextInputRequest::Changed(changes)));
             }
