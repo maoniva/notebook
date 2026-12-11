@@ -199,8 +199,7 @@ none of which is on an `ssh` command's `PATH`.
   the keyboard and closes when its script ends. It draws at the scale the script names, 1, and in its appearance,
   with Skia on Metal and glyphs by Core Text, so every comparison with a stored image, which holds FreeType's glyphs,
   is skipped there and counted in the last line (`docs/design/scripts.md`, "Stored images"). A script whose app area
-  is taller than the display's 900 points fails there: `storage-reply-wakes-the-app` asks for 480 by 1600, its frame
-  comes out 480 by 870, and line 20 finds the viewport offset 5339 where 5505 is expected (`docs/not-yet.md`).
+  is taller than about 860 points fails there: the display has 900, and `AppKit` keeps the window inside it.
 - 8 of `drawing-skia`'s processor tests fail on the Mac, on the commit before #302 and after it alike: the stored
   image tests of glyphs, the variable font tests, a scaled group's shadow and two Noto Color Emoji tests, which
   hold pixels drawn on Linux. Read those 8 failures as known; the tests of drawing on Metal are

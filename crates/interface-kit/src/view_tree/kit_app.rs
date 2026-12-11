@@ -140,7 +140,7 @@ pub struct KitApp<M, V, A> {
     hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
     held_press: Option<held_presses::HeldPress>,
     release_press: Option<held_presses::ReleasePress<A>>,
-    text_input_control: Option<ControlId>,
+    text_input_taker: Option<leaf_events::TextInputTaker>,
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<String>,
     dragging: Option<Dragging<A>>,
@@ -219,7 +219,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             hovered_leaf: None,
             held_press: None,
             release_press: None,
-            text_input_control: None,
+            text_input_taker: None,
             lent_document: None,
             drawn_again: Vec::new(),
             dragging: None,
@@ -466,8 +466,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         time_part(DRAIN_REQUESTS, || {
+            let written = self
+                .lent_document
+                .as_ref()
+                .is_some_and(|document| document.written);
             self.take_written_text_input();
-            self.tell_text_input_of_changes();
+            self.tell_text_input_of_changes(written);
             self.take_requests_of_leaves_and_scrollers();
             self.requests.drain_host_requests(requests);
         });

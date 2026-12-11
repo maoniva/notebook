@@ -5,11 +5,11 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use drawing_skia::Image;
-use geometry::{Point, Scale, Size};
+use geometry::{Point, Rect, Scale, Size};
 use host_contract::{
-    EventOutcome, Frame, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle,
-    Modifiers, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion,
-    ScrollerName, ServiceResult, WindowPlace,
+    EventOutcome, Frame, HostAbilities, HostRequest, HostState, InputOffset, KeyEvent, KeyState,
+    Lifecycle, Modifiers, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
+    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_driving::driven::{
     DrivenWindow, DrivenWindowOptions, InputMethodEvent, STORED_IMAGES_COMPARED, WheelDelta,
@@ -154,6 +154,10 @@ impl Drop for DrivenHost {
 impl ScriptHost for DrivenHost {
     fn app(&self) -> &NotebookApp {
         self.window.app().app()
+    }
+
+    fn caret_rect_answered(&mut self, offset: InputOffset) -> Option<Rect> {
+        self.window.input_method_place(offset)
     }
 
     fn state(&self) -> HostState {

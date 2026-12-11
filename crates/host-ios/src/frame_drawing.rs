@@ -181,7 +181,10 @@ impl FrameDrawing {
         let presented = layer_drawing.draw(&frame, host.frame_size());
         if let Some(frame_log) = frame_log {
             match &presented {
-                Ok(()) => frame_log.frame_presented(frame_started, frame_drawn),
+                Ok(drawn) => {
+                    frame_log.frame_presented(frame_started, frame_drawn);
+                    frame_log.frame_stretches(drawn.stretches, drawn.splitting);
+                }
                 Err(not_presented) => {
                     frame_log.happening("frame not presented", &not_presented.reason());
                 }

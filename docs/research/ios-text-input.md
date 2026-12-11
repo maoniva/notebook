@@ -147,6 +147,36 @@ those a lease that ran out cut off. s24, typing into the notes sidebar's search 
   platform says the touch did (`finger-on-the-text-leaves-the-toolbar-to-the-platform`, `docs/design/toolbar.md`).
   The scenarios last checked it on 21 November, before #140.
 
+## With every screen on the component kit and the old controls deleted, 10 December 2026
+
+#344 ran the scenarios with the platform's views as slots in one display list, at `afb04b9e` with a log of each frame's
+stretches, and s24 to s26 again at `ffa5e9ac`, whose fix (below) touches them. s25, typing into a dialog's field, and
+s26, a press of the paste control and a pan of the strip with a word selected, are new with it. The frame log kept
+from the first batch says 1126 frames were drawn in two stretches, under the platform's selection views
+and over them, and 24 in one, when no view of the platform's was placed.
+
+| Scenario | Result |
+|---|---|
+| s1 | 5 of 9 the same; difference 1, as before |
+| s2 to s6, s8 and s9 | all the same |
+| s7 | `typed` differs in its first letter's case, so every step after it does; the driver's lost Shift, as above |
+| s10 | as expected, with `scenario.sh dump` asking again when no state came back |
+| s11, s12, s16, s17, s18, s22 and s23 | as expected |
+| s13 | neither `UITextView` nor the app moved, as before |
+| s14 | 9.4 lines a second against `UITextView`'s 116.2, as before; run after the fix below |
+| s15 | moved 1,155.7 points against the 1,078.0 of the run before |
+| s19 | 63 places to `UITextView`'s 65, each with steps of at most 2.3 and the ghost caret faded in alike |
+| s20 | at the bottom 56 points in the first second against `UITextView`'s 75, at the top 86 against 138 |
+| s21 | the drags that failed on 22 November fail still (issue #165, `docs/research/ios-caret-drag.md`) |
+| s24, s25 and s26 | as expected |
+
+- **A dialog's caret stayed where the dialog was before the keyboard rose.** The dialog's field raises the keyboard as
+  it opens, which moves the dialog up, and nothing told the platform that the caret's place had changed, so its caret
+  showed below the dialog until a letter was typed; the app also drew a caret of its own in the field. The kit now
+  tells the platform when the field that takes text moves, whatever moves it, and the dialog's field leaves the caret
+  to a host that draws it (`dialog-field-moved-by-the-keyboard-takes-the-platform-caret-with-it`).
+- Dictation cannot be spoken to the simulator, so it was not run.
+
 ## Versions
 
 | Part | Version |

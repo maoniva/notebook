@@ -1,0 +1,28 @@
+# On the Mac an input method's window is placed from a dialog's field while the dialog is open, at the caret after the
+# text being composed there.
+notebook "Journal"
+note
+  body "Limes"
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+click menu button "Journal"
+refresh
+click menu item "New Notebook…"
+refresh
+wait 300 ms
+refresh
+input method composes "ab"
+refresh
+expect caret rect at 2 answered at 494.25977 391 2 by 18
+input method commits "ab"
+refresh
+expect text field "Name" reads "ab"
+press key escape
+refresh
+repeat until no frame, wait 100 ms, refresh
