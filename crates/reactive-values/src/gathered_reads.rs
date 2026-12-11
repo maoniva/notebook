@@ -21,6 +21,12 @@ impl std::fmt::Debug for GatheredReads {
 }
 
 impl GatheredReads {
+    /// No reads yet, with room for as many as `last` holds, for gathering the same branch again.
+    #[must_use]
+    pub fn with_room_of(last: &Self) -> Self {
+        Self(Vec::with_capacity(last.0.len()))
+    }
+
     /// Adds what `derived` read when it last ran.
     #[track_caller]
     pub fn gather<T: PartialEq + 'static>(&mut self, derived: Derived<T>) {

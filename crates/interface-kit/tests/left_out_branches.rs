@@ -176,7 +176,7 @@ pub fn started(
     scrolling: Scrolling,
 ) -> KitApp<Model, Values, Change> {
     started_with(root, |host_state| {
-        host_state.abilities.scrolling = scrolling
+        host_state.abilities.scrolling = scrolling;
     })
 }
 

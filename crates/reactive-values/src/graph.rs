@@ -16,12 +16,6 @@ struct DerivedRun {
     time_in_inner_runs: Duration,
 }
 
-struct Graph {
-    revision: Cell<u64>,
-    last_drop_stamp: Cell<u64>,
-    running: RefCell<Vec<DerivedRun>>,
-}
-
 thread_local! {
     static TIME_LIMIT_CLOCK: Cell<Option<fn() -> Duration>> = const { Cell::new(None) };
 }
@@ -48,42 +42,39 @@ fn read_time_limit_clock() -> Option<Duration> {
 }
 
 thread_local! {
-    static GRAPH: Graph = const { Graph { revision: Cell::new(FIRST_REVISION), last_drop_stamp: Cell::new(0), running: RefCell::new(Vec::new()) } };
+    static REVISION: Cell<u64> = const { Cell::new(FIRST_REVISION) };
+    static LAST_DROP_STAMP: Cell<u64> = const { Cell::new(0) };
+    static RUNNING: RefCell<Vec<DerivedRun>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The thread's revision: it starts at 1, and each write that changes a value and each drop of a scope that held values
 /// raises it by one.
 #[must_use]
+#[inline]
 pub fn revision() -> u64 {
-    GRAPH.with(|graph| graph.revision.get())
+    REVISION.get()
 }
 
 pub fn next_stamp() -> u64 {
-    GRAPH.with(|graph| {
-        let stamp = graph.revision.get() + 1;
-        graph.revision.set(stamp);
-        stamp
-    })
+    let stamp = REVISION.get() + 1;
+    REVISION.set(stamp);
+    stamp
 }
 
 /// Raises the revision when values were dropped, so that a derived value that read one is brought up to date, runs
-/// again and reads it. Does nothing while the thread ends.
+/// again and reads it.
 pub fn stamp_dropped_values() {
-    let _thread_ending = GRAPH.try_with(|graph| {
-        let stamp = graph.revision.get() + 1;
-        graph.revision.set(stamp);
-        graph.last_drop_stamp.set(stamp);
-    });
+    LAST_DROP_STAMP.set(next_stamp());
 }
 
 /// The revision of the thread's last drop of a scope that held values, or 0 before any.
 pub fn last_drop_stamp() -> u64 {
-    GRAPH.with(|graph| graph.last_drop_stamp.get())
+    LAST_DROP_STAMP.get()
 }
 
 pub fn record_read(source: &Rc<dyn ArenaValue>) {
-    GRAPH.with(|graph| {
-        if let Some(run) = graph.running.borrow_mut().last_mut()
+    RUNNING.with(|running| {
+        if let Some(run) = running.borrow_mut().last_mut()
             && !run.reads.iter().any(|read| Rc::ptr_eq(read, source))
         {
             run.reads.push(Rc::clone(source));
@@ -119,7 +110,7 @@ struct RunningStackPopped;
 
 impl Drop for RunningStackPopped {
     fn drop(&mut self) {
-        let _thread_ending = GRAPH.try_with(|graph| graph.running.borrow_mut().pop());
+        let _thread_ending = RUNNING.try_with(|running| running.borrow_mut().pop());
     }
 }
 
@@ -140,8 +131,8 @@ fn run_recording_held_to_time_limit<T>(
     compute: impl FnOnce() -> T,
     held_to_time_limit: bool,
 ) -> (T, Sources) {
-    GRAPH.with(|graph| {
-        graph.running.borrow_mut().push(DerivedRun {
+    RUNNING.with(|running| {
+        running.borrow_mut().push(DerivedRun {
             name,
             reads: Vec::new(),
             time_in_inner_runs: Duration::ZERO,
@@ -150,9 +141,8 @@ fn run_recording_held_to_time_limit<T>(
     let ended = RunningStackPopped;
     let started = held_to_time_limit.then(read_time_limit_clock).flatten();
     let value = set_up::outside_set_up(compute);
-    let (reads, time_in_inner_runs) = GRAPH.with(|graph| {
-        graph
-            .running
+    let (reads, time_in_inner_runs) = RUNNING.with(|running| {
+        running
             .borrow_mut()
             .last_mut()
             .map(|run| (std::mem::take(&mut run.reads), run.time_in_inner_runs))
@@ -168,8 +158,8 @@ fn run_recording_held_to_time_limit<T>(
 
 fn count_as_inner_run_of_the_running_value(started: Duration) -> Duration {
     let ran_for = read_time_limit_clock().map_or(Duration::ZERO, |now| now.saturating_sub(started));
-    GRAPH.with(|graph| {
-        if let Some(outer) = graph.running.borrow_mut().last_mut() {
+    RUNNING.with(|running| {
+        if let Some(outer) = running.borrow_mut().last_mut() {
             outer.time_in_inner_runs += ran_for;
         }
     });
@@ -183,7 +173,7 @@ struct RunningStackPutBack {
 impl Drop for RunningStackPutBack {
     fn drop(&mut self) {
         let outer = std::mem::take(&mut self.outer);
-        let _thread_ending = GRAPH.try_with(|graph| *graph.running.borrow_mut() = outer);
+        let _thread_ending = RUNNING.try_with(|running| *running.borrow_mut() = outer);
     }
 }
 
@@ -192,7 +182,7 @@ impl Drop for RunningStackPutBack {
 pub fn run_outside_derived_values<R>(run: impl FnOnce() -> R) -> R {
     let started = cfg!(debug_assertions).then(read_time_limit_clock).flatten();
     let put_back = RunningStackPutBack {
-        outer: GRAPH.with(|graph| graph.running.take()),
+        outer: RUNNING.take(),
     };
     let value = run();
     drop(put_back);
@@ -204,7 +194,7 @@ pub fn run_outside_derived_values<R>(run: impl FnOnce() -> R) -> R {
 
 /// The name of the derived value running now, if any.
 pub fn running_derived_value() -> Option<&'static str> {
-    GRAPH.with(|graph| graph.running.borrow().last().map(|run| run.name))
+    RUNNING.with(|running| running.borrow().last().map(|run| run.name))
 }
 
 /// Panics in a debug build when a derived value is running: a derived value has no effects.

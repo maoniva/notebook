@@ -220,10 +220,15 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn gather_branch_reads_that_may_differ(&mut self) {
-        if !(self.kept_branch.as_ref()).is_some_and(|branch| branch.reads_may_differ()) {
+        let Some(branch) = (self.kept_branch.as_ref()).filter(|branch| branch.reads_may_differ())
+        else {
             return;
-        }
-        let mut reads = BranchReads::default();
+        };
+        let mut reads = BranchReads {
+            own: GatheredReads::with_room_of(&branch.reads.own),
+            inside: Vec::with_capacity(branch.reads.inside.len()),
+            ..BranchReads::default()
+        };
         self.gather_branch_reads(&mut reads);
         reads.own.drop_repeats();
         if let Some(branch) = &mut self.kept_branch {
