@@ -4,7 +4,9 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::speed_budgets::{BudgetLimit, NotHeld, SPEED_BUDGETS_FILE, SpeedBudget};
+use super::logs::Log;
+use super::statistics::Sorted;
+use crate::speed_budgets::{BudgetLimit, NotHeld, SPEED_BUDGETS_FILE, ShareWithin, SpeedBudget};
 
 pub use super::virtual_screen::{RunningProgram, VirtualScreen};
 
@@ -38,6 +40,8 @@ pub const SEARCH_PROGRAM: &str = "target/release/measure-search";
 pub const SIDEBARS_PROGRAM: &str = "target/release/measure-sidebars";
 /// The program that times the frames of one animation on the test host.
 pub const ANIMATION_PROGRAM: &str = "target/release/measure-animation";
+/// The program that times frames in which nothing changed on the test host.
+pub const UNCHANGED_FRAMES_PROGRAM: &str = "target/release/measure-unchanged-frames";
 /// The program that saves a viewport anchor into a generated library.
 pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
 const NOTE_ORDER_PROGRAM: &str = "target/release/save-note-order";
@@ -95,6 +99,8 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "measure-sidebars",
                 "--bin",
                 "measure-animation",
+                "--bin",
+                "measure-unchanged-frames",
                 "--bin",
                 "save-viewport-anchor",
                 "--bin",
@@ -244,6 +250,35 @@ impl Verdict {
     pub const fn passes(self) -> bool {
         self.passes
     }
+}
+
+/// Reports the times of each `line` in `log`, in milliseconds, as a table and against the budget for a share of them.
+pub fn report_times_of_every(
+    line: &str,
+    log: &Log,
+    budget: &SpeedBudget<ShareWithin>,
+) -> Result<Verdict, String> {
+    let times = Sorted::new(
+        log.values_of_every(line, &["ms"])?
+            .into_iter()
+            .flatten()
+            .collect(),
+    );
+    let limit = budget.limit;
+    let at_rank = times.at_rank(limit.fraction());
+    println!("| What | Times | Median | Budget's share within | Slowest |");
+    println!("|---|---|---|---|---|");
+    println!(
+        "| {line} | {} | {:.3} | {at_rank:.3} | {:.3} |\n",
+        times.count(),
+        times.median(),
+        times.largest()
+    );
+    Ok(report_against_budget(
+        budget,
+        &format!("{} in {} within {at_rank:.3} ms", limit.count, limit.out_of),
+        (times.count() > 0).then_some(at_rank),
+    ))
 }
 
 /// Prints how a measurement, written as `measured_words`, compares with its budget, which decides whether it is

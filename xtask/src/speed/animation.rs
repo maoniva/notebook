@@ -5,7 +5,6 @@ use std::process::Command;
 use super::Measurement;
 use super::logs::Log;
 use super::measuring;
-use super::statistics::Sorted;
 use crate::speed_budgets;
 
 pub const MEASUREMENT: Measurement = Measurement {
@@ -33,28 +32,5 @@ fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     println!(
         "A frame with one animation running: the app's part of each frame while the box moves, in milliseconds\n"
     );
-    let times = Sorted::new(
-        log.values_of_every("animation frame", &["ms"])?
-            .into_iter()
-            .flatten()
-            .collect(),
-    );
-    let budget = speed_budgets::ANIMATION_FRAME.limit;
-    let at_rank = times.at_rank(budget.fraction());
-    println!("| What | Times | Median | Budget's share within | Slowest |");
-    println!("|---|---|---|---|---|");
-    println!(
-        "| animation frame | {} | {:.3} | {at_rank:.3} | {:.3} |\n",
-        times.count(),
-        times.median(),
-        times.largest()
-    );
-    Ok(measuring::report_against_budget(
-        &speed_budgets::ANIMATION_FRAME,
-        &format!(
-            "{} in {} within {at_rank:.3} ms",
-            budget.count, budget.out_of
-        ),
-        (times.count() > 0).then_some(at_rank),
-    ))
+    measuring::report_times_of_every("animation frame", &log, &speed_budgets::ANIMATION_FRAME)
 }
