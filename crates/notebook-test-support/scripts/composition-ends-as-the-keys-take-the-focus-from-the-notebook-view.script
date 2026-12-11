@@ -1,0 +1,20 @@
+# Control and Tab, pressed while text is composed, take the focus from the notebook view to the sidebars' controls, and
+# the composition ends with its text kept. On the Mac the input method takes every key while it composes, so there
+# the key never reaches the app.
+note
+  body "Limes"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+input method composes "ab"
+expect composing range 5 to 7
+press key control tab
+expect no composing range
+expect note 1 blocks body "Limesab"
+expect button "Show Notes Sidebar" is on, focused
+repeat until no frame, wait 100 ms, refresh
