@@ -12,6 +12,7 @@ use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 
 use super::{NotebookSwitcher, Shown, SwitcherLook, SwitcherPlace, counted_words};
 use crate::note_list::strip_trailing_gutter;
+use crate::strip_layout::note_order_left;
 
 const CHEVRON_DOWN: Picture = Picture {
     steps: &[
@@ -54,7 +55,7 @@ impl NotebookSwitcher {
         let scaled = |length: f32| geometry::pixels_from_f64(f64::from(length) * scale);
         let band_top = content.origin.y + place.covered_top + TITLE_BELOW_COVERED_TOP;
         let left = content.origin.x + TITLE_SIDE_ROOM;
-        let room = TITLE_SIDE_ROOM.mul_add(-2.0, content.size.width - strip_trailing_gutter());
+        let room = note_order_left(content, strip_trailing_gutter()) - left;
         let title_style = scaled_style(TITLE_NAME, scale);
         let chevron_size = scaled(TITLE_CHEVRON_SIZE);
         let name_room = room - scaled(TITLE_CHEVRON_GAP) - chevron_size;

@@ -77,18 +77,21 @@ impl NotesSidebarOnStrip {
     #[must_use]
     pub fn note_order(&self, title_scale: f64) -> Rect {
         let content = self.content;
-        let right = content.origin.x + content.size.width
-            - self.trailing_gutter
-            - crate::theme::TITLE_SIDE_ROOM
-            + HEADER_BUTTON_IN_FROM_GUTTER;
         let top = content.origin.y
             + self.covered_top
             + BAND_BELOW_COVERED_TOP
             + geometry::pixels_from_f64(HEADER_BUTTON_FALL_WITH_TITLE * title_scale)
             - HEADER_BUTTON_RISE;
         Rect::new(
-            Point::new(right - HEADER_BUTTON_SIDE, top),
+            Point::new(note_order_left(content, self.trailing_gutter), top),
             Size::new(HEADER_BUTTON_SIDE, HEADER_BUTTON_SIDE),
         )
     }
+}
+
+/// Where the note order button's leading edge lies on a phone's strip, which the notebook's title ends before.
+pub fn note_order_left(content: Rect, trailing_gutter: f32) -> f32 {
+    content.origin.x + content.size.width - trailing_gutter - crate::theme::TITLE_SIDE_ROOM
+        + HEADER_BUTTON_IN_FROM_GUTTER
+        - HEADER_BUTTON_SIDE
 }

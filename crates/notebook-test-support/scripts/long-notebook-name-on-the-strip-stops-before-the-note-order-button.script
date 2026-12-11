@@ -1,0 +1,16 @@
+# On the iPhone's strip a notebook's name too long for the notes sidebar is cut short so that it and its chevron end
+# where the note order button starts, and neither lies under the other.
+notebook "Notebook of a text that runs on and on"
+note
+  body "Monday"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+press keys for "show or hide notes sidebar"
+wait 1000 ms
+refresh
+expect strip offset 400
+expect menu button "Note Order" at 335 13, 44 by 44
+expect menu button "Notebook of a text that runs on and on" at 24 16, 307.67188 by 38

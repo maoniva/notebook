@@ -583,10 +583,11 @@ control of the notes sidebar takes a finger's sizes, and so do its menus. `Notes
   up, and its rows scroll under the title and the foot.
 - **The title** is the notebook switcher (`NotebookSwitcher::place_as_title`): the notebook's name, 32 on 38 bold,
   starting 24 in and T + 16 down, a chevron 15 across 4 after it, and the count, 13 on 16 in the secondary ink, 1
-  below it. It is described as before, `menu button "<name>"` reading the count, and a press opens the notebooks'
-  menu below it. As the list scrolls s from its start, all of it shrinks from its top left corner, at T + 2, to
-  `max(0.62, 1 - s / 220)` of its size, the count fades out between 30 and 90, and paper comes in behind the band
-  over the first 24, solid for 0.55 of its depth and fading out to 26 below it.
+  below it. A name too long is cut so that the chevron ends where the note order button starts. It is described as
+  before, `menu button "<name>"` reading the count, and a press opens the notebooks' menu below it. As the list
+  scrolls s from its start, all of it shrinks from its top left corner, at T + 2, to `max(0.62, 1 - s / 220)` of its
+  size, the count fades out between 30 and 90, and paper comes in behind the band over the first 24, solid for 0.55
+  of its depth and fading out to 26 below it.
 - **The note order button** is 44 square, its trailing edge 12 out from the title's room, at T + 2 + 33 × scale − 22,
   so it rises with the shrinking title. The Swift app's Settings button stood before it (`docs/not-yet.md`).
 - **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the gutter,
