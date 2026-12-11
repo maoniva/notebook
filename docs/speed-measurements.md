@@ -1011,6 +1011,67 @@ output is kept in `/var/tmp/notebook-rust/worktrees/t3-299a87f2-22e73968408b0d84
   rest, as the processor came up to speed, so 99 in 100 moved from 0.13 to 0.44 ms between runs. Leaving 1,000 out
   takes that away.
 
+### A frame with one animation running within its budget again
+
+Built and measured on 10 December 2026 by ticket #675, which #343's record above asked for. "Before" is the phase
+branch at `02d04f12`, "after" this ticket's at `e2583e66`. Every run is `livetree task speed-animation` under the
+quiet lease, unchanged; `ANIMATION_FRAME` stays 99 in 100 within 0.05 ms.
+
+| 99 in 100 within, ms | Runs in turn |
+|---|---|
+| Before, at a load average of 1 | 0.058 |
+| Before, at a load average of 3 to 9 | 0.060 to 0.136 |
+| After, at a load average of 2.3 falling to 0.9 | 0.045, 0.021, 0.013, **0.051**, 0.016, 0.020, 0.017, 0.047, 0.048, 0.021 |
+
+The median went from 0.020 ms to 0.005 or 0.006 ms, or to 0.010 to 0.019 ms in a run that starts slow.
+
+- **What the budget falls on.** A run is 1,720 frames, so 17 may be past the budget, and 40 of them, one in each
+  round, are frames with a press: the pointer's two events, then the first frame. So what decides is the time of a
+  press and its frame, 0.057 ms before. Callgrind counts 67,000 instructions in one now and 30,000 in a frame between
+  presses.
+- **The slow start.** A run lasts 20 to 35 ms, and starts with the processor either at its full speed or at 800 MHz,
+  by chance, since the wait before the launch lets it fall; in the second kind it speeds up only as the run ends.
+  #345's program from `4d11fcb4` takes 0.017 ms in the first kind and 0.057 to 0.061 ms in the second. After this
+  ticket the first kind takes 0.013 to 0.021 ms and the second 0.045 to 0.051 ms, so the six runs of ten that started
+  fast hold with room and the four that started slow hold or miss by 0.001 ms. The budget has no room to spare there.
+- **What was slower: the test app.** Since #332 each stamp of the test app's model made the words of the list page's
+  40 rows, though the animation page shows none, and its model had grown from 7 values to 25. That was 45% of the
+  run's instructions. The rows' words are now a derived value, which runs only when a view reads it, and a stamp
+  writes only the shown page's values.
+- **What was slower: the kit.** The animation page sets up no component, so #668's branches left none of its views
+  out, and each of the dozen walks of a frame and of the two events of a press visited all of them. The list below has
+  the cuts.
+
+| Instructions of the whole run, in millions | |
+|---|---|
+| #345's program, `4d11fcb4` | 121.7 |
+| Before | 274.2 |
+| With the rows' words left out of the stamp | 161.2 |
+| With values written only when they change and fewer lists grown | 125.1 |
+| With plain views' branches left out of the walks | 86.1 |
+| With the page's own values alone stamped, and the walks that leave out by a branch's reads | 70.0 |
+| After | 57.5 |
+
+What a frame or an event leaves out since this ticket, for a figure taken on the Mac or anywhere else to be known by:
+
+- The walks of #668, the two of the layout and the one that draws, leave out any view with views inside it, but the
+  root, while nothing its branch reads changed, and not only a component's or a row's.
+- An event's walk for changed reads and the frame's walk for the names of the views drawn again leave out a branch the
+  same way.
+- The walks for scrolling, overlays, leaves, followers of the views and the focus at the start leave out a view that
+  holds only plain views: none that scrolls, lists, opens an overlay, shows views that come and go, or holds a leaf
+  that does more than draw its words. The walk for the focus's ring leaves one out that also describes nothing, and
+  the walk for the hover one the pointer had already left.
+- A view's size, hover and focus are written only when they change, and a change of the host's state is told by a
+  count and not by comparing all of it.
+- A display list with no slot is not walked to split it, a layer's list grows once, and a branch's reads are gathered
+  into a list with room for them.
+
+Every interaction of the instruction counts fell with it but the launch, by 1.7 to 26.9%, such as `typing-a-key` by
+3%, `scrolling-the-notebook-view` by 6% and the sidebars' by 16 to 27%, so #344's figures for the Mac, taken before
+this ticket merged, are from before it. What else was found and left: about an eighth of a press's instructions are
+its event's own layout of the page, which the frame lays out again at its own time.
+
 ## Instruction counts on the test host
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind

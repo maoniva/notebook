@@ -935,7 +935,8 @@ to give it back.
 - **A view shown while a value is true** reads the value as a derived value, whose stamp its layer notes, so a view
   that goes raises its layer's content number.
 - **Branches left out** (#668). The frame's walks of the tree, the two of the layout and the one that draws it, leave
-  out a branch nothing changed: the view of a component or of a list's row, and every view inside it. Asking each view
+  out a branch nothing changed: the view of a component or of a list's row, or any other view with views inside it but
+  the root (#675), and every view inside it. Asking each view
   what it read is itself a walk, so each such view keeps a flat list of the reactive values and worker values its
   branch was last worked out from, through any derived values between (`reactive_values::GatheredReads`), and a branch
   inside it keeps its own. The list is gathered again in the frame that draws the branch after a value in it changed,
@@ -950,6 +951,11 @@ to give it back.
   while the branch's last run read it, so a branch that has come to rest is left out. Three things move without a value
   in the list changing, so a branch that holds one is visited in every frame while it does: a list's row gliding into
   place, a scroll view whose host's scroller is not settled, and an overlay mounted from inside it, open or going.
+  An event's walk for changed reads leaves a branch out the same way, but for one that holds a paste control.
+- **Plain views left out** (#675). A view that neither scrolls, lists, opens an overlay, shows views that come and go,
+  has the focus at the start nor holds a leaf that does more than draw is plain, which holds from its mount on. The
+  walks for scrolling, overlays, what leaves ask for and the followers of the views leave out a view that is plain with
+  every view inside it plain; the walk that shows the focus leaves one out that describes nothing either.
 - **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner
   layer's views and group numbers, but note its size and its shown-when value, since those move the views after it. That is right only for a renderer that keeps the inner layer as its own
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
@@ -1686,7 +1692,8 @@ view (`docs/not-yet.md`).
   frame's, or the frame fails naming the view and its layer. Drawing the items again, not reading the kept ones, is
   what lets the check catch a drawing that changed with nothing it read changing.
 - Each view of a branch the frame left out (#668) has its items compared the same way, whatever its layer's content
-  number; its place is the one kept from its last visit, which the check cannot tell from a new one.
+  number; its place is the one kept from its last visit, which the check cannot tell from a new one. What such a
+  view's layout reads is worked out again too, so that the check for missed reads takes it as it does the rest (#675).
 - `expect drawn again` reads a record the kit keeps of which views' drawings ran for the last frame. It is the one
   record a script reads that no frame shows, since a view drawn again into the same display list looks the same.
 
