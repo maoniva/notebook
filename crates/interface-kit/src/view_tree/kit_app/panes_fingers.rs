@@ -65,14 +65,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let _ = self.take_panes_finger(&parts, pointer, may_pan, event.time);
     }
 
-    pub(super) fn leave_pressed_finger_to_its_press(&mut self, event: &HostEvent) {
+    pub(super) fn leave_finger_to_a_press_sent_on_its_down(&mut self, event: &HostEvent) {
         let Some(pointer) = finger_going_down(event) else {
             return;
         };
         if self
             .held_press
             .is_some_and(|press| press.holds(pointer.pointer))
-            || self.release_press_held_by(pointer.pointer)
         {
             self.let_panes_go_of_unpanned_touch(pointer.pointer);
         }

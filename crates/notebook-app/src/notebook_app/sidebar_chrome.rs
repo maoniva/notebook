@@ -135,7 +135,7 @@ impl SidebarButtonValues {
                 .draw_from(self.chrome.drawn, |drawn, context, display_list| {
                     draw_sidebar_button(drawn.as_ref(), context, display_list);
                 })
-                .on_press(AppNews::SidebarButtonPressed(self.sidebar))
+                .on_release(AppNews::SidebarButtonPressed(self.sidebar))
                 .style(WHOLE_AREA),
         );
         let view = column(vec![drawing])

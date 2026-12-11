@@ -106,9 +106,10 @@ read, and the check fails screen code that calls it too, as it does `set_up_in_s
 - **The time limit** (#325): a derived value, or a worker value's inputs, whose own run takes longer than the limit
   panics in debug builds, naming the value. Its own run leaves out the time of the values it brings up to date inside
   it and of sending a worker value's request, so the panic names the value to fix; the check switch's second run is
-  not timed. The limit is 4 ms, in one place in `graph.rs`, until #334 sets it from a measurement of the debug build,
-  of the time a thread itself has worked (#542), not the clock on the wall, so a run the system puts aside on a loaded
-  machine, or one that waits, is not held to it. `host-shared` reads that time from the thread's processor clock, and
+  not timed. The limit is 4 ms, in one place in `graph.rs`, a guess until it is set from a measurement of the debug
+  build (`docs/not-yet.md`, "The time limit outside debug builds and hosts, and a measured limit"). It is of the time
+  a thread itself has worked (#542), not the clock on the wall, so a run the system puts aside on a loaded machine, or
+  one that waits, is not held to it. `host-shared` reads that time from the thread's processor clock, and
   each host offers it to its interface thread as it starts, through one function of `host-shared`,
   `offer_thread_working_time_to_time_limit` (#554): the Linux host, `host-apple`'s scroll view host for macOS and iOS,
   and the test host; the kit's tests offer it as they make a kit app. The offer does not go through the host contract
@@ -569,8 +570,7 @@ app area's size.
   for any role but a list or a text area, whose caret shows its focus, and is drawn after the view's own drawing, so
   moving the focus draws again only the two views it moved between. For a control the view's leaf describes,
   the ring goes around that control's rectangle and not the whole view (#526). A view's drawing reads whether
-  it is focused through `DrawContext::focused`, and a view that takes a press whether the pointer's press on it, which
-  sent its action, has yet to let go through `DrawContext::held`, which only such a view keeps a value for (#562). A
+  it is focused through `DrawContext::focused`, and a view that takes a press whether the pointer's press on it has yet to let go through `DrawContext::held`, which only such a view keeps a value for (#562). A
   press with `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics are
   played to play it, and the reply is dropped. Two described views of one name, or a view inside the root with the
   root's name, panic in a debug build when the kit gathers the views' descriptions.
@@ -1018,7 +1018,8 @@ by the ticket that builds it.
   - A touch going down on it may become a pan where the property `may_pan`, a value the app writes, says so and the
     hit kind at the point is not `Toolbar`, unless the views give the touch to a view's press, which sends its action
     as the touch goes down and stays held until the finger lifts: the panes then let go of the touch (#567). A row of a
-    list is held, not pressed, as the touch goes down, so a pan may start from it. A touch while the panes settle
+    list, or a view that sends its action on the release, is held, not pressed, as the touch goes down, so a pan may
+    start from it. A touch while the panes settle
     holds them, and a touch a press takes holds them only until the panes let go of it. A pan starts once the finger
     has gone 12 from where it went down, further sideways than up or down. A finger that leans into a list row's swipe
     before the pan starts is the row's: the panes let go of its touch. So is a finger held still on a row until the

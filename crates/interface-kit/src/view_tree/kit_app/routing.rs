@@ -45,7 +45,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let scrolled = taken_by_scroller && is_scroll(event);
         let taken = scrolled || self.route_to_views(event) || taken_by_scroller;
         self.let_go_of_release_press_when_its_pointer_lifts(event);
-        self.leave_pressed_finger_to_its_press(event);
+        self.leave_finger_to_a_press_sent_on_its_down(event);
         self.remember_pointer_with_taken_press(event, taken);
         if taken {
             EventOutcome::Handled

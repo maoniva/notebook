@@ -209,7 +209,7 @@ fn note_header<A: Clone + 'static>(
             .style_from(place, |rect| placed_at(*rect))
             .draw_from(shown, draw_line)
             .hit_kind(HitKind::Control)
-            .on_press((props.dates_pressed)())
+            .on_release((props.dates_pressed)())
             .describe(Role::Button, label)
             .described_where_shown()
             .describe_value(date_words)
@@ -253,7 +253,7 @@ fn note_actions_button<A: Clone + 'static>(
             .style_from(button_place, |rect| placed_at(*rect))
             .draw_from(button_shown, draw_note_actions)
             .hit_kind(HitKind::Control)
-            .on_press((props.note_actions_pressed)(note))
+            .on_release((props.note_actions_pressed)(note))
             .on_keys(opens_menu, (props.note_actions_used_by_key)(note))
             .describe(Role::MenuButton, NOTE_ACTIONS)
             .described_where_shown()
@@ -299,15 +299,10 @@ fn draw_line(shown: &LineShown, _: &DrawContext, display_list: &mut DisplayList)
 }
 
 fn draw_note_actions(shown: &ButtonShown, context: &DrawContext, display_list: &mut DisplayList) {
-    let look = if context.hovered() {
-        HeaderButtonLook::Hovered
-    } else {
-        HeaderButtonLook::Plain
-    };
     HeaderButtonDrawing {
         place: Rect::new(Point::new(0.0, 0.0), shown.size),
         picture: THREE_DOTS,
-        look,
+        look: HeaderButtonLook::of(context),
     }
     .draw(&shown.theme, display_list);
 }

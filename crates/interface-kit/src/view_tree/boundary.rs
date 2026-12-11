@@ -5,8 +5,8 @@ use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
-    InputContentType, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand,
-    TextInputDocument,
+    InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
+    ServiceResult, TextCommand, TextInputDocument,
 };
 
 use crate::describing::ControlDescriptions;
@@ -61,12 +61,24 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
             .text_command(command, &mut context.mapped(&self.map))
     }
 
+    fn is_modal(&self) -> bool {
+        self.inner.is_modal()
+    }
+
+    fn takes_pointer(&self) -> bool {
+        self.inner.takes_pointer()
+    }
+
     fn takes_focus(&self) -> bool {
         self.inner.takes_focus()
     }
 
     fn follow_host(&self, state: &HostState) {
         self.inner.follow_host(state);
+    }
+
+    fn close(&self, time: HostTime) {
+        self.inner.close(time);
     }
 
     fn advance(&self, time: HostTime) {
@@ -115,6 +127,10 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         self.inner
             .platform_event(event, &mut context.mapped(&self.map))
+    }
+
+    fn paste_control(&self) -> Option<PlatformPasteControl> {
+        self.inner.paste_control()
     }
 
     fn holds_own_text_input(&self) -> bool {

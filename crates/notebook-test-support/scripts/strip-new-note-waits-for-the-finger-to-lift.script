@@ -1,0 +1,40 @@
+# On the iPhone's strip New Note makes a note when a finger lifts from it. A touch the platform takes away, or one
+# that lifts beside the button, makes none. A finger that goes down on it and moves sideways pans the strip, 48 for
+# the 60 it moves after a pan starts at 12, and makes none either.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect button "New Note" at 329 740, 46 by 46
+
+finger down at 352 763
+finger cancelled at 352 763
+refresh
+expect note count 2
+
+finger down at 352 763
+finger moves to 352 700
+finger up at 352 700
+refresh
+expect note count 2
+
+finger down at 352 763
+finger moves to 340 763
+finger moves to 292 763
+refresh
+expect strip offset 352
+finger up at 292 763
+expect note count 2
+wait 1000 ms
+refresh
+expect strip offset 400

@@ -47,7 +47,7 @@ impl DrawContext {
         self.hovered.get()
     }
 
-    /// Whether a press of the pointer on the view, which sent its action, has not yet let go.
+    /// Whether a press of the pointer on the view has not yet let go.
     #[must_use]
     pub fn held(&self) -> bool {
         self.held.is_some_and(|held| held.get())

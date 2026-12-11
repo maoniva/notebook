@@ -546,8 +546,9 @@ moved sideways, and so are the rectangles the text input document gives the plat
   - while the model holds the platform's selection drag, the keyboard's caret float or a dragged list item, so
     where a selection owns the drag;
   - while a menu, a dialog or the calendar of the kit shows;
-  - where the finger went down on a view's press that took it, such as the notes sidebar's New Note, note order and
-    notebook switcher buttons, which send their action as the touch goes down (#567).
+  - where the finger went down on a view's press that took it, such as the notes sidebar's notebook switcher button,
+    which sends its action as the touch goes down (#567). New Note, note order and the info sidebar's buttons send
+    theirs on the lift, so a pan may start on them.
 
   As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth. For the third, the
   strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the

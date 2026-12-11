@@ -1,0 +1,31 @@
+# On the iPhone's strip a date line of the info sidebar switches how every date reads when a finger lifts from it. A
+# touch the platform takes away switches nothing. A finger that goes down on it and moves sideways pans the strip, 60
+# for the 72 it moves less the 12 a pan starts after, and switches nothing either.
+
+note
+  body "Lunch with Sam"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 200 pixels left at 300 600
+wait 1000 ms
+refresh
+expect strip offset -240
+expect button "Created" reads "Jan 1, 12:00 AM"
+
+finger down on button "Created"
+finger cancelled at 250 310
+refresh
+expect button "Created" reads "Jan 1, 12:00 AM"
+
+finger down at 250 310
+finger moves to 262 310
+finger moves to 322 310
+refresh
+expect strip offset -180
+finger up at 322 310
+wait 1000 ms
+refresh
+expect button "Created" reads "Jan 1, 12:00 AM"

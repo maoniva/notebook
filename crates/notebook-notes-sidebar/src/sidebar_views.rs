@@ -207,7 +207,7 @@ fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
 fn note_order_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     header_button(props.look.map(|look| PlacedButton(look.note_order)))
         .named(NOTE_ORDER_BUTTON.control)
-        .on_press((props.pressed)(NotesSidebarButton::NoteOrder))
+        .on_release((props.pressed)(NotesSidebarButton::NoteOrder))
         .on_keys(
             opens_menu,
             (props.used_by_key)(NotesSidebarButton::NoteOrder),
@@ -224,7 +224,7 @@ fn note_order_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
 fn new_note_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     header_button(props.look.map(|look| PlacedButton(look.new_note)))
         .named(NEW_NOTE_BUTTON.control)
-        .on_press((props.pressed)(NotesSidebarButton::NewNote))
+        .on_release((props.pressed)(NotesSidebarButton::NewNote))
         .on_keys(
             presses_button,
             (props.used_by_key)(NotesSidebarButton::NewNote),
@@ -285,11 +285,6 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
     let Some(part) = shown_rect(&button) else {
         return;
     };
-    let look = if context.hovered() {
-        HeaderButtonLook::Hovered
-    } else {
-        HeaderButtonLook::Plain
-    };
     let mut items = DisplayList::new();
     HeaderButtonDrawing {
         place: Rect::new(
@@ -300,7 +295,7 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
             button.place.size,
         ),
         picture: button.picture,
-        look,
+        look: HeaderButtonLook::of(context),
     }
     .draw(&button.theme, &mut items);
     display_list.push(DisplayItem::Clip {

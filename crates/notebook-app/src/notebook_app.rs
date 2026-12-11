@@ -78,7 +78,7 @@ enum AppNews {
     NotebookSwitcherPressed,
     SidebarButtonPressed(notebook_editor::Sidebar),
     SidebarEdgePointer(SidePanelsEdgePointer),
-    DesktopSidebarFollowsPointer,
+    DesktopSidebarTookPointer,
     ControlUsedByKey(crate::shell::ControlUsedByKey),
     NewNoteControlPressed,
     NoteRowPressed(NoteRowPress),
@@ -171,7 +171,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
         AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
         AppNews::SidebarEdgePointer(edge) => shell.borrow_mut().follow_sidebar_edge_pointer(&edge),
-        AppNews::DesktopSidebarFollowsPointer => {}
+        AppNews::DesktopSidebarTookPointer => {}
         AppNews::ControlUsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
         AppNews::NewNoteControlPressed => shell.borrow_mut().press_new_note_control(),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
