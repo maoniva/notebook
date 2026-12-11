@@ -13,15 +13,47 @@
 # script took, slowest first, in script-times.txt of its folder, and prints the slowest 20. Each generated library
 # any script names is made once, in the run's generated-libraries/, and each script runs on a copy of it.
 #
+# With --count-not-run it runs no script: it counts those a full run would not run and holds them to the two limits,
+# for tools/precheck.sh.
+#
 # Usage: tools/drive-linux.sh [script-name ...]
+#        tools/drive-linux.sh --count-not-run
 set -eu
 
 most_not_run=213
 most_not_run_on_several_devices=59
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-. "$repository_root/tools/task-run-linux.sh"
 scripts_folder="$repository_root/crates/notebook-test-support/scripts"
+
+not_run_limits_held() {
+    limits_held=true
+    if [ "$1" -gt "$most_not_run" ]; then
+        echo "error: $1 scripts are not run on this host, more than the $most_not_run that tools/drive-linux.sh" \
+            "allows: raise most_not_run there when the change adds scripts Linux cannot run" >&2
+        limits_held=false
+    fi
+    if [ "$2" -gt "$most_not_run_on_several_devices" ]; then
+        echo "error: $2 scripts of several devices are not run, more than the $most_not_run_on_several_devices that" \
+            "tools/drive-linux.sh allows: raise most_not_run_on_several_devices there when the change adds them" >&2
+        limits_held=false
+    fi
+    [ "$limits_held" = true ]
+}
+
+if [ "${1:-}" = --count-not-run ]; then
+    cd "$repository_root"
+    cargo build --locked -p notebook-script-driver --bin notebook-script-driver
+    places=$(target/debug/notebook-script-driver places "$scripts_folder"/*.script)
+    not_run=$(printf '%s\n' "$places" | grep -c '^not-run ' || true)
+    not_run_on_several_devices=$(printf '%s\n' "$places" | grep -c '^several-devices ' || true)
+    echo "Scripts not run on this host: $not_run," \
+        "not run because they are of several devices: $not_run_on_several_devices"
+    not_run_limits_held "$not_run" "$not_run_on_several_devices"
+    exit
+fi
+
+. "$repository_root/tools/task-run-linux.sh"
 screen_size=1600x1200
 scripts_at_once=${DRIVE_SCRIPTS_AT_ONCE:-$(( $(nproc) / 3 ))}
 [ "$scripts_at_once" -ge 1 ] || scripts_at_once=1
@@ -135,13 +167,5 @@ done | sort -k1,1nr >"$run_folder/script-times.txt"
 echo "The slowest scripts, of all in $run_folder/script-times.txt:"
 head -n 20 "$run_folder/script-times.txt"
 limits_held=true
-if [ "$not_run" -gt "$most_not_run" ]; then
-    echo "$not_run scripts were not run on this host, more than the $most_not_run that tools/drive-linux.sh allows" >&2
-    limits_held=false
-fi
-if [ "$not_run_on_several_devices" -gt "$most_not_run_on_several_devices" ]; then
-    echo "$not_run_on_several_devices scripts of several devices were not run, more than the" \
-        "$most_not_run_on_several_devices that tools/drive-linux.sh allows" >&2
-    limits_held=false
-fi
+not_run_limits_held "$not_run" "$not_run_on_several_devices" || limits_held=false
 [ "$failed" -eq 0 ] && [ "$passed" -gt 0 ] && [ "$limits_held" = true ]

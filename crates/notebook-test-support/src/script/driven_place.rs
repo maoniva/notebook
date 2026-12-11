@@ -1,0 +1,106 @@
+use std::path::Path;
+
+use host_contract::HostAbilities;
+
+use crate::script::scene::{Scene, SceneLibrary, WhereItRuns};
+use crate::script::{FailedRun, PassedOver, ScriptFailure, StepOrStart, read_lines, read_script};
+use crate::watched_app::why_a_driven_window_does_not_run;
+
+/// Where a script runs when the script driver is given it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrivenPlace {
+    /// A driven window runs it.
+    DrivenWindow,
+    /// Only the test host, or a window with other abilities, runs it.
+    NotThisWindow,
+    /// It runs on several devices, which only the test host runs side by side.
+    SeveralDevices,
+}
+
+/// Where the script in the file at `path` runs when a driven window with `abilities` is to run it, read from its
+/// scene and steps without running it.
+///
+/// A step that the window refuses only as the script runs, as some do on macOS, is not seen.
+///
+/// # Errors
+///
+/// Returns the failure of the first line that cannot be read, or of the file if it cannot be read.
+pub fn driven_place_of_script_file(
+    path: &Path,
+    abilities: HostAbilities,
+) -> Result<DrivenPlace, ScriptFailure> {
+    let text = read_script(path)?;
+    driven_place(&text, abilities).map_err(|failed| ScriptFailure {
+        file: path.to_path_buf(),
+        line: failed.failure.line,
+        message: failed.failure.message,
+        kept_library: failed.kept_library,
+    })
+}
+
+fn driven_place(text: &str, abilities: HostAbilities) -> Result<DrivenPlace, FailedRun> {
+    let (scene, _) = complete_scene(read_lines(text)?)?;
+    Ok(match passed_over_by_other_hosts(&scene) {
+        Some(PassedOver::SeveralDevices) => DrivenPlace::SeveralDevices,
+        Some(PassedOver::PageOfControls | PassedOver::KeptOnTheTestHost) => {
+            DrivenPlace::NotThisWindow
+        }
+        None => {
+            let runs = scene.hosts.iter().any(|host| {
+                why_a_driven_window_does_not_run(
+                    &scene.host_state(*host),
+                    abilities,
+                    host.words(),
+                    scene.test_host_step.as_deref(),
+                )
+                .is_none()
+            });
+            if runs {
+                DrivenPlace::DrivenWindow
+            } else {
+                DrivenPlace::NotThisWindow
+            }
+        }
+    })
+}
+
+/// Why a host other than the test host passes over a script with the scene, if it does.
+pub fn passed_over_by_other_hosts(scene: &Scene) -> Option<PassedOver> {
+    if matches!(scene.library, SceneLibrary::Controls(_)) {
+        Some(PassedOver::PageOfControls)
+    } else if scene.where_it_runs == WhereItRuns::TestHostOnly {
+        Some(PassedOver::KeptOnTheTestHost)
+    } else if scene.devices.is_empty() {
+        None
+    } else {
+        Some(PassedOver::SeveralDevices)
+    }
+}
+
+/// The scene the lines set, knowing the steps that follow it, with those steps and the first step's line.
+pub fn complete_scene(
+    mut lines: Vec<(usize, StepOrStart)>,
+) -> Result<(Scene, SceneSteps), FailedRun> {
+    let (first_line, StepOrStart::Start(scene_lines)) = lines.remove(0) else {
+        unreachable!("the scene comes before the first step");
+    };
+    let mut scene = scene_lines.complete(first_line)?;
+    for (_, step) in &lines {
+        if let StepOrStart::Step(step, text) = step {
+            scene.prepare_for(step, text);
+        }
+    }
+    Ok((
+        scene,
+        SceneSteps {
+            first_line,
+            steps: lines,
+        },
+    ))
+}
+
+/// The steps that follow a scene, and the line of the first.
+pub struct SceneSteps {
+    pub first_line: usize,
+    pub steps: Vec<(usize, StepOrStart)>,
+}

@@ -11,6 +11,7 @@ summary=""
 failure_reports=""
 
 base_ref=origin/main
+base_named=no
 clippy_packages=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -20,10 +21,12 @@ while [ $# -gt 0 ]; do
                 exit 2
             fi
             base_ref=$2
+            base_named=yes
             shift 2
             ;;
         --base=*)
             base_ref=${1#--base=}
+            base_named=yes
             shift
             ;;
         *)
@@ -43,7 +46,7 @@ log_of_step() {
 
 problem_lines() {
     awk -v after="$lines_after_problem" '
-        /^(error|warning)(\[|:)|rule [0-9]+:|^Diff in / { left = after + 1 }
+        /^(error|warning)(\[|:)|rule [0-9]+:|^Diff in |^(check-commit-message|notebook-script-driver): / { left = after + 1 }
         left > 0 { print; left-- }
     ' "$1" | head -n "$problem_lines_per_step"
 }
@@ -95,6 +98,21 @@ platforms_change() {
     grep -qE '^(Cargo\.toml|clippy\.toml|rust-toolchain\.toml)$|^crates/host-[^/]+/'
 }
 
+scripts_change() {
+    grep -qE '^(crates/notebook-test-support/scripts/[^/]+\.script|tools/drive-linux\.sh)$'
+}
+
+check_commit_messages() {
+    refused=0
+    for commit in $(git rev-list --reverse "$base_ref..HEAD"); do
+        if ! python3 tools/check-commit-message.py --commit "$commit"; then
+            echo "error: the message of $(git log -1 --format='%h %s' "$commit") is refused"
+            refused=1
+        fi
+    done
+    return "$refused"
+}
+
 paths=$(changed_paths 2>/dev/null)
 paths_found=$?
 if [ -z "$clippy_packages" ]; then
@@ -133,6 +151,12 @@ else
 fi
 if [ "$check_platforms" = yes ]; then
     run_step "the platforms" cargo xtask check platforms
+fi
+if [ "$base_named" = yes ] && [ "$paths_found" -eq 0 ]; then
+    run_step "commit messages" check_commit_messages
+fi
+if [ "$paths_found" -eq 0 ] && [ "$(uname)" = Linux ] && printf '%s\n' "$paths" | scripts_change; then
+    run_step "the scripts drive does not run" sh tools/drive-linux.sh --count-not-run
 fi
 
 echo "precheck: the steps:$summary"

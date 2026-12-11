@@ -25,6 +25,9 @@
 //! library file through the host's driven window, on the wall clock, and writes the frame log that
 //! `cargo xtask speed typing --logs` reports, for measuring typing where no keys can be posted to the program.
 //!
+//! `notebook-script-driver places <script>...` runs nothing, and prints a line for each script: `driven` when this
+//! host's window runs it, `not-run` when it does not, or `several-devices`, then the script.
+//!
 //! It prints one line saying how the script or the trace went, and exits with 0 when it passed, 1 when it failed, 2
 //! when the arguments are wrong, 3 when it does not run: a script that runs under host abilities this host does not
 //! have or takes a step only the test host can, a script on a page of the kit's controls, a script with a step the
@@ -46,7 +49,10 @@ use std::rc::Rc;
 
 use host_contract::HostState;
 use notebook_app::{NotebookApp, program_words_or_usage};
-use notebook_test_support::{PassedOver, run_script_file_on, why_a_driven_window_does_not_run};
+use notebook_test_support::{
+    DrivenPlace, PassedOver, driven_place_of_script_file, run_script_file_on,
+    why_a_driven_window_does_not_run,
+};
 
 use crate::driven_host::{DrivenScript, HOST_ABILITIES, open_driven_host};
 use crate::frame_budgets::print_frame_budgets;
@@ -56,7 +62,7 @@ use crate::timed_typing::type_into;
 const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app <library-file> \
                      <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare <app-trace> \
                      <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type <library-file> \
-                     <log-file>";
+                     <log-file>, or places <script>...";
 const NOT_RUN: u8 = 3;
 const NOT_RUN_ON_SEVERAL_DEVICES: u8 = 4;
 
@@ -83,11 +89,12 @@ fn main() -> ExitCode {
         }
         ["frames", trace_file, budgets @ ..] => print_frame_budgets(Path::new(trace_file), budgets),
         ["type", library_file, log_file] => type_into(Path::new(library_file), Path::new(log_file)),
+        ["places", _, ..] => print_places(&arguments[1..]),
         _ => match arguments.as_slice() {
             [script, output_folder]
                 if !matches!(
                     words.first(),
-                    Some(&"trace" | &"compare" | &"frames" | &"type")
+                    Some(&"trace" | &"compare" | &"frames" | &"type" | &"places")
                 ) =>
             {
                 drive(Path::new(script), &PathBuf::from(output_folder))
@@ -98,6 +105,22 @@ fn main() -> ExitCode {
             }
         },
     }
+}
+
+fn print_places(scripts: &[OsString]) -> ExitCode {
+    for script in scripts {
+        let place = match driven_place_of_script_file(Path::new(script), HOST_ABILITIES) {
+            Ok(DrivenPlace::DrivenWindow) => "driven",
+            Ok(DrivenPlace::NotThisWindow) => "not-run",
+            Ok(DrivenPlace::SeveralDevices) => "several-devices",
+            Err(failure) => {
+                eprintln!("notebook-script-driver: {failure}");
+                return ExitCode::FAILURE;
+            }
+        };
+        println!("{place} {}", Path::new(script).display());
+    }
+    ExitCode::SUCCESS
 }
 
 fn drive(script: &Path, output_folder: &Path) -> ExitCode {

@@ -12,6 +12,7 @@ mod drawn_blocks;
 mod drawn_fills;
 mod drawn_frames;
 mod drawn_in_steps;
+mod driven_place;
 mod expectations;
 mod focus_ring_checks;
 mod generated_run;
@@ -54,13 +55,15 @@ use notebook_app::NotebookApp;
 
 use crate::scratch_folder::worktree_scratch_folder;
 use crate::script::controls_run::ControlsRun;
+use crate::script::driven_place::{SceneSteps, complete_scene, passed_over_by_other_hosts};
 use crate::script::run::{RunPlace, ScriptRun};
-use crate::script::scene::{Scene, SceneLibrary, SceneLines, WhereItRuns, is_scene_line};
+use crate::script::scene::{Scene, SceneLibrary, SceneLines, is_scene_line};
 use crate::script::steps::{Step, read_step};
 use crate::script::words::split_into_words;
 use host_test_apps::ControlsPage;
 use stored_images::{StoredImageUpdate, StoredImages};
 
+pub use crate::script::driven_place::{DrivenPlace, driven_place_of_script_file};
 pub use crate::script::generated_run::{GeneratedRun, GeneratedRunFailure, shortest_failing};
 pub use crate::script::generated_undo_run::{GeneratedUndoRun, GeneratedUndoRunFailure};
 pub use crate::script::input_method_steps::InputMethodInput;
@@ -293,6 +296,10 @@ fn run_lines(
     open_host: &mut OpenScriptHost<'_>,
     pages: PagesOfControls,
 ) -> Result<Option<PassedOver>, FailedRun> {
+    take_steps(read_lines(text)?, stored_images, open_host, pages)
+}
+
+fn read_lines(text: &str) -> Result<Vec<(usize, StepOrStart)>, FailedRun> {
     let mut scene = Some(SceneLines::default());
     let mut steps = Vec::new();
     let mut last_line = 0;
@@ -331,7 +338,7 @@ fn run_lines(
         }
         .into());
     }
-    take_steps(steps, stored_images, open_host, pages)
+    Ok(steps)
 }
 
 #[derive(Debug)]
@@ -341,35 +348,29 @@ enum StepOrStart {
 }
 
 fn take_steps(
-    mut steps: Vec<(usize, StepOrStart)>,
+    lines: Vec<(usize, StepOrStart)>,
     stored_images: &StoredImages,
     open_host: &mut OpenScriptHost<'_>,
     pages: PagesOfControls,
 ) -> Result<Option<PassedOver>, FailedRun> {
-    let (line, StepOrStart::Start(scene_lines)) = steps.remove(0) else {
-        unreachable!("the scene comes before the first step");
-    };
-    let mut scene = scene_lines.complete(line)?;
+    let (
+        scene,
+        SceneSteps {
+            first_line: line,
+            steps,
+        },
+    ) = complete_scene(lines)?;
+    if pages == PagesOfControls::PassedOver
+        && let Some(passed_over) = passed_over_by_other_hosts(&scene)
+    {
+        return Ok(Some(passed_over));
+    }
     if let SceneLibrary::Controls(page) = scene.library {
-        if pages == PagesOfControls::PassedOver {
-            return Ok(Some(PassedOver::PageOfControls));
-        }
         return take_steps_on_a_page(&scene, page, line, &steps)
             .map(|()| None)
             .map_err(FailedRun::from);
     }
-    if scene.where_it_runs == WhereItRuns::TestHostOnly && pages == PagesOfControls::PassedOver {
-        return Ok(Some(PassedOver::KeptOnTheTestHost));
-    }
-    for (_, step) in &steps {
-        if let StepOrStart::Step(step, text) = step {
-            scene.prepare_for(step, text);
-        }
-    }
     if !scene.devices.is_empty() {
-        if pages == PagesOfControls::PassedOver {
-            return Ok(Some(PassedOver::SeveralDevices));
-        }
         return take_steps_on_devices(&scene, stored_images, open_host, &steps).map(|()| None);
     }
     let several_hosts = scene.hosts.len() > 1;

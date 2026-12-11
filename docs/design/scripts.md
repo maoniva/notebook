@@ -29,7 +29,8 @@ ticket extends this one format with the steps and expectations it needs. The run
   scene says `test host only`. A script on a
   page of the kit's controls and a script of several devices run only on the test host too; `run_script_on` says
   which of the two passed a script over, and `drive` reports a script of several devices with its own reason. `drive`
-  fails when more scripts are not run than the numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`). Each
+  fails when more scripts are not run than the numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`), and
+  `precheck` counts them without running any when a script changes. Each
   script's saved frames, frame log and report go to
   `/var/tmp/notebook-rust/worktrees/<worktree>/driven/<time>-<process>/<name>/`, a folder of its own for each run of
   `drive`.

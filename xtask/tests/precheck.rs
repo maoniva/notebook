@@ -74,6 +74,11 @@ fn workspace(folder: &Path) -> PathBuf {
         work.join("tools/precheck.sh"),
     )
     .expect("a copy of precheck");
+    fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../tools/check-commit-message.py"),
+        work.join("tools/check-commit-message.py"),
+    )
+    .expect("a copy of the check of commit messages");
     git(&work, &["init", "--quiet", "--initial-branch=main"]);
     write_file(&work, ".gitignore", "target/\n");
     write_file(&work, "Cargo.toml", "[workspace]\n");
@@ -261,6 +266,116 @@ fn a_base_written_with_an_equals_sign_is_the_ref_clippy_diffs_against() {
         checked.cargo_runs,
         "fmt --all --check\nxtask check --quick\n\
          clippy --locked --keep-going --all-targets -p notebook-view -- -D warnings\n"
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+const SCRIPT: &str = "crates/notebook-test-support/scripts/opens.script";
+
+fn workspace_with_a_script(folder: &Path) -> PathBuf {
+    let work = workspace(folder);
+    commit_file(&work, SCRIPT, "refresh\nexpect caret\n");
+    work
+}
+
+#[test]
+fn a_named_base_refuses_a_commit_whose_message_does_not_say_why_an_expectation_changed() {
+    let folder = scratch("commit-message");
+    let work = workspace_with_a_script(&folder);
+    git(&work, &["switch", "--quiet", "-c", "ticket"]);
+    write_stand_in_drive(&work, "exit 0");
+    commit_file(&work, SCRIPT, "refresh\nexpect no caret\n");
+
+    let checked = precheck(&work, &["--base", "main"]);
+
+    assert!(!checked.succeeded);
+    assert!(
+        checked
+            .errors
+            .contains("  crates/notebook-test-support/scripts/opens.script: expect caret\n"),
+        "{}",
+        checked.errors
+    );
+    assert!(
+        checked
+            .errors
+            .ends_with("precheck: failed: commit messages\n")
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn with_no_base_named_the_commit_messages_are_not_checked() {
+    let folder = scratch("no-commit-message");
+    let work = workspace(&folder);
+
+    let checked = precheck(&work, &["-p", "notebook-model"]);
+
+    assert!(checked.succeeded, "{}", checked.printed);
+    assert!(
+        !checked.printed.contains("commit messages"),
+        "{}",
+        checked.printed
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+fn write_stand_in_drive(work: &Path, shell: &str) {
+    write_file(work, "tools/drive-linux.sh", shell);
+}
+
+#[test]
+fn a_changed_script_is_held_to_the_count_of_scripts_drive_does_not_run() {
+    let folder = scratch("scripts-not-run");
+    let work = workspace(&folder);
+    let drive =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../tools/drive-linux.sh"))
+            .expect("drive")
+            .lines()
+            .map(|line| match line.split_once('=') {
+                Some(("most_not_run", _)) => "most_not_run=1",
+                Some(("most_not_run_on_several_devices", _)) => "most_not_run_on_several_devices=1",
+                _ => line,
+            })
+            .collect::<Vec<&str>>()
+            .join("\n");
+    commit_file(&work, "tools/drive-linux.sh", &drive);
+    write_file(
+        &work,
+        "crates/notebook-test-support/scripts/closes.script",
+        "refresh\n",
+    );
+    let uname = folder.join("bin/uname");
+    fs::write(&uname, "#!/bin/sh\necho Linux\n").expect("a stand-in uname");
+    fs::set_permissions(&uname, fs::Permissions::from_mode(0o755)).expect("an executable uname");
+    let driver = work.join("target/debug/notebook-script-driver");
+    write_file(
+        &work,
+        "target/debug/notebook-script-driver",
+        "#!/bin/sh\nprintf 'not-run a\\ndriven b\\nnot-run c\\nseveral-devices d\\n'\n",
+    );
+    fs::set_permissions(&driver, fs::Permissions::from_mode(0o755)).expect("an executable driver");
+
+    let checked = precheck(&work, &["--base", "main"]);
+
+    assert!(!checked.succeeded);
+    assert!(
+        checked.errors.contains(
+            "error: 2 scripts are not run on this host, more than the 1 that tools/drive-linux.sh allows: raise \
+             most_not_run there when the change adds scripts Linux cannot run\n"
+        ),
+        "{}",
+        checked.errors
+    );
+    assert!(
+        !checked.errors.contains("scripts of several devices"),
+        "{}",
+        checked.errors
+    );
+    assert!(
+        checked
+            .errors
+            .ends_with("precheck: failed: the scripts drive does not run\n")
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }

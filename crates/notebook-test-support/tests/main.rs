@@ -2,6 +2,7 @@
 
 mod animation_frames;
 mod display_list_reading;
+mod driven_places;
 mod focus_ring_drawn;
 mod generate_library;
 mod generated_runs;
