@@ -222,6 +222,13 @@ impl Dialog {
         self.fade.is_shown()
     }
 
+    /// Tells its field what the host told of it, so that the field draws no caret or selection the host draws.
+    pub const fn set_host(&mut self, host: FieldHost) {
+        if let Some(field) = self.field.as_mut() {
+            field.set_host(host);
+        }
+    }
+
     /// Starts it going at `time`. It takes nothing while it goes.
     pub fn close(&mut self, time: HostTime) {
         self.fade.show(false, time, self.theme.control_fade);

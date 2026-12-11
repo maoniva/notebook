@@ -1,14 +1,15 @@
 use std::rc::Rc;
 
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerButton, PointerEvent,
-    PointerKind, PointerPhase, TextCommand, TextInputDocument, TextInputRequest,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, InputChanges, InputOffset,
+    PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand, TextInputDocument,
+    TextInputRequest,
 };
 use part_timing::time_part;
 use reactive_values::revision;
 
-use crate::describing::{ControlId, moved_from_place};
+use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress};
@@ -19,6 +20,12 @@ use crate::view_tree::leaf::{Leaf, LeafIdentity, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
 use crate::view_tree::view::PressSends;
+
+#[derive(Clone, Copy)]
+pub(super) struct TextInputTaker {
+    control: ControlId,
+    place_told: Option<Rect>,
+}
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_pointer(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
@@ -285,11 +292,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let taking = input_leaf
             .filter(|_| content_type.is_some())
             .map(|(control, _, _)| control);
-        if taking == self.text_input_control {
+        let taker = self.text_input_taker.map(|taker| taker.control);
+        if taking == taker {
             return;
         }
         self.take_written_text_input();
-        if let Some(leaving) = self.text_input_control {
+        if let Some(leaving) = taker {
             self.end_composition_of(leaving);
             self.requests
                 .request(HostRequest::TextInput(TextInputRequest::Stop));
@@ -303,7 +311,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.requests
                 .request(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
         }
-        self.text_input_control = taking;
+        self.text_input_taker = taking.map(|control| TextInputTaker {
+            control,
+            place_told: None,
+        });
         self.lent_document = None;
     }
 
@@ -353,13 +364,28 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn tell_text_input_of_changes(&mut self) {
-        let Some(control) = self.text_input_control else {
+        let Some(taker) = self.text_input_taker else {
             return;
         };
         time_part(TEXT_INPUT_CHANGES, || {
-            let changes = self
-                .leaf_of_input_control(control)
-                .and_then(|(leaf, _)| leaf.text_input_changed());
+            let Some((leaf, place)) = self.leaf_of_input_control(taker.control) else {
+                return;
+            };
+            let place_now = leaf
+                .text_input()
+                .map(|document| moved_to_place(document.caret_rect(InputOffset(0)), place));
+            self.text_input_taker = Some(TextInputTaker {
+                place_told: place_now,
+                ..taker
+            });
+            let moved = taker.place_told.is_some() && taker.place_told != place_now;
+            let changes = leaf.text_input_changed().or_else(|| {
+                moved.then_some(InputChanges {
+                    text: false,
+                    selection: false,
+                    geometry: true,
+                })
+            });
             if let Some(changes) = changes {
                 self.requests
                     .request(HostRequest::TextInput(TextInputRequest::Changed(changes)));

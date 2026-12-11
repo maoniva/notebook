@@ -47,8 +47,11 @@ case "$step" in
     ;;
   dump)
     rm -f "$(data)/Documents/state.json"
-    bash "$0" notify dump
-    sleep 0.6
+    for _ in 1 2 3 4 5; do
+      bash "$0" notify dump
+      sleep 0.6
+      [ ! -e "$(data)/Documents/state.json" ] || break
+    done
     cp "$(data)/Documents/state.json" "$1.json"
     ;;
   shot)
