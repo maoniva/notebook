@@ -570,8 +570,7 @@ app area's size.
   for any role but a list or a text area, whose caret shows its focus, and is drawn after the view's own drawing, so
   moving the focus draws again only the two views it moved between. For a control the view's leaf describes,
   the ring goes around that control's rectangle and not the whole view (#526). A view's drawing reads whether
-  it is focused through `DrawContext::focused`, and a view that takes a press whether the pointer's press on it, which
-  sent its action, has yet to let go through `DrawContext::held`, which only such a view keeps a value for (#562). A
+  it is focused through `DrawContext::focused`, and a view that takes a press whether the pointer's press on it has yet to let go through `DrawContext::held`, which only such a view keeps a value for (#562). A
   press with `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics are
   played to play it, and the reply is dropped. Two described views of one name, or a view inside the root with the
   root's name, panic in a debug build when the kit gathers the views' descriptions.
@@ -1019,7 +1018,8 @@ by the ticket that builds it.
   - A touch going down on it may become a pan where the property `may_pan`, a value the app writes, says so and the
     hit kind at the point is not `Toolbar`, unless the views give the touch to a view's press, which sends its action
     as the touch goes down and stays held until the finger lifts: the panes then let go of the touch (#567). A row of a
-    list is held, not pressed, as the touch goes down, so a pan may start from it. A touch while the panes settle
+    list, or a view that sends its action on the release, is held, not pressed, as the touch goes down, so a pan may
+    start from it. A touch while the panes settle
     holds them, and a touch a press takes holds them only until the panes let go of it. A pan starts once the finger
     has gone 12 from where it went down, further sideways than up or down. A finger that leans into a list row's swipe
     before the pan starts is the row's: the panes let go of its touch. So is a finger held still on a row until the

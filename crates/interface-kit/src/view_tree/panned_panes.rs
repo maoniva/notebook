@@ -71,10 +71,11 @@ impl<A: 'static> View<A> {
     ///
     /// A touch may become a pan as it goes down where `may_pan`, a value the app writes, says so, unless it goes down
     /// on a view whose hit kind is [`host_contract::HitKind::Toolbar`]. A touch the views give to a view's press, which
-    /// sends its action as the touch goes down, never pans either; a list's row, or a view that sends its action on the release
-    /// ([`View::on_release`]), held as the touch goes down, does not refuse it, and a pan lets go of it. A pan starts once the finger has gone 12 from where it went down, further sideways than up or down;
-    /// from then on the view takes the finger's events, moves the panes with it, and sends `on_pan_started` of the
-    /// event that started it. A finger that leans into a list row's swipe before then is left to the row, and so is a
+    /// sends its action as the touch goes down, never pans either; a list's row, or a view that sends its action on the
+    /// release ([`View::on_release`]), held as the touch goes down, does not refuse it, and a pan lets go of it. A pan
+    /// starts once the finger has gone 12 from where it went down, further sideways than up or down; from then on the
+    /// view takes the finger's events, moves the panes with it, and sends `on_pan_started` of the event that started
+    /// it. A finger that leans into a list row's swipe before then is left to the row, and so is a
     /// finger held on the row until it opens the row's menu. When the finger lifts, the panes head for a resting
     /// place, as [`PanesPlace`](crate::PanesPlace) says, and the view sends `on_settled` of the pane they settle on and the
     /// lift's time. A touch while the panes settle holds them.
