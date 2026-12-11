@@ -2,8 +2,8 @@ use std::cell::{Cell, RefCell};
 
 use geometry::{Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollerMotion, ScrollerName,
-    Scrolling,
+    HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis, ScrollerMotion,
+    ScrollerName,
 };
 use reactive_values::{Derived, GatheredReads, Reactive, Readable};
 
@@ -133,6 +133,9 @@ impl<A: Clone + 'static> Node<A> {
     /// Offers `event` to the scroll views, the topmost first: an event about the app to every one, and input until one
     /// takes it. Says whether one took it.
     pub fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
+        if self.holds.only_plain_views {
+            return false;
+        }
         let reach = event_reach(event);
         let mut taken = false;
         for child in self.children.iter().rev() {
@@ -161,6 +164,9 @@ impl<A: Clone + 'static> Node<A> {
     /// Moves each scroll view's own momentum, and each list's reveal, on to `time`, the time of the frame about to be
     /// drawn.
     pub fn advance_scrollers(&self, time: HostTime) {
+        if self.holds.only_plain_views {
+            return;
+        }
         if let Some(scroller) = &self.scroller {
             scroller.kit_scroller.borrow_mut().advance(time);
             if let Some(list) = &self.list {
@@ -176,12 +182,12 @@ impl<A: Clone + 'static> Node<A> {
     pub(super) fn place_scroller(
         &self,
         content_size: Size,
-        scrolling: Option<Scrolling>,
+        host_state: Option<HostState>,
         shown: Rect,
     ) {
         if let Some(scroller) = &self.scroller {
-            if let Some(scrolling) = scrolling {
-                scroller.kit_scroller.borrow_mut().set_scrolling(scrolling);
+            if let Some(state) = host_state {
+                (scroller.kit_scroller.borrow_mut()).set_scrolling(state.abilities.scrolling);
             }
             scroller.jump_to_start_if_asked();
             match self.rect.overlap(shown) {
@@ -197,6 +203,9 @@ impl<A: Clone + 'static> Node<A> {
         requests: &mut Vec<HostRequest>,
         wake: &mut Option<HostTime>,
     ) {
+        if self.holds.only_plain_views {
+            return;
+        }
         requests.append(&mut self.removed_scroller_requests);
         if let Some(scroller) = &self.scroller {
             let kit_scroller = scroller.kit_scroller.borrow();

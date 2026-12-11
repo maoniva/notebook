@@ -20,8 +20,32 @@ pub struct ParentPlace {
     pub layer_drawn: Point,
     pub shown: Rect,
     pub scale: f32,
-    pub host_state: Option<HostState>,
+    pub host_state: HostStateSeen,
     pub out_of_reach: bool,
+}
+
+/// The host's state, once the host has started the app, and how many times it has changed, which tells two apart.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HostStateSeen {
+    state: Option<HostState>,
+    changes: u64,
+}
+
+impl PartialEq for HostStateSeen {
+    fn eq(&self, other: &Self) -> bool {
+        self.changes == other.changes
+    }
+}
+
+impl HostStateSeen {
+    pub const fn state(&self) -> Option<HostState> {
+        self.state
+    }
+
+    pub const fn follow(&mut self, state: HostState) {
+        self.state = Some(state);
+        self.changes += 1;
+    }
 }
 
 impl ParentPlace {
@@ -108,31 +132,40 @@ impl<A: Clone + 'static> Node<A> {
         }
         if let Some(measured) = self.measured {
             let size = measured.get();
-            if self.measured_size != Some(size) {
+            if self.last_walk.measured_size != Some(size) {
                 layouts
                     .set_node_context(id, Some(size))
                     .expect("a mounted view's layout node is in the layout tree");
                 layouts
                     .mark_dirty(id)
                     .expect("a mounted view's layout node is in the layout tree");
-                self.measured_size = Some(size);
+                self.last_walk.measured_size = Some(size);
             }
         }
-        let children: Vec<NodeId> = if self.rows.is_some() {
-            Vec::new()
-        } else {
-            self.children
-                .iter_mut()
-                .map(|child| child.update_layout_tree(layouts, mounting))
-                .collect()
-        };
-        if children != self.layout_children {
-            layouts
-                .set_children(id, &children)
-                .expect("a mounted view's layout node is in the layout tree");
-            self.layout_children = children;
-        }
+        self.update_layout_children(id, layouts, mounting);
         id
+    }
+
+    fn update_layout_children(&mut self, id: NodeId, layouts: &mut Layouts, mounting: Mounting) {
+        let children = if self.rows.is_some() {
+            &mut []
+        } else {
+            self.children.as_mut_slice()
+        };
+        let mut changed = self.layout_children.len() != children.len();
+        self.layout_children.truncate(children.len());
+        for (place, child) in children.iter_mut().enumerate() {
+            let child_id = child.update_layout_tree(layouts, mounting);
+            match self.layout_children.get_mut(place) {
+                Some(kept) => changed |= std::mem::replace(kept, child_id) != child_id,
+                None => self.layout_children.push(child_id),
+            }
+        }
+        if changed {
+            layouts
+                .set_children(id, &self.layout_children)
+                .expect("a mounted view's layout node is in the layout tree");
+        }
     }
 
     /// Takes each view's place and size from the laid-out tree, under its parent's place, and works out where it is
@@ -162,15 +195,17 @@ impl<A: Clone + 'static> Node<A> {
             layout.location.x + numbers.offset.x,
             layout.location.y + numbers.offset.y,
         );
+        if size != self.rect.size {
+            self.size.set(size);
+        }
         self.rect = Rect::new(sum(parent.origin, location), size);
-        self.shown_area = parent.shown;
+        self.last_walk.shown_area = parent.shown;
         let in_layer = sum(parent.in_layer, location);
         self.drawn_place = sum(
             parent.layer_drawn,
             in_layer.rounded_to_device_pixels(parent.scale),
         );
         let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
-        self.size.set(size);
         let out_of_reach = self.unhover_if_out_of_reach() || parent.out_of_reach;
         self.lay_out_scroller(layouts, parent, out_of_reach);
         let inside = ParentPlace {
@@ -211,7 +246,7 @@ impl<A: Clone + 'static> Node<A> {
             .expect("a mounted view's layout node is in the layout tree");
         self.place_scroller(
             Size::new(laid_out.size.width, laid_out.size.height),
-            parent.host_state.map(|state| state.abilities.scrolling),
+            parent.host_state.state(),
             if out_of_reach {
                 Rect::default()
             } else {

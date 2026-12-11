@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use drawing::DisplayList;
@@ -44,17 +45,20 @@ mod rows;
 mod scrolling;
 mod still_looks;
 mod views_followers;
+mod views_held;
 
+use focus_and_keys::ShownFocus;
 pub use focus_and_keys::{KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
-use kept_branches::KeptBranch;
+use kept_branches::{KeptBranch, keeps_branch};
 use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
-pub use laying_out::{ParentPlace, compute_layout};
+pub use laying_out::{HostStateSeen, ParentPlace, compute_layout};
 use overlays::NodeOverlay;
 use reach::NodeReach;
 pub use rows::NodeList;
 use rows::NodeRows;
 use scrolling::NodeScroller;
+use views_held::ViewsHeld;
 
 pub type Layouts = TaffyTree<Size>;
 
@@ -73,16 +77,16 @@ pub struct Node<A> {
     styled: Option<Derived<Style>>,
     children: Vec<Self>,
     measured: Option<Derived<Size>>,
-    measured_size: Option<Size>,
     leaf: Option<Rc<dyn Leaf<A>>>,
     looks: Rc<Vec<Look>>,
     drawing: Derived<DisplayList>,
-    drawing_runs: u64,
     size: Reactive<Size>,
     hovered: Reactive<bool>,
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
+    last_walk: LastWalk,
+    holds: ViewsHeld,
     frame: FrameValues,
     path: u64,
     layering: NodeLayering,
@@ -118,10 +122,19 @@ pub struct Node<A> {
     layout_children: Vec<NodeId>,
     rect: Rect,
     drawn_place: Point,
-    shown_area: Rect,
     visit_timing: VisitTiming,
     kept_branch: Option<Box<KeptBranch>>,
     _scope_owners: Vec<ScopeOwner>,
+}
+
+#[derive(Default)]
+struct LastWalk {
+    focus: Cell<ShownFocus>,
+    hovered: Cell<bool>,
+    left_by_pointer: Cell<bool>,
+    drawing_runs: u64,
+    measured_size: Option<Size>,
+    shown_area: Rect,
 }
 
 struct NodeValues {
@@ -249,25 +262,27 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(mut view: View<A>, frame: FrameValues, path: u64) -> Self {
+        let (keeps_branch, holds) = (keeps_branch(&view, path), ViewsHeld::of(&view));
         let rows = view.rows.take().map(NodeRows::new);
         let looks = Rc::new(std::mem::take(&mut view.looks));
         let values = NodeValues::in_scope(ValuesOf::of(&mut view, frame, rows.as_ref(), &looks));
+        let children = Self::mount_children(view.children, frame, path);
         Self {
             name: view.name,
             style: view.style,
             styled: values.styled,
-            children: Self::mount_children(view.children, frame, path),
+            holds: holds.with_inside(children.iter().map(|child| child.holds)),
+            children,
             measured: values.measured,
-            measured_size: None,
             leaf: view.leaf,
             looks,
             drawing: values.drawing,
-            drawing_runs: 0,
             size: values.size,
             hovered: values.hovered,
             held: values.held,
             focused: values.focused,
             shown_focus_ring: values.shown_focus_ring,
+            last_walk: LastWalk::default(),
             frame,
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
@@ -303,9 +318,8 @@ impl<A: Clone + 'static> Node<A> {
             layout_children: Vec::new(),
             rect: Rect::default(),
             drawn_place: Point::default(),
-            shown_area: Rect::default(),
             visit_timing: view.visit_timing,
-            kept_branch: (!view.scope_owners.is_empty()).then(|| Box::new(KeptBranch::new())),
+            kept_branch: keeps_branch.then(KeptBranch::boxed),
             _scope_owners: view.scope_owners,
         }
     }
@@ -320,10 +334,13 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Adds the names of the views whose drawing ran since the last time it was asked, in tree order.
     pub fn gather_drawn_again(&mut self, drawn_again: &mut Vec<String>) {
+        if self.last_frame_left_branch_out() {
+            return;
+        }
         let runs = self.drawing.runs();
-        if runs != self.drawing_runs {
+        if runs != self.last_walk.drawing_runs {
             drawn_again.push(self.shown_name());
-            self.drawing_runs = runs;
+            self.last_walk.drawing_runs = runs;
         }
         for child in &mut self.children {
             child.gather_drawn_again(drawn_again);
@@ -410,6 +427,9 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Whether a value this view or one under it lays out, draws or shows from has changed after the stamp `stamp`.
     pub fn reads_changed_after(&self, stamp: u64) -> bool {
+        if self.branch_reads_unchanged_after(stamp) {
+            return false;
+        }
         let changed = |newest_read_stamp: u64| newest_read_stamp > stamp;
         self.measured
             .is_some_and(|measured| changed(measured.newest_read_stamp()))

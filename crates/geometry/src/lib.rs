@@ -86,6 +86,7 @@ impl Rect {
     /// Whether `point` lies in the rectangle: from its top left corner up to, and not on, its right and bottom
     /// edges.
     #[must_use]
+    #[inline]
     pub fn contains(&self, point: Point) -> bool {
         (self.origin.x..self.origin.x + self.size.width).contains(&point.x)
             && (self.origin.y..self.origin.y + self.size.height).contains(&point.y)

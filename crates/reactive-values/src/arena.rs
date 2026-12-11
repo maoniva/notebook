@@ -132,23 +132,30 @@ pub fn insert(
 pub fn arena_value(id: ValueId, read_at: &'static Location<'static>) -> Rc<dyn ArenaValue> {
     ARENA.with(|arena| {
         let places = arena.places.borrow();
-        let slot = &places[id.index as usize];
-        match (&slot.node, slot.generation == id.generation) {
-            (Some(node), true) => Rc::clone(node),
-            (None, true) => panic!(
-                "the value `{}`, made at {}, was read at {} after its scope `{}` was dropped",
-                slot.name,
-                file_and_line(id.made_at),
-                file_and_line(read_at),
-                slot.scope_name
-            ),
-            (_, false) => panic!(
-                "a value made at {} was read at {} after its scope was dropped, and its place in the arena was used again",
-                file_and_line(id.made_at),
-                file_and_line(read_at)
-            ),
+        let place = &places[id.index as usize];
+        match &place.node {
+            Some(node) if place.generation == id.generation => Rc::clone(node),
+            _ => refuse_dead_read(place, id, read_at),
         }
     })
+}
+
+#[cold]
+#[inline(never)]
+fn refuse_dead_read(place: &Place, id: ValueId, read_at: &'static Location<'static>) -> ! {
+    assert!(
+        place.generation != id.generation,
+        "the value `{}`, made at {}, was read at {} after its scope `{}` was dropped",
+        place.name,
+        file_and_line(id.made_at),
+        file_and_line(read_at),
+        place.scope_name
+    );
+    panic!(
+        "a value made at {} was read at {} after its scope was dropped, and its place in the arena was used again",
+        file_and_line(id.made_at),
+        file_and_line(read_at)
+    );
 }
 
 /// Whether the value `id` names is still held: its scope was not dropped.

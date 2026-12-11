@@ -1,7 +1,9 @@
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
 use host_contract::{App, Haptics, Key, NamedKey};
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlStates, KitApp, Role, View, button,
-    column, leaf,
+    ControlDescription, ControlDescriptions, ControlId, ControlStates, DrawContext, KitApp, Role,
+    View, button, column, leaf,
 };
 
 use crate::support::outlines_of_focus_rings;
@@ -9,7 +11,7 @@ use crate::view_tree::logged_app::{
     BUTTON, DescribingLeaf, Log, Logged, Model, Values, log_view, press_control_tab, press_key,
     started, tab,
 };
-use crate::view_tree::{frame_at, rect, sized};
+use crate::view_tree::{drawn_fills, frame_at, rect, sized};
 
 fn drawn_ring_spans(app: &mut KitApp<Model, Values, Logged>, millis: u64) -> Vec<(f32, f32)> {
     outlines_of_focus_rings(&app.draw_frame(frame_at(millis)))
@@ -86,4 +88,47 @@ fn a_text_area_the_focus_goes_back_to_has_no_ring_around_it() {
 
     assert_eq!(on_button, 1);
     assert_eq!(drawn_ring_spans(&mut app, 40), vec![]);
+}
+
+fn fill_while_focused(context: &DrawContext, display_list: &mut DisplayList) {
+    if context.focused() {
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(Point::new(0.0, 0.0), Size::new(1.0, 1.0)),
+            colour: Colour::opaque(0, 0, 0),
+        });
+    }
+}
+
+fn two_controls_drawn_while_focused(values: &Values) -> View<Logged> {
+    let control = |name, label| {
+        column(())
+            .named(name)
+            .style(sized(50.0, 20.0))
+            .describe(Role::Button, label)
+            .draw(fill_while_focused)
+    };
+    column((
+        control("first", "First"),
+        control("second", "Second"),
+        log_view(values),
+    ))
+}
+
+#[test]
+fn a_view_drawn_from_the_focus_is_drawn_again_as_the_focus_comes_and_as_it_goes() {
+    let mut app = started(two_controls_drawn_while_focused, Haptics::NotPlayed);
+    let mut drawn_at = Vec::new();
+
+    for millis in [10, 20, 30] {
+        let frame = app.draw_frame(frame_at(millis));
+        drawn_at.push(
+            drawn_fills(&frame)
+                .iter()
+                .map(|(_, fill)| fill.origin.y)
+                .collect::<Vec<_>>(),
+        );
+        press_key(&mut app, millis + 5, tab());
+    }
+
+    assert_eq!(drawn_at, [vec![], vec![0.0], vec![20.0]]);
 }

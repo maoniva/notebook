@@ -5,7 +5,7 @@ use interface_kit::{
     Alignment, ControlState, DrawContext, Length, ListLook, ListRows, Picture, PictureStep, Role,
     RowReveal, RowSwipe, Style, TextLook, Theme, View, column, list, row, text,
 };
-use reactive_values::{Reactive, Readable, derived};
+use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
 use crate::controls_app::{LIST_PAGE_ROOM, LIST_PAGE_ROWS_PINNED_EVERY, LIST_PAGE_WIDTH};
@@ -284,7 +284,7 @@ fn draw_page(context: &DrawContext, display_list: &mut DisplayList) {
 /// The list page: a list labelled "Rows" down the app area's left side, with the keyboard's focus, whose press or
 /// Return on a row marks and reveals it, and whose rows' actions, swipe and menu write into the row's second line.
 pub fn list_page(
-    rows: Reactive<Vec<ListPageRow>>,
+    rows: Derived<Vec<ListPageRow>>,
     marked: Reactive<Option<u64>>,
     revealed: Reactive<Option<RowReveal>>,
 ) -> View<ControlsAction> {

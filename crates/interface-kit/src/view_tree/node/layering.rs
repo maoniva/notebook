@@ -86,6 +86,10 @@ impl NodeLayering {
         }
     }
 
+    pub fn bring_group_numbers_up_to_date(&self) {
+        let _numbers = self.group_numbers.map(|numbers| numbers.get());
+    }
+
     /// Reads the view's group numbers for this frame's layout, and keeps them for its group.
     pub fn read_group_numbers(&mut self) -> GroupNumbers {
         self.group_numbers_now = self
@@ -174,7 +178,8 @@ impl<A: Clone + 'static> Node<A> {
         }
         self.layering.last_place_in_layer = Some(place_in_layer);
         content.note_stamp(self.layering.moved_at);
-        content.note_stamp(self.size.changed_at());
+        let sized_at = self.size.changed_at();
+        content.note_stamp(sized_at);
         if let Some(shown_when) = &self.shown_when {
             content.note_stamp(shown_when.shown.changed_at());
         }
@@ -191,6 +196,7 @@ impl<A: Clone + 'static> Node<A> {
         self.layering.place_in_content = Point::new(0.0, 0.0);
         let mut own = LayerContent::new(self.drawn_place);
         own.note_stamp(frame.scale_stamp);
+        own.note_stamp(sized_at);
         let group = self.group_in_content(frame, &mut own).moved(offset);
         let content_number = own.newest_stamp;
         self.layering.content_number_before =
@@ -251,7 +257,6 @@ impl<A: Clone + 'static> Node<A> {
     fn group_in_content(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {
         let place_in_content = self.layering.place_in_content;
         let shown_area = frame.shown_area;
-        content.note_stamp(self.size.changed_at());
         self.layering.in_shown_area =
             self.rect.overlap(shown_area).is_some() || shown_area.contains(self.rect.origin);
         let mut items = if self.layering.in_shown_area {
@@ -281,6 +286,7 @@ impl<A: Clone + 'static> Node<A> {
             drawn: self.drawn_place,
         };
         if !self.clips_children() {
+            items.make_room_for(self.children.len());
             for child in &mut self.children {
                 child.push_group_and_selection_views_slot(frame, parent, content, items);
             }
@@ -294,6 +300,7 @@ impl<A: Clone + 'static> Node<A> {
             ..*frame
         };
         let mut clipped_items = DisplayList::new();
+        clipped_items.make_room_for(self.children.len());
         for child in &mut self.children {
             child.push_group_and_selection_views_slot(
                 &clipped,
@@ -320,10 +327,13 @@ impl<A: Clone + 'static> Node<A> {
     pub fn check_layer_items(&mut self, layer: Option<CheckedLayer>) -> Result<(), String> {
         let left_out_of_frame =
             self.last_frame_left_branch_out() || layer.is_some_and(|layer| layer.left_out_of_frame);
+        if left_out_of_frame {
+            self.bring_layout_values_up_to_date();
+        }
         let layer = if self.layering.declared {
             Some(CheckedLayer {
                 name: self.name,
-                unchanged: self.layering.content_number_unchanged(),
+                unchanged: left_out_of_frame || self.layering.content_number_unchanged(),
                 left_out_of_frame,
             })
         } else {

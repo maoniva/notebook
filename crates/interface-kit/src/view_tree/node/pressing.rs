@@ -52,7 +52,7 @@ impl<A: Clone + 'static> Node<A> {
         if self.path == path {
             return Some(
                 self.rect
-                    .overlap(self.shown_area)
+                    .overlap(self.last_walk.shown_area)
                     .is_some_and(|shown| shown.contains(point)),
             );
         }

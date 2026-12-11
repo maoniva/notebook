@@ -9,7 +9,7 @@ use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
     RowReveal, View,
 };
-use reactive_values::Reactive;
+use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
 use crate::bar_page::{BarPageButton, BarPageModel, BarPageValues, bar_page};
@@ -216,7 +216,8 @@ struct ControlsValues {
     pressed: Reactive<Option<ViewsButton>>,
     finish_words: Reactive<String>,
     pane_offset: Reactive<f32>,
-    rows: Reactive<Vec<ListPageRow>>,
+    row_second_lines: Reactive<BTreeMap<u64, String>>,
+    rows: Derived<Vec<ListPageRow>>,
     marked_row: Reactive<Option<u64>>,
     revealed_row: Reactive<Option<RowReveal>>,
     animation: AnimationValues,
@@ -233,12 +234,16 @@ fn pane_offset(model: &ControlsModel) -> f32 {
 }
 
 fn make_values(model: &ControlsModel) -> ControlsValues {
+    let row_second_lines = Reactive::new("row second lines", model.row_second_lines.clone());
     ControlsValues {
         page: model.page,
         pressed: Reactive::new("pressed button", model.pressed),
         finish_words: Reactive::new("field finish words", model.finish_words.clone()),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
-        rows: Reactive::new("list page rows", list_page_rows(&model.row_second_lines)),
+        row_second_lines,
+        rows: derived("list page rows", move || {
+            row_second_lines.with(list_page_rows)
+        }),
         marked_row: Reactive::new("marked row", model.marked_row),
         revealed_row: Reactive::new("revealed row", model.revealed_row),
         animation: AnimationValues::new(&model.animation),
@@ -262,23 +267,35 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
 }
 
 fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
-    values.pressed.set(model.pressed);
-    values.finish_words.set(model.finish_words.clone());
-    values.pane_offset.set(pane_offset(model));
-    values.rows.set(list_page_rows(&model.row_second_lines));
-    values.marked_row.set(model.marked_row);
-    values.revealed_row.set(model.revealed_row);
-    values.animation.stamp(&model.animation);
-    values.form_open.set(model.form_open);
-    values.form_done_words.set(model.form_done_words.clone());
-    values.menu.open.set(model.open_menu);
-    values.menu.chosen.set(chosen_words(model.chosen));
-    values.menu.area_height.set(model.area_height);
-    values.dialog.name.set(model.fruit_name.clone());
-    values.dialog.asking.set(model.asking);
-    values.calendar.day.set(model.day);
-    values.calendar.open.set(model.calendar_open);
-    values.bar.stamp(model.bar);
+    match model.page {
+        ControlsPage::Views => values.pressed.set(model.pressed),
+        ControlsPage::Field => values.finish_words.set(model.finish_words.clone()),
+        ControlsPage::Layer => values.pane_offset.set(pane_offset(model)),
+        ControlsPage::List => {
+            values.row_second_lines.set(model.row_second_lines.clone());
+            values.marked_row.set(model.marked_row);
+            values.revealed_row.set(model.revealed_row);
+        }
+        ControlsPage::Animation => values.animation.stamp(&model.animation),
+        ControlsPage::Store => {
+            values.form_open.set(model.form_open);
+            values.form_done_words.set(model.form_done_words.clone());
+        }
+        ControlsPage::Menu => {
+            values.menu.open.set(model.open_menu);
+            values.menu.chosen.set(chosen_words(model.chosen));
+            values.menu.area_height.set(model.area_height);
+        }
+        ControlsPage::Dialog => {
+            values.dialog.name.set(model.fruit_name.clone());
+            values.dialog.asking.set(model.asking);
+        }
+        ControlsPage::Calendar => {
+            values.calendar.day.set(model.day);
+            values.calendar.open.set(model.calendar_open);
+        }
+        ControlsPage::Bar => values.bar.stamp(model.bar),
+    }
 }
 
 fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {

@@ -3,12 +3,13 @@ use std::rc::Rc;
 
 use drawing::Group;
 use geometry::{Point, Rect, Size};
-use reactive_values::{GatheredReads, revision};
+use reactive_values::{GatheredReads, Readable, revision};
 use taffy::NodeId;
 
-use crate::view_tree::layer::{FrameDrawing, LayerContent};
+use crate::view_tree::layer::{FrameDrawing, LayerContent, ROOT_PATH};
 use crate::view_tree::leaf::LeafIdentity;
 use crate::view_tree::node::{Layouts, Node, ParentPlace};
+use crate::view_tree::view::View;
 
 /// What the views of a branch of the view tree were last laid out, drawn or shown from: what its own views read, and
 /// what the branches inside it did.
@@ -18,6 +19,7 @@ pub struct BranchReads {
     inside: Vec<Rc<Self>>,
     moves_by_itself: bool,
     may_miss_some: bool,
+    holds_paste_control: bool,
     newest_stamp_at_revision: Cell<Option<(u64, u64)>>,
 }
 
@@ -64,8 +66,8 @@ struct BranchDrawing {
     content: LayerContent,
 }
 
-/// What a view a component or a list's row set up keeps of its branch of the tree, itself and every view inside it,
-/// so that the frame's walks leave the branch out while nothing it is laid out or drawn from changes.
+/// What the view at the head of a branch of the tree keeps of it, so that the frame's walks leave the branch out
+/// while nothing it is laid out or drawn from changes.
 pub struct KeptBranch {
     reads: Rc<BranchReads>,
     visited_since_drawn: bool,
@@ -78,9 +80,13 @@ pub struct KeptBranch {
     drawing_reused: bool,
 }
 
+pub const fn keeps_branch<A>(view: &View<A>, path: u64) -> bool {
+    !view.scope_owners.is_empty() || (path != ROOT_PATH && !view.children.is_empty())
+}
+
 impl KeptBranch {
-    pub fn new() -> Self {
-        Self {
+    pub fn boxed() -> Box<Self> {
+        Box::new(Self {
             reads: Rc::default(),
             visited_since_drawn: true,
             updated_at: 0,
@@ -90,7 +96,7 @@ impl KeptBranch {
             place: None,
             drawing: None,
             drawing_reused: false,
-        }
+        })
     }
 
     fn changed_after(&self, stamp: u64) -> bool {
@@ -119,6 +125,13 @@ impl KeptBranch {
     fn reads_may_differ(&self) -> bool {
         self.reads.may_miss_some
             || (self.reads_gathered_at).is_none_or(|stamp| self.reads.changed_after(stamp))
+    }
+
+    fn reads_unchanged_after(&self, stamp: u64) -> bool {
+        !self.reads.may_miss_some
+            && !self.reads.holds_paste_control
+            && !self.visited_since_drawn
+            && !self.reads.changed_after(stamp)
     }
 
     fn kept_drawing(&self, surroundings: BranchSurroundings) -> Option<&BranchDrawing> {
@@ -191,15 +204,30 @@ impl<A: Clone + 'static> Node<A> {
         group
     }
 
+    pub(super) fn branch_reads_unchanged_after(&self, stamp: u64) -> bool {
+        (self.kept_branch.as_ref()).is_some_and(|branch| branch.reads_unchanged_after(stamp))
+    }
+
     pub(super) fn last_frame_left_branch_out(&self) -> bool {
         (self.kept_branch.as_ref()).is_some_and(|branch| branch.drawing_reused)
     }
 
+    pub(super) fn bring_layout_values_up_to_date(&self) {
+        let _size = self.measured.map(|measured| measured.get());
+        let _style = self.styled.map(|styled| styled.get());
+        self.layering.bring_group_numbers_up_to_date();
+    }
+
     fn gather_branch_reads_that_may_differ(&mut self) {
-        if !(self.kept_branch.as_ref()).is_some_and(|branch| branch.reads_may_differ()) {
+        let Some(branch) = (self.kept_branch.as_ref()).filter(|branch| branch.reads_may_differ())
+        else {
             return;
-        }
-        let mut reads = BranchReads::default();
+        };
+        let mut reads = BranchReads {
+            own: GatheredReads::with_room_of(&branch.reads.own),
+            inside: Vec::with_capacity(branch.reads.inside.len()),
+            ..BranchReads::default()
+        };
         self.gather_branch_reads(&mut reads);
         reads.own.drop_repeats();
         if let Some(branch) = &mut self.kept_branch {
@@ -212,11 +240,13 @@ impl<A: Clone + 'static> Node<A> {
         self.gather_own_reads(&mut reads.own);
         reads.moves_by_itself |= self.moves_by_itself();
         reads.may_miss_some |= self.scroller.is_some() || !self.layering.is_in_shown_area();
+        reads.holds_paste_control |= self.paste_control_look.is_some();
         for child in &self.children {
             match &child.kept_branch {
                 Some(inside) => {
                     reads.moves_by_itself |= inside.reads.moves_by_itself;
                     reads.may_miss_some |= inside.reads.may_miss_some;
+                    reads.holds_paste_control |= inside.reads.holds_paste_control;
                     reads.inside.push(Rc::clone(&inside.reads));
                 }
                 None => child.gather_branch_reads(reads),

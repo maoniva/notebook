@@ -3,7 +3,7 @@ use std::rc::Rc;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerId, RequestId,
+    HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerId, RequestId,
     ServiceResult, TextInputDocument, ThreadWaker,
 };
 use part_timing::{time_part, time_part_and_its_steps, time_step};
@@ -22,7 +22,9 @@ use crate::view_tree::layer::{LayerKind, ROOT_PATH};
 use crate::view_tree::leaf::{FrameValues, Leaf};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::leaf_document::LeafDocument;
-use crate::view_tree::node::{KeyTaken, Layouts, Mounting, Node, ParentPlace, compute_layout};
+use crate::view_tree::node::{
+    HostStateSeen, KeyTaken, Layouts, Mounting, Node, ParentPlace, compute_layout,
+};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::sent::{ActionRecord, Sent};
 use crate::view_tree::view::View;
@@ -132,7 +134,7 @@ pub struct KitApp<M, V, A> {
     laid_out_area: Option<Size>,
     frame: FrameValues,
     now: HostTime,
-    state: Option<HostState>,
+    host_state: HostStateSeen,
     focus: KeyboardFocus,
     window_focused: bool,
     requests: KitRequests<A>,
@@ -157,7 +159,7 @@ pub struct KitApp<M, V, A> {
 impl<M, V, A> std::fmt::Debug for KitApp<M, V, A> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("KitApp")
-            .field("state", &self.state)
+            .field("host_state", &self.host_state)
             .field("drawn_again", &self.drawn_again)
             .field("root_scope", &self.root_scope)
             .finish_non_exhaustive()
@@ -211,7 +213,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             laid_out_area: None,
             frame,
             now: HostTime::default(),
-            state: None,
+            host_state: HostStateSeen::default(),
             focus,
             window_focused: false,
             requests: KitRequests::new(),
@@ -322,7 +324,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn show_focus(&self) {
-        let ring_theme = self.state.as_ref().map_or(Theme::LIGHT, Theme::for_host);
+        let ring_theme = self
+            .host_state
+            .state()
+            .as_ref()
+            .map_or(Theme::LIGHT, Theme::for_host);
         self.tree
             .show_focus(self.focus.focused(), self.focus.ring_shows(), &ring_theme);
     }
@@ -335,7 +341,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mounting = Mounting {
             frame: self.frame,
             time: self.now,
-            host_state: self.state,
+            host_state: self.host_state.state(),
         };
         let root = time_part(VIEW_TREE_UPDATE, || {
             self.tree.update_layout_tree(&mut self.layouts, mounting)
@@ -359,7 +365,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             layer_drawn: origin,
             shown: Rect::new(origin, area),
             scale,
-            host_state: self.state,
+            host_state: self.host_state,
             out_of_reach: false,
         };
         self.tree.read_layout(&mut self.layouts, place);
@@ -380,7 +386,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.take_finger_held(event.time);
         self.follow_window_focus(event);
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
-            self.state = Some(*state);
+            self.host_state.follow(*state);
             self.requests
                 .set_plays_haptics(state.abilities.haptics == Haptics::Played);
             self.tree.follow_host(state);
@@ -419,7 +425,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             });
         if reads_changed || is_about_the_host(event) {
             self.want_frame();
-            if let Some(state) = self.state {
+            if let Some(state) = self.host_state.state() {
                 self.lay_out_and_start_focus(state.area);
                 self.follow_text_input();
                 self.tell_followers_of_views();

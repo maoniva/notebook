@@ -7,7 +7,7 @@ use taffy::TaffyTree;
 use crate::animation::with_frame_time;
 use crate::view_tree::layer::{FrameDrawing, ROOT_PATH};
 use crate::view_tree::leaf::FrameValues;
-use crate::view_tree::node::{Layouts, Mounting, Node, ParentPlace, compute_layout};
+use crate::view_tree::node::{HostStateSeen, Layouts, Mounting, Node, ParentPlace, compute_layout};
 use crate::view_tree::style::{Length, Style};
 use crate::view_tree::view::{View, column};
 
@@ -111,7 +111,7 @@ impl<A: Clone + 'static> StillViews<A> {
                 layer_drawn: origin,
                 shown: Rect::new(origin, self.area.size),
                 scale: self.area.scale.0,
-                host_state: None,
+                host_state: HostStateSeen::default(),
                 out_of_reach: false,
             },
         );

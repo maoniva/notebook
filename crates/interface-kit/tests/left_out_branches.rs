@@ -1,18 +1,21 @@
 use std::time::Duration;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
-    App, Frame, HostEvent, HostEventKind, HostTime, Key, PointerPhase, ScrollAxis, ScrollBar,
-    ScrollerMotion, ScrollerName, Scrolling,
+    App, Frame, HostEvent, HostEventKind, HostRequest, HostState, HostTime, Key, PasteControl,
+    PlatformViewSlot, PointerPhase, ScrollAxis, ScrollBar, ScrollerMotion, ScrollerName, Scrolling,
 };
 use interface_kit::{
-    ControlId, ControlSizes, DrawContext, Ease, Easing, Goal, KitApp, KitParts, ListLook, ListRows,
-    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, Picture, RowGlide, RowSwipe,
-    ScrollViewOptions, Style, View, animated, column, component, list, menu, scroll_view,
+    ControlId, ControlSizes, DrawContext, Ease, Easing, Goal, KitApp, KitParts, Leaf, ListLook,
+    ListRows, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, PasteControlLook,
+    Picture, RowGlide, RowSwipe, ScrollViewOptions, Style, View, animated, column, component, leaf,
+    list, menu, scroll_view,
 };
 use part_timing::{part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts};
-use reactive_values::{CheckSwitch, Reactive, derived, set_check_switch, set_time_limit_clock};
+use reactive_values::{
+    CheckSwitch, Reactive, Readable, derived, set_check_switch, set_time_limit_clock,
+};
 
 use crate::bar_segments::type_at;
 use crate::scrolled_views::wheel_lines_at;
@@ -20,7 +23,7 @@ use crate::support::finger_event_of;
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, rect, sized, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Model {
+pub struct Model {
     shade_outside: u8,
     shade_inside: u8,
     height_above: f32,
@@ -30,9 +33,9 @@ struct Model {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Values {
+pub struct Values {
     shade_outside: Reactive<u8>,
-    shade_inside: Reactive<u8>,
+    pub shade_inside: Reactive<u8>,
     height_above: Reactive<f32>,
     goal: Reactive<Goal>,
     rows: Reactive<Vec<u64>>,
@@ -77,7 +80,7 @@ fn stamp_values(model: &Model, values: &Values) {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Change {
+pub enum Change {
     ShadeOutside,
     ShadeInside,
     HeightAbove,
@@ -120,7 +123,7 @@ fn change_of_key(_: &Model, event: &HostEvent) -> Option<Change> {
     }
 }
 
-fn fill_shade(shade: u8, context: &DrawContext, display_list: &mut DisplayList) {
+pub fn fill_shade(shade: u8, context: &DrawContext, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
         rect: Rect::new(Point::new(0.0, 0.0), context.size()),
         colour: Colour::opaque(shade, 0, 0),
@@ -154,7 +157,7 @@ const fn above_style(height: f32) -> Style {
     sized(100.0, height)
 }
 
-fn beside(values: &Values, branch: View<Change>) -> View<Change> {
+pub fn beside(values: &Values, branch: View<Change>) -> View<Change> {
     column((
         column(())
             .named("outside")
@@ -168,9 +171,18 @@ fn beside(values: &Values, branch: View<Change>) -> View<Change> {
     .timed()
 }
 
-fn started(
+pub fn started(
     root: fn(&Values) -> View<Change>,
     scrolling: Scrolling,
+) -> KitApp<Model, Values, Change> {
+    started_with(root, |host_state| {
+        host_state.abilities.scrolling = scrolling;
+    })
+}
+
+fn started_with(
+    root: fn(&Values) -> View<Change>,
+    set_abilities: impl FnOnce(&mut HostState),
 ) -> KitApp<Model, Values, Change> {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
@@ -184,7 +196,7 @@ fn started(
         keeps_last_frame: never_kept,
     });
     let mut host_state = state(Size::new(200.0, 100.0), 1.0);
-    host_state.abilities.scrolling = scrolling;
+    set_abilities(&mut host_state);
     app.handle_event(at(0, HostEventKind::Started(host_state)));
     set_part_timing_clock(part_timing_clock_counting_reads);
     for millis in 1..4 {
@@ -262,6 +274,135 @@ fn a_frame_after_a_change_of_what_a_branch_reads_visits_it_in_every_walk() {
     assert_eq!(fills_of(&frame)[1], (1, rect(0.0, 10.0, 40.0, 20.0)));
 }
 
+fn under_a_paste_control(values: &Values) -> View<Change> {
+    let look = derived("paste control look", {
+        let shade = values.shade_inside;
+        move || {
+            Some(PasteControlLook {
+                ink: Colour::opaque(0, 0, 0),
+                fill: Colour::opaque(255, 255, 255),
+                opacity: shade.get(),
+                scaling: Scaling::NONE,
+                takes_presses: true,
+            })
+        }
+    });
+    beside(
+        values,
+        column((column(())
+            .style(sized(40.0, 20.0))
+            .platform_paste_control_over(look),)),
+    )
+}
+
+#[test]
+fn a_paste_control_that_changes_over_a_branch_the_frame_left_out_asks_for_a_frame_and_is_drawn_in_it()
+ {
+    let mut app = started_with(under_a_paste_control, |host_state| {
+        host_state.abilities.paste_control = PasteControl::Platform;
+    });
+    let mut requests = Vec::new();
+    app.drain_requests(&mut requests);
+    requests.clear();
+
+    type_at(&mut app, 10, "i");
+    app.drain_requests(&mut requests);
+    let frame = app.draw_frame(frame_at(20));
+
+    assert!(requests.contains(&HostRequest::Frame));
+    let opacities: Vec<u8> = (frame.display_list.slots().into_iter())
+        .filter_map(|slot| match slot {
+            PlatformViewSlot::PasteControl(control) => Some(control.opacity),
+            PlatformViewSlot::SelectionViews(_) => None,
+        })
+        .collect();
+    assert_eq!(opacities, [1]);
+}
+
+fn plain_view_of_two(values: &Values) -> View<Change> {
+    let shade_of = |name, shade: Reactive<u8>| {
+        column(()).named(name).style(sized(40.0, 20.0)).draw_from(
+            shade,
+            |shade, context, display_list| {
+                fill_shade(*shade, context, display_list);
+            },
+        )
+    };
+    beside(
+        values,
+        column((
+            column((shade_of("first leaf", values.shade_inside),)),
+            column((shade_of("second leaf", values.shade_outside),)),
+        )),
+    )
+}
+
+#[test]
+fn a_frame_visits_only_the_plain_views_around_what_changed_and_draws_the_rest_as_before() {
+    let mut app = started(plain_view_of_two, Scrolling::AppMomentum);
+
+    type_at(&mut app, 10, "i");
+    let (second_visits, frame) = visits_drawing(&mut app, 20, "second leaf");
+    let first_visits_after = visits_of(&mut app, 30, "first leaf");
+    type_at(&mut app, 40, "o");
+    let (first_visits, later_frame) = visits_drawing(&mut app, 50, "first leaf");
+
+    assert_eq!(second_visits, Vec::<&str>::new());
+    assert_eq!(first_visits_after, Vec::<&str>::new());
+    assert_eq!(first_visits, Vec::<&str>::new());
+    assert_eq!(
+        fills_of(&frame),
+        [
+            (0, rect(0.0, 0.0, 100.0, 10.0)),
+            (1, rect(0.0, 10.0, 40.0, 20.0)),
+            (0, rect(0.0, 30.0, 40.0, 20.0))
+        ]
+    );
+    assert_eq!(
+        fills_of(&later_frame),
+        [
+            (1, rect(0.0, 0.0, 100.0, 10.0)),
+            (1, rect(0.0, 10.0, 40.0, 20.0)),
+            (1, rect(0.0, 30.0, 40.0, 20.0))
+        ]
+    );
+}
+
+struct LeafOfUntrackedWidth {
+    width: Reactive<u8>,
+}
+
+impl Leaf<Change> for LeafOfUntrackedWidth {
+    fn measure(&self) -> Size {
+        Size::new(f32::from(self.width.get_untracked_for_kit()), 10.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+}
+
+fn branch_of_an_untracked_width(values: &Values) -> View<Change> {
+    let width = values.shade_inside;
+    beside(
+        values,
+        column((leaf("untracked width", LeafOfUntrackedWidth { width }),)),
+    )
+}
+
+#[test]
+fn a_leaf_in_a_branch_the_frame_left_out_is_measured_again_by_the_check_for_missed_reads() {
+    let mut app = started(branch_of_an_untracked_width, Scrolling::AppMomentum);
+    type_at(&mut app, 10, "i");
+
+    let message = crate::panic_message(|| {
+        app.draw_frame(frame_at(20));
+    });
+
+    assert_eq!(
+        message,
+        "the derived value `untracked width` kept a result that differs from working it out again: a read went untracked"
+    );
+}
+
 #[test]
 fn a_frame_that_moves_a_branch_visits_it_and_draws_it_there() {
     let mut app = started(beside_a_branch, Scrolling::AppMomentum);
@@ -314,7 +455,7 @@ fn scrolled_branch(values: &Values) -> View<Change> {
     )
 }
 
-fn places_of_shade(frame: &Frame, shade: u8) -> Vec<Rect> {
+pub fn places_of_shade(frame: &Frame, shade: u8) -> Vec<Rect> {
     let mut clipped = Vec::new();
     for item in crate::support::drawn(frame).items() {
         if let DisplayItem::Clip { items, .. } = item {
@@ -562,6 +703,26 @@ fn a_branch_whose_host_scroller_settles_past_its_end_is_visited_and_put_back_wit
 
     assert_eq!((dragged, settled), (Some(-140.0), Some(-110.0)));
     assert_eq!(after, Vec::<&str>::new());
+}
+
+#[test]
+fn a_branch_at_rest_is_laid_out_again_for_a_host_that_starts_to_scroll_itself() {
+    let mut app = started(beside_a_host_scrolled_branch, Scrolling::AppMomentum);
+    let scrollers_set = |app: &mut KitApp<Model, Values, Change>| {
+        let mut requests = Vec::new();
+        app.drain_requests(&mut requests);
+        (requests.iter())
+            .filter(|request| matches!(request, HostRequest::SetScroller(_)))
+            .count()
+    };
+    let before = scrollers_set(&mut app);
+
+    let mut host_state = state(Size::new(200.0, 100.0), 1.0);
+    host_state.abilities.scrolling = Scrolling::HostScroller;
+    app.handle_event(at(10, HostEventKind::StateChanged(host_state)));
+    app.draw_frame(frame_at(20));
+
+    assert_eq!((before, scrollers_set(&mut app)), (0, 1));
 }
 
 fn menu_view(values: Values) -> View<Change> {

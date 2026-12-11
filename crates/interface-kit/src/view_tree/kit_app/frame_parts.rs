@@ -17,7 +17,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn draw_and_keep_frame(&mut self, request: FrameRequest) -> Frame {
         self.move_on_to_frame(request.time);
         let state = self
-            .state
+            .host_state
+            .state()
             .expect("the host starts the app before asking for a frame");
         if (self.keeps_last_frame)(self.model())
             && let Some(last) = &self.last_frame

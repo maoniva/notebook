@@ -356,7 +356,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.apply_sent_actions();
         if revision() != revision_before {
             self.want_frame();
-            if let Some(state) = self.state {
+            if let Some(state) = self.host_state.state() {
                 self.lay_out(state.area.size, state.area.scale.0);
                 self.tell_followers_of_views();
             }

@@ -8,11 +8,17 @@ use crate::{Colour, FontData, PlatformViewSlot};
 /// What to draw, in order from back to front, in pixels that do not depend on the screen's density.
 ///
 /// A clone shares its items with the list it was cloned from until an item is added to either.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default)]
 pub struct DisplayList {
     items: Option<Arc<Vec<DisplayItem>>>,
     holds_slot: bool,
     holds_layer_group_with_slot: bool,
+}
+
+impl PartialEq for DisplayList {
+    fn eq(&self, other: &Self) -> bool {
+        self.items() == other.items()
+    }
 }
 
 impl DisplayList {
@@ -51,6 +57,20 @@ impl DisplayList {
         self.holds_slot |= held.slot;
         self.holds_layer_group_with_slot |= held.layer_group_with_slot;
         Arc::make_mut(self.items.get_or_insert_default()).push(item);
+    }
+
+    /// Makes room for `more` items at once, for a list whose length to come is known.
+    pub fn make_room_for(&mut self, more: usize) {
+        if more == 0 {
+            return;
+        }
+        if let Some(items) = self.items.as_mut().and_then(Arc::get_mut) {
+            items.reserve(more);
+        } else {
+            let mut items = Vec::with_capacity(self.items().len() + more);
+            items.extend_from_slice(self.items());
+            self.items = Some(Arc::new(items));
+        }
     }
 
     /// Adds `other`'s items in front of everything already in the list, sharing them when the list is empty.

@@ -9,9 +9,13 @@ impl<A: Clone + 'static> Node<A> {
     /// topmost child under it where none does, and every other view not hovered.
     /// A view shown while its row is hovered shows while the pointer is over the row it is in, `row_hovered`.
     pub fn set_hovered(&self, point: Option<Point>, row_hovered: bool) {
+        let left = point.is_none() && self.holds.only_plain_views && !row_hovered;
+        if self.last_walk.left_by_pointer.replace(left) && left {
+            return;
+        }
         let under =
             point.filter(|point| self.rect.contains(*point) && !self.reach.is_out_of_reach());
-        self.hovered.set(under.is_some());
+        self.mark_hovered(under.is_some());
         self.set_awaits_hover(false);
         let row_hovered = if self.row_key.is_some() {
             under.is_some()
@@ -36,6 +40,12 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
+    pub(super) fn mark_hovered(&self, hovered: bool) {
+        if self.last_walk.hovered.replace(hovered) != hovered {
+            self.hovered.set(hovered);
+        }
+    }
+
     fn awaits_hover(&self) -> bool {
         (self.shown_when.as_ref())
             .and_then(|shown_when| shown_when.awaits_hover.as_ref())
@@ -53,6 +63,9 @@ impl<A: Clone + 'static> Node<A> {
     /// Whether a view under `point` that hovers what it shows as it shows it has shown it since the pointer last
     /// hovered the views.
     pub fn shows_views_unhovered_at(&self, point: Point) -> bool {
+        if self.holds.only_plain_views {
+            return false;
+        }
         self.rect.contains(point)
             && (self.awaits_hover()
                 || self
