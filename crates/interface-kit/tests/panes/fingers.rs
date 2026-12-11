@@ -262,6 +262,41 @@ fn a_touch_that_goes_down_on_a_view_s_press_never_pans() {
     assert_eq!(run.middle_at(30), 0.0);
 }
 
+fn released_content(_: ()) -> View<Action> {
+    column(())
+        .named("released")
+        .style(Style {
+            width: Length::Fill,
+            height: Length::Fill,
+            ..Style::COLUMN
+        })
+        .on_release(Action::Pressed)
+}
+
+fn panes_with_a_released_view(values: &Values) -> View<Action> {
+    panes_with(values, released_content)
+}
+
+#[test]
+fn a_touch_held_on_a_press_that_waits_for_its_release_pans_and_presses_nothing() {
+    let mut run = started_with(panes_with_a_released_view);
+    run.finger(PointerPhase::Down, 200.0, 0);
+    let started = run.finger(PointerPhase::Move, 220.0, 20);
+    run.finger(PointerPhase::Move, 260.0, 30);
+    run.finger(PointerPhase::Up, 260.0, 40);
+    assert!(started.pan_started());
+    assert_eq!(run.model.borrow().presses, 0);
+}
+
+#[test]
+fn a_tap_on_a_press_that_waits_for_its_release_inside_the_panes_presses_it_on_the_lift() {
+    let mut run = started_with(panes_with_a_released_view);
+    run.finger(PointerPhase::Down, 200.0, 0);
+    assert_eq!(run.model.borrow().presses, 0);
+    run.finger(PointerPhase::Up, 200.0, 40);
+    assert_eq!(run.model.borrow().presses, 1);
+}
+
 #[test]
 fn a_touch_on_bare_content_pans_after_a_touch_a_view_s_press_took_has_lifted() {
     let mut run = started_with(panes_with_a_pressed_view_above_bare_content);

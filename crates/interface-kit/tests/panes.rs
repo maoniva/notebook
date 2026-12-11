@@ -66,6 +66,7 @@ struct PanesUnderTest {
     rows_pressed: Vec<u64>,
     row_menus: Vec<u64>,
     row_swipes: usize,
+    presses: usize,
 }
 
 type Model = Rc<RefCell<PanesUnderTest>>;
@@ -127,6 +128,7 @@ fn apply(model: Model, action: Action) -> Model {
             rows_pressed,
             row_menus,
             row_swipes,
+            presses,
             ..
         } = &mut *under_test;
         let panes = panes.expect("the panes are made at set-up");
@@ -144,7 +146,8 @@ fn apply(model: Model, action: Action) -> Model {
             (Action::RowPressed(row), _) => rows_pressed.push(row),
             (Action::RowMenu(row), _) => row_menus.push(row),
             (Action::RowSwiped, _) => *row_swipes += 1,
-            (Action::Asked, None) | (Action::Pressed, _) => {}
+            (Action::Pressed, _) => *presses += 1,
+            (Action::Asked, None) => {}
         }
     }
     model
