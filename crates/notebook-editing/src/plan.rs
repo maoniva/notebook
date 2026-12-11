@@ -117,7 +117,7 @@ pub fn plan_replace_text(
         formats,
     )?;
     let caret = caret_in(block, changed.text(), replacing.start + inserted.len());
-    let planned = note.with_block(changed, selection, caret);
+    let planned = note.finish_with_block(changed, selection, caret);
     if planned.patch.put.is_empty() && caret == selection {
         return Err(Refusal::ChangesNothing);
     }
@@ -175,7 +175,7 @@ fn plan_split(
     }
     if text.is_empty() && old.kind().is_list_item() {
         let body = rebuilt(old, |parts| parts.kind = Kind::Body);
-        return Ok(note.with_block(body, selection, Selection::caret(at)));
+        return Ok(note.finish_with_block(body, selection, Selection::caret(at)));
     }
     let new_kind = kind_after_split(old.kind());
     let mut edited = note.blocks.to_vec();

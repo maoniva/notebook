@@ -855,7 +855,8 @@ each was presented in one frame. The after reports are kept in
   itself, `apply_typed_text`, is 1.38 to 1.43 ms of it. The largest of the kit's work is the frame's walk of the view
   tree, `layout` and `display_list`, 0.63 ms, which still visits every view. `show_focus` would fall to 0.02 ms if a
   view that shows no focus, and showed none, wrote nothing, as three runs of `59fae906` showed; that was dropped, since
-  nothing outside the kit shows it and so no test can. #560 waits for the slices split out of it.
+  nothing outside the kit shows it and so no test can. How it ended is in
+  "A typed key within its budget" below.
 - **The Mac** was not measured: no conclusion here waits on it.
 
 ### A typed key with the unchanged branches left out of the frame's walks
@@ -965,7 +966,8 @@ keys were typed and each was presented in one frame. The runs' output is kept in
   every loaded block of the note and looked each one up among the others, twice over, to find the one the key changed,
   which takes the square of the loaded blocks. Replacing text in one block now plans that block alone. The
   interaction `typing-a-key-in-a-long-note` counts it: 2,468,038 instructions before and 2,313,893 after, and
-  `typing-a-key` 3,492,364 before and 3,454,280 after, on the Linux machine.
+  `typing-a-key` 3,492,364 before and 3,454,280 after, on the Linux machine. Its baseline until then, 3,591,080, was
+  counted for #668, before #669 merged.
 - **What is left.** Laying out the block typed in, all of it, is about two thirds of `apply_typed_text`. The walks of
   every view and the small steps the two slices left, listed in their records above, would each save under 0.1 ms.
 - **The Mac** holds it with more room: three runs of `tools/speed-mac.sh` at `94f82ce3`, without part timing, the
@@ -1006,6 +1008,8 @@ in the checks' image, four scripts at once. The spread is the most minus the lea
 | `splitting-a-block` | 3,596,753 | 0.01% |
 | `switching-notebooks` | 13,878,035 | 0.04% |
 | `typing-a-key` | 4,369,933 | 0.05% |
+
+`typing-a-key-in-a-long-note` came later the same day (#560; "A typed key within its budget" above).
 
 Until #642 the counts also held the runner's check of derived values, which works each one out again on every frame
 and the app that ships never runs. That check made #595, which made the note list's look and rows derived values, look
