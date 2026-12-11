@@ -1,10 +1,11 @@
 #!/bin/bash
 # A press of the platform's paste control, which lies at its slot in the toolbar's row, pastes over the selected word
-# without the platform asking first, and the strip pans with the selected word's handles over the notebook view in its
-# pane. The text is put on the simulator's clipboard with `simctl pbcopy`, a double tap selects the word "first", and
+# without the platform asking first, and the strip then pans with the notebook view in its pane while a word is
+# selected. The text is put on the simulator's clipboard with `simctl pbcopy`, a double tap selects the word "first", and
 # the press falls on Paste where the accessibility tree says it lies. Only the app runs it, on a library made by
 # `generate-library --text short-note.txt`. The last line says whether every check is as expected. panning.png, taken
-# with the finger still down, is for looking at: the handles, the toolbar and its Paste lie over the moved note.
+# with the finger still down, is for looking at: the pan lets the keyboard go, so no handle or Paste is left behind
+# over the moved note.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"

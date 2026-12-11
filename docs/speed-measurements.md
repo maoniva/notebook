@@ -1470,6 +1470,31 @@ holding.
   saving within 1.54 ms, a frame's drawing within 6.29 to 6.73 ms, 48, 29 and 34 refreshes without a frame of 328 to
   347 scrolling the notebook view, and cold opens of 620.9 and 189.0 ms.
 
+### With every screen on the component kit and the old controls deleted
+
+Measured on 10 December 2026 by `tools/speed-mac.sh` (#344), three runs at one sitting, on the same M1 Mac, display
+and library, at commit `ab569693` of `phase-3.2-component-kit`'s ticket #344: every screen the kit's views, the
+platform's views slots in one display list. The load average was 3.5 before the runs and 2.9 after them. Every run
+exited 0 with every budget holding.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
+|---|---|---|---|
+| The work for one keystroke | `TYPING_WORK` | 95 in 100 within 2.03, 1.73 and 1.92 ms, the median 1.50 to 1.54 ms | 3 ms |
+| A key press to its frame | `KEY_TO_FRAME` | 99 in 100 within 6.08, 5.18 and 6.07 ms, the median 3.80 to 3.99 ms, every key in one frame | 99 in 100 within 20 ms |
+| Select All in the 8,200-block note, from the key to its frame | none | 543.1, 550.3 and 542.7 ms, of which handling the key 540.8, 548.0 and 540.4 ms, and its frame's app part 0.6 ms and drawing 1.5 or 1.6 ms | none |
+| Saving 3 unsaved blocks | `SAVING` | 95 in 100 within 2.27, 2.24 and 2.12 ms | 3 ms |
+| A frame's drawing | `MAC_FRAME_DRAWING` | 95 in 100 within 6.52 to 6.82 ms scrolling the notebook view, 6.76 to 6.84 ms scrolling the note list, 3.01 to 3.20 ms typing | 95 in 100 within 9 ms |
+| Refreshes that wanted a frame and got none | `MAC_REFRESHES_WITHOUT_A_FRAME` | 37, 49, 31, 38, 41, 47, 23, 11 and 31 of 310 to 348 scrolling the notebook view, at most 14.1 in 100; 1 of 240 scrolling the note list; 1 or 2 of 201 or 202 typing | At most 19 in 100 |
+| Cold open, the first launch after an install, the median of 6 | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | 411.9, 416.8 and 424.5 ms | 1000 ms |
+| Cold open, a later launch, the median of 10 | `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 188.1, 191.3 and 187.2 ms | 300 ms |
+
+- About what #560 measured before it on the same Mac: the work for one keystroke 1.68 to 2.11 ms, a key press to its
+  frame 5.45 to 6.36, saving 2.10 to 2.26, a frame's drawing at most 6.93, at most 13.8 refreshes in 100 without a
+  frame, and cold opens of 413 to 415 and 187 to 188 ms.
+- The work for one keystroke is back near #502's 1.58 to 1.62 ms, from the 2.53 to 2.62 of #338's runs, above, and the
+  first launch after an install opens in about two thirds of the 623 to 627 ms those took. No part of either was
+  measured apart here.
+
 ## In the iOS simulator
 
 Measured on 20 November 2026 by ticket #55 on the owner's M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro
@@ -1769,6 +1794,31 @@ recorded no problem. The load average was 3.6 at the end, 6.9 over 15 minutes.
 - Faster than #508's runs on the warm-up, which drew 95 frames in 100 within 4.480 to 4.877 ms and lost up to 44 of
   2237 refreshes: the frames drawn here are the kit's, but no part of the pass was measured apart to say which change
   made the difference.
+
+### With every screen on the component kit and the old controls deleted
+
+Measured on 10 December 2026 by #344 on the same M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro, by three runs of
+`tools/measuring-simulator.sh` at commit `ab569693`: the same pass as #338's, above, each run a first launch after an
+install, with the warm-up. Each run held both budgets and recorded no problem. The load average was 2.7 at the end,
+9.4 over 15 minutes.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs |
+|---|---|---|
+| Each frame's drawing, the main thread and the graphics card together, 95 in 100 within | `SIMULATOR_FRAME_DRAWING`, 6 ms | 2.799, 3.018 and 3.010 ms over 2347, 2345 and 2348 frames |
+| Refreshes that wanted a frame and got none, of those that wanted one | `SIMULATOR_REFRESHES_WITHOUT_A_FRAME`, 2 in 100 | 32 of 2359, 31 of 2357 and 32 of 2361, at most 1.36 in 100 |
+| The strip's pans: 18 in each run, to the notes sidebar, to the info sidebar and back to the notebook view | none | 598, 596 and 599 frames, of which 2, 4 and 3 took two refreshes or more, and no refresh that wanted a frame getting none |
+| The notes sidebar's first opening, and the slowest frame after the first | none | 3.4, 8.6 and 7.5 ms, and 15.0, 9.2 and 15.2 ms |
+| Cold open, a first launch after installing | none | 1936.2, 1216.0 and 1027.0 ms |
+| The warm-up's slowest step, of 28 views drawn | none | 11.7, 12.3 and 13.3 ms |
+
+- Of the refreshes without a frame, 29 or 30 in each run are in the typing, 114 frames of keys 4 refreshes apart.
+  #338's runs had none anywhere; earlier ones had up to 44 in the whole pass, and nothing here says what makes the
+  difference. The kit's typing on the Mac, above, left 1 or 2 refreshes of 200 without one.
+- The warm-up's slowest step fell from 397 to 469 ms because each view is now drawn first on a thread of its own
+  (#521), as "Each view readied on a thread of its own", above, records.
+- Splitting a frame's display list at its slots into its two stretches took at most 0.020 ms, the median 0.004, over
+  1411 frames of the text input scenarios, by the frame log's `stretches` line (#344). A renderer that draws only the
+  items between two slots would save no more than that, so the split stays as it is.
 
 ## Scrolling on the Mac
 
