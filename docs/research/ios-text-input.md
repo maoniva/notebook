@@ -189,8 +189,8 @@ and over them, and 24 in one, when no view of the platform's was placed.
 | s10 | one run ended with no state in its last dump, as `scenario.sh` asked five times (#525); the 3 runs after it as expected |
 | s11, s12, s16 to s18 and s22 to s26 | as expected |
 | s13 | neither `UITextView` nor the app moved, as before |
-| s14 | 9.6 lines a second against `UITextView`'s 117.8, as before |
-| s15 | moved 1,116.7 points |
+| s14 | 9.6 lines a second against `UITextView`'s 117.8, about the 9.4 and 116.2 of #344's run |
+| s15 | moved 1,116.7 points against the 1,155.7 of #344's run |
 | s19 | 63 places to `UITextView`'s 66, each with steps of at most 2.3 |
 | s20 | at the bottom 61 points in the first second against `UITextView`'s 69, at the top 86 against 134 |
 | s21 | the drags that failed on 22 November fail still (issue #165, `docs/research/ios-caret-drag.md`) |

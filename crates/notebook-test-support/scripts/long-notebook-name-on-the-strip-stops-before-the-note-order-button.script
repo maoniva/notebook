@@ -1,5 +1,5 @@
 # On the iPhone's strip a notebook's name too long for the notes sidebar is cut short so that it and its chevron end
-# where the note order button starts, and neither lies under the other.
+# before the note order button starts, and neither lies under the other.
 notebook "Notebook of a text that runs on and on"
 note
   body "Monday"

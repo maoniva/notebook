@@ -104,4 +104,8 @@ pub const SEARCH_FIELD_ROUND: f32 = 3.31;
 
 pub const STRIP_FOOT_SIDE_ROOM: f32 = 16.0;
 
+pub const STRIP_NOTE_ORDER_SIDE: f32 = 44.0;
+
+pub const STRIP_NOTE_ORDER_IN_FROM_GUTTER: f32 = 12.0;
+
 pub const TITLE_SIDE_ROOM: f32 = 24.0;

@@ -1583,13 +1583,6 @@ exited 0 with every budget holding. The three `MAC_SCROLLING_*` budgets, which #
 measured again. `livetree task drive` at the same commit passed 191 scripts on the Mac app and failed none, with 382 not
 run there.
 
-After #675's cut of the kit's walks, #678 ran the Mac's and the simulator's scripts again and measured no budget. On
-10 December, at `6be6e8cc`, the merge of #675, `drive` passed 192 scripts on the Mac app and failed none, with 382 not
-run there, and all 26 of the simulator's text input scenarios ran, 23 as expected, s25 and s26 among them, and s1, s7
-and s21 differing as they did for #344 (`docs/research/ios-text-input.md`). On 11 December, at `32afc962`, which adds
-#678's fix of a long notebook name on the strip, `drive` passed 192 and failed none, with 383 not run, and s24, s25
-and s26 passed again.
-
 | What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
 |---|---|---|---|
 | The work for one keystroke | `TYPING_WORK` | 95 in 100 within 2.03, 1.73 and 1.92 ms, the median 1.50 to 1.54 ms | 3 ms |
@@ -1607,6 +1600,14 @@ and s26 passed again.
 - The work for one keystroke is back near #502's 1.58 to 1.62 ms, from the 2.53 to 2.62 of #338's runs, above, and the
   first launch after an install opens in about two thirds of the 623 to 627 ms those took. No part of either was
   measured apart here.
+
+After #675's cut of the kit's walks, #678 ran the Mac's and the simulator's scripts again and measured no budget. The
+Mac app and the iPhone app built on Linux first. On 10 December, at `6be6e8cc`, the merge of #675, `drive` passed 192
+scripts on the Mac app and failed none, with 382 not run there, and all 26 of the simulator's text input scenarios
+ran: 23 as expected, s25 and s26 among them, and s10 only after one run that ended with no state (#525); s1, s7 and
+s21 differed as they did for #344 (`docs/research/ios-text-input.md`). On 11 December, at `32afc962`, which adds
+#678's fix of a long notebook name on the strip, `drive` passed 192 and failed none, with 383 not run, and s24, s25
+and s26 passed again.
 
 ## In the iOS simulator
 
