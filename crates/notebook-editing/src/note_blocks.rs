@@ -84,6 +84,27 @@ impl<'a> NoteBlocks<'a> {
         }
     }
 
+    pub fn finish_with_block(
+        &self,
+        changed: Block,
+        before: Selection,
+        after: Selection,
+    ) -> PlannedEdit {
+        let old = &self.blocks[self.index];
+        let mut planned = PlannedEdit {
+            patch: Patch::unchanged(after),
+            inverse: Patch::unchanged(before),
+        };
+        if changed != old.block {
+            planned.patch.put.push(NoteBlock {
+                note: old.note,
+                block: changed,
+            });
+            planned.inverse.put.push(old.clone());
+        }
+        planned
+    }
+
     pub fn finish(&self, edited: &[NoteBlock], before: Selection, after: Selection) -> PlannedEdit {
         let is_in = |blocks: &[NoteBlock], id: BlockId| {
             blocks
@@ -115,18 +136,14 @@ impl<'a> NoteBlocks<'a> {
             .collect();
         PlannedEdit {
             patch: Patch {
-                put_notes: Vec::new(),
                 put,
                 remove,
-                remove_notes: Vec::new(),
-                selection: after,
+                ..Patch::unchanged(after)
             },
             inverse: Patch {
-                put_notes: Vec::new(),
                 put: restored,
                 remove: added,
-                remove_notes: Vec::new(),
-                selection: before,
+                ..Patch::unchanged(before)
             },
         }
     }
