@@ -1,4 +1,4 @@
-use crate::theme::STRIP_FOOT_SIDE_ROOM;
+use crate::theme::{STRIP_FOOT_SIDE_ROOM, STRIP_NOTE_ORDER_IN_FROM_GUTTER, STRIP_NOTE_ORDER_SIDE};
 use geometry::{Point, Rect, Size};
 
 use crate::note_list::NoteListBands;
@@ -9,8 +9,6 @@ const FOOT_GAP: f32 = 12.0;
 const FOOT_HEIGHT: f32 = 46.0;
 const FOOT_ABOVE_COVERED_BOTTOM: f32 = 14.0;
 const FOOT_ABOVE_KEYBOARD: f32 = 12.0;
-const HEADER_BUTTON_SIDE: f32 = 44.0;
-const HEADER_BUTTON_IN_FROM_GUTTER: f32 = 12.0;
 const HEADER_BUTTON_FALL_WITH_TITLE: f64 = 33.0;
 const HEADER_BUTTON_RISE: f32 = 22.0;
 const BAND_BELOW_COVERED_TOP: f32 = 2.0;
@@ -77,18 +75,22 @@ impl NotesSidebarOnStrip {
     #[must_use]
     pub fn note_order(&self, title_scale: f64) -> Rect {
         let content = self.content;
-        let right = content.origin.x + content.size.width
-            - self.trailing_gutter
-            - crate::theme::TITLE_SIDE_ROOM
-            + HEADER_BUTTON_IN_FROM_GUTTER;
         let top = content.origin.y
             + self.covered_top
             + BAND_BELOW_COVERED_TOP
             + geometry::pixels_from_f64(HEADER_BUTTON_FALL_WITH_TITLE * title_scale)
             - HEADER_BUTTON_RISE;
         Rect::new(
-            Point::new(right - HEADER_BUTTON_SIDE, top),
-            Size::new(HEADER_BUTTON_SIDE, HEADER_BUTTON_SIDE),
+            Point::new(note_order_left(content, self.trailing_gutter), top),
+            Size::new(STRIP_NOTE_ORDER_SIDE, STRIP_NOTE_ORDER_SIDE),
         )
     }
+}
+
+/// Where the note order button's leading edge lies on a phone's strip, which the notebook's title ends before.
+pub fn note_order_left(content: Rect, trailing_gutter: f32) -> f32 {
+    content.origin.x + content.size.width
+        - trailing_gutter
+        - STRIP_NOTE_ORDER_IN_FROM_GUTTER
+        - STRIP_NOTE_ORDER_SIDE
 }

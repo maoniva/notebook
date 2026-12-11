@@ -1601,6 +1601,14 @@ run there.
   first launch after an install opens in about two thirds of the 623 to 627 ms those took. No part of either was
   measured apart here.
 
+After #675's cut of the kit's walks, #678 ran the Mac's and the simulator's scripts again and measured no budget. The
+Mac app and the iPhone app built on Linux first. On 10 December, at `6be6e8cc`, the merge of #675, `drive` passed 192
+scripts on the Mac app and failed none, with 382 not run there, and all 26 of the simulator's text input scenarios
+ran: 23 as expected, s25 and s26 among them, and s10 only after one run that ended with no state (#525); s1, s7 and
+s21 differed as they did for #344 (`docs/research/ios-text-input.md`). On 11 December, at `32afc962`, which adds
+#678's fix of a long notebook name on the strip, `drive` passed 192 and failed none, with 383 not run, and s24, s25
+and s26 passed again.
+
 ## In the iOS simulator
 
 Measured on 20 November 2026 by ticket #55 on the owner's M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro
