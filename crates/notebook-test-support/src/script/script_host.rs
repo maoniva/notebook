@@ -27,11 +27,8 @@ pub trait ScriptHost {
     fn app(&self) -> &NotebookApp;
 
     /// The caret rectangle at `offset` that the text input document the app lends answers, as a host that draws the
-    /// caret asks it, or `None` when the app lends none. A host that cannot ask for the lent document answers from
-    /// the app's own.
-    fn caret_rect_answered(&mut self, offset: InputOffset) -> Option<Rect> {
-        Some(self.app().caret_rect(offset))
-    }
+    /// caret or places an input method's window asks it, or `None` when the app lends none.
+    fn caret_rect_answered(&mut self, offset: InputOffset) -> Option<Rect>;
 
     /// The rectangles of the selection's lines that the text input document the app lends answers, as a host that
     /// draws the selection asks it, or `None` when the app lends none. A host that cannot ask for the lent document

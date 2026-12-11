@@ -47,6 +47,7 @@ pub mod parts {
     };
     pub use crate::host_views::{HostViews, draw_frame, lay_out_pass, view_size_of};
     pub use crate::scroll_view::{host_scroll_view, phase_of};
+    pub use crate::text_input_client::first_rect;
 }
 
 use std::path::PathBuf;
