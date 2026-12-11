@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use drawing::DisplayList;
@@ -12,7 +13,7 @@ use taffy::{NodeId, TaffyTree};
 use crate::animation::AnimatedState;
 use crate::describing::moved_from_place;
 use crate::view_tree::keyed::KeyedParts;
-use crate::view_tree::layer::{GroupNumbers, child_path};
+use crate::view_tree::layer::{GroupNumbers, ROOT_PATH, child_path};
 use crate::view_tree::leaf::{DrawContext, FrameValues, Leaf};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::style::Style;
@@ -45,6 +46,7 @@ mod scrolling;
 mod still_looks;
 mod views_followers;
 
+use focus_and_keys::LastShownFocus;
 pub use focus_and_keys::{KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
 use kept_branches::KeptBranch;
 use layering::{NodeLayering, draw_view};
@@ -83,6 +85,7 @@ pub struct Node<A> {
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
+    last_shown_focus: Cell<LastShownFocus>,
     frame: FrameValues,
     path: u64,
     layering: NodeLayering,
@@ -249,6 +252,8 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(mut view: View<A>, frame: FrameValues, path: u64) -> Self {
+        let keeps_branch =
+            !view.scope_owners.is_empty() || (path != ROOT_PATH && !view.children.is_empty());
         let rows = view.rows.take().map(NodeRows::new);
         let looks = Rc::new(std::mem::take(&mut view.looks));
         let values = NodeValues::in_scope(ValuesOf::of(&mut view, frame, rows.as_ref(), &looks));
@@ -268,6 +273,7 @@ impl<A: Clone + 'static> Node<A> {
             held: values.held,
             focused: values.focused,
             shown_focus_ring: values.shown_focus_ring,
+            last_shown_focus: Cell::default(),
             frame,
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
@@ -305,7 +311,7 @@ impl<A: Clone + 'static> Node<A> {
             drawn_place: Point::default(),
             shown_area: Rect::default(),
             visit_timing: view.visit_timing,
-            kept_branch: (!view.scope_owners.is_empty()).then(|| Box::new(KeptBranch::new())),
+            kept_branch: keeps_branch.then(|| Box::new(KeptBranch::new())),
             _scope_owners: view.scope_owners,
         }
     }

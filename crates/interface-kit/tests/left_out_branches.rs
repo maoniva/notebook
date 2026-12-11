@@ -7,9 +7,10 @@ use host_contract::{
     ScrollerMotion, ScrollerName, Scrolling,
 };
 use interface_kit::{
-    ControlId, ControlSizes, DrawContext, Ease, Easing, Goal, KitApp, KitParts, ListLook, ListRows,
-    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, Picture, RowGlide, RowSwipe,
-    ScrollViewOptions, Style, View, animated, column, component, list, menu, scroll_view,
+    ControlId, ControlSizes, DrawContext, Ease, Easing, Goal, KitApp, KitParts, Leaf, ListLook,
+    ListRows, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, Picture, RowGlide,
+    RowSwipe, ScrollViewOptions, Style, View, animated, column, component, leaf, list, menu,
+    scroll_view,
 };
 use part_timing::{part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts};
 use reactive_values::{CheckSwitch, Reactive, derived, set_check_switch, set_time_limit_clock};
@@ -260,6 +261,90 @@ fn a_frame_after_a_change_of_what_a_branch_reads_visits_it_in_every_walk() {
     assert_eq!(visits, [UPDATE, PLACING, DRAWING]);
     assert_eq!(after, Vec::<&str>::new());
     assert_eq!(fills_of(&frame)[1], (1, rect(0.0, 10.0, 40.0, 20.0)));
+}
+
+fn plain_view_of_two(values: &Values) -> View<Change> {
+    let shade_of = |name, shade: Reactive<u8>| {
+        column(()).named(name).style(sized(40.0, 20.0)).draw_from(
+            shade,
+            |shade, context, display_list| {
+                fill_shade(*shade, context, display_list);
+            },
+        )
+    };
+    beside(
+        values,
+        column((
+            column((shade_of("first leaf", values.shade_inside),)),
+            column((shade_of("second leaf", values.shade_outside),)),
+        )),
+    )
+}
+
+#[test]
+fn a_frame_visits_only_the_plain_views_around_what_changed_and_draws_the_rest_as_before() {
+    let mut app = started(plain_view_of_two, Scrolling::AppMomentum);
+
+    type_at(&mut app, 10, "i");
+    let (second_visits, frame) = visits_drawing(&mut app, 20, "second leaf");
+    let first_visits_after = visits_of(&mut app, 30, "first leaf");
+    type_at(&mut app, 40, "o");
+    let (first_visits, later_frame) = visits_drawing(&mut app, 50, "first leaf");
+
+    assert_eq!(second_visits, Vec::<&str>::new());
+    assert_eq!(first_visits_after, Vec::<&str>::new());
+    assert_eq!(first_visits, Vec::<&str>::new());
+    assert_eq!(
+        fills_of(&frame),
+        [
+            (0, rect(0.0, 0.0, 100.0, 10.0)),
+            (1, rect(0.0, 10.0, 40.0, 20.0)),
+            (0, rect(0.0, 30.0, 40.0, 20.0))
+        ]
+    );
+    assert_eq!(
+        fills_of(&later_frame),
+        [
+            (1, rect(0.0, 0.0, 100.0, 10.0)),
+            (1, rect(0.0, 10.0, 40.0, 20.0)),
+            (1, rect(0.0, 30.0, 40.0, 20.0))
+        ]
+    );
+}
+
+struct LeafOfUntrackedWidth {
+    width: Reactive<u8>,
+}
+
+impl Leaf<Change> for LeafOfUntrackedWidth {
+    fn measure(&self) -> Size {
+        Size::new(f32::from(self.width.get_untracked_for_kit()), 10.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+}
+
+fn branch_of_an_untracked_width(values: &Values) -> View<Change> {
+    let width = values.shade_inside;
+    beside(
+        values,
+        column((leaf("untracked width", LeafOfUntrackedWidth { width }),)),
+    )
+}
+
+#[test]
+fn a_leaf_in_a_branch_the_frame_left_out_is_measured_again_by_the_check_for_missed_reads() {
+    let mut app = started(branch_of_an_untracked_width, Scrolling::AppMomentum);
+    type_at(&mut app, 10, "i");
+
+    let message = crate::panic_message(|| {
+        app.draw_frame(frame_at(20));
+    });
+
+    assert_eq!(
+        message,
+        "the derived value `untracked width` kept a result that differs from working it out again: a read went untracked"
+    );
 }
 
 #[test]

@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use drawing::Group;
 use geometry::{Point, Rect, Size};
-use reactive_values::{GatheredReads, revision};
+use reactive_values::{GatheredReads, Readable, revision};
 use taffy::NodeId;
 
 use crate::view_tree::layer::{FrameDrawing, LayerContent};
@@ -193,6 +193,14 @@ impl<A: Clone + 'static> Node<A> {
 
     pub(super) fn last_frame_left_branch_out(&self) -> bool {
         (self.kept_branch.as_ref()).is_some_and(|branch| branch.drawing_reused)
+    }
+
+    /// Reads what the layout would have, for a view of a branch the frame left out, so that the check for missed reads,
+    /// which takes only the values that are up to date, works each out again.
+    pub(super) fn bring_layout_values_up_to_date(&self) {
+        let _size = self.measured.map(|measured| measured.get());
+        let _style = self.styled.map(|styled| styled.get());
+        self.layering.bring_group_numbers_up_to_date();
     }
 
     fn gather_branch_reads_that_may_differ(&mut self) {

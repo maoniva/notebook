@@ -9,7 +9,7 @@ use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
     RowReveal, View,
 };
-use reactive_values::Reactive;
+use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
 use crate::bar_page::{BarPageButton, BarPageModel, BarPageValues, bar_page};
@@ -216,7 +216,8 @@ struct ControlsValues {
     pressed: Reactive<Option<ViewsButton>>,
     finish_words: Reactive<String>,
     pane_offset: Reactive<f32>,
-    rows: Reactive<Vec<ListPageRow>>,
+    row_second_lines: Reactive<BTreeMap<u64, String>>,
+    rows: Derived<Vec<ListPageRow>>,
     marked_row: Reactive<Option<u64>>,
     revealed_row: Reactive<Option<RowReveal>>,
     animation: AnimationValues,
@@ -233,12 +234,16 @@ fn pane_offset(model: &ControlsModel) -> f32 {
 }
 
 fn make_values(model: &ControlsModel) -> ControlsValues {
+    let row_second_lines = Reactive::new("row second lines", model.row_second_lines.clone());
     ControlsValues {
         page: model.page,
         pressed: Reactive::new("pressed button", model.pressed),
         finish_words: Reactive::new("field finish words", model.finish_words.clone()),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
-        rows: Reactive::new("list page rows", list_page_rows(&model.row_second_lines)),
+        row_second_lines,
+        rows: derived("list page rows", move || {
+            row_second_lines.with(list_page_rows)
+        }),
         marked_row: Reactive::new("marked row", model.marked_row),
         revealed_row: Reactive::new("revealed row", model.revealed_row),
         animation: AnimationValues::new(&model.animation),
@@ -265,7 +270,10 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
     values.pressed.set(model.pressed);
     values.finish_words.set(model.finish_words.clone());
     values.pane_offset.set(pane_offset(model));
-    values.rows.set(list_page_rows(&model.row_second_lines));
+    values.row_second_lines.set_when_changed(
+        |held| *held == model.row_second_lines,
+        || model.row_second_lines.clone(),
+    );
     values.marked_row.set(model.marked_row);
     values.revealed_row.set(model.revealed_row);
     values.animation.stamp(&model.animation);

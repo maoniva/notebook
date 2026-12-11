@@ -53,6 +53,21 @@ impl DisplayList {
         Arc::make_mut(self.items.get_or_insert_default()).push(item);
     }
 
+    /// Makes room for `more` items at once, for a list whose length to come is known.
+    pub fn make_room_for(&mut self, more: usize) {
+        if more == 0 {
+            return;
+        }
+        match self.items.as_mut().and_then(Arc::get_mut) {
+            Some(items) => items.reserve(more),
+            None => {
+                let mut items = Vec::with_capacity(self.items().len() + more);
+                items.extend_from_slice(self.items());
+                self.items = Some(Arc::new(items));
+            }
+        }
+    }
+
     /// Adds `other`'s items in front of everything already in the list, sharing them when the list is empty.
     pub fn push_all_of(&mut self, other: &Self) {
         if self.items().is_empty() {
