@@ -38,7 +38,7 @@ impl PartialEq for HostStateSeen {
 }
 
 impl HostStateSeen {
-    pub fn follow(&mut self, state: HostState) {
+    pub const fn follow(&mut self, state: HostState) {
         self.state = Some(state);
         self.changes += 1;
     }
@@ -128,14 +128,14 @@ impl<A: Clone + 'static> Node<A> {
         }
         if let Some(measured) = self.measured {
             let size = measured.get();
-            if self.measured_size != Some(size) {
+            if self.last_walk.measured_size != Some(size) {
                 layouts
                     .set_node_context(id, Some(size))
                     .expect("a mounted view's layout node is in the layout tree");
                 layouts
                     .mark_dirty(id)
                     .expect("a mounted view's layout node is in the layout tree");
-                self.measured_size = Some(size);
+                self.last_walk.measured_size = Some(size);
             }
         }
         self.update_layout_children(id, layouts, mounting);
@@ -195,7 +195,7 @@ impl<A: Clone + 'static> Node<A> {
             self.size.set(size);
         }
         self.rect = Rect::new(sum(parent.origin, location), size);
-        self.shown_area = parent.shown;
+        self.last_walk.shown_area = parent.shown;
         let in_layer = sum(parent.in_layer, location);
         self.drawn_place = sum(
             parent.layer_drawn,

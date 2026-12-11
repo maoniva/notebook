@@ -11,7 +11,7 @@ impl<A: Clone + 'static> Node<A> {
     pub(super) fn described_rect(&self, description: &ViewDescription) -> Option<Rect> {
         let rect = Rect::new(self.drawn_place, self.rect.size);
         if description.where_shown {
-            rect.overlap(self.shown_area)
+            rect.overlap(self.last_walk.shown_area)
         } else {
             Some(rect)
         }

@@ -13,7 +13,7 @@ type OfferToLeaf<'take, A> = dyn FnMut(&Rc<dyn Leaf<A>>, Point) -> bool + 'take;
 impl<A: Clone + 'static> Node<A> {
     /// The leaf that describes `focused`, and its place in the app area.
     pub fn focused_leaf(&self, focused: ControlId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return None;
         }
         if let Some(leaf) = &self.leaf
@@ -72,7 +72,7 @@ impl<A: Clone + 'static> Node<A> {
 
     /// The leaf that holds its own text input, and its place in the app area.
     pub fn leaf_holding_own_text_input(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return None;
         }
         if let Some(leaf) = self
@@ -141,7 +141,7 @@ impl<A: Clone + 'static> Node<A> {
     /// The control that has the keyboard's focus when the app starts: the first that a view marked to have it
     /// describes, in tree order.
     pub fn focused_at_start(&self) -> Option<ControlId> {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return None;
         }
         if self.focused_at_start {

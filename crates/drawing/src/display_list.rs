@@ -58,13 +58,12 @@ impl DisplayList {
         if more == 0 {
             return;
         }
-        match self.items.as_mut().and_then(Arc::get_mut) {
-            Some(items) => items.reserve(more),
-            None => {
-                let mut items = Vec::with_capacity(self.items().len() + more);
-                items.extend_from_slice(self.items());
-                self.items = Some(Arc::new(items));
-            }
+        if let Some(items) = self.items.as_mut().and_then(Arc::get_mut) {
+            items.reserve(more);
+        } else {
+            let mut items = Vec::with_capacity(self.items().len() + more);
+            items.extend_from_slice(self.items());
+            self.items = Some(Arc::new(items));
         }
     }
 

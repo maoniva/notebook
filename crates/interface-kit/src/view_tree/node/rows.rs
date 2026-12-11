@@ -453,7 +453,7 @@ impl<A: Clone + 'static> Node<A> {
     /// Lets each list take the reveal its app asked for since it last took one, at `time`, and says whether any
     /// started.
     pub fn take_reveals(&self, time: HostTime) -> bool {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return false;
         }
         let mut started = match (&self.list, &self.scroller) {

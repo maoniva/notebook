@@ -43,6 +43,8 @@ mod own_text_input;
 mod panes;
 #[cfg(feature = "part-timing")]
 mod part_timing;
+#[cfg(feature = "part-timing")]
+mod plain_rows;
 mod platform_view_slots;
 mod pointer_following;
 mod scrolled_list;

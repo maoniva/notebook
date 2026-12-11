@@ -6,7 +6,7 @@ use crate::view_tree::node::Node;
 impl<A: Clone + 'static> Node<A> {
     /// Moves every leaf that is shown on to `time`, before a frame is drawn.
     pub fn advance_leaves(&self, time: HostTime) {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return;
         }
         if let Some(leaf) = self
@@ -24,7 +24,7 @@ impl<A: Clone + 'static> Node<A> {
     /// Moves the leaves' requests onto `requests`, and keeps in `kit_requests` which leaf drained each service, so its
     /// reply goes back to it.
     pub fn drain_leaves(&self, requests: &mut Vec<HostRequest>, kit_requests: &mut KitRequests<A>) {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return;
         }
         if let Some(leaf) = self

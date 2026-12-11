@@ -133,7 +133,7 @@ impl<A: Clone + 'static> Node<A> {
     /// Offers `event` to the scroll views, the topmost first: an event about the app to every one, and input until one
     /// takes it. Says whether one took it.
     pub fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return false;
         }
         let reach = event_reach(event);
@@ -164,7 +164,7 @@ impl<A: Clone + 'static> Node<A> {
     /// Moves each scroll view's own momentum, and each list's reveal, on to `time`, the time of the frame about to be
     /// drawn.
     pub fn advance_scrollers(&self, time: HostTime) {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return;
         }
         if let Some(scroller) = &self.scroller {
@@ -203,7 +203,7 @@ impl<A: Clone + 'static> Node<A> {
         requests: &mut Vec<HostRequest>,
         wake: &mut Option<HostTime>,
     ) {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return;
         }
         requests.append(&mut self.removed_scroller_requests);

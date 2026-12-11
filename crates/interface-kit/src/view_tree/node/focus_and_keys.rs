@@ -51,7 +51,7 @@ pub struct ShownFocusRing {
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub struct LastShownFocus {
+pub struct ShownFocus {
     focused: bool,
     ringed: bool,
 }
@@ -153,7 +153,7 @@ impl<A: Clone + 'static> Node<A> {
         ring_theme: &Theme,
         keys_row: Option<u64>,
     ) {
-        if !self.shows_focus_inside && self.row_key.is_none() {
+        if !self.holds.focusable_views && self.row_key.is_none() {
             return;
         }
         let ring_shown = ring_shown && !self.reach.is_out_of_reach();
@@ -166,11 +166,11 @@ impl<A: Clone + 'static> Node<A> {
         let shown_here = ring_shown
             && role.is_some_and(|role| !matches!(role, Role::List | Role::TextArea))
             || on_keys_row;
-        let shown = LastShownFocus {
+        let shown = ShownFocus {
             focused: role.is_some() || on_keys_row,
             ringed: shown_here,
         };
-        let last_shown = self.last_shown_focus.replace(shown);
+        let last_shown = self.last_walk.focus.replace(shown);
         if shown.focused != last_shown.focused {
             self.focused.set(shown.focused);
         }

@@ -151,7 +151,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn gather_overlays_mut<'tree>(&'tree mut self, overlays: &mut Vec<&'tree mut Self>) {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return;
         }
         for child in &mut self.children {
@@ -172,7 +172,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn find_open_overlay<'tree>(&'tree self, topmost: &mut Option<&'tree Self>) {
-        if self.holds_plain_views_only {
+        if self.holds.only_plain_views {
             return;
         }
         for child in &self.children {

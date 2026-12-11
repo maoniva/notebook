@@ -6,9 +6,11 @@ use geometry::{Point, Rect, Size};
 use reactive_values::{GatheredReads, Readable, revision};
 use taffy::NodeId;
 
-use crate::view_tree::layer::{FrameDrawing, LayerContent};
+use crate::view_tree::layer::{FrameDrawing, LayerContent, ROOT_PATH};
 use crate::view_tree::leaf::LeafIdentity;
+
 use crate::view_tree::node::{Layouts, Node, ParentPlace};
+use crate::view_tree::view::View;
 
 /// What the views of a branch of the view tree were last laid out, drawn or shown from: what its own views read, and
 /// what the branches inside it did.
@@ -65,7 +67,7 @@ struct BranchDrawing {
     content: LayerContent,
 }
 
-/// What a view a component or a list's row set up keeps of its branch of the tree, itself and every view inside it,
+/// What a view that a component or a list's row set up, or one with views inside it, keeps of its branch of the tree, itself and every view inside it,
 /// so that the frame's walks leave the branch out while nothing it is laid out or drawn from changes.
 pub struct KeptBranch {
     reads: Rc<BranchReads>,
@@ -79,9 +81,13 @@ pub struct KeptBranch {
     drawing_reused: bool,
 }
 
+pub const fn keeps_branch<A>(view: &View<A>, path: u64) -> bool {
+    !view.scope_owners.is_empty() || (path != ROOT_PATH && !view.children.is_empty())
+}
+
 impl KeptBranch {
-    pub fn new() -> Self {
-        Self {
+    pub fn boxed() -> Box<Self> {
+        Box::new(Self {
             reads: Rc::default(),
             visited_since_drawn: true,
             updated_at: 0,
@@ -91,7 +97,7 @@ impl KeptBranch {
             place: None,
             drawing: None,
             drawing_reused: false,
-        }
+        })
     }
 
     fn changed_after(&self, stamp: u64) -> bool {
@@ -199,8 +205,6 @@ impl<A: Clone + 'static> Node<A> {
         group
     }
 
-    /// Whether nothing the view's branch is laid out, drawn or shown from has changed after the stamp `stamp`, as far
-    /// as its list of reads tells.
     pub(super) fn branch_reads_unchanged_after(&self, stamp: u64) -> bool {
         (self.kept_branch.as_ref()).is_some_and(|branch| branch.reads_unchanged_after(stamp))
     }
@@ -209,8 +213,6 @@ impl<A: Clone + 'static> Node<A> {
         (self.kept_branch.as_ref()).is_some_and(|branch| branch.drawing_reused)
     }
 
-    /// Reads what the layout would have, for a view of a branch the frame left out, so that the check for missed reads,
-    /// which takes only the values that are up to date, works each out again.
     pub(super) fn bring_layout_values_up_to_date(&self) {
         let _size = self.measured.map(|measured| measured.get());
         let _style = self.styled.map(|styled| styled.get());
