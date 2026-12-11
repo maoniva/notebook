@@ -11,6 +11,8 @@ mod bar_reach;
 mod bar_segments;
 mod bar_views;
 mod bar_views_scrolled;
+#[cfg(feature = "part-timing")]
+mod checked_frames;
 mod cut_text;
 mod described_controls;
 mod describing;

@@ -71,6 +71,12 @@ pub struct ViewDescription {
     pub where_shown: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum LeafWork {
+    Any,
+    OnlyDraws,
+}
+
 /// One part of the interface as a set-up returns it, before the kit mounts it into the view tree: its style, its
 /// children, its drawing in its own coordinates, and what it does with input.
 ///
@@ -82,6 +88,7 @@ pub struct View<A> {
     pub(crate) style_from: Option<Box<dyn Fn() -> Style>>,
     pub(crate) children: Vec<Self>,
     pub(crate) leaf: Option<Rc<dyn Leaf<A>>>,
+    pub(crate) leaf_work: LeafWork,
     pub(crate) looks: Vec<Look>,
     pub(crate) press: Option<ViewPressParts<A>>,
     pub(crate) press_taking: PressTaking,
@@ -135,6 +142,7 @@ impl<A> View<A> {
             style_from: None,
             children,
             leaf: None,
+            leaf_work: LeafWork::Any,
             looks: Vec::new(),
             press: None,
             press_taking: PressTaking::PLAIN,
@@ -367,6 +375,7 @@ pub fn leaf<A>(name: &'static str, leaf: impl Leaf<A>) -> View<A> {
 #[must_use]
 pub fn text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
     let mut view = leaf("text", TextLeaf::new(look, shown));
+    view.leaf_work = LeafWork::OnlyDraws;
     view.named_by_builder = true;
     view
 }
@@ -380,6 +389,7 @@ pub fn cut_text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
         shrink: 1.0,
         ..Style::COLUMN
     });
+    view.leaf_work = LeafWork::OnlyDraws;
     view.named_by_builder = true;
     view
 }

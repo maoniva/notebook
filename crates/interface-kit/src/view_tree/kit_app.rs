@@ -326,7 +326,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     fn show_focus(&self) {
         let ring_theme = self
             .host_state
-            .state
+            .state()
             .as_ref()
             .map_or(Theme::LIGHT, Theme::for_host);
         self.tree
@@ -341,7 +341,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mounting = Mounting {
             frame: self.frame,
             time: self.now,
-            host_state: self.host_state.state,
+            host_state: self.host_state.state(),
         };
         let root = time_part(VIEW_TREE_UPDATE, || {
             self.tree.update_layout_tree(&mut self.layouts, mounting)
@@ -425,7 +425,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             });
         if reads_changed || is_about_the_host(event) {
             self.want_frame();
-            if let Some(state) = self.host_state.state {
+            if let Some(state) = self.host_state.state() {
                 self.lay_out_and_start_focus(state.area);
                 self.follow_text_input();
                 self.tell_followers_of_views();

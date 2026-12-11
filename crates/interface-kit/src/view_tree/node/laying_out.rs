@@ -27,8 +27,8 @@ pub struct ParentPlace {
 /// The host's state, once the host has started the app, and how many times it has changed, which tells two apart.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct HostStateSeen {
-    pub state: Option<HostState>,
-    pub changes: u64,
+    state: Option<HostState>,
+    changes: u64,
 }
 
 impl PartialEq for HostStateSeen {
@@ -38,6 +38,10 @@ impl PartialEq for HostStateSeen {
 }
 
 impl HostStateSeen {
+    pub const fn state(&self) -> Option<HostState> {
+        self.state
+    }
+
     pub const fn follow(&mut self, state: HostState) {
         self.state = Some(state);
         self.changes += 1;
@@ -242,7 +246,7 @@ impl<A: Clone + 'static> Node<A> {
             .expect("a mounted view's layout node is in the layout tree");
         self.place_scroller(
             Size::new(laid_out.size.width, laid_out.size.height),
-            parent.host_state.state,
+            parent.host_state.state(),
             if out_of_reach {
                 Rect::default()
             } else {

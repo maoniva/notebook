@@ -8,11 +8,17 @@ use crate::{Colour, FontData, PlatformViewSlot};
 /// What to draw, in order from back to front, in pixels that do not depend on the screen's density.
 ///
 /// A clone shares its items with the list it was cloned from until an item is added to either.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default)]
 pub struct DisplayList {
     items: Option<Arc<Vec<DisplayItem>>>,
     holds_slot: bool,
     holds_layer_group_with_slot: bool,
+}
+
+impl PartialEq for DisplayList {
+    fn eq(&self, other: &Self) -> bool {
+        self.items() == other.items()
+    }
 }
 
 impl DisplayList {

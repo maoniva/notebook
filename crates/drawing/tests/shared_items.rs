@@ -89,6 +89,15 @@ fn room_for_no_more_items_leaves_an_empty_list_as_it_was() {
 }
 
 #[test]
+fn a_list_with_room_and_no_items_equals_an_empty_one() {
+    let mut list = DisplayList::new();
+
+    list.make_room_for(3);
+
+    assert_eq!(list, DisplayList::new());
+}
+
+#[test]
 fn a_clone_of_a_glyph_run_copies_no_glyph() {
     let run = GlyphRun {
         font: FontData::new(Arc::new([]), 0),

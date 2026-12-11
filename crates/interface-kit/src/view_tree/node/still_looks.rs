@@ -15,7 +15,7 @@ impl<A: Clone + 'static> Node<A> {
     pub fn show_hovered(&self, name: &str) -> bool {
         let found = self.first_where(&|node| node.name == name);
         if let Some(node) = found {
-            node.hovered.set(true);
+            node.mark_hovered(true);
         }
         found.is_some()
     }

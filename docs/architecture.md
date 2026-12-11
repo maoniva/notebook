@@ -53,7 +53,10 @@ These are words for how the code is built. They are defined here and kept out of
   children, its drawing in its own coordinates, and what it does with input.
 - **View tree**: the views of the app, which the kit owns, lays out, routes input through and draws in order.
 - **Branch** of the view tree: a view with views inside it, or the view of a component or of a list's row, and every
-  view inside it, which a frame's walks of the tree leave out while nothing it is laid out or drawn from changes (`docs/design/components.md`).
+  view inside it, which a frame's walks of the tree leave out while nothing it is laid out or drawn from changes
+  (`docs/design/components.md`).
+- **Plain view**: a view that neither scrolls, lists, opens an overlay, shows views that come and go, has the focus
+  at the start nor holds a leaf that does more than draw words (`docs/design/components.md`).
 - **Component**: a plain function given props that the kit sets up once, in a scope of its own, and that returns a
   view. A screen and a row are components.
 - **Leaf**: a view with logic of its own behind the kit's one trait, which measures itself and places any children

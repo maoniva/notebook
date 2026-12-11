@@ -8,7 +8,6 @@ use taffy::NodeId;
 
 use crate::view_tree::layer::{FrameDrawing, LayerContent, ROOT_PATH};
 use crate::view_tree::leaf::LeafIdentity;
-
 use crate::view_tree::node::{Layouts, Node, ParentPlace};
 use crate::view_tree::view::View;
 
@@ -67,8 +66,8 @@ struct BranchDrawing {
     content: LayerContent,
 }
 
-/// What a view that a component or a list's row set up, or one with views inside it, keeps of its branch of the tree, itself and every view inside it,
-/// so that the frame's walks leave the branch out while nothing it is laid out or drawn from changes.
+/// What the view at the head of a branch of the tree keeps of it, so that the frame's walks leave the branch out
+/// while nothing it is laid out or drawn from changes.
 pub struct KeptBranch {
     reads: Rc<BranchReads>,
     visited_since_drawn: bool,

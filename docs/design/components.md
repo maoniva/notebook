@@ -953,7 +953,7 @@ to give it back.
   place, a scroll view whose host's scroller is not settled, and an overlay mounted from inside it, open or going.
   An event's walk for changed reads leaves a branch out the same way, but for one that holds a paste control.
 - **Plain views left out** (#675). A view that neither scrolls, lists, opens an overlay, shows views that come and go,
-  has the focus at the start nor holds a leaf that does more than draw is plain, which holds from its mount on. The
+  has the focus at the start nor holds a leaf but the kit's words is plain, which holds from its mount on. The
   walks for scrolling, overlays, what leaves ask for and the followers of the views leave out a view that is plain with
   every view inside it plain; the walk that shows the focus leaves one out that describes nothing either.
 - **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner

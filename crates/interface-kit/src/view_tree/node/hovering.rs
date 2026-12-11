@@ -15,9 +15,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         let under =
             point.filter(|point| self.rect.contains(*point) && !self.reach.is_out_of_reach());
-        if self.last_walk.hovered.replace(under.is_some()) != under.is_some() {
-            self.hovered.set(under.is_some());
-        }
+        self.mark_hovered(under.is_some());
         self.set_awaits_hover(false);
         let row_hovered = if self.row_key.is_some() {
             under.is_some()
@@ -39,6 +37,12 @@ impl<A: Clone + 'static> Node<A> {
         });
         for (index, child) in self.children.iter().enumerate() {
             child.set_hovered(under.filter(|_| topmost == Some(index)), row_hovered);
+        }
+    }
+
+    pub(super) fn mark_hovered(&self, hovered: bool) {
+        if self.last_walk.hovered.replace(hovered) != hovered {
+            self.hovered.set(hovered);
         }
     }
 

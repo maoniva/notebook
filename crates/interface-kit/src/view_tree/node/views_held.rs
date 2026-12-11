@@ -1,4 +1,4 @@
-use crate::view_tree::view::View;
+use crate::view_tree::view::{LeafWork, View};
 
 /// What kinds of view a view is or holds inside it, which tells which of the kit's walks may leave it out with every
 /// view inside it.
@@ -12,7 +12,7 @@ pub struct ViewsHeld {
 }
 
 impl ViewsHeld {
-    pub fn of<A: 'static>(view: &View<A>) -> Self {
+    pub fn of<A>(view: &View<A>) -> Self {
         let plain = view.scroller.is_none()
             && view.list.is_none()
             && view.rows.is_none()
@@ -20,7 +20,7 @@ impl ViewsHeld {
             && view.shown_when.is_none()
             && view.overlays.is_empty()
             && !view.focused_at_start
-            && view.leaf.as_ref().is_none_or(|leaf| leaf.only_draws());
+            && (view.leaf.is_none() || view.leaf_work == LeafWork::OnlyDraws);
         Self {
             only_plain_views: plain,
             focusable_views: !plain || view.description.is_some(),
