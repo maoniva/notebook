@@ -2,11 +2,7 @@ use std::cell::RefCell;
 use std::io::Write;
 use std::rc::Rc;
 
-use geometry::Point;
-use host_contract::{
-    Key, KeyEvent, KeyState, ModifierKey, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase,
-};
+use host_contract::{KeyState, ModifierKey, Modifiers, PointerPhase};
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::{DriftLog, NotebookApp};
 use notebook_sync_contract::{
@@ -17,7 +13,7 @@ use notebook_test_support::{
     start_storage_that_answers_at_once,
 };
 
-use crate::support::{LAUNCH_TIME, WINDOW, new_test_folder, wheel};
+use crate::support::{LAUNCH_TIME, WINDOW, character_key, mouse, new_test_folder, wheel};
 
 #[derive(Clone, Default)]
 struct WrittenLines(Rc<RefCell<Vec<u8>>>);
@@ -97,7 +93,7 @@ impl SyncEngineLink for StatusesHandedOn {
 }
 
 #[test]
-fn the_drift_log_writes_the_sync_status_line_each_time_it_changes() {
+fn the_drift_log_writes_the_sync_status_each_time_it_changes() {
     let test_folder = new_test_folder();
     let path = test_folder.path().join("library.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
@@ -128,13 +124,7 @@ fn the_drift_log_writes_the_sync_status_line_each_time_it_changes() {
         .lines()
         .filter(|line| line.starts_with("sync status"))
         .collect();
-    assert_eq!(
-        statuses,
-        [
-            "sync status: Syncing\u{2026}",
-            "sync status: Offline \u{2013} changes will sync when you\u{2019}re connected"
-        ]
-    );
+    assert_eq!(statuses, ["sync status: syncing", "sync status: offline"]);
 }
 
 #[test]
@@ -174,29 +164,15 @@ fn logging_controls_writes_each_controls_place_after_a_frame_that_moved_one() {
 const MARKER_X: f32 = 34.0;
 const BREAD_MIDDLE_Y: f32 = 147.0;
 
-fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
-    PointerEvent {
-        pointer: PointerId(0),
-        kind: PointerKind::Mouse,
-        phase,
-        position: Point::new(x, y),
-        button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
-            .then_some(PointerButton::Primary),
-        modifiers: Modifiers::NONE,
-    }
-}
-
 fn press_make_bullets(host: &mut TestHost<DriftLog>) {
     for state in [KeyState::Pressed, KeyState::Released] {
-        host.send_key(KeyEvent {
-            key: Key::Character("8".to_owned()),
-            state,
-            repeat: false,
-            modifiers: Modifiers::NONE
+        host.send_key(character_key(
+            "8",
+            Modifiers::NONE
                 .with(ModifierKey::Control)
                 .with(ModifierKey::Shift),
-            text: None,
-        });
+            state,
+        ));
     }
 }
 

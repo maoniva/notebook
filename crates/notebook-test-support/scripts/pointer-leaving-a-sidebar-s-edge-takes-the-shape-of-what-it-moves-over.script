@@ -1,0 +1,31 @@
+# The pointer over an open sidebar's inner edge is shaped for resizing sideways, and once it leaves the edge it takes
+# the shape of what it moves over: text in the notebook view and an arrow in the sidebar, after a drag as before one.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+move pointer to 250 400
+expect pointer shape resize sideways
+move pointer to 600 60
+expect pointer shape text
+move pointer to 250 400
+expect pointer shape resize sideways
+move pointer to 100 600
+expect pointer shape arrow
+
+move pointer to 250 400
+press at 250 400
+move pointer to 330 400
+release at 330 400
+expect pointer shape resize sideways
+refresh
+expect notes sidebar shown 0 0 330 by 800 progress 1
+move pointer to 600 60
+expect pointer shape text
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

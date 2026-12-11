@@ -3,14 +3,16 @@ use std::time::Duration;
 use drawing_skia::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, Frame, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
-    Modifiers, PointerId, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion,
-    ScrollerName, ServiceResult, WindowPlace,
+    Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
+    InputSelection, KeyEvent, Lifecycle, Modifiers, PointerId, PointerPhase, RequestId,
+    ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, TextInputDocument,
+    WindowPlace,
 };
 use notebook_app::NotebookApp;
 use stored_images::DrawnOn;
 
 use crate::script::input_method_steps::InputMethodInput;
+use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
 
 mod test_host;
@@ -23,6 +25,17 @@ mod test_host;
 pub trait ScriptHost {
     /// The app, to read.
     fn app(&self) -> &NotebookApp;
+
+    /// The caret rectangle at `offset` that the text input document the app lends answers, as a host that draws the
+    /// caret or places an input method's window asks it, or `None` when the app lends none.
+    fn caret_rect_answered(&mut self, offset: InputOffset) -> Option<Rect>;
+
+    /// The rectangles of the selection's lines that the text input document the app lends answers, as a host that
+    /// draws the selection asks it, or `None` when the app lends none. A host that cannot ask for the lent document
+    /// answers from the app's own.
+    fn selection_rects_answered(&mut self) -> Option<Vec<Rect>> {
+        Some(selection_rects(self.app()))
+    }
 
     /// The state last sent to the app.
     fn state(&self) -> HostState;
@@ -116,6 +129,19 @@ pub trait ScriptHost {
         position: Point,
         modifiers: Modifiers,
     ) -> EventOutcome;
+
+    /// Sends the mouse leaving the window, or the platform taking it away, at the place given, with no button held.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, as for a driven window, which passes neither.
+    fn send_mouse_leave_or_cancel(
+        &mut self,
+        _leave_or_cancel: MouseLeaveOrCancel,
+        _position: Point,
+    ) -> Result<EventOutcome, String> {
+        Err("only the test host sends a mouse's leave of the window or its cancel".to_owned())
+    }
 
     /// Sends a finger, the pointer `pointer`, touching down at `position`, moving there, lifting there or taken
     /// away by the platform, as `phase` says.
@@ -320,7 +346,18 @@ pub trait ScriptHost {
         Err("this host's keyboard floats no caret".to_owned())
     }
 
-    /// Where the last frame named the platform's paste control, or an error for a host that cannot tell.
+    /// The platform view slots of the last frame, each in the app area, and how many surfaces the host draws it onto,
+    /// as the host recorded them.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot tell.
+    fn slots_laid(&self) -> Result<crate::script::LaidSlots, String> {
+        Err("this host cannot tell where the last frame's platform view slots sit".to_owned())
+    }
+
+    /// The platform's paste control as the last frame's slot for it lays it, if it has one, or an error for a host
+    /// that cannot tell.
     ///
     /// # Errors
     ///
@@ -329,7 +366,7 @@ pub trait ScriptHost {
         Err("this host cannot tell where the app lays the platform's paste control".to_owned())
     }
 
-    /// Presses the platform's own paste control the last frame named, which comes to the app as the platform's paste
+    /// Presses the platform's own paste control the last frame's slot laid, which comes to the app as the platform's paste
     /// command.
     ///
     /// # Errors
@@ -379,4 +416,17 @@ pub trait ScriptHost {
     fn finish(&mut self) -> Result<(), String> {
         Ok(())
     }
+}
+
+fn selection_rects(document: &dyn TextInputDocument) -> Vec<Rect> {
+    let selection = document.selection();
+    let range = InputRange {
+        start: selection.anchor.min(selection.head),
+        end: selection.anchor.max(selection.head),
+    };
+    document
+        .line_rects(range)
+        .into_iter()
+        .map(|line| line.rect)
+        .collect()
 }

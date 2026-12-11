@@ -1,5 +1,7 @@
 use super::{InterfaceModel, ToolbarShowing};
 
+/// A finger's drag of the selection by a gesture of the platform's, from its start until it ends: whether the toolbar
+/// showed as it started, and whether the platform wanted its edit menu during it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlatformSelectionDrag {
     toolbar_shown_at_start: bool,

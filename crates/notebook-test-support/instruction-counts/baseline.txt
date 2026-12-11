@@ -1,0 +1,22 @@
+# The instruction count of each user interaction, one for each script beside this file, as the job
+# `instruction-counts` of .github/workflows/checks.yml counts it on GitHub's runner: interaction | instructions | why
+# the count is what it is. `cargo xtask instruction-counts` fails when a count grows past its baseline by more than
+# xtask/src/instruction_counts/rule.rs allows. A change that grows a count on purpose raises its baseline here, and
+# one that shrinks a count by much lowers it, each with the reason in one line (docs/tasks.md says how).
+applying-a-remote-change | 3022569 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+closing-the-info-sidebar | 13214584 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+closing-the-notes-sidebar | 13232143 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+formatting-a-selection | 546084 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+going-to-a-note | 16709920 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
+opening-the-info-sidebar | 14849260 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+opening-the-notes-sidebar | 28031651 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+placing-the-caret | 796933 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+saving | 3467344 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+scrolling-the-note-list | 38826682 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+scrolling-the-notebook-view | 49511559 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+searching | 37079232 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+splitting-a-block | 3107427 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+switching-notebooks | 13268964 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+typing-a-key | 3345109 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+typing-a-key-in-a-long-note | 2146210 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine

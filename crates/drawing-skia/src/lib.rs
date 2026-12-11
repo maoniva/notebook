@@ -1,7 +1,9 @@
 //! Draws a display list with Skia, behind the seam [`drawing::FrameRenderer`]: onto an [`Image`] in memory with
 //! Skia's processor target, with [`ProcessorRenderer`], for tests and for the Linux host's frames drawn again on the
 //! processor that `NOTEBOOK_PROCESSOR_FRAME` asks for. Glyphs are drawn by Skia's font machinery from the
-//! glyph ids and places the display list gives, unhinted. A graphics card renderer warms up
+//! glyph ids and places the display list gives, unhinted. A platform view slot draws nothing: a host that lays views
+//! of the platform's draws the stretches of the list between its slots
+//! ([`drawing::DisplayList::split_at_slots`]) one by one, and one that lays none draws the whole list. A graphics card renderer warms up
 //! (`FrameRenderer::warm_up`) by drawing a display list off the screen onto a texture made as its target is.
 //!
 //! With the feature `vulkan`, [`GraphicsCardRenderer`] draws with Skia's Ganesh engine on Vulkan, through `ash`, onto

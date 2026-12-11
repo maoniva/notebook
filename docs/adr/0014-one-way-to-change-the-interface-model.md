@@ -15,6 +15,8 @@ The app keeps an interface model: what it holds about what the person is doing t
 5. **Drawing a frame changes neither model.** What depends only on time, such as the caret's blink phase, is worked
    out when drawing. What moves with time, such as momentum, edge scrolling and the toolbar's place, advances in a
    step before drawing.
+   Since #331 a screen draws through `&mut` to keep the record of the frame drawn, so a test in
+   `notebook-app/tests/drawing.rs` holds this rule, not the type.
 
 `docs/design/interface-model.md` holds the design: the model's fields, the interface of applying an action, every
 action, what each input turns into, what stays outside the model, and the stages of the move.

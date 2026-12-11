@@ -31,7 +31,8 @@ The rest of ADR 0012 stands: no frame waits for storage while the notebook scrol
 
 ## Consequences
 
-- `NotebookApp` keeps a copy of the last frame it drew. A kept frame changes nothing the app reports as drawn: the
+- The app keeps a copy of the last frame it drew: since #331 the kit's app keeps it and hands it back while
+  `KitParts::keeps_last_frame` says so. A kept frame changes nothing the app reports as drawn: the
   blocks, the caret and the bounce a script sees are the last frame's.
 - If the blocks of a far place never came, the screen would keep the old text while the knob moves on; storage
   answers every read, a failed one with an error, and the app draws as usual once nothing is awaited.

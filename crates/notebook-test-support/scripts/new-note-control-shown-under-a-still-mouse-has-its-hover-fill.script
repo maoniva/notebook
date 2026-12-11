@@ -1,0 +1,25 @@
+# The mouse moved straight onto the place where the new note control's button then fades in, and held still there, draws
+# the button with its hover fill.
+#
+# The place and the control are as in `new-note-control-fades-in-under-the-pointer`: the button is at 387, 555,
+# 26 by 26, under the mouse at 400, 568.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+  body "Bread"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+move pointer to 400 307
+refresh
+move pointer to 400 568
+refresh
+wait 75 ms
+refresh
+wait 400 ms
+refresh
+expect drawn in 382 550 36 by 36 fill paper 0 0 800 by 600, shadow row shadow 382 550 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 382 550 36 by 36 radius 18, stroke row edge 382 550 36 by 36 width 1, rounded rect hovered fill 387 555 26 by 26 radius 13, fill ink 396 568 9 by 1, fill ink 400 564 1 by 4, fill ink 400 569 1 by 4 and no others

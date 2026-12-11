@@ -1,19 +1,20 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale};
 use host_contract::Frame;
+use interface_kit::DescribesControls;
 use notebook_test_support::{DrawnShape, drawn_items};
 
 use host_test::ios_state;
 
-use crate::support::{WINDOW, open_small_library, open_small_library_on};
+use crate::support::{
+    WINDOW, new_test_folder, open_library_file, open_small_library, open_small_library_on,
+};
 
 fn frame_of(display_list: &DisplayList) -> Frame {
     Frame {
         size: WINDOW,
         scale: Scale(1.0),
         display_list: display_list.clone(),
-        paste_control: None,
-        over_selection: DisplayList::new(),
     }
 }
 
@@ -224,7 +225,7 @@ fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costl
 }
 
 #[test]
-fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_control_and_only_the_looks_a_finger_shows()
+fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_control_only_the_looks_a_finger_shows_and_the_written_date_dialog_last()
  {
     let (mut host, _library_folder) = open_small_library_on(ios_state(WINDOW));
     host.refresh();
@@ -241,6 +242,7 @@ fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_contr
             (Some(448.0), vec![(38.0, 38.0, ON), (58.0, 38.0, HELD)]),
         ]
     );
+    assert_eq!(text_count(&views[27]) - text_count(&views[13]), 39);
 }
 
 #[test]
@@ -254,7 +256,25 @@ fn warming_up_leaves_the_app_as_it_was() {
 
     assert_eq!(host.take_requests(), Vec::new());
     assert_eq!(host.app().notes_sidebar_place(), notes_sidebar_before);
-    assert_eq!(*host.force_frame(), before);
+    assert_eq!(drawn_items(host.force_frame()), drawn_items(&before));
+}
+
+#[test]
+fn each_view_of_the_warm_up_leaves_the_controls_described_as_before_it() {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    host.refresh();
+    let before = host.app().control_descriptions();
+    let mut views_that_changed_them = Vec::new();
+
+    let mut number = 0;
+    let _views = host.warm_up_seeing_the_app_after_each_view(|app| {
+        if app.control_descriptions() != before {
+            views_that_changed_them.push(number);
+        }
+        number += 1;
+    });
+
+    assert_eq!((number, views_that_changed_them), (32, Vec::new()));
 }
 
 fn text_count(display_list: &DisplayList) -> usize {
@@ -285,5 +305,16 @@ fn the_app_warms_up_with_the_toolbars_row_scrolled_by_a_control_and_by_part_of_o
             168.230_47, 195.792_97
         ]
     );
-    assert_eq!(text_count(&views[31]) - text_count(&views[3]), 40);
+    assert_eq!(text_count(&views[31]) - text_count(&views[13]), 41);
+}
+
+#[test]
+fn a_library_not_read_warms_up_with_the_written_days_calendar_over_a_sample_notes_header() {
+    let test_folder = new_test_folder();
+    let mut host = open_library_file(test_folder.path(), WINDOW, |app| app);
+
+    let views = host.warm_up();
+
+    assert_eq!(views.len(), 32);
+    assert_eq!(text_count(&views[31]) - text_count(&views[13]), 44);
 }

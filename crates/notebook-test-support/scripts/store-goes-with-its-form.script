@@ -1,0 +1,25 @@
+# The form's store lives in the form's scope: closing the form drops it with its draft and its step, and the form
+# opened again starts from the store's first model, with no draft and at the first step. The page's own words, in the
+# page's model, stay. That the store's values leave the arena is counted in the kit's test of stores.
+controls store
+host linux desktop
+app area 400 by 400
+
+refresh
+click text field "Name"
+type "Ann"
+click button "Next"
+click button "Done"
+refresh
+expect text "Draft Ann" is plain
+expect text "Step 2 of 3" is plain
+click button "Close Form"
+refresh
+expect actions applied "app: ToggleForm"
+expect no text "Draft Ann"
+expect no button "Next"
+click button "Open Form"
+refresh
+expect text "No Draft" is plain
+expect text "Step 1 of 3" is plain
+expect text "Done Ann at step 2" is plain

@@ -1,16 +1,17 @@
 use std::collections::HashSet;
 use std::mem::{Discriminant, discriminant};
 
-use drawing::{DisplayItem, DisplayList, PathStep};
+use drawing::{DisplayItem, DisplayList, Group, PathStep};
 use geometry::{Point, Rect, Scale, Size};
 
 /// The display lists for each kind of item `display_list` draws, each holding the first item of that kind alone
-/// inside the clips, fades and scalings around it, for drawing apart from the rest: one with the item whole, one with
-/// it cut through its middle by a clip on whole device pixels at `scale`, and, inside a clip with rounded corners, one
-/// with that clip moved so that a rounded corner crosses the item. Ganesh compiles a draw it batches with others of
-/// its kind apart from the same draw alone, a draw a clip cuts apart from the same draw whole, and a draw a rounded
-/// corner crosses apart from the same draw inside the clip's straight edges. An item's kind is its variant, those of
-/// the items around it, and for a rectangle whether it lies on whole device pixels.
+/// inside the clips and groups around it, for drawing apart from the rest: one with the item whole, one with it cut
+/// through its middle by a clip on whole device pixels at `scale`, and, inside a clip with rounded corners, one with
+/// that clip moved so that a rounded corner crosses the item. Ganesh compiles a draw it batches with others of its
+/// kind apart from the same draw alone, a draw a clip cuts apart from the same draw whole, and a draw a rounded corner
+/// crosses apart from the same draw inside the clip's straight edges. An item's kind is its variant, what is around it
+/// (a clip, or a group and whether it fades and whether it scales or turns), and for a rectangle whether it lies on
+/// whole device pixels.
 pub fn one_of_each_kind_alone(display_list: &DisplayList, scale: Scale) -> Vec<DisplayList> {
     let mut walk = Walk {
         scale,
@@ -23,8 +24,27 @@ pub fn one_of_each_kind_alone(display_list: &DisplayList, scale: Scale) -> Vec<D
 }
 
 #[derive(Hash, PartialEq, Eq)]
+enum AroundKind {
+    Clip,
+    Group { faded: bool, scaled_or_turned: bool },
+}
+
+impl AroundKind {
+    fn of(around: &DisplayItem) -> Option<Self> {
+        match around {
+            DisplayItem::Clip { .. } => Some(Self::Clip),
+            DisplayItem::Group(group) => Some(Self::Group {
+                faded: group.opacity < u8::MAX,
+                scaled_or_turned: !group.scaling.is_none() || !group.turn.is_none(),
+            }),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Hash, PartialEq, Eq)]
 struct ItemKind {
-    around: Vec<Discriminant<DisplayItem>>,
+    around: Vec<AroundKind>,
     item: Discriminant<DisplayItem>,
     on_whole_pixels: bool,
 }
@@ -40,13 +60,12 @@ impl<'list> Walk<'list> {
     fn visit(&mut self, display_list: &'list DisplayList) {
         for item in display_list.items() {
             match item {
-                DisplayItem::Clip { items, .. }
-                | DisplayItem::Faded { items, .. }
-                | DisplayItem::Scaled { items, .. } => {
+                DisplayItem::Clip { items, .. } | DisplayItem::Group(Group { items, .. }) => {
                     self.around.push(item);
                     self.visit(items);
                     self.around.pop();
                 }
+                DisplayItem::PlatformViewSlot(_) => {}
                 drawn => self.keep_if_new(drawn),
             }
         }
@@ -54,7 +73,11 @@ impl<'list> Walk<'list> {
 
     fn keep_if_new(&mut self, drawn: &DisplayItem) {
         let kind = ItemKind {
-            around: self.around.iter().map(|item| discriminant(*item)).collect(),
+            around: self
+                .around
+                .iter()
+                .filter_map(|item| AroundKind::of(item))
+                .collect(),
             item: discriminant(drawn),
             on_whole_pixels: matches!(drawn, DisplayItem::FillRect { rect, .. } if on_whole_pixels(*rect, self.scale)),
         };
@@ -79,16 +102,17 @@ impl<'list> Walk<'list> {
             (Some(_), Some(_)) => alone.clone(),
             _ => DisplayList::new(),
         };
+        let mut middle = bounds.map(middle_of);
         for (index, around) in self.around.iter().enumerate().rev() {
             alone = put_inside(around, alone);
             cut = put_inside(around, cut);
-            crossed_by_a_corner = match bounds {
-                Some(bounds) if Some(index) == innermost_rounded_clip => put_inside(
-                    &with_a_corner_on(around, middle_of(bounds)),
-                    crossed_by_a_corner,
-                ),
+            crossed_by_a_corner = match middle {
+                Some(corner) if Some(index) == innermost_rounded_clip => {
+                    put_inside(&with_a_corner_on(around, corner), crossed_by_a_corner)
+                }
                 _ => put_inside(around, crossed_by_a_corner),
             };
+            middle = middle.map(|point| in_the_coordinates_around(around, point));
         }
         for drawn_apart in [alone, cut, crossed_by_a_corner] {
             if drawn_apart.items().iter().any(holds_a_draw) {
@@ -124,7 +148,7 @@ fn rough_bounds(drawn: &DisplayItem) -> Option<Rect> {
                 PathStep::CubicTo(first, second, end) => vec![first, second, end],
             })
             .collect(),
-        DisplayItem::Clip { .. } | DisplayItem::Faded { .. } | DisplayItem::Scaled { .. } => {
+        DisplayItem::Clip { .. } | DisplayItem::Group(_) | DisplayItem::PlatformViewSlot(_) => {
             Vec::new()
         }
     };
@@ -178,6 +202,23 @@ fn middle_of(bounds: Rect) -> Point {
     )
 }
 
+fn in_the_coordinates_around(around: &DisplayItem, point: Point) -> Point {
+    let DisplayItem::Group(group) = around else {
+        return point;
+    };
+    let (sine, cosine) = group.turn.degrees.to_radians().sin_cos();
+    let from_the_turn = (point.x - group.turn.about.x, point.y - group.turn.about.y);
+    let turned = Point::new(
+        group.turn.about.x + from_the_turn.0.mul_add(cosine, -from_the_turn.1 * sine),
+        group.turn.about.y + from_the_turn.0.mul_add(sine, from_the_turn.1 * cosine),
+    );
+    let scaling = group.scaling;
+    Point::new(
+        (turned.x - scaling.about.x).mul_add(scaling.factor, scaling.about.x) + group.offset.x,
+        (turned.y - scaling.about.y).mul_add(scaling.factor, scaling.about.y) + group.offset.y,
+    )
+}
+
 fn with_a_corner_on(clip: &DisplayItem, corner: Point) -> DisplayItem {
     match clip {
         DisplayItem::Clip {
@@ -195,9 +236,10 @@ fn with_a_corner_on(clip: &DisplayItem, corner: Point) -> DisplayItem {
 
 fn holds_a_draw(item: &DisplayItem) -> bool {
     match item {
-        DisplayItem::Clip { items, .. }
-        | DisplayItem::Faded { items, .. }
-        | DisplayItem::Scaled { items, .. } => items.items().iter().any(holds_a_draw),
+        DisplayItem::Clip { items, .. } | DisplayItem::Group(Group { items, .. }) => {
+            items.items().iter().any(holds_a_draw)
+        }
+        DisplayItem::PlatformViewSlot(_) => false,
         _ => true,
     }
 }
@@ -213,14 +255,14 @@ fn put_inside(around: &DisplayItem, items: DisplayList) -> DisplayList {
             corner_radius: *corner_radius,
             items,
         },
-        DisplayItem::Faded { opacity, .. } => DisplayItem::Faded {
-            opacity: *opacity,
+        DisplayItem::Group(group) => DisplayItem::Group(Group {
+            offset: group.offset,
+            scaling: group.scaling,
+            turn: group.turn,
+            opacity: group.opacity,
+            layer: group.layer,
             items,
-        },
-        DisplayItem::Scaled { scaling, .. } => DisplayItem::Scaled {
-            scaling: *scaling,
-            items,
-        },
+        }),
         drawn => drawn.clone(),
     };
     let mut put_inside = DisplayList::new();

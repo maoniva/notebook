@@ -1,4 +1,5 @@
-# Tab with a submenu open closes the submenu and the menu at once, and is left for the keyboard's focus to take.
+# Tab with a submenu open closes the submenu and the menu at once, and is left for the keyboard's focus to take,
+# which moves to the menu button.
 controls menu
 host linux desktop
 app area 400 by 300
@@ -11,10 +12,10 @@ press key right
 refresh
 expect menu item "Blackberries" is focused
 press key tab
-expect ignored
+expect handled
 refresh
 expect no menu "Berries"
 expect no menu "Fruit"
-expect menu button "Fruit" is plain
+expect menu button "Fruit" is focused
 wait 300 ms
 refresh

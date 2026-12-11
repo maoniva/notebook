@@ -1,0 +1,25 @@
+# On the iPhone a finger pressed on the info sidebar of the strip, beside the notebook view, hides the toolbar, as one
+# pressed on the notebook view's paper does. The root's news of every pointer hides the toolbar for it, whatever view
+# takes the press.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 200 pixels left at 300 600
+wait 1000 ms
+refresh
+expect strip offset -240
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+expect toolbar at 16 281 368 by 50
+expect hit kind at 300 750 control
+finger down at 300 750
+finger up at 300 750
+refresh
+expect no toolbar
+expect strip offset -240

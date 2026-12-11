@@ -165,6 +165,56 @@ impl FrameLog {
         ));
     }
 
+    /// Writes the parts this thread finished timing since this was last called, or since the program started, taken
+    /// with `part_timing::take_timed_parts`, as one line right after the `frame N presented` of the frame last
+    /// presented, or nothing when there are none, as with part timing switched off:
+    ///
+    /// `frame N parts: since_start_ms=<ms> unix_ms=<ms> <place>_ms=<ms> <place>_ms=<ms> ...`
+    ///
+    /// Its times are those of the moment the line is written, not of the frame or of any part. The Linux host and
+    /// `host-driving`'s Linux driven window call it after each frame they present, so the parts of frame N are those
+    /// timed since frame N-1 was presented, such as those of a key handled between the two, whose `key pressed` line
+    /// comes before this one. A frame not presented writes no line, so its parts are written with the next frame
+    /// presented. They are written in the order they started, a part that ran more than once, such as each
+    /// `stamp_values`, once for each run. A part's place is its name as its caller gave it, each space written as `_`,
+    /// after the name of the part it ran directly inside and a `/` when there is one, such as
+    /// `stamp_values/notebook_view` for a named part inside a stamp: only the direct one, so a part two deep is
+    /// placed after its parent's name alone, and which run of that name it is cannot always be told, as when a part
+    /// runs inside a part of the same name. Each time is in milliseconds with three decimals.
+    pub fn frame_parts_timed(&self) {
+        let parts = part_timing::take_timed_parts();
+        if parts.is_empty() {
+            return;
+        }
+        let places_and_times: Vec<String> = parts
+            .iter()
+            .map(|part| {
+                let name = spaces_as_underscores(part.name);
+                let place = part.inside.map_or_else(
+                    || name.clone(),
+                    |inside| format!("{}/{name}", spaces_as_underscores(inside)),
+                );
+                format!("{place}_ms={:.3}", milliseconds(part.took))
+            })
+            .collect();
+        self.write_line(&format!(
+            "frame {} parts: {} {}",
+            self.presented_frames,
+            self.times_of(self.clocks.now()),
+            places_and_times.join(" ")
+        ));
+    }
+
+    /// Writes how many stretches of its display list the frame last presented was drawn in, each onto a surface of its
+    /// own with a view of the platform's between, and how long splitting the list took.
+    pub fn frame_stretches(&self, drawn: usize, splitting: Duration) {
+        self.write_line(&format!(
+            "frame {} stretches: drawn={drawn} split_ms={:.3}",
+            self.presented_frames,
+            milliseconds(splitting)
+        ));
+    }
+
     /// Writes a key that arrived at `arrived` and was handled by `handled`.
     pub fn key_pressed(&self, arrived: Instant, handled: Instant) {
         self.write_line(&format!(
@@ -265,4 +315,8 @@ fn milliseconds_between(earlier: Instant, later: Instant) -> f64 {
 
 fn milliseconds(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
+}
+
+fn spaces_as_underscores(name: &str) -> String {
+    name.replace(' ', "_")
 }

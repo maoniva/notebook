@@ -1,5 +1,6 @@
 use drawing::{
-    Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Path, PathStep, RoundedRectShadow,
+    Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Group, Path, PathStep,
+    RoundedRectShadow,
 };
 use drawing_skia::{CardChoice, Image, ImageSize, ProcessorRenderer, RendererPreparation};
 use geometry::{Point, Rect, Scale, Scaling, Size};
@@ -100,15 +101,11 @@ fn growing_bar() -> DisplayItem {
         width: 1.75,
         colour: Colour::opaque(55, 52, 44),
     });
-    let mut scaled = DisplayList::new();
-    scaled.push(DisplayItem::Scaled {
-        scaling: Scaling::new(Point::new(600.0, 200.0), 0.7139),
-        items,
-    });
-    DisplayItem::Faded {
-        opacity: 164,
-        items: scaled,
-    }
+    DisplayItem::Group(
+        Group::new(items)
+            .scaled(Scaling::new(Point::new(600.0, 200.0), 0.7139))
+            .faded(164),
+    )
 }
 
 fn toolbar_picture_in_a_clip() -> DisplayItem {

@@ -228,12 +228,21 @@ impl Fixture {
     }
 
     pub fn check(&self, checks: &[&str]) -> CheckOutcome {
+        self.check_with_environment(checks, &[])
+    }
+
+    pub fn check_with_environment(
+        &self,
+        checks: &[&str],
+        environment: &[(&str, &str)],
+    ) -> CheckOutcome {
         self.write();
         let output = in_folder_repository(&mut Command::new(env!("CARGO_BIN_EXE_xtask")))
             .arg("check")
             .args(checks)
             .current_dir(&self.root)
             .env("CARGO_TARGET_DIR", self.root.join("target"))
+            .envs(environment.iter().copied())
             .output()
             .unwrap();
         CheckOutcome {
@@ -249,6 +258,14 @@ impl Fixture {
 
     pub fn speed_budget(&self, arguments: &[&str]) -> CheckOutcome {
         self.run_xtask("speed-budget", arguments)
+    }
+
+    pub fn instruction_counts(&self, arguments: &[&str]) -> CheckOutcome {
+        self.run_xtask("instruction-counts", arguments)
+    }
+
+    pub fn read(&self, path: &str) -> String {
+        fs::read_to_string(self.root.join(path)).unwrap()
     }
 
     fn run_xtask(&self, command: &str, arguments: &[&str]) -> CheckOutcome {

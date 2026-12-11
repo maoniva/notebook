@@ -1,20 +1,20 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, InputChanges, InputContentType,
-    InputSelection, PointerPhase, TextInputDocument,
+    HostEvent, HostEventKind, HostTime, InputChanges, InputContentType, PointerPhase,
 };
 use text_layout::{Fonts, ParagraphLayout};
 
 use crate::calendar::{Calendar, CalendarContent, CalendarDay};
-use crate::{
-    ControlId, Fade, FieldClipboard, FieldEnd, FieldHost, TextField, TextFieldLook, TextFieldShape,
-    Theme,
-};
+use crate::text_field::{FieldClipboard, FieldHost, TextField};
+use crate::{ControlId, Fade, FieldEnd, TextFieldLook, TextFieldShape, Theme};
 
 mod describing;
+mod dialog_view;
 mod drawing;
 mod keys;
 mod placing;
+
+pub use dialog_view::{DialogAnswer, DialogEvents, dialog, dialog_checking};
 
 /// What a dialog holds between its message and its buttons.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -145,7 +145,7 @@ impl Dialog {
     /// Shows a dialog of `content` at `time`, fading in, with the focus on its field, or on `Cancel` in a dialog with
     /// a `Destructive` button, or on its `Default` button.
     #[must_use]
-    pub fn show(content: DialogContent, theme: Theme, time: HostTime) -> Self {
+    pub fn show(content: DialogContent, theme: &Theme, time: HostTime) -> Self {
         let opened_with = match &content.body {
             DialogBody::TextField { text, .. } => text.clone(),
             DialogBody::Nothing | DialogBody::Calendar(_) => String::new(),
@@ -154,7 +154,7 @@ impl Dialog {
             DialogBody::Calendar(calendar) => Some(Calendar::new((**calendar).clone(), theme)),
             _ => None,
         };
-        let field = field_of(content.body, content.id, &theme);
+        let field = field_of(content.body, content.id, theme);
         let focused = if calendar.is_some() {
             DialogPart::Calendar
         } else {
@@ -170,7 +170,7 @@ impl Dialog {
             field,
             calendar,
             opened_with,
-            theme,
+            theme: *theme,
             placed: None,
             placed_buttons: Vec::new(),
             problem: None,
@@ -183,12 +183,6 @@ impl Dialog {
         }
     }
 
-    /// Its id.
-    #[must_use]
-    pub const fn id(&self) -> ControlId {
-        self.id
-    }
-
     /// The text in its field, or `None` when it has none.
     #[must_use]
     pub fn text(&self) -> Option<&str> {
@@ -199,15 +193,6 @@ impl Dialog {
     #[must_use]
     pub fn chosen_day(&self) -> Option<CalendarDay> {
         self.calendar.as_ref().map(Calendar::chosen)
-    }
-
-    /// The selection in its field while its field has the focus, in UTF-8 bytes of its text.
-    #[must_use]
-    pub fn field_selection(&self) -> Option<InputSelection> {
-        self.field
-            .as_ref()
-            .filter(|_| self.focused == DialogPart::Field)
-            .map(TextField::selection)
     }
 
     /// Says what is wrong with the text in its field, shown on the line under it.
@@ -237,6 +222,13 @@ impl Dialog {
         self.fade.is_shown()
     }
 
+    /// Tells its field what the host told of it, so that the field draws no caret or selection the host draws.
+    pub const fn set_host(&mut self, host: FieldHost) {
+        if let Some(field) = self.field.as_mut() {
+            field.set_host(host);
+        }
+    }
+
     /// Starts it going at `time`. It takes nothing while it goes.
     pub fn close(&mut self, time: HostTime) {
         self.fade.show(false, time, self.theme.control_fade);
@@ -246,33 +238,10 @@ impl Dialog {
         }
     }
 
-    /// Whether it has gone wholly after closing, so that its user can let go of it.
-    #[must_use]
-    pub fn is_gone(&self, time: HostTime) -> bool {
-        !self.is_open() && self.fade.is_still(time, self.theme.control_fade)
-    }
-
     /// Whether nothing of its own moves at `time`.
     #[must_use]
     pub fn is_still(&self, time: HostTime) -> bool {
         self.fade.is_still(time, self.theme.control_fade)
-    }
-
-    /// What it asks of the host: a frame while it fades.
-    pub fn drain_requests(&self, time: HostTime, requests: &mut Vec<HostRequest>) {
-        if !self.is_still(time) {
-            requests.push(HostRequest::Frame);
-        }
-    }
-
-    /// Its field's text input document while its field has the focus: the one the host types into.
-    pub fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        if self.focused != DialogPart::Field || !self.is_open() {
-            return None;
-        }
-        self.field
-            .as_mut()
-            .map(|field| field as &mut dyn TextInputDocument)
     }
 
     /// What its field types, while its field has the focus.
@@ -281,7 +250,7 @@ impl Dialog {
         if self.focused != DialogPart::Field {
             return None;
         }
-        self.field.as_ref().map(TextField::content_type)
+        self.field.as_ref().map(|_| TextField::content_type())
     }
 
     /// Whether `point` lies on its field's text, where a host that runs the selection gestures runs them.
@@ -468,7 +437,7 @@ fn field_of(body: DialogBody, id: ControlId, theme: &Theme) -> Option<TextField>
             leading: None,
             placeholder,
         },
-        *theme,
+        theme,
     );
     field.set_text(&text, true);
     field.set_focused(true);

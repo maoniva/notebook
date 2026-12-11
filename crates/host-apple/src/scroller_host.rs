@@ -9,8 +9,7 @@ use host_contract::{
     HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, Scroller, ScrollerMotion,
     ScrollerMove, ScrollerName, ServiceRequest, ServiceResult,
 };
-
-use host_shared::ThreadWakes;
+use host_shared::{ThreadWakes, offer_thread_working_time_to_time_limit};
 
 mod platform_requests;
 mod text_input;
@@ -154,6 +153,7 @@ impl<A: App> ScrollerHost<A> {
             text_input: TextInputFollowing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
         };
+        offer_thread_working_time_to_time_limit();
         host.app.wake_from_threads_with(host.thread_wakes.waker());
         host.deliver(now, HostEventKind::Started(state));
         if window_focused {
@@ -337,7 +337,7 @@ impl<A: App> ScrollerHost<A> {
     pub fn frame(&mut self, now: HostTime) -> Frame {
         self.frame_wanted = false;
         let frame = self.app.draw_frame(FrameRequest { time: now });
-        self.platform.paste_control = frame.paste_control;
+        self.platform.paste_control = frame.display_list.paste_control_slot();
         self.take_app_requests();
         self.pass_thread_wakes(now);
         frame

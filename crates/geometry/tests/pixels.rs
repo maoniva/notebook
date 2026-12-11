@@ -62,6 +62,18 @@ fn whole_pixels_count_from_zero_and_round_to_the_nearest() {
 }
 
 #[test]
+fn a_point_rounds_to_the_nearest_device_pixel_halves_away_from_zero() {
+    assert_eq!(
+        geometry::Point::new(12.5, -0.25).rounded_to_device_pixels(1.0),
+        geometry::Point::new(13.0, -0.0)
+    );
+    assert_eq!(
+        geometry::Point::new(12.4, 7.3).rounded_to_device_pixels(2.0),
+        geometry::Point::new(12.5, 7.5)
+    );
+}
+
+#[test]
 fn a_length_rounds_to_the_nearest_whole_device_pixel_at_its_scale() {
     assert_eq!(pixels_on_whole_device_pixels(89.42, Scale(2.0)), 89.5);
     assert_eq!(pixels_on_whole_device_pixels(89.2, Scale(2.0)), 89.0);

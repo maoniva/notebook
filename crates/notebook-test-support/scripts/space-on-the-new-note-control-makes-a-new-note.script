@@ -1,0 +1,41 @@
+# Space on the new note control does what Return on it does, as on any button: it adds a note and jumps the viewport
+# so that the new note's view starts at the top of the viewport. The mouse over its place, the last 64 pixels of the
+# last note view's bottom margin, fades it in, and Ctrl+Tab moves the keyboard's focus to it from the notebook view.
+# The caret goes to the new note, and the keyboard's focus stays on the control.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+  body "Bread"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+window gains focus
+refresh
+expect text area "Notebook" is focused
+move pointer to 400 575
+refresh
+wait 150 ms
+refresh
+expect control for new note at 387 555, 26 by 26
+
+press key control tab
+expect handled
+refresh
+expect button "New Note" is focused
+press key space
+expect handled
+expect note count 3
+expect note 3 blocks body ""
+expect caret at note 3 block 1 offset 0
+refresh
+expect button "New Note" is focused
+expect viewport offset 1202
+expect notebook height 1802
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

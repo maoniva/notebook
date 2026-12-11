@@ -1,5 +1,7 @@
+mod animation;
 mod cold_open;
 mod first_use;
+mod key_parts;
 mod logs;
 mod measuring;
 mod note_list;
@@ -14,6 +16,7 @@ mod slice_writing;
 mod statistics;
 mod toolbar;
 mod typing;
+mod unchanged_frame;
 mod virtual_screen;
 
 use std::fmt::Write as _;
@@ -51,6 +54,8 @@ pub const ALL: &[Measurement] = &[
     notebook_switching::MEASUREMENT,
     search::MEASUREMENT,
     sidebars::MEASUREMENT,
+    animation::MEASUREMENT,
+    unchanged_frame::MEASUREMENT,
     first_use::MEASUREMENT,
 ];
 

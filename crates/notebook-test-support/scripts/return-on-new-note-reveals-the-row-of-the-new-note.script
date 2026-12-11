@@ -1,0 +1,71 @@
+# Return on the notes sidebar's New Note, reached by the keyboard, does what a press on it does: it makes a new note
+# at the notebook's end, and the note list, scrolled away from the end, eases over 180 ms to reveal the new note's
+# marked row. The focus stays on New Note.
+# The scroll rests the chrome, which still fades after the list has eased, so the script ends once the fade is over.
+note
+  body "Mon"
+note
+  body "Tue"
+note
+  body "Wed"
+note
+  body "Thu"
+note
+  body "Fri"
+note
+  body "Sat"
+note
+  body "Sun"
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+note
+  body "Tea"
+note
+  body "Rice"
+note
+  body "Oats"
+note
+  body "Figs"
+note
+  body "Kale"
+note
+  body "Plums"
+note
+  body "Pears"
+note
+  body "Limes"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+expect list row 3 at 8 198, 234 by 52
+scroll 100 pixels down at 120 400
+refresh
+expect list row 3 at 8 98, 234 by 52
+press key control tab
+press key tab
+press key tab
+press key tab
+expect button "New Note" in group "Notes Sidebar" is focused
+press key return
+expect handled
+expect note count 19
+expect note 19 blocks body ""
+expect caret at note 19 block 1 offset 0
+refresh
+expect button "New Note" in group "Notes Sidebar" is focused
+expect list "Note List" counts 19 rows
+expect list row 3 at 8 98, 234 by 52
+wait 200 ms
+refresh
+expect list row 19 at 8 692, 234 by 52
+expect list row 19 is marked
+repeat until no frame, wait 100 ms, refresh

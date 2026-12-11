@@ -1,15 +1,11 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    EditMenu, Haptics, HostAbilities, HostTime, KeyConventions, Modifiers, PasteControl,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, Scrolling,
+    EditMenu, Haptics, HostAbilities, KeyConventions, PasteControl, PointerKind, Scrolling,
 };
 use interface_kit::Theme;
 use notebook_editor::{NamedAction, action_named};
 use notebook_model::{Formats, Kind};
-use notebook_toolbar::{
-    FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, SelectionHolds, Toolbar, ToolbarResponse,
-    ToolbarState,
-};
+use notebook_toolbar::{FINGER_CONTROLS, MOUSE_CONTROLS, SelectionHolds, Toolbar, ToolbarState};
 use text_layout::Fonts;
 
 const ROOM: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 600.0));
@@ -32,47 +28,16 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
     };
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);
     toolbar.arrange_within(width);
-    toolbar.place_at(Point::new(10.0, 20.0), ROOM);
+    toolbar.place_at(Point::new(10.0, 20.0), ROOM, 0.0);
     (toolbar, fonts)
-}
-
-const fn pressing(kind: PointerKind, phase: PointerPhase, point: Point) -> PointerEvent {
-    PointerEvent {
-        pointer: PointerId(0),
-        kind,
-        phase,
-        position: point,
-        button: Some(PointerButton::Primary),
-        modifiers: Modifiers::NONE,
-    }
-}
-
-fn press_control(toolbar: &mut Toolbar, kind: PointerKind, name: &str) -> ToolbarResponse {
-    let (_, rect) = toolbar
-        .control_rects()
-        .into_iter()
-        .find(|(each, _)| *each == name)
-        .unwrap_or_else(|| panic!("no control {name} in the bar"));
-    let middle = Point::new(
-        rect.origin.x + rect.size.width / 2.0,
-        rect.origin.y + rect.size.height / 2.0,
-    );
-    toolbar.handle_pointer(
-        &pressing(kind, PointerPhase::Down, middle),
-        HostTime::default(),
-    );
-    toolbar.handle_pointer(
-        &pressing(kind, PointerPhase::Up, middle),
-        HostTime::default(),
-    )
 }
 
 fn described(toolbar: &Toolbar) -> Vec<String> {
     toolbar
-        .control_looks()
+        .control_standings()
         .into_iter()
-        .map(|(name, look)| {
-            let state = match (look.on, look.enabled) {
+        .map(|(name, standing)| {
+            let state = match (standing.on, standing.enabled) {
                 (true, _) => " on",
                 (false, false) => " disabled",
                 (false, true) => "",
@@ -193,10 +158,7 @@ fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
             },
         );
         let shown = described(&toolbar)[0].clone();
-        given.push((
-            shown,
-            press_control(&mut toolbar, PointerKind::Mouse, "list").action,
-        ));
+        given.push((shown, toolbar.press("list")));
     }
     assert_eq!(
         given,
@@ -228,21 +190,40 @@ fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
 }
 
 #[test]
-fn the_more_control_opens_a_menu_whose_item_asks_for_the_edit_menu_and_closes_it() {
+fn the_more_control_opens_a_menu_8_below_the_bar_and_pressed_again_by_a_key_closes_it() {
     let (mut toolbar, _) = toolbar_for(
         PointerKind::Finger,
         EditMenu::OnRequest("Open iOS Menu"),
         700.0,
     );
-    let opened = press_control(&mut toolbar, PointerKind::Finger, "more");
-    assert_eq!(opened.action, None);
-    assert!(opened.redraw);
-    let menu_item = toolbar.control_rects().last().copied();
-    assert_eq!(menu_item.map(|(name, _)| name), Some(OPEN_EDIT_MENU));
-    let asked = press_control(&mut toolbar, PointerKind::Finger, OPEN_EDIT_MENU);
-    assert!(asked.edit_menu_asked && asked.taken);
-    assert_ne!(
-        toolbar.control_rects().last().map(|(name, _)| *name),
-        Some(OPEN_EDIT_MENU)
+    assert_eq!(toolbar.press("more"), None);
+    let menu = toolbar.open_menu().expect("an open menu").clone();
+    assert_eq!(menu.item.label(), "Open iOS Menu");
+    assert_eq!(menu.rect().size, Size::new(145.0, 50.0));
+    assert!((menu.top_left.y - 78.0).abs() < f32::EPSILON);
+    assert!((menu.top_left.x - 451.0).abs() < f32::EPSILON, "{menu:?}");
+
+    assert_eq!(toolbar.press("more"), None);
+    assert_eq!(toolbar.open_menu(), None);
+}
+
+#[test]
+fn the_menu_of_a_scrolled_row_ends_where_the_more_control_does_inside_the_bar() {
+    let (mut toolbar, _) = toolbar_for(
+        PointerKind::Finger,
+        EditMenu::OnRequest("Open iOS Menu"),
+        358.0,
+    );
+    toolbar.press("more");
+    let left_when_scrolled = |toolbar: &mut Toolbar, row_offset| {
+        toolbar.place_at(Point::new(10.0, 20.0), ROOM, row_offset);
+        toolbar.open_menu().expect("an open menu").top_left.x
+    };
+    assert_eq!(
+        [
+            left_when_scrolled(&mut toolbar, 200.0),
+            left_when_scrolled(&mut toolbar, 234.0)
+        ],
+        [223.0, 217.0]
     );
 }

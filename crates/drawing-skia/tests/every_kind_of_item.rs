@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use drawing::{
-    Colour, DisplayItem, DisplayList, FontData, FrameSize, Glyph, GlyphRun, Path, PathStep,
+    Colour, DisplayItem, DisplayList, FontData, FrameSize, Glyph, GlyphRun, Group, Path, PathStep,
     RoundedRectShadow,
 };
 use geometry::{Point, Rect, Scaling, Size};
@@ -89,14 +89,8 @@ fn nested_groups() -> DisplayItem {
         items: clipped,
     });
     let mut scaled = DisplayList::new();
-    scaled.push(DisplayItem::Faded {
-        opacity: 128,
-        items: faded,
-    });
-    DisplayItem::Scaled {
-        scaling: Scaling::new(Point::new(24.0, 24.0), 0.75),
-        items: scaled,
-    }
+    scaled.push(DisplayItem::Group(Group::new(faded).faded(128)));
+    DisplayItem::Group(Group::new(scaled).scaled(Scaling::new(Point::new(24.0, 24.0), 0.75)))
 }
 
 fn glyph_run(font: &FontData, index: usize) -> GlyphRun {
@@ -148,8 +142,8 @@ struct KindsOfItem {
     glyph_run: Held,
     stroke_path: Held,
     clip: Held,
-    faded: Held,
-    scaled: Held,
+    faded_group: Held,
+    scaled_group: Held,
 }
 
 impl KindsOfItem {
@@ -167,14 +161,16 @@ impl KindsOfItem {
                     self.clip = Held::Yes;
                     self.note(items);
                 }
-                DisplayItem::Faded { items, .. } => {
-                    self.faded = Held::Yes;
-                    self.note(items);
+                DisplayItem::Group(group) => {
+                    if group.opacity < u8::MAX {
+                        self.faded_group = Held::Yes;
+                    }
+                    if !group.scaling.is_none() {
+                        self.scaled_group = Held::Yes;
+                    }
+                    self.note(&group.items);
                 }
-                DisplayItem::Scaled { items, .. } => {
-                    self.scaled = Held::Yes;
-                    self.note(items);
-                }
+                DisplayItem::PlatformViewSlot(_) => {}
             }
         }
     }
@@ -195,8 +191,8 @@ fn the_frame_holds_every_kind_of_display_item() {
             glyph_run: Held::Yes,
             stroke_path: Held::Yes,
             clip: Held::Yes,
-            faded: Held::Yes,
-            scaled: Held::Yes,
+            faded_group: Held::Yes,
+            scaled_group: Held::Yes,
         }
     );
 }

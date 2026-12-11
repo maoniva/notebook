@@ -28,13 +28,13 @@ expect handled
 expect caret at note 2 block 1 offset 0
 expect viewport offset 279
 refresh
-expect caret drawn at 79 574
+expect caret drawn at 127 574
 
 press keys for move left
 expect caret at note 1 block 2 offset 13
 expect viewport offset 269
 refresh
-expect caret drawn at 191 32
+expect caret drawn at 239 32
 
 press keys for move down
 expect caret at note 2 block 1 offset 13

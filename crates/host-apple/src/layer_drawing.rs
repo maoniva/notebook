@@ -43,6 +43,15 @@ pub struct FinishedFrame {
     pub finished_at_s: f64,
 }
 
+/// How [`LayerDrawing::draw`] drew a frame it presented.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DrawnInStretches {
+    /// How many stretches of the frame's display list were drawn, each onto a layer of its own.
+    pub stretches: usize,
+    /// How long splitting the display list into them took.
+    pub splitting: Duration,
+}
+
 /// The app's frames drawn on the graphics card with Skia onto a `CAMetalLayer` that presents with Core Animation's
 /// transaction.
 ///
@@ -163,9 +172,10 @@ impl LayerDrawing {
         }
     }
 
-    /// Adds a second layer, see-through, onto which each frame's [`Frame::over_selection`] is drawn from now on, for
-    /// a host that lays views of its own over the first layer and the second over them. It shows only while a frame
-    /// gives something to go over the selection, and is presented with the same commit as the first.
+    /// Adds a second layer, see-through, onto which the stretches of each frame's display list after its slot for the
+    /// platform's selection views are drawn from now on, for a host that lays those views over the first layer and the
+    /// second over them. It shows only while a frame draws something after that slot, and is presented with the same
+    /// commit as the first.
     pub fn add_layer_over_selection(&mut self) -> &CAMetalLayer {
         let layer = presenting_layer(&self.renderer);
         layer.setOpaque(false);
@@ -185,27 +195,32 @@ impl LayerDrawing {
         self.over_selection.as_deref()
     }
 
-    /// Draws `frame` onto the layer at `size` device pixels, and what it gives to go over the selection onto the
-    /// second layer when there is one, and presents both with the commit that follows. The second layer is hidden,
-    /// and drawn nothing, while the frame gives nothing to go over the selection.
+    /// Draws `frame` onto the layer at `size` device pixels, and the stretches after its slot for the platform's
+    /// selection views onto the second layer when there is one, and presents both with the commit that follows. The
+    /// second layer is hidden, and drawn nothing, while the frame draws nothing after that slot. Gives how many
+    /// stretches it drew.
     ///
     /// # Errors
     ///
     /// Returns [`NotPresented`] when the frame did not reach a layer, which keeps the last frame.
-    pub fn draw(&mut self, frame: &Frame, size: FrameSize) -> Result<(), NotPresented> {
+    pub fn draw(
+        &mut self,
+        frame: &Frame,
+        size: FrameSize,
+    ) -> Result<DrawnInStretches, NotPresented> {
         let started_s = CACurrentMediaTime();
         CATransaction::begin();
         CATransaction::setDisableActions(true);
         let presented = self.draw_and_present(frame, size);
         CATransaction::commit();
-        let command_buffer = presented?;
+        let (command_buffer, drawn) = presented?;
         if self.awaiting_the_graphics_card.len() == FRAMES_AWAITING_THE_GRAPHICS_CARD {
             self.awaiting_the_graphics_card.pop_front();
             self.frames_lost += 1;
         }
         self.awaiting_the_graphics_card
             .push_back((started_s, command_buffer));
-        Ok(())
+        Ok(drawn)
     }
 
     /// The frames presented whose commands the graphics card has finished since this was last asked, in the order
@@ -342,20 +357,29 @@ impl LayerDrawing {
         &mut self,
         frame: &Frame,
         size: FrameSize,
-    ) -> Result<CommandBuffer, NotPresented> {
+    ) -> Result<(CommandBuffer, DrawnInStretches), NotPresented> {
         let mut drawables = Vec::with_capacity(2);
         fit_layer(&self.layer, frame.scale, size);
         let (drawable, mut texture) = next_texture(&self.layer)?;
         texture.keep_readable(self.frames_readable);
-        self.draw_onto(&frame.display_list, frame.scale, &mut texture)?;
+        let splitting_started = Instant::now();
+        let around_selection = self.around_selection(&frame.display_list);
+        let splitting = splitting_started.elapsed();
+        let (under_selection, over_selection) = around_selection
+            .as_ref()
+            .map_or((&frame.display_list, None), |(under, over)| {
+                (under, Some(over))
+            });
+        self.draw_onto(under_selection, frame.scale, &mut texture)?;
         drawables.push(drawable);
-        let nothing_over = frame.over_selection.items().is_empty();
+        let nothing_over = over_selection.is_none_or(|over| over.items().is_empty());
         if let Some(over) = self.over_selection.clone()
+            && let Some(over_selection) = over_selection
             && !nothing_over
         {
             fit_layer(&over, frame.scale, size);
             let (drawable, mut texture) = next_texture(&over)?;
-            self.draw_onto(&frame.over_selection, frame.scale, &mut texture)?;
+            self.draw_onto(over_selection, frame.scale, &mut texture)?;
             drawables.push(drawable);
         }
         let command_buffer = self.present(&drawables)?;
@@ -365,7 +389,16 @@ impl LayerDrawing {
         if self.frames_readable {
             self.last_frame = texture.take_drawn_frame().map(LastFrame::Unread);
         }
-        Ok(command_buffer)
+        let drawn = DrawnInStretches {
+            stretches: drawables.len(),
+            splitting,
+        };
+        Ok((command_buffer, drawn))
+    }
+
+    fn around_selection(&self, display_list: &DisplayList) -> Option<(DisplayList, DisplayList)> {
+        self.over_selection.as_ref()?;
+        display_list.split_at_slots().around_selection_views()
     }
 
     fn draw_onto(

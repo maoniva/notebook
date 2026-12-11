@@ -1,0 +1,17 @@
+# An input method that clears its composing text while nothing is composed in the kit's text field, as IBus does when
+# the text input starts again over a selection, leaves the field's text and selection as they were: empty composing
+# text with no composition does nothing.
+controls field
+host linux desktop
+app area 400 by 300
+
+refresh
+input method commits "tea and cake"
+press key control "a"
+expect field selection 0 to 12
+
+input method composes ""
+expect text field "Name" reads "tea and cake"
+expect field selection 0 to 12
+expect no composing range
+refresh

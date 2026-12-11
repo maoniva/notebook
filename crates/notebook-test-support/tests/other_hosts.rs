@@ -13,7 +13,8 @@ use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 use notebook_model::BlockId;
 use notebook_test_support::{
-    DrawnOn, InputMethodInput, MousePhase, PassedOver, ScriptHost, run_script_on,
+    DrawnOn, InputMethodInput, MouseLeaveOrCancel, MousePhase, PassedOver, ScriptHost,
+    run_script_on,
 };
 
 use crate::support::remove_kept_library;
@@ -85,6 +86,17 @@ impl ScriptHost for WatchedHost {
         self.host.app()
     }
 
+    fn caret_rect_answered(
+        &mut self,
+        offset: host_contract::InputOffset,
+    ) -> Option<geometry::Rect> {
+        ScriptHost::caret_rect_answered(&mut self.host, offset)
+    }
+
+    fn selection_rects_answered(&mut self) -> Option<Vec<geometry::Rect>> {
+        ScriptHost::selection_rects_answered(&mut self.host)
+    }
+
     fn state(&self) -> HostState {
         self.host.state()
     }
@@ -146,6 +158,14 @@ impl ScriptHost for WatchedHost {
         modifiers: Modifiers,
     ) -> EventOutcome {
         ScriptHost::send_mouse(&mut self.host, phase, position, modifiers)
+    }
+
+    fn send_mouse_leave_or_cancel(
+        &mut self,
+        leave_or_cancel: MouseLeaveOrCancel,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        ScriptHost::send_mouse_leave_or_cancel(&mut self.host, leave_or_cancel, position)
     }
 
     fn pan_platform_finger(
@@ -473,5 +493,20 @@ fn another_host_passes_over_a_script_of_several_devices_and_says_so() {
     });
 
     assert_eq!(result, Ok(Some(PassedOver::SeveralDevices)));
+    assert_eq!(opened, 0);
+}
+
+#[test]
+fn another_host_passes_over_a_script_kept_on_the_test_host_and_says_so() {
+    let text = "note\n  body \"Groceries\"\nhost linux desktop\napp area 480 by 720\nlaunched at 2026-01-01 12:00:00\n\
+                test host only\n\nrefresh\nexpect frame\n";
+    let mut opened = 0;
+
+    let result = run_script_on(Path::new("kept.script"), text, &mut |_, _, _, _| {
+        opened += 1;
+        Ok(None)
+    });
+
+    assert_eq!(result, Ok(Some(PassedOver::KeptOnTheTestHost)));
     assert_eq!(opened, 0);
 }

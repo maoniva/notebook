@@ -29,8 +29,8 @@ fn glyph_runs_of(text: &str, origin: Point) -> Vec<drawing::GlyphRun> {
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }
             | DisplayItem::FillRectFadingUp { .. }
-            | DisplayItem::Faded { .. }
-            | DisplayItem::Scaled { .. } => {
+            | DisplayItem::Group(_)
+            | DisplayItem::PlatformViewSlot(_) => {
                 panic!("a paragraph draws only glyphs")
             }
         })
@@ -65,7 +65,7 @@ fn a_character_no_bundled_font_covers_is_drawn_as_glyph_zero_instead_of_from_a_s
     let glyph_runs = glyph_runs_of("AΩ", Point::default());
     let ids: Vec<u32> = glyph_runs
         .iter()
-        .flat_map(|glyph_run| &glyph_run.glyphs)
+        .flat_map(|glyph_run| glyph_run.glyphs.iter())
         .map(|glyph| glyph.id)
         .collect();
     assert_eq!(ids.len(), 2);

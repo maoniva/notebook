@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use host_contract::{App, EventOutcome, ScrollPhase, Scroller, ScrollerMotion, ScrollerName};
+use host_contract::{
+    App, EventOutcome, ScrollEvent, ScrollPhase, Scroller, ScrollerMotion, ScrollerName,
+};
 use objc2_core_graphics::CGScrollEventUnit;
 
 use super::super::scroll_playing::send_scroll_event;
@@ -69,7 +71,8 @@ impl<A: App> DrivenWindow<A> {
     /// platform would move it, a child handing what is across its axis to the window's scroll view, on the event
     /// loop, which this turns until the scroll views stop moving; the app hears of the move at the next refresh. What
     /// the window's scroll view leaves to the app across its axis, such as a sideways swipe, is passed on at once, and
-    /// this gives what the app answered; otherwise `Ignored`.
+    /// this gives what the app answered; otherwise `Ignored`. It is passed on where the driven mouse is, since an event
+    /// made in process lies where the person's own mouse does.
     pub fn turn_wheel(&mut self, delta: WheelDelta, phase: ScrollPhase) -> EventOutcome {
         let scale = f64::from(self.host.state().area.scale.0);
         let (unit, delta) = match delta {
@@ -91,7 +94,12 @@ impl<A: App> DrivenWindow<A> {
         self.turn_event_loop_until_scrollers_rest();
         let mut outcome = EventOutcome::Ignored;
         for scroll in self.views.scroll_view.take_passed_on() {
-            if self.host.pass_on_scroll(scroll, self.time) == EventOutcome::Handled {
+            let scroll_under_the_mouse = ScrollEvent {
+                position: self.taking.pointer,
+                ..scroll
+            };
+            if self.host.pass_on_scroll(scroll_under_the_mouse, self.time) == EventOutcome::Handled
+            {
                 outcome = EventOutcome::Handled;
             }
         }

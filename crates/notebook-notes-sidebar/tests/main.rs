@@ -3,3 +3,4 @@
 mod empty_notebook_hint;
 mod row_dates;
 mod row_menu;
+mod rows_worked_out;

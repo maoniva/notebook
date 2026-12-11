@@ -1,5 +1,5 @@
-use drawing::{Colour, DisplayList};
-use geometry::{Point, Rect, Scale, Scaling, Size};
+use drawing::DisplayList;
+use geometry::{Point, Scale, Size};
 
 use crate::{HostEvent, HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace};
 
@@ -124,53 +124,18 @@ pub struct FrameRequest {
 }
 
 /// One drawn frame: a display list of the whole app area, and the area it was drawn for.
+///
+/// The list holds a [`PlatformViewSlot`](drawing::PlatformViewSlot) where a view of the platform's goes, which only a
+/// host whose [`HostAbilities`](crate::HostAbilities) say it has that view is given: the selection views on a host
+/// that [`draws_selection`](crate::HostAbilities), and the paste control on one whose
+/// [`paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl::Platform). A host
+/// draws the stretches of the list between its slots, with each slot's view laid between them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     /// The size of the app area the frame was drawn for.
     pub size: Size,
     /// The scale of the app area the frame was drawn for.
     pub scale: Scale,
-    /// What to draw, starting with the background over the whole app area.
+    /// What to draw, starting with the background over the whole app area, with the slots of the platform's views.
     pub display_list: DisplayList,
-    /// Where and how a host whose [`HostAbilities::paste_control`](crate::HostAbilities) is
-    /// [`PasteControl::Platform`](crate::PasteControl::Platform) lays the platform's own paste control, or `None`
-    /// when there is none to lay or none of it would show. Other hosts ignore it.
-    pub paste_control: Option<PlatformPasteControl>,
-    /// What to draw over the selection, for a host whose [`HostAbilities::draws_selection`](crate::HostAbilities)
-    /// draws the selection in views of its own laid over the frame: the toolbar and what is drawn after it, which the
-    /// host draws over those views, clear everywhere else, and under the platform's paste control. Empty on any
-    /// other host, whose selection the app draws in the display list.
-    pub over_selection: DisplayList,
-}
-
-/// The platform's own paste control as a frame lays it: where, and in the colours the app draws its own words with.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PlatformPasteControl {
-    /// Where it goes, and what clips it.
-    pub place: ClippedPlace,
-    /// The colour of its word.
-    pub ink: Colour,
-    /// The colour behind its word, opaque, since a platform may draw a see-through one as black.
-    pub fill: Colour,
-    /// How much of it shows, as the toolbar it lies on fades: from 0 for none of it to 255 for all of it.
-    pub opacity: u8,
-    /// How it is drawn smaller or larger, about a point of the app area, as the toolbar it lies on grows in or
-    /// shrinks away, so that it stays in its place on the toolbar: its place and its clip are where they are at its
-    /// whole size, and the scaling moves them, with the control, as the app draws the toolbar.
-    pub scaling: Scaling,
-    /// It takes a press. Until the toolbar it lies on has come wholly, and while it goes, it takes none, and a press
-    /// there goes where it would without the control.
-    pub takes_presses: bool,
-}
-
-/// Where a view of the platform's goes over the app's drawing, in the app area: the whole rectangle it takes, and
-/// the rounded rectangle that clips it, outside which none of it shows.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ClippedPlace {
-    /// The whole rectangle the view takes, perhaps partly outside the clip.
-    pub rect: Rect,
-    /// The rectangle the view is clipped to.
-    pub clip: Rect,
-    /// The radius of the clip's corners.
-    pub clip_corner_radius: f32,
 }

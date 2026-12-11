@@ -31,7 +31,7 @@ close window
 expect window closes
 launch again
 refresh
-expect info sidebar shown 688 0 230 by 400 progress 1
+expect info sidebar shown 670 0 230 by 400 progress 1
 expect button "Created" in group 1 "Note Dates" reads "10 months ago"
 
 click button "Created" in group 1 "Note Dates"

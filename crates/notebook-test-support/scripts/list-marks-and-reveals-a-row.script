@@ -11,7 +11,8 @@ expect handled
 expect list row "Row 3" is marked
 expect list row "Row 1" is plain
 
-# Row 3 is scrolled half out at the top, and Return reveals it: from an offset of 174 to 116.
+# Row 3 is scrolled half out at the top, and Return reveals it: from an offset of 174 to 116. The list's content is
+# drawn at whole pixels, so halfway through, at an offset of 123.25, the row is drawn a pixel down.
 scroll 3 lines down at 100 100
 refresh
 expect list row "Row 3" at 8 0, 244 by 2
@@ -22,7 +23,7 @@ expect list row "Row 3" at 8 0, 244 by 2
 wait 90 ms
 refresh
 expect frame
-expect list row "Row 3" at 8 0.75, 244 by 52
+expect list row "Row 3" at 8 1, 244 by 52
 wait 90 ms
 refresh
 expect list row "Row 3" at 8 8, 244 by 52

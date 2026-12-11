@@ -1,4 +1,6 @@
-use geometry::Point;
+use std::time::Duration;
+
+use geometry::{Point, Rect};
 use host_contract::{
     ClipboardContent, EventOutcome, HostRequest, InputRange, Key, KeyEvent, KeyState, Modifiers,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
@@ -7,33 +9,41 @@ use host_contract::{
 use host_test::TestHost;
 use host_test_apps::{ControlsApp, ControlsPage};
 use interface_kit::DescribesControls;
+use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 
+use crate::drawn_items::layer_groups_covering;
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
-use crate::script::drawn_in_steps::check_drawn_in;
-use crate::script::focus_ring_checks::check_focus_drawn;
+use crate::script::drawn_in_steps::{check_drawn_in, written_rect};
+use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
+use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::run::described_checks::{
     check_described, check_field_selection, middle_of, one_control,
 };
+use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_no_frame};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
+use crate::script::touch_steps::{Finger, TouchStep};
 
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
 /// It takes the steps a page of controls has: the screen, time, the app area, the mouse at a point or on a control,
-/// the wheel, keys, and what the app describes. The steps about notes fail.
+/// the wheel, keys, fingers, the haptics asked for, and what the app describes. The steps about notes fail. The reactive values' time limit reads a
+/// stopped clock, so a slow machine does not fail a script.
 pub struct ControlsRun {
     host: TestHost<ControlsApp>,
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
     clipboard: Option<ClipboardContent>,
+    haptics: ScriptHaptics,
 }
 
 impl ControlsRun {
     /// Starts the test app on the scene's page under `host`.
     pub fn start(scene: &Scene, page: ControlsPage, host: HostKind) -> Self {
+        set_value_checks(CheckSwitch::On);
         let app = ControlsApp::new(page);
         let state = scene.host_state(host);
         let mut run = Self {
@@ -41,6 +51,7 @@ impl ControlsRun {
             last_refresh_drew: None,
             last_outcome: None,
             clipboard: None,
+            haptics: ScriptHaptics::default(),
         };
         run.host.take_requests();
         run
@@ -49,9 +60,15 @@ impl ControlsRun {
     /// Takes one step, saying what differed if it is not met.
     pub fn take(&mut self, step: &Step) -> Result<(), String> {
         let taken = match step {
+            Step::RepeatUntilNoFrame(steps) => return repeat_until_no_frame(self, steps),
+            Step::RepeatRounds(rounds, steps) => return repeat_rounds(self, *rounds, steps),
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),
             Step::Described(described) => self.take_described(described),
+            Step::Touch(TouchStep::Finger { finger, phase, at }) => {
+                self.use_finger(*finger, *phase, *at);
+                Ok(())
+            }
             Step::Clipboard(ClipboardStep::ExpectPlainText(expected)) => {
                 self.check_clipboard(expected)
             }
@@ -84,6 +101,7 @@ impl ControlsRun {
             }
             InputStep::Wait(duration) => {
                 self.host.advance_time(*duration);
+                self.haptics.wait(*duration);
                 return Ok(());
             }
             InputStep::AppArea(size) => {
@@ -126,8 +144,12 @@ impl ControlsRun {
                 self.host.last_frame(),
                 self.host.state().preferences.appearance,
             ),
+            DescribedStep::ExpectFocusNotDrawn(name) => {
+                check_focus_not_drawn(described, name, self.host.last_frame())
+            }
             DescribedStep::ExpectFieldSelection { anchor, head } => {
-                check_field_selection(self.host.app().field_selection(), *anchor, *head)
+                let selection = self.host.text_input().map(|document| document.selection());
+                check_field_selection(selection, *anchor, *head)
             }
             DescribedStep::Tap(_) | DescribedStep::FingerDown(_) => Err(not_on_a_page()),
         }
@@ -179,8 +201,32 @@ impl ControlsRun {
                     said(composing)
                 ))
             }
+            Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
+            Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
+            Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
+            Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
             _ => Err(not_on_a_page()),
         }
+    }
+
+    fn check_actions_applied(&self, expected: &[String]) -> Result<(), String> {
+        check_actions_applied(self.host.app().actions_applied(), expected)
+    }
+
+    fn check_layer_groups(&self, expected: &[Rect]) -> Result<(), String> {
+        check_layer_groups_covering(self.host.last_frame(), expected)
+    }
+
+    fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
+        let drawn = self.host.app().drawn_again();
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected {}, but the last frame drew {}",
+            said_drawn_again(expected),
+            said_drawn_again(drawn)
+        ))
     }
 
     fn with_text_input(&mut self) -> Result<(), String> {
@@ -232,9 +278,9 @@ impl ControlsRun {
 
     fn answer_clipboard(&mut self) {
         loop {
-            let services: Vec<_> = self
-                .host
-                .take_requests()
+            let requests = self.host.take_requests();
+            self.haptics.take_requests(&requests);
+            let services: Vec<_> = requests
                 .into_iter()
                 .filter_map(|request| match request {
                     HostRequest::Service { id, service } => Some((id, service)),
@@ -328,7 +374,24 @@ impl ControlsRun {
                 send(PointerPhase::Up, secondary);
                 pressed
             }
+            PointerStep::LoneButton(phase) => {
+                let (phase, button) = phase.pointer_phase_and_button();
+                send(phase, button)
+            }
         }
+    }
+
+    fn use_finger(&mut self, finger: Finger, phase: PointerPhase, at: Point) {
+        let outcome = self.host.send_pointer(PointerEvent {
+            pointer: finger.pointer(),
+            kind: PointerKind::Finger,
+            phase,
+            position: at,
+            button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
+                .then_some(PointerButton::Primary),
+            modifiers: Modifiers::NONE,
+        });
+        self.last_outcome = Some(outcome);
     }
 
     fn press_key(&mut self, key: &KeyEvent) -> EventOutcome {
@@ -344,6 +407,69 @@ impl ControlsRun {
     }
 }
 
+pub(in crate::script) fn said_drawn_again(names: &[impl AsRef<str>]) -> String {
+    if names.is_empty() {
+        return "nothing drawn again".to_owned();
+    }
+    let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+    format!("{} drawn again", names.join(", "))
+}
+
 fn not_on_a_page() -> String {
     "a page of controls takes no such step: it is one for the notebook".to_owned()
+}
+
+pub(super) fn set_value_checks(switch: CheckSwitch) {
+    set_check_switch(switch);
+    set_time_limit_clock(stopped_clock);
+}
+
+const fn stopped_clock() -> Duration {
+    Duration::ZERO
+}
+
+impl RepeatedSteps for ControlsRun {
+    fn take_repeated(&mut self, step: &Step) -> Result<(), String> {
+        self.take(step)
+    }
+
+    fn last_refresh_drew(&self) -> Option<bool> {
+        self.last_refresh_drew
+    }
+}
+
+pub(in crate::script) fn check_layer_groups_covering(
+    frame: Option<&host_contract::Frame>,
+    expected: &[Rect],
+) -> Result<(), String> {
+    let covering = frame.map(layer_groups_covering).unwrap_or_default();
+    if covering == expected {
+        return Ok(());
+    }
+    let written: Vec<String> = covering.iter().map(|rect| written_rect(*rect)).collect();
+    Err(format!(
+        "expected other layer groups, but the last frame's say: expect layer groups covering {}",
+        written.join(", ")
+    ))
+}
+
+pub(in crate::script) fn check_actions_applied(
+    applied: &[String],
+    expected: &[String],
+) -> Result<(), String> {
+    if applied == expected {
+        return Ok(());
+    }
+    let said = |actions: &[String]| {
+        if actions.is_empty() {
+            "no actions applied".to_owned()
+        } else {
+            format!("the actions {} applied", actions.join(", "))
+        }
+    };
+    Err(format!(
+        "expected {}, but the last frame had {}",
+        said(expected),
+        said(applied)
+    ))
 }

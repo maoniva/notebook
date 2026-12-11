@@ -664,10 +664,10 @@ def opened(session, places):
     session.expect("the note list lists the notebook's four notes", FIRST_NOTEBOOK_ROWS, session.note_list_rows)
     session.expect(
         "the notebook view opens at the end of its last note, with the caret there",
-        (1872, 1872, 458.0, 674.0),
+        (1872, 1872, 430.0, 674.0),
         session.caret_place,
     )
-    session.expect("the notebook view opens at the viewport offset 3059", 3059, session.viewport_offset)
+    session.expect("the notebook view opens at the viewport offset 3306", 3306, session.viewport_offset)
     session.expect_frame("opened")
 
 
@@ -676,10 +676,10 @@ def scrolled(session, places):
     session.xdotool("click", "--repeat", str(WHEEL_CLICKS), "--delay", "50", "4")
     session.expect(
         "the wheel moves the notebook view 300 pixels down the screen, and the caret with it",
-        (1872, 1872, 458.0, 974.0),
+        (1872, 1872, 430.0, 974.0),
         session.caret_place,
     )
-    session.expect("the wheel brings the viewport offset 300 pixels up, to 2759", 2759, session.viewport_offset)
+    session.expect("the wheel brings the viewport offset 300 pixels up, to 3006", 3006, session.viewport_offset)
     session.expect_frame("scrolled")
 
 
@@ -776,7 +776,7 @@ def list_item_dragged(session, places):
     session.press(marker)
     session.move_pointer((marker[0], marker[1] + line_pitch))
     session.move_pointer((marker[0], marker[1] + line_pitch * 2.5))
-    session.expect("the lifted item is drawn under the pointer", (280.0, 449.0), session.lifted_item)
+    session.expect("the lifted item is drawn under the pointer", (328.0, 449.0), session.lifted_item)
     session.expect_frame("list-item-lifted")
     session.release()
     session.expect("the dropped item is no longer lifted", None, session.lifted_item)
@@ -880,7 +880,7 @@ def searched(session, places):
     session.move_pointer((hit_row[0] + POINTER_NUDGE, hit_row[1]))
     session.expect(
         "the toolbar shows over the hit's word, selected",
-        (156.0, 256.0, 326.0, 36.0),
+        (204.0, 256.0, 326.0, 36.0),
         lambda: session.control_rect("Group", "Toolbar"),
     )
     session.press_control("TextField", "Search")
@@ -990,7 +990,7 @@ def closed_and_reopened(session, places):
     session.expect("the window opens where it was left", (0, 0, 1200, 900), session.window_place)
     session.expect(
         "the notebook view opens where it was left, with the caret where it was",
-        (0, 0, 302.0, 262.0),
+        (0, 0, 350.0, 262.0),
         session.caret_place,
     )
     session.expect_frame("reopened")

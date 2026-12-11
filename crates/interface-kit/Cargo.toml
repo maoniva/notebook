@@ -1,6 +1,6 @@
 [package]
 name = "interface-kit"
-description = "The controls: layout, hit testing, focus, animation, and the display lists that draw them."
+description = "The controls and the view tree: views, components, layout, hit testing, focus, animation, and the display lists that draw them."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,9 @@ doctest = false
 name = "interface-kit"
 path = "tests/main.rs"
 
+[dev-dependencies]
+host-shared = { path = "../host-shared" }
+
 [lints]
 workspace = true
 
@@ -22,4 +25,10 @@ workspace = true
 drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
+part-timing = { path = "../part-timing" }
+reactive-values = { path = "../reactive-values" }
+taffy = { version = "=0.16.1", default-features = false, features = ["std", "flexbox", "taffy_tree"] }
 text-layout = { path = "../text-layout" }
+
+[features]
+part-timing = ["part-timing/on"]

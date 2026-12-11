@@ -1,20 +1,28 @@
 use drawing::Colour;
 use geometry::{Point, Rect};
 use host_contract::{Appearance, Frame};
-use interface_kit::SidebarPlace;
+use interface_kit::{DescribesControls, SidebarPlace};
 use notebook_app::NotebookApp;
 use notebook_drawing::Typography;
 use notebook_editor::{ChromeRegion, Sidebar};
+use notebook_toolbar::{FINGER_CONTROLS, MOUSE_CONTROLS};
 
 use super::ScriptRun;
+use super::control_checks::TOOLBAR_CONTROL;
 use super::drawn_checks::block_top_of;
 use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, laid_out_items};
 use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::{carets_of, fills_of, toolbars_of};
 use crate::script::drawn_in_steps::{themes, written_rect};
 use crate::script::sidebar_steps::hundredths;
+use crate::script::slot_steps::check_laid_slots;
+use crate::script::steps::Expectation;
 
 impl ScriptRun {
+    pub(super) fn check_slots_laid(&self, step: &Expectation) -> Result<(), String> {
+        check_laid_slots(&self.host.slots_laid()?, step)
+    }
+
     pub(super) fn check_records_against_frame(&self) -> Result<(), String> {
         let Some(frame) = self.host.last_frame() else {
             return Ok(());
@@ -135,14 +143,24 @@ fn check_toolbar_against_frame(
         ));
     }
     let host_draws = frame
-        .paste_control
-        .as_ref()
+        .display_list
+        .paste_control_slot()
         .map(|control| control.place.rect);
     let toolbar_items: Vec<&DrawnItem> = laid_out
         .iter()
         .filter(|item| !is_toolbar_background(item, toolbar, colours))
         .collect();
-    for (action_name, control) in app.drawn_controls() {
+    let descriptions = app.control_descriptions();
+    for described in descriptions.as_slice() {
+        let control = described.rect;
+        let in_the_toolbar = described
+            .parent
+            .is_some_and(|parent| parent.control == TOOLBAR_CONTROL && parent.part == 0);
+        let cut_to_the_bar = control.origin.x <= toolbar.origin.x
+            || control.origin.x + control.size.width >= toolbar.origin.x + toolbar.size.width;
+        if !in_the_toolbar || cut_to_the_bar {
+            continue;
+        }
         if !toolbar.holds_within(control, SAME_PLACE_SLACK) || host_draws == Some(control) {
             continue;
         }
@@ -154,13 +172,22 @@ fn check_toolbar_against_frame(
         }
         return Err(disagreement(
             &format!(
-                "the toolbar's control for \"{action_name}\" at {}",
+                "the toolbar's control for \"{}\" at {}",
+                toolbar_control_name(&described.label),
                 written_rect(control)
             ),
             "draws nothing inside it",
         ));
     }
     Ok(())
+}
+
+fn toolbar_control_name(label: &str) -> &str {
+    FINGER_CONTROLS
+        .iter()
+        .chain(MOUSE_CONTROLS)
+        .find(|control| control.label == label)
+        .map_or(label, |control| control.name)
 }
 
 fn is_toolbar_background(item: &DrawnItem, toolbar: Rect, colours: RecordColours) -> bool {
@@ -171,6 +198,8 @@ fn is_toolbar_background(item: &DrawnItem, toolbar: Rect, colours: RecordColours
             _ => false,
         }
 }
+
+const PANE_ROUNDED_WITHIN: f32 = 0.5 + SAME_PLACE_SLACK;
 
 fn check_sidebars_against_frame(
     app: &NotebookApp,
@@ -189,25 +218,32 @@ fn check_sidebars_against_frame(
             continue;
         }
         let paper_fills = fills_of(laid_out, paper);
+        let filled = place.content;
         if paper_fills
             .iter()
-            .any(|fill| fill.near(place.shown, SAME_PLACE_SLACK))
+            .any(|fill| fill.near(filled, PANE_ROUNDED_WITHIN))
         {
             continue;
         }
         let record = strip_offset.map_or_else(
-            || format!("the {name} shown at {}", written_rect(place.shown)),
+            || {
+                format!(
+                    "the {name} shown at {}, which it lays out at {}",
+                    written_rect(place.shown),
+                    written_rect(place.content)
+                )
+            },
             |offset| {
                 format!(
-                    "the strip at {}, which shows the {name} at {}",
+                    "the strip at {}, which lays the {name} out at {}",
                     hundredths(offset),
-                    written_rect(place.shown)
+                    written_rect(place.content)
                 )
             },
         );
         let same_height: Vec<Rect> = paper_fills
             .into_iter()
-            .filter(|fill| (fill.size.height - place.shown.size.height).abs() < SAME_PLACE_SLACK)
+            .filter(|fill| (fill.size.height - filled.size.height).abs() < SAME_PLACE_SLACK)
             .collect();
         return Err(disagreement(
             &record,

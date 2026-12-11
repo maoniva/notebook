@@ -1,0 +1,27 @@
+# On the animation page, a press of "Ease" moves the box 200 right over 300 ms, slow at both ends: it starts where it
+# was at the frame after the press, has gone 4/27 of the way at 100 ms, is halfway at 150 ms, and rests at its end at 300 ms, when the kit asks for no
+# more frames.
+controls animation
+host linux desktop
+app area 400 by 360
+
+refresh
+expect frame
+expect drawn in 0 70 400 by 40 fill row fill 20 70 60 by 40 and no others
+click at 52 34
+expect handled
+refresh
+expect frame
+expect drawn in 0 70 400 by 40 fill row fill 20 70 60 by 40 and no others
+wait 100 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 50 70 60 by 40 and no others
+wait 50 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 120 70 60 by 40 and no others
+wait 150 ms
+refresh
+expect frame
+expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
+refresh
+expect no frame

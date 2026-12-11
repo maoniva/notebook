@@ -1,4 +1,4 @@
-use crate::fixture::{ALLOW_HINT, small_workspace};
+use crate::fixture::{ALLOW_HINT, SMALL_LAYERS, small_workspace};
 
 #[test]
 fn a_file_that_places_every_crate_once_passes() {
@@ -39,6 +39,33 @@ fn a_listed_crate_that_is_not_in_the_workspace_fails() {
             .to_owned()
             + ALLOW_HINT
     );
+}
+
+#[test]
+fn a_screen_crate_or_a_crate_of_the_blocking_work_rule_that_is_not_in_the_workspace_fails() {
+    let layers = SMALL_LAYERS.replacen(
+        "adapters",
+        "screen-crates = [\"notebook-sidebar\"]\nno-blocking-work = [\"notebook-sidebar-search\"]\n\
+         blocking-work = [\"notebook-store\"]\nadapters",
+        1,
+    );
+    let outcome = small_workspace("layers_file_unknown_rule_crates")
+        .layers(&layers)
+        .check(&["layers-file"]);
+
+    assert_eq!(
+        outcome.output,
+        "layers-file | notebook-sidebar | rule 1: layers.toml lists notebook-sidebar, \
+         which is not a crate of the workspace\n\
+         layers-file | notebook-sidebar-search | rule 1: layers.toml lists notebook-sidebar-search, \
+         which is not a crate of the workspace\n\
+         layers-file | notebook-store | rule 1: layers.toml lists notebook-store, \
+         which is not a crate of the workspace\n\
+         layers-file: 3 failures\n"
+            .to_owned()
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
 }
 
 #[test]

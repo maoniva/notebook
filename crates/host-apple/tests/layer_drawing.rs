@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use drawing::{Colour, DisplayItem, DisplayList, FrameSize};
+use drawing::{ClippedPlace, Colour, DisplayItem, DisplayList, FrameSize, PlatformViewSlot};
 use drawing_skia::{Image, RendererPreparation, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
 use host_apple::{FinishedFrames, LayerDrawing, NotPresented, WarmUpStep, WarmUpViewDrawn};
@@ -29,8 +29,6 @@ const fn frame(display_list: DisplayList) -> Frame {
         size: Size::new(20.0, 10.0),
         scale: Scale(2.0),
         display_list,
-        paste_control: None,
-        over_selection: DisplayList::new(),
     }
 }
 
@@ -74,6 +72,42 @@ fn filled(colour: Colour) -> DisplayList {
         colour,
     });
     display_list
+}
+
+fn with_selection_views_under(over: &[DisplayItem]) -> DisplayList {
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(20.0, 10.0));
+    let mut display_list = filled(Colour::opaque(0, 0, 200));
+    display_list.push(DisplayItem::PlatformViewSlot(
+        PlatformViewSlot::SelectionViews(ClippedPlace {
+            rect,
+            clip: rect,
+            clip_corner_radius: 0.0,
+        }),
+    ));
+    for item in over {
+        display_list.push(item.clone());
+    }
+    display_list
+}
+
+#[test]
+fn a_frame_with_something_over_the_selection_views_is_drawn_in_two_stretches_and_another_in_one() {
+    let red = DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
+        colour: Colour::opaque(200, 0, 0),
+    };
+    let mut drawing = layer_drawing();
+    drawing.add_layer_over_selection();
+    let mut stretches_of = |display_list| {
+        drawing
+            .draw(&frame(display_list), SIZE)
+            .expect("the frame is presented")
+            .stretches
+    };
+
+    assert_eq!(stretches_of(with_selection_views_under(&[red])), 2);
+    assert_eq!(stretches_of(with_selection_views_under(&[])), 1);
+    assert_eq!(stretches_of(filled(Colour::opaque(0, 0, 200))), 1);
 }
 
 #[test]

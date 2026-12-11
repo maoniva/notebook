@@ -292,7 +292,7 @@ the toolbar's own Select All keeps it shown.
 | `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `EndUndoStep` and an `EditWithoutUndo` of `AddNote`; a caret in its first block, and hides the toolbar; asks `JumpToNoteView`, `Reveal` of the caret, `TellTextInput` and `RaiseKeyboard`, so that typing goes into the note at once. The notes sidebar's New Note button names it too. |
 | `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
 | `ChangeTextSize(change)` | "larger text size" and so on | Steps the text size, and makes the selection's caret goal none; asks `TellTextInput`. |
-| `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today it is the toolbar's `edit_menu_asked`. |
+| `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today the menu's button sends `AppNews::EditMenuAsked`. |
 
 After every action, named or not, that moved the selection from one note into another without an edit that keeps
 an undo step, `apply` removes the note it left when that note is blank and wholly loaded, with a
@@ -321,7 +321,7 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | `CutWritten(Selection)` | The shell, when the clipboard says a cut's content is written | When the selection is still the one cut, an `Alone` edit that deletes it; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
 | `FocusWindow(WindowFocus)` | The shell, on the host's `WindowFocus` | Sets window focus, `Gained` or `Lost`. Drawing leaves out the caret while it is lost (#101). |
 | `ShowToolbar` | The shell, for #99's mouse move while the selection holds characters | Shows the toolbar. |
-| `HideToolbar` | The shell, for a scroll by the person, a scroller dragged or decelerating, and a finger touching down outside the toolbar | Hides the toolbar. |
+| `HideToolbar` | The shell, for a scroll by the person, a scroller dragged or decelerating, and a finger touching down outside the toolbar and, where the platform runs the selection gestures, outside the text | Hides the toolbar. |
 | `EditMenuWanted { after_tap_in_place }` | The host's `EditMenuWanted`, at each moment the platform would show its own edit menu | Shows the toolbar, but hides it when `after_tap_in_place`, the selection is a caret and the toolbar shows (#98, `docs/design/toolbar.md`). During the platform's selection drag it shows nothing, and notes that it came. |
 | `StartPlatformSelectionDrag` | The host's `PlatformSelectionDragStarted`, on a host whose platform runs the selection gestures | Starts the platform's selection drag, noting whether the toolbar showed, and hides the toolbar. |
 | `EndPlatformSelectionDrag` | The host's `PlatformSelectionDragEnded`, when the finger lifts or the platform takes it | Ends the platform's selection drag, and shows the toolbar when it showed as the drag started and the selection holds characters, or when the platform wanted its edit menu during the drag; taken only during a drag (`docs/design/toolbar.md`). |
@@ -378,7 +378,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | The host's `EditMenuWanted` | `EditMenuWanted` |
 | The host's `PlatformSelectionDragStarted` and `PlatformSelectionDragEnded`, where the platform runs the selection gestures | `StartPlatformSelectionDrag`, `EndPlatformSelectionDrag` |
 | The host's `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, where the platform runs the selection gestures | `StartKeyboardCaretFloat`, `EndKeyboardCaretFloat` |
-| A finger touching down anywhere but the toolbar | `HideToolbar`, and the touch goes on to whatever takes it |
+| A finger touching down anywhere but the toolbar and, where the platform runs the selection gestures, the text | `HideToolbar`, and the touch goes on to whatever takes it |
 | Window focus gained or lost | `FocusWindow` |
 | The notebook view opening with no selection | `PlaceCaretAtLaunch`, at the caret `caret_at_launch` finds, by the rule below |
 | An empty notebook after the read at launch | `NewNote`, as `give_empty_library_its_first_note` adds a note today |
@@ -440,13 +440,14 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 
 | State | Owner | Why it is not in the model |
 |---|---|---|
-| Hover, a pressed control, the row's scroll offset, the more menu, where the toolbar was placed, whether the clipboard holds a paste | `Toolbar` in `notebook-toolbar`, held by the shell's `ShownToolbar` | Private to a control: no rule outside the toolbar reads it |
+| Hover, a pressed control and the row's scroll offset | The kit's views of the toolbar's bar | Private to a control |
+| The more menu, where the toolbar was placed, whether the clipboard holds a paste | `Toolbar` in `notebook-toolbar`, held by the shell's `ShownToolbar` | Private to a control: no rule outside the toolbar reads it |
 | The new note control's fade | `NewNoteControl` | Private to a control |
 | A press being dragged, its first unit, the click count | `PointerSelecting`, which holds a `ClickCounting` | Raw gestures; what they mean reaches the model as `Press` and `DragSelection` |
 | A list marker pressed or held, the pointer, the slides and the settling | `ListDragging` | A gesture and its animation; the model holds only which item is lifted |
 | A pull past the end | `NewNotePull` | A gesture; letting go armed sends `NewNote` |
-| The viewport offset, the viewport anchor, held margins, the room below the last note | `NotebookView` | The scrolled place, which the notebook view and the kit's scroll view own (`docs/design/scroll-view.md`) |
-| Momentum, bounce, the host's scroller, why the viewport last moved, how fast it scrolls | The notebook's `ScrollView`, the shell's `NotebookViewScrolling` around it, `ScrollSpeed` | Animation state and what the scroller reported |
+| The viewport offset, the viewport anchor, held margins, the room below the last note | `NotebookView` | The scrolled place, which the notebook view and its kit scroller own (`docs/design/scroll-view.md`) |
+| Momentum, bounce, the host's scroller, why the viewport last moved, how fast it scrolls | The notebook's `KitScroller`, the shell's `NotebookViewScrolling` around it, `ScrollSpeed` | Animation state and what the scroller reported |
 | When the caret was last shown from | `CaretBlink` | Its phase is worked out when drawing from the time; the shell restarts it as the model's selection or focus changes |
 | Layouts, the kept frame, what the last frame drew, the far read, the frame's layout amount | The shell | Caches |
 | The input stretch, where the viewport was when the platform last heard, whether text input started | The shell's text input document | What the platform has been told, which the document keeps in step with the model |
@@ -457,10 +458,31 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 Saving is a separate matter from the model: the text size is saved when the model's changes, the viewport anchor
 from the notebook view, and the window's place from what the host reports.
 
+## The model's reactive values
+
+Since #331 `NotebookApp` is the kit's app (`docs/design/components.md`, "The kit's app"), and the interface model
+reaches the views as reactive values: one `Reactive` per field, made in the root's scope and named after its field,
+and written again after every event and before every frame. That writing is the stamping. `notebook-app`'s
+`interface_values.rs` holds both the making and the stamping, written by hand:
+
+- `InterfaceModel::fields` gives an `InterfaceFields`, a struct of a shared reference to every field, which both
+  functions destructure without `..`. A field added to the model is added to `InterfaceFields`, and the compiler then
+  refuses both functions until they name it.
+- The file builds on its own, against `notebook-editor`, `notebook-model` and `reactive-values`, so a test builds it
+  with a field left out of the pattern, and with a field read but not stamped, which unused variables refused make an
+  error, and sees each build fail.
+- Every field and `AppNews` are `Send`, as a value's data and an action must be.
+- A value only changes when its field does, since a `Reactive` compares before it takes a new value; the composition
+  and the search text, which are not `Copy`, are compared in place through `Reactive::set_when_changed` and cloned only
+  when they differ (#596). A value nothing in the tree reads asks for no frame. The app's views read them, as the
+  sidebars' do; the notebook view's leaf reads the shell (`docs/not-yet.md`, "The interface kit").
+
+A derive of our own could write the stamping; `docs/open-questions/0017-a-derive-for-the-stamping.md` weighs it.
+
 ## The step before drawing
 
 `NotebookApp::draw_frame` becomes two steps. `advance_to(time)` advances what moves with time, in this order, and is
-the only step that writes:
+the only step that writes but for the record of the frame drawn:
 
 1. Momentum moves the viewport, on a host that leaves momentum to the app.
 2. While a press is dragged past the viewport's edge, the viewport scrolls toward the pointer, and the gesture sends
@@ -477,6 +499,12 @@ the only step that writes:
 Then a drawing function that takes the models, the view, the layouts and the controls by shared reference gives back
 the frame and a record of what it drew: the blocks with their tops, the caret's rectangle, the bounce and the paper.
 The shell keeps the record as a cache, for hit testing and for scripts. #97 builds this.
+
+Since #331 the kit's app runs these steps: the notebook view's screen advances the shell before each frame, views draw
+every part, and the notebook view draws through `NotebookShell::draw_notebook_view_when_due`, which takes the shell
+mutably, since the notebook view keeps the record and decides whether to keep the frame (ADR 0013). Drawing writes
+nothing else, which a test holds (`notebook-app`'s `tests/drawing.rs`) where the shared reference held it before
+(`docs/design/components.md`, "The kit's app").
 
 ## The stages
 
@@ -619,10 +647,12 @@ focus when drawing.
   scroller, keeping the last frame, the list drag's scroll and slides, the input stretch, the new note control's
   fade, the pull, the toolbar's place, and the caret's next wake. While the last frame is kept for a far place
   (ADR 0013), the step stops after deciding to keep it, and drawing gives the kept frame back.
-- **The drawing function** is `NotebookApp::draw`, which takes the whole app by shared reference, so the models,
-  the view, the layouts and the controls with it. It gives back the frame and `LastFrame`: the blocks drawn with
-  their tops, where each was drawn and where the lifted item was, the caret's rectangle, the bounce, the paper drawn
-  in place of blocks and the scrolled distance. `App::draw_frame` advances, draws and keeps that record.
+- **The drawing function** was `NotebookApp::draw`, which took the whole app by shared reference, so the models,
+  the view, the layouts and the controls with it; since #331 it is the notebook view's
+  `NotebookShell::draw_notebook_view_when_due`. It gives back the frame and `LastFrame`: the blocks drawn with their
+  tops, where each was drawn and where the lifted item was, the caret's rectangle, the bounce, the paper drawn
+  in place of blocks and the scrolled distance. `App::draw_frame` advanced, drew and kept that record; since #331
+  the kit's app does, through the shell and the notebook view's leaf.
 - **Where the controls were placed** stays with each control: the toolbar's place and whether it shows, and the
   rectangles of the new note control and the pull, are set in the step before drawing, which drawing then reads.
 - **The bounce.** `bounced_picture` gives the picture of the viewport with its bounce to drawing, to the rectangles
@@ -638,9 +668,10 @@ shell, each applying `ShowToolbar` or `HideToolbar` (`docs/not-yet.md`, "The int
 
 - **Scrolling.** A scroll by the person, and a move of the notebook's scroller while it is dragged or decelerating,
   hide the toolbar. Raw scrolls and the scrolled place stay outside the model, so no action carries them.
-- **A finger touching down** anywhere but the toolbar hides it, before whatever takes the touch. A finger's press on
-  text is the platform's gesture on iOS, not a `Press`, and its outcome reaches the model later, as
-  `SelectFromPlatform` or `EditMenuWanted`.
+- **A finger touching down** anywhere but the toolbar hides it, before whatever takes the touch, except on the text
+  where the platform runs the selection gestures, as on iOS. There a finger's press is the platform's gesture, not a
+  `Press`, and leaves the toolbar as it is: its outcome reaches the model later, as `SelectFromPlatform` or
+  `EditMenuWanted`, so that a second tap on the caret in place hides the toolbar it showed.
 - **A mouse move** with no button held shows the toolbar while the selection holds characters, except over the
   selection Escape last hid it over, which the shell keeps.
 

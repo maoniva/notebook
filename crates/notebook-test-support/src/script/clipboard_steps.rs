@@ -22,16 +22,6 @@ pub enum ClipboardStep {
     ExpectUnanswered(usize),
 }
 
-impl ClipboardStep {
-    /// Whether the step is input, rather than an expectation.
-    pub const fn is_input(&self) -> bool {
-        matches!(
-            self,
-            Self::Answers | Self::Refuses | Self::Holds { .. } | Self::HoldsPlainText(_)
-        )
-    }
-}
-
 /// The steps about the clipboard, read beside the others.
 pub const CLIPBOARD_STEPS: &[(&str, ReadStep)] = &[
     ("clipboard answers", |_| {

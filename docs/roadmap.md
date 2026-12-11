@@ -103,7 +103,8 @@ issue #147 and the design is `docs/design/sync.md`.
 - A Rust client on threads of its own: records, rounds, merge rules that never lose text, and generated tests.
 - The library key in iCloud Keychain, the one way a device gets it for now; a library starts by itself and every
   device settles on the oldest.
-- Sync always on, with its status at the foot of the notes sidebar, and no settings sheet.
+- Sync always on, with no settings sheet. The sync status was shown at the foot of the notes sidebar, and is shown
+  nowhere since #511 (`docs/not-yet.md`).
 
 ## Phase 4: settings and transcription
 
@@ -137,8 +138,9 @@ Not planned and not approved:
   and the server address.
 - Syncing while the app is closed, which on the iPhone needs Apple's push service.
 - Translation and other model features.
-- Screen reader support. Phase 2 gives every control a role and a label; publishing them to the platform is its
-  own phase (`docs/design/controls.md`, "What publishing them would need").
+- Screen reader support. Phase 2 gives every control a role and a label, and since Phase 3.2 each view describes
+  itself and the kit gathers the descriptions from the view tree (`docs/design/components.md`, "Describing");
+  publishing them to the platform is its own phase (`docs/design/components.md`, "What publishing them would need").
 - More platforms: Android, the web and Windows.
 - More than one window, and drag and drop between the app and other apps.
 - Native controls on iOS, such as the toolbar, which the owner may want to try.

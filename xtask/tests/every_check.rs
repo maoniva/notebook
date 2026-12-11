@@ -8,7 +8,8 @@ fn check_with_no_names_runs_every_check_in_order() {
 
     assert_eq!(
         outcome.output,
-        "layers-file: ok\nlayer-order: ok\nkit-crates: ok\nheavy-libraries: ok\ngraphite-switch: ok\nlayer-picture: ok\n\
+        "layers-file: ok\nlayer-order: ok\nkit-crates: ok\nheavy-libraries: ok\ngraphite-switch: ok\npart-timing-switch: ok\n  not checked: a feature of a crate other than \
+         notebook-desktop, interface-kit, host-shared, host-linux and notebook-app that is off by default and turns part timing on\nlayer-picture: ok\n\
          database-queries: ok\n  not checked: queries built from pieces at run time or written in a macro, and \
          under tools/ any table of the sync engine's but sync_library, sync_records and sync_held (docs/not-yet.md)\n\
          platform-checks: ok\n  not checked: platform checks made at run time other than \
@@ -43,7 +44,13 @@ fn check_with_no_names_runs_every_check_in_order() {
          sync-exports: ok\n  not checked: public methods, fields and variants, which are not exported by name, what a pub use of a glob or a pub mod exports, a name a glob import or a macro's body reaches, and the crate named through another name (docs/not-yet.md)\n\
          named-dependencies: ok\n  not checked: a crate named by any identifier of its name, such as a local variable, a name under tests/ for an entry of [dependencies], and a crate renamed in Cargo.toml or given another library name (docs/not-yet.md)\n\
          not-yet-rows: ok\n  not checked: a reason that puts something off in words other than until, for now, \
-         later, yet, waits on and put off (docs/not-yet.md)\n"
+         later, yet, waits on and put off (docs/not-yet.md)\n\
+         handle-escapes: ok\n  not checked: a handle whose type is inferred or behind a type alias or a renamed \
+         import, a handle inside a type of the crate's own held in a holder, a holder in a return type, and code \
+         inside a macro's body other than thread_local! (docs/not-yet.md)\n\
+         blocking-work: ok\n  not checked: calls written inside a macro's arguments, the file system reached \
+         through a method of Path or PathBuf, and the file system or the network reached through another library \
+         (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }
@@ -55,11 +62,11 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
     assert_eq!(
         outcome.output,
         "there is no check named layering; the checks are layers-file, layer-order, kit-crates, \
-         heavy-libraries, graphite-switch, layer-picture, database-queries, platform-checks, unsafe, platforms, \
+         heavy-libraries, graphite-switch, part-timing-switch, layer-picture, database-queries, platform-checks, unsafe, platforms, \
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
          queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, \
          shared-numbers, protected-data-folders, glossary-names, drawn-expectations, sync-exports, named-dependencies, \
-         not-yet-rows\n"
+         not-yet-rows, handle-escapes, blocking-work\n"
     );
     assert!(!outcome.succeeded);
 }

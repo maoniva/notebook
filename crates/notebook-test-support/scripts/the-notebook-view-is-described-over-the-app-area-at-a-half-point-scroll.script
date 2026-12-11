@@ -1,0 +1,16 @@
+# At the root the notebook view is described as a text area over the whole app area however far the scroll view is
+# scrolled. At a scale of 2 the Mac's scroll view stops on half points, and the notebook view's drawing moves by the
+# half point past a whole one, but its description stays at 0 0.
+
+library small
+host macos desktop
+app area 480 by 360 at scale 2
+launched at 2026-09-21 14:13:20
+
+refresh
+move scroller notebook by -156 dragging
+refresh
+move scroller notebook by -0.5 decelerating
+refresh
+expect blocks drawn at -37.5 22.5
+expect text area "Notebook" at 0 0, 480 by 360

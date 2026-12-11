@@ -1,11 +1,12 @@
-use std::collections::HashMap;
-
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
 
 use crate::outline::rounded_path;
-use crate::{ControlDescription, ControlDescriptions, ControlId, ControlState, Role, Theme};
+use crate::{
+    ControlDescription, ControlDescriptions, ControlId, ControlState, DescribedControls, Role,
+    Theme,
+};
 
 /// What gave a control the keyboard's focus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,25 +19,53 @@ pub enum FocusCause {
     App,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct EnteredDialog {
-    dialog: ControlId,
-    returns_to: ControlId,
+enum FocusKey {
+    AmongStops {
+        backward: bool,
+        with_control_key: bool,
+    },
+    WithinGroup {
+        backward: bool,
+    },
+    BackToStart,
+}
+
+impl FocusKey {
+    fn of(key: &KeyEvent) -> Option<Self> {
+        if key.state == KeyState::Released {
+            return None;
+        }
+        match key.key {
+            Key::Named(NamedKey::Tab) => Some(Self::AmongStops {
+                backward: key.modifiers.contains(ModifierKey::Shift),
+                with_control_key: key.modifiers.contains(ModifierKey::Control),
+            }),
+            Key::Named(NamedKey::ArrowLeft) if key.modifiers == Modifiers::NONE => {
+                Some(Self::WithinGroup { backward: true })
+            }
+            Key::Named(NamedKey::ArrowRight) if key.modifiers == Modifiers::NONE => {
+                Some(Self::WithinGroup { backward: false })
+            }
+            Key::Named(NamedKey::Escape) => Some(Self::BackToStart),
+            _ => None,
+        }
+    }
 }
 
 /// Which one control has the keyboard's focus: where typed text and the keys that are not shortcuts go.
 ///
-/// The focus starts on the main control, the one that takes typing when nothing else does. Tab and Shift+Tab move
-/// it from stop to stop among the controls described, in their order and going round, except out of a text area,
-/// where Tab is the text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead. Escape gives it back to the main
-/// control. A dialog keeps it among its own controls until it closes, and then gives it back to where it was. It is
+/// The focus starts on the main control, the one that takes typing when nothing else does, or on the control the app
+/// starts it on, which may come later while the focus is still on the main control. Tab and Shift+Tab move it from stop to stop among the controls described, in their order and going
+/// round, except out of a text area, where Tab is the text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead; a
+/// control inside a text field, such as its clear button, is no stop. Escape, and a focused control that is gone or
+/// disabled, give it back to the control it started on while that may have it, and to the main control otherwise. It is
 /// drawn only after a key moved it, until the pointer next presses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyboardFocus {
     main: ControlId,
+    focused_at_start: Option<ControlId>,
     focused: ControlId,
     shows: bool,
-    dialogs: Vec<EnteredDialog>,
 }
 
 impl KeyboardFocus {
@@ -45,10 +74,36 @@ impl KeyboardFocus {
     pub const fn new(main: ControlId) -> Self {
         Self {
             main,
+            focused_at_start: None,
             focused: main,
             shows: false,
-            dialogs: Vec::new(),
         }
+    }
+
+    /// Makes `control` the control focused at start, where Escape and a vanished focus give the focus back to, and
+    /// moves the focus to it only while the focus is on the main control, so a focus the user moved first stays.
+    pub fn start_on(&mut self, control: ControlId) {
+        self.focused_at_start = Some(control);
+        if self.focused == self.main {
+            self.focused = control;
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn focused_at_start(&self) -> Option<ControlId> {
+        self.focused_at_start
+    }
+
+    /// Gives the focus back to the control it started on while that may have it among `controls`, and to the main
+    /// control otherwise, and says whether that moved it.
+    pub fn go_back_to_start(&mut self, controls: &DescribedControls, by: FocusCause) -> bool {
+        let before = self.focused;
+        let to = self
+            .focused_at_start
+            .filter(|control| self.may_focus(*control, controls))
+            .unwrap_or(self.main);
+        self.move_to(to, by);
+        self.focused != before
     }
 
     /// The control that has the focus.
@@ -63,46 +118,40 @@ impl KeyboardFocus {
         self.main
     }
 
-    /// Whether the focus is drawn: a key moved it or used it since the pointer last pressed.
-    #[must_use]
-    pub const fn shows(&self) -> bool {
-        self.shows
-    }
-
-    /// Moves the focus if `key` is one that moves it between `controls`, and says whether it took the key.
+    /// Moves the focus if `key` is one that moves it between `controls`, and says whether it took the key; Tab with no
+    /// stop to move to is not taken.
     pub fn handle_key(&mut self, key: &KeyEvent, controls: &ControlDescriptions) -> bool {
-        if key.state == KeyState::Released {
-            return false;
-        }
-        let control = key.modifiers.contains(ModifierKey::Control);
-        let backward = key.modifiers.contains(ModifierKey::Shift);
-        match &key.key {
-            Key::Named(NamedKey::Tab) if control || !self.is_on_text_area(controls) => {
-                self.move_among(controls, backward);
-                true
+        match FocusKey::of(key) {
+            Some(FocusKey::AmongStops {
+                backward,
+                with_control_key,
+            }) if with_control_key || !self.is_on_text_area(controls) => {
+                self.move_among(controls, backward)
             }
-            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight)
-                if key.modifiers == Modifiers::NONE =>
-            {
-                self.move_within_group(controls, key.key == Key::Named(NamedKey::ArrowLeft))
+            Some(FocusKey::WithinGroup { backward }) => self.move_within_group(controls, backward),
+            Some(FocusKey::BackToStart) => {
+                self.go_back_to_start(&DescribedControls::of(controls), FocusCause::App)
             }
-            Key::Named(NamedKey::Escape)
-                if self.dialogs.is_empty() && self.focused != self.main =>
-            {
-                self.return_to_main();
-                true
-            }
-            _ => false,
+            Some(FocusKey::AmongStops { .. }) | None => false,
         }
     }
 
     /// Whether `key` may move the focus or leave it to the focused control's own keys, which only knowing the
-    /// controls can settle: on the main control only Tab moves it, so a user can skip describing its controls for any
-    /// other key there.
+    /// controls can settle: on the main control only Tab moves it, and Escape while the focus started on another
+    /// control, so a user can skip describing its controls for any other key there.
     #[must_use]
     pub fn may_move_on(&self, key: &KeyEvent) -> bool {
         self.focused != self.main
-            || (key.state == KeyState::Pressed && key.key == Key::Named(NamedKey::Tab))
+            || (key.state == KeyState::Pressed
+                && (key.key == Key::Named(NamedKey::Tab)
+                    || (key.key == Key::Named(NamedKey::Escape)
+                        && self.focused_at_start.is_some())))
+    }
+
+    /// Whether `key` is one of the keys that move the focus, whatever controls it moves among.
+    #[must_use]
+    pub fn is_moved_by(key: &KeyEvent) -> bool {
+        FocusKey::of(key).is_some()
     }
 
     /// A press of the pointer gave `control` the focus, or the app or a key did.
@@ -125,82 +174,25 @@ impl KeyboardFocus {
         self.shows = false;
     }
 
-    /// Gives the focus back to the main control.
-    pub const fn return_to_main(&mut self) {
-        self.focused = self.main;
-    }
-
-    /// A dialog opened: the focus goes to `first`, and stays among the dialog's controls until it closes.
-    pub fn enter(&mut self, dialog: ControlId, first: ControlId) {
-        self.dialogs.push(EnteredDialog {
-            dialog,
-            returns_to: self.focused,
-        });
-        self.focused = first;
-        self.shows = true;
-    }
-
-    /// The dialog closed: the focus goes back to where it was when the dialog opened.
-    pub fn leave(&mut self, dialog: ControlId) {
-        if let Some(place) = self
-            .dialogs
-            .iter()
-            .rposition(|entered| entered.dialog == dialog)
-        {
-            self.focused = self.dialogs[place].returns_to;
-            self.dialogs.truncate(place);
-        }
-    }
-
     /// Puts the focus right after the controls changed: a focused control that is gone or disabled gives the focus
-    /// to the main control.
-    pub fn keep_among(&mut self, controls: &ControlDescriptions) {
-        if self.focused == self.main {
-            return;
-        }
-        let usable = controls.as_slice().iter().any(|description| {
-            description.id == self.focused && !description.states.contains(ControlState::Disabled)
-        });
-        if !usable {
-            self.return_to_main();
+    /// back to the control it started on, or to the main control when that may not have it.
+    pub fn keep_among(&mut self, controls: &DescribedControls) {
+        if !self.may_focus(self.focused, controls) {
+            self.go_back_to_start(controls, FocusCause::App);
         }
     }
 
-    /// Adds a ring around the focused control as `controls` describe it, while the focus is drawn and is not on the
-    /// main control. A list draws its own ring, around the row its keys are on.
-    pub fn draw(
-        &self,
-        controls: &ControlDescriptions,
-        theme: &Theme,
-        display_list: &mut DisplayList,
-    ) {
-        if !self.shows || self.focused == self.main {
-            return;
-        }
-        let Some(focused) = controls
-            .as_slice()
-            .iter()
-            .find(|description| description.id == self.focused && description.role != Role::List)
-        else {
-            return;
-        };
-        let width = f32::from(theme.sizes.focus_ring_width);
-        let rect = Rect::new(
-            Point::new(
-                focused.rect.origin.x - width / 2.0,
-                focused.rect.origin.y - width / 2.0,
-            ),
-            Size::new(
-                focused.rect.size.width + width,
-                focused.rect.size.height + width,
-            ),
-        );
-        let radius = f32::from(theme.sizes.focus_ring_corner_radius).min(rect.size.height / 2.0);
-        display_list.push(DisplayItem::StrokePath {
-            path: rounded_path(rect, radius),
-            width,
-            colour: theme.focus_ring,
-        });
+    /// Whether `control` may have the focus among `controls`: it is the main control, or `controls` describe it and
+    /// it is not disabled.
+    #[must_use]
+    pub fn may_focus(&self, control: ControlId, controls: &DescribedControls) -> bool {
+        control == self.main || controls.describes_enabled(control)
+    }
+
+    /// Whether the ring around the focused control is drawn: the focus shows and is not on the main control.
+    #[must_use]
+    pub fn ring_shows(&self) -> bool {
+        self.shows && self.focused != self.main
     }
 
     fn is_on_text_area(&self, controls: &ControlDescriptions) -> bool {
@@ -208,13 +200,13 @@ impl KeyboardFocus {
             .as_slice()
             .iter()
             .find(|description| description.id == self.focused)
-            .is_none_or(|description| description.role == Role::TextArea)
+            .is_some_and(|description| description.role == Role::TextArea)
     }
 
-    fn move_among(&mut self, controls: &ControlDescriptions, backward: bool) {
-        let stops = self.stops(controls);
+    fn move_among(&mut self, controls: &ControlDescriptions, backward: bool) -> bool {
+        let stops = Self::stops(controls);
         if stops.is_empty() {
-            return;
+            return false;
         }
         let count = stops.len();
         let at = self.group_holding_focus(controls).unwrap_or(self.focused);
@@ -226,6 +218,7 @@ impl KeyboardFocus {
         };
         self.focused = stops[to];
         self.shows = true;
+        true
     }
 
     fn group_holding_focus(&self, controls: &ControlDescriptions) -> Option<ControlId> {
@@ -256,7 +249,7 @@ impl KeyboardFocus {
             .filter(|description| {
                 description.parent == Some(group)
                     && is_stop(description)
-                    && description.rect.size.width > 0.0
+                    && shows_some_area(description)
             })
             .map(|description| description.id)
             .collect();
@@ -276,41 +269,47 @@ impl KeyboardFocus {
         true
     }
 
-    fn stops(&self, controls: &ControlDescriptions) -> Vec<ControlId> {
+    fn stops(controls: &ControlDescriptions) -> Vec<ControlId> {
         let all = controls.as_slice();
-        let parents: HashMap<ControlId, Option<ControlId>> = all
-            .iter()
-            .map(|description| (description.id, description.parent))
-            .collect();
-        let within_dialog = |id: ControlId| {
-            self.dialogs.last().is_none_or(|entered| {
-                let mut at = Some(id);
-                while let Some(current) = at {
-                    if current == entered.dialog {
-                        return true;
-                    }
-                    at = parents.get(&current).copied().flatten();
-                }
-                false
-            })
-        };
         let group_stops: Vec<ControlId> = all
             .iter()
             .filter(|description| is_group_of_buttons(description, all))
             .map(|description| description.id)
             .collect();
+        let text_fields: Vec<ControlId> = all
+            .iter()
+            .filter(|description| description.role == Role::TextField)
+            .map(|description| description.id)
+            .collect();
         all.iter()
             .filter(|description| {
-                description
-                    .parent
-                    .is_none_or(|parent| !group_stops.contains(&parent))
-                    && (group_stops.contains(&description.id) || is_stop(description))
-                    && description.rect.size.width > 0.0
-                    && within_dialog(description.id)
+                description.parent.is_none_or(|parent| {
+                    !group_stops.contains(&parent) && !text_fields.contains(&parent)
+                }) && (group_stops.contains(&description.id) || is_stop(description))
+                    && shows_some_area(description)
             })
             .map(|description| description.id)
             .collect()
     }
+}
+
+fn shows_some_area(description: &ControlDescription) -> bool {
+    description.rect.size.width > 0.0 && description.rect.size.height > 0.0
+}
+
+/// Adds the focus ring around `rect`, outside it by half the ring's width.
+pub fn draw_focus_ring(rect: Rect, theme: &Theme, display_list: &mut DisplayList) {
+    let width = f32::from(theme.sizes.focus_ring_width);
+    let ring = Rect::new(
+        Point::new(rect.origin.x - width / 2.0, rect.origin.y - width / 2.0),
+        Size::new(rect.size.width + width, rect.size.height + width),
+    );
+    let radius = f32::from(theme.sizes.focus_ring_corner_radius).min(ring.size.height / 2.0);
+    display_list.push(DisplayItem::StrokePath {
+        path: rounded_path(ring, radius),
+        width,
+        colour: theme.focus_ring,
+    });
 }
 
 /// Whether `key` presses the button that has the keyboard's focus: Return or Space, pressed and not repeated.

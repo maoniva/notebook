@@ -1,0 +1,45 @@
+# On an iPhone or an iPad with a mouse, where the platform runs the selection gestures, the notebook view's leaf does
+# not use a mouse's press on note text, of the primary or the secondary button, so nothing holds it, and its release
+# reaches nothing either: each is ignored and leaves the selection as the platform set it. With nothing holding the
+# press, a move while the button is held hovers as a move without a press does, and shows the toolbar hidden over the
+# selection. Only on iOS does the platform run the selection gestures with a mouse, so on the desktops the leaf uses
+# such a press.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect block tops 346
+platform selects 0 to 5
+refresh
+expect no toolbar
+
+right press at 100 359
+expect ignored
+right release at 100 359
+expect ignored
+refresh
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+expect no toolbar
+
+press at 100 359
+expect ignored
+release at 100 359
+expect ignored
+refresh
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+expect no toolbar
+
+press at 100 359
+expect ignored
+move pointer to 150 359
+refresh
+expect toolbar at 16 281 368 by 50
+release at 150 359
+expect ignored
+refresh
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+expect toolbar at 16 281 368 by 50

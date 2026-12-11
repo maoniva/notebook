@@ -1,0 +1,22 @@
+[package]
+name = "reactive-values"
+description = "The pull-only graph of the interface thread: an arena of reactive, derived and worker values in scopes, named by copyable handles."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "reactive-values"
+path = "tests/main.rs"
+
+[dev-dependencies]
+host-shared = { path = "../host-shared" }
+
+[lints]
+workspace = true

@@ -5,6 +5,12 @@
 //! rules for that window without the window itself, so the rules can be tested with no screen. [`parts`] holds what
 //! the window is made of, from which `host-driving` builds a window that a program drives.
 //!
+//! With part timing's switch on, as in the speed measurement's build or through the crate's feature `part-timing` for
+//! its tests, the host times its own work around the app as parts of their own (rule 29): `take_app_requests` after
+//! each event it passes the app and each frame and after text it writes through the text input document,
+//! `type_over_selection` when it types a key's text over the selection, `pass_thread_wakes`' check for a wake from a
+//! thread, and `after_events` after each window event.
+//!
 //! The crate holds nothing on any other platform.
 #![cfg(target_os = "linux")]
 
@@ -12,6 +18,7 @@ mod event_loop;
 mod file_key_store;
 mod key_store_check;
 mod linux;
+mod timed_parts;
 mod window_drawing;
 mod window_host;
 mod window_parts;

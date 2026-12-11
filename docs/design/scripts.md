@@ -25,13 +25,30 @@ ticket extends this one format with the steps and expectations it needs. The run
   Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
   abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
   such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, nor a
-  script whose scene asks for `reduced motion`, since a real window's platform decides those itself. A script on a
+  script whose scene asks for `reduced motion`, since a real window's platform decides those itself, nor one whose
+  scene says `test host only`. A script on a
   page of the kit's controls and a script of several devices run only on the test host too; `run_script_on` says
   which of the two passed a script over, and `drive` reports a script of several devices with its own reason. `drive`
   fails when more scripts are not run than the numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`). Each
   script's saved frames, frame log and report go to
   `/var/tmp/notebook-rust/worktrees/<worktree>/driven/<time>-<process>/<name>/`, a folder of its own for each run of
   `drive`.
+
+## Scripts that count instructions
+
+A script `crates/notebook-test-support/instruction-counts/<interaction>.script` counts the instructions of one user
+interaction, such as `typing-a-key`, for `cargo xtask instruction-counts` (`docs/tasks.md`). It is a script of this
+format that sets up the interaction, marks where the count starts with `count instructions from here`, or with the
+scene line `instructions counted from launch`, takes the interaction, and expects what shows it was taken. The
+runner takes each counted step inside `counted_step`, whose start and end Callgrind dumps at, so a count holds what
+every thread did in those steps, the storage thread's work and the test host's own work among them, such as laying out
+a frame's slots and checking the selection a typed key replaces. It holds none of the setup before, of an `expect`
+step, of finding the control or the place a pointer step names, of making the remote change a step sends, or of the
+runner's own checks of a frame a `refresh` or `force frame` drew, which follow the count. A script that counts runs
+with the graph's check switch off from before its launch, so no frame works its derived values out again to check
+them, as the app that ships does not; every other script runs with it on. Each step after the mark is a step of its
+own there. The test program and the script driver do not run this folder; `instruction-counts` runs each script and
+fails when one does not pass.
 
 ## The shape of a script
 
@@ -51,6 +68,8 @@ host starts the app there, at host time zero:
 | `notebook "<name>"` | Start a notebook of a library written in the script: the `note` lines after it are its notes (below) |
 | `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. `macos desktop` reports the band of 32 the title bar covers at the top and the window's own buttons where the macOS host reports them for a window with the standard title bar, at 9 9, 60 by 14, so the sidebars' buttons sit level with them, the notes sidebar's at 77 3 (`docs/design/sidebars.md`, "The buttons"); `linux desktop` and `ios` report no window buttons. |
 | `reduced motion` | The host's preferences ask for less motion (`Preferences::reduce_motion`) from the launch, as the platform's accessibility setting does; without it they do not. Only the test host can set it: the script driver passes over a script with this line, since a real window's platform reports its own setting. |
+| `test host only` | Only the test host runs the script, and the script driver passes it over and says so: for a script that takes too long on a real window, such as `scroll-large-library-to-start`, whose 7,941 frames took 200 s of `drive` on the software driver. A script beside it runs a part of the same on the real program, such as `scroll-large-library-part-way`, so `drive` still covers the behaviour. |
+| `instructions counted from launch` | A script of `instruction-counts` (below) counts from the launch: making the app and opening its host, and every step after but the expectations. Other runs take the line as no line. |
 | `app area <width> by <height>`, `app area <width> by <height> at scale <n>` | The size of the app area in pixels, at a scale of 1 or of `n` device pixels to a pixel, such as 3 for an iPhone |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 | `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
@@ -63,7 +82,7 @@ Each scene line is required once, except that a script names a library or writes
 text size, the devices, `sync engine scripted` and `reduced motion` may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
-default, such as `default-text-size`, names `default text size of the app`. A script that names no sidebars at first launch opens with them closed, as every script was written before the sidebars, so its text column is the whole app area's, up to 688 wide and centred. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
+default, such as `default-text-size`, names `default text size of the app`. A script that names no sidebars at first launch opens with them closed, as every script was written before the sidebars, so its text column is the whole app area's, up to 592 wide and centred. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
 default text size its scene says, too; the real program run by `screenshot` and `speed` opens at the app's own.
 
 ### A library written in the script
@@ -111,6 +130,7 @@ A step the app panics on is reported the same way, with the panic's message.
 |---|---|
 | `refresh` | The screen refreshes: the app draws a frame if it asked for one |
 | `force frame` | The app draws a frame whether or not it asked for one, as when the platform needs the window's content |
+| `count instructions from here` | A script of `instruction-counts` (below) counts every step after this one but the expectations. Other runs take the step as no step. |
 | `scroll <n> lines up` or `down`, `left` or `right` | A wheel that clicks turns by `n` lines, which may be a fraction, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it. On a host that owns its scrollers the platform's scrollers take it: the test host moves the last set of the scrollers under it when the wheel turns mostly along its axis, and its parent otherwise, by 10 pixels a line, and reports the move settled; the Mac's driven window sends the scroll view under the mouse a wheel event of AppKit's. |
 | `scroll <n> pixels up` or `down`, `left` or `right` | A smooth wheel moves `n` pixels, at the middle of the app area or `at <x> <y>`, taken as `scroll <n> lines` is |
 | `fingers down` | Fingers touch the trackpad, at the middle of the app area, or at `x`, `y` with `at <x> <y>` after it: a `FingerStart` with no movement. The moves and the lift that follow are at the same place. On a host that owns its scrollers the platform's scrollers take the gesture as they take a wheel, deciding once, at its first move: the test host moves the scroller under it dragging, and settled as the fingers lift, and passes a gesture across the axis of every scroller it could go to on to the app as it came, with its `FingerStart` sent at that first move (`docs/design/host-contract.md`, "What no scroller takes reaches the app"); the Mac's driven window sends the scroll view under the mouse `AppKit`'s scroll events with the gesture's phases. |
@@ -121,10 +141,13 @@ A step the app panics on is reported the same way, with the panic's message.
 | `app area <width> by <height>` | The app area takes a new size, as when the window is resized |
 | `wait <n> ms` | The host's clock moves on by `n` milliseconds, waking the app at each time it asked for on the way |
 | `move pointer to <x> <y>` | The mouse moves to the point `x`, `y` of the app area, in pixels |
+| `pointer leaves at <x> <y>`, `pointer cancelled at <x> <y>` | The mouse leaves the window at the point `x`, `y`, which may lie outside the app area (`PointerPhase::Leave`), or the platform takes it away there (`PointerPhase::Cancel`), with no button; only the test host can send them ("On the script driver") |
 | `press at <x> <y>`, `release at <x> <y>` | The mouse moves to the point, and its primary button goes down or up there |
 | `click at <x> <y>` | A press and a release at the point; `expect handled` and `expect ignored` look at the press |
 | `shift click at <x> <y>` | The same with Shift held down |
 | `right click at <x> <y>` | A press and a release of the secondary button at the point; `expect handled` and `expect ignored` look at the press |
+| `right press at <x> <y>`, `right release at <x> <y>` | The mouse's secondary button goes down or up at the point, alone, as during another button's hold |
+| `middle press at <x> <y>`, `middle release at <x> <y>` | The mouse's middle button goes down or up at the point |
 | `press control for <action>`, `click control for <action>` | `press at` or `click at` the middle of the control the last frame drew that names the action, such as `bold`, or of the toolbar's `list` or `more` control, or the more menu's `open edit menu`. The runner finds the control where the app says it drew it, since a script presses a control by what it does; a frame that drew no control for the action fails the step, and so does a toolbar control scrolled so far that its middle is outside the bar. |
 | `press keys for <action>` | The first keys the action table gives the action named, such as `move word left`, under the host's key conventions, are pressed and released, with exactly their modifier keys held; `expect handled` and `expect ignored` look at the press. An action the table does not name fails the step. Since the keys come from the table the app reads, a wrong key in the table fails no script that presses keys this way; `format-and-heading-keys-with-control` and `format-and-heading-keys-with-command` press the formatting and heading keys of each key convention by `press key` instead, so a wrong key fails them. |
 | `type "<text>"` | Each character of the text is typed with a key of its own, pressed and released with its text: the app ignores the key, so the host types its text over the selection through the text input document. `expect handled` and `expect ignored` look at the last press. |
@@ -140,7 +163,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `covered insets <top> <right> <bottom> <left>` | The platform covers the app area that far in from each edge, as a phone's status bar and home indicator do |
 | `finger down at <x> <y>`, `finger moves to <x> <y>`, `finger up at <x> <y>` | A finger touches the app area at the point, moves there or lifts there: a pointer of its own, with `PointerKind::Finger`, as a host whose platform runs its own gestures passes a touch it leaves to the app. `finger cancelled at <x> <y>` is the platform taking the finger away (`Cancel`). |
 | `finger pans <n> pixels up` or `down`, `left` or `right` `at <x> <y>` | A finger starting at the point pans `n` pixels that way, on a host that owns its scrollers, as the platform's pan takes it, and the content under it follows the finger: the test host moves the last set of the scrollers under the point when the pan is mostly along its axis, and its parent otherwise, kept between its ends, and reports the move dragging and then settled. A pan that starts where the app answers `HitKind::Toolbar` goes to no parent, so it moves only the toolbar's row, along its axis, and never the notebook. The touch of a pan some scroller's pan begins for does not reach the app (`docs/not-yet.md`); `expect ignored` follows such a pan that moved nothing. A pan across the axis of every scroller it could go to, or where no scroller lies, begins no scroller's pan, and its touch goes on to the app as a finger: down at the point, moved 12 along the pan and then to its end, and lifted there, all at once, so the strip takes it as let go at rest. |
-| `second finger down at <x> <y>`, `second finger up at <x> <y>` | A second finger, with a pointer of its own, touches or lifts while the first is down |
+| `second finger down at <x> <y>`, `second finger moves to <x> <y>`, `second finger up at <x> <y>` | A second finger, with a pointer of its own, touches, moves or lifts while the first is down |
 | `tap at <x> <y>` | The finger touches the point and lifts there at once; `expect handled` and `expect ignored` look at the touch |
 | `keyboard shows <n> pixels tall`, `keyboard hides` | An on-screen keyboard covers the bottom `n` pixels of the app area, across its width, or goes away |
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it, and draws no caret without it: a script that expects a caret drawn gains the focus first. |
@@ -169,6 +192,11 @@ A step the app panics on is reported the same way, with the panic's message.
 | Expectation | What it checks |
 |---|---|
 | `expect frame` | The last `refresh` drew a frame |
+| `expect drawn again <view>, <view> ...` | The views whose drawing ran for the last frame, in tree order, each named as its screen named it with `.named(...)`, or after its builder, such as `column`, when it has no name, and a list's row as its list's name, `row` and its key, such as `note list row 1310953775213783673`. |
+| `expect nothing drawn again` | No view's drawing ran for the last frame, as after `force frame` with nothing changed |
+| `expect layer groups covering <x> <y> <w> by <h>, ...` | The layer groups of the last frame's display list, in drawing order, each written as the rectangle its layer covers, placed in the app area: the root's first, then each other, such as an animation view's while it runs, as the toolbar's while it fades (#337). |
+| `expect actions applied "<action>", "<action>" ...` | The actions applied for the last frame, since the frame before it, in the order they were applied, each in quotes as the kit records it: the store it went to, or `app` for the app's own, a colon, and the action as Rust writes it for debugging, with each `"` in it written `\"`, such as `"form: Done", "app: FormDone { name: \"Ann\", step: 2 }"` (`docs/design/components.md`, "Stores"). A store's action changes nothing a frame shows when no view reads what it changed, so this record, which `KitApp::actions_applied` keeps only for a page of controls and the notebook a script runs, is how a script sees the order of the actions; a renamed variant of an action type changes what it reads. On the notebook every action is the app's own, and a host's event the app's other events took reads as `app: Event(HostEvent { .. })` with its time and kind, as a move of a host's scroller does; the time is fixed only by the test host's clock, so such a line is for a script under a host only the test host plays, such as `host ios`. |
+| `expect no actions applied` | No action was applied for the last frame. |
 | `expect no frame` | The last `refresh` drew none, because the app asked for none |
 | `expect handled`, `expect ignored` | What the app answered to the last input it was sent |
 | `expect viewport offset <n>` | The viewport offset now, in whole pixels |
@@ -178,7 +206,9 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels at scale 1, one image pixel per pixel, is the stored image `<name>` by the rule under "Stored images"; it fails at a scene's other scale, where the device pixel expectations are the check |
 | `expect drawing again gives the same frame` | The app draws a frame again, as `force frame` does, and it is the same as the frame drawn before it, pixel for pixel: with nothing changed between them, drawing only reads (#97). It compares the two frames' images, on the test host and on the script driver, so a change in the display list that draws the same pixels passes it. |
-| `expect over the selection like <name>` | What the last frame gave to go over the platform's selection (`Frame::over_selection`), drawn alone into pixels that are clear everywhere else, is the stored image `<name>`; it fails on a host that draws its frames on one layer |
+| `expect over the selection like <name>` | What the last frame draws after its slot for the platform's selection views, the stretches a host draws over those views, drawn alone into pixels that are clear everywhere else, is the stored image `<name>`; clear for a frame with no such slot, and it fails on a host that draws its frames on one layer |
+| `expect slots <view> at <x> <y> <w> by <h>, ...`, `expect no slot` | The platform view slots the last frame's display list holds, as the host recorded them, in drawing order: each by its view, `selection views` or `paste control`, and the rectangle it gives the view in the app area; or that it holds none. The script driver reads them from the display list of the frame its Linux host presented, drawn onto one surface |
+| `expect surfaces <n>` | How many surfaces the last frame is drawn onto, as the iOS host draws it: 1 under the platform's selection views, and 2 when the frame has a slot for them and draws something after it; 1 for a frame with no slot. The script driver always answers 1, as its Linux host draws every frame onto one surface |
 | `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
 | `expect selection from <position> to <position>` | The selection runs from that selection anchor to that selection head, each written as `note <n> block <n> offset <n>` as in `expect caret at` |
 | `expect blocks loaded from note <n> block <n> to note <n> block <n>` | Every block of the library from the first named through the second, in notebook order, is loaded; with `and no others` after it, no other block is loaded either |
@@ -201,7 +231,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect scroller <name> shows a scroll bar`, `expect scroller <name> shows none` | Whether the app last asked the host to show a scroll bar on the scroller named `name` (`Scroller::scroll_bar`) |
 | `expect composing range <start> to <end>` | The text input document's composing range, in bytes of the input text; `expect no composing range` when there is no composition |
 | `expect input text "<text>"` | The whole input text the text input document gives, composing text included |
-| `expect caret rect at <offset> answered at <x> <y> <w> by <h>` | The caret rectangle the text input document answers at that offset, in bytes of the input text, in the app area, as a host that draws the caret is given it |
+| `expect caret rect at <offset> answered at <x> <y> <w> by <h>` | The caret rectangle the text input document answers at that offset, in bytes of the input text, in the app area, as a host that draws the caret is given it; on the Mac the script driver asks as `AppKit` does to place an input method's window, and on Linux it reads the lent document |
 | `expect selection rects answered <x> <y> <w> by <h>, ...` | The rectangles the text input document answers for the lines of the selection, top to bottom, as a host that draws the selection is given them; a caret gives its caret rectangle |
 | `expect selection drawn <x> <y> <w> by <h>, ...` | The rectangles the last frame filled behind the text the selection covers, in the app area, in the order it drew them, exactly as the frame holds them; `expect no selection drawn` when it filled none, as on a host that draws the selection, which reads the display list (below), so it finds a fill of the selection's colour inside a clip, a fade or a scaling too |
 | `expect found word drawn <x> <y> <w> by <h>, ...` | The rectangles the last frame filled behind the found word of the search hit opened last, in the app area, in the order it drew them, exactly as the frame holds them; `expect no found word drawn` when it filled none, which reads the display list as `expect no selection drawn` does |
@@ -216,9 +246,9 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect viewport anchor at note <n> block <n>, <d> pixels below the viewport top` | The viewport anchor now: its block, and how far its top sits below the top of the viewport, negative when above it |
 | `expect toolbar at <x> <y> <width> by <height>` | The last frame drew the toolbar with its top left corner at that point of the app area and that size; `expect no toolbar` when it drew none |
 | `expect toolbar opacity <n>` | How opaque the last frame drew the toolbar as it comes and goes, from 0 for not drawn to 255 for drawn whole |
-| `expect toolbar scale <f> about <x> <y>` | How the last frame scaled the toolbar as it grows in or shrinks away with a finger: by `f`, to four decimal places, 1 at its whole size, about that point of the app area |
+| `expect toolbar scale <f> about <x> <y>` | How the last frame scaled the toolbar as it grows in or shrinks away with a finger: by `f`, to four decimal places, 1 at its whole size, about that point of the app area; it fails on a frame that draws no toolbar |
 | `expect toolbar controls <action>, <action> ...` | The controls in the row of the toolbar the last frame drew, scrolled into the bar or not, from the leading end, each by its name (the name of its action, `list next <kind>` for the list control with the kind a press gives next, or `more`), with `on` after it when it was shown on and `disabled` when it could not be pressed, as in `cut, bold on, list next numbered, undo disabled` |
-| `expect paste control at <x> <y> <w> by <h> clipped to <x> <y> <w> by <h> rounded <r>`, `expect no paste control` | Where the last frame named the platform's paste control (`Frame::paste_control`): its whole rectangle, and the rectangle that clips it with the radius of its corners; or that it named none |
+| `expect paste control at <x> <y> <w> by <h> clipped to <x> <y> <w> by <h> rounded <r>`, `expect no paste control` | Where the last frame's slot for the platform's paste control lays it: its whole rectangle, and the rectangle that clips it with the radius of its corners; or that it named none |
 | `expect paste control opacity <n> taking presses`, `... taking no presses` | How opaque the last frame named the platform's paste control, from 0 to 255, as the toolbar comes and goes, and whether it takes presses |
 | `expect paste control scale <f> about <x> <y>` | How the last frame named the platform's paste control scaled as the toolbar grows in or shrinks away: by `f`, to four decimal places, about that point of the app area |
 | `expect paste control ink <r> <g> <b> <a> on <r> <g> <b> <a>` | The colours the last frame named for the platform's paste control's word and for behind it, each as red, green, blue and alpha from 0 to 255 |
@@ -244,11 +274,12 @@ the records the app keeps of what it meant to draw. These read the display list,
 `expect block tops`, `expect blocks drawn at`, `expect note … drawn at`, `expect lifted item drawn at`, `expect no
 drift`, `expect list numbers`, `expect caret drawn at`, `expect no caret drawn`, `expect selection drawn` and `expect
 no selection drawn`, `expect found word drawn` and `expect no found word drawn`, `expect focus on <control> drawn`
-and `expect toolbar at`. `expect frame like`, `expect over the selection like` and the device pixel expectations draw
-it into pixels. `expect blocks drawn` passes when the frame drew a glyph run labelled with a block.
-`expect paper in place of blocks` and `expect chosen heading at` still read the app's records (`docs/not-yet.md`), and those
+and `expect focus on <control> not drawn`, and `expect toolbar at`. `expect frame like`, `expect over the selection
+like` and the device pixel expectations draw it into pixels. `expect blocks drawn` passes when the frame drew a glyph
+run labelled with a block.
+`expect paper in place of blocks` still read the app's records (`docs/not-yet.md`), and those
 that say a state rather than a drawing stay on the app: `expect viewport offset`, `expect bounce`, `expect no toolbar` (the toolbar is not shown
-taking presses, though it may still be drawn fading out), `expect toolbar opacity`, `expect toolbar scale`, `expect
+taking presses, though it may still be drawn fading out), `expect
 toolbar controls` and the sidebars' places. `expect control for`, its `ink at` form, and `press control for` and
 `click control for` find the control through the app's control descriptions (below).
 
@@ -280,9 +311,11 @@ drawn at` passes when one lies at that point, and `expect no caret drawn` when n
 **The selection and the found word** are the fills in the theme's colour for them, at any opacity.
 
 **The toolbar** is a rounded rectangle in the kit's row fill drawn just after the shadow it casts in the row shadow,
-read where the display list lays them out before the fade and the scaling the toolbar comes and goes with, which
-`expect toolbar opacity` and `expect toolbar scale` check. A toolbar placed but faded to nothing is not in the display
-list, so while the toolbar's opacity is 0 `expect toolbar at` reads the app's record.
+read where the display list lays them out before the fade and the scaling the toolbar comes and goes with.
+`expect toolbar opacity` reads the opacity the fades of the groups around that rectangle leave it at, 0 when the
+frame draws no toolbar, and `expect toolbar scale` the innermost scaling around it, with its fixed point placed in the
+app area; a frame that draws no toolbar has no scale to check. A toolbar placed but faded to nothing is not in the
+display list, so while the toolbar's opacity is 0 `expect toolbar at` reads the app's record.
 
 **Controls** are found by their descriptions (`DescribesControls`): the new note control by its name, the more menu's
 item that opens the edit menu as the more menu's part, and a control of the toolbar's row as the toolbar's part with
@@ -292,8 +325,8 @@ app records it drew it.
 
 **The check after every frame.** After each `refresh` and `force frame` that drew, the runner checks the app's records
 of that frame against the display list and fails the step that drew when they disagree, naming both, whatever the
-script expects after it. The state expectations (`expect viewport offset`, `expect toolbar opacity`, `expect strip
-offset`, the sidebars' places) stay on the app, tied to the list by this check. It reads the items where the list lays
+script expects after it. The state expectations (`expect viewport offset`, `expect strip offset`, the sidebars'
+places) stay on the app, tied to the list by this check. It reads the items where the list lays
 them out, before clips, fades and scalings, and checks:
 
 - each block the app records it drew (`NotebookApp::drawn_blocks`) against its glyph runs, read as `expect block tops`
@@ -302,10 +335,12 @@ them out, before clips, fades and scalings, and checks:
   bounce, since the app's record still names the blocks a bounce moves out of the viewport (#374);
 - the caret the app records (`NotebookApp::drawn_caret`) against a caret filled in the ink at that rectangle;
 - the toolbar the app records shown, while its opacity is above 0, against a rounded rectangle in the row fill with
-  its shadow at that rectangle, and each control the app records inside it (`NotebookApp::drawn_controls`) against
+  its shadow at that rectangle, and each control the app describes wholly inside it against
   an item laid out inside the control's rectangle, but for the platform's paste control, which the host draws;
-- each sidebar that shows, beside the notebook view while its chrome is not faded to nothing, or on the strip, against
-  a fill of the paper at its rectangle, to a hundredth of a pixel; on the strip the failure names the strip's offset.
+- each sidebar that shows beside the notebook view, while its chrome is not faded to nothing, against a fill of the
+  paper at the rectangle it shows, to a hundredth of a pixel; and each sidebar that shows on the strip against a fill
+  of the paper over the whole pane it is laid out in, to half a pixel, since the kit rounds a pane's offset to whole
+  device pixels; there the failure names the strip's offset.
 
 The check reads the frame `ScriptHost::last_frame` gives, so it runs on the script driver too, and not on a host that
 keeps no frame.
@@ -318,7 +353,7 @@ each for a reason `docs/not-yet.md` gives, and those that read a record of a sta
 function and record.
 
 The reading, `notebook_test_support::drawn_items`, turns the frame into a flat list of drawn items in drawing order:
-the display list, then `Frame::over_selection`, which the test host draws after it. It goes down into every clip,
+the display list, slots and all, which draw nothing. It goes down into every clip,
 fade and scaling, and each item comes out as a host would show it: in the app area's coordinates, scaled by every
 scaling around it, cut to every clip around it (an item wholly outside one is left out), and with the opacity of
 every fade around it multiplied into its colour's alpha (an item that ends up clear is left out). Each item is one of
@@ -345,8 +380,8 @@ the first glyph's, and its size is in pixels per em. Numbers are pixels, written
 
 A stored image does not stand alone. A script that compares a frame with one also says in `expect drawn in` lines,
 or another literal expectation, what the image is there to show, such as the divider of a section break, the font an
-emoji is drawn in, the fade under the status bar, the new note control's fade and armed look, a dialog's scrim or the
-sync status line's ink. A change to that behaviour then fails on a line that names it and not only on a picture, and
+emoji is drawn in, the fade under the status bar, the new note control's fade and armed look, or a dialog's
+scrim. A change to that behaviour then fails on a line that names it and not only on a picture, and
 drawing every image again leaves each behaviour checked.
 
 
@@ -390,7 +425,7 @@ long ago and in full.
 
 ### A control by its role and label
 
-Every control carries a role and a label (`docs/design/controls.md`, "Roles and labels"), and a script names a
+Every control carries a role and a label (`docs/design/components.md`, "Roles and labels"), and a script names a
 control by them. The steps below come with the tickets that build the controls (#127, #129, #142); until a control
 is described, a step that names it fails as for any control that is not there. Built so far (#142): the control
 names, with a number and `in`; `click`, `press`, `release on`, `right click`, `move pointer to`, `tap` and `finger
@@ -400,8 +435,8 @@ step the runner reads the descriptions, and a control described with an empty la
 the scene line `controls <page>` with the page `list`, `press key`, `reads` and `counts`. Built by #132: the page `calendar`. Built by #130: the pages
 `field` and `dialog`, `has problem`, `expect focus on` (without `drawn`), `expect field selection`, the rule for a
 dialog, and on a page of controls `type`, the input method's steps, `expect composing range` and `expect clipboard
-plain text`. Built by #360: `expect focus on <control> drawn`. `finger moves` and `finger up` come with the tickets
-that need them.
+plain text`. Built by #360: `expect focus on <control> drawn`. Built by #573: `expect focus on <control> not drawn`.
+`finger moves` and `finger up` come with the tickets that need them.
 
 A control is written `<role> "<label>"`:
 
@@ -422,7 +457,7 @@ host, as `click at` does. On the script driver it gives the real program the sam
 
 | Step | Meaning |
 |---|---|
-| `controls <page>` | A scene line, in place of `library` or `note`: run against the kit's test app, `ControlsApp` in `host-test-apps`, showing that page of controls, such as `controls list` or `controls menu`. It needs a host and an app area and no launch time. The page `list` is a list labelled "Rows" of 40 rows down the left of the app area, 260 wide, with the keyboard's focus: row n reads "Row n" over "Second line n", and a press or Return on a row marks it and reveals it. The page `menu` is a menu button labelled "Fruit" at 20 20, 120 by 28, whose menu, labelled "Fruit" too, holds "Apples" checked, "Apricots" with the second line "Dried or fresh", a section line, "Bananas" disabled, "Berries" with a submenu of "Blackberries" and "Blueberries", another section line and "Throw Away", destructive; a press on the button, or Down, Return or Space, opens the menu, a secondary press anywhere else opens the same items at the pointer, and a text says "Nothing Chosen" or "Chose" and the item chosen last; a second menu button, "Low Fruit", as large and as far left, lies 20 above the bottom of the app area and opens the same items in a menu labelled "Low Fruit". Such a script takes the screen's, time's, the app area's, the mouse's, the wheel's and the keys' steps, the steps that name a control, and `expect frame`, `expect no frame`, `expect handled` and `expect ignored`; every other step fails there. It runs on the test host only: the script driver passes it over. The page `field` (#130) is a rounded text field labelled "Name" at 20 20, 240 wide and as tall as the theme's field, with the placeholder "Untitled" and the keyboard's focus, and a text that says "Nothing Submitted", "Submitted" and the text after Return, or "Cancelled" after Escape; its scripts also take `type`, the input method's steps, `expect composing range` and `expect clipboard plain text`, the clipboard being one the run keeps, which answers every write and read at once. The page `dialog` (#130) has a text "Fruit: Apples", a button "Rename…" at 20 20 that asks "Rename Fruit" for a name in a dialog with a field labelled "Name", refusing an empty name and "Pears" in any case once the name changed or Return was pressed, and a button "Throw Away…" at 160 20 that asks "Throw Away Apples?" with a destructive button. The page `calendar` (#132) is a button "Choose Day" at 20 20, 120 by 28, whose press, Return or Space opens a calendar's panel labelled "Day" below it, with 10 November 2026 chosen and 22 November 2026 as today, in English with weeks from Sunday, and a text that says "Day" and the day set last, as "Day 10 November 2026". |
+| `controls <page>` | A scene line, in place of `library` or `note`: run against the kit's test app, `ControlsApp` in `host-test-apps`, showing that page of controls, such as `controls list` or `controls menu`. It needs a host and an app area and no launch time. The page `list` is a list labelled "Rows" of 40 rows down the left of the app area, 260 wide, with the keyboard's focus: row n reads "Row n" over "Second line n", and a press or Return on a row marks it and reveals it. The page `menu` is a menu button labelled "Fruit" at 20 20, 120 by 28, whose menu, labelled "Fruit" too, holds "Apples" checked, "Apricots" with the second line "Dried or fresh", a section line, "Bananas" disabled, "Berries" with a submenu of "Blackberries" and "Blueberries", another section line and "Throw Away", destructive; a press on the button, or Down, Return or Space, opens the menu, a secondary press anywhere else opens the same items at the pointer, and a text says "Nothing Chosen" or "Chose" and the item chosen last; a second menu button, "Low Fruit", as large and as far left, lies 20 above the bottom of the app area and opens the same items in a menu labelled "Low Fruit". Such a script takes the screen's, time's, the app area's, the mouse's, the wheel's and the keys' steps, the steps that name a control, and `expect frame`, `expect no frame`, `expect handled` and `expect ignored`; every other step fails there. It runs on the test host only: the script driver passes it over. The page `field` (#130) is a rounded text field labelled "Name" at 20 20, 240 wide and as tall as the theme's field, with the placeholder "Untitled" and the keyboard's focus, and a text that says "Nothing Submitted", "Submitted" and the text after Return, or "Cancelled" after Escape; it is the kit's views (#333), the field named `name field` and the text `finish words`; its scripts also take `type`, the input method's steps, `expect composing range`, `expect clipboard plain text`, the clipboard being one the run keeps, which answers every write and read at once, `expect drawn again` and `expect nothing drawn again`. The page `dialog` (#130) has a text "Fruit: Apples", a button "Rename…" at 20 20 that asks "Rename Fruit" for a name in a dialog with a field labelled "Name", refusing an empty name and "Pears" in any case once the name changed or Return was pressed, and a button "Throw Away…" at 160 20 that asks "Throw Away Apples?" with a destructive button. The page `calendar` (#132) is a button "Choose Day" at 20 20, 120 by 28, whose press, Return or Space opens a calendar's panel labelled "Day" below it, with 10 November 2026 chosen and 22 November 2026 as today, in English with weeks from Sunday, and a text that says "Day" and the day set last, as "Day 10 November 2026". The page `views` (#327) is the kit's views alone, with the check for missed reads on: two buttons "First" and "Second", 100 by 28 at 20 20 and 128 20, named `first button` and `second button`, and below them a text named `pressed words` that says "Nothing Pressed", or "Pressed" and the button pressed last; its scripts also take `expect drawn again` and `expect nothing drawn again`. The page `layer` (#329) is the kit's views alone too, with the check for missed reads and the item check on: a button "Move", 100 by 28 at 20 20, named `move button`, and a pane 160 by 80 at 20 60, named `pane`, filled with the row fill, which declares a layer and holds the words "Pane", named `pane words`; each press of the button moves the pane 40 right through its group's offset alone, and its scripts take the same steps as the page `views` and `expect drawn in`. The page `animation` (#345) is the kit's views alone too, with both checks on: buttons 64 by 28 at 20 20, 92 20, 164 20, 236 20 and 308 20, "Ease", "Spring", "Coast", "Level" and "Grow", named `ease button` and so on, the first three moving a box 60 by 40 at 20 70, named `box` inside a view named `box animation`, 200 right or back by an eased move of 300 ms slow at both ends, the theme's spring or the theme's coast; a drag moves the box across, and its release springs it to whichever end is nearer where a coast from there would rest; a coasting box 60 by 40 at 20 130, named `coasting box` inside `coasting box animation`, moves with a drag and coasts on when let go; a meter 200 by 12 at 20 190, named `meter`, fills from its left by its level, a quarter or three quarters, moving between them over 200 ms at each press of "Level"; and a panel 200 wide at 20 220, named `panel` inside `panel and glider`, holds "Panel" and, after a press of "Grow", "Grown", named `grown words`, with a box 60 by 20 below it, named `glider`, that glides on the theme's spring to where layout puts it. Its scripts take the steps of the page `layer`, `expect layer groups covering`, `repeat`, and `finger down at`, `finger moves to`, `finger up at`, `finger cancelled at`, `second finger down at`, `second finger moves to`, `second finger up at` and `right click at`. The page `store` (#346) is the kit's views alone too, with the check for missed reads on: a button 100 by 28 at 20 20, named `form button`, labelled "Close Form" while the form shows and "Open Form" while it does not; below it the form, open at the start, whose draft and step are a store in its scope, named `form` in the record of actions: a rounded text field labelled "Name", named `name field`, whose text is the draft; a text named `draft words`, "No Draft" or "Draft" and the draft; buttons "Back" and "Next", 60 by 28, named `back button` and `next button`, of a stepper with an action type of its own, around a text named `step words`, "Step 1 of 3" to "Step 3 of 3"; and a button "Done", 100 by 28, named `done button`, which, as Return in the field does, sends the page one action, which a text below the form, named `done words`, shows as "Done", the name, "at step" and the step, and "Nothing Done" before; Escape in the field empties the draft, and closing the form drops its store. Its scripts take the steps of the page `field` and `expect actions applied` and `expect no actions applied`. The page `bar` (#601) is the kit's bar of views: a bar of glass at 20 20 holding the buttons "Bold" and "Italic", 26 by 26, showing "B" and "I", a divider, the worded button "Clear", a segmented control (#617) of the segments "Large Heading", "Small Heading" and "Body", 30 by 26, showing "T1", "T2" and "Aa", and the buttons "Undo", showing "U", and "Add", showing a plus (#615), or the word "Added" and so labelled while "Undo" is enabled (#652), named `bold button`, `italic button`, `large heading segment` and so on, each sending its press when let go over it, "Bold" shown on after an odd number of its presses, "Undo" disabled until an odd number of presses of "Add" and a segment, "Large Heading" at the start, chosen by its press; below it a text named `pressed words`, "Nothing Pressed" or "Pressed" and the button or segment pressed last; at 20 104 a button "Fade", 100 by 28, named `fade button`, which fades the bar after an odd number of its presses, and beside it, as large (#652), at 128 104 "Show Paste", named `show paste button`, which shows or hides a divider and the worded button "Paste" before "Select All" on the narrow bar, and at 236 104 "Dark", named `dark button`, which shows both bars in the dark theme or the light; and at 20 140 a narrow bar 100 wide (#616), which scrolls its buttons "Underline" and "Strikethrough", showing "U" and "S", "Select All" and "Cut" sideways, named `underline button` and so on, a group labelled "Narrow Bar" (#653); beside it, as large as "Fade" (#653), at 236 144 "Jump Back", which has the narrow bar jump back to its leading end, and at 236 172 "Hide", which hides that bar after an odd number of its presses, though it is drawn still, faded. Its scripts take the steps of the page `views`, `expect drawn in`, `finger down at`, `finger moves to` and `finger up at`. |
 | `click <control>`, `press <control>`, `release on <control>`, `right click <control>`, `move pointer to <control>` | As `click at`, `press at`, `release at`, `right click at` and `move pointer to`, at the middle of the control |
 | `tap <control>`, `finger down on <control>` | As `tap at` and `finger down at`, at the middle of the control |
 | `finger moves <n> pixels up` or `down`, `left` or `right` | The finger that is down moves that far from where it is |
@@ -439,7 +474,7 @@ host, as `click at` does. On the script driver it gives the real program the sam
 | `expect <control> has problem "<text>"`, `expect <control> has no problem` | What a text field says is wrong with what is typed |
 | `expect <control> holds <control> <state> ..., <control>, ...` | The controls directly inside the control, in order, each with its states after it; `holds nothing` when it has none. For a list these are the rows that are built. |
 | `expect list "<label>" counts <n> rows` | How many rows the list has, built or not |
-| `expect focus on <control>`, `expect focus on <control> drawn` | Which control has the keyboard's focus, and with `drawn`, also that the last frame drew the focus ring around it: a stroke in the kit's `focus ring` colour, read from the display list ("What the frame drew"), each edge of whose rectangle lies within the pen's width of the control's edge, inside or out. A list's ring is around the row its keys are on, so `drawn` names the row. A failure says where the frame drew rings of that colour, or that it drew none |
+| `expect focus on <control>`, `expect focus on <control> drawn`, `expect focus on <control> not drawn` | Which control has the keyboard's focus, and with `drawn`, also that the last frame drew the focus ring around it: a stroke in the kit's `focus ring` colour, read from the display list ("What the frame drew"), each edge of whose rectangle lies within the pen's width of the control's edge, inside or out. A list's ring is around the row its keys are on, so `drawn` names the row. A failure says where the frame drew rings of that colour, or that it drew none. With `not drawn`, the last frame drew no such ring around the control in either appearance's colour, as after a press hides it, and a list's names the row as `drawn` does; a failure says the frame drew one |
 | `expect field selection <anchor> to <head>` | The selection of the focused text field, in UTF-8 bytes of its text: a dialog's field in the notebook, the page's field on a page of controls |
 
 `press control for <action>`, `click control for <action>` and `expect control for <action>` stay: they name a
@@ -464,7 +499,7 @@ window does not start with focus, for three reasons:
 
 A script whose scene names `sync engine scripted` takes `sync engine sends status <status>`: the engine sends the
 app that `Status`, `up to date`, `syncing`, `offline`, `unavailable`, `some unreadable` or `newer format`, and wakes it
-as an engine's thread does. The line it shows is read with `expect sync status`.
+as an engine's thread does. The app keeps it as its newest status, which `expect sync status` reads.
 
 A script whose scene names `devices` takes these steps, and every other step through `on`. Each device's sync engine
 is stepped by the runner with no thread: a round runs only at a `sync` step, and takes no host time. Its clock stays
@@ -479,7 +514,7 @@ oldest.
 | `sync <name> with each request taking <n> ms` | The same, each request the device sends moving its clock on by that many milliseconds, as a slow connection would |
 | `expect sync statuses told in the last round <status>, <status>` | Each status the device's engine told its app in its last round, in order, by the names `sync engine sends status` takes, such as `syncing, up to date`; `none` when it told none |
 | `sync all` | A round on each device in the scene's order, again and again until a turn in which no device took in a remote change or pushed a record; it fails after 4 turns |
-| `expect sync status "<words>"` | The words of the sync status line at the foot of the notes sidebar, such as `expect sync status "Up to date"`, whether or not the sidebar is open; `expect sync status none` when the app syncs nothing or was told no status. It needs no devices |
+| `expect sync status <status>` | The newest sync status the app was told, by the names `sync engine sends status` takes, such as `expect sync status up to date`; `expect sync status none` when the app syncs nothing or was told no status. It needs no devices |
 | `remote change puts note <n> block <m> text "<text>"` | A remote change from the scripted sync engine, such as `remote change puts note 1 block 2 text "Milk"`: the block as the library file holds it now, with the text and no formats, against the change number the change queue holds for it now. A script with such a step runs one app that syncs through the scripted engine, whether or not its scene names `sync engine scripted`. It needs no devices, and runs on the test host only |
 | `server loses the next reply` | The reply to the next request any device sends is lost after the server has done its work, as a dropped connection loses it; the engine says it is offline |
 | `server is full` | The library is counted as holding as many bytes as the server's quota, so a push that adds any is refused and the engine says sync is unavailable |
@@ -514,9 +549,13 @@ Every step means what it means on the test host, with these differences:
 - On the Mac, `type` and `press keys for` give the content view's key handling each key, and a key the text input
   system takes is turned into text or a command as `AppKit`'s standard key bindings do for a keyboard layout that
   composes nothing, not through the input source the person chose (`docs/not-yet.md`).
-- `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and
-  `click control for` give the host the modifier keys held, the pointer's place in device pixels and the primary
-  button going down or up there; `window gains focus` and `window loses focus` give it the focus.
+- `move pointer to`, `press at`, `release at`, `click at`, `shift click at`, `press control for` and `click control
+  for` give the host the modifier keys held, the pointer's place in device pixels and the primary button going down
+  or up there, and `right click at`, `right press at`, `right release at`, `middle press at` and `middle release at`
+  the secondary or the middle button, each after moving the mouse to the point, which the test host does not do: it
+  sends the button's press or release alone at the point; `window gains focus` and `window loses focus` give it the
+  focus. The Mac's content view passes the app no middle button, so on the Mac the middle button's steps send what no
+  window of the real program there would.
 - `launch again` starts the new app in the same window, since a process keeps one event loop.
 - `app goes to background` and `app comes to foreground` give the host the window hidden and shown again, and
   `close window` the platform's request to close it; the window stays open for a `launch again`. The storage steps
@@ -527,7 +566,14 @@ Every step means what it means on the test host, with these differences:
 - `window placed` asks the platform to move the window and to give its inside that size, or to maximise it, and
   gives the host the place as the platform's report of it would. `launch again` asks the new app where to open but
   leaves the window where it is, since it is the same window.
-- The finger steps and `tap at` fail the step: the Linux host passes no touches.
+- A script with a `finger` or `second finger` step, `tap at`, `tap <control>` or `finger down on <control>` is not run,
+  as one with a step only the test host can take: no driven window passes touches (`docs/not-yet.md`). Every script
+  with `finger pans` runs under `host ios`, so its host abilities keep it from running on a desktop driven window
+  before any step. The step fails rather than going unrun, so that a driven window that comes to run such a script
+  shows the missing pan as a failure and does not skip it quietly.
+- A script with `pointer leaves at` or `pointer cancelled at` is not run, as one with a step only the test host can
+  take: the Linux host does not pass on winit's `CursorLeft`, and neither driven window has a call for a mouse's leave
+  or cancel (`docs/not-yet.md`).
 - `platform selects`, `platform asks for edit menu`, `covered insets` and `keyboard shows` fail the step: the Linux desktop runs the selection
   gestures itself and has no covered parts and no on-screen keyboard.
 - `expect frame like` compares the image the host presented, and fails at a scale other than 1. The driven window
@@ -548,7 +594,7 @@ Every step means what it means on the test host, with these differences:
   `stored_images::compare_pixels`, on the Intel card and on the software driver in one test, after checking the frame
   read back is the size it was drawn at. A stored image is drawn on the processor and never stored from the graphics
   card.
-- After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
+- After the last step the driver waits 100 ms with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest. The test host fails too when, after the last step, the app asks for a frame
   that differs from the one it last drew, so that a script whose last step changes what is drawn ends with a
   `refresh` under `verify` as well as under `drive`.

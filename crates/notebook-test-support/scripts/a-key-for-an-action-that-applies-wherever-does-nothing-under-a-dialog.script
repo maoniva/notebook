@@ -1,0 +1,27 @@
+# A key for an action that applies wherever the focus is does nothing while a dialog shows: with the New Notebook
+# dialog's field focused, New Note's keys make no note under it, and the dialog stays. It ends after a wait, since on
+# the real program the open dialog presents one more frame, the same as the last, half a second after this script's
+# last refresh, with or without the keys or the window's focus; the wait lets it come before the script ends.
+notebook "Journal"
+note
+  body "Monday"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+click menu button "Journal"
+click menu item "New Notebook…"
+refresh
+expect dialog "New Notebook" is modal
+expect text field "Name" is focused
+
+press keys for "new note"
+expect note count 1
+refresh
+expect dialog "New Notebook" is modal
+wait 1000 ms
+refresh

@@ -73,3 +73,12 @@ impl PresentedFrames {
         Ok(name)
     }
 }
+
+const LINUX_SURFACES_PER_FRAME: usize = 1;
+
+pub fn slots_laid_in(frame: &host_contract::Frame) -> notebook_test_support::LaidSlots {
+    notebook_test_support::LaidSlots {
+        slots: frame.display_list.split_at_slots().slots,
+        surfaces: LINUX_SURFACES_PER_FRAME,
+    }
+}

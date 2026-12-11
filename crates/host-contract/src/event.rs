@@ -73,8 +73,8 @@ pub enum HostEventKind {
     KeyboardCaretFloatStarted,
     /// The finger on the keyboard lifted, and the caret no longer floats.
     KeyboardCaretFloatEnded,
-    /// The person pressed the platform's own paste control, laid where the last frame's
-    /// [`Frame::paste_control`](crate::Frame) named it, on a host whose
+    /// The person pressed the platform's own paste control, laid where the last frame's slot for it
+    /// ([`PlatformViewSlot::PasteControl`](crate::PlatformViewSlot::PasteControl)) said, on a host whose
     /// [`HostAbilities::paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl). The
     /// platform lets the app read the clipboard for this paste without asking the person, as for its own paste
     /// command.

@@ -381,6 +381,9 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          notebooks  switches between the large generated library's notebook and a second one\n  \
          search     types searches into the notes sidebar's search field over the large generated library\n  \
          sidebars   opens and closes the info sidebar and the notes sidebar over the large generated library\n  \
+         animation  moves a box on a spring on the kit's animation page of the test app, 40 times\n  \
+         unchanged-frame draws frames in which nothing changed over the large generated library with both \
+         sidebars open, 1,000 times\n  \
          first-use  launches the program as after an install and again later, each time opening, scrolling, typing \
          and opening each sidebar, in the arrangement for a first use the program keeps\n  \
          first-use-arrangements takes first-use in each arrangement for a first use: nothing, the warm-up, the \
@@ -576,5 +579,58 @@ fn the_search_report_holds_each_letter_typed_to_its_budget() {
     assert!(outcome.output.ends_with(
         "Searching: 95 in 100 within 60.00 ms, over the budget of 95 in 100 within 50 ms\n"
     ));
+    assert!(!outcome.succeeded);
+}
+
+fn unchanged_frame_log(slowest_ms: f64) -> String {
+    let mut log = "unchanged frame: ms=0.080\n".repeat(18);
+    for _ in 0..2 {
+        writeln!(log, "unchanged frame: ms={slowest_ms:.3}").unwrap();
+    }
+    log
+}
+
+#[test]
+fn the_unchanged_frame_report_holds_a_frame_in_which_nothing_changed_to_its_budget() {
+    let outcome = Fixture::new("speed_unchanged_frame")
+        .file(
+            "logs/unchanged-frame/unchanged-frame.log",
+            &unchanged_frame_log(0.15),
+        )
+        .speed(&["unchanged-frame", "--logs", "logs"]);
+
+    assert!(
+        outcome
+            .output
+            .contains("| unchanged frame | 20 | 0.080 | 0.150 | 0.150 |\n")
+    );
+    assert!(outcome.output.ends_with(
+        "A frame in which nothing changed: 99 in 100 within 0.150 ms, within 99 in 100 within 0.18 ms\n"
+    ));
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn an_unchanged_frame_over_its_budget_fails_naming_the_budget() {
+    let outcome = Fixture::new("speed_unchanged_frame_over")
+        .file(
+            "logs/unchanged-frame/unchanged-frame.log",
+            &unchanged_frame_log(0.25),
+        )
+        .speed(&["unchanged-frame", "--logs", "logs"]);
+
+    assert!(outcome.output.ends_with(
+        "A frame in which nothing changed: 99 in 100 within 0.250 ms, over the budget of 99 in 100 within \
+         0.18 ms\n"
+    ));
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_log_with_no_unchanged_frame_fails_the_budget() {
+    let outcome = Fixture::new("speed_unchanged_frame_none")
+        .file("logs/unchanged-frame/unchanged-frame.log", "")
+        .speed(&["unchanged-frame", "--logs", "logs"]);
+
     assert!(!outcome.succeeded);
 }

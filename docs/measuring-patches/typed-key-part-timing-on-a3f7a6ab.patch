@@ -1,0 +1,352 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index d99636b8..70dc8141 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -943,6 +943,7 @@ dependencies = [
+  "host-contract",
+  "host-shared",
+  "host-test-apps",
++ "part-timing",
+  "winit",
+ ]
+ 
+@@ -972,6 +973,7 @@ dependencies = [
+  "drawing",
+  "geometry",
+  "host-contract",
++ "part-timing",
+ ]
+ 
+ [[package]]
+@@ -1440,6 +1442,7 @@ dependencies = [
+  "notebook-test-support",
+  "notebook-toolbar",
+  "notebook-view",
++ "part-timing",
+  "text-layout",
+ ]
+ 
+@@ -1453,6 +1456,7 @@ dependencies = [
+  "notebook-store-sqlite",
+  "notebook-sync-net",
+  "notebook-test-support",
++ "part-timing",
+ ]
+ 
+ [[package]]
+@@ -2067,6 +2071,10 @@ dependencies = [
+  "skrifa",
+ ]
+ 
++[[package]]
++name = "part-timing"
++version = "0.0.0"
++
+ [[package]]
+ name = "percent-encoding"
+ version = "2.3.2"
+diff --git a/apps/desktop/Cargo.toml b/apps/desktop/Cargo.toml
+index a62de152..0c671183 100644
+--- a/apps/desktop/Cargo.toml
++++ b/apps/desktop/Cargo.toml
+@@ -25,6 +25,10 @@ host = { path = "../../crates/host" }
+ notebook-app = { path = "../../crates/notebook-app" }
+ notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
+ notebook-sync-net = { path = "../../crates/notebook-sync-net" }
++part-timing = { path = "../../crates/part-timing", optional = true }
++
++[features]
++part-timing = ["dep:part-timing", "part-timing/on"]
+ 
+ [dev-dependencies]
+ notebook-test-support = { path = "../../crates/notebook-test-support" }
+diff --git a/crates/host-linux/Cargo.toml b/crates/host-linux/Cargo.toml
+index a411764d..1e7ed833 100644
+--- a/crates/host-linux/Cargo.toml
++++ b/crates/host-linux/Cargo.toml
+@@ -19,6 +19,7 @@ path = "tests/main.rs"
+ workspace = true
+ 
+ [dependencies]
++part-timing = { path = "../part-timing" }
+ drawing = { path = "../drawing" }
+ geometry = { path = "../geometry" }
+ host-contract = { path = "../host-contract" }
+diff --git a/crates/host-linux/src/event_loop.rs b/crates/host-linux/src/event_loop.rs
+index 7b315cd2..934eb39b 100644
+--- a/crates/host-linux/src/event_loop.rs
++++ b/crates/host-linux/src/event_loop.rs
+@@ -280,7 +280,7 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
+             event_loop.exit();
+             return;
+         }
+-        self.after_events(event_loop);
++        part_timing::time_part("after_events", || self.after_events(event_loop));
+         if let (Some(frame_log), true) = (&self.frame_log, is_key_press(&event)) {
+             frame_log.key_pressed(arrived, Instant::now());
+         }
+@@ -384,6 +384,7 @@ fn present_frame<A: App>(
+         match &presented {
+             Ok(()) => {
+                 frame_log.frame_presented(frame_started, frame_drawn);
++                frame_log.frame_parts_timed();
+                 log_frame_sizes(frame_log, &frame, open.drawing.size(), &*open.window);
+             }
+             Err(not_presented) => {
+diff --git a/crates/host-linux/src/window_host.rs b/crates/host-linux/src/window_host.rs
+index b6c2d116..e8bba459 100644
+--- a/crates/host-linux/src/window_host.rs
++++ b/crates/host-linux/src/window_host.rs
+@@ -141,7 +141,7 @@ impl<A: App> WindowHost<A> {
+ 
+     /// Tells the app a thread woke it, if one did since the last time.
+     pub fn pass_thread_wakes(&mut self, now: HostTime) {
+-        while self.thread_wakes.take() {
++        while part_timing::time_part("pass_thread_wakes", || self.thread_wakes.take()) {
+             self.app.handle_event(HostEvent {
+                 time: now,
+                 kind: HostEventKind::WokenByThread,
+@@ -327,10 +327,12 @@ impl<A: App> WindowHost<A> {
+         if self.text_input.is_none() {
+             return;
+         }
+-        if let Some(document) = self.app.text_input() {
+-            let selection = document.selection().range();
+-            document.replace_range(selection, text);
+-        }
++        part_timing::time_part("type_over_selection", || {
++            if let Some(document) = self.app.text_input() {
++                let selection = document.selection().range();
++                document.replace_range(selection, text);
++            }
++        });
+         self.input_method.stale = true;
+         self.take_app_requests();
+     }
+@@ -431,6 +433,10 @@ impl<A: App> WindowHost<A> {
+     }
+ 
+     fn take_app_requests(&mut self) {
++        part_timing::time_part("take_app_requests", || self.untimed_take_app_requests());
++    }
++
++    fn untimed_take_app_requests(&mut self) {
+         let mut requests = Vec::new();
+         self.app.drain_requests(&mut requests);
+         let mut end_composing = false;
+diff --git a/crates/host-shared/Cargo.toml b/crates/host-shared/Cargo.toml
+index 531e1f42..99c69ed3 100644
+--- a/crates/host-shared/Cargo.toml
++++ b/crates/host-shared/Cargo.toml
+@@ -19,6 +19,7 @@ path = "tests/main.rs"
+ workspace = true
+ 
+ [dependencies]
++part-timing = { path = "../part-timing" }
+ drawing = { path = "../drawing" }
+ host-contract = { path = "../host-contract" }
+ 
+diff --git a/crates/host-shared/src/frame_log.rs b/crates/host-shared/src/frame_log.rs
+index 7faa8dac..a60fdd26 100644
+--- a/crates/host-shared/src/frame_log.rs
++++ b/crates/host-shared/src/frame_log.rs
+@@ -165,6 +165,32 @@ impl FrameLog {
+         ));
+     }
+ 
++    /// Writes the parts timed since the last call as one `frame N parts` line, carried from the phase branch for
++    /// #545's breakdown.
++    pub fn frame_parts_timed(&self) {
++        let parts = part_timing::take_timed_parts();
++        if parts.is_empty() {
++            return;
++        }
++        let places_and_times: Vec<String> = parts
++            .iter()
++            .map(|part| {
++                let name = part.name.replace(' ', "_");
++                let place = part.inside.map_or_else(
++                    || name.clone(),
++                    |inside| format!("{}/{name}", inside.replace(' ', "_")),
++                );
++                format!("{place}_ms={:.3}", milliseconds(part.took))
++            })
++            .collect();
++        self.write_line(&format!(
++            "frame {} parts: {} {}",
++            self.presented_frames,
++            self.times_of(self.clocks.now()),
++            places_and_times.join(" ")
++        ));
++    }
++
+     /// Writes a key that arrived at `arrived` and was handled by `handled`.
+     pub fn key_pressed(&self, arrived: Instant, handled: Instant) {
+         self.write_line(&format!(
+diff --git a/crates/notebook-app/Cargo.toml b/crates/notebook-app/Cargo.toml
+index 0a31fe24..5807b3a9 100644
+--- a/crates/notebook-app/Cargo.toml
++++ b/crates/notebook-app/Cargo.toml
+@@ -19,6 +19,7 @@ path = "tests/main.rs"
+ workspace = true
+ 
+ [dependencies]
++part-timing = { path = "../part-timing" }
+ drawing = { path = "../drawing" }
+ geometry = { path = "../geometry" }
+ host-contract = { path = "../host-contract" }
+diff --git a/crates/notebook-app/src/notebook_app.rs b/crates/notebook-app/src/notebook_app.rs
+index e8b8507a..076f2b5a 100644
+--- a/crates/notebook-app/src/notebook_app.rs
++++ b/crates/notebook-app/src/notebook_app.rs
+@@ -448,9 +448,19 @@ impl NotebookApp {
+ 
+ impl App for NotebookApp {
+     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+-        let outcome = self.dispatch_event(event);
+-        self.remember_selection_head_note();
+-        outcome
++        let is_key_press = matches!(
++            &event.kind,
++            HostEventKind::Key(key) if key.state == host_contract::KeyState::Pressed
++        );
++        let handle = |app: &mut Self| {
++            let outcome = app.dispatch_event(event);
++            app.remember_selection_head_note();
++            outcome
++        };
++        if is_key_press {
++            return part_timing::time_part("apply_key", || handle(self));
++        }
++        handle(self)
+     }
+ 
+     fn warm_up_display_list(&mut self, number: usize) -> Option<::drawing::DisplayList> {
+@@ -458,7 +468,9 @@ impl App for NotebookApp {
+     }
+ 
+     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+-        self.remember_selection_head_note();
++        part_timing::time_part("remember_selection_head_note", || {
++            self.remember_selection_head_note();
++        });
+         self.draw_frame_for(request)
+     }
+ 
+@@ -483,11 +495,13 @@ impl App for NotebookApp {
+     }
+ 
+     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+-        self.follow_search_field(self.last_event_time);
+-        self.drain_scroll_requests();
+-        self.drain_sidebar_requests();
+-        self.wakes.ask_for_the_earliest(&mut self.requests);
+-        requests.append(&mut self.requests);
++        part_timing::time_part("drain_requests", || {
++            self.follow_search_field(self.last_event_time);
++            self.drain_scroll_requests();
++            self.drain_sidebar_requests();
++            self.wakes.ask_for_the_earliest(&mut self.requests);
++            requests.append(&mut self.requests);
++        });
+     }
+ 
+     fn window_place_at_open(&mut self) -> Option<WindowPlace> {
+diff --git a/crates/notebook-app/src/notebook_app/drawing.rs b/crates/notebook-app/src/notebook_app/drawing.rs
+index 6ae5bfc9..8fc17e04 100644
+--- a/crates/notebook-app/src/notebook_app/drawing.rs
++++ b/crates/notebook-app/src/notebook_app/drawing.rs
+@@ -86,12 +86,12 @@ impl NotebookApp {
+     }
+ 
+     pub(super) fn draw_frame_for(&mut self, request: FrameRequest) -> Frame {
+-        self.advance_to(request.time);
+-        match self.drawing(request.time) {
++        part_timing::time_part("advance_to", || self.advance_to(request.time));
++        match part_timing::time_part("drawing", || self.drawing(request.time)) {
+             Drawing::Kept(frame) => frame,
+             Drawing::Drawn { frame, last_frame } => {
+                 self.last_frame = last_frame;
+-                self.kept_frame.drawn(frame)
++                part_timing::time_part("keep_drawn_frame", || self.kept_frame.drawn(frame))
+             }
+         }
+     }
+@@ -108,8 +108,9 @@ impl NotebookApp {
+         let (mut display_list, places, blocks) = self.view.as_ref().map_or_else(
+             || (draw_paper(picture), Vec::new(), Vec::new()),
+             |view| {
+-                let (display_list, places) =
+-                    draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);
++                let (display_list, places) = part_timing::time_part("draw_viewport", || {
++                    draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents)
++                });
+                 (display_list, places, view.blocks_in_viewport())
+             },
+         );
+@@ -131,7 +132,9 @@ impl NotebookApp {
+         }
+         self.draw_new_note_control(state, time, &mut display_list);
+         self.draw_new_note_pull(&mut display_list);
+-        let over_selection = self.draw_over_notes(state, (picture, time), &mut display_list);
++        let over_selection = part_timing::time_part("draw_over_notes", || {
++            self.draw_over_notes(state, (picture, time), &mut display_list)
++        });
+         Drawing::Drawn {
+             frame: Frame {
+                 size: state.area.size,
+diff --git a/crates/notebook-app/src/notebook_app/text_input.rs b/crates/notebook-app/src/notebook_app/text_input.rs
+index 22dfbafa..f4593f05 100644
+--- a/crates/notebook-app/src/notebook_app/text_input.rs
++++ b/crates/notebook-app/src/notebook_app/text_input.rs
+@@ -314,21 +314,28 @@ impl TextInputDocument for NotebookApp {
+ 
+     fn replace_range(&mut self, range: InputRange, text: &str) {
+         self.close_open_menu();
+-        let Some(range) = self.input_range_after_reading_selection(range) else {
++        let Some(text_positions_of_range) =
++            part_timing::time_part("read_selection_and_find_positions", || {
++                self.input_range_after_reading_selection(range)
++                    .map(|range| self.input_range_positions(range))
++            })
++        else {
+             return;
+         };
+-        let Some(over) = self.input_range_positions(range) else {
++        let Some(over) = text_positions_of_range else {
+             self.hide_toolbar();
+             return;
+         };
+-        self.wait_for_storage();
+-        self.apply_action(
+-            Action::Type {
+-                over,
+-                text: text.to_owned(),
+-            },
+-            self.last_event_time,
+-        );
++        part_timing::time_part("wait_for_storage", || self.wait_for_storage());
++        part_timing::time_part("apply_typed_text", || {
++            self.apply_action(
++                Action::Type {
++                    over,
++                    text: text.to_owned(),
++                },
++                self.last_event_time,
++            );
++        });
+     }
+ 
+     fn set_composing(&mut self, composition: Composition) {
+diff --git a/xtask/src/speed/measuring.rs b/xtask/src/speed/measuring.rs
+index c6aa9d3a..1ad0eab4 100644
+--- a/xtask/src/speed/measuring.rs
++++ b/xtask/src/speed/measuring.rs
+@@ -58,6 +58,7 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
+         Command::new("cargo")
+             .args(["build", "--locked", "--release"])
+             .args(["-p", "notebook-desktop", "-p", "notebook-test-support"])
++            .args(["--features", "notebook-desktop/part-timing"])
+             .args([
+                 "--bin",
+                 "notebook-desktop",

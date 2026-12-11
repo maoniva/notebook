@@ -13,30 +13,30 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect block tops 225 259 293 327
-press at 96 272
+press at 144 272
 
 # 13 pixels right is less than half an indent, and 14 is half: one indent in.
-move pointer to 109 272
+move pointer to 157 272
 refresh
-expect lifted item drawn at 80 259
-move pointer to 110 272
+expect lifted item drawn at 128 259
+move pointer to 158 272
 refresh
-expect lifted item drawn at 108 259
+expect lifted item drawn at 156 259
 
 # 100 pixels right would be four indents in, but one past Apples is as deep as Bread can go.
-move pointer to 196 272
+move pointer to 244 272
 refresh
-expect lifted item drawn at 108 259
-release at 196 272
+expect lifted item drawn at 156 259
+release at 244 272
 expect note 1 blocks bullet "Apples", bullet indent 1 "Bread", bullet indent 2 "Rye", bullet "Cheese"
 
 # Bread's bullet is now an indent further right. 60 pixels left is two indents out, and 0 is as shallow as it goes.
 refresh
-press at 124 272
-move pointer to 64 272
+press at 172 272
+move pointer to 112 272
 refresh
-expect lifted item drawn at 52 259
-release at 64 272
+expect lifted item drawn at 100 259
+release at 112 272
 expect note 1 blocks bullet "Apples", bullet "Bread", bullet indent 1 "Rye", bullet "Cheese"
 
 # The blocks slide to their places, and then nothing more is drawn.

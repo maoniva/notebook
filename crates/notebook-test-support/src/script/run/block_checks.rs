@@ -108,18 +108,21 @@ impl ScriptRun {
             .collect())
     }
 
-    fn note_blocks(&self, note: usize) -> Result<Vec<&NoteBlock>, String> {
+    fn note_blocks(&self, note: usize) -> Result<Vec<NoteBlock>, String> {
         let named = self.names.blocks_of(note)?;
-        let loaded = self.host.app().loaded_run().blocks;
-        named
-            .iter()
-            .map(|block| {
-                loaded
-                    .iter()
-                    .find(|note_block| note_block.block.id() == *block)
-                    .ok_or_else(|| format!("the blocks of note {note} are not all loaded"))
-            })
-            .collect()
+        self.host.app().with_loaded_run(|loaded| {
+            named
+                .iter()
+                .map(|block| {
+                    loaded
+                        .blocks
+                        .iter()
+                        .find(|note_block| note_block.block.id() == *block)
+                        .cloned()
+                        .ok_or_else(|| format!("the blocks of note {note} are not all loaded"))
+                })
+                .collect()
+        })
     }
 
     pub(super) fn check_text_size(&self, expected: u16) -> Result<(), String> {

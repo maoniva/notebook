@@ -1,13 +1,18 @@
-use drawing::{Colour, DisplayItem, DisplayList, GlyphRun, Path, PathStep, RoundedRectShadow};
-use geometry::{Point, Rect, Scaling, Size};
+use drawing::{
+    Colour, DisplayItem, DisplayList, GlyphRun, Group, Path, PathStep, RoundedRectShadow,
+};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::Frame;
 
 use crate::drawn_items::font_tables::{FontTables, GlyphBox};
 
 mod font_tables;
+mod rows_drawn;
+
+pub use rows_drawn::{DrawnRow, first_row_drawn};
 
 /// One thing a frame drew, as a host would see it on screen: in the app area's coordinates, inside every clip around
-/// it, at the opacity of every fade around it and at the size of every scaling around it.
+/// it, and moved, scaled, turned and faded by every group around it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawnItem {
     /// What kind of thing it is.
@@ -72,15 +77,70 @@ pub struct DrawnFont {
     pub axes: Vec<(String, f32)>,
 }
 
-/// Every item `frame` draws, in drawing order: its display list, then what it gives to go over the selection.
+/// Every item `frame` draws, in drawing order.
 #[must_use]
 pub fn drawn_items(frame: &Frame) -> Vec<DrawnItem> {
+    list_drawn_items(&frame.display_list, frame.size)
+}
+
+fn list_drawn_items(list: &DisplayList, size: Size) -> Vec<DrawnItem> {
     let mut items = Vec::new();
-    let whole_area = Rect::new(Point::new(0.0, 0.0), frame.size);
-    for list in [&frame.display_list, &frame.over_selection] {
-        read_list(list, Placing::app_area(whole_area), &mut items);
-    }
+    let whole_area = Rect::new(Point::new(0.0, 0.0), size);
+    read_list(list, Placing::app_area(whole_area), &mut items);
     items
+}
+
+/// Whether two frames show the same, as a host presents them.
+///
+/// They show the same with the same size and scale, the same platform view slots and the same items drawn in each
+/// stretch between them, whatever key or content number their layer groups carry.
+#[must_use]
+pub fn frames_show_the_same(first: &Frame, second: &Frame) -> bool {
+    let first_split = first.display_list.split_at_slots();
+    let second_split = second.display_list.split_at_slots();
+    first.size == second.size
+        && first.scale == second.scale
+        && first_split.slots == second_split.slots
+        && first_split.stretches.len() == second_split.stretches.len()
+        && first_split
+            .stretches
+            .iter()
+            .zip(&second_split.stretches)
+            .all(|(first_stretch, second_stretch)| {
+                list_drawn_items(first_stretch, first.size)
+                    == list_drawn_items(second_stretch, second.size)
+            })
+}
+
+/// The rectangle each layer group of `frame`'s display list covers, placed in the app area, in drawing order.
+#[must_use]
+pub fn layer_groups_covering(frame: &Frame) -> Vec<Rect> {
+    let mut covering = Vec::new();
+    let whole_area = Rect::new(Point::new(0.0, 0.0), frame.size);
+    gather_layer_groups(
+        &frame.display_list,
+        Placing::app_area(whole_area),
+        &mut covering,
+    );
+    covering
+}
+
+fn gather_layer_groups(list: &DisplayList, placing: Placing, covering: &mut Vec<Rect>) {
+    for item in list.items() {
+        match item {
+            DisplayItem::Clip { items: inner, .. } => {
+                gather_layer_groups(inner, placing, covering);
+            }
+            DisplayItem::Group(group) => {
+                let in_group = placing.grouped(group);
+                if let Some(layer) = group.layer {
+                    covering.push(in_group.rect(layer.covered));
+                }
+                gather_layer_groups(&group.items, in_group, covering);
+            }
+            _ => {}
+        }
+    }
 }
 
 /// A glyph run as `frame` places it: its label, its origin in the app area and the characters its glyphs show.
@@ -109,28 +169,25 @@ impl PlacedGlyphRun<'_> {
     }
 }
 
-/// Every glyph run `frame` draws, in drawing order, placed inside every scaling around it, whether or not a clip or a
+/// Every glyph run `frame` draws, in drawing order, placed inside every group around it, whether or not a clip or a
 /// fade leaves any of it showing.
 #[must_use]
 pub fn placed_glyph_runs(frame: &Frame) -> Vec<PlacedGlyphRun<'_>> {
     let mut runs = Vec::new();
     let whole_area = Rect::new(Point::new(0.0, 0.0), frame.size);
-    for list in [&frame.display_list, &frame.over_selection] {
-        place_runs(list, Placing::app_area(whole_area), &mut runs);
-    }
+    place_runs(
+        &frame.display_list,
+        Placing::app_area(whole_area),
+        &mut runs,
+    );
     runs
 }
 
 fn place_runs<'f>(list: &'f DisplayList, placing: Placing, runs: &mut Vec<PlacedGlyphRun<'f>>) {
     for item in list.items() {
         match item {
-            DisplayItem::Clip { items: inner, .. } | DisplayItem::Faded { items: inner, .. } => {
-                place_runs(inner, placing, runs);
-            }
-            DisplayItem::Scaled {
-                scaling,
-                items: inner,
-            } => place_runs(inner, placing.scaled(*scaling), runs),
+            DisplayItem::Clip { items: inner, .. } => place_runs(inner, placing, runs),
+            DisplayItem::Group(group) => place_runs(&group.items, placing.grouped(group), runs),
             DisplayItem::GlyphRun(run) => runs.push(PlacedGlyphRun {
                 label: run.label,
                 origin: placing.point(run.origin),
@@ -141,8 +198,9 @@ fn place_runs<'f>(list: &'f DisplayList, placing: Placing, runs: &mut Vec<Placed
     }
 }
 
-/// Every item `frame` lays out, in drawing order, where the display list puts it before any clip, fade or scaling
-/// around it: as a control that fades and grows in and out is placed, whatever of it shows.
+/// Every item `frame` lays out, in drawing order, where the display list puts it with every group's offset but before
+/// any clip around it and any group's scaling, turn or fade: as a control that fades and grows in and out is placed,
+/// whatever of it shows.
 #[must_use]
 pub fn laid_out_items(frame: &Frame) -> Vec<DrawnItem> {
     let mut items = Vec::new();
@@ -150,18 +208,21 @@ pub fn laid_out_items(frame: &Frame) -> Vec<DrawnItem> {
         Point::new(f32::MIN / 2.0, f32::MIN / 2.0),
         Size::new(f32::MAX, f32::MAX),
     );
-    for list in [&frame.display_list, &frame.over_selection] {
-        read_laid_out(list, Placing::app_area(everywhere), &mut items);
-    }
+    read_laid_out(
+        &frame.display_list,
+        Placing::app_area(everywhere),
+        &mut items,
+    );
     items
 }
 
 fn read_laid_out(list: &DisplayList, placing: Placing, items: &mut Vec<DrawnItem>) {
     for item in list.items() {
         match item {
-            DisplayItem::Clip { items: inner, .. }
-            | DisplayItem::Faded { items: inner, .. }
-            | DisplayItem::Scaled { items: inner, .. } => read_laid_out(inner, placing, items),
+            DisplayItem::Clip { items: inner, .. } => read_laid_out(inner, placing, items),
+            DisplayItem::Group(group) => {
+                read_laid_out(&group.items, placing.moved(group.offset), items);
+            }
             laid_out => items.extend(read_item(laid_out, &placing)),
         }
     }
@@ -170,7 +231,10 @@ fn read_laid_out(list: &DisplayList, placing: Placing, items: &mut Vec<DrawnItem
 #[derive(Clone, Copy, Debug)]
 struct Placing {
     factor: f32,
-    offset_after_factor: Point,
+    turned: bool,
+    turn_cos: f32,
+    turn_sin: f32,
+    offset_after_turn_and_factor: Point,
     clip: Rect,
     opacity: u8,
 }
@@ -179,42 +243,100 @@ impl Placing {
     const fn app_area(area: Rect) -> Self {
         Self {
             factor: 1.0,
-            offset_after_factor: Point::new(0.0, 0.0),
+            turned: false,
+            turn_cos: 1.0,
+            turn_sin: 0.0,
+            offset_after_turn_and_factor: Point::new(0.0, 0.0),
             clip: area,
             opacity: u8::MAX,
         }
     }
 
-    const fn point(&self, point: Point) -> Point {
+    fn turned_scaled(&self, point: Point) -> Point {
+        let turned = turned_about_origin(point, self.turn_cos, self.turn_sin);
+        Point::new(turned.x * self.factor, turned.y * self.factor)
+    }
+
+    fn point(&self, point: Point) -> Point {
+        if !self.turned {
+            return Point::new(
+                point
+                    .x
+                    .mul_add(self.factor, self.offset_after_turn_and_factor.x),
+                point
+                    .y
+                    .mul_add(self.factor, self.offset_after_turn_and_factor.y),
+            );
+        }
+        let turned = self.turned_scaled(point);
         Point::new(
-            point.x.mul_add(self.factor, self.offset_after_factor.x),
-            point.y.mul_add(self.factor, self.offset_after_factor.y),
+            turned.x + self.offset_after_turn_and_factor.x,
+            turned.y + self.offset_after_turn_and_factor.y,
         )
     }
 
     fn rect(&self, rect: Rect) -> Rect {
-        Rect::new(
-            self.point(rect.origin),
-            Size::new(
-                rect.size.width * self.factor,
-                rect.size.height * self.factor,
-            ),
-        )
+        if !self.turned {
+            return Rect::new(
+                self.point(rect.origin),
+                Size::new(
+                    rect.size.width * self.factor,
+                    rect.size.height * self.factor,
+                ),
+            );
+        }
+        let Rect { origin, size } = rect;
+        let corners = [
+            origin,
+            Point::new(origin.x + size.width, origin.y),
+            Point::new(origin.x, origin.y + size.height),
+            Point::new(origin.x + size.width, origin.y + size.height),
+        ];
+        let placed = corners.map(|corner| self.point(corner));
+        let left = placed.iter().map(|point| point.x).fold(f32::MAX, f32::min);
+        let right = placed.iter().map(|point| point.x).fold(f32::MIN, f32::max);
+        let top = placed.iter().map(|point| point.y).fold(f32::MAX, f32::min);
+        let bottom = placed.iter().map(|point| point.y).fold(f32::MIN, f32::max);
+        Rect::new(Point::new(left, top), Size::new(right - left, bottom - top))
     }
 
     fn length(&self, length: f32) -> f32 {
         length * self.factor
     }
 
-    fn scaled(self, scaling: Scaling) -> Self {
+    fn moved(self, offset: Vector) -> Self {
+        Self {
+            offset_after_turn_and_factor: self.point(Point::new(offset.x, offset.y)),
+            ..self
+        }
+    }
+
+    fn grouped(self, group: &Group) -> Self {
+        let Group { scaling, turn, .. } = group;
+        let (turn_sin, turn_cos) = if turn.is_none() {
+            (0.0, 1.0)
+        } else {
+            turn.degrees.to_radians().sin_cos()
+        };
+        let turned_about = turned_about_origin(turn.about, turn_cos, turn_sin);
         let about = scaling.about;
-        let moved = Point::new(
-            about.x * (1.0 - scaling.factor),
-            about.y * (1.0 - scaling.factor),
+        let in_group = Point::new(
+            scaling.factor.mul_add(
+                turn.about.x - turned_about.x,
+                about.x.mul_add(1.0 - scaling.factor, group.offset.x),
+            ),
+            scaling.factor.mul_add(
+                turn.about.y - turned_about.y,
+                about.y.mul_add(1.0 - scaling.factor, group.offset.y),
+            ),
         );
         Self {
             factor: self.factor * scaling.factor,
-            offset_after_factor: self.point(moved),
+            turned: self.turned || !turn.is_none(),
+            turn_cos: self.turn_cos.mul_add(turn_cos, -(self.turn_sin * turn_sin)),
+            turn_sin: self.turn_sin.mul_add(turn_cos, self.turn_cos * turn_sin),
+            offset_after_turn_and_factor: self.point(in_group),
+            opacity: faded_alpha(self.opacity, group.opacity),
             ..self
         }
     }
@@ -222,13 +344,6 @@ impl Placing {
     fn clipped(self, rect: Rect) -> Option<Self> {
         let clip = self.clip.overlap(self.rect(rect))?;
         Some(Self { clip, ..self })
-    }
-
-    fn faded(self, opacity: u8) -> Self {
-        Self {
-            opacity: faded_alpha(self.opacity, opacity),
-            ..self
-        }
     }
 
     fn drawn(&self, shape: DrawnShape, colour: Colour, bounds: Rect) -> Option<DrawnItem> {
@@ -242,6 +357,13 @@ impl Placing {
             bounds: self.clip.overlap(bounds)?,
         })
     }
+}
+
+fn turned_about_origin(point: Point, turn_cos: f32, turn_sin: f32) -> Point {
+    Point::new(
+        point.x.mul_add(turn_cos, -(point.y * turn_sin)),
+        point.x.mul_add(turn_sin, point.y * turn_cos),
+    )
 }
 
 fn faded_alpha(alpha: u8, opacity: u8) -> u8 {
@@ -259,14 +381,7 @@ fn read_list(list: &DisplayList, placing: Placing, items: &mut Vec<DrawnItem>) {
                     read_list(inner, clipped, items);
                 }
             }
-            DisplayItem::Faded {
-                opacity,
-                items: inner,
-            } => read_list(inner, placing.faded(*opacity), items),
-            DisplayItem::Scaled {
-                scaling,
-                items: inner,
-            } => read_list(inner, placing.scaled(*scaling), items),
+            DisplayItem::Group(group) => read_list(&group.items, placing.grouped(group), items),
             drawn => items.extend(read_item(drawn, &placing)),
         }
     }
@@ -305,7 +420,7 @@ fn read_item(item: &DisplayItem, placing: &Placing) -> Option<DrawnItem> {
             placing.rect(stroke_bounds(path, *width)?),
         ),
         DisplayItem::GlyphRun(run) => read_glyph_run(run, placing)?,
-        DisplayItem::Clip { .. } | DisplayItem::Faded { .. } | DisplayItem::Scaled { .. } => {
+        DisplayItem::Clip { .. } | DisplayItem::Group(_) | DisplayItem::PlatformViewSlot(_) => {
             return None;
         }
     };
@@ -368,14 +483,18 @@ fn read_glyph_run(run: &GlyphRun, placing: &Placing) -> Option<(DrawnShape, Colo
             ),
         ))
     }))?;
-    let first_baseline = run.origin.y + run.glyphs.first().map_or(0.0, |glyph| glyph.place.y);
+    let first_place = run
+        .glyphs
+        .first()
+        .map_or(Point::new(0.0, 0.0), |glyph| glyph.place);
+    let first_baseline = Point::new(run.origin.x + first_place.x, run.origin.y + first_place.y);
     let text = DrawnText {
         font: DrawnFont {
             name: tables.full_name(),
             axes: tables.axes_at(&run.normalized_coords),
         },
         font_size: placing.length(run.font_size),
-        baseline: placing.point(Point::new(0.0, first_baseline)).y,
+        baseline: placing.point(first_baseline).y,
     };
     Some((DrawnShape::Text(text), run.colour, placing.rect(ink)))
 }

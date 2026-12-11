@@ -5,10 +5,10 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use drawing_skia::Image;
-use geometry::{Point, Scale, Size};
+use geometry::{Point, Rect, Scale, Size};
 use host_contract::{
-    EventOutcome, Frame, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle,
-    Modifiers, PointerButton, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
+    EventOutcome, Frame, HostAbilities, HostRequest, HostState, InputOffset, KeyEvent, KeyState,
+    Lifecycle, Modifiers, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
     ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_driving::driven::{
@@ -16,7 +16,8 @@ use host_driving::driven::{
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::{
-    DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost, WatchedApp, WatchedNotebook,
+    ButtonGoing, DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost, WatchedApp,
+    WatchedNotebook,
 };
 
 use crate::driven_report::DrivenReport;
@@ -49,7 +50,7 @@ pub fn open_driven_host(
 }
 
 const WINDOW_TITLE: &str = "Notebook, driven by a script";
-const REST_AFTER_THE_LAST_STEP: Duration = Duration::from_millis(500);
+const REST_AFTER_THE_LAST_STEP: Duration = Duration::from_millis(100);
 const SCREEN_REFRESH: Duration = Duration::from_millis(16);
 
 /// The desktop program's host's driven window as a script host: every step's input goes to the host where the platform's
@@ -153,6 +154,10 @@ impl Drop for DrivenHost {
 impl ScriptHost for DrivenHost {
     fn app(&self) -> &NotebookApp {
         self.window.app().app()
+    }
+
+    fn caret_rect_answered(&mut self, offset: InputOffset) -> Option<Rect> {
+        self.window.input_method_place(offset)
     }
 
     fn state(&self) -> HostState {
@@ -285,24 +290,16 @@ impl ScriptHost for DrivenHost {
         let (x, y) = (f64::from(position.x * scale), f64::from(position.y * scale));
         self.window.set_modifiers(modifiers);
         let moved = self.window.move_pointer(x, y);
-        let (outcome, call) = match phase {
-            MousePhase::Press => (
-                self.window.press_button(PointerButton::Primary),
-                " and DrivenWindow::press_button(Primary)",
+        let (outcome, call) = match phase.button_going() {
+            Some(ButtonGoing::Down(button)) => (
+                self.window.press_button(button),
+                format!(" and DrivenWindow::press_button({button:?})"),
             ),
-            MousePhase::Release => (
-                self.window.release_button(PointerButton::Primary),
-                " and DrivenWindow::release_button(Primary)",
+            Some(ButtonGoing::Up(button)) => (
+                self.window.release_button(button),
+                format!(" and DrivenWindow::release_button({button:?})"),
             ),
-            MousePhase::SecondaryPress => (
-                self.window.press_button(PointerButton::Secondary),
-                " and DrivenWindow::press_button(Secondary)",
-            ),
-            MousePhase::SecondaryRelease => (
-                self.window.release_button(PointerButton::Secondary),
-                " and DrivenWindow::release_button(Secondary)",
-            ),
-            MousePhase::Move => (moved, ""),
+            None => (moved, String::new()),
         };
         self.write_report(&format!(
             "  input: DrivenWindow::set_modifiers({modifiers:?}), DrivenWindow::move_pointer({x}, {y}){call}, in device \
@@ -419,6 +416,11 @@ impl ScriptHost for DrivenHost {
 
     fn last_frame(&self) -> Option<&Frame> {
         self.window.app().watch().last_frame()
+    }
+
+    fn slots_laid(&self) -> Result<notebook_test_support::LaidSlots, String> {
+        let frame = self.last_frame().ok_or("no frame has been drawn")?;
+        Ok(crate::presented_frames::slots_laid_in(frame))
     }
 
     fn last_frame_image(&self) -> Result<Option<Image>, String> {

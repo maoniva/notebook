@@ -14,6 +14,7 @@ use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
 use crate::script::described_steps::{
     DESCRIBED_STEPS, DescribedStep, read_move_pointer_to_control,
 };
+use crate::script::drawn_again_steps::DRAWN_AGAIN_STEPS;
 use crate::script::drawn_frames::DRAWN_STEPS;
 use crate::script::drawn_in_steps::DRAWN_IN_STEPS;
 use crate::script::haptic_steps::HAPTIC_STEPS;
@@ -24,16 +25,21 @@ use crate::script::input_method_steps::{
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
 use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
+use crate::script::mouse_button_steps::MOUSE_BUTTON_STEPS;
+use crate::script::mouse_leave_and_cancel_steps::{
+    MOUSE_LEAVE_AND_CANCEL_STEPS, MouseLeaveOrCancel,
+};
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
+use crate::script::slot_steps::SLOT_STEPS;
 use crate::script::sync_steps::{SYNC_STEPS, SyncStep};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
-use crate::script::words::{Values, Word, match_phrase};
+use crate::script::words::{Values, Word, match_phrase, point};
 
 pub use crate::script::expectations::{
     DrawnFill, Expectation, SavingExpectation, WindowExpectation,
@@ -75,28 +81,6 @@ pub enum Step {
     RepeatRounds(u32, Vec<Self>),
 }
 
-impl Step {
-    /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
-    /// the platform's appearance, how far its window can grow, its menu bar, when its own gestures drag the
-    /// selection, and a remote change from a scripted sync engine.
-    pub fn only_the_test_host_takes(&self) -> bool {
-        match self {
-            Self::Input(InputStep::Appearance(_))
-            | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
-            | Self::MenuBar(MenuBarStep::Choose(_))
-            | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. })
-            | Self::Sync(SyncStep::RemoteChangePutsText { .. } | SyncStep::EngineSendsStatus(_)) => {
-                true
-            }
-            Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
-                steps.iter().any(Self::only_the_test_host_takes)
-            }
-            Self::On { step, .. } => step.only_the_test_host_takes(),
-            _ => false,
-        }
-    }
-}
-
 /// A step of input to the app.
 #[derive(Clone, Debug, PartialEq)]
 pub enum InputStep {
@@ -114,6 +98,7 @@ pub enum InputStep {
     AppArea(Size),
     Wait(Duration),
     Pointer(PointerStep, PointerPlace),
+    MouseLeaveOrCancel(MouseLeaveOrCancel, Point),
     WindowFocus(bool),
     Appearance(Appearance),
     LaunchAgain(Option<SavedAnchor>),
@@ -125,6 +110,7 @@ pub enum InputStep {
     Lifecycle(Lifecycle),
     Storage(StorageStep),
     PlaceWindow(WindowPlace),
+    CountInstructionsFromHere,
 }
 
 /// A block of the script's library, by the number of its note in the notebook and its number in the note, from 1.
@@ -165,6 +151,9 @@ pub type ReadStep = fn(&mut Values) -> Result<Step, String>;
 const STEPS: &[(&str, ReadStep)] = &[
     ("refresh", |_| Ok(Step::Input(InputStep::Refresh))),
     ("force frame", |_| Ok(Step::Input(InputStep::ForceFrame))),
+    ("count instructions from here", |_| {
+        Ok(Step::Input(InputStep::CountInstructionsFromHere))
+    }),
     ("scroll", read_scroll),
     ("fingers down", |values| {
         Ok(Step::Input(InputStep::Fingers {
@@ -380,12 +369,16 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         LIST_DRAG_STEPS,
         STEPS,
         DRAWN_STEPS,
+        DRAWN_AGAIN_STEPS,
         DRAWN_IN_STEPS,
         SAVING_STEPS,
         CLIPBOARD_STEPS,
         CONTROL_STEPS,
+        MOUSE_LEAVE_AND_CANCEL_STEPS,
+        MOUSE_BUTTON_STEPS,
         WINDOW_STEPS,
         TOOLBAR_STEPS,
+        SLOT_STEPS,
         HAPTIC_STEPS,
         TOUCH_STEPS,
         SCROLLER_STEPS,
@@ -396,12 +389,6 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
     let mut values = Values::new(rest);
     Some(read(&mut values).and_then(|step| values.end().map(|()| step)))
-}
-
-fn point(values: &mut Values) -> Result<Point, String> {
-    let x = values.number("an x in pixels")?;
-    let y = values.number("a y in pixels")?;
-    Ok(Point::new(x, y))
 }
 
 pub fn block_name(values: &mut Values) -> Result<BlockName, String> {

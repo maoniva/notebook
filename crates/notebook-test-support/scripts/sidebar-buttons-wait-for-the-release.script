@@ -1,0 +1,65 @@
+# A press on the button that opens a desktop sidebar, or on New Note, Note Order or Note Actions, acts when the mouse
+# lets go of it over the button, and a press let go elsewhere does nothing.
+
+note
+  body "Eggs"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect button "New Note" at 214 12, 28 by 26
+
+press at 228 25
+release at 228 200
+refresh
+expect note count 1
+press at 228 25
+expect note count 1
+release at 228 25
+refresh
+expect note count 2
+
+press at 1174 25
+release at 800 400
+wait 1000 ms
+refresh
+expect button "Show Info Sidebar" is plain
+press at 1174 25
+wait 1000 ms
+refresh
+expect button "Show Info Sidebar" is plain
+release at 1174 25
+wait 1000 ms
+refresh
+expect button "Show Info Sidebar" is on
+
+expect menu button "Note Order" at 182 12, 28 by 26
+press at 196 25
+refresh
+expect no menu "Note Order"
+release at 228 200
+refresh
+expect no menu "Note Order"
+press at 196 25
+refresh
+expect no menu "Note Order"
+release at 196 25
+refresh
+expect menu "Note Order" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+press key escape
+wait 1000 ms
+refresh
+expect menu button "Note Actions" at 1164 311, 28 by 26
+press at 1178 324
+refresh
+expect no menu "Note Actions"
+release at 800 400
+refresh
+expect no menu "Note Actions"
+press at 1178 324
+release at 1178 324
+refresh
+expect menu "Note Actions" holds menu item "Set Written Date", menu item "Delete Note" destructive, menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled

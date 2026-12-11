@@ -1,0 +1,34 @@
+# While a dialog shows, the platform's wish for its edit menu is the dialog's: the notebook under it, whose text is
+# selected, asks for no clipboard check for a toolbar of its own, and the dialog stays.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+host ios
+app area 400 by 800
+launched at 2026-01-01 12:00:00
+covered insets 47 0 34 0
+
+refresh
+platform selects 0 to 6
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap menu button "Journal"
+refresh
+tap menu item "Rename Notebook…"
+refresh
+expect dialog "Rename Notebook" is modal
+platform asks for edit menu
+expect handled
+refresh
+expect unanswered clipboard requests 0
+expect dialog "Rename Notebook" is modal
+tap button "Cancel"
+refresh
+expect no dialog "Rename Notebook"
+wait 300 ms
+refresh

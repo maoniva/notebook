@@ -10,12 +10,15 @@ use host_contract::{
     HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle,
     Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape,
     RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceRequest, ServiceResult,
-    TextInputRequest,
+    TextInputDocument,
 };
 
 use super::linux;
+use crate::timed_parts::TYPE_OVER_SELECTION;
+use part_timing::time_part;
 
 mod input_method;
+mod requests_and_wakes;
 mod services;
 mod window_changes;
 
@@ -23,7 +26,7 @@ use super::window_placing::WindowPlacing;
 pub use host_shared::WheelDelta;
 use host_shared::fallback_preferences;
 use host_shared::{PlatformClipboard, PlatformKeyStore};
-use host_shared::{ThreadWakes, WarmUp};
+use host_shared::{ThreadWakes, WarmUp, offer_thread_working_time_to_time_limit};
 use input_method::InputMethodPushes;
 pub use input_method::{
     InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,
@@ -127,6 +130,7 @@ impl<A: App> WindowHost<A> {
             placing: WindowPlacing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
         };
+        offer_thread_working_time_to_time_limit();
         host.app.wake_from_threads_with(host.thread_wakes.waker());
         host.deliver(now, HostEventKind::Started(state));
         host
@@ -139,20 +143,14 @@ impl<A: App> WindowHost<A> {
         self.thread_wakes.signal_with(signal);
     }
 
-    /// Tells the app a thread woke it, if one did since the last time.
-    pub fn pass_thread_wakes(&mut self, now: HostTime) {
-        while self.thread_wakes.take() {
-            self.app.handle_event(HostEvent {
-                time: now,
-                kind: HostEventKind::WokenByThread,
-            });
-            self.take_app_requests();
-        }
-    }
-
     /// The app, to read.
     pub const fn app(&self) -> &A {
         &self.app
+    }
+
+    /// The text input document the app lends, as the input method is told of it.
+    pub fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
+        self.app.text_input()
     }
 
     /// The state last sent to the app.
@@ -327,10 +325,12 @@ impl<A: App> WindowHost<A> {
         if self.text_input.is_none() {
             return;
         }
-        if let Some(document) = self.app.text_input() {
-            let selection = document.selection().range();
-            document.replace_range(selection, text);
-        }
+        time_part(TYPE_OVER_SELECTION, || {
+            if let Some(document) = self.app.text_input() {
+                let selection = document.selection().range();
+                document.replace_range(selection, text);
+            }
+        });
         self.input_method.stale = true;
         self.take_app_requests();
     }
@@ -428,50 +428,6 @@ impl<A: App> WindowHost<A> {
         self.take_app_requests();
         self.pass_thread_wakes(now);
         outcome
-    }
-
-    fn take_app_requests(&mut self) {
-        let mut requests = Vec::new();
-        self.app.drain_requests(&mut requests);
-        let mut end_composing = false;
-        if let Some(kept) = self.kept_requests.as_mut() {
-            kept.extend(requests.iter().cloned());
-        }
-        for request in requests {
-            match request {
-                HostRequest::Frame => self.frame_wanted = true,
-                HostRequest::WakeAt(time) => self.wake_at = Some(time),
-                HostRequest::Service { id, service } if self.kept_requests.is_none() => {
-                    self.services_to_answer.push((id, service));
-                }
-                HostRequest::Close => self.close_wanted = self.close_requested,
-                HostRequest::PointerShape(shape) => self.pointer_shape_wanted = Some(shape),
-                HostRequest::TextInput(TextInputRequest::Start { content_type, .. }) => {
-                    self.start_input_method(content_type);
-                }
-                HostRequest::TextInput(TextInputRequest::Stop) => self.stop_input_method(),
-                HostRequest::TextInput(TextInputRequest::Changed(_)) => {
-                    self.input_method.stale = true;
-                }
-                HostRequest::TextInput(TextInputRequest::EndComposing) => end_composing = true,
-                HostRequest::SetMinimumWindowSize(size) => {
-                    self.window_changes.push(WindowChange::LeastSize(size));
-                }
-                HostRequest::GrowWindow { left, right, .. } => {
-                    self.window_changes.push(WindowChange::Grow { left, right });
-                }
-                HostRequest::Service { .. }
-                | HostRequest::TextInput(TextInputRequest::RaiseKeyboard)
-                | HostRequest::SetScroller(_)
-                | HostRequest::RemoveScroller(_)
-                | HostRequest::SetMenuBar(_)
-                | HostRequest::ShowEditMenu => {}
-            }
-        }
-        if end_composing {
-            self.end_platform_composition();
-            self.take_app_requests();
-        }
     }
 }
 

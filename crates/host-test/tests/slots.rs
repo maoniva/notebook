@@ -1,0 +1,109 @@
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Scaling, Size};
+use host_contract::{
+    App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
+    HostRequest, HostState, PasteControl, PlatformPasteControl, PlatformViewSlot,
+    TextInputDocument,
+};
+use host_test::{TestHost, ios_state, linux_desktop_state};
+
+const PLACE: ClippedPlace = ClippedPlace {
+    rect: Rect::new(Point::new(0.0, 40.0), Size::new(100.0, 60.0)),
+    clip: Rect::new(Point::new(0.0, 40.0), Size::new(100.0, 60.0)),
+    clip_corner_radius: 0.0,
+};
+
+const PASTE_CONTROL: PlatformPasteControl = PlatformPasteControl {
+    place: PLACE,
+    ink: Colour::BLACK,
+    fill: Colour::WHITE,
+    opacity: u8::MAX,
+    scaling: Scaling::NONE,
+    takes_presses: true,
+};
+
+struct SlotGiver {
+    state: Option<HostState>,
+    requests: Vec<HostRequest>,
+}
+
+impl App for SlotGiver {
+    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        if let HostEventKind::Started(state) = event.kind {
+            self.state = Some(state);
+            self.requests.push(HostRequest::Frame);
+        }
+        EventOutcome::Handled
+    }
+
+    fn draw_frame(&mut self, _: FrameRequest) -> Frame {
+        let state = self.state.unwrap();
+        let fill = DisplayItem::FillRect {
+            rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 10.0)),
+            colour: Colour::WHITE,
+        };
+        let mut display_list = DisplayList::new();
+        display_list.push(fill.clone());
+        if state.abilities.draws_selection {
+            display_list.push(DisplayItem::PlatformViewSlot(
+                PlatformViewSlot::SelectionViews(PLACE),
+            ));
+        }
+        display_list.push(fill.clone());
+        if state.abilities.paste_control == PasteControl::Platform {
+            display_list.push(DisplayItem::PlatformViewSlot(
+                PlatformViewSlot::PasteControl(PASTE_CONTROL),
+            ));
+            display_list.push(fill);
+        }
+        Frame {
+            size: state.area.size,
+            scale: state.area.scale,
+            display_list,
+        }
+    }
+
+    fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
+        None
+    }
+
+    fn hit_kind(&self, _: Point) -> HitKind {
+        HitKind::Background
+    }
+
+    fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        requests.append(&mut self.requests);
+    }
+}
+
+const fn giver() -> SlotGiver {
+    SlotGiver {
+        state: None,
+        requests: Vec::new(),
+    }
+}
+
+#[test]
+fn the_test_host_records_each_slot_of_the_last_frame_and_the_surfaces_under_and_over_the_selection_views()
+ {
+    let mut host = TestHost::new(giver(), ios_state(Size::new(390.0, 600.0)));
+    host.refresh();
+
+    assert_eq!(
+        host.last_slots(),
+        [
+            PlatformViewSlot::SelectionViews(PLACE),
+            PlatformViewSlot::PasteControl(PASTE_CONTROL)
+        ]
+    );
+    assert_eq!(host.last_surfaces_drawn(), 2);
+}
+
+#[test]
+fn a_host_without_the_platform_s_views_records_no_slot_and_one_surface() {
+    let mut host = TestHost::new(giver(), linux_desktop_state(Size::new(390.0, 600.0)));
+    host.refresh();
+
+    assert_eq!(host.last_slots(), []);
+    assert_eq!(host.last_surfaces_drawn(), 1);
+}

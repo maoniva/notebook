@@ -52,4 +52,4 @@ expect caret at note 1 block 1 offset 0
 press keys for move left
 expect caret at note 1 block 1 offset 0
 refresh
-expect caret drawn at 79 252
+expect caret drawn at 127 252

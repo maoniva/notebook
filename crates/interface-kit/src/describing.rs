@@ -1,4 +1,4 @@
-use geometry::Rect;
+use geometry::{Point, Rect};
 
 /// One control, or one part of one, as a person would name it.
 #[derive(Clone, Debug, PartialEq)]
@@ -139,6 +139,14 @@ impl ControlStates {
         if held { self.with(state) } else { self }
     }
 
+    /// These states and every one of `other` too.
+    #[must_use]
+    pub const fn union(self, other: Self) -> Self {
+        Self {
+            held_states: self.held_states | other.held_states,
+        }
+    }
+
     /// Whether `state` is among these.
     #[must_use]
     pub const fn contains(self, state: ControlState) -> bool {
@@ -167,6 +175,14 @@ pub struct ControlDescriptions {
 }
 
 impl ControlDescriptions {
+    /// Whether a description of `control` is among them.
+    #[must_use]
+    pub fn describes(&self, control: ControlId) -> bool {
+        self.descriptions
+            .iter()
+            .any(|description| description.id == control)
+    }
+
     /// Adds `description` after the others, or, when its label is empty, keeps only its id among the refused.
     pub fn push(&mut self, description: ControlDescription) {
         if description.label.is_empty() {
@@ -174,6 +190,41 @@ impl ControlDescriptions {
         } else {
             self.descriptions.push(description);
         }
+    }
+
+    pub(crate) fn append_from_leaf(
+        &mut self,
+        own: Self,
+        place: Point,
+        parent: Option<ControlId>,
+        focused: Option<ControlId>,
+    ) {
+        self.descriptions
+            .extend(own.descriptions.into_iter().map(|description| {
+                let states = description
+                    .states
+                    .with_if(ControlState::Focused, Some(description.id) == focused);
+                ControlDescription {
+                    rect: moved_to_place(description.rect, place),
+                    parent: description.parent.or(parent),
+                    states,
+                    ..description
+                }
+            }));
+        self.unlabelled.extend(own.unlabelled);
+    }
+
+    /// Changes each description kept, in place, such as to mark the one with the keyboard's focus.
+    pub fn edit(&mut self, mut change: impl FnMut(&mut ControlDescription)) {
+        for description in &mut self.descriptions {
+            change(description);
+        }
+    }
+
+    /// Adds `other`'s descriptions after these, with the ids of the controls it refused.
+    pub fn append(&mut self, other: Self) {
+        self.descriptions.extend(other.descriptions);
+        self.unlabelled.extend(other.unlabelled);
     }
 
     /// The descriptions, in the order they were added.
@@ -189,8 +240,66 @@ impl ControlDescriptions {
     }
 }
 
+/// Which controls are described, and which of them are disabled, worked out without the rest of their descriptions.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DescribedControls {
+    controls: Vec<(ControlId, bool)>,
+}
+
+impl DescribedControls {
+    /// Adds `control` after the others, disabled or not.
+    pub fn push(&mut self, control: ControlId, disabled: bool) {
+        self.controls.push((control, disabled));
+    }
+
+    /// Whether `control` is among them.
+    #[must_use]
+    pub fn describes(&self, control: ControlId) -> bool {
+        self.ids().any(|id| id == control)
+    }
+
+    /// Whether `control` is among them and not disabled.
+    #[must_use]
+    pub fn describes_enabled(&self, control: ControlId) -> bool {
+        self.controls.contains(&(control, false))
+    }
+
+    /// Their ids, in the order they were added.
+    pub fn ids(&self) -> impl Iterator<Item = ControlId> {
+        self.controls.iter().map(|(id, _)| *id)
+    }
+
+    pub(crate) fn of(descriptions: &ControlDescriptions) -> Self {
+        let mut controls = Self::default();
+        controls.push_all_of(descriptions);
+        controls
+    }
+
+    pub(crate) fn push_all_of(&mut self, descriptions: &ControlDescriptions) {
+        for description in descriptions.as_slice() {
+            self.push(
+                description.id,
+                description.states.contains(ControlState::Disabled),
+            );
+        }
+    }
+}
+
 /// Something that shows controls and can say what they are.
 pub trait DescribesControls {
     /// Its controls as they were last placed, in the order they are drawn, worked out when asked.
     fn control_descriptions(&self) -> ControlDescriptions;
+}
+
+/// `point`, given in the app area, in the coordinates of a view drawn at `place`: the inverse of
+/// [`moved_to_place`].
+pub const fn moved_from_place(point: Point, place: Point) -> Point {
+    Point::new(point.x - place.x, point.y - place.y)
+}
+
+pub fn moved_to_place(rect: Rect, place: Point) -> Rect {
+    Rect::new(
+        Point::new(rect.origin.x + place.x, rect.origin.y + place.y),
+        rect.size,
+    )
 }

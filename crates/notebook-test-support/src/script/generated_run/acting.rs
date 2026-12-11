@@ -86,14 +86,13 @@ impl Acting {
     }
 
     fn seen(&self, device: usize, seen: Seen) -> Result<String, String> {
-        let loaded = self
-            .app(device)
-            .loaded_run()
-            .blocks
-            .iter()
-            .map(|block| block.block.text().to_owned())
-            .collect::<Vec<_>>()
-            .join("\n");
+        let loaded = self.app(device).with_loaded_run(|run| {
+            run.blocks
+                .iter()
+                .map(|block| block.block.text().to_owned())
+                .collect::<Vec<_>>()
+                .join("\n")
+        });
         let rows = match seen {
             Seen::Loaded => return Ok(loaded),
             Seen::LiveRows => self.run.device_rows(device)?.live_text(),
@@ -262,8 +261,7 @@ impl Acting {
         let current = self
             .app(device)
             .notebook_name()
-            .ok_or("no notebook is open")?
-            .to_owned();
+            .ok_or("no notebook is open")?;
         self.input(device, &format!("click menu button \"{current}\""))?;
         Ok(self
             .described(device)
@@ -296,7 +294,7 @@ impl Acting {
     }
 
     fn switch_notebook(&mut self, device: usize, choice: usize) -> Result<(), String> {
-        let current = self.app(device).notebook_name().map(str::to_owned);
+        let current = self.app(device).notebook_name();
         let others: Vec<String> = self
             .open_notebook_switcher(device)?
             .into_iter()

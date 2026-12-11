@@ -1,14 +1,13 @@
-//! What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from interface
-//! kit controls that name actions.
+//! What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the
+//! interface kit's views, whose presses send actions.
 //!
 //! `docs/design/sidebars.md` holds the design. The [`NotesSidebarHeader`] holds the New Note button. The
 //! [`NoteList`] is the kit's list with a row for each note of the notebook, its note preview over a date; a press on
 //! a row names the action that goes to its note. The [`NotebookSwitcher`] at the sidebar's foot shows the current
 //! notebook's name and note count and opens a menu of every notebook, with the items that make, rename and delete
-//! one, each through a [`NotebookDialog`]. The [`SearchField`] below the header searches the note list, whose rows
-//! are then the notes found, each over a [`search_snippet`]. The [`SyncStatusLine`] below the switcher says how sync
-//! stands, on a device that syncs. Where the sidebar lies and how it moves is the interface
-//! kit's `Sidebars`.
+//! one, each through a [`NotesSidebarDialog`]. The search field below the header searches the note list, whose rows
+//! are then the notes found, each over a [`search_snippet`]. Where the sidebar lies and how it moves is the interface
+//! kit's panes on a phone's strip and its side panels beside the notebook view.
 
 mod dialog_buttons;
 mod header;
@@ -22,31 +21,46 @@ mod row_menu;
 mod row_pictures;
 mod search_field;
 mod search_snippet;
+mod sidebar_dialogs;
+mod sidebar_menus;
+mod sidebar_views;
 mod sidebar_words;
 mod strip_layout;
-mod sync_status_line;
 mod theme;
 
 pub use header::{
-    HeaderAsk, NoteOrderMenuOffers, NotesSidebarHeader, NotesSidebarHeaderPlace,
-    NotesSidebarHeaderResponse,
+    NEW_NOTE_BUTTON, NOTE_ORDER_BUTTON, NoteOrderMenuOffers, NotesSidebarHeader,
+    NotesSidebarHeaderPlace,
 };
-pub use note_dialogs::{NOTE_DIALOG, NoteDialog, NoteDialogAsks};
+pub use note_dialogs::{NOTE_DIALOG, NoteDialogAsks};
 pub use note_list::{
-    NoteList, NoteListAsk, NoteListBands, NoteListPlace, NoteListResponse, strip_trailing_gutter,
+    NOTE_LIST_SCROLLER, NoteList, NoteListAnswer, NoteListAsk, NoteListBands, NoteListLook,
+    NoteListPlace, NoteListProps, NoteRow, NoteRowPress, note_list, strip_trailing_gutter,
 };
-pub use note_list_rows::{NoteListRows, SearchRow};
+pub use note_list_rows::{FoundNote, NoteListRows, NotesFound, found_gone};
 pub use notebook_dialogs::{
-    NOTEBOOK_DIALOG, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
-    NotebookDialogResponse, NotebookDialogScene,
+    NOTEBOOK_DIALOG, NotebookDialogAnswer, NotebookDialogKind, NotebookDialogScene,
 };
 pub use notebook_switcher::{
     CountedNotes, LibraryNotebooks, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher,
-    SwitcherChoice, SwitcherPlace, SwitcherResponse, TitlePlace, title_scale,
+    SwitcherLook, SwitcherPlace, TitlePlace, title_scale,
 };
 pub use row_date::{row_date, row_date_in_order};
-pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening, NoteRowMenuResponse};
-pub use search_field::{SEARCH_FIELD, SearchField, search_band};
+pub use row_menu::{
+    NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers, NoteRowMenuProps, note_row_menu,
+};
+pub use search_field::{SEARCH_FIELD, SearchFieldPlace, search_band};
 pub use search_snippet::search_snippet;
+pub use sidebar_dialogs::{
+    NotesSidebarDialog, NotesSidebarDialogAnswer, NotesSidebarDialogAsks, NotesSidebarDialogOpener,
+    NotesSidebarDialogProps, notes_sidebar_dialog,
+};
+pub use sidebar_menus::{
+    NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener, NotesSidebarMenuProps,
+    notes_sidebar_menu,
+};
+pub use sidebar_views::{
+    NOTES_SIDEBAR, NotesSidebarButton, NotesSidebarLook, NotesSidebarProps, StripBacking,
+    notes_sidebar,
+};
 pub use strip_layout::NotesSidebarOnStrip;
-pub use sync_status_line::{SYNC_STATUS_LINE, SyncStatusLine, SyncStatusPlace, sync_status_words};

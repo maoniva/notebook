@@ -1,10 +1,10 @@
 use drawing::Colour;
-use host_contract::PointerKind;
+use host_contract::{Appearance, HostState, PointerKind};
 use text_layout::{ParagraphStyle, TextColours};
 
 mod control_sizes;
 
-use crate::{BarMotion, Easing, FadeTimes, GrowTimes, Spring, SpringTimes};
+use crate::{BarMotion, CoastTimes, Easing, FadeTimes, GrowTimes, Spring, SpringTimes};
 
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -30,11 +30,12 @@ pub struct Theme {
     /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
     pub row_shadow: Colour,
     /// The fill of a control the mouse is over: like the others, the ink mixed into the paper, opaque, so that a
-    /// label is drawn over one fill.
+    /// label is drawn over one fill. In the dark appearance this fill, the on fill, the held fill and the field fill
+    /// are fixed values, close to such a mix.
     pub hovered_fill: Colour,
-    /// The fill of a control that is shown on.
+    /// The fill of a control that is shown on: fixed in the dark, as the hovered fill is.
     pub on_fill: Colour,
-    /// The fill of a control held down by the pointer.
+    /// The fill of a control held down by the pointer: fixed in the dark, as the hovered fill is.
     pub held_fill: Colour,
     /// The line between two groups of controls.
     pub divider: Colour,
@@ -50,8 +51,10 @@ pub struct Theme {
     pub disabled_ink: Colour,
     /// The fill behind a label's highlighted text.
     pub label_highlight: Colour,
-    /// The spring a sidebar opens and closes on.
+    /// The spring a sidebar opens and closes on, and the kit's spring for any value that moves on one.
     pub panel_spring: SpringTimes,
+    /// How a value let go with a speed slows down to rest, as a fling on a platform's scroller does.
+    pub coast: CoastTimes,
     /// The hairline along a sidebar's inner edge.
     pub pane_border: Colour,
     /// Words a person reads beside the main ones: a list row's second line.
@@ -71,7 +74,8 @@ pub struct Theme {
     pub type_to_find_millis: u16,
     /// The word on a destructive button.
     pub on_destructive: Colour,
-    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque.
+    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque, fixed in the dark as the hovered
+    /// fill is.
     pub field_fill: Colour,
     /// The fill behind selected text in a text field.
     pub text_selection: Colour,
@@ -133,12 +137,6 @@ pub struct ControlSizes {
     pub sidebar_edge_handle_width: u16,
     /// How thick the hairline along a sidebar's inner edge is.
     pub sidebar_hairline_width: u16,
-    /// How far in from the right edge of the left sidebar on a phone's strip its hairline is drawn.
-    pub strip_hairline_in_from_the_right: u16,
-    /// How far below the covered top the strip's left hairline starts to fade in.
-    pub strip_hairline_hidden_below_the_top: u16,
-    /// Over how many pixels downwards the strip's left hairline fades in to its whole colour.
-    pub strip_hairline_fades_in_over: u16,
     /// How wide the button that opens a sidebar is.
     pub sidebar_button_width: u16,
     /// How tall the button that opens a sidebar is.
@@ -152,6 +150,12 @@ pub struct ControlSizes {
     pub sidebar_button_picture_size: u16,
     /// The radius of the corners of the fill of the button that opens a sidebar, under the pointer.
     pub sidebar_button_corner_radius: u16,
+    /// The room kept clear above and below the label of the kit's button view.
+    pub view_button_padding_vertical: u16,
+    /// The room kept clear left and right of the label of the kit's button view.
+    pub view_button_padding_horizontal: u16,
+    /// The radius of the corners of the fill of the kit's button view.
+    pub view_button_corner_radius: u16,
     /// The height of a list's row.
     pub list_row_height: u16,
     /// The room between two rows of a list.
@@ -321,7 +325,7 @@ const FINGER_BAR_MOTION: BarMotion = BarMotion::Grow(GrowTimes {
 });
 
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
-const DARK_INK: Colour = Colour::opaque(237, 233, 223);
+const DARK_INK: Colour = Colour::opaque(224, 224, 224);
 
 impl Theme {
     /// Dark ink on a light row, for a mouse.
@@ -360,6 +364,9 @@ impl Theme {
         panel_spring: SpringTimes {
             response_millis: 320,
             damping_percent: 85,
+        },
+        coast: CoastTimes {
+            time_constant_millis: 325,
         },
         pane_border: Colour {
             red: 0,
@@ -439,6 +446,22 @@ impl Theme {
         },
         ..Self::LIGHT
     };
+
+    /// The theme of `appearance`: [`Self::LIGHT`] or [`Self::DARK`].
+    #[must_use]
+    pub const fn for_appearance(appearance: Appearance) -> Self {
+        match appearance {
+            Appearance::Light => Self::LIGHT,
+            Appearance::Dark => Self::DARK,
+        }
+    }
+
+    /// The theme of the host's appearance mode in `state`, sized for its primary pointer.
+    #[must_use]
+    pub const fn for_host(state: &HostState) -> Self {
+        Self::for_appearance(state.preferences.appearance)
+            .for_pointer(state.abilities.primary_pointer)
+    }
 
     /// This theme for `pointer`: sized for it, with the motion of a bar of controls on its platform.
     #[must_use]

@@ -2,21 +2,22 @@ use std::time::Duration;
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    Capitalize, HostEvent, HostEventKind, HostTime, InputChanges, InputContentType, InputOffset,
-    InputRange, InputSelection, KeyConventions, ReturnKey,
+    Capitalize, HostEvent, HostEventKind, HostState, HostTime, InputChanges, InputContentType,
+    InputOffset, InputRange, InputSelection, KeyConventions, KeyEvent, ReturnKey, TextCommand,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, StyledRange, TextStyle};
 
-use crate::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Picture, Role,
-    Theme,
-};
+use crate::{ControlId, Picture, Theme};
 
 mod applying;
+mod describing;
 mod document;
 mod drawing;
 mod editing;
+mod field_view;
 mod pointer;
+
+pub use field_view::{TextFieldEvents, text_field, text_field_following};
 
 const CLICK_DISTANCE: f32 = 4.0;
 
@@ -54,6 +55,19 @@ pub struct FieldHost {
     pub draws_caret: bool,
     /// Whether the host draws the selection, so that the field draws none.
     pub draws_selection: bool,
+}
+
+impl FieldHost {
+    /// What `state` tells a text field.
+    #[must_use]
+    pub const fn from_state(state: &HostState) -> Self {
+        Self {
+            key_conventions: state.abilities.key_conventions,
+            double_click_interval: state.preferences.double_click_interval,
+            draws_caret: state.abilities.draws_caret,
+            draws_selection: state.abilities.draws_selection,
+        }
+    }
 }
 
 /// How a text field's user is asked to finish with it.
@@ -137,18 +151,18 @@ pub struct TextField {
     last_press: Option<Press>,
     dragging: Option<SelectingBy>,
     clear_held: bool,
-    host_draws: (bool, bool),
+    host: Option<FieldHost>,
 }
 
 impl TextField {
     /// An empty field described as `id` and labelled `label`, which looks as `look` says, placed nowhere.
     #[must_use]
-    pub fn new(id: ControlId, label: &str, look: TextFieldLook, theme: Theme) -> Self {
+    pub fn new(id: ControlId, label: &str, look: TextFieldLook, theme: &Theme) -> Self {
         Self {
             id,
             label: label.to_owned(),
             look,
-            theme,
+            theme: *theme,
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
             text: String::new(),
             selection: InputSelection::default(),
@@ -161,14 +175,14 @@ impl TextField {
             last_press: None,
             dragging: None,
             clear_held: false,
-            host_draws: (false, false),
+            host: None,
         }
     }
 
     /// Draws and sizes it in `theme` from now on, as when the pointer or the appearance changes.
-    pub fn set_theme(&mut self, theme: Theme) {
-        if self.theme != theme {
-            self.theme = theme;
+    pub fn set_theme(&mut self, theme: &Theme) {
+        if self.theme != *theme {
+            self.theme = *theme;
             self.laid = None;
             self.placeholder = None;
         }
@@ -185,22 +199,10 @@ impl TextField {
         self.rect
     }
 
-    /// Its id.
-    #[must_use]
-    pub const fn id(&self) -> ControlId {
-        self.id
-    }
-
     /// The text it holds, composing text included.
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
-    }
-
-    /// The selection in its text, in UTF-8 bytes.
-    #[must_use]
-    pub const fn selection(&self) -> InputSelection {
-        self.selection
     }
 
     /// Puts `text` in place of what it holds, with line breaks made spaces, and the caret at its end, or with all of
@@ -215,6 +217,11 @@ impl TextField {
         };
     }
 
+    /// Follows what the host tells it, such as whether the host draws the caret and the selection.
+    pub const fn set_host(&mut self, host: FieldHost) {
+        self.host = Some(host);
+    }
+
     /// Whether it has the keyboard's focus, so that it draws its caret.
     pub const fn set_focused(&mut self, focused: bool) {
         self.focused = focused;
@@ -225,9 +232,9 @@ impl TextField {
         self.has_problem = has_problem;
     }
 
-    /// What it types: one line, with no autocorrect or capitals, whose on-screen Return reads "Done".
+    /// What every text field types: one line, with no autocorrect or capitals, whose on-screen Return reads "Done".
     #[must_use]
-    pub const fn content_type(&self) -> InputContentType {
+    pub const fn content_type() -> InputContentType {
         InputContentType {
             multiline: false,
             autocorrect: false,
@@ -281,22 +288,29 @@ impl TextField {
 
     /// Takes the pointer over it, a key while it has the keyboard's focus, and the platform's text commands.
     pub fn handle_event(&mut self, event: &HostEvent, host: FieldHost) -> TextFieldResponse {
-        self.host_draws = (host.draws_caret, host.draws_selection);
+        self.set_host(host);
         match &event.kind {
             HostEventKind::Pointer(pointer) => {
                 self.take_pointer(pointer, event.time, host.double_click_interval)
             }
-            HostEventKind::Key(key) if self.focused => {
-                let Some(edit) = editing::edit_for_key(key, host.key_conventions) else {
-                    return TextFieldResponse::default();
-                };
-                self.apply(edit)
-            }
-            HostEventKind::TextCommand(command) if self.focused => {
-                self.apply(editing::edit_for_command(*command))
-            }
+            HostEventKind::Key(key) if self.focused => self.take_key(key),
+            HostEventKind::TextCommand(command) if self.focused => self.take_command(*command),
             _ => TextFieldResponse::default(),
         }
+    }
+
+    fn take_key(&mut self, key: &KeyEvent) -> TextFieldResponse {
+        let Some(host) = self.host else {
+            return TextFieldResponse::default();
+        };
+        let Some(edit) = editing::edit_for_key(key, host.key_conventions) else {
+            return TextFieldResponse::default();
+        };
+        self.apply(edit)
+    }
+
+    fn take_command(&mut self, command: TextCommand) -> TextFieldResponse {
+        self.apply(editing::edit_for_command(command))
     }
 
     /// Puts `text`, what the clipboard held for a paste the field asked for, in place of the selection.
@@ -316,40 +330,6 @@ impl TextField {
     #[must_use]
     pub fn text_contains(&self, point: Point) -> bool {
         self.text_room().contains(point)
-    }
-
-    /// Adds itself inside `parent` as a text field with its text as its value, `problem` as what is wrong with it,
-    /// and its clear button inside it while it holds text.
-    pub fn describe(
-        &self,
-        parent: Option<ControlId>,
-        problem: Option<&str>,
-        descriptions: &mut ControlDescriptions,
-    ) {
-        descriptions.push(ControlDescription {
-            id: self.id,
-            parent,
-            role: Role::TextField,
-            label: self.label.clone(),
-            value: Some(self.text.clone()),
-            rect: self.rect,
-            states: ControlStates::NONE.with_if(ControlState::Focused, self.focused),
-            place_in_set: None,
-            problem: problem.map(str::to_owned),
-        });
-        if let Some(clear) = self.clear_rect() {
-            descriptions.push(ControlDescription {
-                id: ControlId::new(self.id.control, CLEAR_BUTTON_PART),
-                parent: Some(self.id),
-                role: Role::Button,
-                label: "Clear".to_owned(),
-                value: None,
-                rect: clear,
-                states: ControlStates::NONE,
-                place_in_set: None,
-                problem: None,
-            });
-        }
     }
 
     fn text_room(&self) -> Rect {

@@ -25,8 +25,8 @@ sync B
 expect libraries on the server 2
 on A: expect library keys 1
 on B: expect library keys 1
-on A: expect sync status "Up to date"
-on B: expect sync status "Up to date"
+on A: expect sync status up to date
+on B: expect sync status up to date
 
 library keys reach every device
 on A: expect library keys 2
@@ -40,8 +40,8 @@ on A: expect library notebooks "Notebook" with 1 note, "Notebook 2" with 1 note
 on B: expect library notebooks "Notebook" with 1 note, "Notebook 2" with 1 note
 on A: expect note 1 blocks body "Written on A"
 on B: expect note 1 blocks body "Written on B"
-on A: expect sync status "Up to date"
-on B: expect sync status "Up to date"
+on A: expect sync status up to date
+on B: expect sync status up to date
 
 on A: refresh
 on B: refresh

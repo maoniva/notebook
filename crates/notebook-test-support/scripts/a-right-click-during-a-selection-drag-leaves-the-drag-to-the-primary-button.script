@@ -1,0 +1,47 @@
+# A right click while the primary button drags a selection on the note's text reaches nothing and leaves the drag going:
+# its press and its release are ignored, it shows no toolbar, the moves after it go on moving the selection head, and
+# the primary button's release ends the drag with the selection kept. That the notebook view's leaf, holding the drag,
+# is given none of the secondary button's events is the kit's test
+# `a_leaf_holding_the_pointer_gets_no_other_buttons_events_until_the_primary_release`.
+#
+# The note is that of click-places-caret: the text starts 128 from the left, and the blocks' tops are 219, 277 and
+# 337 (a large heading, a body block of two lines and a bullet).
+
+note
+  large heading "Groceries"
+  body "Eggs, milk and a loaf of bread from the market on the corner, and something sweet for after dinner on Sunday."
+  bullet "Apples"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+expect block tops 219 277 337
+
+press at 148 287
+expect caret at note 1 block 2 offset 2
+move pointer to 168 247
+expect selection from note 1 block 2 offset 2 to note 1 block 1 offset 3
+
+right press at 168 247
+expect ignored
+right release at 168 247
+expect ignored
+refresh
+expect no toolbar
+expect selection from note 1 block 2 offset 2 to note 1 block 1 offset 3
+
+move pointer to 790 317
+expect handled
+expect selection from note 1 block 2 offset 2 to note 1 block 2 offset 109
+release at 790 317
+expect handled
+expect selection from note 1 block 2 offset 2 to note 1 block 2 offset 109
+move pointer to 168 247
+expect selection from note 1 block 2 offset 2 to note 1 block 2 offset 109
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -1,0 +1,27 @@
+# On the animation page, a press of "Grow" shows a second line in the panel, which is laid out at its new size at
+# once and drawn again once there, as are the views around the line whose size changed with it. The box below it, moved down by layout, is drawn where it was and glides down on
+# the theme's spring by its group's offset alone, drawing nothing again, with a layer declared while it glides.
+controls animation
+host linux desktop
+app area 400 by 360
+
+refresh
+expect drawn in 0 260 400 by 60 fill row fill 20 258 60 by 20 and no others
+move pointer to 340 34
+refresh
+click at 340 34
+expect handled
+refresh
+expect frame
+expect drawn again panel and glider, panel, shown when, grown words
+expect layer groups covering 20 20 352 by 248, 20 258 60 by 20
+expect drawn in 0 270 400 by 60 fill row fill 20 258 60 by 20 and no others
+wait 100 ms
+refresh
+expect nothing drawn again
+expect layer groups covering 20 20 352 by 248, 20 270 60 by 20
+expect drawn in 0 270 400 by 60 fill row fill 20 270 60 by 20 and no others
+repeat until no frame, wait 16 ms, refresh
+expect nothing drawn again
+expect layer groups covering 20 20 352 by 276
+expect drawn in 0 270 400 by 60 fill row fill 20 276 60 by 20 and no others

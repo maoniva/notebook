@@ -1,0 +1,19 @@
+# On the layer page, a press of the button moves the pane, which declares a layer, by its group's offset alone: the
+# pane is drawn at its new place, nothing is drawn again, and the item check finds its views where they were in their
+# layer, since the layer's content number did not change.
+controls layer
+host linux desktop
+app area 400 by 300
+
+refresh
+expect frame
+expect drawn in 0 60 400 by 80 fill row fill 20 60 160 by 80, text ink 33.14 76.54 29.29 by 9.62 "Inter Regular" opsz 14 wght 500 size 13 baseline 86 and no others
+move pointer to 70 34
+refresh
+expect drawn again move button
+click at 70 34
+expect handled
+refresh
+expect frame
+expect nothing drawn again
+expect drawn in 0 60 400 by 80 fill row fill 60 60 160 by 80, text ink 73.14 76.54 29.29 by 9.62 "Inter Regular" opsz 14 wght 500 size 13 baseline 86 and no others

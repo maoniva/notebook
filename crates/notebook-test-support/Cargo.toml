@@ -67,8 +67,20 @@ test = false
 doctest = false
 
 [[bin]]
+name = "measure-animation"
+path = "src/bin/measure_animation.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "measure-sidebars"
 path = "src/bin/measure_sidebars.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "measure-unchanged-frames"
+path = "src/bin/measure_unchanged_frames.rs"
 test = false
 doctest = false
 
@@ -87,6 +99,12 @@ doctest = false
 [[bin]]
 name = "measure-slice-writing"
 path = "src/bin/measure_slice_writing.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "run-script"
+path = "src/bin/run_script.rs"
 test = false
 doctest = false
 
@@ -115,6 +133,7 @@ notebook-sync-contract = { path = "../notebook-sync-contract" }
 sync-protocol = { path = "../sync-protocol" }
 sync-test-server = { path = "../sync-test-server" }
 notebook-toolbar = { path = "../notebook-toolbar" }
+reactive-values = { path = "../reactive-values" }
 stored-images = { path = "../stored-images" }
 
 [lints]

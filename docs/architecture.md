@@ -33,13 +33,15 @@ These are words for how the code is built. They are defined here and kept out of
 - **Test host**: a host with no window. A test feeds it input and reads back what the app drew and asked for.
 - **Scroller**: a region of the app area that scrolls along one axis, named by the app. A host that has its own
   momentum scrolling keeps a platform scroller for it, such as a `UIScrollView`.
-- **Scroll view**: the interface kit's control for one scroller, which uses the host's scroller where there is one
-  and our own momentum where there is not.
+- **Kit scroller**: the part of the interface kit that turns scrolling into the motion of one scroller, through the
+  host's scroller where there is one and with our own momentum where there is not. It draws and describes nothing; a
+  scroll view holds it, or the shell for the notebook view's leaf.
+- **Scroll view**: the interface kit's view that scrolls its content on a kit scroller of its own.
 - **Display list**: plain data that lists what to draw: runs of glyphs, fills, lines and clips. Shared code produces
   display lists and a renderer turns them into pixels.
 - **Frame**: one drawn result, presented to the screen once.
-- **Kit crate**: a crate that holds no Notebook types, so another app could use it. The host, drawing, text layout
-  and interface kit crates are kit crates.
+- **Kit crate**: a crate that holds no Notebook types, so another app could use it. The host, drawing, text layout,
+  reactive values, part timing and interface kit crates are kit crates.
 - **Generated library**: a library made by a tool from a fixed recipe, for tests, demos and speed checks.
 - **Sync contract**: the one interface between the app and whatever syncs its library: the messages that pass between
   them, in `notebook-sync-contract` (ADR 0019, `docs/design/sync.md`, "The sync contract").
@@ -47,6 +49,52 @@ These are words for how the code is built. They are defined here and kept out of
   the library file. Its crates are listed under `sync-engine` in `layers.toml`, and nothing of the app depends on one.
 - **Script**: a text file of input and actions that is run against the app through the test host, or against the
   real program through the script driver. `docs/design/scripts.md` gives its format.
+- **View**: one part of the interface as a set-up returns it and the kit keeps it between frames: its style, its
+  children, its drawing in its own coordinates, and what it does with input.
+- **View tree**: the views of the app, which the kit owns, lays out, routes input through and draws in order.
+- **Branch** of the view tree: a view with views inside it, or the view of a component or of a list's row, and every
+  view inside it, which a frame's walks of the tree leave out while nothing it is laid out or drawn from changes
+  (`docs/design/components.md`).
+- **Plain view**: a view that neither scrolls, lists, opens an overlay, shows views that come and go, has the focus
+  at the start nor holds a leaf that does more than draw words (`docs/design/components.md`).
+- **Component**: a plain function given props that the kit sets up once, in a scope of its own, and that returns a
+  view. A screen and a row are components.
+- **Leaf**: a view with logic of its own behind the kit's one trait, which measures itself and places any children
+  itself, such as a text, a list of rows or the notebook view.
+- **Overlay**: a component a view opens while a value is true, such as a menu, a dialog or a calendar, set up in the
+  view's scope but laid out and drawn over the whole app area and offered events first (`docs/design/components.md`).
+- **Opener**: the view an overlay is opened from, whose scope it is set up in, so it goes when the opener goes.
+- **Set-up**: the one run of a component's function, when its view is mounted; the only time values are made.
+- **Props**: the one `Copy` value a component's set-up is given, its only way to reach outside itself.
+- **Scope**: the owner of the values made while it is current. Each component has one, and dropping it drops them.
+- **Store**: a small model beside the screen that owns it, with an action type of its own and a plain function that
+  applies one, made during a component's set-up and dropped with its scope. It is the kit's word; the glossary's
+  library is never called a store.
+- **Handle**: a copyable name for a value in the arena of the interface thread, which fails loudly when read after
+  its scope is gone.
+- **Reactive value**: a value written by its one writer, whose readers are tracked.
+- **Derived value**: a value worked out from others and kept until a source changes.
+- **Worker value**: a value worked out off the interface thread, ready or pending with its last value.
+- **Animated value**: a derived value that moves toward a goal over the frame's time, by an eased move, a spring or a
+  coast, or follows a drag while one holds it.
+- **Layer group**: a group of display items with a key, which a renderer may keep as one image.
+- **Content number**: what a layer group carries to say its content is unchanged since the frame that had the same
+  number.
+- **Group numbers**: a view's offset, scaling, turn and opacity, worked out apart from its drawing, so that moving or
+  fading a view changes its group and not its layer's content number.
+- **Item check**: the check, run while the check switch is on, as on the test host, that each view in a layer group whose content number did not change
+  draws the items it drew in the last frame at the same place in the layer.
+- **Platform view slot**: a display item that says where a platform view, the system's own view, goes among our
+  drawing.
+- **Stretch** of a display list: what the list draws between two of its platform view slots, or before the first or
+  after the last, with the groups and clips around it; a list with no slot is one stretch.
+- **Style**: how a view asks to be laid out, in the kit's own type.
+- **Shell**: `NotebookShell` in `notebook-app`, what is left of the app from before the kit's app: the state and the
+  code the notebook view's leaf and the app's views share, behind one shared cell. It shrinks as the views
+  and the leaf take its state.
+
+The glossary's **notebook view** is a view of the tree: a leaf, in `notebook-app`. A **note view** is not a view of the
+tree: it is drawn inside the notebook view's leaf.
 
 ## Crates
 
@@ -57,16 +105,16 @@ the `notebook-` prefix. Crates without it are kit crates.
 | Crate | Owns | Must not contain |
 |---|---|---|
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
-| `drawing` | The display list, as plain data, and `FrameRenderer`, the seam every renderer stands behind: draw this display list onto this target, where the target is pixels in memory for one renderer and a surface of the graphics card for another, and warm up by drawing one off the screen as it would be drawn onto a target, which does nothing by default. A host draws every frame through it and names its renderer in one place. | A renderer |
+| `drawing` | The display list, as plain data, with the platform view slots it holds, their limits, which it checks in debug builds, and its split into the stretches between them, and `FrameRenderer`, the seam every renderer stands behind: draw this display list onto this target, where the target is pixels in memory for one renderer and a surface of the graphics card for another, and warm up by drawing one off the screen as it would be drawn onto a target, which does nothing by default. A host draws every frame through it and names its renderer in one place. | A renderer |
 | `drawing-skia` | Turning a display list into Skia's drawing calls and drawing them behind `FrameRenderer` (ADR 0020): onto pixels in memory with Skia's processor target, on the calling thread; with its feature `vulkan`, with Ganesh, Skia's engine for the graphics card, onto a Vulkan swapchain of our own on a window or a surface off the screen, on a graphics card or on the software driver, its Vulkan code, through `ash`, making the instance, the window's surface, the device and the swapchain; and with its feature `metal`, with Ganesh onto Metal textures, from one Skia context made from a Metal device and a command queue, with glyphs by Core Text. Ganesh is built only with its feature `metal` or `vulkan`. With `graphite-vulkan` or `graphite-metal` in their place, which only the Graphite comparison turns on, it draws with Graphite, Skia's newer engine, into a texture off the screen, and with either engine it times the main thread and the graphics card apart (`docs/tasks.md`, "The Graphite comparison"). Its module `warm_up` warms Ganesh up into a texture made as the window's surface is. The only crate that sees Skia. | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system: the bundled ones, and the platform's emoji font that the host names, sized as the platform sizes it. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | `window`, the one window of a desktop program on its platform's host: `host-linux` on Linux and `host-macos` on macOS, so that the program never checks the platform | Notebook types |
 | `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the rules for an app in a scroll view the host owns; the UTF-16 document; the key rule; child scroll views; drawing onto a Metal layer, and onto a second over the platform's selection views on iOS; the main thread's wake and the wake timer | Notebook types |
 | `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, the scene watcher a scenario tool is told of the scene by, and the frame watcher the measuring build is told of each frame by | Notebook types |
-| `host-linux` | The host for Linux, on winit: its window, drawn with Skia on the graphics card through `drawing-skia`'s Vulkan swapchain, the window's input and input methods, and the X11 clipboard | Notebook types |
+| `host-linux` | The host for Linux, on winit: its window, drawn with Skia on the graphics card through `drawing-skia`'s Vulkan swapchain, the window's input and input methods, and the X11 clipboard. With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing` for its tests, it times its own work around the app as parts of their own: taking the app's requests after each event and frame and after text it writes through the text input document, typing a key's text over the selection, its check for a wake from a thread, and `after_events` after each window event (rule 29; what it leaves untimed is in "What part timing leaves untimed" of `docs/speed-measurements.md`) | Notebook types |
 | `host-macos` | The host for macOS, on AppKit (ADR 0011): its window and `NSScrollView`, keys and text input, the pasteboard | Notebook types |
-| `host-shared` | What every host shares: the frame log, what a host does for a first use (`FirstUse`: a warm-up with the app's views, which `WarmUp` schedules one a step while the app is idle, and pipelines kept in the app's cache folder), the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard, haptics and key store traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
+| `host-shared` | What every host shares: the frame log, what a host does for a first use (`FirstUse`: a warm-up with the app's views, which `WarmUp` schedules one a step while the app is idle, and pipelines kept in the app's cache folder), the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard, haptics and key store traits, input method events and wheel deltas, wakes from another thread, and the time a thread itself has worked, read from the thread's processor clock through `rustix`, which each host offers its interface thread for the time limit on derived values through one function of its own (`offer_thread_working_time_to_time_limit`) | A platform's libraries but the thread's processor clock, through `rustix` |
 | `host-test` | The test host | A window |
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
@@ -74,19 +122,21 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-graphite-comparison` | The Graphite comparison off the screen: the app's real frame of a library on the test host, in a desktop window and on an iPhone's screen, drawn into a texture with the engine its feature names, Ganesh or Graphite, and timed; a program of its own, `graphite-comparison`, and a section of the measuring build. Empty without one of its features, so no build of the workspace builds it | Shipped code |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
 | `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images, or a renderer's own test images, `UPDATE_STORED_IMAGES` writes | A renderer |
-| `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
-| `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
+| `reactive-values` | The pull-only graph of the interface thread: the arena of values with its scopes and `Copy` handles, reactive values stamped by the graph's revision, derived values, worker values with the kit's one worker thread and their answering path through the host's wake, the dead read, the set-up rule, the bound that a value holds data, the check switch and the time limit on derived values, by the clock a host offers its thread (`docs/design/components.md`, "Reactive values") | Dependencies, threads but its worker thread, drawing |
+| `part-timing` | Timing the parts of a frame by name for the speed measurement, each part recorded inside the part it ran in, for whoever takes them. It sits at layer 0 so that the kit, `notebook-app` and the hosts can all reach it; the kit times a keystroke's handling and frame and its draining of requests, written text input among them, and, as steps inside a view marked `timed`, each view a pass of the layout or drawing visits there, `notebook-toolbar` marks the toolbar's views timed, `notebook-app` times drawing the notebook view inside each stamp, making the menu bar, the shell's steps of a frame's advance and those of typing over a range, `host-shared`'s frame log takes them, and the Linux host times taking the app's requests, typing a key's text over the selection, its check for a wake from a thread and `after_events`, and it and `host-driving`'s Linux driven window write them after each frame ("What part timing leaves untimed" in `docs/speed-measurements.md`). Built only behind its build switch, the feature `on` (rule 29); with it off, timing a part runs the part and nothing else. With it on, it also carries the clock its tests and those of the kit, the frame log, the Linux host and `notebook-app` set, since `part-timing`'s own tests take no crate of the workspace: `notebook-test-support` sits above `part-timing` and reaches it through the kit | Anything that runs with the switch off but the part itself |
+| `interface-kit` | The view tree, which lays views out through Taffy behind a style of its own, routes the pointer through them and draws each into a group, and the kit's app, which runs a tree as the app's side of the host contract and, behind its feature `part-timing`, times a keystroke's handling and frame and its draining of requests, written text input among them, and, in a view marked `timed`, each view a pass of the layout or drawing visits (rule 29): it applies actions to the app's model, stamps the model into reactive values, asks for a frame when a value a view reads changed, keeps the last frame while the model says so, and emits the slots of the platform's views where the host has them (`docs/design/components.md`). It holds the kit's views, such as the list, the menu, the text field, the dialog, the calendar and the bar of controls, with the keyboard's focus, the animation and the theme they share, and the descriptions by which a script finds a control. Its kit scroller, which a scroll view, or the shell for the notebook view's leaf, holds, turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, and momentum where the host has no scroller (ADR 0015). Its `SidePanelsPlace` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room, and its views `side_panels` and `panes`, the strip a finger pans, move what they hold by their groups' offsets alone (`docs/design/sidebars.md`). | Notebook types |
+| `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, the list numbering worked out from kinds and indents, and the plain values the sidebars show: the summaries of a note, a notebook, a note in Recently Deleted and a search hit. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
 | `notebook-store` | The tables and every database query but the sync engine's on its own tables. Turning rows into blocks and back. It talks to the database through a small interface of its own. The change queue, file parts and part work, by which another crate owns tables in the library file and reaches them on the storage thread (`docs/design/storage.md`). | A database driver, a statement that names a sync engine's table |
 | `notebook-store-sqlite` | SQLite, on the storage thread | Queries of its own |
-| `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier, and where a remote change is taken in, after saving the edits it meets. | Layout, drawing, platform types, a merge rule |
+| `notebook-library` | The open library in memory: which blocks are loaded, with a revision that says when they changed, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier, and where a remote change is taken in, after saving the edits it meets. | Layout, drawing, platform types, a merge rule |
 | `notebook-view` | The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops, the viewport offset and the viewport anchor. Pure arithmetic. | Text, drawing |
-| `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators | Input handling |
+| `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators. A block's layout keeps what the block last drew | Input handling |
 | `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, edge scrolling while selecting and list drag. The interface model and the one function that applies an action to it (ADR 0014). It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
-| `notebook-toolbar` | The toolbar, built from interface kit controls that name actions | Another part's state |
-| `notebook-notes-sidebar` | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from interface kit controls that name actions (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
-| `notebook-info-sidebar` | What the info sidebar shows: where each note's header sits beside its note, and the header's lines (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
-| `notebook-app` | Puts the parts together and implements the app side of the host contract: routes input to the gestures and controls that turn it into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
+| `notebook-toolbar` | The toolbar, built from the interface kit's views, whose presses send actions | Another part's state |
+| `notebook-notes-sidebar` | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the interface kit's views, whose presses send actions (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
+| `notebook-info-sidebar` | What the info sidebar shows, as views: where each note's header sits beside its note, and the header's lines (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
+| `notebook-app` | Puts the parts together as the kit's app: the root's set-up, the stamping of the interface model, the handling of news about the app, the notebook view's leaf, and the shell, which turns input into actions, applies them, and carries out the edits and asks they give back. With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing` for its tests, it times drawing the notebook view inside each stamp, making the menu bar, the shell's steps of a frame's advance, and the shell's steps of typing over a range, reading the selection, waiting for storage and applying the typed text, and the kit times each of the toolbar's views that a pass of the layout or drawing visits (rule 29). The only crate that sees all of them. | Platform calls |
 | `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
 | `notebook-sync-contract` | The sync contract: the messages between the app and whatever syncs it, the sync status, the key store requests, and the app's end, `SyncEngine`, over a `SyncEngineLink` (ADR 0019). Not a crate of the engine. | Behaviour, an engine's types, the host contract |
 | `notebook-merge` | The merge rules of sync: a notebook, a note and a block merged three ways against the copy last agreed, both versions of overlapping text kept as two blocks, formats for each character, the deleted state, numbered notebook names and the order key kept by the smaller id. Pure values, used by `notebook-sync` alone (`docs/design/sync.md`, "Merge rules"). | Storage, the network, payloads |
@@ -125,7 +175,7 @@ A crate depends only on crates in a lower layer.
 3  notebook-editor     notebook-drawing     interface-kit    notebook-sync
 2  notebook-library    notebook-view        text-layout     host-contract    notebook-sync-contract
 1  notebook-editing    notebook-store       notebook-merge    drawing
-0  notebook-model      geometry         sync-protocol
+0  notebook-model      geometry         sync-protocol    reactive-values    part-timing
 
 adapters, used only by layer 6 and by tests:
    host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-skia    notebook-store-sqlite    notebook-sync-net
@@ -151,13 +201,14 @@ the sync engine.
    `host-driving`; `ash`, the Vulkan binding, in `drawing-skia` alone, reaching the Linux hosts only through it;
    Skia in `drawing-skia` alone; Apple bindings in `host-apple`, `host-macos`, `host-ios`, `host-driving`,
    `host-ios-scenarios` and `notebook-measuring-build`, Metal's in `drawing-skia` too, and in `host-linux` only as
-   the windowing libraries reach them; the SQLite driver in
-   `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
-   `sync-protocol`, and in `notebook-sync`, `notebook-sync-net` and the test-only `sync-test-server`, which reach
-   them only through it; the network libraries, ureq, tungstenite, rustls and ring, in `notebook-sync-net`. All but
-   `text-layout` and `sync-protocol` are adapters or test-only, so those heavy libraries and the Notebook code are
-   two trees that meet only in the programs and the tests, which keeps builds fast. `sync-protocol`'s libraries
-   are Rust alone and small, and it sits at layer 0 so that the server in tests and the client share it.
+   the windowing libraries reach them; the SQLite driver in `notebook-store-sqlite`; the text layout library in
+   `text-layout`; Taffy, the layout library of views, in `interface-kit` alone, pinned to one release; the
+   cryptography and JSON libraries in `sync-protocol`, and in `notebook-sync`, `notebook-sync-net` and the test-only
+   `sync-test-server`, which reach them only through it; the network libraries, ureq, tungstenite, rustls and ring,
+   in `notebook-sync-net`. All but `text-layout`, `interface-kit` and `sync-protocol` are adapters or test-only, so
+   those heavy libraries and the Notebook code are two trees that meet only in the programs and the tests, which
+   keeps builds fast. `sync-protocol`'s libraries and Taffy are Rust alone and small; `sync-protocol` sits at layer 0
+   so that the server in tests and the client share it, and no Taffy type shows in `interface-kit`'s interface.
    Skia's Graphite engine is built only behind the Graphite comparison's build switch, the features
    `graphite-vulkan` and `graphite-metal`: with no build switch on, nothing in the workspace's build turns on
    Graphite in skia-safe or skia-bindings, so no crate of the app or the hosts carries it
@@ -183,15 +234,15 @@ the sync engine.
 10. Comments are only `///` docs on public items, the `//!` doc at the top of a crate's root file (a library's
     `lib.rs`, a program's `main.rs` or `src/bin` file, a test program's `tests/main.rs`, a build script's `build.rs`), which `missing_docs` asks
     for, and `// SAFETY:` notes on `unsafe` blocks. A `//!` anywhere else fails.
-11. Only the interface kit talks to the host about scrolling. Every region that scrolls is an
-    `interface_kit::ScrollView`, so no crate but the kit crates, the adapters, the test-only crate and the tools
+11. Only the interface kit talks to the host about scrolling. Every region that scrolls is moved by an
+    `interface_kit::KitScroller`, so no crate but the kit crates, the adapters, the test-only crate and the tools
     names a host's scroller: `Scroller`, `SetScroller`, `RemoveScroller` or `ScrollerMoved` (ADR 0015).
 12. The app sees sync only through the sync contract. A crate of the sync engine, listed under `sync-engine` in
     `layers.toml`, is depended on only by the engine's other crates, by the programs and tools of the top layer,
     which make the engine and hand the app its end, and by the test-only crates, in tests too. So the app, the
     library, the editor and the sidebars cannot name the engine's server, its merge or its tables, and another
     engine can take its place without changing them (ADR 0019).
-13. A script under `tools/` or `.githooks/` runs a heavy cargo command (`build`, `check`, `clippy`, `doc`, `run`,
+13. A script under `tools/` runs a heavy cargo command (`build`, `check`, `clippy`, `doc`, `run`,
     `test`, `bench`, `nextest`, `xtask`, `rustc`, `rustdoc`, `fix`, `install`, `miri`, and their one-letter
     forms) only inside livetree's queue, so no build of a script takes the machine from the other agents. A command
     is inside it when it is given to `livetree task ... --`, when its script is the command of a task in `.ltconf`
@@ -203,8 +254,8 @@ the sync engine.
     not. A `--version` and the light commands, such as `fmt`, `vendor` and `metadata`, may run anywhere.
 14. No text file git tracks holds a conflict marker: a line that starts with seven `<`, `>` or `|` and then a space
     or nothing, or a line of exactly seven `=`. Such a line in a Markdown file right under a line of text underlines
-    a heading, so the check passes it there; the markers around it still fail. `cargo xtask check --docs` runs it,
-    so a push of only Markdown files is checked too.
+    a heading, so the check passes it there; the markers around it still fail. `cargo xtask check --docs` runs it
+    too, with the checks that read Markdown alone.
 15. Each task in `.ltconf` has its row in `docs/tasks.md`: a table row whose first cell names `livetree task
     <task>`, or, for a task named `<family>-<rest>`, the row of `livetree task <family>` naming the task in a code
     span, as the `speed` row names `speed-typing`. Each `livetree task <task>` that a table of `docs/tasks.md` or
@@ -231,9 +282,9 @@ the sync engine.
     which hold the owner's real notes. That file is the one list: `notebook-store` builds `app_data_folders_holding`
     from it, and the guards `tools/protected-data-folders.sh` and `tools/protected_data_folders.py` read it to refuse a
     path in a protected data folder by its text or through links; the shell guard also refuses a path with `..` in it.
-    The check `protected-data-folders` fails where code under `tools/`, `.githooks/`, `xtask/`, `crates/` or `apps/`,
-    outside comments and Markdown, names such a folder: any of the old apps' starts, or the start the app's identifier
-    shares written as a folder in a path. It also fails where a `.sh` or `.py` script under `tools/` names a data home,
+    The check `protected-data-folders` fails where code under `tools/`, `xtask/`, `crates/`, `apps/` or
+    `.github/workflows/`, outside comments and Markdown, names such a folder: any of the old apps' starts, or the start
+    the app's identifier shares written as a folder in a path. It also fails where a `.sh` or `.py` script under `tools/` names a data home,
     a data folder, a library file, a key store, the sync server's address file or a folder it is given with a
     default under `/var/tmp`, and neither sources the shell guard
     and calls it nor imports the Python one; whether it passes each path to the guard is left to review. A tool that
@@ -293,6 +344,41 @@ the sync engine.
     `waits on` or `put off`, outside the words `docs/not-yet.md`, holds `(docs/not-yet.md, "<words>")`, and
     the words, at least 3 of them, in any case and spacing, are inside one cell of a row of that file's tables; a reason that names words no row holds
     fails too. Other words for putting something off are left to review (`docs/not-yet.md`).
+27. Screen code keeps a handle only in its own scope's closures, its props and its children, and screen code is
+    functions (ADR 0021). Screen code is the crates `layers.toml` lists under `screen-crates`: the three screen
+    crates, `notebook-app` and `host-test-apps`. The check `handle-escapes` reads the written types of their `src/`
+    and fails on a handle (`Reactive`, `Derived`, `Worker` or `Mapped`) inside `RefCell`, `Cell`, `OnceCell`,
+    `OnceLock`, `LazyLock`, `Rc`, `Arc`, `Weak`, `Mutex`, `RwLock`, a collection, an array, a slice or another handle,
+    written as a type or a turbofish; in a field of a type whose name ends in `Model` or
+    `Action`; in a `static` or a `thread_local!`; on a type that implements the kit's leaf trait, `Leaf`; and on a
+    call of the kit's own `new_for_kit`, `derived_for_kit`, `get_untracked_for_kit` or `set_up_in_scope_for_kit`,
+    which make and read values that need not be `Send` and set a view up later in its scope. A `Mapped` handle is a
+    handle with a plain function and holds its source, so it passes where a handle does. A return type and the
+    arguments of a callback type such as `dyn Fn(Reactive<u32>)` are not read, so a helper that makes values in its
+    caller's scope and returns their handles is allowed, as long as it writes no holder of handles in its body, such
+    as a `let rows: Vec<Reactive<u32>>`, which fails there as anywhere.
+    The notebook view's leaf, the one leaf outside the kit, is in `notebook-app`, with one line in `exceptions.txt`
+    for it. A handle whose type is inferred, behind a type alias or a renamed
+    import, a handle inside a type of the crate's own held in a holder, and a holder in a return type are not seen
+    (`docs/not-yet.md`).
+28. The crates on the interface thread do no blocking work. A crate `layers.toml` lists under `no-blocking-work`,
+    `reactive-values`, `part-timing`, `interface-kit` and the three screen crates, depends on no crate under `blocking-work`,
+    `notebook-store`, `notebook-store-sqlite`, `notebook-library` and `notebook-sync-net`, directly or through
+    another crate, in its tests too; and its `src/` names no `std::fs`, `std::net`, `unix::fs`, `unix::net` or `thread::sleep`,
+    following a renamed or glob import of `std` or `std::thread`. Such work goes
+    to a worker value or to the storage thread. `notebook-app`, which owns the storage thread, is not covered, and
+    the waits it makes on the interface thread are listed in `docs/not-yet.md`, as is what the check does not read.
+29. Part timing is built only behind its build switch: the workspace's build with each crate's default features,
+    its tests included, never turns on `part-timing`'s feature `on`. `notebook-desktop`'s feature `part-timing`
+    turns it on, which the speed measurement's build (`build_programs` in `xtask/src/speed/measuring.rs`) turns on
+    in a cargo call of its own. `interface-kit`'s, `host-shared`'s, `host-linux`'s and `notebook-app`'s features
+    `part-timing` turn it on too, for their own tests alone, and only `livetree task verify` turns those on. `verify`
+    runs clippy and the tests of `part-timing` with `on`, and of `interface-kit`, `host-shared`, `host-linux` and
+    `notebook-app` with their features, each in a cargo call of its own. Those crates time their parts with the switch
+    alone, not with their own features, so the speed measurement's build times them through `notebook-desktop`'s
+    feature, which turns the switch on for every crate in the build. So no shipped build times a part, and with the
+    switch off `time_part`, `time_part_and_its_steps` and `time_step` only call the part or the step. That no crate
+    but these five has a feature that turns it on is left to review.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
@@ -314,12 +400,16 @@ screen:
    needs blocks that are not loaded, it changes nothing and says which, and `notebook-app` reads them and applies it
    again.
 4. `notebook-app` carries out what came back. `notebook-library` applies the patch, records the undo step, marks
-   the blocks unsaved and schedules a save.
+   the blocks unsaved and schedules a save. Then the kit's app stamps the interface model: it writes each field into
+   its reactive value, and a value whose field did not change stays as it was (`docs/design/interface-model.md`,
+   "The model's reactive values").
 5. `text-layout` lays out the changed block, and `notebook-view` updates its note height and the block tops below
    it.
 6. Before drawing, `notebook-app` advances what moves with time: momentum, edge scrolling, a list drag's slides,
-   the reads around the viewport, the toolbar's place. Then `notebook-drawing` builds display lists from the models
-   and the view without changing them, and the host presents one frame.
+   the reads around the viewport, the toolbar's place, and the model is stamped again. Then the kit draws the view
+   tree: a view's measuring and drawing are derived values, worked out again only when a value they read changed,
+   and the kit asks the host for a frame only then. The notebook view's leaf in that tree draws through
+   `notebook-drawing` from the models and the view without changing them, and the host presents one frame.
 7. Later, on the storage thread, `notebook-store` writes the unsaved blocks.
 
 Undo is an action too, and applies an inverse patch at step 4. Sync will arrive at step 4 too: the sync engine
@@ -342,8 +432,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
   same path, so it gets input methods the same way the editor does.
 - **Scrolling.** A host that has its own momentum scrolling keeps one platform scroller for each scroller the app
   names, and reports where each is. Otherwise the shared code supplies the momentum. Either way, only the app moves
-  a scroller on its own initiative, and each such move says how it is applied. The interface kit's scroll view
-  hides which of the two a host does, and nothing else in the app talks to the host about scrolling
+  a scroller on its own initiative, and each such move says how it is applied. The kit scroller hides which of the
+  two a host does, and nothing else in the app talks to the host about scrolling
   (`docs/design/scroll-view.md`, ADR 0015).
 - **Host services answer by message.** Anything that answers later, such as a file dialog, is a request out and an
   event back, which keeps the app predictable under test.
@@ -356,10 +446,18 @@ Time and randomness are passed in from outside, so a test can run the whole path
   alone; the app's list is in one module of `notebook-app`, the scheduling in `host-shared`'s `warm_up`, and the
   drawing behind `FrameRenderer::warm_up`. Removing the warm-up removes the two methods and every place that serves
   them:
-  - `notebook-app`: `sidebars/warm_up.rs` with `sidebars/warm_up/`, the forwarders to it in `notebook_app.rs` and `drift_log.rs`, and
-    `keep_note_list_in_place_showing`'s sample notes in `note_list.rs`, and `toolbar_width`'s widening to
-    `pub(super)` in `toolbar.rs`; `notebook-test-support`'s forwarder in
-    `watched_app.rs`; and `TestHost::warm_up` in `host-test`.
+  - `notebook-app`: `shell/sidebars/warm_up.rs` with `shell/sidebars/warm_up/`, the call to it in `notebook_app.rs`,
+    `notebook_app/warm_up_dialog.rs`, `RootValues::warm_up_dialog` and its dialog over the views of `root` in
+    `notebook_app.rs`, its stamp in `notebook_app/stamping.rs`, `ShownSidebars::warm_up_dialog` in
+    `shell/sidebars.rs`, the forwarder in `drift_log.rs`,
+    `keep_note_list_in_place_showing`'s sample notes in `shell/note_list.rs`,
+    `KeptFrame`'s `Clone` in `shell/kept_frame.rs`, and `toolbar_width`'s widening to `pub(super)` in
+    `shell/toolbar.rs`; `interface-kit`'s `view_tree/kit_app/warming_up.rs` (`KitApp::warm_up_display_list`), which
+    draws the kit's views for it, and `view_tree/still_views.rs` with `view_tree/node/still_looks.rs` (`StillViews`), which
+    draw a bar hovered, held or scrolled with no events, `KitScroller::name`, `NodeScroller::is_named`,
+    `NodeLayering::declare_none` and `with_frame_time`; `notebook-toolbar`'s `still_toolbar_bar` and
+    `Toolbar::control_names`; `notebook-test-support`'s forwarder in `watched_app.rs`; and `TestHost::warm_up` in
+    `host-test`.
   - `host-shared`: `warm_up.rs` (`WarmUp`) and `FrameLog::warm_up_drawn`.
   - The hosts: `host-linux`'s `event_loop/warming_up.rs`, `WindowHost::warm_up_display_list`,
     `WindowDrawing::warm_up`, the call to `RendererPreparation::for_warm_up` in `WindowDrawingPreparation::start`
@@ -384,19 +482,40 @@ Time and randomness are passed in from outside, so a test can run the whole path
 
 ## The interface kit
 
-- **Small and retained.** A tree of controls with layout, hit testing, focus and animation. It is not a general
-  framework (ADR 0009).
-- **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A control
+- **A tree of views set up by functions** (ADR 0021, `docs/design/components.md`). A screen, a component or a row is
+  a plain function that runs once, its set-up, and returns a view built from the kit's builders. The kit keeps the
+  views in a tree between frames, lays it out by Taffy through a style type of its own, routes pointers, scrolls,
+  keys, the focus, text input, hit kinds and descriptions through it, and draws it in order. Leaves with logic of
+  their own sit behind one trait, which no screen implements. It is a small framework of our own, built for this app
+  and generalised no further until a second app exists.
+- **What a view shows comes from reactive values** in `reactive-values`: an arena on the interface thread, whose
+  values belong to scopes and are named by `Copy` handles. A view's measuring and drawing are derived values, run
+  again only when something they read changed, so nothing tells a view to draw again. A read of a value whose scope
+  was dropped panics, naming the value, where it was made, where it was read and the scope.
+- **Handles stay in their scope.** A value holds only `Send` data, and the app's action type is `Send`, so no handle
+  is kept in a value or an action. A component is set up by a plain `fn` given `Copy` props, values are made only
+  during a set-up, and a view mounted away from its opener belongs to the opener's scope. Rule 27 keeps screen code
+  from keeping a handle anywhere else, and rule 28 keeps blocking work off the interface thread.
+- **State lives beside the screen that owns it** when it belongs to that screen alone: a store in the screen's scope,
+  changed only by its own actions, sending actions only up. What is saved, synced or undone, and what more than one
+  screen shares, stays in the interface model (`docs/design/components.md`, "Stores").
+- **Every view draws into a group with its offset**, and only a view that declares a layer gives its group a key and
+  a content number.
+- **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A view
   reads the theme and never a literal value.
-- **One place per control.** A part of the app never draws its own button.
+- **One place per view.** A part of the app never draws its own button.
 
 ## Threads and launch
 
-Two threads, two more when the program syncs, and no async runtime (ADR 0008):
+Two threads, a third once a worker value is made, two more when the program syncs, and no async runtime
+(ADR 0008):
 
 - **Interface thread:** the host's main thread. The open library, the editor, layout and display lists live here.
 - **Storage thread:** owns the one database connection. Requests go in and replies come back as messages. A file
   part's crate sends it part work on the same channel, which answers by itself (`docs/design/storage.md`).
+- **Worker thread:** the interface kit's, in `reactive-values`, started by the first worker value that runs on it, not at launch. It
+  runs pure computation for worker values one piece at a time and answers through the host's wake
+  (`docs/design/components.md`, "Worker values").
 - **Sync thread** and **socket thread**, in `notebook-sync-net`, only when the program has a sync server's address:
   the first runs the rounds, blocking on each request, and the second blocks reading the WebSocket
   (`docs/design/sync.md`, "The sync thread").
@@ -474,6 +593,7 @@ before the change, and the app treats it as another app's: any folder whose name
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios`, `notebook-measuring-build` |
 | Metal, for Skia's Ganesh engine on the Mac and the iPhone | objc2-metal: the device and the command queue in `drawing-skia`, which draws onto a texture its caller gives it, and presenting a layer's drawable after Skia's commands in `host-apple` | `drawing-skia`, `host-apple` |
+| The time a thread itself has worked, for the time limit on derived values | rustix's `clock_gettime` of the thread's processor clock, safe Rust over the platform's call on Linux, Android and the Apple platforms | `host-shared` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 | Sync's cryptography | p256 (ECDSA), aes-gcm, hkdf and sha2 of RustCrypto, Rust alone so that they compile for the web and Android | `sync-protocol` |
 | Sync's JSON | serde_json, on serde | `sync-protocol` |

@@ -1,0 +1,31 @@
+# On the iPhone a finger held on a note list row until the row's menu opens, then moved sideways, leaves the strip
+# where it lies: a pan may not start while a menu shows, and the hold that opened the menu took the touch from the
+# strip.
+
+note
+  body "Monday"
+note
+  body "Tuesday"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+finger down at 300 118
+wait 500 ms
+refresh
+expect menu "Monday" holds menu item "Duplicate", menu item "Delete" destructive
+finger moves to 280 118
+finger moves to 200 118
+refresh
+expect strip offset 400
+finger up at 200 118
+wait 1000 ms
+refresh
+expect strip offset 400
+expect menu "Monday" holds menu item "Duplicate", menu item "Delete" destructive

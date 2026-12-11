@@ -1,25 +1,22 @@
 use drawing_skia::Image;
 use geometry::{Rect, whole_pixels_at_most};
 use interface_kit::{ControlDescription, DescribesControls};
-use notebook_toolbar::{FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU};
+use notebook_toolbar::{FINGER_CONTROLS, MORE_MENU, MOUSE_CONTROLS, OPEN_EDIT_MENU};
 
 use crate::script::expectations::DevicePixelRect;
 
 use super::ScriptRun;
 
 const NEW_NOTE_CONTROL: &str = "new note";
-const TOOLBAR_CONTROL: &str = "toolbar";
-const MORE_MENU_CONTROL: &str = "more menu";
+pub(super) const TOOLBAR_CONTROL: &str = "toolbar";
 
 impl ScriptRun {
     pub(super) fn described_control_rect(&self, name: &str) -> Option<Rect> {
         self.control_rect_in_descriptions(name).or_else(|| {
-            (name == NEW_NOTE_CONTROL)
-                .then(|| self.host.app().drawn_controls())
-                .into_iter()
-                .flatten()
-                .find(|(action_name, _)| *action_name == name)
-                .map(|(_, rect)| rect)
+            self.host
+                .app()
+                .drawn_new_note_control()
+                .filter(|_| name == NEW_NOTE_CONTROL)
         })
     }
 
@@ -41,7 +38,7 @@ impl ScriptRun {
             .iter()
             .find(|description| match name {
                 NEW_NOTE_CONTROL => description.id.control == NEW_NOTE_CONTROL,
-                OPEN_EDIT_MENU => parent_is(description, MORE_MENU_CONTROL),
+                OPEN_EDIT_MENU => parent_is(description, MORE_MENU),
                 _ => {
                     parent_is(description, TOOLBAR_CONTROL)
                         && Some(description.label.as_str()) == toolbar_label

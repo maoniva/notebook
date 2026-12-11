@@ -26,28 +26,87 @@ fn run_driver(arguments: &[&Path]) -> Output {
         .expect("the driver runs")
 }
 
-#[test]
-fn a_script_for_another_host_is_not_run_and_says_so() {
-    let output_folder = new_output_folder("another-host");
-    let script = Path::new(SCRIPTS_FOLDER).join("no-caret-drawn-when-host-draws.script");
+fn assert_not_run(script: &Path, output_folder_name: &str, reason: &str) {
+    let output_folder = new_output_folder(output_folder_name);
 
-    let output = run_driver(&[&script, &output_folder]);
+    let output = run_driver(&[script, &output_folder]);
 
     assert_eq!(output.status.code(), Some(3));
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        format!(
-            "{}: not run: the script runs under the host abilities of ios, which this host does not have\n",
-            script.display()
-        )
+        format!("{}: not run: {reason}\n", script.display())
     );
     assert!(!output_folder.exists());
 }
 
+fn assert_script_written_for_linux_rather_than_a_stored_ios_one_not_run(name: &str, step: &str) {
+    let script_folder = new_output_folder(&format!("{name}-script"));
+    std::fs::create_dir_all(&script_folder).expect("the script's folder is made");
+    let script = script_folder.join(format!("{name}.script"));
+    std::fs::write(
+        &script,
+        format!(
+            "library small\nhost linux desktop\napp area 1200 by 800\nlaunched at 2026-11-22 09:00:00\n\nrefresh\n{step}\n"
+        ),
+    )
+    .expect("the script is written");
+
+    assert_not_run(
+        &script,
+        name,
+        &format!("the script's step \"{step}\" is one only the test host can take"),
+    );
+    std::fs::remove_dir_all(&script_folder).expect("the script's folder is removed");
+}
+
+#[test]
+fn a_script_for_another_host_is_not_run_and_says_so() {
+    assert_not_run(
+        &Path::new(SCRIPTS_FOLDER).join("no-caret-drawn-when-host-draws.script"),
+        "another-host",
+        "the script runs under the host abilities of ios, which this host does not have",
+    );
+}
+
 #[test]
 fn a_script_on_a_page_of_the_kits_controls_is_not_run_and_says_so() {
-    let output_folder = new_output_folder("controls-page");
-    let script = Path::new(SCRIPTS_FOLDER).join("dialog-asks-for-a-name.script");
+    assert_not_run(
+        &Path::new(SCRIPTS_FOLDER).join("dialog-asks-for-a-name.script"),
+        "controls-page",
+        "the script runs on a page of the kit's controls, which only the test host shows",
+    );
+}
+
+#[test]
+fn a_script_with_a_finger_step_is_not_run_as_one_only_the_test_host_takes() {
+    assert_not_run(
+        &Path::new(SCRIPTS_FOLDER)
+            .join("a-finger-pressed-on-a-desktop-sidebar-s-bare-fill-hides-the-toolbar.script"),
+        "finger-step",
+        "the script's step \"finger down at 1100 780\" is one only the test host can take",
+    );
+}
+
+#[test]
+fn a_linux_script_tapping_a_control_is_not_run_as_one_only_the_test_host_takes() {
+    assert_script_written_for_linux_rather_than_a_stored_ios_one_not_run(
+        "tap-a-control",
+        "tap button \"Bold\"",
+    );
+}
+
+#[test]
+fn a_linux_script_putting_a_finger_down_on_a_control_is_not_run_as_one_only_the_test_host_takes() {
+    assert_script_written_for_linux_rather_than_a_stored_ios_one_not_run(
+        "finger-down-on-a-control",
+        "finger down on button \"Bold\"",
+    );
+}
+
+#[test]
+fn a_script_kept_on_the_test_host_is_not_run_and_says_so() {
+    let output_folder = new_output_folder("kept-on-the-test-host");
+    let script = Path::new(SCRIPTS_FOLDER).join("scroll-large-library-to-start.script");
 
     let output = run_driver(&[&script, &output_folder]);
 
@@ -55,7 +114,7 @@ fn a_script_on_a_page_of_the_kits_controls_is_not_run_and_says_so() {
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
         format!(
-            "{}: not run: the script runs on a page of the kit's controls, which only the test host shows\n",
+            "{}: not run: the script's scene keeps it on the test host\n",
             script.display()
         )
     );
@@ -64,21 +123,12 @@ fn a_script_on_a_page_of_the_kits_controls_is_not_run_and_says_so() {
 
 #[test]
 fn a_script_asking_for_reduced_motion_is_not_run_and_says_so() {
-    let output_folder = new_output_folder("reduced-motion");
-    let script = Path::new(SCRIPTS_FOLDER)
-        .join("sidebars-open-and-close-at-once-with-reduced-motion.script");
-
-    let output = run_driver(&[&script, &output_folder]);
-
-    assert_eq!(output.status.code(), Some(3));
-    assert_eq!(
-        String::from_utf8_lossy(&output.stdout),
-        format!(
-            "{}: not run: the script's scene asks for reduced motion, which this host's preferences do not set\n",
-            script.display()
-        )
+    assert_not_run(
+        &Path::new(SCRIPTS_FOLDER)
+            .join("sidebars-open-and-close-at-once-with-reduced-motion.script"),
+        "reduced-motion",
+        "the script's scene asks for reduced motion, which this host's preferences do not set",
     );
-    assert!(!output_folder.exists());
 }
 
 #[test]
@@ -220,4 +270,70 @@ fn typing_into_or_tracing_a_library_file_in_the_apps_own_data_folder_is_refused_
         (Some(1), refusal.into())
     );
     assert!(!folder.exists());
+}
+
+fn run_script_on_libraries_made_once(script: &Path, libraries_folder: &Path) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_notebook-script-driver"))
+        .args([script, &new_output_folder("libraries-made-once-output")])
+        .env_clear()
+        .env("NOTEBOOK_GENERATED_LIBRARIES_FOLDER", libraries_folder)
+        .output()
+        .expect("the driver runs");
+    assert_eq!(output.status.code(), Some(1));
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn a_script_runs_on_a_copy_of_its_library_made_once_for_the_run_and_fails_when_there_is_none() {
+    let folder = new_output_folder("libraries-made-once");
+    let script = Path::new(SCRIPTS_FOLDER).join("small-library-first-frame.script");
+    let small_library = folder.join("small.sqlite");
+
+    let missing_library_output = run_script_on_libraries_made_once(&script, &folder);
+    notebook_test_support::make_generated_library(
+        &notebook_test_support::Recipe::SMALL,
+        &small_library,
+    )
+    .expect("the small library is made");
+    let made_once = std::fs::read(&small_library).expect("the small library is read");
+    let copied_library_output = run_script_on_libraries_made_once(&script, &folder);
+
+    assert_eq!(
+        missing_library_output,
+        format!(
+            "{}:8: the library cannot be made: {}: No such file or directory (os error 2)\n",
+            script.display(),
+            small_library.display()
+        )
+    );
+    assert!(
+        copied_library_output.starts_with(&format!(
+            "{}:8: the window cannot be opened",
+            script.display()
+        )),
+        "{copied_library_output}"
+    );
+    assert_eq!(
+        std::fs::read(&small_library).expect("the small library is read"),
+        made_once
+    );
+}
+
+#[test]
+fn a_library_made_once_in_the_apps_own_data_folder_is_refused() {
+    let folder = new_output_folder("libraries-made-once-protected");
+    let stand_in_data_folder = folder.join("share/com.maoniva.notebook");
+    let script = Path::new(SCRIPTS_FOLDER).join("small-library-first-frame.script");
+
+    let output = run_script_on_libraries_made_once(&script, &stand_in_data_folder);
+
+    assert_eq!(
+        output,
+        format!(
+            "{}:8: the library cannot be made: {} is inside an app's data folder, where a generated library is \
+             never written\n",
+            script.display(),
+            stand_in_data_folder.join("small.sqlite").display()
+        )
+    );
 }

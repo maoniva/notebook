@@ -1,0 +1,36 @@
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use reactive_values::Readable;
+
+use crate::view_tree::node::rows::check_row_key;
+use crate::view_tree::node::{Layouts, Mounting, Node};
+
+impl<A: Clone + 'static> Node<A> {
+    pub(super) fn update_keyed_views(&mut self, layouts: &mut Layouts, mounting: Mounting) {
+        let Some(keyed) = &self.keyed else {
+            return;
+        };
+        let source = Rc::clone(&keyed.source);
+        let keys = keyed.keys.get();
+        let mut kept: HashMap<u64, Self> = self
+            .children
+            .drain(..)
+            .filter_map(|view| view.row_key.map(|key| (key, view)))
+            .collect();
+        let mut placed: Vec<(usize, Self)> = Vec::with_capacity(keys.len());
+        for (index, key) in keys.into_iter().enumerate() {
+            check_row_key(source.list_name(), key, &placed);
+            let view = kept
+                .remove(&key)
+                .unwrap_or_else(|| self.mount_row(&source, index, key, mounting));
+            source.write_row_data(index, key);
+            placed.push((index, view));
+        }
+        for (key, gone) in kept {
+            source.forget_row(key);
+            gone.forget_layout(layouts, &mut self.removed_scroller_requests);
+        }
+        self.children = placed.into_iter().map(|(_, view)| view).collect();
+    }
+}

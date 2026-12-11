@@ -9,21 +9,48 @@ use std::path::Path;
 use notebook_store::Save;
 use notebook_sync_contract::ToApp;
 
-use crate::generated_library::make_library_file;
+use crate::generated_library::{copy_library_file, make_library_file};
 use crate::script::run::{DeviceSync, ScriptRun};
+use crate::script::steps::BlockName;
 use crate::script::sync_steps::SyncStep;
 use crate::sync_harness::{AppSide, RoundDone, RoundEnd};
 
 impl ScriptRun {
+    pub(super) fn remote_change_of_text(
+        &mut self,
+        block: BlockName,
+        text: &str,
+    ) -> Result<ToApp, String> {
+        let block = self.names.block(block)?;
+        self.scripted_sync
+            .as_mut()
+            .ok_or("the scene's app syncs through no scripted sync engine")?
+            .change_of_block_text(block, text)
+    }
+
+    pub(super) fn send_remote_change(&mut self, change: ToApp) -> Result<(), String> {
+        self.scripted_sync
+            .as_ref()
+            .ok_or("the scene's app syncs through no scripted sync engine")?
+            .send(change);
+        self.take_engine_message();
+        Ok(())
+    }
+
+    fn take_engine_message(&mut self) {
+        self.host.pass_thread_wakes();
+        self.take_requests();
+    }
+
     pub(super) fn take_sync_step(&mut self, step: &SyncStep) -> Result<(), String> {
         match step {
             SyncStep::ExpectSyncStatus(expected) => {
-                let line = self.host.app().sync_status_line();
-                if line == expected.as_deref() {
+                let status = self.host.app().sync_status();
+                if status == *expected {
                     Ok(())
                 } else {
                     Err(format!(
-                        "expected the sync status line {expected:?}, but it is {line:?}"
+                        "expected the sync status {expected:?}, but it is {status:?}"
                     ))
                 }
             }
@@ -32,8 +59,7 @@ impl ScriptRun {
                     "the scene names no scripted sync engine, as in \"sync engine scripted\"",
                 )?;
                 engine.send(ToApp::Status(*status));
-                self.host.pass_thread_wakes();
-                self.take_requests();
+                self.take_engine_message();
                 Ok(())
             }
             SyncStep::Server(_) => Err(
@@ -50,14 +76,8 @@ impl ScriptRun {
                 }
             }
             SyncStep::RemoteChangePutsText { block, text } => {
-                let block = self.names.block(*block)?;
-                self.scripted_sync
-                    .as_mut()
-                    .ok_or("the scene's app syncs through no scripted sync engine")?
-                    .put_block_text(block, text)?;
-                self.host.pass_thread_wakes();
-                self.take_requests();
-                Ok(())
+                let change = self.remote_change_of_text(*block, text)?;
+                self.send_remote_change(change)
             }
             SyncStep::ExpectLibraryKeys(expected) => self.check_library_keys(*expected),
             SyncStep::ExpectRoundStatuses(expected) => self.check_round_statuses(expected),
@@ -106,7 +126,7 @@ impl ScriptRun {
         }
         let app = self.host.app();
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
-        self.names.follow(&notes, app.loaded_run());
+        app.with_loaded_run(|run| self.names.follow(&notes, run));
         Ok(done)
     }
 
@@ -205,14 +225,20 @@ pub struct DeviceStart<'a> {
 
 /// Makes the library file at `path`: the scene's, `save`, for a run of one device, for the device that holds it
 /// first, which then starts a library and pushes it, and for a device that starts apart, which syncs nothing before
-/// its app launches; a new file, which joins the library and pulls it, for every other device.
+/// its app launches; a new file, which joins the library and pulls it, for every other device. The scene's library is
+/// a copy of `made_once` when that names the file of its recipe made once for the run.
 pub fn prepared_library(
     save: Save,
+    made_once: Option<&Path>,
     path: &Path,
     device: Option<DeviceStart<'_>>,
 ) -> Result<Option<DeviceSync>, String> {
     let made = |save| {
-        make_library_file(save, path)
+        made_once
+            .map_or_else(
+                || make_library_file(save, path),
+                |made_once| copy_library_file(made_once, path),
+            )
             .map_err(|error| format!("the library cannot be made: {error}"))
     };
     let Some(DeviceStart {

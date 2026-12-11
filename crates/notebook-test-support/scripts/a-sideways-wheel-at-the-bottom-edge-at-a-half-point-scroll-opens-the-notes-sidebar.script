@@ -1,0 +1,21 @@
+# The notebook view's leaf is drawn shifted up by the part of a point the host's scroller lies past a whole
+# point, so it leaves a band of the app area that thin along the bottom; a sideways wheel there still reaches the
+# notebook view's scroll and opens the notes sidebar.
+library small
+host macos desktop
+app area 1200 by 800 at scale 2
+launched at 2026-11-22 09:00:00
+
+refresh
+move scroller notebook by -0.5 settled
+refresh
+
+scroll 80 pixels left at 600 799.75
+expect handled
+wait 600 ms
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

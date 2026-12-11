@@ -1,0 +1,125 @@
+# On the iPhone the note list bounces in the host's scroller. This guards the app's side of the bounce: pulled past
+# either end and let go, every frame draws the rows where the scroller is, to the device pixel, and the app asks no
+# move of the scroller while it eases back to the end it rests at. A scroller that settles past an end is moved back
+# to that end in one jump at the next frame laid out. The test host plays no safe-area inset, so where the iOS host's
+# scroller rests is checked by `tools/ios-scenarios/s23-note-list-bounce.sh`, in the simulator.
+
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+note
+  body "Wednesday"
+note
+  body "Thursday"
+note
+  body "Friday"
+note
+  body "Saturday"
+note
+  body "Sunday"
+note
+  body "Next Monday"
+note
+  body "Next Tuesday"
+note
+  body "Next Wednesday"
+note
+  body "Third Monday"
+note
+  body "Third Tuesday"
+host ios
+app area 400 by 800 at scale 3
+launched at 2026-11-22 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+# The list revealed the last row as the sidebar opened, so it rests at its end, 297 of 1097 in a region 800 tall.
+expect scroller "note list" at 297 of 1097
+expect scroller moves "note list" 0 of 1097 for jump, 297 of 1097 for jump
+expect list row 12 at 12 606, 367 by 64
+
+# Pulled 60 past the end, then let go: the scroller eases back over the refreshes, the last of them a device pixel
+# each, and settles at the end.
+move scroller "note list" to 357 dragging
+refresh
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 537 379 by 82 width 1 and no others
+move scroller "note list" to 330 decelerating
+refresh
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 564 379 by 82 width 1 and no others
+move scroller "note list" to 310 decelerating
+refresh
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 584 379 by 82 width 1 and no others
+move scroller "note list" to 300 decelerating
+refresh
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 594 379 by 82 width 1 and no others
+move scroller "note list" to 297.667 decelerating
+refresh
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 596.33 379 by 82 width 1 and no others
+move scroller "note list" to 297.333 decelerating
+refresh
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 596.67 379 by 82 width 1 and no others
+move scroller "note list" to 297 decelerating
+refresh
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 597 379 by 82 width 1 and no others
+move scroller "note list" to 297 settled
+refresh
+expect no frame
+expect scroller "note list" at 297 of 1097
+expect scroller moves "note list" none
+
+# Back at its start and pulled 60 past it, then let go, it eases back to its start the same way.
+move scroller "note list" to 0 settled
+refresh
+expect list row 1 at 12 133, 367 by 64
+move scroller "note list" to -60 dragging
+refresh
+expect drawn in 30 150 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 210.09 55.51 by 14.03 "Inter Regular" size 15 baseline 221 and no others
+move scroller "note list" to -33 decelerating
+refresh
+expect drawn in 30 150 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 183.09 55.51 by 14.03 "Inter Regular" size 15 baseline 194, text secondary ink 24.63 204.54 29.57 by 9.62 "Inter Regular" size 13 baseline 214 and no others
+move scroller "note list" to -13 decelerating
+refresh
+expect drawn in 30 150 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 163.09 55.51 by 14.03 "Inter Regular" size 15 baseline 174, text secondary ink 24.63 184.54 29.57 by 9.62 "Inter Regular" size 13 baseline 194 and no others
+move scroller "note list" to -3 decelerating
+refresh
+expect drawn in 30 150 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 153.09 55.51 by 14.03 "Inter Regular" size 15 baseline 164, text secondary ink 24.63 174.54 29.57 by 9.62 "Inter Regular" size 13 baseline 184, text ink 24.72 223.09 58.81 by 14.03 "Inter Regular" size 15 baseline 234 and no others
+move scroller "note list" to -0.667 decelerating
+refresh
+expect drawn in 30 150 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 150.75 55.51 by 14.03 "Inter Regular" size 15 baseline 161.67, text secondary ink 24.63 172.21 29.57 by 9.62 "Inter Regular" size 13 baseline 181.67, text ink 24.72 220.75 58.81 by 14.03 "Inter Regular" size 15 baseline 231.67 and no others
+move scroller "note list" to -0.333 decelerating
+refresh
+expect drawn in 30 150 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 150.42 55.51 by 14.03 "Inter Regular" size 15 baseline 161.33, text secondary ink 24.63 171.88 29.57 by 9.62 "Inter Regular" size 13 baseline 181.33, text ink 24.72 220.42 58.81 by 14.03 "Inter Regular" size 15 baseline 231.33 and no others
+move scroller "note list" to 0 decelerating
+refresh
+expect drawn in 30 150 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 150.09 55.51 by 14.03 "Inter Regular" size 15 baseline 161, text secondary ink 24.63 171.54 29.57 by 9.62 "Inter Regular" size 13 baseline 181, text ink 24.72 220.09 58.81 by 14.03 "Inter Regular" size 15 baseline 231 and no others
+move scroller "note list" to 0 settled
+refresh
+expect no frame
+expect scroller "note list" at 0 of 1097
+expect scroller moves "note list" none
+
+# Settled past an end, as UIKit rested it with the inset of the home indicator or the status bar, the scroller is
+# jumped back to the end at the next frame laid out.
+move scroller "note list" to 331 decelerating
+refresh
+move scroller "note list" to 331 settled
+refresh
+expect no frame
+expect scroller moves "note list" none
+force frame
+expect scroller moves "note list" 297 of 1097 for jump
+move scroller "note list" to -47 decelerating
+refresh
+move scroller "note list" to -47 settled
+refresh
+expect no frame
+expect scroller moves "note list" none
+force frame
+expect scroller moves "note list" 0 of 1097 for jump

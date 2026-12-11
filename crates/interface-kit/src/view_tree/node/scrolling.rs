@@ -1,0 +1,253 @@
+use std::cell::{Cell, RefCell};
+
+use geometry::{Rect, Size};
+use host_contract::{
+    HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis, ScrollerMotion,
+    ScrollerName,
+};
+use reactive_values::{Derived, GatheredReads, Reactive, Readable};
+
+use crate::kit_scroller::axis::AlongAxis;
+use crate::kit_scroller::{KitScroller, KitScrollerPlace};
+use crate::view_tree::node::Node;
+use crate::view_tree::scrolled::ScrollerParts;
+
+/// What a scroll view's node keeps: the kit scroller that follows the host's scroller or makes its own momentum, and
+/// the offset its content layer is moved by, which it writes whenever the kit scroller moves.
+pub struct NodeScroller {
+    kit_scroller: RefCell<KitScroller>,
+    offset: Reactive<f64>,
+    kept_in: Option<Reactive<f64>>,
+    axis: ScrollAxis,
+    line_length: f32,
+    line_length_from: Option<Derived<f32>>,
+    start_jump_count: Option<Derived<u32>>,
+    start_jumps_made: Cell<Option<u32>>,
+}
+
+impl NodeScroller {
+    pub const fn new(parts: ScrollerParts) -> Self {
+        let options = parts.options;
+        Self {
+            kit_scroller: RefCell::new(KitScroller::new(
+                options.scroller,
+                options.axis,
+                options.scroll_bar,
+            )),
+            offset: parts.offset,
+            kept_in: parts.kept_in,
+            axis: options.axis,
+            line_length: options.line_length,
+            line_length_from: parts.line_length_from,
+            start_jump_count: parts.start_jump_count,
+            start_jumps_made: Cell::new(None),
+        }
+    }
+
+    pub fn offset(&self) -> f64 {
+        self.kit_scroller.borrow().offset()
+    }
+
+    pub fn is_named(&self, name: ScrollerName) -> bool {
+        self.kit_scroller.borrow().name() == name
+    }
+
+    pub fn region_length(&self, size: Size) -> f32 {
+        self.axis.of_size(size)
+    }
+
+    pub fn jump_to(&self, offset: f64) {
+        self.kit_scroller
+            .borrow_mut()
+            .move_to(offset, host_contract::ScrollerMove::Jump);
+        self.write_offset();
+    }
+
+    pub fn is_settled(&self) -> bool {
+        self.kit_scroller.borrow().motion() == ScrollerMotion::Settled
+    }
+
+    pub fn gather_reads(&self, reads: &mut GatheredReads) {
+        if let Some(line_length) = self.line_length_from {
+            reads.gather(line_length);
+        }
+        if let Some(jumps) = self.start_jump_count {
+            reads.gather(jumps);
+        }
+    }
+
+    /// Whether the count of jumps back to its start has changed after the stamp `stamp`.
+    pub fn jump_asked_after(&self, stamp: u64) -> bool {
+        self.start_jump_count
+            .is_some_and(|jumps| jumps.newest_read_stamp() > stamp)
+    }
+
+    fn jump_to_start_if_asked(&self) {
+        let Some(jumps) = self.start_jump_count.map(|jumps| jumps.get()) else {
+            return;
+        };
+        if self
+            .start_jumps_made
+            .replace(Some(jumps))
+            .is_some_and(|made| made != jumps)
+        {
+            self.jump_to(0.0);
+        }
+    }
+
+    fn write_offset(&self) {
+        let offset = self.kit_scroller.borrow().offset();
+        self.offset.set(offset);
+        if let Some(kept_in) = self.kept_in {
+            kept_in.set(offset);
+        }
+    }
+
+    fn take_event(&self, event: &HostEvent) -> bool {
+        let response = self.kit_scroller.borrow_mut().handle_event(event);
+        if response.moved {
+            self.write_offset();
+        }
+        response.taken
+    }
+
+    pub(super) fn remove(&self, requests: &mut Vec<HostRequest>) {
+        let mut kit_scroller = self.kit_scroller.borrow_mut();
+        kit_scroller.hide();
+        kit_scroller.drain_requests(requests);
+    }
+
+    fn place(&self, region: Rect, content_size: Size) {
+        self.kit_scroller.borrow_mut().place(KitScrollerPlace {
+            region,
+            content_length: f64::from(self.axis.of_size(content_size)),
+            line_length: self
+                .line_length_from
+                .map_or(self.line_length, |length| length.get()),
+        });
+        self.write_offset();
+    }
+}
+
+impl<A: Clone + 'static> Node<A> {
+    /// Offers `event` to the scroll views, the topmost first: an event about the app to every one, and input until one
+    /// takes it. Says whether one took it.
+    pub fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
+        if self.holds.only_plain_views {
+            return false;
+        }
+        let reach = event_reach(event);
+        let mut taken = false;
+        for child in self.children.iter().rev() {
+            if child.offer_to_scrollers(event) {
+                taken = true;
+                if reach == EventReach::FirstTaker {
+                    return true;
+                }
+            }
+        }
+        if let Some(scroller) = &self.scroller
+            && scroller.take_event(event)
+        {
+            taken = true;
+            let by_the_person = matches!(
+                event.kind,
+                HostEventKind::Scroll(_) | HostEventKind::ScrollerMoved { .. }
+            );
+            if let Some(list) = self.list.as_ref().filter(|_| by_the_person) {
+                list.end_reveal();
+            }
+        }
+        taken
+    }
+
+    /// Moves each scroll view's own momentum, and each list's reveal, on to `time`, the time of the frame about to be
+    /// drawn.
+    pub fn advance_scrollers(&self, time: HostTime) {
+        if self.holds.only_plain_views {
+            return;
+        }
+        if let Some(scroller) = &self.scroller {
+            scroller.kit_scroller.borrow_mut().advance(time);
+            if let Some(list) = &self.list {
+                list.advance(time, scroller);
+            }
+            scroller.write_offset();
+        }
+        for child in &self.children {
+            child.advance_scrollers(time);
+        }
+    }
+
+    pub(super) fn place_scroller(
+        &self,
+        content_size: Size,
+        host_state: Option<HostState>,
+        shown: Rect,
+    ) {
+        if let Some(scroller) = &self.scroller {
+            if let Some(state) = host_state {
+                (scroller.kit_scroller.borrow_mut()).set_scrolling(state.abilities.scrolling);
+            }
+            scroller.jump_to_start_if_asked();
+            match self.rect.overlap(shown) {
+                Some(region) => scroller.place(region, content_size),
+                None => scroller.kit_scroller.borrow_mut().hide(),
+            }
+        }
+    }
+
+    /// Moves every scroll view's requests onto `requests`, and keeps the earliest wake any of them wants.
+    pub fn drain_scrollers(
+        &mut self,
+        requests: &mut Vec<HostRequest>,
+        wake: &mut Option<HostTime>,
+    ) {
+        if self.holds.only_plain_views {
+            return;
+        }
+        requests.append(&mut self.removed_scroller_requests);
+        if let Some(scroller) = &self.scroller {
+            let kit_scroller = scroller.kit_scroller.borrow();
+            if let Some(at) = kit_scroller.wake_at() {
+                *wake = Some(wake.map_or(at, |earlier| earlier.min(at)));
+            }
+            drop(kit_scroller);
+            scroller.kit_scroller.borrow_mut().drain_requests(requests);
+        }
+        for child in &mut self.children {
+            child.drain_scrollers(requests, wake);
+        }
+    }
+}
+
+#[derive(PartialEq, Eq)]
+enum EventReach {
+    EveryScrollView,
+    FirstTaker,
+}
+
+const fn event_reach(event: &HostEvent) -> EventReach {
+    match event.kind {
+        HostEventKind::Started(_)
+        | HostEventKind::StateChanged(_)
+        | HostEventKind::Lifecycle(_)
+        | HostEventKind::WindowFocus(_)
+        | HostEventKind::Wake
+        | HostEventKind::WokenByThread
+        | HostEventKind::WindowPlaced(_) => EventReach::EveryScrollView,
+        HostEventKind::Pointer(_)
+        | HostEventKind::Key(_)
+        | HostEventKind::Scroll(_)
+        | HostEventKind::ScrollerMoved { .. }
+        | HostEventKind::TextCommand(_)
+        | HostEventKind::EditMenuWanted { .. }
+        | HostEventKind::PlatformSelectionDragStarted
+        | HostEventKind::PlatformSelectionDragEnded
+        | HostEventKind::KeyboardCaretFloatStarted
+        | HostEventKind::KeyboardCaretFloatEnded
+        | HostEventKind::PlatformPasteControlPressed
+        | HostEventKind::ServiceReply { .. }
+        | HostEventKind::MenuBarItemChosen { .. } => EventReach::FirstTaker,
+    }
+}

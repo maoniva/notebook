@@ -14,11 +14,11 @@ move pointer to 300 200
 release at 300 200
 refresh
 expect frame
-expect selection from note 4 block 10 offset 298 to note 4 block 12 offset 23
-expect viewport offset 4479
-expect toolbar at 237 46 326 by 36
+expect selection from note 4 block 11 offset 0 to note 4 block 12 offset 76
+expect viewport offset 4897
+expect toolbar at 237 54 326 by 36
 expect drawing again gives the same frame
 expect drawing again gives the same frame
-expect selection from note 4 block 10 offset 298 to note 4 block 12 offset 23
-expect viewport offset 4479
-expect toolbar at 237 46 326 by 36
+expect selection from note 4 block 11 offset 0 to note 4 block 12 offset 76
+expect viewport offset 4897
+expect toolbar at 237 54 326 by 36

@@ -4,7 +4,8 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSObject, NSSet};
 use objc2_ui_kit::{
-    UIColor, UIEvent, UIGestureRecognizer, UIResponder, UIScrollView, UITouch, UIView,
+    UIColor, UIEvent, UIGestureRecognizer, UIResponder, UIScrollView,
+    UIScrollViewContentInsetAdjustmentBehavior, UITouch, UIView,
 };
 
 use super::HostScrollView;
@@ -191,6 +192,7 @@ fn make_child(parent: &HostScrollView, scroller: Scroller) -> Retained<HostChild
     view.setAlwaysBounceVertical(scroller.axis == ScrollAxis::Vertical);
     view.setShowsHorizontalScrollIndicator(bar && scroller.axis == ScrollAxis::Horizontal);
     view.setShowsVerticalScrollIndicator(bar && scroller.axis == ScrollAxis::Vertical);
+    view.setContentInsetAdjustmentBehavior(UIScrollViewContentInsetAdjustmentBehavior::Never);
     let delegate = parent.as_delegate();
     // SAFETY: the scroll view holds its delegate weakly, so the delegate must outlive it: the delegate is the parent,
     // which holds the child as a subview.

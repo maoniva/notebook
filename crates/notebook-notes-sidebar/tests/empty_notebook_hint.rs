@@ -1,6 +1,6 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{KeyConventions, PointerKind};
-use interface_kit::{ControlDescriptions, ControlId, Role, Theme};
+use interface_kit::Theme;
 use notebook_model::{NoteOrder, Time};
 use notebook_notes_sidebar::{NoteList, NoteListBands, NoteListPlace, NoteListRows};
 use text_layout::Fonts;
@@ -16,7 +16,6 @@ fn words_of_an_empty_notebook(
         NoteListPlace {
             content,
             shown: content,
-            sync_status_band: 0.0,
             bands: NoteListBands::Beside,
         },
         0,
@@ -26,14 +25,7 @@ fn words_of_an_empty_notebook(
         Time::from_unix_millis(0),
         &mut fonts,
     );
-    let mut descriptions = ControlDescriptions::default();
-    note_list.describe(ControlId::new("notes sidebar", 0), &mut descriptions);
-    descriptions
-        .as_slice()
-        .iter()
-        .filter(|description| description.role == Role::Text)
-        .map(|description| description.label.clone())
-        .collect()
+    note_list.words_shown()
 }
 
 #[test]

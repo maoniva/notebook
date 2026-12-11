@@ -7,9 +7,9 @@
 # and from where it is drawn when the choice changes again halfway. It does not slide as the toolbar shows: it starts
 # at the chosen segment. The app asks for frames only while it slides.
 #
-# A double click selects "noon", and the toolbar floats at 193, 222, as in `toolbar-bold`. The headings' segments are
-# 30 wide from 193 + 5 + 226 = 424, and the raised fill is drawn 2 inside a segment's track of 24, centred on the bar:
-# at 426, 456 or 486, 230, 26 by 20.
+# A double click selects "noon", and the toolbar floats at 241, 222, as in `toolbar-bold`. The headings' segments are
+# 30 wide from 241 + 5 + 226 = 472, and the raised fill is drawn 2 inside a segment's track of 24, centred on the bar:
+# at 474, 504 or 534, 230, 26 by 20.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -18,11 +18,11 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-click at 350 279
-click at 350 279
+click at 398 279
+click at 398 279
 refresh
-expect toolbar at 193 222 326 by 36
-expect chosen heading at 486 230 26 by 20
+expect toolbar at 241 222 326 by 36
+expect chosen heading at 534 230 26 by 20
 refresh
 expect no frame
 
@@ -32,21 +32,21 @@ click control for large heading
 expect note 1 blocks large heading "Lunch with Sam on March 14 at noon."
 refresh
 expect frame
-expect toolbar at 193 212 326 by 36
-expect chosen heading at 486 220 26 by 20
+expect toolbar at 241 212 326 by 36
+expect chosen heading at 534 220 26 by 20
 wait 55 ms
 refresh
 expect frame
-expect chosen heading at 451.3125 220 26 by 20
+expect chosen heading at 499.3125 220 26 by 20
 expect frame like toolbar-heading-sliding-on-macos
 wait 55 ms
 refresh
 expect frame
-expect chosen heading at 433.5 220 26 by 20
+expect chosen heading at 481.5 220 26 by 20
 wait 110 ms
 refresh
 expect frame
-expect chosen heading at 426 220 26 by 20
+expect chosen heading at 474 220 26 by 20
 refresh
 expect no frame
 
@@ -57,17 +57,17 @@ press keys for small heading
 refresh
 wait 110 ms
 refresh
-expect toolbar at 193 218 326 by 36
-expect chosen heading at 452.25 226 26 by 20
+expect toolbar at 241 218 326 by 36
+expect chosen heading at 500.25 226 26 by 20
 click control for body
 refresh
-expect chosen heading at 452.25 230 26 by 20
+expect chosen heading at 500.25 230 26 by 20
 wait 110 ms
 refresh
-expect chosen heading at 481.78125 230 26 by 20
+expect chosen heading at 529.78125 230 26 by 20
 wait 110 ms
 refresh
-expect chosen heading at 486 230 26 by 20
+expect chosen heading at 534 230 26 by 20
 refresh
 expect no frame
 
@@ -78,10 +78,10 @@ refresh
 wait 240 ms
 refresh
 press keys for large heading
-right click at 350 279
+right click at 398 279
 refresh
-expect toolbar at 186 230 326 by 36
+expect toolbar at 234 230 326 by 36
 expect toolbar opacity 255
-expect chosen heading at 419 238 26 by 20
+expect chosen heading at 467 238 26 by 20
 refresh
 expect no frame

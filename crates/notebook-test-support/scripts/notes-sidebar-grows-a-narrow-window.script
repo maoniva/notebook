@@ -3,32 +3,32 @@
 # screen; a host that grows only on the right is asked there.
 library small
 host linux desktop
-app area 900 by 600
+app area 804 by 600
 launched at 2026-11-22 09:00:00
 
 refresh
-expect text column 106 0 688 by 600
+expect text column 106 0 592 by 600
 press keys for show or hide notes sidebar
 expect window growths 38 left 0 right
 expect least window size 690 by 360
-expect text column 144 0 688 by 600
+expect text column 144 0 592 by 600
 wait 100 ms
 refresh
-expect text column 161 0 688 by 600
+expect text column 161 0 592 by 600
 wait 500 ms
 refresh
 expect notes sidebar shown 0 0 250 by 600 progress 1
-expect text column 250 0 688 by 600
+expect text column 250 0 592 by 600
 
 press keys for show or hide notes sidebar
 wait 600 ms
 refresh
-expect text column 250 0 688 by 600
-app area 900 by 600
+expect text column 250 0 592 by 600
+app area 804 by 600
 window grows on the right only
-expect text column 106 0 688 by 600
+expect text column 106 0 592 by 600
 press keys for show or hide notes sidebar
 expect window growths 0 left 38 right
 wait 600 ms
 refresh
-expect text column 250 0 688 by 600
+expect text column 250 0 592 by 600

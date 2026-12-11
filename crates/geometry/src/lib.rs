@@ -27,6 +27,21 @@ impl Point {
     pub const fn new(x: f32, y: f32) -> Self {
         Self { x, y }
     }
+
+    /// The point `by` away from this one.
+    #[must_use]
+    pub const fn moved_by(self, by: Vector) -> Self {
+        Self::new(self.x + by.x, self.y + by.y)
+    }
+
+    /// The point rounded to the nearest whole device pixel, of which a pixel holds `scale`, halves away from zero.
+    #[must_use]
+    pub fn rounded_to_device_pixels(self, scale: f32) -> Self {
+        Self::new(
+            (self.x * scale).round() / scale,
+            (self.y * scale).round() / scale,
+        )
+    }
 }
 
 /// A width and a height.
@@ -62,9 +77,16 @@ impl Rect {
         Self { origin, size }
     }
 
+    /// The same rectangle `by` away.
+    #[must_use]
+    pub const fn moved_by(self, by: Vector) -> Self {
+        Self::new(self.origin.moved_by(by), self.size)
+    }
+
     /// Whether `point` lies in the rectangle: from its top left corner up to, and not on, its right and bottom
     /// edges.
     #[must_use]
+    #[inline]
     pub fn contains(&self, point: Point) -> bool {
         (self.origin.x..self.origin.x + self.size.width).contains(&point.x)
             && (self.origin.y..self.origin.y + self.size.height).contains(&point.y)
@@ -139,6 +161,18 @@ impl Vector {
     pub const fn new(x: f32, y: f32) -> Self {
         Self { x, y }
     }
+
+    /// This vector followed by `other`.
+    #[must_use]
+    pub const fn plus(self, other: Self) -> Self {
+        Self::new(self.x + other.x, self.y + other.y)
+    }
+
+    /// The vector of the same length the opposite way.
+    #[must_use]
+    pub const fn reversed(self) -> Self {
+        Self::new(-self.x, -self.y)
+    }
 }
 
 /// How far in from each edge of a rectangle.
@@ -186,6 +220,9 @@ pub struct Scaling {
 }
 
 impl Scaling {
+    /// A scaling that leaves everything as it is, about the origin.
+    pub const NONE: Self = Self::new(Point::new(0.0, 0.0), 1.0);
+
     /// A scaling about `about` by `factor`.
     #[must_use]
     pub const fn new(about: Point, factor: f32) -> Self {
@@ -196,5 +233,31 @@ impl Scaling {
     #[must_use]
     pub fn is_none(&self) -> bool {
         (self.factor - 1.0).abs() < f32::EPSILON
+    }
+}
+
+/// A turn about a point, which stays where it is while everything else turns around it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turn {
+    /// The point that stays where it is.
+    pub about: Point,
+    /// How far everything turns, in degrees, clockwise on the screen: 0 leaves everything as it is.
+    pub degrees: f32,
+}
+
+impl Turn {
+    /// A turn that leaves everything as it is, about the origin.
+    pub const NONE: Self = Self::new(Point::new(0.0, 0.0), 0.0);
+
+    /// A turn about `about` by `degrees`, clockwise on the screen.
+    #[must_use]
+    pub const fn new(about: Point, degrees: f32) -> Self {
+        Self { about, degrees }
+    }
+
+    /// Whether it leaves everything as it is.
+    #[must_use]
+    pub fn is_none(&self) -> bool {
+        (self.degrees % 360.0).abs() < f32::EPSILON
     }
 }

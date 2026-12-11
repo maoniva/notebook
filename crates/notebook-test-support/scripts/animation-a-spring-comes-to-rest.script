@@ -1,0 +1,23 @@
+# On the animation page, a press of "Spring" moves the box 200 right on the theme's spring, a swing of 320 ms at 85
+# hundredths of critical damping: it passes its end a little, comes back, and rests exactly at its end, after which
+# the kit asks for no frame.
+controls animation
+host linux desktop
+app area 400 by 360
+
+refresh
+click at 124 34
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 20 70 60 by 40 and no others
+wait 100 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 148 70 60 by 40 and no others
+wait 100 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 213 70 60 by 40 and no others
+wait 100 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 221 70 60 by 40 and no others
+repeat until no frame, wait 16 ms, refresh
+expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
+expect layer groups covering 20 20 352 by 258

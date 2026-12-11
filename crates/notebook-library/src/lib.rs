@@ -14,6 +14,7 @@
 
 mod deleted_notes;
 mod first_notebook;
+mod loaded_blocks;
 mod loading_in_place;
 mod note_copies;
 mod note_order;

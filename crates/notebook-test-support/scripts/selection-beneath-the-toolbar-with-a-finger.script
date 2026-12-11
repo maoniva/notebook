@@ -1,9 +1,10 @@
 # On iOS the platform draws the selection's highlight, its handles and the caret in views of its own, laid over the
 # app's frame, so a toolbar drawn in the frame lies beneath them where it floats over selected text, as it does over a
 # selection too long for it to float above or below. So that the selection shows beneath the toolbar instead, a frame
-# on such a host gives the toolbar, and the paper's fade under the covered top drawn after it, apart from the rest
-# (`Frame::over_selection`), and the host draws them on a layer of their own over its selection
-# (`docs/design/toolbar.md`, "What a host does about the platform's selection"). The frame as a whole looks as before.
+# on such a host holds the slot of the platform's selection views right after the notebook view's content, so the
+# toolbar, and the paper's fade under the covered top drawn after it, come after the slot, and the host draws them on a
+# layer of their own over its selection (`docs/design/toolbar.md`, "What a host does about the platform's selection").
+# The frame as a whole looks as before.
 #
 # The platform selects the whole note, which runs from above the covered top to below the keyboard's top, so the
 # toolbar can float neither above nor below it, and lies over selected text, kept clear of the keyboard, at

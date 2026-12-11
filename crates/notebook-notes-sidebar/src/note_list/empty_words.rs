@@ -6,6 +6,31 @@ use super::{NO_DELETED_NOTES, NO_MATCHES, NO_NOTES, NoteList};
 use crate::sidebar_words::SidebarWords;
 
 impl NoteList {
+    /// What it says in place of rows, as read, while it has none.
+    #[must_use]
+    pub fn words_shown(&self) -> Vec<String> {
+        self.words_and_places()
+            .into_iter()
+            .map(|(words, _)| words.words().to_owned())
+            .collect()
+    }
+
+    pub(super) fn words_and_places(&self) -> Vec<(&SidebarWords, Rect)> {
+        self.one_line_empty_words_shown().map_or_else(
+            || {
+                self.no_notes_shown()
+                    .map_or_else(Vec::new, |(no_notes, hint)| {
+                        let (no_notes_at, hint_at) = self.empty_places(no_notes, hint);
+                        vec![(no_notes, no_notes_at), (hint, hint_at)]
+                    })
+            },
+            |empty_words| {
+                let (empty_words_at, _) = self.empty_places(empty_words, empty_words);
+                vec![(empty_words, empty_words_at)]
+            },
+        )
+    }
+
     pub(super) fn no_notes_shown(&self) -> Option<&(SidebarWords, SidebarWords)> {
         self.empty_lines
             .as_ref()
@@ -25,39 +50,37 @@ impl NoteList {
     }
 
     pub(super) fn lay_out_words(&mut self, fonts: &mut Fonts) {
-        if self.no_deleted_notes.is_none() {
-            self.no_deleted_notes = Some(SidebarWords::new(
-                ControlId::new("no deleted notes", 0),
-                NO_DELETED_NOTES.to_owned(),
-                self.theme.sizes.list_first_line,
+        if self.empty_lines.is_some() {
+            return;
+        }
+        let first_line = self.theme.sizes.list_first_line;
+        self.no_deleted_notes = Some(SidebarWords::new(
+            ControlId::new("no deleted notes", 0),
+            NO_DELETED_NOTES.to_owned(),
+            first_line,
+            fonts,
+        ));
+        self.no_matches = Some(SidebarWords::new(
+            ControlId::new("no matches", 0),
+            NO_MATCHES.to_owned(),
+            first_line,
+            fonts,
+        ));
+        self.empty_lines = Some((
+            SidebarWords::new(
+                ControlId::new("no notes", 0),
+                NO_NOTES.to_owned(),
+                first_line,
                 fonts,
-            ));
-        }
-        if self.no_matches.is_none() {
-            self.no_matches = Some(SidebarWords::new(
-                ControlId::new("no matches", 0),
-                NO_MATCHES.to_owned(),
-                self.theme.sizes.list_first_line,
+            ),
+            SidebarWords::new(
+                ControlId::new("no notes hint", 0),
+                self.hint.to_owned(),
+                self.theme.sizes.list_second_line,
                 fonts,
-            ));
-        }
-        let style = self.theme.sizes.list_second_line;
-        if self.empty_lines.is_none() {
-            self.empty_lines = Some((
-                SidebarWords::new(
-                    ControlId::new("no notes", 0),
-                    NO_NOTES.to_owned(),
-                    self.theme.sizes.list_first_line,
-                    fonts,
-                ),
-                SidebarWords::new(
-                    ControlId::new("no notes hint", 0),
-                    self.hint.to_owned(),
-                    style,
-                    fonts,
-                ),
-            ));
-        }
+            ),
+        ));
+        self.look_changed();
     }
 
     pub(super) fn empty_places(

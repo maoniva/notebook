@@ -1,0 +1,31 @@
+# A toolbar hidden and shown again between two frames shows the raised fill at the chosen heading, sliding nothing, as
+# one that had gone does, though it was never drawn gone. Its row stays scrolled as it was. A slide would ask for another frame.
+#
+# The bar, 296 wide at 320, holds a row of 326, so bold starts at 119 and moves left as the row scrolls by up to 30.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop
+app area 320 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+click at 60 268
+click at 60 268
+refresh
+expect control for bold at 119 217, 26 by 26
+scroll 1 lines right at 150 230
+refresh
+expect control for bold at 93 217, 26 by 26
+expect chosen heading at 279 220 26 by 20
+refresh
+expect no frame
+
+press keys for cancel
+press keys for large heading
+right click at 60 268
+refresh
+expect control for bold at 93 222, 26 by 26
+expect chosen heading at 219 225 26 by 20
+refresh
+expect no frame

@@ -145,6 +145,12 @@ impl DependencyGraph {
         self.features.get(package).map_or(&[], Vec::as_slice)
     }
 
+    /// Whether the workspace's build turns on `feature` in `package`, with each crate's default features and no
+    /// others.
+    pub fn feature_on(&self, package: &str, feature: &str) -> bool {
+        self.features_on(package).iter().any(|on| on == feature)
+    }
+
     /// Every direct dependency of every workspace crate, sorted by the crate and then the dependency.
     pub fn member_dependencies(&self) -> Vec<Dependency> {
         let mut found = Vec::new();
@@ -171,7 +177,20 @@ impl DependencyGraph {
     /// The first step may be a dependency of any kind. Later steps follow what the crate's build links in:
     /// normal and build dependencies.
     pub fn libraries_reached(&self, member: &str) -> BTreeMap<String, Vec<String>> {
-        let mut reached: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        self.reached_through(member, false).into_iter().collect()
+    }
+
+    /// Every other workspace crate that a workspace crate reaches through workspace crates, in the order they are
+    /// first reached, each with the shortest chain of crates that leads to it, starting with the crate.
+    ///
+    /// The first step may be a dependency of any kind. Later steps follow what the crate's build links in:
+    /// normal and build dependencies.
+    pub fn members_reached(&self, member: &str) -> Vec<(String, Vec<String>)> {
+        self.reached_through(member, true)
+    }
+
+    fn reached_through(&self, member: &str, through_members: bool) -> Vec<(String, Vec<String>)> {
+        let mut reached: Vec<(String, Vec<String>)> = Vec::new();
         let mut queue: VecDeque<(String, Vec<String>)> = VecDeque::new();
         for (to_id, _) in &self.dependencies[&self.member_ids[member]] {
             queue.push_back((to_id.clone(), vec![member.to_owned()]));
@@ -179,7 +198,8 @@ impl DependencyGraph {
         while let Some((id, mut chain)) = queue.pop_front() {
             let is_member = self.member_ids.values().any(|member_id| *member_id == id);
             let name = &self.names[&id];
-            if is_member || reached.contains_key(name) {
+            let seen = name == member || reached.iter().any(|(seen, _)| seen == name);
+            if is_member != through_members || seen {
                 continue;
             }
             chain.push(name.clone());
@@ -188,7 +208,7 @@ impl DependencyGraph {
                     queue.push_back((to_id.clone(), chain.clone()));
                 }
             }
-            reached.insert(name.clone(), chain);
+            reached.push((name.clone(), chain));
         }
         reached
     }

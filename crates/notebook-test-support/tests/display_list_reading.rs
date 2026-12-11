@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use drawing::{Colour, DisplayItem, DisplayList, GlyphRun};
-use geometry::{Point, Rect, Scale, Scaling, Size};
+use drawing::{Colour, DisplayItem, DisplayList, GlyphRun, Group, Layer};
+use geometry::{Point, Rect, Scale, Scaling, Size, Turn, Vector};
 use host_contract::Frame;
 use host_test::TestHost;
 use notebook_test_support::{PassedOver, ScriptHost, run_script, run_script_on};
@@ -94,8 +94,6 @@ fn failure_on_planted_frame(step: &str, display_list: DisplayList) -> Result<(),
         size: Size::new(480.0, 360.0),
         scale: Scale(1.0),
         display_list,
-        paste_control: None,
-        over_selection: DisplayList::new(),
     };
     let planted = Some(frame);
     run_script_on(
@@ -129,10 +127,7 @@ fn a_selection_drawn_inside_a_clip_and_a_fade_fails_no_selection_drawn() {
         corner_radius: 0.0,
         items: list(vec![
             fill(10.0, 10.0, SELECTION),
-            DisplayItem::Faded {
-                opacity: 128,
-                items: list(vec![fill(10.0, 50.0, SELECTION)]),
-            },
+            DisplayItem::Group(Group::new(list(vec![fill(10.0, 50.0, SELECTION)])).faded(128)),
             fill(300.0, 10.0, SELECTION),
         ]),
     }]);
@@ -149,13 +144,11 @@ fn a_selection_drawn_inside_a_clip_and_a_fade_fails_no_selection_drawn() {
 
 #[test]
 fn a_found_word_drawn_inside_a_scaling_fails_no_found_word_drawn() {
-    let planted = list(vec![DisplayItem::Scaled {
-        scaling: Scaling::new(Point::new(100.0, 100.0), 0.5),
-        items: list(vec![DisplayItem::Faded {
-            opacity: 200,
-            items: list(vec![fill(100.0, 100.0, FOUND_WORD)]),
-        }]),
-    }]);
+    let faded = Group::new(list(vec![fill(100.0, 100.0, FOUND_WORD)])).faded(200);
+    let planted = list(vec![DisplayItem::Group(
+        Group::new(list(vec![DisplayItem::Group(faded)]))
+            .scaled(Scaling::new(Point::new(100.0, 100.0), 0.5)),
+    )]);
 
     assert_eq!(
         failure_on_planted_frame("expect no found word drawn", planted),
@@ -171,13 +164,11 @@ fn drawn_in_writes_items_inside_clips_fades_and_scalings_as_they_show() {
     let planted = list(vec![DisplayItem::Clip {
         rect: Rect::new(Point::new(0.0, 0.0), Size::new(30.0, 100.0)),
         corner_radius: 4.0,
-        items: list(vec![DisplayItem::Scaled {
-            scaling: Scaling::new(Point::new(0.0, 0.0), 2.0),
-            items: list(vec![DisplayItem::Faded {
-                opacity: 51,
-                items: list(vec![fill(10.0, 10.0, SELECTION)]),
-            }]),
-        }]),
+        items: list(vec![DisplayItem::Group(
+            Group::new(list(vec![fill(10.0, 10.0, SELECTION)]))
+                .scaled(Scaling::new(Point::new(0.0, 0.0), 2.0))
+                .faded(51),
+        )]),
     }]);
 
     assert_eq!(
@@ -185,6 +176,46 @@ fn drawn_in_writes_items_inside_clips_fades_and_scalings_as_they_show() {
         Err(
             "planted.script:6: expected drawn in 0 0 480 by 360 nothing, but the last frame drew what this line \
              says: expect drawn in 0 0 480 by 360 fill #c7dcfa33 20 20 10 by 40 and no others"
+                .to_owned()
+        )
+    );
+}
+
+#[test]
+fn a_found_word_drawn_inside_a_moved_and_turned_layer_group_fails_no_found_word_drawn() {
+    let layer = Layer {
+        key: 1,
+        content_number: 1,
+        covered: Rect::new(Point::new(0.0, 0.0), Size::new(40.0, 20.0)),
+    };
+    let planted = list(vec![DisplayItem::Group(
+        Group::new(list(vec![fill(0.0, 0.0, FOUND_WORD)]))
+            .turned(Turn::new(Point::new(0.0, 0.0), 90.0))
+            .moved(Vector::new(100.0, 50.0))
+            .layered(layer),
+    )]);
+
+    assert_eq!(
+        failure_on_planted_frame("expect no found word drawn", planted),
+        Err(
+            "planted.script:6: expected the found word drawn none, but the last frame drew 80 50 20 by 40"
+                .to_owned()
+        )
+    );
+}
+
+#[test]
+fn drawn_in_writes_items_inside_nested_moved_groups_where_they_show() {
+    let inner = Group::new(list(vec![fill(0.0, 0.0, SELECTION)])).moved(Vector::new(5.0, 6.0));
+    let planted = list(vec![DisplayItem::Group(
+        Group::new(list(vec![DisplayItem::Group(inner)])).moved(Vector::new(100.0, 200.0)),
+    )]);
+
+    assert_eq!(
+        failure_on_planted_frame("expect drawn in 0 0 480 by 360 nothing", planted),
+        Err(
+            "planted.script:6: expected drawn in 0 0 480 by 360 nothing, but the last frame drew what this line \
+             says: expect drawn in 0 0 480 by 360 fill selection 105 206 40 by 20 and no others"
                 .to_owned()
         )
     );
@@ -234,14 +265,10 @@ fn glyph_runs_moved_down(list: &DisplayList, down: f32) -> DisplayList {
                 corner_radius: *corner_radius,
                 items: glyph_runs_moved_down(items, down),
             },
-            DisplayItem::Faded { opacity, items } => DisplayItem::Faded {
-                opacity: *opacity,
-                items: glyph_runs_moved_down(items, down),
-            },
-            DisplayItem::Scaled { scaling, items } => DisplayItem::Scaled {
-                scaling: *scaling,
-                items: glyph_runs_moved_down(items, down),
-            },
+            DisplayItem::Group(group) => DisplayItem::Group(Group {
+                items: glyph_runs_moved_down(&group.items, down),
+                ..group.clone()
+            }),
             other => other.clone(),
         });
     }
@@ -302,9 +329,8 @@ fn with_a_run_of_no_recorded_block(frame: &Frame, down: f32) -> Frame {
 fn first_glyph_run(list: &DisplayList) -> Option<GlyphRun> {
     list.items().iter().find_map(|item| match item {
         DisplayItem::GlyphRun(run) => Some(run.clone()),
-        DisplayItem::Clip { items, .. }
-        | DisplayItem::Faded { items, .. }
-        | DisplayItem::Scaled { items, .. } => first_glyph_run(items),
+        DisplayItem::Clip { items, .. } => first_glyph_run(items),
+        DisplayItem::Group(group) => first_glyph_run(&group.items),
         _ => None,
     })
 }
@@ -337,5 +363,15 @@ fn notes_drawn_where_they_were_in_both_frames_show_no_drift() {
             |_, frame| frame.clone(),
         ),
         Ok(None)
+    );
+}
+
+#[test]
+fn the_toolbar_scale_fails_on_a_frame_that_draws_no_toolbar() {
+    let text = format!("{SCENE}refresh\nexpect toolbar scale 1 about 0 0\n");
+
+    assert_eq!(
+        failure_of("toolbar-scale-none", &text),
+        "6: expected the toolbar drawn at a scale of 1.0000 about 0 0, but the last frame drew no toolbar"
     );
 }

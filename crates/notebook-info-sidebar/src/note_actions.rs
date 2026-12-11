@@ -1,19 +1,17 @@
-use drawing::DisplayList;
-use geometry::{Point, Rect};
-use host_contract::{HostEvent, HostRequest, HostTime};
+use geometry::Rect;
 use interface_kit::{
-    CalendarContent, CalendarDay, CalendarPanel, CalendarPanelOpening, CalendarWords,
-    ControlDescriptions, ControlId, Menu, MenuContent, MenuFrom, MenuItem, MenuOpening, Theme,
+    CalendarContent, CalendarDay, CalendarShown, CalendarWords, ControlId, DialogBody,
+    DialogButton, DialogButtonKind, DialogContent, MenuContent, MenuFrom, MenuItem, MenuShown,
     Weekday,
 };
 use notebook_model::{NoteId, Time};
-use text_layout::Fonts;
 
 use crate::dates::{date_with_year_words, written_day_words};
 
 const MILLIS_IN_A_DAY: i64 = 86_400_000;
 const NOTE_ACTIONS_MENU: ControlId = ControlId::new("note actions menu", 0);
 const WRITTEN_DATE_CALENDAR: ControlId = ControlId::new("written date calendar", 0);
+const WRITTEN_DATE_DIALOG: ControlId = ControlId::new("written date dialog", 0);
 const NOTE_ACTIONS_LABEL: &str = "Note Actions";
 const WRITTEN_DATE_LABEL: &str = "Written Date";
 const CALENDAR_WORDS: CalendarWords = CalendarWords {
@@ -46,74 +44,73 @@ pub struct NoteDates {
     pub written: Option<i32>,
 }
 
-/// Where a note's actions menu or calendar opens from: which note's, below which control, inside which room, by a
-/// key or the pointer, and when.
+/// Where a note's actions menu or calendar opens from: which note's, below which control, by a key or the pointer,
+/// and the wall clock's time when it opened, which its dates are read against.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NoteActionsOpening {
     /// The note.
     pub note: NoteId,
-    /// The control it opens from: the header's Note Actions button.
+    /// The control it opens from, in the app area: the header's Note Actions button.
     pub from: Rect,
-    /// The room it stays inside.
-    pub within: Rect,
     /// Whether a key opened it.
     pub by_key: bool,
-    /// When it opened.
-    pub time: HostTime,
-    /// The wall clock's time when it opened, which its dates are read against.
+    /// The wall clock's time when it opened.
     pub now: Time,
-    /// The theme it is drawn in.
-    pub theme: Theme,
 }
 
-/// What a person chose of a note's actions.
+/// An item of a note's actions menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoteActionsChoice {
+pub enum NoteActionsItem {
     /// Set Written Date, which opens the calendar.
     SetWrittenDate,
     /// Clear Written Date.
     ClearWrittenDate,
-    /// The calendar's Set, with the day chosen, as days since the Unix epoch.
-    WrittenDaySet(i32),
     /// Delete Note, which moves the note to Recently Deleted, asking first when it holds text.
     DeleteNote,
-}
-
-/// What a note's open actions menu or calendar did with an event.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct NoteActionsResponse {
-    /// The event was theirs, so nothing under them takes it.
-    pub taken: bool,
-    /// They look different, so that a frame is wanted.
-    pub redraw: bool,
-    /// What the person chose, and for which note.
-    pub choice: Option<(NoteId, NoteActionsChoice)>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum NoteActionsItem {
-    SetWrittenDate,
-    ClearWrittenDate,
-    DeleteNote,
+    /// One of the note's dates, which cannot be chosen.
     Date,
 }
 
-/// The menu that a note header's Note Actions button opens, and the calendar its Set Written Date opens, one at a
-/// time.
+/// What shows over a note header's Note Actions button: its menu, the calendar of its written day, or a dialog.
 ///
-/// The menu holds Set Written Date, Clear Written Date while a written day is set, Delete Note, and then, disabled, the note's
-/// Created, Written ("None" when unset) and Edited dates in full. The calendar is titled "Written Date", opens at
-/// the written day or else the day the note was created, and gives the day chosen when Set is pressed.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct NoteActions {
-    menu: Option<(NoteId, Menu<NoteActionsItem>)>,
-    calendar: Option<(NoteId, CalendarPanel)>,
+/// The dialog is the one that sets the written day as a finger shows it, or the one that asks before the note is
+/// deleted.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NoteActionsShows {
+    /// The menu.
+    Menu(MenuShown<NoteActionsItem>),
+    /// The calendar beside the button.
+    Calendar(Box<CalendarShown>),
+    /// A dialog over everything.
+    Dialog(DialogContent),
 }
 
-impl NoteActions {
-    /// Opens the actions menu of the note `opening` names, listing `dates`, in words worked out at its now.
-    pub fn open_menu(&mut self, opening: NoteActionsOpening, dates: NoteDates, fonts: &mut Fonts) {
-        let NoteActionsOpening { now, theme, .. } = opening;
+impl NoteActionsShows {
+    /// Whether a dialog shows, not the menu or the calendar.
+    #[must_use]
+    pub const fn is_dialog(&self) -> bool {
+        matches!(self, Self::Dialog(_))
+    }
+}
+
+/// What is open over the Note Actions button of one note's header.
+///
+/// The menu holds Set Written Date, Clear Written Date while a written day is set, Delete Note, and then, disabled,
+/// the note's Created, Written ("None" when unset) and Edited dates in full. The calendar is titled "Written Date",
+/// opens at the written day or else the day the note was created, and sets the day chosen when Set is pressed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NoteActionsOverlay {
+    /// The note whose header's button it opened from.
+    pub note: NoteId,
+    /// What shows.
+    pub shows: NoteActionsShows,
+}
+
+impl NoteActionsOverlay {
+    /// The actions menu of the note `opening` names, listing `dates`, in words worked out at its now.
+    #[must_use]
+    pub fn menu(opening: NoteActionsOpening, dates: NoteDates) -> Self {
+        let now = opening.now;
         let written_words = dates.written.map_or_else(
             || "None".to_owned(),
             |day| written_day_words(day, now, true),
@@ -141,177 +138,68 @@ impl NoteActions {
                     .enabled(false),
             );
         }
-        let menu = Menu::open(
-            MenuContent {
-                id: NOTE_ACTIONS_MENU,
-                label: NOTE_ACTIONS_LABEL.to_owned(),
-                items,
-            },
-            MenuOpening {
+        let content = MenuContent {
+            id: NOTE_ACTIONS_MENU,
+            label: NOTE_ACTIONS_LABEL.to_owned(),
+            items,
+        };
+        Self {
+            note: opening.note,
+            shows: NoteActionsShows::Menu(MenuShown {
+                content,
                 from: MenuFrom::Control(opening.from),
-                within: opening.within,
                 by_key: opening.by_key,
-                time: opening.time,
-            },
-            theme,
-            fonts,
-        );
-        self.menu = Some((opening.note, menu));
-    }
-
-    /// Opens the calendar of the note `opening` names, at its written day or the day it was created, with today the
-    /// day of its now, counted in UTC (`docs/not-yet.md`).
-    pub fn open_calendar(
-        &mut self,
-        opening: NoteActionsOpening,
-        dates: NoteDates,
-        fonts: &mut Fonts,
-    ) {
-        let NoteActionsOpening { now, theme, .. } = opening;
-        let panel = CalendarPanel::open(
-            written_date_calendar(dates, now),
-            CalendarPanelOpening {
-                from: opening.from,
-                within: opening.within,
-                by_key: opening.by_key,
-                time: opening.time,
-            },
-            theme,
-            fonts,
-        );
-        self.calendar = Some((opening.note, panel));
-    }
-
-    /// The note whose actions menu or calendar is open.
-    #[must_use]
-    pub fn open_for(&self) -> Option<NoteId> {
-        self.menu
-            .as_ref()
-            .filter(|(_, menu)| menu.is_open())
-            .map(|(note, _)| *note)
-            .or_else(|| {
-                self.calendar
-                    .as_ref()
-                    .filter(|(_, panel)| panel.is_open())
-                    .map(|(note, _)| *note)
-            })
-    }
-
-    /// Takes an event while the menu or the calendar is open, which is offered every event first.
-    pub fn take_event(
-        &mut self,
-        event: &HostEvent,
-        fonts: &mut Fonts,
-    ) -> Option<NoteActionsResponse> {
-        if let Some((note, menu)) = self.menu.as_mut().filter(|(_, menu)| menu.is_open()) {
-            let response = menu.handle_event(event);
-            let choice = match response.chosen {
-                Some(NoteActionsItem::SetWrittenDate) => Some(NoteActionsChoice::SetWrittenDate),
-                Some(NoteActionsItem::ClearWrittenDate) => {
-                    Some(NoteActionsChoice::ClearWrittenDate)
-                }
-                Some(NoteActionsItem::DeleteNote) => Some(NoteActionsChoice::DeleteNote),
-                Some(NoteActionsItem::Date) | None => None,
-            };
-            return Some(NoteActionsResponse {
-                taken: response.taken,
-                redraw: response.redraw,
-                choice: choice.map(|choice| (*note, choice)),
-            });
-        }
-        let (note, panel) = self
-            .calendar
-            .as_mut()
-            .filter(|(_, panel)| panel.is_open())?;
-        let response = panel.handle_event(event, fonts);
-        Some(NoteActionsResponse {
-            taken: response.taken,
-            redraw: response.redraw,
-            choice: response.set.map(|day| {
-                (
-                    *note,
-                    NoteActionsChoice::WrittenDaySet(day.days_since_epoch()),
-                )
             }),
-        })
-    }
-
-    /// Closes the menu and the calendar at `time`, and says whether one was open.
-    pub fn close(&mut self, time: HostTime) -> bool {
-        let menu = self.menu.as_mut().filter(|(_, menu)| menu.is_open());
-        let menu_closed = menu.map(|(_, menu)| menu.close(time)).is_some();
-        let panel = self.calendar.as_mut().filter(|(_, panel)| panel.is_open());
-        let panel_closed = panel.map(|(_, panel)| panel.close(time)).is_some();
-        menu_closed || panel_closed
-    }
-
-    /// Moves them on to `time`, and lets go of one that has gone.
-    pub fn advance(&mut self, time: HostTime) {
-        if let Some((_, menu)) = self.menu.as_mut() {
-            menu.advance(time);
-        }
-        if self
-            .menu
-            .as_ref()
-            .is_some_and(|(_, menu)| menu.is_gone(time))
-        {
-            self.menu = None;
-        }
-        if self
-            .calendar
-            .as_ref()
-            .is_some_and(|(_, panel)| panel.is_gone(time))
-        {
-            self.calendar = None;
         }
     }
 
-    /// What they ask of the host at `time`.
-    pub fn drain_requests(&mut self, time: HostTime, requests: &mut Vec<HostRequest>) {
-        if let Some((_, menu)) = self.menu.as_mut() {
-            menu.drain_requests(time, requests);
-        }
-        if let Some((_, panel)) = self.calendar.as_ref() {
-            panel.drain_requests(time, requests);
-        }
-    }
-
-    /// Whether `point` lies on the open menu or calendar.
+    /// The calendar of the note `opening` names, beside its button, at its written day or the day it was created,
+    /// with today the day of its now, counted in UTC (`docs/not-yet.md`).
     #[must_use]
-    pub fn contains(&self, point: Point) -> bool {
-        self.menu
-            .as_ref()
-            .is_some_and(|(_, menu)| menu.contains(point))
-            || self
-                .calendar
-                .as_ref()
-                .is_some_and(|(_, panel)| panel.contains(point))
-    }
-
-    /// Adds them to a display list as they look at `time`, over everything else.
-    pub fn draw(&self, time: HostTime, display_list: &mut DisplayList) {
-        if let Some((_, menu)) = self.menu.as_ref() {
-            menu.draw(time, display_list);
-        }
-        if let Some((_, panel)) = self.calendar.as_ref() {
-            panel.draw(time, display_list);
+    pub fn calendar(opening: NoteActionsOpening, dates: NoteDates) -> Self {
+        Self {
+            note: opening.note,
+            shows: NoteActionsShows::Calendar(Box::new(CalendarShown {
+                content: written_date_calendar(dates, opening.now),
+                from: opening.from,
+                by_key: opening.by_key,
+            })),
         }
     }
 
-    /// Adds the open menu or calendar inside the control `button_of` names for its note: its Note Actions button.
-    pub fn describe(
-        &self,
-        button_of: impl Fn(NoteId) -> Option<ControlId>,
-        descriptions: &mut ControlDescriptions,
-    ) {
-        if let Some((note, menu)) = self.menu.as_ref() {
-            menu.describe(button_of(*note), descriptions);
-        }
-        if let Some((note, panel)) = self.calendar.as_ref() {
-            panel.describe(button_of(*note), descriptions);
+    /// The calendar of the note `opening` names in a dialog titled "Written Date", with Cancel and Set, as a finger
+    /// shows it.
+    #[must_use]
+    pub fn written_date_dialog(opening: NoteActionsOpening, dates: NoteDates) -> Self {
+        let content = DialogContent {
+            id: WRITTEN_DATE_DIALOG,
+            title: WRITTEN_DATE_LABEL.to_owned(),
+            message: None,
+            body: DialogBody::Calendar(Box::new(written_date_calendar(dates, opening.now))),
+            buttons: vec![
+                DialogButton {
+                    key: WRITTEN_DATE_CANCEL,
+                    label: "Cancel".to_owned(),
+                    kind: DialogButtonKind::Cancel,
+                },
+                DialogButton {
+                    key: WRITTEN_DATE_SET,
+                    label: "Set".to_owned(),
+                    kind: DialogButtonKind::Default,
+                },
+            ],
+        };
+        Self {
+            note: opening.note,
+            shows: NoteActionsShows::Dialog(content),
         }
     }
 }
+
+/// The key of the written date dialog's Cancel button.
+pub const WRITTEN_DATE_CANCEL: u32 = 0;
+/// The key of the written date dialog's Set button.
+pub const WRITTEN_DATE_SET: u32 = 1;
 
 /// The calendar of a note's written day, titled "Written Date".
 ///

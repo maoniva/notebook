@@ -1,0 +1,32 @@
+# On the strip the notebook view's leaf lies in the middle pane, and a scroll over a sidebar pane that no scroller
+# there takes still reaches the notebook view's scroll, as everywhere on the screen: it is taken, both over the notes
+# sidebar and over the notebook view.
+
+note
+  body "The first note."
+note
+  body "The second note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+scroll 3 lines right at 200 400
+expect handled
+
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+expect strip offset 0
+
+scroll 3 lines right at 200 400
+expect handled
+
+# The scroll comes to rest, so that the script ends with the app at rest.
+wait 1000 ms
+refresh

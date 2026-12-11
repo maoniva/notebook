@@ -1,6 +1,10 @@
 use std::path::{Path, PathBuf};
 
-use notebook_test_support::{StoredImageUpdate, run_script, run_script_with_stored_image_update};
+use host_test::TestHost;
+use notebook_test_support::{
+    StoredImageUpdate, run_script, run_script_on, run_script_with_stored_image_update,
+};
+use reactive_values::{CheckSwitch, check_switch};
 
 use crate::support::{new_test_folder, remove_kept_library};
 
@@ -467,6 +471,96 @@ fn a_scene_asks_for_reduced_motion_once() {
     assert_eq!(
         failure_of("reduced-motion-twice", &text),
         "6: the scene names reduced motion already"
+    );
+}
+
+#[test]
+fn a_script_that_counts_instructions_takes_its_steps_as_one_that_does_not() {
+    let steps = "refresh\nscroll 3 lines up\nrefresh\nexpect viewport offset 5615\n";
+    let counted_from_a_step = format!("{SCENE}count instructions from here\n{steps}");
+    let counted_from_launch = format!("{SCENE}instructions counted from launch\n{steps}");
+
+    assert_eq!(
+        (
+            run_script(&script_path("counted-from-a-step"), &counted_from_a_step),
+            run_script(&script_path("counted-from-launch"), &counted_from_launch),
+        ),
+        (Ok(()), Ok(()))
+    );
+}
+
+#[test]
+fn only_a_script_that_counts_instructions_launches_with_the_checks_of_derived_values_off() {
+    let scripts = [
+        format!("{SCENE}refresh\n"),
+        format!("{SCENE}refresh\ncount instructions from here\nrefresh\n"),
+        format!("{SCENE}refresh\n"),
+        format!("{SCENE}instructions counted from launch\nrefresh\n"),
+        format!("{SCENE}repeat 1 times, count instructions from here, refresh\n"),
+    ];
+
+    let at_launch_and_after = scripts.map(|text| {
+        let mut at_launch = None;
+        let path = script_path("derived-value-checks");
+        run_script_on(&path, &text, &mut |app, state, _, _| {
+            at_launch = Some(check_switch());
+            Ok(Some(Box::new(TestHost::new(app, state))))
+        })
+        .expect("the script passes");
+        (at_launch, check_switch())
+    });
+
+    let (on, off) = (
+        (Some(CheckSwitch::On), CheckSwitch::On),
+        (Some(CheckSwitch::Off), CheckSwitch::Off),
+    );
+    assert_eq!(at_launch_and_after, [on, off, on, off, off]);
+}
+
+#[test]
+fn a_counted_step_presses_the_control_it_names() {
+    let steps = "refresh\nclick list row 1\nrefresh\nexpect caret at note 1 block 1 offset 0\n";
+    let scene =
+        SCENE.replace("480 by 360", "1200 by 800") + "sidebars at first launch of the app\n";
+    let counted = format!("{scene}refresh\ncount instructions from here\n{steps}");
+
+    assert_eq!(run_script(&script_path("counted-press"), &counted), Ok(()));
+}
+
+#[test]
+fn a_counted_step_that_names_no_control_says_so() {
+    let text = format!("{SCENE}refresh\ncount instructions from here\nclick list row 99\n");
+
+    assert_eq!(
+        failure_of("counted-press-of-nothing", &text),
+        "7: expected list row 99, but the app describes no list row"
+    );
+}
+
+#[test]
+fn a_counted_remote_change_reaches_the_app() {
+    let scene = SCENE.replace("library small", "note\n  body \"Eggs\"");
+    let text = format!(
+        "{scene}refresh\ncount instructions from here\n\
+         remote change puts note 1 block 1 text \"Eggs and jam\"\nrefresh\n\
+         expect note 1 blocks body \"Eggs and jam\"\n"
+    );
+
+    assert_eq!(
+        run_script(&script_path("counted-remote-change"), &text),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_scene_counts_instructions_from_launch_once() {
+    let text = format!(
+        "{SCENE}instructions counted from launch\ninstructions counted from launch\nrefresh\n"
+    );
+
+    assert_eq!(
+        failure_of("counted-from-launch-twice", &text),
+        "6: the scene names instructions counted from launch already"
     );
 }
 

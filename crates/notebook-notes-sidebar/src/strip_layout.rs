@@ -1,4 +1,4 @@
-use crate::theme::STRIP_FOOT_SIDE_ROOM;
+use crate::theme::{STRIP_FOOT_SIDE_ROOM, STRIP_NOTE_ORDER_IN_FROM_GUTTER, STRIP_NOTE_ORDER_SIDE};
 use geometry::{Point, Rect, Size};
 
 use crate::note_list::NoteListBands;
@@ -9,8 +9,6 @@ const FOOT_GAP: f32 = 12.0;
 const FOOT_HEIGHT: f32 = 46.0;
 const FOOT_ABOVE_COVERED_BOTTOM: f32 = 14.0;
 const FOOT_ABOVE_KEYBOARD: f32 = 12.0;
-const HEADER_BUTTON_SIDE: f32 = 44.0;
-const HEADER_BUTTON_IN_FROM_GUTTER: f32 = 12.0;
 const HEADER_BUTTON_FALL_WITH_TITLE: f64 = 33.0;
 const HEADER_BUTTON_RISE: f32 = 22.0;
 const BAND_BELOW_COVERED_TOP: f32 = 2.0;
@@ -30,9 +28,6 @@ pub struct NotesSidebarOnStrip {
     /// The gutter kept beside the sidebar's trailing edge, where the strip's hairline is
     /// ([`strip_trailing_gutter`](crate::strip_trailing_gutter)).
     pub trailing_gutter: f32,
-    /// The room the sync status line takes above the foot ([`SyncStatusLine::band`](crate::SyncStatusLine::band)),
-    /// 0 while it shows nothing.
-    pub sync_status_band: f32,
 }
 
 impl NotesSidebarOnStrip {
@@ -42,22 +37,8 @@ impl NotesSidebarOnStrip {
     pub fn list_bands(&self) -> NoteListBands {
         NoteListBands::Strip {
             above: self.covered_top + ROWS_BELOW_COVERED_TOP,
-            below: self.covered_bottom + ROWS_ABOVE_FOOT + self.keyboard + self.sync_status_band,
+            below: self.covered_bottom + ROWS_ABOVE_FOOT + self.keyboard,
         }
-    }
-
-    /// Where the foot lies: the search field and New Note together, which the sync status line sits above.
-    #[must_use]
-    pub fn foot(&self) -> Rect {
-        let search_field = self.search_field();
-        let new_note = self.new_note();
-        Rect::new(
-            search_field.origin,
-            Size::new(
-                new_note.origin.x + new_note.size.width - search_field.origin.x,
-                FOOT_HEIGHT,
-            ),
-        )
     }
 
     /// Where the search field lies, at the foot of the sidebar, lifted above an on-screen keyboard.
@@ -94,18 +75,22 @@ impl NotesSidebarOnStrip {
     #[must_use]
     pub fn note_order(&self, title_scale: f64) -> Rect {
         let content = self.content;
-        let right = content.origin.x + content.size.width
-            - self.trailing_gutter
-            - crate::theme::TITLE_SIDE_ROOM
-            + HEADER_BUTTON_IN_FROM_GUTTER;
         let top = content.origin.y
             + self.covered_top
             + BAND_BELOW_COVERED_TOP
             + geometry::pixels_from_f64(HEADER_BUTTON_FALL_WITH_TITLE * title_scale)
             - HEADER_BUTTON_RISE;
         Rect::new(
-            Point::new(right - HEADER_BUTTON_SIDE, top),
-            Size::new(HEADER_BUTTON_SIDE, HEADER_BUTTON_SIDE),
+            Point::new(note_order_left(content, self.trailing_gutter), top),
+            Size::new(STRIP_NOTE_ORDER_SIDE, STRIP_NOTE_ORDER_SIDE),
         )
     }
+}
+
+/// Where the note order button's leading edge lies on a phone's strip, which the notebook's title ends before.
+pub fn note_order_left(content: Rect, trailing_gutter: f32) -> f32 {
+    content.origin.x + content.size.width
+        - trailing_gutter
+        - STRIP_NOTE_ORDER_IN_FROM_GUTTER
+        - STRIP_NOTE_ORDER_SIDE
 }

@@ -37,8 +37,8 @@ impl Theme {
 
     /// Light ink on dark paper.
     pub const DARK: Self = Self {
-        paper: Colour::opaque(18, 18, 18),
-        ink: Colour::opaque(237, 233, 223),
+        paper: Colour::opaque(0, 0, 0),
+        ink: Colour::opaque(224, 224, 224),
         checked_ink: Colour::opaque(128, 125, 118),
         highlight: Colour::opaque(94, 80, 24),
         separator: Colour::opaque(60, 58, 54),
@@ -94,7 +94,7 @@ pub const TEXT_SIZES: [u16; 11] = [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
 pub const DEFAULT_TEXT_SIZE: u16 = 13;
 
 /// The widest a block's text is laid out, in pixels, however wide the window.
-pub const LONGEST_TEXT_WIDTH: u16 = 640;
+pub const LONGEST_TEXT_WIDTH: u16 = 544;
 
 /// The least room between the text and each side of the app area, in pixels.
 pub const SIDE_MARGIN: u16 = 24;

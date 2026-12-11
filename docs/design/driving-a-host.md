@@ -95,8 +95,9 @@ windowing libraries and `notebook-desktop` never reaches the runner.
   script whose abilities and preferences differ from what the real host reports, since a driven window cannot
   pretend to be another platform. A script that names several hosts runs under the one this host is, and a script
   that names none of them is reported as not run on this host, not as failed. So is a script with a step that only
-  the test host can take, one telling the app what a real platform decides itself, such as its appearance or how
-  far its window can grow.
+  the test host can take: one telling the app what a real platform decides itself, such as its appearance or how
+  far its window can grow, or input that no driven window passes, such as a mouse's leave of the window or a
+  finger's touch.
 - **Images.** The driver saves the images the host presents, as `frame-<n>.png`, numbered in the order presented:
   the first 100 as they come, and of a script that presents more, such as a scroll across the large library, only
   the last 10 besides, kept in memory and saved when the script ends, passed or failed. The report names every frame
@@ -105,10 +106,13 @@ windowing libraries and `notebook-desktop` never reaches the runner.
   another (`docs/not-yet.md`). The image comes from the graphics card target, on the Mac's graphics card or on Linux's
   software driver, not from the processor target the stored images were drawn with; `docs/design/scripts.md` says
   how far the two may differ.
-- **Frames only when something changed.** After the last step, the driver turns the event loop for half a second
-  with nothing happening, refreshing as the screen would, and fails if a frame is presented then; a frame equal to
-  the one on screen, which the macOS host does not draw again, is not presented. A script ends with
-  the app at rest.
+- **Frames only when something changed.** After the last step, the driver turns the event loop for 100 ms, six of the
+  screen's refreshes, with nothing happening, refreshing as the screen would, and fails if a frame is presented then.
+  The host's clock stays still meanwhile and no thread's wake is passed, so no timer, caret blink or reply can start
+  a frame. On Linux every platform event is dropped too, so only a frame the app goes on asking for can show, which
+  the first refresh catches; on the Mac the window still takes AppKit's own events, such as a change of the screen's
+  scale, which could show later in the rest. A frame equal to the one on screen, which the macOS host does not draw
+  again, is not presented. A script ends with the app at rest.
 - **The report.** The driver writes where its frames and input came from: each frame with the step that presented
   it, and each input with the host entry point it was given to.
 

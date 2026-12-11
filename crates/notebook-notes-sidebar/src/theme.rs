@@ -2,13 +2,19 @@ use text_layout::ParagraphStyle;
 
 pub const NOTE_LIST_HEADER_BAND: f32 = 42.0;
 
+pub const STRIP_HAIRLINE_IN_FROM_THE_RIGHT: f32 = 9.0;
+
+pub const STRIP_HAIRLINE_HIDDEN_BELOW_THE_TOP: f32 = 40.0;
+
+pub const STRIP_HAIRLINE_FADES_IN_OVER: u16 = 48;
+
+pub const STRIP_HAIRLINE_WIDTH: f32 = 1.0;
+
+pub const STRIP_HAIRLINE_FADE_STEP_HEIGHT: f32 = 1.0;
+
 pub const NOTE_LIST_ROOM_ABOVE_ROWS: f32 = 4.0;
 
 pub const NOTE_LIST_ROOM_BELOW_ROWS: f32 = 8.0;
-
-pub const SYNC_STATUS_LEFT_ROOM: f32 = 18.0;
-
-pub const SYNC_STATUS_ROOM_BELOW: f32 = 8.0;
 
 pub const SWITCHER_HEIGHT: f32 = 28.0;
 
@@ -97,5 +103,9 @@ pub const SEARCH_FIELD_SIDE_ROOM: f32 = 12.0;
 pub const SEARCH_FIELD_ROUND: f32 = 3.31;
 
 pub const STRIP_FOOT_SIDE_ROOM: f32 = 16.0;
+
+pub const STRIP_NOTE_ORDER_SIDE: f32 = 44.0;
+
+pub const STRIP_NOTE_ORDER_IN_FROM_GUTTER: f32 = 12.0;
 
 pub const TITLE_SIDE_ROOM: f32 = 24.0;

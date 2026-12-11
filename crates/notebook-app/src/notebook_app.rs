@@ -1,97 +1,270 @@
-use std::collections::HashMap;
+use std::cell::{Ref, RefCell};
 use std::path::PathBuf;
+use std::rc::Rc;
 
-use geometry::{Point, whole_pixels_covering};
+use geometry::{Point, Rect};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker, WindowPlace,
+    App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
+    InputOffset, InputRange, InputSelection, PointerEvent, RangeRect, TextDirection,
+    TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
 };
-use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
-use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting};
-use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, Time};
-use notebook_store::{LaunchRequest, Storage};
-use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
-use text_layout::{Fonts, TextLayoutEnvironment};
+use interface_kit::{
+    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
+    Length, Placing, RowGlide, RowReveal, SidePanelsEdgePointer, SidePanelsPlace, Style, View,
+    column, component, current_event_time, panes_place, shown_when, side_panels_place,
+};
+use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
+use notebook_model::{NoteId, Time};
+use notebook_notes_sidebar::{NoteRowPress, NotesFound, NotesSidebarMenuItem};
+use notebook_store::Storage;
+use notebook_toolbar::toolbar_views;
+use reactive_values::{Reactive, Worker};
 
-use crate::new_ids::NewIds;
-use crate::scroll_speed::ScrollSpeed;
-use crate::service_ids::ServiceIds;
-use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
-use crate::wakes::Wakes;
-use pointer::FingerInMargin;
+use crate::interface_values::{InterfaceValues, make_interface_values};
+use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
+use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
+use toolbar_values::ToolbarValues;
+pub use value_stamps::KeptValuesChangedAt;
 
-mod advancing;
-mod applying;
-mod around_viewport;
-mod caret;
-mod chrome_fading;
-mod clipboard;
-mod describing;
-mod dialogs;
-mod drawing;
-mod drawn_toolbar;
-mod editing;
-mod far_places;
-mod far_viewport;
-mod info_sidebar;
-mod kept_frame;
-mod keyboard_focus;
-mod keys;
-mod kinds;
-mod list_dragging;
-mod menu_bar;
-mod new_note;
-mod new_note_control;
-mod new_note_pull;
-mod note_actions;
-mod note_copying;
-mod note_deleting;
-mod note_list;
-mod note_order;
-mod notebook_view_scrolling;
-mod pointer;
-mod revealing;
-mod saving;
-mod search;
-mod selecting;
-mod selection_reading;
-mod sidebar_menus;
-mod sidebar_strip;
-mod sidebars;
-mod switching_notebooks;
-mod syncing;
-mod text_input;
-mod text_size;
-mod toolbar;
-mod view;
-mod view_up_to_date;
-mod window_place;
+mod covered_top_value;
+mod host_values;
+mod new_note_control_view;
+mod note_list_values;
+mod notebook_view_leaf;
+mod notes_sidebar_values;
+mod readers;
+mod sidebar_chrome;
+mod sidebar_views;
+mod stamping;
+mod strip_values;
+mod toolbar_values;
+mod value_stamps;
+mod warm_up_dialog;
 
-use clipboard::ClipboardRequests;
-use drawing::LastFrame;
-use kept_frame::KeptFrame;
-use list_dragging::ListDrag;
-use new_note_control::NewNoteControl;
-use new_note_pull::PulledNewNoteControl;
-use notebook_view_scrolling::NotebookViewScrolling;
-use selection_reading::SelectionHeadNote;
-use sidebars::ShownSidebars;
-use text_input::InputStretch;
-use text_size::text_size_steps;
-pub use toolbar::DrawnToolbarControl;
-use toolbar::ShownToolbar;
+type SharedShell = Rc<RefCell<NotebookShell>>;
+
+#[derive(Clone, Copy, Debug)]
+struct RootValues {
+    interface: InterfaceValues,
+    notes_sidebar: notes_sidebar_values::NotesSidebarValues,
+    note_list: note_list_values::NoteListValues,
+    marked_note_row: Reactive<Option<u64>>,
+    revealed_note_row: Reactive<Option<RowReveal>>,
+    glided_note_row: Reactive<Option<RowGlide>>,
+    note_list_offset: Reactive<f64>,
+    search_asked_again: Reactive<u64>,
+    notes_found: Worker<NotesFound>,
+    info_sidebar_look: Reactive<InfoSidebarLook>,
+    info_sidebar_notes: Reactive<Vec<HeaderNote>>,
+    warm_up_dialog: warm_up_dialog::WarmUpDialogValue,
+    host: host_values::HostValues,
+    strip: strip_values::StripValues,
+    strip_pan_may_start: Reactive<bool>,
+    sidebars_beside: Reactive<bool>,
+    side_panels_place: SidePanelsPlace,
+    sidebar_chrome: SidebarChromeValues,
+    toolbar: ToolbarValues,
+    notebook_view: notebook_view_leaf::NotebookViewValues,
+    covered_top: covered_top_value::CoveredTopValue,
+    new_note_control: new_note_control_view::NewNoteControlValues,
+}
+
+#[derive(Clone, Debug)]
+enum AppNews {
+    Event(HostEvent),
+    ActionOffTheNotebookView(notebook_editor::NamedAction),
+    NewNoteInHeader,
+    NoteOrderInHeader,
+    NotebookSwitcherPressed,
+    SidebarButtonPressed(notebook_editor::Sidebar),
+    SidebarEdgePointer(SidePanelsEdgePointer),
+    DesktopSidebarTookPointer,
+    ControlUsedByKey(crate::shell::ControlUsedByKey),
+    NewNoteControlPressed,
+    NoteRowPressed(NoteRowPress),
+    NotesSidebarMenuChose(NotesSidebarMenuItem),
+    NotesSidebarMenuClosed,
+    NotesSidebarDialogAnswered(DialogAnswer),
+    SearchEdited(String),
+    SearchFinished(FieldEnd),
+    DatesPressed,
+    NoteActionsPressed(NoteId),
+    NoteActionChose(NoteActionsItem),
+    NoteActionsClosed,
+    WrittenDateCancelled,
+    WrittenDaySet(CalendarDay),
+    NoteActionsDialogAnswered(DialogAnswer),
+    ToolbarControlPressed(&'static str),
+    EditMenuAsked,
+    AnyPointer(PointerEvent, HostTime),
+    StripPanStarted(HostTime),
+    StripSettled(usize, HostTime),
+}
+
+fn make_values(shell: &SharedShell) -> RootValues {
+    let note_list_offset = shell.borrow_mut().keep_note_list_offset();
+    let interface = make_interface_values(shell.borrow().interface_model());
+    let search_asked_again =
+        Reactive::new("search asked again", shell.borrow().search_asked_again());
+    let waiting = SearchRequestWaiting::default();
+    let notes_found = sidebar_views::make_search(&interface, search_asked_again, &waiting);
+    shell.borrow_mut().keep_search(notes_found, waiting);
+    let strip_place = panes_place("strip shift", &crate::shell::STRIP_SHARES);
+    shell.borrow_mut().keep_strip_place(strip_place);
+    let side_panels_place = side_panels_place(crate::shell::side_panels_sizes());
+    shell.borrow_mut().keep_side_panels_place(side_panels_place);
+    let host = host_values::HostValues::of(&shell.borrow());
+    let strip = strip_values::StripValues::of(&shell.borrow(), strip_place, host);
+    let sidebars_beside = Reactive::new("sidebars beside", shell.borrow().sidebars_beside());
+    let toolbar = ToolbarValues::of(shell, host);
+    let note_list = note_list_values::NoteListValues::of(shell, interface.search_text, host, strip);
+    RootValues {
+        interface,
+        notes_sidebar: notes_sidebar_values::NotesSidebarValues::of(shell, note_list, host, strip),
+        note_list,
+        marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
+        revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
+        glided_note_row: Reactive::new("glided note row", shell.borrow().glided_note_row()),
+        note_list_offset,
+        search_asked_again,
+        notes_found,
+        info_sidebar_look: Reactive::new("info sidebar look", shell.borrow().info_sidebar_look()),
+        info_sidebar_notes: Reactive::new(
+            "info sidebar notes",
+            shell.borrow().info_sidebar_notes().to_vec(),
+        ),
+        warm_up_dialog: warm_up_dialog::WarmUpDialogValue::new(),
+        host,
+        strip,
+        strip_pan_may_start: Reactive::new(
+            "strip pan may start",
+            shell.borrow().strip_pan_may_start(),
+        ),
+        sidebars_beside,
+        side_panels_place,
+        sidebar_chrome: SidebarChromeValues::of(
+            &shell.borrow(),
+            SidePanelsSources {
+                sidebars_beside,
+                place: side_panels_place,
+                paper: host.paper,
+            },
+        ),
+        toolbar,
+        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell, host),
+        covered_top: covered_top_value::CoveredTopValue::of(host),
+        new_note_control: new_note_control_view::NewNoteControlValues::of(&shell.borrow()),
+    }
+}
+
+fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
+    shell.borrow_mut().note_event_time(current_event_time());
+    match action {
+        AppNews::Event(event) => {
+            let _ = shell.borrow_mut().take_app_event(&event);
+        }
+        AppNews::ActionOffTheNotebookView(action) => shell
+            .borrow_mut()
+            .run_action_off_the_notebook_view(action, current_event_time()),
+        AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
+        AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
+        AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
+        AppNews::SidebarButtonPressed(sidebar) => shell.borrow_mut().press_sidebar_button(sidebar),
+        AppNews::SidebarEdgePointer(edge) => shell.borrow_mut().follow_sidebar_edge_pointer(&edge),
+        AppNews::DesktopSidebarTookPointer => {}
+        AppNews::ControlUsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
+        AppNews::NewNoteControlPressed => shell.borrow_mut().press_new_note_control(),
+        AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
+        AppNews::NotesSidebarMenuChose(item) => {
+            shell.borrow_mut().choose_in_notes_sidebar_menu(item);
+        }
+        AppNews::NotesSidebarMenuClosed => shell.borrow_mut().forget_notes_sidebar_menus(),
+        AppNews::NotesSidebarDialogAnswered(answer) => {
+            shell.borrow_mut().answer_notes_sidebar_dialog(&answer);
+        }
+        AppNews::SearchEdited(text) => shell.borrow_mut().edit_search(text),
+        AppNews::SearchFinished(end) => shell.borrow_mut().finish_search(end),
+        AppNews::DatesPressed => shell.borrow_mut().press_dates(),
+        AppNews::NoteActionsPressed(note) => shell.borrow_mut().press_note_actions(note),
+        AppNews::NoteActionChose(item) => shell.borrow_mut().choose_note_action(item),
+        AppNews::NoteActionsClosed => shell.borrow_mut().close_note_actions_menu(),
+        AppNews::WrittenDateCancelled => shell.borrow_mut().cancel_written_date_calendar(),
+        AppNews::WrittenDaySet(day) => shell.borrow_mut().set_written_day_from_calendar(day),
+        AppNews::NoteActionsDialogAnswered(answer) => {
+            shell.borrow_mut().answer_note_actions_dialog(&answer);
+        }
+        AppNews::ToolbarControlPressed(control) => {
+            shell.borrow_mut().press_toolbar_control(control);
+        }
+        AppNews::EditMenuAsked => shell.borrow_mut().ask_for_edit_menu(),
+        AppNews::AnyPointer(pointer, time) => shell.borrow_mut().follow_any_pointer(&pointer, time),
+        AppNews::StripPanStarted(time) => shell.borrow_mut().start_strip_pan(time),
+        AppNews::StripSettled(pane, time) => shell.borrow_mut().settle_strip(pane, time),
+    }
+    shell
+}
+
+fn app_events(shell: &SharedShell, event: &HostEvent) -> Option<AppNews> {
+    if is_taken_by_the_app(event) {
+        return Some(AppNews::Event(event.clone()));
+    }
+    shell
+        .borrow()
+        .action_of_key_off_the_notebook_view(event)
+        .map(AppNews::ActionOffTheNotebookView)
+}
+
+fn keeps_last_frame(shell: &SharedShell) -> bool {
+    shell.borrow().drawn_frame_kept()
+}
+
+const WHOLE_AREA: Style = Style {
+    width: Length::Fill,
+    height: Length::Fill,
+    placing: Placing::At(Point::new(0.0, 0.0)),
+    ..Style::COLUMN
+};
+
+const ROOT_VIEW_AND_MAIN_CONTROL: &str = "notebook";
+
+fn root(values: &RootValues) -> View<AppNews> {
+    let views = column(vec![
+        values.notebook_view.paper_view(),
+        values.notebook_view.scroll_around_the_notebook_view(),
+        values.notebook_view.view_at_root(),
+        values.new_note_control.view_at_root(),
+        shown_when(
+            values.strip.holds_sidebars,
+            "strip",
+            sidebar_views::strip_props(values),
+            |props| sidebar_views::strip_panes(&props),
+        )
+        .style(WHOLE_AREA),
+        shown_when(
+            values.sidebars_beside,
+            "side panels",
+            sidebar_views::side_panels_props(values),
+            |props| sidebar_views::beside_panels(&props),
+        )
+        .style(WHOLE_AREA),
+        component("toolbar views", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
+        values.covered_top.view(),
+    ])
+    .named(ROOT_VIEW_AND_MAIN_CONTROL)
+    .on_any_pointer(AppNews::AnyPointer)
+    .style(Style {
+        width: Length::Fill,
+        height: Length::Fill,
+        ..Style::COLUMN
+    });
+    values.warm_up_dialog.dialog_over(views)
+}
 
 /// Notebook, as an app any host can run.
 ///
-/// It is given the storage thread and the path of the library file when it is made, the time it launched and a random
-/// seed, since it reads no clock and makes no random numbers of its own: a block an edit makes takes its id from the
-/// launch time plus the host's time since it started, and from numbers made from the seed. It reads at launch once the host has started and reported the app area's
-/// size, and from then on reads blocks ahead of the scroll, further ahead the faster it goes. It never waits for a
-/// read while it scrolls or draws a frame: the storage thread wakes it through the host when a reply is ready, it
-/// lays out at most a frame's amount of the blocks that came in each frame, nearest the viewport first, and where
-/// blocks are not in yet a frame draws the paper of their notes. It waits for storage only at launch, for a save, at
-/// close, and when a key needs blocks that are not loaded.
+/// It is given the storage thread, the library file's path, its launch time and a random seed, as it reads no clock
+/// and makes no random numbers. It reads blocks ahead of the scroll and never waits for a read while it scrolls or
+/// draws, but at launch, for a save, at close and when a key needs blocks that are not loaded.
 ///
 /// The selection, the typing format, whether the toolbar shows, the text size and window focus are its interface
 /// model, which changes only by applying an action: keys, text commands, the toolbar's controls, the new note control,
@@ -156,54 +329,22 @@ use toolbar::ShownToolbar;
 ///
 /// The host's question of where to open the window is answered with the place saved in the library file, and the place
 /// the host reports is saved with the next save.
+///
+/// It runs on the kit's app (`docs/design/components.md`), whose root holds its views and the notebook view's leaf;
+/// the model's values are stamped after each event, and news no view takes is an action.
 #[derive(Debug)]
 pub struct NotebookApp {
-    library: OpenLibrary,
-    fonts: Fonts,
-    layout_fingerprint: [u8; 8],
-    wall_clock: saving::WallClock,
-    new_ids: NewIds,
-    last_event_time: HostTime,
-    host_state: Option<HostState>,
-    model: InterfaceModel,
-    chosen_default_text_size: Option<u16>,
-    launch_environment: Option<TextLayoutEnvironment>,
-    view: Option<NotebookView>,
-    layouts: HashMap<BlockId, BlockLayout>,
-    notebook_view_scrolling: NotebookViewScrolling,
-    scroll_speed: ScrollSpeed,
-    far_read_place: Option<EstimatedPlace>,
-    found_word_shown: Option<(BlockId, std::ops::Range<usize>)>,
-    kept_frame: KeptFrame,
-    blocks_laid_out_in_a_frame: usize,
-    layout_amount_left_in_frame: Option<usize>,
-    last_frame: LastFrame,
-    selection_head_note: Option<SelectionHeadNote>,
-    pointer_selecting: PointerSelecting,
-    finger_in_margin: Option<FingerInMargin>,
-    scroller_move: Option<ScrollerMove>,
-    caret_blink: CaretBlink,
-    pointer_shape: Option<PointerShape>,
-    text_input_started: bool,
-    input_stretch: Option<InputStretch>,
-    toolbar: ShownToolbar,
-    list_drag: ListDrag,
-    new_note_control: NewNoteControl,
-    new_note_pull: PulledNewNoteControl,
-    sidebars: ShownSidebars,
-    keyboard_focus: interface_kit::KeyboardFocus,
-    sidebars_at_first_launch: notebook_editor::OpenSidebars,
-    keyboard_room: u32,
-    input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
-    wakes: Wakes,
-    close_deadline: Option<HostTime>,
-    clipboard: ClipboardRequests,
-    service_ids: ServiceIds,
-    requests: Vec<HostRequest>,
-    sync: syncing::AppSync,
+    shell: SharedShell,
+    kit: KitApp<SharedShell, RootValues, AppNews>,
 }
 
 impl NotebookApp {
+    /// The views whose drawing ran for the last frame, in tree order, by name.
+    #[must_use]
+    pub fn drawn_again(&self) -> &[String] {
+        self.kit.drawn_again()
+    }
+
     /// An app that opens the library file at `library_path` through `storage`, launched at `launch_time`, making
     /// the random part of new ids from `random_seed`.
     ///
@@ -215,286 +356,145 @@ impl NotebookApp {
         launch_time: Time,
         random_seed: u64,
     ) -> Self {
-        let fonts = Fonts::bundled();
-        let layout_fingerprint = fonts.layout_fingerprint();
-        Self {
-            library: OpenLibrary::open(storage, library_path),
-            fonts,
-            layout_fingerprint,
-            wall_clock: saving::WallClock::running_from(launch_time),
-            new_ids: NewIds::new(random_seed),
-            last_event_time: HostTime::default(),
-            host_state: None,
-            model: InterfaceModel::new(DEFAULT_TEXT_SIZE, text_size_steps(DEFAULT_TEXT_SIZE)),
-            chosen_default_text_size: None,
-            launch_environment: None,
-            view: None,
-            layouts: HashMap::new(),
-            notebook_view_scrolling: NotebookViewScrolling::default(),
-            scroll_speed: ScrollSpeed::default(),
-            far_read_place: None,
-            found_word_shown: None,
-            kept_frame: KeptFrame::default(),
-            blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
-            layout_amount_left_in_frame: None,
-            last_frame: LastFrame::default(),
-            selection_head_note: None,
-            pointer_selecting: PointerSelecting::default(),
-            finger_in_margin: None,
-            scroller_move: None,
-            caret_blink: CaretBlink::new(None),
-            pointer_shape: None,
-            text_input_started: false,
-            input_stretch: None,
-            toolbar: ShownToolbar::default(),
-            list_drag: ListDrag::default(),
-            new_note_control: NewNoteControl::default(),
-            new_note_pull: PulledNewNoteControl::default(),
-            sidebars: ShownSidebars::default(),
-            keyboard_focus: interface_kit::KeyboardFocus::new(keyboard_focus::NOTEBOOK_VIEW),
-            sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,
-            keyboard_room: 0,
-            input_viewport_place: None,
-            wakes: Wakes::default(),
-            close_deadline: None,
-            clipboard: ClipboardRequests::default(),
-            service_ids: ServiceIds::default(),
-            requests: Vec::new(),
-            sync: syncing::AppSync::default(),
-        }
-    }
-
-    /// The blocks loaded from storage, in notebook order.
-    ///
-    /// A host sees which blocks are drawn but not which are loaded, so this is how a test sees that blocks far from
-    /// the viewport are let go of.
-    #[must_use]
-    pub fn loaded_blocks(&self) -> Vec<BlockId> {
-        self.library
-            .loaded_blocks()
-            .iter()
-            .map(|note_block| note_block.block.id())
-            .collect()
-    }
-
-    /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
-    ///
-    /// A host sees the text input document but not the blocks behind it, so this is how a script sees their kinds,
-    /// indents, texts and ids.
-    #[must_use]
-    pub fn loaded_run(&self) -> notebook_editing::LoadedRun<'_> {
-        self.library.loaded_run()
-    }
-
-    /// The viewport offset, or `None` until the notebook view is open.
-    ///
-    /// A host sees the frames but not the geometry of the notebook view, so this is how a script sees how far the
-    /// notebook is scrolled.
-    #[must_use]
-    pub fn viewport_offset(&self) -> Option<u64> {
-        self.view.as_ref().map(NotebookView::viewport_offset)
-    }
-
-    /// The blocks the last frame drew, top to bottom, with their block tops.
-    ///
-    /// A frame holds the blocks as glyphs at their places in the viewport, so this is how a script sees their block
-    /// tops.
-    #[must_use]
-    pub fn drawn_blocks(&self) -> &[PlacedBlock] {
-        &self.last_frame.blocks
-    }
-
-    /// The numbers the last frame drew before its numbered items, top to bottom.
-    ///
-    /// A frame holds a number as glyphs, so this is how a script sees which numbers were drawn.
-    #[must_use]
-    pub fn drawn_list_numbers(&self) -> Vec<u32> {
-        self.last_frame
-            .blocks
-            .iter()
-            .filter_map(|placed| self.layouts.get(&placed.block)?.list_number())
-            .collect()
-    }
-
-    fn start(&mut self, state: HostState) {
-        self.host_state = Some(state);
-        self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
-        let default_text_size = self.default_text_size_on(state);
-        let text_size = self.text_size_at_start(default_text_size);
-        self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
-        self.open_sidebars(state, HostTime::default());
-        self.take_dates_read_at_open();
-        self.take_note_order_at_open();
-        let environment = self.text_layout_environment(state, text_size);
-        self.launch_environment = Some(environment);
-        self.open_toolbar(state);
-        self.open_new_note_control(state);
-        self.open_new_note_pull(state);
-        let blocks_per_screen = self.blocks_per_screen();
-        self.library.read_at_launch(LaunchRequest {
-            notebook: None,
-            note_order: None,
-            environment: self.storage_environment(environment),
-            blocks_before: blocks_per_screen,
-            blocks_after: blocks_per_screen,
-            now: self.wall_clock.launch_time,
+        let shell = Rc::new(RefCell::new(NotebookShell::new(
+            storage,
+            library_path,
+            launch_time,
+            random_seed,
+        )));
+        let kit = KitApp::new(KitParts {
+            model: Rc::clone(&shell),
+            make_values,
+            stamp_values: stamping::stamp_values,
+            root,
+            apply,
+            other_events: app_events,
+            keeps_last_frame,
         });
-        self.requests.push(HostRequest::Frame);
-        self.close_engine_where_no_secrets_are_kept();
-        self.tell_engine(notebook_sync_contract::ToEngine::Foreground);
+        Self { shell, kit }
     }
 
-    fn change_state(&mut self, state: HostState, time: HostTime) {
-        let before = self.host_state.replace(state);
-        self.caret_blink
-            .set_interval(state.preferences.caret_blink_interval);
-        self.follow_room_with_sidebars(state, time);
-        if before.map(|before| before.area.size) == Some(state.area.size) {
-            self.follow_text_column();
-        } else {
-            let viewport_anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
-            self.lay_out_anew(viewport_anchor);
-            self.note_text_column_laid_out(state);
-        }
-        self.follow_keyboard(before, state);
-        self.requests.push(HostRequest::Frame);
+    fn shell(&self) -> Ref<'_, NotebookShell> {
+        self.shell.borrow()
     }
 
-    fn viewport_height(&self) -> u32 {
-        self.host_state
-            .map_or(0, |state| whole_pixels_covering(state.area.size.height))
-    }
-}
-
-impl NotebookApp {
-    fn dispatch_event(&mut self, event: HostEvent) -> EventOutcome {
-        self.last_event_time = event.time;
-        if let Some(outcome) = self.offer_event_first(&event) {
-            return outcome;
-        }
-        if let HostEventKind::Lifecycle(lifecycle) = event.kind {
-            self.follow_lifecycle(lifecycle, event.time);
-            return EventOutcome::Handled;
-        }
-        match event.kind {
-            HostEventKind::Started(state) => self.start(state),
-            HostEventKind::StateChanged(state) => self.change_state(state, event.time),
-            HostEventKind::Scroll(scroll) => self.scroll(scroll, event.time),
-            HostEventKind::Wake => return self.wake(event.time),
-            HostEventKind::WokenByThread => self.take_in_what_storage_sent(),
-            HostEventKind::WindowFocus(focused) => self.set_window_focus(focused, event.time),
-            HostEventKind::Pointer(pointer) => return self.handle_pointer(pointer, event.time),
-            HostEventKind::Key(ref key) => return self.handle_key(key, event.time),
-            HostEventKind::TextCommand(command) => {
-                return self.handle_text_command(command, event.time);
-            }
-            HostEventKind::EditMenuWanted { after_tap_in_place } => {
-                return self.take_edit_menu_wanted(after_tap_in_place, event.time);
-            }
-            HostEventKind::PlatformSelectionDragStarted => {
-                return self.take_platform_selection_drag(true, event.time);
-            }
-            HostEventKind::PlatformSelectionDragEnded => {
-                return self.take_platform_selection_drag(false, event.time);
-            }
-            HostEventKind::KeyboardCaretFloatStarted => {
-                return self.take_keyboard_caret_float(true, event.time);
-            }
-            HostEventKind::KeyboardCaretFloatEnded => {
-                return self.take_keyboard_caret_float(false, event.time);
-            }
-            HostEventKind::PlatformPasteControlPressed => {
-                return self.run_action(NamedAction::Paste, event.time);
-            }
-            HostEventKind::ServiceReply { id, result } => {
-                return self.take_service_reply(id, result, event.time);
-            }
-            HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
-            ref other => return self.take_menu_bar_choice(other, event.time),
-        }
-        EventOutcome::Handled
-    }
-
-    fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        self.sidebars.dialog_time = self.sidebars.dialog_time.max(event.time);
-        if let Some(outcome) = self.dialog_takes_event(event) {
-            return Some(outcome);
-        }
-        if let Some(outcome) = self.open_menu_takes_event(event) {
-            return Some(outcome);
-        }
-        if let HostEventKind::Pointer(pointer) = &event.kind {
-            self.focus_follows_pointer(pointer, event.time);
-        }
-        if let Some(outcome) = self.search_field_takes_event(event) {
-            return Some(outcome);
-        }
-        if !matches!(
-            event.kind,
-            HostEventKind::Scroll(_) | HostEventKind::Pointer(_) | HostEventKind::Wake
-        ) && let Some(outcome) = self.note_list_takes_event(event)
-        {
-            return Some(outcome);
-        }
-        if matches!(
-            event.kind,
-            HostEventKind::Scroll(_) | HostEventKind::Pointer(_)
-        ) {
-            return None;
-        }
-        self.take_scroller_move(event)
+    fn changed(self, change: impl FnOnce(&mut NotebookShell)) -> Self {
+        change(&mut self.shell.borrow_mut());
+        self
     }
 }
 
 impl App for NotebookApp {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
-        let outcome = self.dispatch_event(event);
-        self.remember_selection_head_note();
-        outcome
+        self.kit.handle_event(event)
     }
 
     fn warm_up_display_list(&mut self, number: usize) -> Option<::drawing::DisplayList> {
-        self.warm_up_view(number)
+        self.kit.warm_up_display_list(
+            |shell| {
+                let view = shell.borrow_mut().set_up_warm_up_view(number)?;
+                Some((view.time, view))
+            },
+            |shell, view, display_list| shell.borrow_mut().finish_warm_up_view(view, display_list),
+        )
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
-        self.remember_selection_head_note();
-        self.draw_frame_for(request)
+        self.kit.draw_frame(request)
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        if self.dialog_shows() {
-            return self.dialog_document();
-        }
-        if self.search_field_has_focus() {
-            return self.search_field_document();
-        }
-        self.text_input_started
-            .then_some(self as &mut dyn TextInputDocument)
+        self.kit.text_input()
     }
 
     fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
-        self.last_event_time = self.last_event_time.max(now);
-        self.text_input()
+        self.shell.borrow_mut().note_event_time(now);
+        self.kit.text_input()
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        self.kind_of_hit(point)
+        self.kit.hit_kind(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.follow_search_field(self.last_event_time);
-        self.drain_scroll_requests();
-        self.drain_sidebar_requests();
-        self.wakes.ask_for_the_earliest(&mut self.requests);
-        requests.append(&mut self.requests);
+        self.kit.drain_requests(requests);
     }
 
     fn window_place_at_open(&mut self) -> Option<WindowPlace> {
-        self.saved_window_place()
+        self.shell.borrow_mut().window_place_at_open()
     }
 
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
-        self.wake_on_replies_and_engine_messages(waker);
+        self.kit.wake_from_threads_with(waker.clone());
+        self.shell.borrow_mut().wake_from_threads_with(waker);
+    }
+}
+
+impl TextInputDocument for NotebookApp {
+    fn text_len(&self) -> InputOffset {
+        self.shell().text_len()
+    }
+
+    fn text_in_range(&self, range: InputRange) -> String {
+        self.shell().text_in_range(range)
+    }
+
+    fn selection(&self) -> InputSelection {
+        TextInputDocument::selection(&*self.shell())
+    }
+
+    fn composing_range(&self) -> Option<InputRange> {
+        self.shell().composing_range()
+    }
+
+    fn line_rects(&self, range: InputRange) -> Vec<RangeRect> {
+        self.shell().line_rects(range)
+    }
+
+    fn character_rects(&self, range: InputRange) -> Vec<RangeRect> {
+        self.shell().character_rects(range)
+    }
+
+    fn caret_rect(&self, offset: InputOffset) -> Rect {
+        self.shell().caret_rect(offset)
+    }
+
+    fn offset_at_point(&self, point: Point) -> InputOffset {
+        self.shell().offset_at_point(point)
+    }
+
+    fn unit_boundary(
+        &self,
+        offset: InputOffset,
+        unit: TextUnit,
+        direction: TextDirection,
+    ) -> Option<InputOffset> {
+        self.shell().unit_boundary(offset, unit, direction)
+    }
+
+    fn writing_direction(&self, offset: InputOffset) -> WritingDirection {
+        self.shell().writing_direction(offset)
+    }
+
+    fn replace_range(&mut self, range: InputRange, text: &str) {
+        self.shell.borrow_mut().replace_range(range, text);
+    }
+
+    fn set_composing(&mut self, composition: Composition) {
+        self.shell.borrow_mut().set_composing(composition);
+    }
+
+    fn end_composing(&mut self) {
+        self.shell.borrow_mut().end_composing();
+    }
+
+    fn set_selection(&mut self, selection: InputSelection) {
+        self.shell.borrow_mut().set_selection(selection);
+    }
+}
+
+impl DescribesControls for NotebookApp {
+    fn control_descriptions(&self) -> ControlDescriptions {
+        self.kit.control_descriptions()
     }
 }

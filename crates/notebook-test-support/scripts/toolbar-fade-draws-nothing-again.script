@@ -1,0 +1,46 @@
+# The toolbar is the kit's views inside an animation view, which fades it by its group's opacity alone: once the
+# toolbar has shown, its fade out draws nothing again, and the animation declares a layer of the kind "animation",
+# covering the bar, only while the fade runs. Once the fade ends the layer goes, and the bar's view draws again, to
+# draw nothing.
+#
+# A double click selects "noon", which draws the notebook view again, and the toolbar floats 8 above it at 241, 222,
+# as in `toolbar-fades`, and the view that takes the pointer over its bar comes with it, drawing nothing.
+# The notebook view's content is a layer of its own over the whole app area, and the desktop's
+# side panels lie beside it, each a layer of its own that draws nothing here, since the sidebars are closed.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+click at 398 279
+click at 398 279
+refresh
+expect toolbar opacity 255
+expect drawn again notebook view, toolbar, bar, scroll view, scrolled content, bar items, toolbar item row 200, list, toolbar item row 6, toolbar item row 201, outdent, toolbar item row 202, indent, toolbar item row 4, toolbar item row 203, bold, toolbar item row 204, italic, toolbar item row 205, underline, toolbar item row 206, strikethrough, toolbar item row 7, toolbar item row 100, raised fill, large heading, small heading, body
+expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 246 227 316 by 26
+
+press keys for cancel
+refresh
+expect toolbar opacity 255
+expect nothing drawn again
+expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 241 222 326 by 36, 246 227 316 by 26
+wait 60 ms
+refresh
+expect toolbar opacity 108
+expect nothing drawn again
+expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 241 222 326 by 36, 246 227 316 by 26
+wait 120 ms
+refresh
+expect toolbar opacity 4
+expect nothing drawn again
+expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 241 222 326 by 36, 246 227 316 by 26
+wait 60 ms
+refresh
+expect toolbar opacity 0
+expect nothing drawn again
+expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0
+refresh
+expect no frame

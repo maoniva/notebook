@@ -1,10 +1,10 @@
 use std::fmt;
 
 use geometry::{Point, Vector};
-use host_contract::{HitKind, InputChanges, PointerPhase, TextInputRequest};
+use host_contract::{HitKind, InputChanges, PointerId, PointerPhase, TextInputRequest};
 
 use crate::script::steps::{DIRECTIONS, ReadStep, Step};
-use crate::script::words::Values;
+use crate::script::words::{Values, point};
 
 /// A step about fingers on the screen, what lies under a point and the requests the app makes of text input.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +30,16 @@ pub enum Finger {
     Second,
 }
 
+impl Finger {
+    /// The pointer the finger moves.
+    pub const fn pointer(self) -> PointerId {
+        match self {
+            Self::First => PointerId(1),
+            Self::Second => PointerId(2),
+        }
+    }
+}
+
 /// The steps about fingers and text input requests, read beside the others.
 pub const TOUCH_STEPS: &[(&str, ReadStep)] = &[
     ("finger down at", |values| {
@@ -46,6 +56,9 @@ pub const TOUCH_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("second finger down at", |values| {
         finger(values, Finger::Second, PointerPhase::Down)
+    }),
+    ("second finger moves to", |values| {
+        finger(values, Finger::Second, PointerPhase::Move)
     }),
     ("second finger up at", |values| {
         finger(values, Finger::Second, PointerPhase::Up)
@@ -89,12 +102,6 @@ fn read_finger_pans(values: &mut Values) -> Result<Step, String> {
         at: point(values)?,
         movement: Vector::new(direction.x * distance, direction.y * distance),
     }))
-}
-
-fn point(values: &mut Values) -> Result<Point, String> {
-    let x = values.number("an x in pixels")?;
-    let y = values.number("a y in pixels")?;
-    Ok(Point::new(x, y))
 }
 
 fn read_expect_text_input_requests(values: &mut Values) -> Result<Step, String> {

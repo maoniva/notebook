@@ -22,12 +22,14 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
   "spacing" for margins, "task" for a checkbox list item.
 - One glossary term is one type, or the types' names say what each adds to the term.
 - Test folders, fixtures and scratch paths are named after the crate or behaviour, never after a ticket.
+- A view timed with `View::timed`, and each view inside it, is named apart from every timed part and from the view
+  it sits in, since the speed report places each part under its parent by name alone.
 
 ## Where code sits
 
 - What input means (keys and gestures to actions) lives in `notebook-editor`, and what scrolling input means (wheel
-  lines to pixels, a finger's drag, momentum) in the interface kit's scroll view (ADR 0015); `notebook-app` puts
-  the parts together, and gives the scroll view its line length.
+  lines to pixels, a finger's drag, momentum) in the interface kit's `KitScroller` (ADR 0015); `notebook-app` puts
+  the parts together, and gives the notebook's scroller its line length.
 - One concept has one conversion, in the crate that owns it: pixels and float to integer in `geometry`, not a
   workaround in each crate that needs one.
 - Design values (sizes, margins, colours) come from the theme, not from literals beside the code that uses them.
@@ -46,9 +48,9 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
   `docs/architecture.md`) catches a record named with `drawn`; a reviewer catches the rest, such as a record named
   otherwise.
 - A change to what an existing test, script or stored image expects is a finding unless its commit holds a line
-  `Expected value:` saying why the old value was wrong, and the reason given is a good one. `.githooks/commit-msg`
-  asks for the line when a stored image, a script's `expect` line or an assertion in a test changes; a reviewer
-  judges whether the reason is good. A test that fails is fixed in the code it tests, or shown to have expected the wrong thing.
+  `Expected value:` saying why the old value was wrong, and the reason given is a good one. The pull request's
+  check `commit-messages` asks for the line when a stored image, a script's `expect` line or an assertion in a test
+  changes; a reviewer judges whether the reason is good. A test that fails is fixed in the code it tests, or shown to have expected the wrong thing.
 
 ## Style
 

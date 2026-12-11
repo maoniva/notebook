@@ -1,0 +1,48 @@
+# A finger that touches the text while the toolbar shows leaves the toolbar as it is, and asks for no frame: the
+# platform takes the touch for its own gesture and says what it did, moving the selection, tapping the caret in place
+# or dragging the scroller, and each of those shows or hides the toolbar. A touch the platform cancels says nothing,
+# and leaves the toolbar shown. A finger touching the paper still hides it (toolbar-shows-and-hides-with-a-finger).
+#
+# The block's top is 344, and its line's 364. The toolbar floats 15 above the caret's line, 50 tall: 364 - 15 - 50 =
+# 299. The caret at offset 6 is near x 70 on that line.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 6 to 6
+refresh
+platform selects 6 to 6
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 299 358 by 50
+repeat until no frame, wait 100 ms, refresh
+
+finger down at 70 374
+refresh
+expect no frame
+expect toolbar at 16 299 358 by 50
+finger up at 70 374
+refresh
+expect no frame
+platform selects 6 to 6
+platform asks for edit menu after a tap in place
+refresh
+expect no toolbar
+expect caret at note 1 block 1 offset 6
+
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 299 358 by 50
+finger down at 70 374
+finger cancelled at 70 374
+refresh
+expect toolbar at 16 299 358 by 50
+
+finger down at 70 374
+move scroller notebook by -10 dragging
+refresh
+expect no toolbar

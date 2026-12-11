@@ -1,0 +1,40 @@
+# A finger pressed where either open desktop sidebar's contents leave it bare hides the toolbar, as one pressed on the
+# notebook view's paper does. The sidebar's view, which follows the pointer, takes the press, and moves no caret.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+click at 600 60
+press keys for extend selection word left
+move pointer to 600 61
+refresh
+expect toolbar at 408 16 326 by 36
+
+finger down at 1100 780
+expect handled
+finger up at 1100 780
+refresh
+expect no toolbar
+expect selection from note 4 block 8 offset 175 to note 4 block 8 offset 170
+
+move pointer to 600 61
+refresh
+expect toolbar at 408 16 326 by 36
+finger down at 120 790
+expect handled
+finger up at 120 790
+refresh
+expect no toolbar
+expect selection from note 4 block 8 offset 175 to note 4 block 8 offset 170
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 600 ms
+refresh
+wait 400 ms
+refresh

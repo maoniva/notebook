@@ -7,6 +7,7 @@ mod clipboard_steps;
 mod controls_run;
 mod described_steps;
 mod devices_run;
+mod drawn_again_steps;
 mod drawn_blocks;
 mod drawn_fills;
 mod drawn_frames;
@@ -23,6 +24,8 @@ mod library_file_saves;
 mod library_names;
 mod list_drag_steps;
 mod menu_bar_steps;
+mod mouse_button_steps;
+mod mouse_leave_and_cancel_steps;
 mod mouse_phase;
 mod platform_steps;
 mod pointer_place;
@@ -35,7 +38,9 @@ mod script_host;
 mod scripted_sync;
 mod scroller_steps;
 mod sidebar_steps;
+mod slot_steps;
 mod steps;
+mod steps_only_the_test_host_takes;
 mod sync_steps;
 mod toolbar_steps;
 mod touch_steps;
@@ -50,9 +55,8 @@ use notebook_app::NotebookApp;
 use crate::scratch_folder::worktree_scratch_folder;
 use crate::script::controls_run::ControlsRun;
 use crate::script::run::{RunPlace, ScriptRun};
-use crate::script::scene::{Scene, SceneLibrary, SceneLines, is_scene_line};
+use crate::script::scene::{Scene, SceneLibrary, SceneLines, WhereItRuns, is_scene_line};
 use crate::script::steps::{Step, read_step};
-use crate::script::sync_steps::SyncStep;
 use crate::script::words::split_into_words;
 use host_test_apps::ControlsPage;
 use stored_images::{StoredImageUpdate, StoredImages};
@@ -61,9 +65,11 @@ pub use crate::script::generated_run::{GeneratedRun, GeneratedRunFailure, shorte
 pub use crate::script::generated_undo_run::{GeneratedUndoRun, GeneratedUndoRunFailure};
 pub use crate::script::input_method_steps::InputMethodInput;
 pub use crate::script::library_file_saves::{save_note_order, save_viewport_anchor};
-pub use crate::script::mouse_phase::MousePhase;
+pub use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
+pub use crate::script::mouse_phase::{ButtonGoing, MousePhase};
 pub use crate::script::recorded_storage::start_storage_that_answers_at_once;
 pub use crate::script::script_host::ScriptHost;
+pub use crate::script::slot_steps::LaidSlots;
 
 /// Opens the host a script runs against, or gives `None` when the script is not run under that host here.
 ///
@@ -221,6 +227,8 @@ pub enum PassedOver {
     PageOfControls,
     /// The scene names several devices, which only the test host runs side by side.
     SeveralDevices,
+    /// The scene keeps the script on the test host, as for a scroll too long for a real window.
+    KeptOnTheTestHost,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -350,16 +358,14 @@ fn take_steps(
             .map(|()| None)
             .map_err(FailedRun::from);
     }
-    scene.test_host_step = steps.iter().find_map(|(_, step)| match step {
-        StepOrStart::Step(step, text) if step.only_the_test_host_takes() => Some(text.clone()),
-        StepOrStart::Step(..) | StepOrStart::Start(_) => None,
-    });
-    scene.sync_engine_scripted |= steps.iter().any(|(_, step)| {
-        matches!(
-            step,
-            StepOrStart::Step(Step::Sync(SyncStep::RemoteChangePutsText { .. }), _)
-        )
-    });
+    if scene.where_it_runs == WhereItRuns::TestHostOnly && pages == PagesOfControls::PassedOver {
+        return Ok(Some(PassedOver::KeptOnTheTestHost));
+    }
+    for (_, step) in &steps {
+        if let StepOrStart::Step(step, text) = step {
+            scene.prepare_for(step, text);
+        }
+    }
     if !scene.devices.is_empty() {
         if pages == PagesOfControls::PassedOver {
             return Ok(Some(PassedOver::SeveralDevices));

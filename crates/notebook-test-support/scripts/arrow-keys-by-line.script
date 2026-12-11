@@ -4,7 +4,7 @@
 # show it.
 #
 # Each note view is at least as tall as the viewport, so the second note starts at 601, and the viewport opens
-# there, at the end of the notebook. The body block wraps after offset 75.
+# there, at the end of the notebook. The body block wraps after offset 65.
 
 note
   large heading "Groceries"
@@ -29,7 +29,7 @@ refresh
 expect block tops 337 867
 
 press keys for move up
-expect caret at note 1 block 2 offset 89
+expect caret at note 1 block 2 offset 78
 expect viewport offset 303
 press keys for move up
 expect caret at note 1 block 2 offset 13
@@ -45,7 +45,7 @@ expect caret at note 1 block 2 offset 13
 
 # The end of the body block's first line sets the caret goal far right, past the end of every line below it.
 press keys for move to line end
-expect caret at note 1 block 2 offset 75
+expect caret at note 1 block 2 offset 65
 press keys for move down
 expect caret at note 1 block 2 offset 109
 press keys for move down
@@ -58,6 +58,6 @@ expect caret at note 1 block 3 offset 13
 press keys for move up
 expect caret at note 1 block 2 offset 109
 press keys for move up
-expect caret at note 1 block 2 offset 75
+expect caret at note 1 block 2 offset 65
 refresh
-expect caret drawn at 691 0
+expect caret drawn at 651 0

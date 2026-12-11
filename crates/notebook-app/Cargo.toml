@@ -34,7 +34,12 @@ notebook-store = { path = "../notebook-store" }
 notebook-sync-contract = { path = "../notebook-sync-contract" }
 notebook-toolbar = { path = "../notebook-toolbar" }
 notebook-view = { path = "../notebook-view" }
+part-timing = { path = "../part-timing" }
+reactive-values = { path = "../reactive-values" }
 text-layout = { path = "../text-layout" }
+
+[features]
+part-timing = ["part-timing/on"]
 
 [dev-dependencies]
 host-test = { path = "../host-test" }

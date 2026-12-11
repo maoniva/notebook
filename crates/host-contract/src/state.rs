@@ -41,8 +41,9 @@ pub struct HostAbilities {
     /// The host draws the caret, so the display list leaves it out and the app runs no blink.
     pub draws_caret: bool,
     /// The host draws the selection highlight and its handles, and the caret when it draws that, in views of its own
-    /// laid over the frame, so the display list leaves them out and the frame gives what goes over them apart
-    /// ([`Frame::over_selection`](crate::Frame)).
+    /// laid over the frame, so the display list leaves them out and holds a slot for them
+    /// ([`PlatformViewSlot::SelectionViews`](crate::PlatformViewSlot::SelectionViews)), after which is drawn what
+    /// goes over them.
     pub draws_selection: bool,
     /// The platform runs the selection gestures, and moves the selection through the text input document.
     pub handles_selection_gestures: bool,
@@ -104,7 +105,8 @@ pub enum CoveredTop {
 pub enum PasteControl {
     /// The app draws it, and a press on it reads the clipboard through the app.
     Drawn,
-    /// The host lays the platform's own paste control over the place [`Frame::paste_control`](crate::Frame) names,
+    /// The host lays the platform's own paste control where the frame's slot for it
+    /// ([`PlatformViewSlot::PasteControl`](crate::PlatformViewSlot::PasteControl)) says,
     /// and sends a press on it as
     /// [`HostEventKind::PlatformPasteControlPressed`](crate::HostEventKind::PlatformPasteControlPressed), since the
     /// platform asks the person before an app reads the clipboard for a paste of its own.

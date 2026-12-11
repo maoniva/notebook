@@ -1,0 +1,36 @@
+# On the iPhone the platform draws the selection's highlight, its handles, the caret and the loupe in views of its
+# own, and lays its own paste control over the toolbar's Paste. Each frame's display list holds a slot for each such
+# view (`docs/design/host-contract.md`, "Frames"): the selection views' slot right after the notebook view's
+# content, which holds the platform's text input, and the paste control's at the end of the root's list, over
+# everything. The host lays its views at the slots and draws the list onto two surfaces, what comes before the
+# selection views' slot under those views and the rest over them, so the toolbar drawn after the notebook view lies
+# over the selection.
+#
+# The notebook view fills the strip's middle pane, 390 by 844, and the toolbar's Paste lies at 148 305 60 by 38.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect slots selection views at 0 0 390 by 844
+expect surfaces 2
+
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+clipboard answers
+click control for copy
+clipboard answers
+platform selects 11 to 14
+platform asks for edit menu
+refresh
+clipboard answers
+refresh
+wait 266 ms
+refresh
+expect slots selection views at 0 0 390 by 844, paste control at 148 305 60 by 38
+expect surfaces 2
+expect paste control at 148 305 60 by 38 clipped to 16 299 358 by 50 rounded 25

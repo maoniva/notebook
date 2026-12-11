@@ -5,13 +5,14 @@ use crate::theme::{
     TITLE_COUNT_GAP, TITLE_COUNT_ROOM_BELOW, TITLE_LEAST_SCALE, TITLE_NAME, TITLE_SHRINKS_OVER,
     TITLE_SIDE_ROOM, TITLE_TOP,
 };
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use interface_kit::{Picture, PictureStep};
 use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 
-use super::{NotebookSwitcher, Shown, SwitcherPlace, counted_words};
+use super::{NotebookSwitcher, Shown, SwitcherLook, SwitcherPlace, counted_words};
 use crate::note_list::strip_trailing_gutter;
+use crate::strip_layout::note_order_left;
 
 const CHEVRON_DOWN: Picture = Picture {
     steps: &[
@@ -54,10 +55,7 @@ impl NotebookSwitcher {
         let scaled = |length: f32| geometry::pixels_from_f64(f64::from(length) * scale);
         let band_top = content.origin.y + place.covered_top + TITLE_BELOW_COVERED_TOP;
         let left = content.origin.x + TITLE_SIDE_ROOM;
-        let room = TITLE_SIDE_ROOM.mul_add(
-            -2.0,
-            content.size.width - strip_trailing_gutter(&self.theme),
-        );
+        let room = note_order_left(content, strip_trailing_gutter()) - left;
         let title_style = scaled_style(TITLE_NAME, scale);
         let chevron_size = scaled(TITLE_CHEVRON_SIZE);
         let name_room = room - scaled(TITLE_CHEVRON_GAP) - chevron_size;
@@ -104,13 +102,11 @@ impl NotebookSwitcher {
             }),
         });
     }
+}
 
-    pub(super) fn draw_title(
-        &self,
-        (shown, look): (&Shown, TitleLook),
-        paper: Colour,
-        items: &mut DisplayList,
-    ) {
+impl SwitcherLook {
+    pub(super) fn draw_title(&self, shown: &Shown, look: TitleLook, items: &mut DisplayList) {
+        let paper = self.paper;
         let theme = &self.theme;
         draw_backdrop(
             shown.visible,
@@ -122,7 +118,7 @@ impl NotebookSwitcher {
             ink,
             highlight: theme.label_highlight,
         };
-        let title_ink = if self.menu_is_open() {
+        let title_ink = if self.menu_open {
             theme.secondary_ink
         } else {
             theme.ink
@@ -142,10 +138,7 @@ impl NotebookSwitcher {
                     items.push(item.clone());
                 }
             }
-            opacity => items.push(DisplayItem::Faded {
-                opacity,
-                items: count,
-            }),
+            opacity => items.push(DisplayItem::Group(Group::new(count).faded(opacity))),
         }
     }
 }

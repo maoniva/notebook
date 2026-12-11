@@ -26,15 +26,15 @@ expect no frame
 
 app area 720 by 360
 refresh
-expect scroller moves notebook 4831.5 of 5131 for keep motion
-expect viewport offset 4771
+expect scroller moves notebook 5223.5 of 5523 for keep motion
+expect viewport offset 5163
 expect bounce 60
 
 move scroller notebook to 3683 decelerating
 refresh
 expect frame
 expect bounce 0
-expect viewport offset 3597
+expect viewport offset 3683
 
 move scroller notebook to -40 dragging
 refresh

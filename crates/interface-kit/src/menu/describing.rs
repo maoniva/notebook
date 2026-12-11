@@ -8,10 +8,10 @@ use crate::{
 const SUBMENU_PART: u64 = 1 << 32;
 
 impl<K: MenuItemKey> Menu<K> {
-    /// Adds itself while it is open, inside `parent`, the control it opened from, as a [`Role::Menu`] with its items
+    /// Adds itself while it is open, inside no control, as a [`Role::Menu`] with its items
     /// as [`Role::MenuItem`]s: `Disabled`, `On` for a check mark, `Focused` for the highlighted one, `Destructive`,
     /// and `Expanded` for the item whose submenu is open, which follows as a menu of its own inside it.
-    pub fn describe(&self, parent: Option<ControlId>, descriptions: &mut ControlDescriptions) {
+    pub fn describe(&self, descriptions: &mut ControlDescriptions) {
         if !self.is_open() {
             return;
         }
@@ -19,11 +19,19 @@ impl<K: MenuItemKey> Menu<K> {
             return;
         };
         let submenu = self.panels.get(1);
-        descriptions.push(panel_description(self.id, parent, &self.label, menu.rect));
+        descriptions.push(panel_description(self.id, None, &self.label, menu.rect));
         for index in 0..menu.items.len() {
             let id = ControlId::new(self.id.control, part_of(index, None));
             let expanded = submenu.is_some_and(|submenu| submenu.opened_from == Some(index));
-            if let Some(description) = describe_item(menu, index, (id, self.id), expanded) {
+            if let Some(description) = describe_item(
+                menu,
+                index,
+                ItemIds {
+                    item: id,
+                    menu: self.id,
+                },
+                expanded,
+            ) {
                 descriptions.push(description);
             }
         }
@@ -43,7 +51,15 @@ impl<K: MenuItemKey> Menu<K> {
         ));
         for index in 0..submenu.items.len() {
             let id = ControlId::new(self.id.control, part_of(index, Some(opened_from)));
-            if let Some(description) = describe_item(submenu, index, (id, submenu_id), false) {
+            if let Some(description) = describe_item(
+                submenu,
+                index,
+                ItemIds {
+                    item: id,
+                    menu: submenu_id,
+                },
+                false,
+            ) {
                 descriptions.push(description);
             }
         }
@@ -74,10 +90,16 @@ fn part_of(index: usize, submenu_of: Option<usize>) -> u64 {
     submenu_of.map_or(item, |parent| SUBMENU_PART * (parent as u64 + 1) + item)
 }
 
+#[derive(Clone, Copy)]
+struct ItemIds {
+    item: ControlId,
+    menu: ControlId,
+}
+
 fn describe_item<K: MenuItemKey>(
     panel: &Panel<K>,
     index: usize,
-    (id, parent): (ControlId, ControlId),
+    ids: ItemIds,
     expanded: bool,
 ) -> Option<ControlDescription> {
     let laid_out: &LaidOutItem<K> = &panel.items[index];
@@ -114,8 +136,8 @@ fn describe_item<K: MenuItemKey>(
         .overlap(panel.rect)
         .unwrap_or_else(|| Rect::new(rect.origin, Size::new(rect.size.width, 0.0)));
     Some(ControlDescription {
-        id,
-        parent: Some(parent),
+        id: ids.item,
+        parent: Some(ids.menu),
         role: Role::MenuItem,
         label: laid_out.item.label()?.to_owned(),
         value,

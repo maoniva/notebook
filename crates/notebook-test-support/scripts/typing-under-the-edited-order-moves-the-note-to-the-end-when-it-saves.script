@@ -65,11 +65,11 @@ press keys for "move down"
 press keys for "move down"
 refresh
 expect caret at note 1 block 3 offset 0
-expect caret drawn at 279 268
+expect caret drawn at 327 268
 type "Typed "
 refresh
 expect list "Note List" holds list row "Old 1" marked, list row "Middle", list row "Newest"
-expect caret drawn at 334 268
+expect caret drawn at 382 268
 
 wait 800 ms
 refresh
@@ -80,7 +80,7 @@ expect caret at note 3 block 3 offset 6
 # The caret blinks back on, 500 ms after it went off.
 wait 200 ms
 refresh
-expect caret drawn at 334 268
+expect caret drawn at 382 268
 
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms

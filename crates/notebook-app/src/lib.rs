@@ -16,35 +16,44 @@
 //! into place when there is no library yet. [`program_words`] refuses a word starting `--` that a program does not
 //! take, so that no program takes `--help` for a file. [`ProgramApp`] opens the app from a program's arguments and environment, so that
 //! a program holds only its `main`.
+//!
+//! With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing`, which
+//! only `livetree task verify`'s run of its tests turns on, drawing the notebook view inside each stamp is timed as
+//! the part `draw_notebook_view_when_due`, and the shell's steps of typing text over a range,
+//! `read_selection_and_find_positions`, `wait_for_storage` and `apply_typed_text` (`docs/architecture.md`, rule 29).
 
 mod block_layouts;
 mod caret_placing;
 mod drawn_places;
 mod drift_log;
 mod environment;
+mod interface_values;
 mod key_store_services;
 mod library_file;
 mod new_ids;
+mod new_note_bar;
 mod notebook_app;
 mod program;
 mod program_words;
 mod scroll_speed;
 mod service_ids;
 mod settings;
+mod shell;
 mod text_units;
 mod theme;
 mod wakes;
 
 pub use drawn_places::{DrawnPlaces, Drift};
-pub use drift_log::DriftLog;
+pub use drift_log::{DriftLog, sync_status_name};
 pub use key_store_services::{KeyStoreServices, key_store_answer};
 pub use library_file::{
     APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, STARTER_LIBRARY_FILE_NAME,
     named_library_file, place_starter_library, prepare_library_file,
 };
-pub use notebook_app::{DrawnToolbarControl, NotebookApp};
+pub use notebook_app::{KeptValuesChangedAt, NotebookApp};
 pub use program::{
     CONTROL_LOG_VARIABLE, ClockStandsStill, FRAME_LOG_VARIABLE, LAUNCH_TIME_VARIABLE, ProgramApp,
     ProgramPlaces, fixed_launch_time, random_seed, wall_clock,
 };
 pub use program_words::{UnknownOption, program_words, program_words_or_usage};
+pub use shell::DrawnToolbarControl;

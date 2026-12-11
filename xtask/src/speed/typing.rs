@@ -3,7 +3,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::Measurement;
-use super::logs::{Log, PresentedFrame};
+use super::key_parts;
+use super::logs::{Log, PresentedFrame, SINCE_START, WALL_CLOCK, WallClockStretch};
 use super::measuring::{self, RunningProgram, VirtualScreen};
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
@@ -56,13 +57,13 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
 fn type_keys(screen: &mut VirtualScreen, program: &RunningProgram) -> Result<(), String> {
     let text: String = TYPED_WORDS.chars().cycle().take(KEYS).collect();
     program.write_to_log(&format!(
-        "{TYPING_STARTED}: unix_ms={:.3} keys={KEYS} milliseconds_apart={MILLISECONDS_BETWEEN_KEYS}",
+        "{TYPING_STARTED}: {WALL_CLOCK}={:.3} keys={KEYS} milliseconds_apart={MILLISECONDS_BETWEEN_KEYS}",
         measuring::unix_milliseconds()
     ))?;
     screen.send_input(&format!("type {MILLISECONDS_BETWEEN_KEYS} {text}"))?;
     thread::sleep(WAIT_AFTER_TYPING);
     program.write_to_log(&format!(
-        "{TYPING_STOPPED}: unix_ms={:.3}",
+        "{TYPING_STOPPED}: {WALL_CLOCK}={:.3}",
         measuring::unix_milliseconds()
     ))
 }
@@ -70,7 +71,7 @@ fn type_keys(screen: &mut VirtualScreen, program: &RunningProgram) -> Result<(),
 fn select_all(screen: &mut VirtualScreen, program: &RunningProgram) -> Result<(), String> {
     let frames_before = program.presented_frames();
     program.write_to_log(&format!(
-        "{SELECT_ALL_STARTED}: unix_ms={:.3}",
+        "{SELECT_ALL_STARTED}: {WALL_CLOCK}={:.3}",
         measuring::unix_milliseconds()
     ))?;
     screen.send_input("keys ctrl+a")?;
@@ -86,7 +87,7 @@ fn select_all(screen: &mut VirtualScreen, program: &RunningProgram) -> Result<()
     }
     thread::sleep(WAIT_AFTER_SELECT_ALL);
     program.write_to_log(&format!(
-        "{SELECT_ALL_STOPPED}: unix_ms={:.3}",
+        "{SELECT_ALL_STOPPED}: {WALL_CLOCK}={:.3}",
         measuring::unix_milliseconds()
     ))
 }
@@ -128,34 +129,26 @@ impl TypedKey {
     }
 }
 
-fn key_presses(log: &Log, from: f64, to: f64) -> Result<Vec<KeyPress>, String> {
+fn key_presses(log: &Log, stretch: WallClockStretch) -> Result<Vec<KeyPress>, String> {
     Ok(log
-        .values_of_every(KEY_PRESSED, &["unix_ms", "since_start_ms", "handled_ms"])?
+        .values_of_every(KEY_PRESSED, &[WALL_CLOCK, SINCE_START, "handled_ms"])?
         .into_iter()
         .map(|values| KeyPress {
             arrived_at: values[0],
             arrived_since_start: values[1],
             handled: values[2],
         })
-        .filter(|key| key.arrived_at >= from && key.arrived_at < to)
+        .filter(|key| stretch.holds(key.arrived_at))
         .collect())
 }
 
-fn typed_keys(log: &Log) -> Result<Vec<TypedKey>, String> {
-    keys_between(
-        log,
-        log.value(TYPING_STARTED, "unix_ms")?,
-        log.value(TYPING_STOPPED, "unix_ms")?,
-    )
-}
-
-/// The keys pressed between `started` and `stopped`, each with its own frame: the first presented after it and
-/// before the next whose work started after the key arrived, and so after the app handled it, since the app handles
-/// a key and draws a frame on one thread. Frames presented before it were drawn before the key, and frames after it,
-/// such as those of the chrome fading, belong to other animations. `started` and `stopped` are on the wall clock, as
-/// the measuring wrote them, and a key is held to its frames on the program's monotonic clock.
-pub fn keys_between(log: &Log, started: f64, stopped: f64) -> Result<Vec<TypedKey>, String> {
-    let presses = key_presses(log, started, stopped)?;
+/// The keys pressed in `stretch`, each with its own frame: the first presented after it and before the next whose
+/// work started after the key arrived, and so after the app handled it, since the app handles a key and draws a frame
+/// on one thread. Frames presented before it were drawn before the key, and frames after it, such as those of the
+/// chrome fading, belong to other animations, and so do frames presented after the stretch stopped. A key is held to
+/// its frames on the program's monotonic clock.
+pub fn keys_pressed_in(log: &Log, stretch: WallClockStretch) -> Result<Vec<TypedKey>, String> {
+    let presses = key_presses(log, stretch)?;
     let frames = log.presented_frames()?;
     let next_keys = presses
         .iter()
@@ -171,7 +164,7 @@ pub fn keys_between(log: &Log, started: f64, stopped: f64) -> Result<Vec<TypedKe
                 .filter(|frame| {
                     frame.presented_since_start > key.arrived_since_start
                         && next_key.is_none_or(|next| frame.presented_since_start <= next)
-                        && frame.presented_at <= stopped
+                        && !stretch.stopped_before(frame.presented_at)
                 })
                 .copied()
                 .collect();
@@ -218,7 +211,8 @@ pub fn print_key_times(keys: &[TypedKey]) {
 
 fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
-    let keys = typed_keys(&log)?;
+    let typing = WallClockStretch::between(&log, TYPING_STARTED, TYPING_STOPPED)?;
+    let keys = keys_pressed_in(&log, typing)?;
     if keys.is_empty() {
         return Err(format!("{LOG_FILE} has no key pressed while typing"));
     }
@@ -230,6 +224,8 @@ fn report(folder: &Path) -> Result<measuring::Verdict, String> {
         log.value(TYPING_STARTED, "milliseconds_apart")?
     );
     print_key_times(&keys);
+    println!();
+    key_parts::print_key_parts(&log, typing)?;
     let in_one_frame = keys.iter().filter(|key| key.in_one_frame()).count();
     println!(
         "\nKeys: {}, of which {in_one_frame} were presented in one frame each\n",
@@ -277,9 +273,8 @@ pub fn at_rank(budget: &ShareWithin, times: &[Option<f64>]) -> f64 {
 }
 
 fn report_select_all(log: &Log) -> Result<(), String> {
-    let started = log.value(SELECT_ALL_STARTED, "unix_ms")?;
-    let stopped = log.value(SELECT_ALL_STOPPED, "unix_ms")?;
-    let key = key_presses(log, started, stopped)?
+    let select_all = WallClockStretch::between(log, SELECT_ALL_STARTED, SELECT_ALL_STOPPED)?;
+    let key = key_presses(log, select_all)?
         .pop()
         .ok_or("Select All has no key pressed")?;
     let frame = log

@@ -3,14 +3,21 @@
 //! What a person sees and does is tested by the scripts in `notebook-test-support`; these are the tests a script
 //! cannot write.
 
+mod derived_values;
+mod describing;
 mod drawing;
 mod drift_log;
 mod launch_time;
 mod library_file;
 mod loading;
+#[cfg(feature = "part-timing")]
+mod part_timing;
 mod program_words;
 mod selection;
+mod sidebar_edges;
+mod stamping;
 mod starter_library;
 mod support;
 mod text_input;
+mod value_stamps;
 mod warm_up;

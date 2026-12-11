@@ -124,6 +124,82 @@ What the run before it found, and what changed:
   differs only in that letter's case says nothing of the app. `line-end` was the same in this run; `down` and
   `shift-down` still differ as difference 2 says.
 
+## After the sidebars, the strip and the toolbar moved to the component kit, 7 December 2026
+
+#338 ran the scenarios at `f9d23e8a` of `phase-3.2-component-kit`, with a bundle made from `notebook-ios-scenarios`,
+each on the library its header names, and again with its fix of a tap on the caret (below) for those it touches and
+those a lease that ran out cut off. s24, typing into the notes sidebar's search field, is new with it.
+
+| Scenario | Result |
+|---|---|
+| s1 | 5 of 9 the same; difference 1, as before |
+| s2 to s6, s8 and s9 | all the same |
+| s7 | the app typed "Hello", `UITextView` "hello", in both runs, so every step after `typed` differs in that letter; the driver's lost Shift, as above |
+| s10 | its checks of the pans passed in every run, with the fix and without it; in 4 runs of 5, with and without the fix alike, the dump after them, the scenario's last step, found no state, so the scenario reported a failure; the same steps without the reading in the background left every dump whole, which points at the scenario's timing, not the app |
+| s11 and s18 | a second tap on the caret in place left the toolbar shown; as expected with the fix |
+| s12, s16, s17, s22 and s23 | as expected |
+| s13 to s15 and s19 to s21 | not run: measurements of edge scrolling, momentum and the caret's drags against `UITextView`, which no screen that moved draws |
+| s24 | as expected in 4 runs of 5: the field takes the letters uncapitalised, as iOS's own search field does, and a Delete; in the fifth the tap on the field raised no keyboard; nothing says yet whether the tap came before the sidebar settled or missed the field, so a run that fails there is run again before it is read as the app's fault (#525) |
+
+- **A finger on the text hid the toolbar as it touched down.** Since #140 the host passes the app a touch on the text,
+  as a finger going down, and a finger going down hid the toolbar; the platform's ask for its edit menu after a
+  second tap on the caret in place then found it hidden and showed it. The app now leaves the toolbar to what the
+  platform says the touch did (`finger-on-the-text-leaves-the-toolbar-to-the-platform`, `docs/design/toolbar.md`).
+  The scenarios last checked it on 21 November, before #140.
+
+## With every screen on the component kit and the old controls deleted, 10 December 2026
+
+#344 ran the scenarios with the platform's views as slots in one display list, at `afb04b9e` with a log of each frame's
+stretches, and s24 to s26 again at `ffa5e9ac`, whose fix (below) touches them. s25, typing into a dialog's field, and
+s26, a press of the paste control and a pan of the strip with a word selected, are new with it. The frame log kept
+from the first batch says 1126 frames were drawn in two stretches, under the platform's selection views
+and over them, and 24 in one, when no view of the platform's was placed.
+
+| Scenario | Result |
+|---|---|
+| s1 | 5 of 9 the same; difference 1, as before |
+| s2 to s6, s8 and s9 | all the same |
+| s7 | `typed` differs in its first letter's case, so every step after it does; the driver's lost Shift, as above |
+| s10 | as expected, with `scenario.sh dump` asking again when no state came back |
+| s11, s12, s16, s17, s18, s22 and s23 | as expected |
+| s13 | neither `UITextView` nor the app moved, as before |
+| s14 | 9.4 lines a second against `UITextView`'s 116.2, as before; run after the fix below |
+| s15 | moved 1,155.7 points against the 1,078.0 of the run before |
+| s19 | 63 places to `UITextView`'s 65, each with steps of at most 2.3 and the ghost caret faded in alike |
+| s20 | at the bottom 56 points in the first second against `UITextView`'s 75, at the top 86 against 138 |
+| s21 | the drags that failed on 22 November fail still (issue #165, `docs/research/ios-caret-drag.md`) |
+| s24, s25 and s26 | as expected |
+
+- **A dialog's caret stayed where the dialog was before the keyboard rose.** The dialog's field raises the keyboard as
+  it opens, which moves the dialog up, and nothing told the platform that the caret's place had changed, so its caret
+  showed below the dialog until a letter was typed; the app also drew a caret of its own in the field. The kit now
+  tells the platform when the field that takes text moves, whatever moves it, and the dialog's field leaves the caret
+  to a host that draws it (`dialog-field-moved-by-the-keyboard-takes-the-platform-caret-with-it`).
+- Dictation cannot be spoken to the simulator, so it was not run.
+
+## After the cut of the kit's walks, 10 December 2026
+
+#678 ran every scenario at `6be6e8cc`, which holds #675's cut of the views the kit's walks visit.
+
+| Scenario | Result |
+|---|---|
+| s1 | 5 of 9 the same; difference 1, as before |
+| s2 to s6, s8 and s9 | all the same |
+| s7 | `typed` differs in its first letter's case, so every step after it does; the driver's lost Shift, as above |
+| s10 | one run ended with no state in its last dump, as `scenario.sh` asked five times (#525); the 3 runs after it as expected |
+| s11, s12, s16 to s18 and s22 to s26 | as expected |
+| s13 | neither `UITextView` nor the app moved, as before |
+| s14 | 9.6 lines a second against `UITextView`'s 117.8, about the 9.4 and 116.2 of #344's run |
+| s15 | moved 1,116.7 points against the 1,155.7 of #344's run |
+| s19 | 63 places to `UITextView`'s 66, each with steps of at most 2.3 |
+| s20 | at the bottom 61 points in the first second against `UITextView`'s 69, at the top 86 against 134 |
+| s21 | the drags that failed on 22 November fail still (issue #165, `docs/research/ios-caret-drag.md`) |
+
+- **A long notebook name's chevron lay under the note order button**, as s25's screenshot of the notes sidebar shows.
+  The name is now cut to end before the button
+  (`long-notebook-name-on-the-strip-stops-before-the-note-order-button`); s24 to s26 ran again at `32afc962`, which
+  holds the fix, as expected.
+
 ## Versions
 
 | Part | Version |

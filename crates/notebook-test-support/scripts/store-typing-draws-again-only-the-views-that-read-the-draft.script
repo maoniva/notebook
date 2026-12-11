@@ -1,0 +1,23 @@
+# On the store page, the form's draft and step are a store in the form's scope, with an action type of its own. Typing
+# into the name field sends the store its own action, which changes only the draft: the field and the words that show
+# the draft are drawn again, and the step's words and the page's own words are not. Every action is named by the store
+# it went to.
+controls store
+host linux desktop
+app area 400 by 400
+
+refresh
+expect frame
+expect no actions applied
+click text field "Name"
+refresh
+force frame
+expect nothing drawn again
+type "A"
+refresh
+expect frame
+expect actions applied "form: Draft(\"A\")"
+expect drawn again name field, draft words
+expect text "Draft A" is plain
+expect text "Step 1 of 3" is plain
+expect text "Nothing Done" is plain

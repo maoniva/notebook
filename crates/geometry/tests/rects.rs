@@ -58,3 +58,28 @@ fn rectangles_are_near_when_their_corners_and_sizes_are_each_within_some_slack()
     assert!(!BAR.near(rect(16.01, 286.0, 358.0, 50.0), 0.005));
     assert!(!BAR.near(rect(16.0, 286.0, 358.0, 49.99), 0.005));
 }
+
+#[test]
+fn a_point_moved_by_a_vector_lies_that_far_away_and_vectors_add_and_turn_back() {
+    use geometry::Vector;
+
+    assert_eq!(
+        Point::new(16.0, 286.0).moved_by(Vector::new(4.0, -6.5)),
+        Point::new(20.0, 279.5)
+    );
+    assert_eq!(
+        Vector::new(4.0, -6.5).plus(Vector::new(1.0, 0.5)),
+        Vector::new(5.0, -6.0)
+    );
+    assert_eq!(Vector::new(4.0, -6.5).reversed(), Vector::new(-4.0, 6.5));
+}
+
+#[test]
+fn a_rectangle_moved_by_a_vector_keeps_its_size() {
+    use geometry::Vector;
+
+    assert_eq!(
+        BAR.moved_by(Vector::new(-16.0, 0.5)),
+        rect(0.0, 286.5, 358.0, 50.0)
+    );
+}

@@ -17,7 +17,7 @@ a function named `offset` or `offsets` that gives a `TextOffset`.
 **Library**:
 Everything a person keeps in Notebook: all their notebooks and the notes in them. Each device holds a copy, and sync
 keeps the copies the same.
-_Avoid_: Database, store, vault
+_Avoid_: Database, store, vault (the interface kit's store, a model beside one screen, is another thing: `docs/architecture.md`)
 _Not in code_: vault
 
 **Notebook**:
@@ -439,8 +439,8 @@ _Avoid_: Remote patch, incoming patch, server update
 _Not in code_: remote patch, incoming patch, server update
 
 **Sync status**:
-What the line at the foot of the notes sidebar says about sync: up to date, syncing, offline, sync unavailable, or
-some changes not read.
+How sync stands, as the engine tells the app: up to date, syncing, offline, sync unavailable, or some changes not
+read.
 _Avoid_: Sync state, connection
 _Not in code_: sync state
 

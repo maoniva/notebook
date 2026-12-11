@@ -6,12 +6,12 @@ use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
 };
 use notebook_editor::ActionRow;
-use notebook_model::NoteId;
 use notebook_store::Save;
 use stored_images::{DrawnImage, StoredImages};
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
+use crate::script::controls_run::set_value_checks;
 use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
@@ -25,6 +25,8 @@ use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
+pub use instruction_counting::CountingStart;
+use instruction_counting::counted_step;
 use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
@@ -35,19 +37,22 @@ mod clipboard_checks;
 mod control_checks;
 pub(in crate::script) mod described_checks;
 mod drawn_checks;
+mod expectation_steps;
 mod frame_record_checks;
 mod input_method_checks;
+mod instruction_counting;
 mod launching;
 mod list_drag_checks;
 mod loading_checks;
 mod menu_bar_checks;
 mod pointer_steps;
-mod repeating;
+pub(in crate::script) mod repeating;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
 mod sidebar_checks;
 mod sync_checks;
+mod taking;
 mod toolbar_checks;
 mod touch_checks;
 mod window_checks;
@@ -78,6 +83,8 @@ pub struct ScriptRun {
     sync: Option<DeviceSync>,
     scripted_sync: Option<ScriptedSync>,
     menu_bar: Vec<host_contract::MenuBarMenu>,
+    counting_instructions: bool,
+    frame_drawn_unnoted: bool,
 }
 
 impl ScriptRun {
@@ -109,6 +116,7 @@ impl ScriptRun {
             host,
             stored_images,
         } = place;
+        set_value_checks(scene.counting_start.check_switch());
         let line = scene.first_step_line;
         let failure = |message: String| Failure { line, message };
         let save = scene_library_content(scene)?;
@@ -116,7 +124,9 @@ impl ScriptRun {
             .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
         let path = library_folder.path().join("library.sqlite");
         let names = LibraryNames::of(&save);
-        let mut sync = prepared_library(save, &path, device).map_err(failure)?;
+        let made_once = scene.library_made_once_for_the_run();
+        let mut sync =
+            prepared_library(save, made_once.as_deref(), &path, device).map_err(failure)?;
         let storage = RecordedStorage::default();
         let app_settings = AppSettings::of(scene);
         let mut scripted_sync = None;
@@ -125,15 +135,12 @@ impl ScriptRun {
             scene.sync_engine_scripted,
             &mut scripted_sync,
         );
-        let app = launched_app(&path, app_settings, &storage, launched_sync).map_err(failure)?;
-        let Some(host) = open_host(
-            app,
-            scene.host_state(host),
-            host.words(),
-            scene.test_host_step.as_deref(),
-        )
-        .map_err(failure)?
-        else {
+        let opened = scene.counting_start.launch(|| {
+            let app = launched_app(&path, app_settings, &storage, launched_sync)?;
+            let state = scene.host_state(host);
+            open_host(app, state, host.words(), scene.test_host_step.as_deref())
+        });
+        let Some(host) = opened.map_err(failure)? else {
             return Ok(None);
         };
         let mut run = Self {
@@ -157,6 +164,8 @@ impl ScriptRun {
             sync,
             scripted_sync,
             menu_bar: Vec::new(),
+            counting_instructions: scene.counting_start == CountingStart::Launch,
+            frame_drawn_unnoted: false,
         };
         run.hand_over_key_store().map_err(failure)?;
         run.take_requests();
@@ -169,32 +178,12 @@ impl ScriptRun {
         self.take_one(step)
     }
 
-    fn take_one(&mut self, step: &Step) -> Result<(), String> {
-        let taken = match step {
-            Step::Input(input) => self.take_input(input),
-            Step::Expect(expectation) => self.check(expectation),
-            Step::Toolbar(toolbar_step) => self.take_toolbar_step(toolbar_step),
-            Step::Touch(touch_step) => self.take_touch_step(touch_step),
-            Step::Clipboard(clipboard) if clipboard.is_input() => {
-                self.take_clipboard_input(clipboard)
-            }
-            Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
-            Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
-            Step::Sidebar(sidebar_step) => self.take_sidebar_step(sidebar_step),
-            Step::MenuBar(menu_bar_step) => self.take_menu_bar_step(menu_bar_step),
-            Step::Described(described_step) => self.take_described_step(described_step),
-            Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
-            Step::Sync(sync_step) => self.take_sync_step(sync_step),
-            Step::On { .. } => {
-                Err("the step names a device, and the scene names no devices".to_owned())
-            }
-            Step::RepeatRounds(rounds, steps) => return self.repeat_rounds(*rounds, steps),
-        };
-        self.take_requests();
-        let app = self.host.app();
-        let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
-        self.names.follow(&notes, app.loaded_run());
-        taken.and_then(|()| self.check_every_control_labelled())
+    fn note_frame_if_drawn(&mut self) -> Result<(), String> {
+        if std::mem::take(&mut self.frame_drawn_unnoted) {
+            self.note_frame_drawn()
+        } else {
+            Ok(())
+        }
     }
 
     fn note_frame_drawn(&mut self) -> Result<(), String> {
@@ -232,15 +221,13 @@ impl ScriptRun {
             InputStep::Refresh => {
                 let drew = self.host.refresh()?;
                 self.last_refresh_drew = Some(drew);
-                return if drew {
-                    self.note_frame_drawn()
-                } else {
-                    Ok(())
-                };
+                self.frame_drawn_unnoted = drew;
+                return Ok(());
             }
             InputStep::ForceFrame => {
                 self.host.force_frame()?;
-                return self.note_frame_drawn();
+                self.frame_drawn_unnoted = true;
+                return Ok(());
             }
             InputStep::Wait(duration) => {
                 self.host.advance_time(duration);
@@ -259,6 +246,7 @@ impl ScriptRun {
             }
             InputStep::AppArea(size) => self.host.resize_app_area(size),
             InputStep::Pointer(pointer_step, place) => self.use_mouse(pointer_step, place),
+            InputStep::MouseLeaveOrCancel(step, at) => self.leave_or_cancel_mouse(step, at),
             InputStep::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
             InputStep::Appearance(appearance) => self.host.change_appearance(appearance),
             InputStep::LaunchAgain(anchor) => return self.launch_again(anchor),
@@ -273,6 +261,10 @@ impl ScriptRun {
                 return Ok(());
             }
             InputStep::Storage(ref storage_step) => return self.take_storage_step(storage_step),
+            InputStep::CountInstructionsFromHere => {
+                self.counting_instructions = true;
+                return Ok(());
+            }
         };
         outcome.map(|outcome| self.last_outcome = Some(outcome))
     }
@@ -320,6 +312,7 @@ impl ScriptRun {
             Expectation::FrameLike(name) => self.check_frame_like(name),
             Expectation::SameFrameDrawnAgain => self.check_same_frame_drawn_again(),
             Expectation::OverSelectionLike(name) => self.check_over_selection_like(name),
+            Expectation::Slots(_) | Expectation::Surfaces(_) => self.check_slots_laid(step),
             Expectation::Bounce(expected) => self.check_bounce(*expected),
             Expectation::NoDrift => self.drawn_frames.check_no_drift(),
             Expectation::Caret(position) => self.check_caret(*position),
@@ -358,6 +351,9 @@ impl ScriptRun {
             }
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
+            Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
+            Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
+            Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
             Expectation::Saving(saving) => self.check_saving(saving),
             Expectation::NoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Expectation::Window(window) => self.check_window(window),

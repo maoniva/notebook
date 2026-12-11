@@ -3,10 +3,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use drawing_skia::Image;
-use geometry::{Scale, Size, device_pixels_covering, pixels_from_f64};
+use geometry::{Rect, Scale, Size, device_pixels_covering, pixels_from_f64};
 use host_contract::{
-    App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
-    PointerButton, ScrollPhase, WindowPlace,
+    App, Appearance, EventOutcome, HostRequest, HostState, HostTime, InputOffset, Lifecycle,
+    Modifiers, PointerButton, ScrollPhase, WindowPlace,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -162,6 +162,12 @@ impl<A: App> DrivenWindow<A> {
     /// The app, to read.
     pub const fn app(&self) -> &A {
         self.parts.host.app()
+    }
+
+    /// Where the text input document the app lends puts the caret at `offset`, in the app area, or `None` when it
+    /// lends none: where an input method's window goes when the caret is there.
+    pub fn input_method_place(&mut self, offset: InputOffset) -> Option<Rect> {
+        Some(self.parts.host.text_input()?.caret_rect(offset))
     }
 
     /// The state last sent to the app.
@@ -404,6 +410,7 @@ impl<A: App> DrivenParts<A> {
             .draw(&frame, self.host.frame_size())
             .map_err(|not_presented| RunError::from_platform(not_presented.reason()))?;
         self.frame_log.frame_presented(frame_started, frame_drawn);
+        self.frame_log.frame_parts_timed();
         log_frame_sizes(&self.frame_log, &frame, self.drawing.size(), &*self.window);
         self.last_image = self.drawing.last_frame();
         self.frames_drawn += 1;

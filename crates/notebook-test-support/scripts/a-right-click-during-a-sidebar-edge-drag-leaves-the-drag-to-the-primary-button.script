@@ -1,0 +1,50 @@
+# A right click while the primary button drags the notes sidebar's inner edge leaves the drag going and shows no toolbar
+# over the notebook view under it: the moves after it go on setting the width, the primary button's release ends it, and
+# moves over the edge after that only hover it. The press on the edge gives the notebook view the keyboard's focus
+# from the search field; with the field given the focus again mid-drag, the right click lands on note text and leaves
+# the focus on the field: the edge's following view is given the press and ignores it, and a press no view uses moves
+# no focus, where outside a drag it reaches the notebook view and gives it the focus
+# (a-right-click-on-note-text-gives-the-notebook-view-the-focus).
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+press keys for "search"
+expect handled
+refresh
+expect text field "Search" is focused
+move pointer to 250 400
+press at 250 400
+refresh
+expect text area "Notebook" is focused
+move pointer to 600 400
+refresh
+expect notes sidebar shown 0 0 400 by 800 progress 1
+press keys for "search"
+expect handled
+refresh
+expect text field "Search" is focused
+expect hit kind at 600 400 text
+right click at 600 400
+refresh
+expect no toolbar
+expect text field "Search" is focused
+move pointer to 300 400
+refresh
+expect notes sidebar shown 0 0 300 by 800 progress 1
+expect no toolbar
+release at 300 400
+move pointer to 296 400
+move pointer to 292 400
+refresh
+expect notes sidebar shown 0 0 300 by 800 progress 1
+expect pointer shape resize sideways
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

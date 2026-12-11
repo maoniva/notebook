@@ -17,7 +17,7 @@ expect notes sidebar shown 0 0 230 by 800 progress 1
 release at 100 400
 refresh
 expect notes sidebar shown 0 0 230 by 800 progress 1
-expect text column 256 0 688 by 800
+expect text column 304 0 592 by 800
 expect least window size 670 by 360
 
 press keys for show or hide info sidebar

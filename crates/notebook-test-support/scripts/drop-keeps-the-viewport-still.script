@@ -19,14 +19,14 @@ type "Three"
 press keys for select all
 press keys for bullet
 refresh
-expect viewport offset 5078
+expect viewport offset 5536
 expect blocks drawn at 359 393 427
 
-press at 296 372
-move pointer to 296 452
-release at 296 452
+press at 344 372
+move pointer to 344 452
+release at 344 452
 expect note 5 blocks bullet "Two", bullet "Three", bullet "One"
-expect viewport offset 5078
+expect viewport offset 5536
 
 # Released at once, before Two and Three slid up, every block slides from where it was drawn.
 refresh

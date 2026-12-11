@@ -1,7 +1,10 @@
+mod moved_draws;
+
 use std::path::{Path, PathBuf};
 
 use drawing::{
-    Colour, DisplayItem, DisplayList, FontData, FrameRenderer, FrameSize, Glyph, GlyphRun, PathStep,
+    Colour, DisplayItem, DisplayList, FontData, FrameRenderer, FrameSize, Glyph, GlyphRun, Group,
+    PathStep,
 };
 use drawing_skia::{
     CardChoice, CompiledProgram, GraphicsCardRenderer, ProgramsInMemory, ProgramsInMemoryBound,
@@ -157,10 +160,9 @@ fn rows_crossing_the_edges(fonts: &[FontData]) -> DisplayList {
 
 fn clipped_frame(fonts: &[FontData]) -> DisplayList {
     let mut faded = DisplayList::new();
-    faded.push(DisplayItem::Faded {
-        opacity: 140,
-        items: rows_crossing_the_edges(fonts),
-    });
+    faded.push(DisplayItem::Group(
+        Group::new(rows_crossing_the_edges(fonts)).faded(140),
+    ));
     let mut rounded = DisplayList::new();
     rounded.push(DisplayItem::Clip {
         rect: rect(30.5, 40.25, 150.0, 100.0),
@@ -168,10 +170,9 @@ fn clipped_frame(fonts: &[FontData]) -> DisplayList {
         items: faded.clone(),
     });
     let mut scaled = DisplayList::new();
-    scaled.push(DisplayItem::Scaled {
-        scaling: Scaling::new(Point::new(100.0, 100.0), 0.93),
-        items: faded.clone(),
-    });
+    scaled.push(DisplayItem::Group(
+        Group::new(faded.clone()).scaled(Scaling::new(Point::new(100.0, 100.0), 0.93)),
+    ));
     let mut frame = DisplayList::new();
     for items in [rows_crossing_the_edges(fonts), faded, rounded, scaled] {
         frame.push(DisplayItem::Clip {

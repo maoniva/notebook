@@ -1,0 +1,27 @@
+# On the animation page, a press of "Spring" while the box is a third of the way through its eased move sends it back
+# to its start on the spring from where it is and at the speed it has: the frame at the press shows it where it was,
+# and it carries on right for a while before the spring turns it back.
+controls animation
+host linux desktop
+app area 400 by 360
+
+refresh
+click at 52 34
+refresh
+wait 100 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 50 70 60 by 40 and no others
+click at 124 34
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 50 70 60 by 40 and no others
+wait 16 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 59 70 60 by 40 and no others
+wait 16 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 62 70 60 by 40 and no others
+wait 100 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 35 70 60 by 40 and no others
+repeat until no frame, wait 16 ms, refresh
+expect drawn in 0 70 400 by 40 fill row fill 20 70 60 by 40 and no others

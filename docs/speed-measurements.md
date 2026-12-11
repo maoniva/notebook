@@ -3,7 +3,9 @@
 The runs the speed budgets were set from, with their dates, machines and the tickets that set them. The budgets
 themselves are in `xtask/src/speed_budgets.rs`, and `docs/architecture.md`, "Speed budgets", says how one is set. Each
 table names the entry of a budget in that file, where its limit is; a run recorded here keeps the numbers it was
-measured with.
+measured with. A record that measures a commit other than its branch's, such as a base its branch grew from, keeps
+the timing it carried onto that commit as a patch in `docs/measuring-patches/`, named after what it times and the
+commit it applies to, and says in the record how to apply it.
 
 ## On Linux
 
@@ -15,8 +17,8 @@ reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and t
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
 speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`, `speed-slice-writing`, `speed-saving-while-pulling`,
-`speed-note-list`, `speed-notebooks`, `speed-search` and `speed-sidebars` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
-press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-search` and `speed-sidebars` timing the app's part on the test host, as `speed-saving` does. They run
+`speed-note-list`, `speed-notebooks`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
+press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-search`, `speed-sidebars`, `speed-animation` and `speed-unchanged-frame` timing the app's part on the test host, as `speed-saving` does. They run
 only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that
 stops every other job on the machine. A budget known not to hold names the issue that holds it in its entry: the
 command reports a miss of it with the issue and passes, fails only on a miss of a budget held, and says, without
@@ -46,31 +48,33 @@ December 2026, alternating `main` before Skia and the phase branch three times e
 average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the phase branch within 1.04, 3.24 and
 3.31 ms: both are slow, so the machine changed, not the code, and the budget stays.
 
-| What | Entry in `xtask/src/speed_budgets.rs` | Measured on the processor, under Xvfb | At 13 px, on the processor | On the graphics card, at 13 px (ticket #79) | With the glyph atlas, at 13 px (ticket #120) | With Skia, at 13 px (ticket #301) |
-|---|---|---|---|---|---|---|
-| The work for one keystroke: edit, layout and display list, from the key arriving to the end of the app's part of its frame | `TYPING_WORK` | 95 in 100 within 1.57 to 1.67 ms over five runs of 200 keys; the slowest 2.4 ms | 95 in 100 within 1.72 ms; the slowest 2.11 ms | 95 in 100 within 2.14 to 2.35 ms over three runs | 95 in 100 within 2.52 to 2.74 ms over three runs | 95 in 100 within 2.49 to 2.80 ms over three runs |
-| A key press to its frame: from the key arriving to its frame presented, and how many frames it took | `KEY_TO_FRAME` | 99 in 100 within 12.1 to 14.3 ms over five runs, every key in one frame; the slowest 15.0 ms | 99 in 100 within 14.51 ms, every key in one frame | 99 in 100 within 25.5 to 29.6 ms over three runs, every key in one frame; the median 21.3 to 22.5 ms, of which drawing on the graphics card and presenting 19.3 to 20.4 ms | 99 in 100 within 8.97 to 12.04 ms over three runs, every key in one frame; the median 7.78 to 8.18 ms, of which drawing on the graphics card and presenting 5.48 to 5.78 ms | 99 in 100 within 10.00 to 10.78 ms over three runs, every key in one frame, and with the toolbar shown 13.69 to 16.22 ms; the budget tightened from 36 to 20 ms |
-| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, three body lines each, 78 px at 17 px and 60 px at 13 px, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app part, drawing and presenting take over 16.7 ms | `SCROLLING_SLOW_FRAMES` | 0.28 to 0.43 in 100 over five runs of about 22,500 frames each, with kinds and formats drawn; 0.04 to 0.23 in 100 from the skeleton | 0.00 in 100, in 15,691 frames, reading ahead without waiting (ticket #77); 1.37 in 100 in 15,126 frames before it | 3.94 to 7.96 in 100 over three runs of 5,360 to 5,536 frames, which the compositor paces at 60 Hz; the median frame 8.0 to 8.3 ms | 1.05 to 1.22 in 100 over three runs of 6,292 to 6,463 frames; the median frame 4.6 to 5.6 ms | 2.62 to 3.65 in 100 over three runs in each note order, of 6,286 to 6,555 frames; the budget tightened from 12 to 5 in 100 |
-| Drift while scrolling: every block drawn in two frames one after the other, while scrolling fast through 200 notes | `SCROLLING_DRIFT_PIXELS` | 0 pixels in every one of 112,271 frames over five runs | 0 pixels in every one of 15,691 frames | 0 pixels in every frame of three runs | 0 pixels in every frame of three runs | 0 pixels in every frame of three runs in each note order |
-| Paper in place of blocks while scrolling fast: frames of the scrolling run that drew paper where blocks belong that storage had not sent yet or that were not laid out yet | `SCROLLING_PAPER_FRAMES` | not measured at 17 px | 0 frames in each of three runs of about 15,700 | 0 frames in each of three runs | 0 frames in each of three runs | 0 frames in each of three runs in each note order |
-| The app's part of a frame while scrolling fast: the longest of the scrolling run, taking in replies, laying out at most a frame's amount of blocks and drawing the display list | `SCROLLING_APP_PART_MILLISECONDS` | not measured at 17 px | 7.2 to 7.4 ms over three runs | 14.0 to 17.7 ms over three runs | 18.1 to 21.4 ms over three runs | 18.7 to 22.9 ms over three runs in each note order; the budget stays at 24 ms, which a fifth above 22.9 would raise |
-| Cold open on Linux, the first launch after an install: the median of 5, with the program's kept pipelines and the driver's shader cache emptied, from process start to the first presented frame | `COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | not measured on the processor, which compiles nothing | not measured | 282.3 to 291.6 ms over three runs; compiling the shaders 156 ms of it | 300.8 to 309.5 ms over three runs; compiling the shaders 178 to 180 ms of it | 141.3 to 175.3 ms over three runs in each note order, and 164.8 to 181.3 ms in `first-use`; the budget tightened from 350 to 240 ms |
-| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | `COLD_OPEN_FIRST_LAUNCH_MILLISECONDS` | 53.8 ms with kinds and formats drawn; 49.2 to 50.0 ms over four runs from the skeleton | 57.2 to 57.6 ms over three runs; one earlier run measured 74.5 ms, its launches from 53.4 to 117.3 ms | 115.5 to 118.6 ms over three runs | 119.0 to 120.4 ms over three runs | 106.6 to 123.1 ms over three runs in each note order; the budget stays at 150 ms, a fifth above the slowest |
-| Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | `COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 41.4 ms with kinds and formats drawn; 35.8 to 37.6 ms over four runs from the skeleton | 46.8 ms | 116.7 to 118.9 ms over three runs; the shaders 10 ms from the kept pipelines | 118.0 to 122.9 ms over three runs | 93.2 to 121.3 ms over three runs in each note order; the budget stays at 150 ms |
-| Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | `COLD_OPEN_AFTER_REBOOT_MILLISECONDS` | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton | 68.8 ms | 192.3 to 194.7 ms over three runs | 192.5 to 197.8 ms over three runs | 183.4 to 190.8 ms over three runs in each note order; the budget stays at 240 ms |
-| Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | `READING` | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 1.44 ms, reading 46 blocks a screen; the slowest read 4.85 ms; 2.32 ms in an earlier run | 95 in 100 within 1.65 to 3.33 ms over three runs; it draws nothing | 95 in 100 within 1.57 to 3.74 ms over three runs; it draws nothing | 95 in 100 within 0.85 to 0.92 ms over three runs; it draws nothing |
-| Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | `SAVING` | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing | **Over the budget**: 95 in 100 within 3.31 to 3.40 ms over three runs, the first save 6.78 to 9.14 ms; it draws nothing, and is reported to the owner on #295 |
-| Writing a remote change of one slice: one `ApplyRemoteChange` of as many changed blocks of the 8,200-block note as a slice holds, with the sync engine's receipt and every trigger of the library file, from sending the request to the storage thread to taking in its reply, 100 changes (`measure-slice-writing`; `docs/design/sync.md`, "Applying a slice") | `SLICE_WRITING` | At the slice size of 16, with the storage changes of #215: 95 in 100 within 2.07 to 4.75 ms over six runs under the quiet lease, and 2.65 to 3.97 ms in four of six runs on a loaded machine; the other two missed it, at 21.95 ms (before the storage thread waited 50 ms to count itself idle) and 98.72 ms (with a load average of 20 on 12 threads) (`docs/design/storage.md`, "What sync will need"; `docs/not-yet.md`); it draws nothing | not measured | not measured | not measured | 95 in 100 within 5.44 to 5.60 ms over three runs; it draws nothing |
-| The work for one keystroke while a pull is applied: a letter typed every 50 ms into block 4,100 of the 8,200-block note, with the frame after it, the app's part on the test host, while its sync engine, on a thread of its own, joins another device's library of 20,152 records and pulls and applies it, until the engine's round ends (`measure-saving-while-pulling`; `docs/design/sync.md`, "Applying a slice") | `TYPING_WHILE_PULLING` | 95 in 100 within 2.02, 2.28 and 2.53 ms over three runs of 153 to 158 letters under the quiet lease, the median 1.26 to 1.58 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 2.07 to 2.10 ms over three runs; it presents nothing |
-| Saving while a pull is applied: the save that comes due after every 4 letters of that typing, from the host's tick that makes it to its answer, while the engine's part work and the remote changes share the storage thread with it | `SAVING_WHILE_PULLING` | **Not held**: 95 in 100 within 42.75, 8.27 and 36.36 ms over three runs of 38 or 39 saves, the median 3.55 to 3.77 ms. A save waits for the piece of the engine's part work under way, about 2 ms at the median for a read for a merge or of the change queue, and the slowest pieces take 40 to 53 ms (`docs/not-yet.md`); it presents nothing | not measured | not measured | not measured | **Not held**: 95 in 100 within 4.46, 16.21 and 26.77 ms over three runs; it presents nothing |
-| Taking in the sync engine's messages while a pull is applied: each wake of that run that finds messages from the engine, taking them in, which writes each remote change on the storage thread and waits for it, lays it out, and the frame after it: one slice's write, 8 ms, and 2 ms for the interface thread | `TAKING_IN_WHILE_PULLING` | 95 in 100 within 1.90, 2.07 and 2.28 ms over three runs of about 1,175 wakes, the slowest 22.4 to 24.1 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 1.83 to 1.94 ms over three runs; it presents nothing |
-| Scrolling the note list: the wheel turned over the note list of the large generated library one row at a time from its end to its start, 226 rows, in a 1200 by 900 window with the notes sidebar open, each turn and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | `NOTE_LIST_SCROLLING` | 99 in 100 within 0.68 to 0.96 ms over three runs, the median 0.53 to 0.55 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.60 to 0.85 ms over three runs; it presents nothing |
-| Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | `GOING_TO_A_NOTE` | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 8.12 to 9.97 ms over three runs; it presents nothing |
-| Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | `SWITCHING_NOTEBOOKS` | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured | 95 in 100 within 22.36 to 44.41 ms over seven runs, the median 19.4 to 21.4 ms: about 7 ms into the small notebook and 20 ms into the large one, with some switches 14 to 27 ms slower at random, the same in `main` before Skia at one sitting (20.24 to 42.40 ms); it presents nothing. #301's 1.17 to 1.34 ms timed no switch: since the note order menu came (#131) the first menu button was its button, so the program changed the note order 40 times; it now presses the notebook switcher and fails when a switch does not land. The budget is 55 ms, about a quarter above the slowest, 44.41 ms |
-| Searching: each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, typing `rendezvous`, `a`, `the`, `garden kept` and `resume` a letter at a time four times over in the large generated library, 124 letters, with the search on the storage thread, which the app does not wait for, and the frames drawn while it is out, on the test host (`measure-search`, ticket #136) | `SEARCHING` | 95 in 100 within 25.40 to 34.64 ms over three runs, the median 14.25 to 14.69 ms, the slowest 53.1 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 21.83 to 23.58 ms over three runs; it presents nothing |
-| Opening and closing a sidebar: Ctrl+2 and Ctrl+1 opening and closing the info sidebar and the notes sidebar over the large generated library in a 1200 by 900 window, 20 times each, each frame while a sidebar slides, 2,800 frames, the app's part on the test host (`measure-sidebars`, the Phase 2 review) | `SIDEBARS` | 99 in 100 within 0.37 to 0.39 ms over three runs, the median 0.14 ms, the slowest 5.5 to 8.4 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.34 to 0.36 ms over three runs; it presents nothing |
-| No stutter on a first use on Linux: the slowest frame after the first of 5 first launches after an install, each opening, scrolling with the wheel, typing and opening each sidebar (`first-use`, ticket #301) | `FIRST_USE_SLOWEST_FRAME_MILLISECONDS` | not measured | not measured | not measured | not measured | Not held by #301: 33.5, 45.1 and 36.5 ms over three runs, the notes sidebar's first opening; held since #497, with the app's views warmed up: 22.8, 25.7 and 24.2 ms over three runs; the budget is two refreshes, 33.3 ms |
-| No stutter on a later launch on Linux: the slowest frame after the first of 5 later launches, each opening, scrolling with the wheel, typing and opening each sidebar, with the caches the launch after an install filled (`first-use`, #497) | `FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS` | not measured | not measured | not measured | not measured | 23.0, 20.7 and 23.7 ms over three runs with the warm-up; 20 to 26 ms in every arrangement by #301; the budget is two refreshes, 33.3 ms |
+| What | Entry in `xtask/src/speed_budgets.rs` | Measured on the processor, under Xvfb | At 13 px, on the processor | On the graphics card, at 13 px (ticket #79) | With the glyph atlas, at 13 px (ticket #120) | With Skia, at 13 px (ticket #301) | With the component kit (ticket #343) |
+|---|---|---|---|---|---|---|---|
+| The work for one keystroke: edit, layout and display list, from the key arriving to the end of the app's part of its frame | `TYPING_WORK` | 95 in 100 within 1.57 to 1.67 ms over five runs of 200 keys; the slowest 2.4 ms | 95 in 100 within 1.72 ms; the slowest 2.11 ms | 95 in 100 within 2.14 to 2.35 ms over three runs | 95 in 100 within 2.52 to 2.74 ms over three runs | 95 in 100 within 2.49 to 2.80 ms over three runs | 95 in 100 within 2.96, 2.72 and 2.65 ms over three runs, the median 2.23 to 2.25 ms |
+| A key press to its frame: from the key arriving to its frame presented, and how many frames it took | `KEY_TO_FRAME` | 99 in 100 within 12.1 to 14.3 ms over five runs, every key in one frame; the slowest 15.0 ms | 99 in 100 within 14.51 ms, every key in one frame | 99 in 100 within 25.5 to 29.6 ms over three runs, every key in one frame; the median 21.3 to 22.5 ms, of which drawing on the graphics card and presenting 19.3 to 20.4 ms | 99 in 100 within 8.97 to 12.04 ms over three runs, every key in one frame; the median 7.78 to 8.18 ms, of which drawing on the graphics card and presenting 5.48 to 5.78 ms | 99 in 100 within 10.00 to 10.78 ms over three runs, every key in one frame, and with the toolbar shown 13.69 to 16.22 ms; the budget tightened from 36 to 20 ms | 99 in 100 within 14.00, 9.62 and 11.09 ms over three runs, every key in one frame, and with the toolbar shown 14.38, 14.78 and 13.60 ms |
+| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, three body lines each, 78 px at 17 px and 60 px at 13 px, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app part, drawing and presenting take over 16.7 ms | `SCROLLING_SLOW_FRAMES` | 0.28 to 0.43 in 100 over five runs of about 22,500 frames each, with kinds and formats drawn; 0.04 to 0.23 in 100 from the skeleton | 0.00 in 100, in 15,691 frames, reading ahead without waiting (ticket #77); 1.37 in 100 in 15,126 frames before it | 3.94 to 7.96 in 100 over three runs of 5,360 to 5,536 frames, which the compositor paces at 60 Hz; the median frame 8.0 to 8.3 ms | 1.05 to 1.22 in 100 over three runs of 6,292 to 6,463 frames; the median frame 4.6 to 5.6 ms | 2.62 to 3.65 in 100 over three runs in each note order, of 6,286 to 6,555 frames; the budget tightened from 12 to 5 in 100 | 2.73 to 3.33 in 100 over three runs in each note order, of 7,247 to 7,351 frames |
+| Drift while scrolling: every block drawn in two frames one after the other, while scrolling fast through 200 notes | `SCROLLING_DRIFT_PIXELS` | 0 pixels in every one of 112,271 frames over five runs | 0 pixels in every one of 15,691 frames | 0 pixels in every frame of three runs | 0 pixels in every frame of three runs | 0 pixels in every frame of three runs in each note order | 0 pixels in every frame of three runs in each note order |
+| Paper in place of blocks while scrolling fast: frames of the scrolling run that drew paper where blocks belong that storage had not sent yet or that were not laid out yet | `SCROLLING_PAPER_FRAMES` | not measured at 17 px | 0 frames in each of three runs of about 15,700 | 0 frames in each of three runs | 0 frames in each of three runs | 0 frames in each of three runs in each note order | 0 frames in each of three runs in each note order |
+| The app's part of a frame while scrolling fast: the longest of the scrolling run, taking in replies, laying out at most a frame's amount of blocks and drawing the display list | `SCROLLING_APP_PART_MILLISECONDS` | not measured at 17 px | 7.2 to 7.4 ms over three runs | 14.0 to 17.7 ms over three runs | 18.1 to 21.4 ms over three runs | 18.7 to 22.9 ms over three runs in each note order; the budget stays at 24 ms, which a fifth above 22.9 would raise | 20.2 to 23.5 ms in eight of the nine, three runs in each note order, and **over the budget** in one, 24.2 ms in the created order; taken again, 21.0 to 22.4 ms |
+| Cold open on Linux, the first launch after an install: the median of 5, with the program's kept pipelines and the driver's shader cache emptied, from process start to the first presented frame | `COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | not measured on the processor, which compiles nothing | not measured | 282.3 to 291.6 ms over three runs; compiling the shaders 156 ms of it | 300.8 to 309.5 ms over three runs; compiling the shaders 178 to 180 ms of it | 141.3 to 175.3 ms over three runs in each note order, and 164.8 to 181.3 ms in `first-use`; the budget tightened from 350 to 240 ms | 107.2 to 140.8 ms over three runs in each note order, and 120.7 to 143.4 ms in `first-use` |
+| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | `COLD_OPEN_FIRST_LAUNCH_MILLISECONDS` | 53.8 ms with kinds and formats drawn; 49.2 to 50.0 ms over four runs from the skeleton | 57.2 to 57.6 ms over three runs; one earlier run measured 74.5 ms, its launches from 53.4 to 117.3 ms | 115.5 to 118.6 ms over three runs | 119.0 to 120.4 ms over three runs | 106.6 to 123.1 ms over three runs in each note order; the budget stays at 150 ms, a fifth above the slowest | 91.0 to 122.9 ms over three runs in each note order |
+| Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | `COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 41.4 ms with kinds and formats drawn; 35.8 to 37.6 ms over four runs from the skeleton | 46.8 ms | 116.7 to 118.9 ms over three runs; the shaders 10 ms from the kept pipelines | 118.0 to 122.9 ms over three runs | 93.2 to 121.3 ms over three runs in each note order; the budget stays at 150 ms | 93.3 to 118.9 ms over three runs in each note order |
+| Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | `COLD_OPEN_AFTER_REBOOT_MILLISECONDS` | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton | 68.8 ms | 192.3 to 194.7 ms over three runs | 192.5 to 197.8 ms over three runs | 183.4 to 190.8 ms over three runs in each note order; the budget stays at 240 ms | 171.2 to 176.3 ms over three runs in each note order |
+| Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | `READING` | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 1.44 ms, reading 46 blocks a screen; the slowest read 4.85 ms; 2.32 ms in an earlier run | 95 in 100 within 1.65 to 3.33 ms over three runs; it draws nothing | 95 in 100 within 1.57 to 3.74 ms over three runs; it draws nothing | 95 in 100 within 0.85 to 0.92 ms over three runs; it draws nothing | 95 in 100 within 0.86, 0.96 and 1.01 ms over three runs |
+| Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | `SAVING` | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing | **Over the budget**: 95 in 100 within 3.31 to 3.40 ms over three runs, the first save 6.78 to 9.14 ms; it draws nothing, and is reported to the owner on #295 | **Over the budget**: 95 in 100 within 3.58, 3.33 and 3.65 ms over three runs, the median 2.03 to 2.23 ms, the first save 9.07 to 9.34 ms; over in six of nine later runs, 2.75 to 3.67 ms (#673) |
+| Writing a remote change of one slice: one `ApplyRemoteChange` of as many changed blocks of the 8,200-block note as a slice holds, with the sync engine's receipt and every trigger of the library file, from sending the request to the storage thread to taking in its reply, 100 changes (`measure-slice-writing`; `docs/design/sync.md`, "Applying a slice") | `SLICE_WRITING` | At the slice size of 16, with the storage changes of #215: 95 in 100 within 2.07 to 4.75 ms over six runs under the quiet lease, and 2.65 to 3.97 ms in four of six runs on a loaded machine; the other two missed it, at 21.95 ms (before the storage thread waited 50 ms to count itself idle) and 98.72 ms (with a load average of 20 on 12 threads) (`docs/design/storage.md`, "What sync will need"; `docs/not-yet.md`); it draws nothing | not measured | not measured | not measured | 95 in 100 within 5.44 to 5.60 ms over three runs; it draws nothing | 95 in 100 within 5.22, 5.50 and 5.39 ms over three runs |
+| The work for one keystroke while a pull is applied: a letter typed every 50 ms into block 4,100 of the 8,200-block note, with the frame after it, the app's part on the test host, while its sync engine, on a thread of its own, joins another device's library of 20,152 records and pulls and applies it, until the engine's round ends (`measure-saving-while-pulling`; `docs/design/sync.md`, "Applying a slice") | `TYPING_WHILE_PULLING` | 95 in 100 within 2.02, 2.28 and 2.53 ms over three runs of 153 to 158 letters under the quiet lease, the median 1.26 to 1.58 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 2.07 to 2.10 ms over three runs; it presents nothing | 95 in 100 within 2.31, 2.78 and 2.42 ms over three runs |
+| Saving while a pull is applied: the save that comes due after every 4 letters of that typing, from the host's tick that makes it to its answer, while the engine's part work and the remote changes share the storage thread with it | `SAVING_WHILE_PULLING` | **Not held**: 95 in 100 within 42.75, 8.27 and 36.36 ms over three runs of 38 or 39 saves, the median 3.55 to 3.77 ms. A save waits for the piece of the engine's part work under way, about 2 ms at the median for a read for a merge or of the change queue, and the slowest pieces take 40 to 53 ms (`docs/not-yet.md`); it presents nothing | not measured | not measured | not measured | **Not held**: 95 in 100 within 4.46, 16.21 and 26.77 ms over three runs; it presents nothing | **Not held**: 95 in 100 within 12.11, 4.93 and 6.41 ms over three runs |
+| Taking in the sync engine's messages while a pull is applied: each wake of that run that finds messages from the engine, taking them in, which writes each remote change on the storage thread and waits for it, lays it out, and the frame after it: one slice's write, 8 ms, and 2 ms for the interface thread | `TAKING_IN_WHILE_PULLING` | 95 in 100 within 1.90, 2.07 and 2.28 ms over three runs of about 1,175 wakes, the slowest 22.4 to 24.1 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 1.83 to 1.94 ms over three runs; it presents nothing | 95 in 100 within 2.23, 2.19 and 2.33 ms over three runs |
+| Scrolling the note list: the wheel turned over the note list of the large generated library one row at a time from its end to its start, 226 rows, in a 1200 by 900 window with the notes sidebar open, each turn and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | `NOTE_LIST_SCROLLING` | 99 in 100 within 0.68 to 0.96 ms over three runs, the median 0.53 to 0.55 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.60 to 0.85 ms over three runs; it presents nothing | 99 in 100 within 0.92, 0.91 and 0.91 ms over three runs |
+| Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | `GOING_TO_A_NOTE` | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 8.12 to 9.97 ms over three runs; it presents nothing | 95 in 100 within 9.39, 8.79 and 10.76 ms over three runs |
+| Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | `SWITCHING_NOTEBOOKS` | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured | 95 in 100 within 22.36 to 44.41 ms over seven runs, the median 19.4 to 21.4 ms: about 7 ms into the small notebook and 20 ms into the large one, with some switches 14 to 27 ms slower at random, the same in `main` before Skia at one sitting (20.24 to 42.40 ms); it presents nothing. #301's 1.17 to 1.34 ms timed no switch: since the note order menu came (#131) the first menu button was its button, so the program changed the note order 40 times; it now presses the notebook switcher and fails when a switch does not land. The budget is 55 ms, about a quarter above the slowest, 44.41 ms | 95 in 100 within 21.73, 20.74 and 43.76 ms over three runs |
+| Searching: each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, typing `rendezvous`, `a`, `the`, `garden kept` and `resume` a letter at a time four times over in the large generated library, 124 letters, with the search on the storage thread, which the app does not wait for, and the frames drawn while it is out, on the test host (`measure-search`, ticket #136) | `SEARCHING` | 95 in 100 within 25.40 to 34.64 ms over three runs, the median 14.25 to 14.69 ms, the slowest 53.1 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 21.83 to 23.58 ms over three runs; it presents nothing | 95 in 100 within 22.89, 23.19 and 27.49 ms over three runs |
+| Opening and closing a sidebar: Ctrl+2 and Ctrl+1 opening and closing the info sidebar and the notes sidebar over the large generated library in a 1200 by 900 window, 20 times each, each frame while a sidebar slides, 2,800 frames, the app's part on the test host (`measure-sidebars`, the Phase 2 review) | `SIDEBARS` | 99 in 100 within 0.37 to 0.39 ms over three runs, the median 0.14 ms, the slowest 5.5 to 8.4 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.34 to 0.36 ms over three runs; it presents nothing | 99 in 100 within 0.92, 1.04 and 1.03 ms over three runs, the median 0.14 ms |
+| A frame with one animation running: the kit's animation page of the test app in a 400 by 360 app area, "Spring" pressed 40 times, each moving its box 200 pixels on the theme's spring until it rests, each frame of it, 1,760 frames at #345, the app's part on the test host (`measure-animation`, ticket #345) | `ANIMATION_FRAME` | not measured | not measured | not measured | not measured | 99 in 100 within 0.018, 0.032 and 0.033 ms over three runs on 5 December 2026 under the quiet lease, the median 0.010 ms, the slowest 0.049 to 0.133 ms; it presents nothing, and the budget, 0.05 ms, is half above the slowest run | Before ticket #675, **over the budget**: 99 in 100 within 0.094, 0.100 and 0.114 ms over three runs, of 1,720 frames, the median 0.021 to 0.024 ms. After it, 99 in 100 within 0.013 to 0.052 ms over thirteen runs, two of them over the budget, 0.051 and 0.052 ms, the median 0.005 to 0.006 ms, or 0.010 to 0.019 ms in a run that starts slow; 99 in 100 within 0.049 ms in #343's closing run ("A frame with one animation running within its budget again", below) |
+| No stutter on a first use on Linux: the slowest frame after the first of 5 first launches after an install, each opening, scrolling with the wheel, typing and opening each sidebar (`first-use`, ticket #301) | `FIRST_USE_SLOWEST_FRAME_MILLISECONDS` | not measured | not measured | not measured | not measured | Not held by #301: 33.5, 45.1 and 36.5 ms over three runs, the notes sidebar's first opening; held since #497, with the app's views warmed up: 22.8, 25.7 and 24.2 ms over three runs; the budget is two refreshes, 33.3 ms | 27.8, 30.0 and 28.9 ms over three runs |
+| No stutter on a later launch on Linux: the slowest frame after the first of 5 later launches, each opening, scrolling with the wheel, typing and opening each sidebar, with the caches the launch after an install filled (`first-use`, #497) | `FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS` | not measured | not measured | not measured | not measured | 23.0, 20.7 and 23.7 ms over three runs with the warm-up; 20 to 26 ms in every arrangement by #301; the budget is two refreshes, 33.3 ms | 28.2, 32.2 and 26.7 ms over three runs |
+| A frame in which nothing changed: the large generated library in a 1200 by 900 window with both sidebars open, at rest, each frame drawn that the app did not ask for, with no time passing so that the caret does not blink, 1,000 frames after 1,000 not timed, the app's part on the test host (`measure-unchanged-frames`, ticket #343) | `UNCHANGED_FRAME` | not measured | not measured | not measured | not measured | not measured | 99 in 100 within 0.103, 0.137 and 0.099 ms over three runs, the median 0.082 to 0.083 ms, the slowest 0.127 to 0.172 ms; it presents nothing, and the budget, 0.18 ms, is about a third above the slowest run |
 
 - The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
   because its launch read adds the library file's text layout environment, which writes to the file and waits for
@@ -140,6 +144,66 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   On 22 November 2026, with other work on the machine, one run of 6,144 frames had 1.97 in 100 over 16.7 ms, the
   median frame 5.8 ms and the app's part 18.7 ms at the longest; a run the same hour with the key arriving after the
   wheel had started had 1.04 in 100. Every budget holds.
+- With the note list on the kit's views (ticket #334), on 6 December 2026, each against `phase-3.2-component-kit` at
+  one sitting. The first build laid out every row's lines each time the rows were given, where the kit's list had laid
+  out only the rows that show, and the list's views, made again each time the sidebar opens, laid them out again:
+  searching took 95 in 100 within 64.45 to 65.06 ms over three runs against the base's 22.43, switching notebooks
+  91.03 to 107.96 ms against 32.46, opening and closing a sidebar 5.77 ms against 0.33, scrolling the note list 2.23
+  to 2.32 ms against 0.79 and going to a note 16.70 to 21.79 ms against 8.60. A row now lays out its lines the first
+  time it shows and keeps them while it stays the same, and the app gives the views the rows only when they changed.
+  Then every budget holds: searching 22.65 to 23.76 ms, switching notebooks 16.27 to 38.36 ms, opening and closing a
+  sidebar 0.97 to 1.47 ms, scrolling the note list 0.94 to 1.33 ms and going to a note 10.47 to 11.78 ms, the median
+  5.07 ms against the base's 4.34. Going to a note is within a twelfth of its budget, and the sidebars still take three
+  times the base, which work through the views each frame costs; neither is raised.
+- With the notes sidebar's search a worker value and its search field the kit's text field (ticket #334), on 6
+  December 2026, three runs each at one sitting, while another worktree built: scrolling the note list 0.93 to 1.16
+  ms against its 2, going to a note 11.10 to 11.67 ms against its 12, switching notebooks 22.14 to 39.86 ms against
+  its 55, and searching 36.17 to 37.30 ms against its 50. Every budget holds. Searching took 22.65 to 23.76 ms before
+  the search was a worker value. The rise was not the load: the kit's app took in a worker's answer sent while an
+  action ran only at the next wake, so the found notes reached the note list a wake late. With the answer taken in
+  after the actions and before the stamp, three runs at one sitting under the quiet lease, at a load average of 3 to
+  15 from work outside `livetree`, searched in 23.36 to 23.78 ms, the median 10.32 to 10.98 ms, as before.
+- With the sidebars' views in the kit's side panels and the strip's in its panes (ticket #336), on 7 December 2026,
+  three runs of `speed-sidebars` at one sitting: opening and closing a sidebar took 99 frames in 100 within 1.04, 0.98
+  and 1.02 ms against its 2, the median 0.34 to 0.35 ms and the slowest 1.45 to 1.62 ms, against 0.97 to 1.47 ms for
+  99 in 100 with the note list on the kit's views (#334). The budget holds. Each frame of a slide now draws none of
+  the sidebar's views again; the frame that first shows it draws them all.
+- With the toolbar drawn by the kit's views in an animation view (ticket #337), on 7 December 2026, three runs of
+  `speed-toolbar` at one sitting: a key press to its frame with the toolbar shown took 99 in 100 within 14.33, 13.36
+  and 14.68 ms against its 20, and the toolbar added 0.47 to 0.53 ms at the median to the app's part of a key's frame
+  and 0.94 to 1.00 ms from the key to its frame. The budget holds.
+- With the notebook view a leaf of the view tree (ticket #340), on 7 December 2026, with the leaf in the strip's
+  middle pane and holding the notebook's text input document, three runs each at one sitting, beside the base,
+  `phase-3.2-component-kit`, built in a worktree of its own. Typing: the work for one keystroke took 95 in 100 within
+  4.81, 4.87 and 4.68 ms at a load average of 2 to 6, and 4.80, 4.86 and 4.93 ms at a load average under 1, against
+  the base's 4.53, 5.24 and 4.60 ms and then 4.69, 5.46 and 4.73 ms in the same hour, so the branch and its base are
+  both over the budget of 3 ms by the same amount, on a quiet machine too: the work for a keystroke has grown since
+  Skia measured 2.49 to 2.80 ms, before this ticket, and the leaf is not the cause. A key press to its frame took 99
+  in 100 within 11.68, 11.32 and 11.82 ms, then 11.78, 11.66 and 12.05 ms, against its 20, every key in one frame.
+  Scrolling fast through 200 notes, three runs in each note order: in the written order 2.86, 2.18 and 2.94 frames in
+  100 over 16.7 ms within 5, the app's part at most 25.5, 22.1 and 21.2 ms against 24; in the created order 2.01,
+  2.04 and 2.51 in 100, at most 22.7, 19.4 and 19.5 ms; in the edited order 2.76, 2.64 and 2.89 in 100, at most 23.9,
+  21.1 and 22.5 ms. The first run, at a load average of 4 to 6, had one frame whose app part took 25.5 ms, over the
+  budget; the two after it, at a load average under 3, held it, and a fourth, on the head that moves the leaf's
+  document by the scroller's fraction too, took 2.21, 2.46 and 2.46 frames in 100, the app's part at most 22.0, 21.1
+  and 22.2 ms, holding it in every order. Drift was 0 pixels and paper in place of blocks 0 frames in every run. The
+  budget for the work of a keystroke is not raised: it goes to the owner with the phase, since Linux's budgets are
+  set again with frame layers (#319) and a keystroke's cost is #413's.
+- With a typed key's frame timed part by part (tickets #547, #548, #549 and #543), on 8 December 2026: three runs
+  of `livetree task speed-typing` at one sitting on `phase-3.2-component-kit` with all three slices in, the build
+  switch `part-timing` on, under the quiet lease, at a load average of 6.3 to 9.7 from work outside `livetree`.
+  Each part and what no part holds is in "The parts of a typed key", below.
+- With the kit's frame parts (ticket #555) and the Linux host's parts (#556) timed too, on 8 December 2026: three
+  runs of `livetree task speed-typing` at one sitting by ticket #558, under the quiet lease, at a load average of 3.0
+  to 7.2 from work outside `livetree`. The frame's app part is now in parts but for 0.03 ms; 1.4 to 1.5 ms of
+  handling a typed key is still in no part, likely the edit itself in the host's `type_over_selection`. This is in
+  "Where a typed key's work outside the parts goes", below.
+- The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
+  script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
+  libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
+  the slowest 1.29 ms, laying out text in the kit, then 0.57 ms for the name field, the 99th in 100 0.57 ms; on the
+  notes sidebar the slowest was 0.13 ms, its note order's view, and each note row's values under 0.09 ms. The limit
+  stays at 4 ms, about three times the slowest.
 - What the measurements leave out is in `docs/not-yet.md`: X11 on the graphics card, the Mac's scrolling and
   reading, a real reboot and screens beyond 1200 × 900.
 - The time to a key's frame on Linux is drawing, not waiting for a refresh (`docs/research/key-to-glass.md`, 22
@@ -147,6 +211,964 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   the old renderer's scene from the display list on the processor takes 18.5 ms of the 20; the graphics card then needs 2.7
   ms. A key's frame could not reach the refresh after the key until building the scene was several times faster.
   Since ticket #120 it draws in about 6 ms, so it can; which refresh it reaches is not measured.
+
+### The parts of a typed key
+
+Measured on 8 December 2026 by ticket #543, three runs of `livetree task speed-typing` at one sitting under the
+quiet lease, on `phase-3.2-component-kit` with the part timing of #547, #548 and #549 in and its build switch
+`part-timing` on, at a load average of 6.3 to 9.7 from work outside `livetree`. In each run 200 keys were typed and
+200 had timed parts, each presented in one frame, with 2 stamps per key at the median and for 95 in 100. The work for
+one keystroke took 95 in 100 within 4.72, 4.94 and 4.93 ms, over its budget of 3 ms as measured in #340, the median 4.23,
+4.21 and 4.28 ms, and a key press to its frame 99 in 100 within 13.27, 12.59 and 11.18 ms against its 20.
+
+Each run's two tables as printed, the key times and the parts, with the lines printed under them:
+
+Run 1, at a load average of 9.38 before it and 6.89 after:
+
+| Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |
+|---|---|---|---|---|
+| Handling the key: the edit | 2.25 | 2.57 | 3.00 | 3.46 |
+| The frame's app part: layout and display list | 1.95 | 2.35 | 2.76 | 2.82 |
+| The work for one keystroke | 4.23 | 4.72 | 5.57 | 5.86 |
+| Drawing on the graphics card and presenting | 4.16 | 6.16 | 6.91 | 9.22 |
+| A key press to its frame | 8.51 | 10.89 | 13.27 | 15.68 |
+
+| Parts of a typed key, milliseconds | Median | 95 in 100 within |
+|---|---|---|
+| apply_key | 0.574 | 0.641 |
+| stamp_values inside apply_key | 0.079 | 0.104 |
+| draw_notebook_view_when_due inside stamp_values inside apply_key | 0.001 | 0.001 |
+| stamp_values | 0.250 | 0.339 |
+| draw_notebook_view_when_due inside stamp_values | 0.187 | 0.245 |
+| layout | 0.274 | 0.385 |
+| view_tree_update inside layout | 0.034 | 0.050 |
+| display_list | 0.305 | 0.443 |
+
+Each is the sum of a part's runs for one key, or 0 when it did not run, and holds the parts inside it; the parts of a frame after its last apply_key go to that key. Keys with timed parts: 200. Stamps per key: median 2.0, 95 in 100 within 2
+
+Keys: 200, of which 200 were presented in one frame each
+
+Run 2, at a load average of 6.89 before it and 9.68 after:
+
+| Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |
+|---|---|---|---|---|
+| Handling the key: the edit | 2.21 | 2.53 | 2.94 | 3.55 |
+| The frame's app part: layout and display list | 1.99 | 2.36 | 2.83 | 2.92 |
+| The work for one keystroke | 4.21 | 4.94 | 5.36 | 6.19 |
+| Drawing on the graphics card and presenting | 4.15 | 5.55 | 6.58 | 8.16 |
+| A key press to its frame | 8.43 | 9.99 | 12.59 | 17.56 |
+
+| Parts of a typed key, milliseconds | Median | 95 in 100 within |
+|---|---|---|
+| apply_key | 0.574 | 0.661 |
+| stamp_values inside apply_key | 0.080 | 0.109 |
+| draw_notebook_view_when_due inside stamp_values inside apply_key | 0.001 | 0.001 |
+| stamp_values | 0.253 | 0.357 |
+| draw_notebook_view_when_due inside stamp_values | 0.190 | 0.274 |
+| layout | 0.270 | 0.375 |
+| view_tree_update inside layout | 0.035 | 0.051 |
+| display_list | 0.300 | 0.418 |
+
+Each is the sum of a part's runs for one key, or 0 when it did not run, and holds the parts inside it; the parts of a frame after its last apply_key go to that key. Keys with timed parts: 200. Stamps per key: median 2.0, 95 in 100 within 2
+
+Keys: 200, of which 200 were presented in one frame each
+
+Run 3, at a load average of 9.68 before it and 6.31 after:
+
+| Milliseconds | Median | 95 in 100 within | 99 in 100 within | Slowest |
+|---|---|---|---|---|
+| Handling the key: the edit | 2.30 | 2.63 | 2.96 | 3.13 |
+| The frame's app part: layout and display list | 1.96 | 2.49 | 2.71 | 2.89 |
+| The work for one keystroke | 4.28 | 4.93 | 5.29 | 5.76 |
+| Drawing on the graphics card and presenting | 4.14 | 5.88 | 6.60 | 10.62 |
+| A key press to its frame | 8.52 | 10.47 | 11.18 | 14.92 |
+
+| Parts of a typed key, milliseconds | Median | 95 in 100 within |
+|---|---|---|
+| apply_key | 0.582 | 0.707 |
+| stamp_values inside apply_key | 0.081 | 0.117 |
+| draw_notebook_view_when_due inside stamp_values inside apply_key | 0.001 | 0.001 |
+| stamp_values | 0.251 | 0.355 |
+| draw_notebook_view_when_due inside stamp_values | 0.187 | 0.271 |
+| layout | 0.281 | 0.395 |
+| view_tree_update inside layout | 0.034 | 0.055 |
+| display_list | 0.299 | 0.415 |
+
+Each is the sum of a part's runs for one key, or 0 when it did not run, and holds the parts inside it; the parts of a frame after its last apply_key go to that key. Keys with timed parts: 200. Stamps per key: median 2.0, 95 in 100 within 2
+
+Keys: 200, of which 200 were presented in one frame each
+
+- **How to read the drawing's rows.** `draw_notebook_view_when_due` is recorded for every stamp, drawn or not, and
+  summed per key. Of a key's 2 stamps, the one inside `apply_key` has no drawing due and returns at once, 0.001 ms;
+  the one after it, in the frame, draws the notebook view, 0.187 to 0.190 ms at the median, three quarters of that
+  stamp's 0.250 to 0.253 ms.
+- **What no part holds.** The four top rows, `apply_key`, `stamp_values`, `layout` and `display_list`, sum at their
+  medians to 1.403, 1.397 and 1.413 ms, against the work for one keystroke's median of 4.23, 4.21 and 4.28 ms in
+  each run's table of key times, the app's own work for the key, handling it and its frame's app part, which the
+  parts divide: 2.83, 2.81 and 2.87 ms of a key's work is in no part, two thirds of it. Of that, 1.68, 1.64 and
+  1.72 ms is in handling the key outside `apply_key` (its median 2.25, 2.21 and 2.30 ms against `apply_key`'s 0.574,
+  0.574 and 0.582 ms), where on Linux the host drains the kit's requests and the typed text is taken; and 1.12, 1.17
+  and 1.13 ms is in the frame's app part outside its stamp, layout and display list (its median 1.95, 1.99 and 1.96
+  ms against their 0.829, 0.823 and 0.831 ms), which holds the rest of a stamp in `notebook-app` and the host's own
+  work for the frame. Medians do not add, so these are near and not exact. What no part times is in the row "Timing
+  the parts of a keystroke's frame" of `docs/not-yet.md`.
+- **The Select All key.** The `apply_key` of over a second that #547's closing log held just before `select all
+  stopped` is there in each run: the handling time shows it in runs 1 and 2, and `apply_key` in run 3. No quiet
+  machine was to be had, so these runs were on a loaded machine, at the load average above, as #547's was;
+  whether it is there on a quiet machine is not measured. It is the Select All key itself, whose handling took 1081.5,
+  1129.5 and 1083.9 ms, at or a little above Select All's earlier cost in the 8,200-block note, 1.02 to 1.08 s from
+  the key to its frame (above), which has no budget. Each run wrote over the last one's log, so only the third run's
+  log was there to read: it shows the key as `apply_key_ms=1081.223` on frame 232's parts line, with the stamp
+  inside it 0.029 ms, so that second is spent in handling the key, not in a stamp, layout or the display list. The
+  report leaves it out as not typed.
+
+### Where a typed key's work outside the parts goes
+
+Measured on 8 December 2026 by ticket #558, three runs of `livetree task speed-typing` at one sitting under the quiet
+lease, on `phase-3.2-component-kit` with the kit's parts of #555 and the Linux host's parts of #556 in, before #546's
+timed views merged, and the build switch `part-timing` on, at a load average of 3.0 to 7.2: 3.02 before run 1 and 7.20
+after, 6.79 before run 2 and 4.82 after, 4.82 before run 3 and 3.35 after. Run 1 built the program first, so the
+7.20 after it may be partly its own build; the rest is work outside `livetree`. In each run 200 keys were typed and
+200 had timed parts, each presented in one frame, with 2 stamps per key. The work for one keystroke took 95 in 100
+within 5.29, 5.14 and 5.21 ms, the median 4.32, 4.26 and 4.19 ms, and a key press to its frame 99 in 100 within
+12.16, 13.00 and 11.48 ms against its 20.
+
+| Milliseconds, runs 1, 2 and 3 | Median | 95 in 100 within | 99 in 100 within | Slowest |
+|---|---|---|---|---|
+| Handling the key: the edit | 2.32, 2.25, 2.19 | 2.86, 2.71, 2.65 | 3.42, 3.26, 3.24 | 3.74, 3.55, 3.43 |
+| The frame's app part: layout and display list | 2.01, 2.01, 1.93 | 2.62, 2.42, 2.65 | 2.87, 2.56, 2.91 | 3.02, 3.14, 3.15 |
+| The work for one keystroke | 4.32, 4.26, 4.19 | 5.29, 5.14, 5.21 | 5.95, 5.58, 5.93 | 6.35, 6.69, 6.45 |
+| Drawing on the graphics card and presenting | 4.13, 4.07, 4.06 | 6.15, 5.51, 5.61 | 6.82, 7.14, 6.36 | 8.98, 8.80, 6.99 |
+| A key press to its frame | 8.57, 8.40, 8.31 | 11.35, 10.51, 10.63 | 12.16, 13.00, 11.48 | 13.91, 15.44, 12.86 |
+
+#599 renamed two parts: `advance_wrapped_and_scrollers` is now `advance_leaves_and_scrollers`, and
+`tell_wrapped_of_views_and_end_stale_focus_wait` is now `tell_views_followers_and_end_stale_focus_wait`; the measured
+rows and the notes on them keep the names they were measured under.
+
+Each part at the top of a key, and the parts inside the host's `take_app_requests`, as the reports printed them, in
+the order they run; the new parts are those of #555 and #556, whose names in the coordinator's notes on #558,
+`advance_animations`, `tell_wrapped_of_views` and `copy_last_frame`, are the code's `advance_wrapped_and_scrollers`,
+`tell_wrapped_of_views_and_end_stale_focus_wait` and `keep_frame_copy` here, and #543's parts are here to read them
+beside. The parts inside `apply_key` and `stamp_values`, #543's and #544's, are as in "The parts of a typed key" above
+and "The values a stamp builds only to compare" below, and are left out here.
+
+| Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
+|---|---|---|---|---|---|---|---|
+| apply_key | | 0.587 | 0.721 | 0.571 | 0.673 | 0.569 | 0.663 |
+| take_app_requests | #556 | 0.080 | 0.109 | 0.080 | 0.104 | 0.077 | 0.110 |
+| drain_requests inside take_app_requests | #555 | 0.074 | 0.102 | 0.074 | 0.099 | 0.072 | 0.103 |
+| written_text_input inside drain_requests inside take_app_requests | #555 | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
+| pass_thread_wakes | #556 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| after_events | #556 | 0.141 | 0.186 | 0.145 | 0.187 | 0.138 | 0.181 |
+| advance_wrapped_and_scrollers | #555 | 0.718 | 0.938 | 0.723 | 0.951 | 0.732 | 1.044 |
+| stamp_values | | 0.256 | 0.362 | 0.257 | 0.341 | 0.246 | 0.353 |
+| layout | | 0.287 | 0.427 | 0.278 | 0.394 | 0.269 | 0.421 |
+| start_focus | #555 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| follow_text_input | #555 | 0.010 | 0.014 | 0.010 | 0.014 | 0.009 | 0.014 |
+| tell_wrapped_of_views_and_end_stale_focus_wait | #555 | 0.093 | 0.144 | 0.091 | 0.138 | 0.090 | 0.139 |
+| show_focus | #555 | 0.051 | 0.094 | 0.046 | 0.084 | 0.047 | 0.089 |
+| display_list | | 0.308 | 0.436 | 0.305 | 0.414 | 0.297 | 0.436 |
+| gather_drawn_again | #555 | 0.016 | 0.028 | 0.017 | 0.028 | 0.016 | 0.028 |
+| check_frame | #555 | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
+| want_frame_unless_still | #555 | 0.009 | 0.014 | 0.009 | 0.014 | 0.009 | 0.014 |
+| keep_frame_copy | #555 | 0.119 | 0.190 | 0.125 | 0.167 | 0.122 | 0.184 |
+
+Each is the sum of a part's runs for one key. A key's `take_app_requests` sums three: after the key's event is
+passed, after the text typed over the selection when the app ignores the key (`type_over_selection`), the one that
+holds `written_text_input`, and after the frame. `start_focus` and `pass_thread_wakes` ran but took under half a
+microsecond. Two of #555's parts did not run while typing, and no log holds them: `text_input_changes`, which
+`drain_requests` times only while one of the kit's controls holds text input, and the notebook view holds its own text
+input (the tree's `leaf_holding_own_text_input`), so the kit's `text_input_control` stays empty; and
+`hand_out_kept_frame`, which runs only when the model keeps the last frame, and each typed key's frame is drawn anew.
+
+- **How no part's time was counted.** Medians do not add, so unlike #543's this is counted key by key, from each
+  run's log (the speed report prints no such row, and was not changed): for each of the 200 keys, its handling time
+  less the parts from its `apply_key` to its event's `after_events`, and its frame's app part less the parts after
+  that, the frame's `take_app_requests` and `pass_thread_wakes` among them, since `WindowHost::frame` takes them
+  inside the app part's time. Each run's log was kept before the next run wrote over it. From the frame log's lines,
+  in order: a key's handling time is the `handled_ms` of its `key pressed` line, its frame's app part the `app_ms` of
+  the `frame N presented` line before its parts line, and the key's parts are the top-level ones of a parts line with
+  one `apply_key`, from it on (a name with no `/`); a handling over 50 ms, Select All's, is left out. The figures in
+  the next two bullets are medians of these key-by-key differences, not differences of the table's medians, which sum
+  for the frame to about 1.89, 1.89 and 1.87 ms against its 2.01, 2.01 and 1.93.
+- **What no part holds.** In handling the key, 1.49, 1.48 and 1.41 ms at the median, 95 in 100 within 1.95, 1.89 and
+  1.78 ms; in the frame's app part, 0.03 ms at the median, 95 in 100 within 0.04, 0.05 and 0.04 ms; in the work for
+  one keystroke, 1.53, 1.51 and 1.44 ms at the median, and the median of each key's own share of its work 35.6, 35.4
+  and 34.5 in 100 (95 in 100 of keys within 40, 40 and 39 in 100). That is more than the tenth this ticket aimed at.
+- **Which parts hold #543's 2.8 ms.** Of the 1.1 ms of the frame's app part that #543 found outside its stamp, layout
+  and display list, the kit's new frame parts now hold all but 0.03 ms: `advance_wrapped_and_scrollers` about 0.72 ms,
+  `keep_frame_copy` about 0.12 ms, `tell_wrapped_of_views_and_end_stale_focus_wait` about 0.09 ms, `show_focus` about
+  0.05 ms, the frame's `take_app_requests` 0.027, 0.028 and 0.027 ms at the median, counted key by key, and the smaller
+  ones the rest. Of the 1.7 ms of handling outside `apply_key`, the host's parts hold only about 0.2 ms: `after_events`
+  about 0.14 ms and the two `take_app_requests` of the key's handling 0.051, 0.050 and 0.050 ms, with
+  `written_text_input` inside them 0.001 ms.
+- **What is left in no part, and its likely holder.** The 1.4 to 1.5 ms left is in handling the key, between the
+  host's timed parts. On a typed letter the kit ignores the key press, its `apply_key` returning `Ignored`, and the
+  host then types the key's text over the selection in `type_over_selection` (`crates/host-linux/src/window_host.rs`):
+  it borrows the app's text input document and reads its selection, and `replace_range` on it reaches the shell's
+  `replace_range` (`crates/notebook-app/src/shell/text_input.rs`), which reads the selection, waits for storage and
+  applies `Action::Type`, the edit itself, all before the `take_app_requests` that follows is timed. That the edit is
+  there and not in `written_text_input`, which only lets the leaf apply what it was sent and took 0.001 ms, makes
+  `type_over_selection`'s `replace_range` the likely holder of nearly all of it. The rest of what the host leaves
+  untimed in handling a key, turning winit's key into the contract's in `pass_key` and `press_key`'s noting of the
+  pressed key, is a few lookups. #559 gave it a part of its own, in "The edit of a typed key" below.
+
+### The edit of a typed key
+
+Measured on 8 December 2026 by ticket #559, three runs of `livetree task speed-typing` at one sitting under the quiet
+lease, on `phase-3.2-component-kit` at `a54f8800` with the Linux host's `type_over_selection` and the shell's steps of
+`replace_range` timed, and the build switch `part-timing` on. A run before them built the program, so the load
+averages are of work outside `livetree`: 5.61 before run 1 and 3.53 after, 3.53 before run 2 and 2.32 after, 2.32
+before run 3 and 1.51 after. In each run 200 keys were typed and 200 had timed parts, each presented in one frame,
+with 2 stamps per key. The work for one keystroke took 95 in 100 within 5.33, 5.01 and 5.30 ms, the median 4.63,
+4.45 and 4.40 ms, and a key press to its frame 99 in 100 within 12.90, 12.40 and 11.83 ms against its 20.
+
+| Milliseconds, runs 1, 2 and 3 | Median | 95 in 100 within | 99 in 100 within | Slowest |
+|---|---|---|---|---|
+| Handling the key: the edit | 2.40, 2.32, 2.34 | 2.71, 2.67, 2.84 | 3.40, 3.45, 3.46 | 3.52, 3.62, 3.53 |
+| The frame's app part: layout and display list | 2.23, 2.12, 2.06 | 2.70, 2.46, 2.44 | 2.76, 2.94, 2.83 | 3.00, 2.99, 2.92 |
+| The work for one keystroke | 4.63, 4.45, 4.40 | 5.33, 5.01, 5.30 | 5.86, 5.64, 5.76 | 6.24, 6.56, 6.15 |
+| Drawing on the graphics card and presenting | 4.30, 4.19, 4.17 | 6.17, 5.81, 5.12 | 7.35, 7.18, 6.34 | 8.50, 9.03, 8.51 |
+| A key press to its frame | 8.93, 8.71, 8.64 | 11.17, 10.93, 9.91 | 12.90, 12.40, 11.83 | 16.26, 13.61, 14.00 |
+
+The parts of a key's handling, as the reports printed them, in the order they run; the new parts are #559's. Each of the
+frame's parts has its median within 0.08 ms of #558's in "Where a typed key's work outside the parts goes" above,
+`advance_wrapped_and_scrollers` and `layout` the most, but the frame's app part as a whole ran 0.11 to 0.22 ms slower at
+the median than in #558's sitting, and the work for one keystroke 0.19 to 0.31 ms, which these runs do not tell apart
+between the load and the new parts' own cost. The three reports and logs are kept in
+`/var/tmp/notebook-rust/speed-typing-edit-of-a-typed-key` (`run1.txt` to `run3.txt` and `logs1` to `logs3`, with
+`run0.txt` the build run).
+
+| Part of a typed key, milliseconds | New | Run 1 median | 95 in 100 | Run 2 median | 95 in 100 | Run 3 median | 95 in 100 |
+|---|---|---|---|---|---|---|---|
+| apply_key | | 0.601 | 0.736 | 0.589 | 0.714 | 0.593 | 0.719 |
+| take_app_requests | | 0.085 | 0.108 | 0.083 | 0.109 | 0.081 | 0.107 |
+| drain_requests inside take_app_requests | | 0.080 | 0.103 | 0.077 | 0.104 | 0.075 | 0.102 |
+| written_text_input inside drain_requests inside take_app_requests | | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 | 0.001 |
+| pass_thread_wakes | | 0.000 | 0.001 | 0.000 | 0.000 | 0.000 | 0.000 |
+| type_over_selection | #559 | 1.577 | 1.809 | 1.510 | 1.769 | 1.515 | 1.856 |
+| read_selection_and_find_positions inside type_over_selection | #559 | 0.007 | 0.009 | 0.007 | 0.009 | 0.007 | 0.010 |
+| wait_for_storage inside type_over_selection | #559 | 0.042 | 0.060 | 0.041 | 0.058 | 0.041 | 0.063 |
+| apply_typed_text inside type_over_selection | #559 | 1.501 | 1.730 | 1.428 | 1.684 | 1.438 | 1.751 |
+| after_events | | 0.149 | 0.190 | 0.143 | 0.182 | 0.144 | 0.196 |
+
+`take_app_requests` sums the key's three, as in #558's record.
+
+- **Which step holds #558's 1.4 to 1.5 ms.** Applying `Action::Type`, the edit itself, `apply_typed_text`: 1.50, 1.43
+  and 1.44 ms at the median. Reading the selection and finding its positions takes under 0.01 ms and waiting for
+  storage about 0.04 ms, and `type_over_selection` holds about 0.03 ms besides its three steps: closing an open menu,
+  borrowing the text input document and reading its selection. No part runs inside `apply_typed_text`, in the real
+  runs' logs or in `notebook-app`'s test; it holds, untimed apart, applying the action over the loaded notebook
+  (`apply_over_loaded_notebook` in `shell/applying.rs`, with the editor's edit and the block's new layout) and
+  carrying out what it gives back.
+- **The steps inside the host's part.** No test runs the notebook app in the Linux host: `host-linux` is a kit crate,
+  which may not depend on a `notebook-` crate, and `notebook-app`'s tests may not check the platform to reach the
+  Linux host (rules 2 and 5). So `host-linux`'s test shows `type_over_selection` between `apply_key` and the
+  `take_app_requests` after it, `notebook-app`'s shows the three steps in order on the test host, and the real runs'
+  logs show them inside the host's part, each key's parts line holding, for one,
+  `type_over_selection_ms=1.382 type_over_selection/read_selection_and_find_positions_ms=0.007
+  type_over_selection/wait_for_storage_ms=0.039 type_over_selection/apply_typed_text_ms=1.310`.
+- **What is left in no part.** Counted key by key from each run's log as #558's record says, with
+  `type_over_selection` now among the parts of a key's handling: in handling the key 0.013 ms at the median in each
+  run, 95 in 100 within 0.015, 0.016 and 0.016 ms; in the frame's app part 0.034, 0.032 and 0.031 ms; in the work for
+  one keystroke 0.048, 0.045 and 0.044 ms, and the median of each key's own share of its work 1.03, 1.02 and 1.01 in
+  100 (95 in 100 of keys within 1.21, 1.23 and 1.14 in 100), well under a tenth.
+- **What `type_over_selection` holds besides its steps**, the 0.03 ms above, is inside the part, timed as its
+  remainder: the part less its three steps. It is not untimed, and is not counted in the 0.013 ms left in no part
+  above.
+- **The input method's writing**, which reaches the same `replace_range`, has no host part of its own, since
+  `speed-typing` does not go through it; the shell's three steps are timed there too, inside no host part, while the
+  shell's `set_composing`, which the input method's composing text reaches, has no part.
+- **The part's name** `read_selection_and_find_positions` says "positions" bare, where the glossary's term is text
+  position. It is kept, since a new name would differ from the kept reports and logs this record quotes.
+
+### Which parts hold a typed key's work
+
+Closing ticket #555, from the records above: #543's "The parts of a typed key" found about 2.8 ms of a key's 4.2 to
+4.3 ms in no part, and #558's "Where a typed key's work outside the parts goes" and #559's "The edit of a typed key"
+timed it. No run was made for this summary; the medians are those of #558's and #559's runs, which do not add exactly.
+Each figure left in no part is from #559's runs, counted key by key as its record says.
+
+- **Of the 1.7 ms of handling outside `apply_key`**, the edit itself, `apply_typed_text` inside the Linux host's
+  `type_over_selection`, holds 1.43 to 1.50 ms, nearly all of it; then the event loop's `after_events` 0.14 to 0.15 ms,
+  the key's two `take_app_requests` of its handling about 0.05 ms, `wait_for_storage` about 0.04 ms,
+  `type_over_selection`'s remainder about 0.03 ms and `read_selection_and_find_positions` under 0.01 ms. 0.013 ms is
+  left in no part. These sum to about 1.76 ms, above #543's 1.7 ms, likely because #559's sitting ran slower: its own
+  handling outside `apply_key` was 1.80, 1.73 and 1.75 ms at the median, against #543's 1.68, 1.64 and 1.72 ms.
+- **Of the 1.1 ms of the frame's app part outside its stamp, layout and display list**, the kit's
+  `advance_wrapped_and_scrollers` holds about 0.72 ms, `keep_frame_copy` about 0.12 ms,
+  `tell_wrapped_of_views_and_end_stale_focus_wait` about 0.09 ms, `show_focus` about 0.05 ms, the frame's
+  `take_app_requests` about 0.03 ms, and `gather_drawn_again`, `follow_text_input`, `want_frame_unless_still` and
+  `check_frame` together under 0.04 ms. 0.03 ms is left in no part.
+- **Left in no part** is 0.044 to 0.048 ms of a key's work at the median, about 1 in 100, under the tenth #555 aimed
+  at. What no part holds is listed in "What part timing leaves untimed" below.
+- **The instrument's own cost.** #558's runs were made before #546's timed views merged, so its `layout` and
+  `display_list`, 0.269 to 0.287 and 0.297 to 0.308 ms at the median, compare with #543's, 0.270 to 0.281 and 0.299 to
+  0.305 ms, with no check of the recorder in each view's visit; #546's 0.306 to 0.335 and 0.326 to 0.339 ms are likely
+  higher by that check or the load, which its record does not tell apart. #559's runs hold #546's timed views too.
+
+### What part timing leaves untimed
+
+What each crate times as parts of a keystroke and its frame, what it leaves in no part, and what the speed report leaves
+out, as `docs/not-yet.md`'s row "Timing the parts of a keystroke's frame" points here; the tables above give the times.
+
+- The kit times its parts of a keystroke's frame, the requests the host drains from it (`drain_requests`, with
+  `written_text_input` and `text_input_changes` inside, and taking the requests of the leaves and scrollers
+  in no part of their own) and the larger steps of the rest of a frame's work, each a part of its own (#555).
+- The kit leaves in no part the frame's smaller steps: moving on to the frame's time and its pending actions, asking
+  the model whether it keeps the last frame (handing out the kept frame is a part, `hand_out_kept_frame`), setting the
+  scale, finding the leaf that holds text input while building the frame's drawing, clearing the views drawn again,
+  and wrapping the root group in a display list and a frame. Ending a leaving control's composition
+  (`end_composition_of` in `kit_app/leaf_events.rs`) hands its written text to the leaf in no part of its own.
+- Inside `apply_key` the kit times steps, only for a key press (#560): `route_event`; `tell_followers_of_views` and
+  `show_focus` when the key was taken, changed a value or moved the focus; and `check_reads_changed` when it changed a
+  value. Inside `advance_leaves_and_scrollers`
+  it times `advance_leaves` and `advance_scrollers`, and the shell `advance_frame` with `load_around_viewport` and
+  `place_note_list`, and `lay_out_run` inside the first while it lays out the run of blocks again (#669).
+- The kit times `follow_text_input` only in a frame, not while handling an event, and `start_focus` on each layout of
+  a frame, at the top level, and of an event's handling, inside `apply_key` when a key lays out, but not on the layout
+  after written text input or the warm-up's.
+  `written_text_input` and `text_input_changes` are recorded only when a document was written or a control holds text
+  input, so their counts differ from the frames'.
+- The Linux host and `host-driving`'s Linux driven window write the parts to the frame log after each frame they
+  present.
+- `notebook-app` times `draw_notebook_view_when_due` inside each stamp, recorded for every stamp whether it draws or
+  not, since a stamp with no drawing due or with the drawn frame kept returns at once, so a near-zero time there
+  cannot be told from a fast drawing (#548). The rest of a stamp, the facts it copies or compares in place, is no
+  part of its own, so its time is the stamp's less the drawing's. What is built from the facts is a derived value,
+  worked out outside the stamp (#539), in whichever part reads it. Inside `drain_requests` it times
+  `make_menu_bar`, whenever it makes the menu bar's menus (#669).
+- The Linux host times its own work around the app, each a part of its own (#556): `take_app_requests` of `WindowHost`
+  after each event it passes the app and each frame, and wherever else the host takes the app's requests (after typing
+  a key the app ignores, after the part `type_over_selection`, and in its input method's handling), its check for a
+  wake from a thread, `pass_thread_wakes`, with the app's handling of the wake and the requests taken after it outside
+  that part, and the event loop's `after_events` after a window event, before `FrameLog::key_pressed`.
+- The `after_events` of a key's own event goes to the key; that of the redraw event that presents its frame runs after
+  the frame's parts line is written, so it starts the next line ahead of its first `apply_key` and the report leaves
+  it out.
+- Left in no part on the host's side: turning winit's key into the contract's (`pass_key`) and `press_key`'s work
+  before and after delivering it, besides `type_over_selection`, `new_events`' `wake_if_due` and `about_to_wait`'s
+  ending of a turn and answering of services, besides the requests taken and the wake checked after each, which are
+  parts and go to the key when they run between its `apply_key` and its frame, the `after_events` of `about_to_wait`,
+  `proxy_wake_up` and `can_create_surfaces`, `about_to_wait`'s warm-up step, `pass_window_event`'s turning of other
+  events than keys into the contract's, and `present_frame`'s drawing and logging besides `WindowHost::frame`.
+- Typing a key's text over the selection is the part `type_over_selection` (#559), with the shell's steps of
+  `replace_range` inside it, `read_selection_and_find_positions`, `wait_for_storage` and `apply_typed_text`, and the
+  input method's writing through the same `replace_range` has no host part of its own, so the shell's steps are
+  recorded there inside no part; inside `apply_typed_text`, the edit and the block's new layout are no part of their
+  own.
+- No test shows `after_events`' part, since the event loop runs only with a real window.
+- The macOS and iOS hosts write none; their measuring builds (`tools/speed-mac.sh` and `tools/iphone-measuring.sh`)
+  leave the switch off.
+- No test shows that the Linux hosts call `FrameLog::frame_parts_timed`, since the workspace's tests run with the
+  switch off; only a real run of `livetree task speed-typing`, whose report reads the parts line, shows it.
+- That report (#549) takes a typed key's parts from each parts line written while typing, from each `apply_key` to the
+  next, so it leaves out the parts before a line's first `apply_key`, every line with none (a text command's stamps
+  and layout, a frame no key led to), and a typed key whose parts line is written after typing stopped, which its
+  count of keys with timed parts shows against the count of keys; the parts of a frame after two keys go to the
+  second.
+- It takes a line by the wall clock it was written at, so a key pressed before typing started whose parts line is
+  written after would count as typed.
+- `apply_key` covers the whole handling of a key press (`untimed_handle_event` in `interface-kit`'s `kit_app.rs`:
+  taking written text input, following window focus, routing the event, showing focus and laying
+  out), and a press nothing takes is recorded as `apply_key` too.
+- A store's own stamp of its values, inside applying an action, is not a part of its own.
+- Text written through the text input document is timed as `written_text_input`: inside `drain_requests` when the host
+  drains the app's requests first, inside `apply_key` when a key press comes first, inside no part when another event
+  comes first (a key's release, a pointer event or a wake from a thread), and inside `follow_text_input` when a frame
+  finds the text input control changed, and a key's stamps in the speed report count those of its written text input.
+- A keystroke the platform delivers as a text command (`HostEventKind::TextCommand`, such as a line break or a delete)
+  is not a key press, so it has no `apply_key` and its stamps and layout are recorded inside no part.
+- A key's repeat is timed as a press.
+- A parts line holds every key since the frame before, so two keys with no frame between them share one line with two
+  `apply_key`s.
+- The warm-up's stamps, layouts and display list are recorded outside any key as a frame's are.
+- A list's rows updated inside `read_layout` count in `layout` but not in `view_tree_update`.
+- The Select All key's `apply_key` of over a second is not measured on a quiet machine, only on a loaded machine
+  (#543; "The parts of a typed key" above), and each run of `livetree task speed-typing` writes over the last one's
+  log, so only the last run's parts lines can be read.
+
+### The values a stamp builds only to compare
+
+Measured on 8 December 2026 by ticket #544, three runs of `livetree task speed-typing` at one sitting, on
+`phase-3.2-component-kit` with each value `stamp_values` builds only to compare with the kept one timed as a part of
+its own, at a load average of 3.9 to 9.8 from work outside `livetree`: 9.75 before run 1 and 8.01 after, 8.65 before
+run 2 and 6.66 after, 6.66 before run 3 and 3.93 after. In each run 200 keys were typed and 200 had timed parts, 2
+stamps per key. The work for one keystroke took 95 in 100 within 4.82, 4.93 and 4.97 ms, the median 4.04, 4.06 and
+4.33 ms, and a key press to its frame 99 in 100 within 12.17, 10.83 and 12.91 ms.
+
+Each value's median and 95 in 100 for one key, in milliseconds, in the stamp inside `apply_key` and in the frame's
+stamp, from the three reports; the reports and the log print to the thousandth of a millisecond, so 0.000 is under
+half a microsecond:
+
+| Value built in a stamp | Inside `apply_key`, median | 95 in 100 | The frame's stamp, median | 95 in 100 |
+|---|---|---|---|---|
+| `note_list_look` | 0.008, 0.008, 0.008 | 0.010, 0.012, 0.013 | 0.007, 0.006, 0.007 | 0.010, 0.010, 0.011 |
+| `sidebars_described` | 0.005, 0.005, 0.005 | 0.006, 0.006, 0.006 | 0.004, 0.004, 0.004 | 0.006, 0.006, 0.006 |
+| `notebook_view_described` | 0.001, 0.001, 0.001 | 0.002, 0.002, 0.002 | 0.001, 0.001, 0.001 | 0.002, 0.002, 0.002 |
+| `composition` (a clone) | 0.000, 0.000, 0.000 | 0.001, 0.001, 0.001 | 0.000, 0.000, 0.000 | 0.000, 0.000, 0.000 |
+| `search_text` (a clone), `info_sidebar_notes`, `toolbar_descriptions`, `new_note_control_described`, `info_sidebar_described` | 0.000 each | 0.000 each | 0.000 each | 0.000 each |
+| The whole stamp | 0.082, 0.081, 0.083 | 0.117, 0.118, 0.112 | 0.238, 0.237, 0.263 | 0.351, 0.343, 0.363 |
+| `draw_notebook_view_when_due` | 0.001, 0.001, 0.001 | 0.001, 0.001, 0.001 | 0.177, 0.175, 0.196 | 0.260, 0.264, 0.267 |
+
+- **The built values** timed take about 0.015 ms of the stamp inside `apply_key` and 0.012 ms of the frame's at the
+  median, 95 in 100 within 0.021 and 0.018 ms, summed for each stamp from the third run's log (the runs write over one
+  another's logs, so the split is from one run). That is under 0.03 ms a key of the 4.0 to 4.3 ms, nine tenths of it
+  the note list's look and the sidebars' descriptions.
+- **The rest of a stamp** is the stamp less its timed parts, which no part holds: 0.068 ms inside `apply_key` and
+  0.051 ms in the frame at the median, 95 in 100 within 0.090 and 0.076 ms, from the same log. Each is the median of
+  each stamp's difference, so it need not equal the difference of the table's medians, 0.055 ms for run 3's frame. It
+  holds the facts the stamp only copies and compares, its other steps (forgetting the overlays of openers gone, reading
+  the notes found and sending a search asked for), and values still built on every stamp that this ticket did not
+  time: the notes sidebar's look, the notebook switcher's look, the info sidebar's look and the toolbar's four placed
+  rows. So it is an upper bound on the copied part.
+- **No stamp was measured with nothing changed.** Of a key's two stamps, the frame's is the nearer: between the stamp
+  inside `apply_key` and it, the kit shows focus, lays out, follows text input, tells the leaves that follow the
+  views of them and advances the leaves and the scrollers, and the frame's stamp draws the notebook view the key
+  made due. It was chosen because the stamp inside `apply_key` follows the key's edit. Its figure is a subtraction:
+  the frame's stamp less its drawing is about 0.06 ms at the median, 0.012 ms built and 0.051 ms the rest. The stamp
+  inside `apply_key` less its drawing is about 0.08 ms, 0.015 ms built and 0.068 ms the rest.
+- **Skipping a stamp with nothing changed is not worth a ticket.** Once #539 stops building values to compare, what a
+  skip would save is at most the rest of a stamp, about 0.05 to 0.07 ms at the median of a key's 4.0 to 4.3 ms, about
+  1 in 60 to 1 in 80, and a quarter to a sixth of the 0.29 ms the median moved between these three runs, against a
+  kit that would have to know nothing changed since the last stamp. This holds whichever stamp is taken. No ticket was
+  filed, and #540 stays closed. What brings the question up again is in
+  `docs/open-questions/0020-skipping-a-stamp-with-nothing-changed.md`.
+- **`notebook_view_described` is no longer built in a stamp** since #568: the notebook view describes itself, read
+  only when the kit describes the app, so its 0.001 ms at the median left the stamp.
+
+### A typed key's stamps once they write only facts
+
+Measured on 10 December 2026 by ticket #539, on Linux, three runs of `livetree task speed-typing` on each side at one
+sitting under the quiet lease, before and after taken in turn, after a run on each that built the program. Before is
+`ce49aa12`, `phase-3.2-component-kit` ahead of #539's slices; after is `9c769748`, where a stamp writes only facts. Between
+them lie #595, #596 and #597, #539's own work, and everything else the phase branch took in, such as #602's and #603's
+move of the toolbar and the new note control onto the kit's bar, so the runs do not tell apart what each saved. The
+one-minute load average was 6.30 before the first run and 1.91 to 5.04 around the others. In each run 200 keys were
+typed, all presented in one frame each and all with timed parts. The runs came before
+#539 also made the toolbar's width a derived value, which takes two size calls out of each stamp and adds none.
+
+| Median and 95 in 100 for one key, ms | Before, runs 1, 2, 3 | After, runs 1, 2, 3 |
+|---|---|---|
+| The work for one keystroke | 2.53 and 4.91, 4.51 and 5.06, 4.33 and 5.20 | 4.14 and 4.84, 4.16 and 5.26, 4.35 and 4.96 |
+| `apply_key` | 0.422 and 0.664, 0.628 and 0.739, 0.610 and 0.689 | 0.538 and 0.616, 0.543 and 0.695, 0.550 and 0.663 |
+| `stamp_values` inside `apply_key` | 0.061 and 0.104, 0.085 and 0.117, 0.084 and 0.113 | 0.034 and 0.042, 0.033 and 0.047, 0.034 and 0.053 |
+| The frame's `stamp_values` | 0.148 and 0.331, 0.271 and 0.364, 0.247 and 0.338 | 0.203 and 0.301, 0.202 and 0.298, 0.208 and 0.293 |
+| `draw_notebook_view_when_due` inside it | 0.117 and 0.247, 0.202 and 0.270, 0.183 and 0.255 | 0.181 and 0.271, 0.180 and 0.272, 0.186 and 0.262 |
+| The rest of the stamp inside `apply_key` | 0.056 and 0.093, 0.077 and 0.108, 0.076 and 0.103 | 0.033 and 0.041, 0.032 and 0.045, 0.033 and 0.056 |
+| The rest of the frame's stamp | 0.034 and 0.083, 0.059 and 0.088, 0.058 and 0.081 | 0.021 and 0.034, 0.021 and 0.031, 0.021 and 0.031 |
+| Stamps per key | 2, 2, 2 | 2, 2, 2 |
+
+- **The rest of a stamp** is the stamp less its timed parts, each key's difference taken from the run's log. Before, the
+  timed parts are the drawing and the values built to compare; after, the drawing alone. So the fall in the rest leaves
+  out what those values took, 0.015 and 0.012 ms by #544's record above.
+- **A key's stamps less the drawing fell** from about 0.15 ms to 0.055 ms in runs 2 and 3, less than half, about 0.1 ms
+  of a key's 4.1 to 4.5 ms. Run 1's keys before took little more than half the time of the others' in every part, from a
+  cause that was not looked for, so its medians are not compared with the others'. The work for one keystroke itself
+  moved less than it does between runs.
+- **The check of "The values a stamp builds only to compare" did not fire**: the rest of a key's two stamps sums to
+  about 0.055 ms, against 0.3 ms, and the report counts two stamps a key. So skipping a stamp with nothing changed
+  stays put off.
+
+### The hidden toolbar's views in a typed key's frame
+
+Measured on 8 December 2026 by ticket #546, three runs of `livetree task speed-typing` at one sitting under the quiet
+lease, on `phase-3.2-component-kit` with #543 in and the toolbar's views timed view by view (`View::timed`), the build
+switch `part-timing` on, at a load average of 6.26, 2.45 and 3.57 after each run; the toolbar's medians are the same in
+all three, so the first run's higher load did not move them. The measurement types before it selects anything, so the
+toolbar was never shown in these runs, nor in the test below: they measure a toolbar that is hidden from the start, not
+one a key hid. While it is hidden a typed key's handling and frame still visit all seven of its views, `toolbar`,
+`toolbar animation`, `toolbar rows`, `toolbar bar`, `toolbar menu`, `paste control slot` and `shown when`, in each pass:
+the view tree's update and the reading of the layout of each of the frame's layouts, and the display list, as
+`a_typing_frame_with_the_toolbar_hidden_visits_its_seven_views_in_each_pass_of_layout_and_drawing` in `notebook-app`'s
+tests holds. Its `toolbar input` is not mounted while hidden. The visits' time per key, summed over the key's runs of
+each pass, the median and 95 in 100, in milliseconds:
+
+| Run | In the view tree's update | In reading the layout | In the display list | All three, medians | The work for one keystroke, median |
+|---|---|---|---|---|---|
+| 1 | 0.006, 0.008 | 0.007, 0.010 | 0.010, 0.015 | 0.023 | 4.43 |
+| 2 | 0.006, 0.009 | 0.007, 0.011 | 0.010, 0.015 | 0.023 | 4.57 |
+| 3 | 0.006, 0.009 | 0.007, 0.011 | 0.010, 0.016 | 0.023 | 4.40 |
+
+- **They cost about 0.02 ms a key**, half of one percent of the work for one keystroke, and less than that, since
+  each view's visit reads the clock twice to be timed and those reads are inside the times. Two visits of its views
+  are outside them: Taffy's `compute_layout` over their seven layout nodes, and the kit's walk of every view for its
+  overlays inside `layout` and `display_list`, which no step times. Of `layout`'s median of
+  0.306 to 0.335 ms and `display_list`'s 0.326 to 0.339 ms, the toolbar holds 0.013 and 0.010 ms. Skipping the
+  hidden toolbar's views would not explain the growth of `TYPING_WORK` in Phase 3.2 or bring it near its budget, so
+  no ticket is filed for it.
+- The rest of each run's table is above #543's runs: `layout`'s median is 0.306 to 0.335 ms against #543's 0.270
+  to 0.281 ms, `display_list`'s 0.326 to 0.339 ms against 0.299 to 0.305 ms, and the work for one keystroke 4.40 to
+  4.57 ms against 4.21 to 4.28 ms, 95 in 100 within 5.05, 5.46 and 5.20 ms. The likely causes are the instrument's
+  own cost, since in this build every view's visit checks the recorder and the seven timed views read the clock, and
+  the load, which these runs do not tell apart, so they are not a new baseline. `apply_key` took 0.569, 0.597 and
+  0.576 ms at the median, with 2 stamps per key and all 200 keys with timed parts, each presented in one frame.
+
+### A typed key on the phase branch beside its base
+
+Measured on 8 December 2026 by ticket #545, to find which part of a typed key grew in Phase 3.2: `TYPING_WORK`, 95 in
+100 within 2.49 to 2.80 ms at the end of the Skia phase, is 95 in 100 within 4.77 to 5.31 ms on
+`phase-3.2-component-kit` in this sitting, the median 4.31 to 4.38 ms. Three runs of `livetree task speed-typing` on
+each side at one sitting, each under the quiet lease, base and phase branch taken in turn, after a run on each that
+built the program. The phase branch is `40ccef17`, with the build switch `part-timing` on. The base is `a3f7a6ab`, `git
+merge-base origin/main phase-3.2-component-kit` after a fetch, with the part timing of #543, #555, #556, #558 and #559
+carried onto it as near as its structure allows, in a worktree of its own. The carried timing is not merged anywhere: it
+is kept as `docs/measuring-patches/typed-key-part-timing-on-a3f7a6ab.patch`. As on the phase branch, `part-timing` is a
+plain dependency of `host-linux`, `host-shared` and `notebook-app` and times nothing until its feature `on` is turned on
+(`docs/architecture.md`, rule 29); unlike the phase branch, the patch gives those crates no feature of their own, so
+only `notebook-desktop`'s feature `part-timing`, which the patched `xtask` turns on, switches the base's timing on, and
+those crates' own tests cannot turn it on. To build the base again, from the repository root: `git worktree add <folder>
+a3f7a6ab`, then in `<folder>` `git apply <root>/docs/measuring-patches/typed-key-part-timing-on-a3f7a6ab.patch` and `git
+-C <root> archive 40ccef17 crates/part-timing | tar -x`. The base's report of parts was printed by the phase branch's
+`cargo xtask speed typing --logs`, since the base's `xtask` has no report of parts. The load averages, of work outside
+`livetree`: 6.78 before base run 1 and 8.19 after, 5.37 after phase run 1, 3.80 after base run 2, 2.48 after phase run
+2, 1.93 after base run 3 and 1.83 after phase run 3. Each base run went before the phase branch's run after it while the
+load fell from the end of base run 1 on, so base runs 2 and 3 each ran under a little more load than the phase branch's
+run after it: that may explain why the edit ran faster on the phase branch, and may understate the growth a little. In
+every run 200 keys were typed, each presented in one frame, and all 200 had timed parts. The reports and logs are kept
+in `/var/tmp/notebook-rust/speed-typing-phase-branch-beside-its-base` (`base-run1.txt` to `phase-run3.txt` as
+`speed-typing` printed them, `base-report1.txt` to `phase-report3.txt` with the parts, and `base-logs1` to
+`phase-logs3`).
+
+| Milliseconds, runs 1, 2 and 3, median | Base `a3f7a6ab` | Phase branch `40ccef17` | Grew by |
+|---|---|---|---|
+| Handling the key: the edit | 1.70, 1.82, 1.79 | 2.28, 2.24, 2.28 | 0.42 to 0.58 |
+| The frame's app part: layout and display list | 0.50, 0.52, 0.51 | 2.06, 2.09, 2.14 | 1.56 to 1.63 |
+| The work for one keystroke | 2.23, 2.34, 2.30 | 4.31, 4.34, 4.38 | 2.00 to 2.08 |
+| The work for one keystroke, 95 in 100 within | 2.69, 2.65, 2.77 | 5.31, 4.77, 5.20 | |
+| A key press to its frame, 99 in 100 within | 9.38, 9.67, 9.24 | 12.01, 11.93, 12.10 | |
+
+The parts, each as it maps to the phase branch's, the median of runs 1, 2 and 3 in milliseconds. A part named the same
+on both sides is timed at the same seam: the host's side of a key wraps the same code, while `apply_key` wraps the
+notebook app's dispatch of the key on the base and the kit's handling of it on the phase branch. Two rows are not parts
+but differences of parts, as they say: the frame's stamp less its drawing, and the base's `drawing` less
+`draw_over_notes`, which holds the notebook view's viewport (`draw_viewport`, 0.127 to 0.131 ms), the caret, the
+composing underlines and the new note control and pull, as the phase branch's `draw_notebook_view_when_due` does. The
+base's names for its frame are its own: it has no kit app, and its notebook app draws a frame in `draw_frame_for`, which
+advances (`advance_to`), draws (`drawing`, with the notebook view's viewport in `draw_viewport` and the sidebars,
+toolbar and menus in `draw_over_notes`) and keeps the frame drawn (`keep_drawn_frame`). `remember_selection_head_note`,
+0.001 ms on the base, is inside the phase branch's `advance_wrapped_and_scrollers`.
+
+| Part | Base | Phase branch | Grew by |
+|---|---|---|---|
+| `apply_key` | 0.014, 0.014, 0.014 | 0.573, 0.585, 0.582 | 0.56 to 0.57 |
+| `stamp_values` inside `apply_key` | no counterpart | 0.081, 0.082, 0.083 | 0.08 |
+| `take_app_requests`, the key's and the frame's | 0.043, 0.043, 0.043 | 0.077, 0.080, 0.081 | 0.03 to 0.04 |
+| `type_over_selection` | 1.507, 1.620, 1.592 | 1.472, 1.441, 1.478 | none: 0.04 to 0.18 less |
+| `apply_typed_text` inside it | 1.421, 1.540, 1.511 | 1.400, 1.361, 1.398 | none: 0.02 to 0.18 less |
+| `wait_for_storage` inside it | 0.049, 0.049, 0.047 | 0.040, 0.040, 0.042 | none |
+| `after_events` | 0.127, 0.131, 0.129 | 0.141, 0.143, 0.144 | 0.01 |
+| `advance_to` / `advance_wrapped_and_scrollers` | 0.170, 0.172, 0.170 | 0.727, 0.718, 0.743 | 0.55 to 0.57 |
+| `drawing` less `draw_over_notes` / `draw_notebook_view_when_due` | 0.150, 0.154, 0.152 | 0.185, 0.191, 0.194 | 0.035 to 0.04 |
+| The frame's `stamp_values` less its drawing | no counterpart | 0.064, 0.067, 0.067 | 0.06 to 0.07 |
+| `layout` | no counterpart | 0.298, 0.331, 0.332 | 0.30 to 0.33 |
+| `draw_over_notes` / `display_list` | 0.080, 0.084, 0.084 | 0.314, 0.350, 0.333 | 0.23 to 0.27 |
+| `tell_wrapped_of_views_and_end_stale_focus_wait` | no counterpart | 0.091, 0.101, 0.101 | 0.09 to 0.10 |
+| `show_focus` | inside `draw_over_notes`, which draws the focus ring when it shows | 0.049, 0.052, 0.053 | 0.05 |
+| `follow_text_input`, `gather_drawn_again`, `want_frame_unless_still`, `check_frame` | no counterpart | 0.037, 0.038, 0.039 | 0.04 |
+| `keep_drawn_frame` / `keep_frame_copy` | 0.056, 0.059, 0.058 | 0.120, 0.135, 0.128 | 0.06 to 0.08 |
+
+- **What grew**, of about 2.05 ms a key: `advance_wrapped_and_scrollers` about 0.56 ms over the base's whole advancing;
+  `apply_key` outside its stamp about 0.48 ms, untimed inside, where the base dispatches the key in 0.014 ms; the
+  frame's walk of the view tree about 0.76 ms more, of which `layout` 0.30 to 0.33 ms and the focus, text input and
+  frame-checking steps other than `show_focus`, 0.13 to 0.14 ms, have no counterpart, `show_focus`, 0.05 ms, has its
+  counterpart inside `draw_over_notes` (see "What has no counterpart" below), and `display_list` is 0.23 to 0.27 ms
+  over the base's `draw_over_notes`; stamping about 0.15 ms, the stamp inside `apply_key` and the frame's stamp less its
+  drawing; `keep_frame_copy` 0.06 to 0.08 ms over the base's keeping; the notebook view's drawing 0.035 to 0.04 ms;
+  `take_app_requests` 0.03 to 0.04 ms and `after_events` 0.01 ms. These come to about 2.1 ms; the edit, about 0.11 ms
+  faster on the phase branch, brings them to about 2.0 ms, with the rest in medians that do not add and in what no part
+  holds.
+- **What no part holds.** It was not counted key by key here. The medians of the parts sum to about 1.76 ms against the
+  base's 1.70 to 1.82 ms of handling and about 0.46 ms against its frame's 0.50 to 0.52 ms, and to about 2.27 and 1.95
+  ms against the phase branch's 2.24 to 2.28 and 2.06 to 2.14 ms, the handling's sum holding the frame's
+  `take_app_requests` too. Those gaps, up to about 0.18 ms run by run on the phase branch's frame, likely come mostly
+  from adding medians and are not a measure of what no part holds; #559's record, counted key by key, found about 0.03
+  ms of the phase branch's frame in no part.
+- **What did not grow**: the edit. `type_over_selection` and its `apply_typed_text`, the largest part of a key on both
+  sides, ran 0.02 to 0.18 ms faster on the phase branch at this sitting, so their inside was left untimed, as the ticket
+  said for that case.
+- **The cause is not stamping**, which holds about 0.15 ms of the growth. It is the component kit's own work around a
+  key, in `apply_key` and in the frame. #560 is filed for the fix, a sub-issue of #308 blocking #343: it says what it
+  would take, beginning with timing the steps inside `advance_wrapped_and_scrollers` and inside `apply_key`, which hold
+  about 1 ms of the growth with no part inside them.
+- **The instrument.** On the phase branch every view's visit checks the recorder, as #546's timed views need, and the
+  base has no such check, so 0.03 to 0.05 ms of the phase branch's `layout` and `display_list` may be the instrument and
+  not the phase's growth (#546's record). The parts #544 added inside the stamp hold under 0.03 ms of a key and were not
+  carried: the base has no stamp, and the stamp as a whole and `draw_notebook_view_when_due` are enough.
+- **What has no counterpart.** The base has no kit app, so its frame has no `stamp_values`, `layout`,
+  `tell_wrapped_of_views_and_end_stale_focus_wait`, `follow_text_input`, `gather_drawn_again`, `want_frame_unless_still`
+  or `check_frame`, and its key handling no stamp: each of those is growth by itself. `show_focus` has a counterpart
+  only in the focus ring `draw_over_notes` draws when it shows. The base's `advance_to` advances what the phase branch's
+  shell advances in its `advance_frame`, inside `advance_wrapped_and_scrollers`, and its `draw_over_notes` draws what
+  the phase branch's sidebars, strip and toolbar draw as views in `display_list`.
+- **The Mac** was not measured: it was not free, and no conclusion here waits on it.
+
+### A typed key with the kit's work around it cut
+
+Measured on 10 December 2026 by ticket #560, on Linux with the build switch `part-timing` on. "Before" is `e005519d`,
+after #539, two runs of `livetree task speed-typing`; "after" is `95b9c8c1`, three runs at one sitting after a run that
+built it, at load averages of 2.66 falling to 1.73. The load before was not noted. In every run 200 keys were typed and
+each was presented in one frame. The after reports are kept in
+`/var/tmp/notebook-rust/speed-typing-kit-work-560-guard-dropped`.
+
+| Milliseconds | Before | After |
+|---|---|---|
+| Handling the key: the edit, median | 2.27, 2.34 | 1.90, 1.90, 1.83 |
+| The frame's app part, median | 1.97, 2.03 | 1.35, 1.32, 1.31 |
+| The work for one keystroke, median | 4.25, 4.38 | 3.28, 3.25, 3.19 |
+| The work for one keystroke, 95 in 100 within | 4.79, 5.08 | 3.69, 3.74, 3.77 |
+
+| Part, median in milliseconds | Before | After |
+|---|---|---|
+| `apply_key` | 0.546, 0.548 | 0.150, 0.149, 0.151 |
+| `route_event` inside it | not timed | 0.078, 0.077, 0.077 |
+| `stamp_values` inside it | 0.033, 0.033 | 0.035, 0.035, 0.037 |
+| `advance_leaves_and_scrollers` | 0.645, 0.657 | 0.163, 0.165, 0.166 |
+| `advance_leaves` inside it | not timed | 0.155, 0.157, 0.158 |
+| `advance_frame`, the shell's, inside `advance_leaves` | not timed | 0.147, 0.148, 0.149 |
+| `load_around_viewport` inside `advance_frame` | not timed | 0.055, 0.055, 0.056 |
+| `place_note_list` inside `advance_frame` | not timed | 0.052, 0.053, 0.054 |
+| `advance_scrollers` | not timed | 0.007, 0.007, 0.007 |
+| `type_over_selection` | 1.494, 1.548 | 1.506, 1.514, 1.460 |
+| The frame's `stamp_values` | 0.209, 0.211 | 0.213, 0.213, 0.213 |
+| `layout` | 0.328, 0.339 | 0.396, 0.397, 0.398 |
+| `tell_views_followers_and_end_stale_focus_wait` | 0.100, 0.106 | 0.037, 0.037, 0.037 |
+| `show_focus` | 0.064, 0.066 | 0.073, 0.074, 0.072 |
+| `display_list` | 0.322, 0.336 | 0.248, 0.235, 0.236 |
+| `keep_frame_copy` | 0.133, 0.132 | 0.065, 0.060, 0.062 |
+
+- **The steps, before.** The steps were first found by sampling the program with `perf` while it typed, on a build with
+  frame pointers, whose times are a little longer. `advance_leaves_and_scrollers` was all but the shell's
+  `place_note_list`, 0.63 ms of 0.77 ms: it worked out the words and date of every note's row on every frame. In the
+  kit's handling of a key's press and release together, 1.19 ms, `focus_keys` took 0.30 ms and telling the followers of
+  the views 0.20 ms, both describing every view with its words and place; checking whether any view's reads changed
+  0.29 ms; and `show_focus` 0.20 ms.
+- **What was cut.** A note list row is worked out again only when its note, the day, the note order or the width
+  changes; every row is when the notes listed or their sequence change, or the list turns to or from deleted notes. A
+  key that moves no focus asks the views only which controls they describe. A key or event that is not about the host,
+  that nothing took and that changed no value and left the focus leaves the views' reads and focus alone and tells their
+  followers nothing. A typed letter is such a key, the edit being the notebook view's own, so `tell_followers_of_views`,
+  `show_focus` and `check_reads_changed` never run in its `apply_key`. A display list's clone shares its items, so
+  keeping the frame copies none.
+- **What `keep_frame_copy` still holds** is freeing the frame kept before, and `layout` takes longer than it did, likely
+  because the walks that ran before it in a key brought the views into the processor's cache.
+- **What is left.** The work for one keystroke is 0.69 to 0.77 ms over its budget of 3 ms for 95 in 100 keys. The edit
+  itself, `apply_typed_text`, is 1.38 to 1.43 ms of it. The largest of the kit's work is the frame's walk of the view
+  tree, `layout` and `display_list`, 0.63 ms, which still visits every view. `show_focus` would fall to 0.02 ms if a
+  view that shows no focus, and showed none, wrote nothing, as three runs of `59fae906` showed; that was dropped, since
+  nothing outside the kit shows it and so no test can. How it ended is in
+  "A typed key within its budget" below.
+- **The Mac** was not measured: no conclusion here waits on it.
+
+### A typed key with the unchanged branches left out of the frame's walks
+
+Measured on 10 December 2026 by ticket #668, on Linux with the build switch `part-timing` on, within an
+hour, at load averages of 3 to 6 over five minutes. "Before" is `9e3dfbb5`, two runs of `livetree task speed-typing`;
+"after" is `4a5d1aaa`, three runs at one sitting. In every run 200 keys were typed and each was presented in one
+frame. The reports are kept in `/var/tmp/notebook-rust/speed-typing-branches-668`.
+
+| Milliseconds | Before | After |
+|---|---|---|
+| Handling the key: the edit, median | 1.86, 1.88 | 1.90, 1.94, 1.85 |
+| The frame's app part, median | 1.31, 1.29 | 0.76, 0.79, 0.76 |
+| The work for one keystroke, median | 3.21, 3.25 | 2.68, 2.78, 2.63 |
+| The work for one keystroke, 95 in 100 within | 3.68, 3.58 | 3.17, 3.22, 3.41 |
+
+| Part, median in milliseconds | Before | After |
+|---|---|---|
+| `layout` | 0.395, 0.381 | 0.067, 0.070, 0.066 |
+| `view_tree_update` inside it | 0.076, 0.074 | 0.044, 0.045, 0.043 |
+| `display_list` | 0.238, 0.233 | 0.041, 0.042, 0.041 |
+| `keep_frame_copy` | 0.062, 0.060 | 0.022, 0.023, 0.021 |
+| `show_focus` | 0.073, 0.072 | 0.079, 0.080, 0.078 |
+| `gather_drawn_again` | 0.018, 0.018 | 0.025, 0.025, 0.025 |
+
+- **What was cut.** The walks of the layout and of drawing leave out each branch of the tree nothing changed
+  (`docs/design/components.md`, "The frame"). Keeping the frame takes less too, since freeing the one before it frees
+  only the groups drawn again. The two parts that still visit every view, `show_focus` and `gather_drawn_again`, take a
+  little longer, likely because the walks that ran before them brought the views into the processor's cache.
+- **What is left.** The work for one keystroke is 0.17 to 0.41 ms over its budget of 3 ms for 95 in 100 keys. #560
+  measures the whole once #669 has merged.
+- **The Mac** was not measured: no conclusion here waits on it.
+
+### A typed key's smaller steps
+
+Measured on 10 December 2026 by ticket #669, on Linux with the build switch `part-timing` on. "Before" is `9e3dfbb5`,
+the merge of #560's built part, and "after" is `a59c8cb4`, three runs of `livetree task speed-typing` each at one
+sitting, each after a run that built it, at load averages of 4.93 falling to 2.71 and 4.59 falling to 2.81. In every
+run 200 keys were typed and each was presented in one frame. The output of the runs is kept in
+`/var/tmp/notebook-rust/speed-typing-smaller-steps-before.log` and `speed-typing-smaller-steps-after.log`.
+
+| Milliseconds | Before | After |
+|---|---|---|
+| Handling the key: the edit, median | 1.85, 1.97, 1.89 | 1.83, 1.84, 1.84 |
+| The frame's app part, median | 1.32, 1.28, 1.34 | 1.19, 1.17, 1.17 |
+| The work for one keystroke, median | 3.20, 3.24, 3.24 | 3.07, 3.03, 3.03 |
+| The work for one keystroke, 95 in 100 within | 3.70, 3.92, 4.07 | 3.55, 3.48, 3.53 |
+
+| Part, median in milliseconds | Before | After |
+|---|---|---|
+| `route_event` inside `apply_key` | 0.076, 0.077, 0.077 | 0.036, 0.036, 0.036 |
+| `take_app_requests` | 0.093, 0.086, 0.093 | 0.067, 0.066, 0.065 |
+| `advance_frame`, the shell's | 0.149, 0.146, 0.158 | 0.106, 0.106, 0.106 |
+| `load_around_viewport` inside `advance_frame` | 0.057, 0.054, 0.058 | 0.012, 0.012, 0.013 |
+| `place_note_list` inside `advance_frame` | 0.054, 0.053, 0.055 | 0.053, 0.054, 0.054 |
+| `draw_notebook_view_when_due` inside the frame's `stamp_values` | 0.188, 0.191, 0.188 | 0.124, 0.125, 0.124 |
+| `tell_views_followers_and_end_stale_focus_wait` | 0.038, 0.037, 0.037 | 0.041, 0.041, 0.041 |
+| `keep_frame_copy` | 0.061, 0.061, 0.060 | 0.057, 0.055, 0.055 |
+
+- **What was cut.** A key that moves no focus looks for the focused control alone, and stops at it. A frame lays out
+  the run of blocks only when the loaded blocks changed since it was last laid out, which the open library's revision
+  of them says. A block's layout keeps what the block last drew, so a frame draws again only the blocks whose layout,
+  selection, found word or colours changed, wherever scrolling moved them; a glyph run's clone shares its glyphs, and
+  the blocks drawn are put in notebook order only while a list drag moves some. The menu bar's menus are made only when
+  an item of theirs would read otherwise.
+- **What was left, with its time in a sampled run.** The search for an open overlay, 0.04 ms, the two walks that drain
+  the views, 0.05 ms, and the copy of the side panels' state each drain makes, 0.02 ms, were left because the saving
+  would not pay for its code: telling which views nothing changed is #668's to build, and a second way of telling it
+  would be thrown away then. Telling the followers of the views would fall by 0.02 ms if it described a control only
+  when a follower asks of it, for a `ViewsSeen` that borrows the views; it takes 0.004 ms longer than it did, likely
+  because the key before it no longer brings every view into the processor's cache. In `place_note_list` a typed key
+  changes a note, so no revision of the notes would save it comparing them, and what it compares is 0.02 ms of it.
+  `keep_frame_copy` was left, since #668 had not merged when this was built; it is a little shorter by the shared
+  glyphs.
+- **The Mac** was not measured: no conclusion here waits on it.
+
+### A typed key within its budget
+
+Measured on 10 December 2026 by ticket #560, on Linux with the build switch `part-timing` on, within half an hour.
+"Before" is `0a67b15e`, with #668 and #669 both merged, six runs of `livetree task speed-typing`, the first just after
+it built the program; "after" is the same with a typed key's block planned alone (`94f82ce3`), four runs, the first
+just after its build. The load averages over one minute were 0.9 to 7.3 before and 2.0 to 4.3 after. In every run 200
+keys were typed and each was presented in one frame. The runs' output is kept in
+`/var/tmp/notebook-rust/speed-typing-edit-planned-alone` (`run1.txt` to `run6.txt` and `cut0.txt` to `cut3.txt`).
+
+| Milliseconds | Before | After |
+|---|---|---|
+| The work for one keystroke, median | 2.48, 2.50, 2.59, 2.76, 2.47, 2.50 | 2.25, 2.30, 2.25, 2.21 |
+| The work for one keystroke, 95 in 100 within | 2.70, 3.01, 3.10, 3.07, 2.95, 2.98 | 2.62, 2.72, 2.84, 2.58 |
+
+| Median in milliseconds | Before, runs 4 to 6 | After, runs 2 to 4 |
+|---|---|---|
+| Handling the key: the edit | 2.03, 1.81, 1.86 | 1.64, 1.58, 1.55 |
+| The frame's app part | 0.69, 0.64, 0.64 | 0.66, 0.64, 0.64 |
+| `apply_typed_text` | 1.575, 1.394, 1.454 | 1.204, 1.169, 1.147 |
+| `apply_key` | 0.126, 0.116, 0.116 | 0.121, 0.117, 0.117 |
+| `advance_leaves_and_scrollers` | 0.135, 0.125, 0.126 | 0.130, 0.126, 0.126 |
+| The frame's `stamp_values` | 0.161, 0.146, 0.145 | 0.152, 0.151, 0.147 |
+| `show_focus` | 0.085, 0.081, 0.081 | 0.084, 0.081, 0.081 |
+| `layout` | 0.071, 0.066, 0.067 | 0.070, 0.068, 0.067 |
+| `display_list` | 0.044, 0.040, 0.040 | 0.041, 0.040, 0.040 |
+
+- **The budget holds.** The kit's two slices together brought a key to the edge of `TYPING_WORK`, over it in three
+  runs of six, and the cut below brought it within, 0.16 to 0.42 ms under in the four runs. No ticket is filed for the
+  rest.
+- **What was cut.** Sampled with `perf` while typing, planning the edit took 0.23 ms of `apply_typed_text`: it copied
+  every loaded block of the note and looked each one up among the others, twice over, to find the one the key changed,
+  which takes the square of the loaded blocks. Replacing text in one block now plans that block alone. The
+  interaction `typing-a-key-in-a-long-note` counts it: 2,468,038 instructions before and 2,313,893 after, and
+  `typing-a-key` 3,492,364 before and 3,454,280 after, on the Linux machine. Its baseline until then, 3,591,080, was
+  counted for #668, before #669 merged.
+- **What is left.** Laying out the block typed in, all of it, is about two thirds of `apply_typed_text`. The walks of
+  every view and the small steps the two slices left, listed in their records above, would each save under 0.1 ms.
+- **The Mac** holds it with more room: three runs of `tools/speed-mac.sh` at `94f82ce3`, without part timing, the
+  owner away, at a load average of 6.3 falling to 2.6, gave the work for one keystroke 95 in 100 within 2.11, 1.77 and
+  1.68 ms, the median 1.51 to 1.54 ms, against 2.53 to 2.62 ms and 2.39 to 2.46 ms in #338's runs. Every other budget
+  there held too: a key press to its frame 99 in 100 within 5.45 to 6.36 ms, saving 95 in 100 within 2.10 to 2.26 ms,
+  a frame's drawing within 6.93 ms, at most 13.8 in 100 refreshes without a frame, and cold opens of 413 to 415 ms
+  after an install and 187 to 188 ms later.
+
+### With the component kit
+
+Measured on 10 December 2026 by ticket #343, on the phase branch at `3cb5024f` with the measurement of a frame in
+which nothing changed added: every budget of Linux, three runs, with the build switch `part-timing` on, each
+measurement under the quiet lease. The first run began at a load average of 18 falling to 2 as another worktree built,
+and the other two ran at 0.7 to 2.5. The column "With the component kit" of the table at the top holds them. The runs'
+output is kept in `/var/tmp/notebook-rust/worktrees/t3-299a87f2-22e73968408b0d84/speed-runs`.
+
+- **Over its budget until #675: a frame with one animation running**, `ANIMATION_FRAME`, in all three runs and in the
+  eight taken before them, 0.058 to 0.127 ms for 99 frames in 100 against 0.05 ms. The code is slower, not the machine:
+  #345's program, built again from `4d11fcb4` and run in turn with the phase branch's at one sitting at a load average
+  of 7 to 9, drew a frame in 0.016 to 0.019 ms at the median against 0.039 to 0.042 ms. The load made both slower than
+  either is on a quiet machine, so only the two side by side tell anything; on a quieter one the older program took
+  0.021 to 0.039 ms for 99 in 100. The slowest frames are the run's first: the frames of 100 at a time averaged 0.092 ms
+  at the start and 0.022 ms from the eighth hundred on, as the processor comes up to speed after the wait before the
+  launch. Sampled with `perf`, no one part holds the time: it is the kit's reads of the arena, the layout's and the
+  focus's walks and allocating. #675 cut them, and eleven of the thirteen runs it took since hold the budget: the next
+  section has them.
+- **Over its budget: saving 3 unsaved blocks**, `SAVING`, in all three runs, and in six of nine later runs:
+  2.87 ms, then 3.08, 2.75, 3.35, 3.14, 2.93 and 3.29 ms at a load average of 2.1 to 2.7, and 3.02 and 3.67 ms in the
+  closing run below. #673 holds it.
+  It was over with Skia too, 3.31 to 3.40 ms (#301), where `main` before Skia was as slow, and draws nothing.
+- **One run of nine over its budget: the app's part of a frame while scrolling fast**, 24.2 ms against 24. Taken
+  again in each note order it held, as it did after #340's one miss.
+- **A typed key** holds its budget in every run, by 0.04 ms in the first, whose load was highest, and by 0.28 and 0.35
+  ms in the others.
+- **A first use.** In the last run the warm-up took 32 steps: after an install 223 to 250 ms in all, the first step
+  17.5 to 26.6 ms and each other 2.5 to 18.2 ms; on a later launch 192 to 207 ms in all, the first 17.9 to 22.8 ms and
+  each other 2.5 to 14.2 ms. Those times hold the second draw of each list that #561 added, but no run without it was
+  taken, so what it adds is still not measured. The slowest frame after the first is 4 to 5 ms longer than #497's after
+  an install and 6 to 9 ms longer on a later launch, where the slowest run, 32.2 ms, is 1 ms within the budget.
+- **The unchanged frame** was first measured with no frames left out: its first 200 to 300 took up to four times the
+  rest, as the processor came up to speed, so 99 in 100 moved from 0.13 to 0.44 ms between runs. Leaving 1,000 out
+  takes that away.
+- **The closing run**, at `6be6e8cc`, with #675 merged: `livetree task speed` once, in parts under ten minutes, at a
+  load average of 1.2 to 3.0, its output kept in `/var/tmp/notebook-rust/343-closing`. Every budget held but `SAVING`,
+  over at 3.02 ms and at 3.67 ms taken again, and `SAVING_WHILE_PULLING`, 4.47 ms, whose entry names #271. The animation
+  frame took 99 in 100 within 0.049 ms, the median 0.014 ms, a run that started slow; a typed key's work 95 in 100
+  within 2.63 ms; and the slowest frame after the first in a first use 22.9 ms after an install and 24.0 ms on a later
+  launch.
+
+### A frame with one animation running within its budget again
+
+Built and measured on 10 December 2026 by ticket #675, which #343's record above asked for. "Before" is the phase
+branch at `02d04f12`, "after" this ticket's at `e2583e66`. Every run is `livetree task speed-animation` under the
+quiet lease, unchanged; `ANIMATION_FRAME` stays 99 in 100 within 0.05 ms.
+
+| 99 in 100 within, ms | Runs in turn |
+|---|---|
+| Before, at a load average of 1 | 0.058 |
+| Before, at a load average of 3 to 9 | 0.060 to 0.136 |
+| After, at a load average of 2.3 falling to 0.9 | 0.045, 0.021, 0.013, **0.051**, 0.016, 0.020, 0.017, 0.047, 0.048, 0.021 |
+
+The median went from 0.020 ms to 0.005 or 0.006 ms, or to 0.010 to 0.019 ms in a run that starts slow.
+
+- **What the budget falls on.** A run is 1,720 frames, so 17 may be past the budget, and 40 of them, one in each
+  round, are frames with a press: the pointer's two events, then the first frame. So what decides is the time of a
+  press and its frame, 0.057 ms before. Callgrind counts 67,000 instructions in one now and 30,000 in a frame between
+  presses.
+- **The slow start.** A run lasts 20 to 35 ms, and starts with the processor either at its full speed or at 800 MHz,
+  by chance, since the wait before the launch lets it fall; in the second kind it speeds up only as the run ends.
+  #345's program from `4d11fcb4` takes 0.017 ms in the first kind and 0.057 to 0.061 ms in the second. After this
+  ticket the first kind takes 0.013 to 0.021 ms and the second 0.045 to 0.051 ms, so the six runs of ten that started
+  fast hold with room and the four that started slow hold or miss by 0.001 ms. The budget has no room to spare there.
+  Three more runs after the review's changes, all starting slow at a load average of 3, took 0.049, 0.052 and 0.050 ms.
+- **What was slower: the test app.** Since #332 each stamp of the test app's model made the words of the list page's
+  40 rows, though the animation page shows none, and its model had grown from 7 values to 25. That was 45% of the
+  run's instructions. The rows' words are now a derived value, which runs only when a view reads it, and a stamp
+  writes only the shown page's values.
+- **What was slower: the kit.** The animation page sets up no component, so #668's branches left none of its views
+  out, and each of the dozen walks of a frame and of the two events of a press visited all of them. The list below has
+  the cuts.
+
+| Instructions of the whole run, in millions | |
+|---|---|
+| #345's program, `4d11fcb4` | 121.7 |
+| Before | 274.2 |
+| With the rows' words left out of the stamp | 161.2 |
+| With values written only when they change and fewer lists grown | 125.1 |
+| With plain views' branches left out of the walks | 86.1 |
+| With the page's own values alone stamped, and the walks that leave out by a branch's reads | 70.0 |
+| After | 57.5 |
+
+What a frame or an event leaves out since this ticket, for a figure taken on the Mac or anywhere else to be known by:
+
+- The walks of #668, the two of the layout and the one that draws, leave out any view with views inside it, but the
+  root, while nothing its branch reads changed, and not only a component's or a row's.
+- An event's walk for changed reads and the frame's walk for the names of the views drawn again leave out a branch the
+  same way.
+- The walks for scrolling, overlays, leaves, followers of the views and the focus at the start leave out a view that
+  holds only plain views: none that scrolls, lists, opens an overlay, shows views that come and go, or holds a leaf
+  that does more than draw its words. The walk for the focus's ring leaves one out that also describes nothing, and
+  the walk for the hover one the pointer had already left.
+- A view's size, hover and focus are written only when they change, and a change of the host's state is told by a
+  count and not by comparing all of it.
+- A display list with no slot is not walked to split it, a layer's list grows once, and a branch's reads are gathered
+  into a list with room for them.
+
+Every interaction of the instruction counts fell with it but the launch, by 1.7 to 26.9%, such as `typing-a-key` by
+3%, `scrolling-the-notebook-view` by 6% and the sidebars' by 16 to 27%, so #344's figures for the Mac, taken before
+this ticket merged, are from before it. What else was found and left: about an eighth of a press's instructions are
+its event's own layout of the page, which the frame lays out again at its own time.
+
+## Instruction counts on the test host
+
+`cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind
+3.26.0's Callgrind, and the job `instruction-counts` of `.github/workflows/checks.yml` holds each count to its baseline
+in `crates/notebook-test-support/instruction-counts/baseline.txt` on every pull request (`docs/tasks.md`). Nothing is
+timed on GitHub's runners: the counts stand in for time there, and the millisecond budgets above stay on this machine.
+A count is what every thread ran inside the script's counted steps, the storage thread's SQLite work among them, and
+leaves out the library made before, the launch unless the script counts from it, its `expect` steps and the runner's
+checks of each frame drawn and of the app's derived values.
+
+The baselines are the middle of three runs of the job on 10 December 2026, after #640, on GitHub's runner of 4 cores
+in the checks' image, four scripts at once. The spread is the most minus the least of the runs, over the least.
+
+| Interaction | Count on the runner | Spread over 3 runs |
+|---|---|---|
+| `applying-a-remote-change` | 3,427,295 | 0.15% |
+| `closing-the-info-sidebar` | 32,694,794 | 0.14% |
+| `closing-the-notes-sidebar` | 25,884,252 | 0.10% |
+| `formatting-a-selection` | 1,181,746 | 0.00% |
+| `going-to-a-note` | 17,652,606 | 0.02% |
+| `launch-to-first-frame` | 60,023,011 | 0.14% |
+| `opening-the-info-sidebar` | 35,508,355 | 0.08% |
+| `opening-the-notes-sidebar` | 45,521,659 | 0.16% |
+| `placing-the-caret` | 1,357,667 | 0.00% |
+| `saving` | 4,252,061 | 0.05% |
+| `scrolling-the-note-list` | 51,088,171 | 0.02% |
+| `scrolling-the-notebook-view` | 71,505,556 | 0.19% |
+| `searching` | 40,966,375 | 0.01% |
+| `splitting-a-block` | 3,596,753 | 0.01% |
+| `switching-notebooks` | 13,878,035 | 0.04% |
+| `typing-a-key` | 4,369,933 | 0.05% |
+
+`typing-a-key-in-a-long-note` came later the same day (#560; "A typed key within its budget" above).
+
+Until #642 the counts also held the runner's check of derived values, which works each one out again on every frame
+and the app that ships never runs. That check made #595, which made the note list's look and rows derived values, look
+like a growth of 9% and 13% in the scrolling scripts (#640). Counted without it on the Linux machine, #595 took
+`scrolling-the-notebook-view` from 71,183,054 to 71,300,671, 0.17% more, and `scrolling-the-note-list` from 50,723,214
+to 50,706,077, 0.03% less.
+
+The first measurement, earlier that day, still counted all of the runner's checks: five runs of every script, `--runs
+5`, on the runner in the job's own Ubuntu 26.04 container, four at once, and on the Linux machine twelve at once at a
+load average of 7 to 16. Its counts in the checks' image, once it was built, were within 0.16% of those on the bare
+container.
+
+| Interaction | First count on the runner | Spread on the runner | Spread on the Linux machine |
+|---|---|---|---|
+| `applying-a-remote-change` | 4,028,356 | 0.08% | 0.04% |
+| `closing-the-info-sidebar` | 102,342,849 | 0.43% | 0.14% |
+| `closing-the-notes-sidebar` | 77,873,594 | 0.21% | 0.47% |
+| `formatting-a-selection` | 1,602,394 | 0.00% | 0.00% |
+| `going-to-a-note` | 20,691,889 | 0.02% | 0.18% |
+| `launch-to-first-frame` | 61,660,199 | 0.01% | 0.11% |
+| `opening-the-info-sidebar` | 124,133,161 | 0.31% | 0.05% |
+| `opening-the-notes-sidebar` | 106,996,880 | 0.29% | 0.18% |
+| `placing-the-caret` | 3,121,244 | 0.02% | 0.03% |
+| `saving` | 6,020,890 | 0.12% | 0.07% |
+| `scrolling-the-note-list` | 74,515,089 | 0.24% | 0.13% |
+| `scrolling-the-notebook-view` | 111,820,406 | 0.16% | 0.14% |
+| `searching` | 48,310,463 | 0.08% | 0.08% |
+| `splitting-a-block` | 4,037,485 | 0.00% | 0.09% |
+| `switching-notebooks` | 14,899,593 | 0.08% | 0.05% |
+| `typing-a-key` | 6,066,327 | 0.07% | 0.41% |
+
+What moves a count between runs, as each trap was looked for:
+
+- **Threads.** The storage thread's work in a counted step comes in whole, since the script's storage link waits for
+  every reply, but how its frees interleave with the main thread's moves `malloc`'s free lists, and with them `memcpy`
+  in a reallocation and the cost of `malloc` itself, by up to about 0.5% of a count in a busy run, measured while the
+  counts still held the runner's checks: the two scripts of the most frames and sidebars spread most. One at a time on
+  a quiet machine `typing-a-key` spread 0.004% over eight runs and `scrolling-the-notebook-view` 0.004% over five;
+  twelve at once, 0.03% and 0.24%. Valgrind's `--fair-sched=yes` left the spread as it was.
+- **The wall clock.** The test host's time is the script's and the app reads no clock of its own. The storage thread
+  checkpoints its write-ahead log after 50 ms idle by the wall clock, which can fall in a counted step under
+  Valgrind's slowdown; in sixteen runs of `scrolling-the-notebook-view` at once, `checkpoint_past` ran in no counted
+  step.
+- **HashMap's random seed.** The maps of `std`'s `RandomState` hash differently each run; the difference between two
+  runs' maps came to under a hundred instructions.
+- **The machine.** The runner's counts are within 0.4% of this machine's, by glibc's choice of `memcpy` for each
+  processor and the fonts each has: so the baselines come from the runner alone.
+
+The gate allows 1% of growth (`xtask/src/instruction_counts/rule.rs`). With each baseline the middle of its runs, no
+run measured fell more than 0.19% from its baseline (`scrolling-the-notebook-view`), so unchanged code passes. A count
+may shrink by any amount: on 10 December 2026 a shrink past 1% failed too, and the small savings of several merges,
+together past it, failed pushes of the phase branch that had grown nothing. A pull request that shrinks a count by
+much lowers its baseline, or a later growth can take the room back unseen. To set a baseline again, put the job's line
+of each count that moved from its log into a file, from the interaction's name on, and run `cargo xtask
+instruction-counts --measured <file> --write "<why>"`; a change that adds a script adds its baseline the same way.
 
 ## A first use on Linux
 
@@ -521,6 +1543,72 @@ the first, the app's part and the drawing on the main thread, in milliseconds.
   (158.3 to 201.7), the slowest frame after the first 21.9 ms (21.7 to 24.0) after an install and 19.9 ms (18.3 to 21.2)
   later, with no program compiled after the warm-up seen.
 
+### With the sidebars, the strip and the toolbar on the component kit
+
+Measured on 7 December 2026 by `tools/speed-mac.sh` (#338), three runs at one sitting, on the same M1 Mac, display and
+library, at commit `f9d23e8a` of `phase-3.2-component-kit`: the notes sidebar, the info sidebar, the strip and the
+toolbar drawn by the kit's views, the rest of the app still the controls from before them. The load average was 2.8 to
+4.7 at the end of each run, falling from 10 over the sitting (1 and 15 minutes). Every run exited 0 with every budget
+holding.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
+|---|---|---|---|
+| The work for one keystroke | `TYPING_WORK` | 95 in 100 within 2.62, 2.61 and 2.53 ms, the median 2.39 to 2.46 ms | 3 ms |
+| A key press to its frame | `KEY_TO_FRAME` | 99 in 100 within 5.33, 5.57 and 5.50 ms, the median 4.76 to 4.87 ms, every key in one frame | 99 in 100 within 20 ms |
+| Select All in the 8,200-block note, from the key to its frame | none | 550.8, 549.7 and 547.5 ms, of which handling the key 547.2, 546.4 and 544.3 ms, and its frame's app part 2.2 or 2.3 ms and drawing 0.9 ms | none |
+| Saving 3 unsaved blocks | `SAVING` | 95 in 100 within 1.47, 1.53 and 1.57 ms | 3 ms |
+| A frame's drawing | `MAC_FRAME_DRAWING` | 95 in 100 within 6.40 to 6.61 ms scrolling the notebook view, 6.56 to 6.80 ms scrolling the note list, 3.00 to 3.16 ms typing | 95 in 100 within 9 ms |
+| Refreshes that wanted a frame and got none | `MAC_REFRESHES_WITHOUT_A_FRAME` | 38, 32, 32, 53, 33, 33, 57, 42 and 19 of 318 to 356 scrolling the notebook view, at most 16.0 in 100; 1 of 240 scrolling the note list; 1 or 2 of 201 or 202 typing | At most 19 in 100 |
+| Cold open, the first launch after an install, the median of 6 | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | 627.2, 622.6 and 624.5 ms | 1000 ms |
+| Cold open, a later launch, the median of 10 | `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 189.3, 189.5 and 189.5 ms | 300 ms |
+
+- The work for one keystroke is slower than at #502's sitting, 2.53 to 2.62 ms for 95 in 100 against 1.58 to 1.62,
+  and still within its 3 ms; the rest are about the same or faster. Which part of a key's work grew is not measured:
+  the toolbar, which a key hides, is the kit's views since #337, and a frame of the kit's app stamps the interface
+  model's values.
+- The notebook view's refreshes without a frame, at most 16.0 in 100 against #502's 13.8, follow where the wheel
+  clicks fall on the 75 Hz display's beat (#501, above).
+- One more run after #338's fix, in which a layer holding controls from before the kit's views keeps its content
+  number while they draw the same items, so that the host skips presenting again a frame equal to the last, held every
+  budget: the work for one keystroke 95 in 100 within 2.63 ms, a key press to its frame 99 in 100 within 8.06 ms,
+  saving within 1.54 ms, a frame's drawing within 6.29 to 6.73 ms, 48, 29 and 34 refreshes without a frame of 328 to
+  347 scrolling the notebook view, and cold opens of 620.9 and 189.0 ms.
+
+### With every screen on the component kit and the old controls deleted
+
+Measured on 10 December 2026 by `tools/speed-mac.sh` (#344), three runs at one sitting, on the same M1 Mac, display
+and library, at commit `ffa5e9ac` of `phase-3.2-component-kit`'s ticket #344: every screen the kit's views, the
+platform's views slots in one display list. The load average was 3.5 before the runs and 2.9 after them. Every run
+exited 0 with every budget holding. The three `MAC_SCROLLING_*` budgets, which #75 set against `NSTextView`, were not
+measured again. `livetree task drive` at the same commit passed 191 scripts on the Mac app and failed none, with 382 not
+run there.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
+|---|---|---|---|
+| The work for one keystroke | `TYPING_WORK` | 95 in 100 within 2.03, 1.73 and 1.92 ms, the median 1.50 to 1.54 ms | 3 ms |
+| A key press to its frame | `KEY_TO_FRAME` | 99 in 100 within 6.08, 5.18 and 6.07 ms, the median 3.80 to 3.99 ms, every key in one frame | 99 in 100 within 20 ms |
+| Select All in the 8,200-block note, from the key to its frame | none | 543.1, 550.3 and 542.7 ms, of which handling the key 540.8, 548.0 and 540.4 ms, and its frame's app part 0.6 ms and drawing 1.5 or 1.6 ms | none |
+| Saving 3 unsaved blocks | `SAVING` | 95 in 100 within 2.27, 2.24 and 2.12 ms | 3 ms |
+| A frame's drawing | `MAC_FRAME_DRAWING` | 95 in 100 within 6.52 to 6.82 ms scrolling the notebook view, 6.76 to 6.84 ms scrolling the note list, 3.01 to 3.20 ms typing | 95 in 100 within 9 ms |
+| Refreshes that wanted a frame and got none | `MAC_REFRESHES_WITHOUT_A_FRAME` | 37, 49, 31, 38, 41, 47, 23, 11 and 31 of 310 to 348 scrolling the notebook view, at most 14.1 in 100; 1 of 240 scrolling the note list; 1 or 2 of 201 or 202 typing | At most 19 in 100 |
+| Cold open, the first launch after an install, the median of 6 | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | 411.9, 416.8 and 424.5 ms | 1000 ms |
+| Cold open, a later launch, the median of 10 | `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 188.1, 191.3 and 187.2 ms | 300 ms |
+
+- About what #560 measured before it on the same Mac: the work for one keystroke 1.68 to 2.11 ms, a key press to its
+  frame 5.45 to 6.36, saving 2.10 to 2.26, a frame's drawing at most 6.93, at most 13.8 refreshes in 100 without a
+  frame, and cold opens of 413 to 415 and 187 to 188 ms.
+- The work for one keystroke is back near #502's 1.58 to 1.62 ms, from the 2.53 to 2.62 of #338's runs, above, and the
+  first launch after an install opens in about two thirds of the 623 to 627 ms those took. No part of either was
+  measured apart here.
+
+After #675's cut of the kit's walks, #678 ran the Mac's and the simulator's scripts again and measured no budget. The
+Mac app and the iPhone app built on Linux first. On 10 December, at `6be6e8cc`, the merge of #675, `drive` passed 192
+scripts on the Mac app and failed none, with 382 not run there, and all 26 of the simulator's text input scenarios
+ran: 23 as expected, s25 and s26 among them, and s10 only after one run that ended with no state (#525); s1, s7 and
+s21 differed as they did for #344 (`docs/research/ios-text-input.md`). On 11 December, at `32afc962`, which adds
+#678's fix of a long notebook name on the strip, `drive` passed 192 and failed none, with 383 not run, and s24, s25
+and s26 passed again.
+
 ## In the iOS simulator
 
 Measured on 20 November 2026 by ticket #55 on the owner's M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro
@@ -799,6 +1887,53 @@ keyboard opens for the first time since the install. Each line is three runs; a 
 - Without the warm-up the first frame after the tap still takes about 200 ms, so the text waits for the keyboard and
   then jumps, which the app never does now, since it always warms up. A keyboard opened before the warm-up has ended,
   about 1.6 to 2.4 s after the program starts, was not measured.
+
+### With the sidebars, the strip and the toolbar on the component kit
+
+Measured on 7 December 2026 by #338 on the same M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro, by three runs of
+`tools/measuring-simulator.sh` at commit `f9d23e8a` of `phase-3.2-component-kit`: the measuring build driving itself
+through its whole pass, built in release, Skia on Metal, the large generated library, each run a first launch after an
+install, with the kept arrangement for a first use, the warm-up. Each run held both budgets, passed every section and
+recorded no problem. The load average was 3.6 at the end, 6.9 over 15 minutes.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs |
+|---|---|---|
+| Each frame's drawing, the main thread and the graphics card together, 95 in 100 within | `SIMULATOR_FRAME_DRAWING`, 6 ms | 2.718, 2.776 and 2.912 ms over 2407, 2412 and 2409 frames |
+| Refreshes that wanted a frame and got none, of those that wanted one | `SIMULATOR_REFRESHES_WITHOUT_A_FRAME`, 2 in 100 | 0 of 2386, 0 of 2391 and 0 of 2388 |
+| The strip's pans: 18 in each run, to the notes sidebar, to the info sidebar and back to the notebook view | none | 618, 622 and 619 frames, none taking two refreshes or more and no refresh that wanted a frame getting none; each pan's drawing 95 in 100 within 1.63 to 6.49 ms, the slowest frame 6.8, 8.3 and 9.1 ms, each the first pan to the notes sidebar; the app's part 95 in 100 within 0.33 to 1.48 ms |
+| The notes sidebar's first opening, and the slowest frame after the first | none | 7.6, 9.0 and 9.8 ms, and 8.0, 9.0 and 9.8 ms |
+| Cold open, a first launch after installing | none | 1298.9, 1017.0 and 973.3 ms |
+| The warm-up's slowest step, of 24 views drawn | none | 468.5, 426.3 and 396.6 ms |
+
+- Faster than #508's runs on the warm-up, which drew 95 frames in 100 within 4.480 to 4.877 ms and lost up to 44 of
+  2237 refreshes: the frames drawn here are the kit's, but no part of the pass was measured apart to say which change
+  made the difference.
+
+### With every screen on the component kit and the old controls deleted
+
+Measured on 10 December 2026 by #344 on the same M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro, by three runs of
+`tools/measuring-simulator.sh` at commit `ffa5e9ac`: the same pass as #338's, above, each run a first launch after an
+install, with the warm-up. Each run held both budgets and recorded no problem. The load average was 2.7 at the end,
+9.4 over 15 minutes.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs |
+|---|---|---|
+| Each frame's drawing, the main thread and the graphics card together, 95 in 100 within | `SIMULATOR_FRAME_DRAWING`, 6 ms | 2.799, 3.018 and 3.010 ms over 2347, 2345 and 2348 frames |
+| Refreshes that wanted a frame and got none, of those that wanted one | `SIMULATOR_REFRESHES_WITHOUT_A_FRAME`, 2 in 100 | 32 of 2359, 31 of 2357 and 32 of 2361, at most 1.36 in 100 |
+| The strip's pans: 18 in each run, to the notes sidebar, to the info sidebar and back to the notebook view | none | 598, 596 and 599 frames, of which 2, 4 and 3 took two refreshes or more, and no refresh that wanted a frame getting none |
+| The notes sidebar's first opening, and the slowest frame after the first | none | 3.4, 8.6 and 7.5 ms, and 15.0, 9.2 and 15.2 ms |
+| Cold open, a first launch after installing | none | 1936.2, 1216.0 and 1027.0 ms |
+| The warm-up's slowest step, of 28 views drawn | none | 11.7, 12.3 and 13.3 ms |
+
+- Of the refreshes without a frame, 29 or 30 in each run are in the typing, 114 frames of keys 4 refreshes apart.
+  #338's runs had none anywhere; earlier ones had up to 44 in the whole pass, and nothing here says what makes the
+  difference. The kit's typing on the Mac, above, left 1 or 2 refreshes of 200 without one.
+- The warm-up's slowest step fell from 397 to 469 ms because each view is now drawn first on a thread of its own
+  (#521), as "Each view readied on a thread of its own", above, records.
+- Splitting a frame's display list at its slots into its two stretches took at most 0.020 ms, the median 0.004, over
+  1411 frames of the text input scenarios, the 1150 of the log `docs/research/ios-text-input.md` counts and 261 of a
+  run while s25 and s26 were being written, by the frame log's `stretches` line (#344). A renderer that draws only the
+  items between two slots would save no more than that, so the split stays as it is.
 
 ## Scrolling on the Mac
 

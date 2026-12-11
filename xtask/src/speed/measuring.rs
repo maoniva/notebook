@@ -4,7 +4,9 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::speed_budgets::{BudgetLimit, NotHeld, SPEED_BUDGETS_FILE, SpeedBudget};
+use super::logs::Log;
+use super::statistics::Sorted;
+use crate::speed_budgets::{BudgetLimit, NotHeld, SPEED_BUDGETS_FILE, ShareWithin, SpeedBudget};
 
 pub use super::virtual_screen::{RunningProgram, VirtualScreen};
 
@@ -36,6 +38,10 @@ pub const SAVING_WHILE_PULLING_PROGRAM: &str = "target/release/measure-saving-wh
 pub const SEARCH_PROGRAM: &str = "target/release/measure-search";
 /// The program that times opening and closing the sidebars on the test host.
 pub const SIDEBARS_PROGRAM: &str = "target/release/measure-sidebars";
+/// The program that times the frames of one animation on the test host.
+pub const ANIMATION_PROGRAM: &str = "target/release/measure-animation";
+/// The program that times frames in which nothing changed on the test host.
+pub const UNCHANGED_FRAMES_PROGRAM: &str = "target/release/measure-unchanged-frames";
 /// The program that saves a viewport anchor into a generated library.
 pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
 const NOTE_ORDER_PROGRAM: &str = "target/release/save-note-order";
@@ -53,14 +59,26 @@ const GENERATE_PROGRAM: &str = "target/release/generate-library";
 const WAIT_BEFORE_LAUNCH: Duration = Duration::from_millis(1500);
 
 /// Builds the programs a measurement runs, in release.
+///
+/// `notebook-desktop` is built with part timing on in a cargo call of its own, so that a crate both builds share, such
+/// as `interface-kit`, is not built with it for the test host's programs.
 pub fn build_programs(root: &Path) -> Result<(), String> {
     run_to_end(
         Command::new("cargo")
-            .args(["build", "--locked", "--release"])
-            .args(["-p", "notebook-desktop", "-p", "notebook-test-support"])
+            .args(["build", "--locked", "--release", "-p", "notebook-desktop"])
+            .args(["--features", "part-timing", "--bin", "notebook-desktop"])
+            .current_dir(root),
+    )?;
+    run_to_end(
+        Command::new("cargo")
             .args([
-                "--bin",
-                "notebook-desktop",
+                "build",
+                "--locked",
+                "--release",
+                "-p",
+                "notebook-test-support",
+            ])
+            .args([
                 "--bin",
                 "generate-library",
                 "--bin",
@@ -79,6 +97,10 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "measure-saving-while-pulling",
                 "--bin",
                 "measure-sidebars",
+                "--bin",
+                "measure-animation",
+                "--bin",
+                "measure-unchanged-frames",
                 "--bin",
                 "save-viewport-anchor",
                 "--bin",
@@ -228,6 +250,35 @@ impl Verdict {
     pub const fn passes(self) -> bool {
         self.passes
     }
+}
+
+/// Reports the times of each `line` in `log`, in milliseconds, as a table and against the budget for a share of them.
+pub fn report_times_of_every(
+    line: &str,
+    log: &Log,
+    budget: &SpeedBudget<ShareWithin>,
+) -> Result<Verdict, String> {
+    let times = Sorted::new(
+        log.values_of_every(line, &["ms"])?
+            .into_iter()
+            .flatten()
+            .collect(),
+    );
+    let limit = budget.limit;
+    let at_rank = times.at_rank(limit.fraction());
+    println!("| What | Times | Median | Budget's share within | Slowest |");
+    println!("|---|---|---|---|---|");
+    println!(
+        "| {line} | {} | {:.3} | {at_rank:.3} | {:.3} |\n",
+        times.count(),
+        times.median(),
+        times.largest()
+    );
+    Ok(report_against_budget(
+        budget,
+        &format!("{} in {} within {at_rank:.3} ms", limit.count, limit.out_of),
+        (times.count() > 0).then_some(at_rank),
+    ))
 }
 
 /// Prints how a measurement, written as `measured_words`, compares with its budget, which decides whether it is

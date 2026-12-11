@@ -366,7 +366,7 @@ viewport anchor at block 4,100 of note 121 into its container as
 
 - `NOTEBOOK_SYNC_SERVER=<address> ./sync-check-mac.sh "$PWD/Notebook Rust Scenarios.app" "$PWD/library.sqlite" 60
   "$PWD/frames.log"` runs the Mac's test program for 60 seconds in the owner's login session, on the display marked
-  for agents, and says what its library file holds of sync. Its frame log writes each sync status line it shows.
+  for agents, and says what its library file holds of sync. Its frame log writes each sync status the engine tells.
 - `NOTEBOOK_SYNC_SERVER=<address> nohup ./sync-check-iphone.sh "$PWD" 180 90 > sync-check-iphone.log 2>&1 &` waits
   up to 180 minutes for the phone to be unlocked, measures slice writing on it three times, then syncs the two test
   programs for 90 seconds and says how long the phone's notebooks took to reach the Mac's library file and whether the
@@ -386,14 +386,13 @@ cannot type on the iPhone, and the Mac's test program, opened from an agent's se
    iPhone the app named Notebook Rust whose identifier is `com.maoniva.notebook.scenarios`, launched from the Mac
    with `xcrun devicectl device process launch --device <device> --environment-variables
    '{"NOTEBOOK_SYNC_SERVER": "<address>"}' com.maoniva.notebook.scenarios`, since its icon opens it without an address.
-2. Type a word into a note on the iPhone: within a few seconds the Mac shows it in the same note, and the sync status
-   line on both reads "Up to date". Type a word on the Mac: within a few seconds the iPhone shows it.
-3. Type into the same block on both at once, a few words each: after both say "Up to date", both show the block the
-   same, with both texts kept.
+2. Type a word into a note on the iPhone: within a few seconds the Mac shows it in the same note. Type a word on the
+   Mac: within a few seconds the iPhone shows it.
+3. Type into the same block on both at once, a few words each: a few seconds after the last word, both show the block
+   the same, with both texts kept.
 4. Put the iPhone in the background for a minute, type on the Mac, and bring the iPhone back: the word is there
    within a few seconds of its return.
-5. Turn on Airplane Mode on the iPhone and type there: its status reads "Offline"; turn it off: the word reaches the
-   Mac within a few seconds and the status returns to "Up to date".
+5. Turn on Airplane Mode on the iPhone and type there; turn it off: the word reaches the Mac within a few seconds.
 6. Scroll and type on the iPhone while the Mac pushes a large change, such as a pasted note of a few thousand lines:
    typing and scrolling stay as smooth as without it.
 

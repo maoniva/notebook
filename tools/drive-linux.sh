@@ -4,17 +4,20 @@
 # once, each on a virtual X screen of its own, longest first by the frame log of their last run. Each run writes to a
 # folder of its own, /var/tmp/notebook-rust/worktrees/<checkout>/driven/<time>-<process>/, with the screens' logs and a folder for each
 # script, which holds its frames, frame log and report; the frames of a script that passes are removed. A script
-# that runs under another platform's host abilities is not run, nor one of several devices. The run fails when more
-# scripts are not run than most_not_run or most_not_run_on_several_devices below allow, which a full run on Linux
-# set, so a change that quietly stops scripts from running on the real program fails it. Run it through
-# `livetree task drive`, with script names after `--`. DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of
-# the processors unless set.
+# that runs under another platform's host abilities is not run, nor one with a step only the test host takes, such as
+# input no driven window passes (a mouse's leave of the window or a finger's touch), nor one on a page of the kit's
+# controls, nor one of several devices. The run fails when more scripts are not run than most_not_run or
+# most_not_run_on_several_devices below allow, which a full run on Linux set, so a change that quietly stops scripts
+# from running on the real program fails it. Run it through `livetree task drive`, with script names after `--`.
+# DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of the processors unless set. A run ends with the time each
+# script took, slowest first, in script-times.txt of its folder, and prints the slowest 20. Each generated library
+# any script names is made once, in the run's generated-libraries/, and each script runs on a copy of it.
 #
 # Usage: tools/drive-linux.sh [script-name ...]
 set -eu
 
-most_not_run=138
-most_not_run_on_several_devices=58
+most_not_run=213
+most_not_run_on_several_devices=59
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/task-run-linux.sh"
@@ -24,7 +27,8 @@ scripts_at_once=${DRIVE_SCRIPTS_AT_ONCE:-$(( $(nproc) / 3 ))}
 [ "$scripts_at_once" -ge 1 ] || scripts_at_once=1
 
 cd "$repository_root"
-cargo build --locked -p notebook-script-driver --bin notebook-script-driver
+cargo build --locked -p notebook-script-driver -p notebook-test-support --bin notebook-script-driver \
+    --bin generate-library
 
 if [ "$#" -eq 0 ]; then
     set -- $(ls "$scripts_folder" | sed -n 's/\.script$//p')
@@ -46,6 +50,16 @@ longest_first=$(
         echo "$(last_frame_log_size "$name") $name"
     done | sort -k1,1nr -k2,2 | cut -d' ' -f2
 )
+
+generated_libraries_folder="$run_folder/generated-libraries"
+generating=
+for recipe in $(sed -n 's/^library \([a-z]*\)$/\1/p' "$scripts_folder"/*.script | sort -u | grep -vx empty); do
+    target/debug/generate-library "$recipe" --path "$generated_libraries_folder/$recipe.sqlite" >/dev/null &
+    generating="$generating $!"
+done
+for pid in $generating; do
+    wait "$pid"
+done
 
 workers_folder="$run_folder/workers"
 mkdir "$workers_folder"
@@ -81,9 +95,12 @@ run_worker() {
         mkdir "$workers_folder/taken-$name" 2>/dev/null || continue
         output_folder="$run_folder/$name"
         status=0
+        started=$(date +%s%N)
         env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_DRAWN_IMAGES_FOLDER="$run_folder/drawn-images" \
+            NOTEBOOK_GENERATED_LIBRARIES_FOLDER="$generated_libraries_folder" \
             target/debug/notebook-script-driver "$scripts_folder/$name.script" "$output_folder" || status=$?
         echo "$status" >"$workers_folder/taken-$name/status"
+        echo "$(( ($(date +%s%N) - started) / 1000000 ))" >"$workers_folder/taken-$name/milliseconds"
     done
 }
 
@@ -111,6 +128,12 @@ done
 echo "Scripts passed: $passed, failed: $failed, not run on this host: $not_run," \
     "not run because they are of several devices: $not_run_on_several_devices"
 echo "Frame logs and reports: $run_folder"
+for name in "$@"; do
+    milliseconds=$(cat "$workers_folder/taken-$name/milliseconds" 2>/dev/null) || continue
+    printf '%d.%03d s %s\n' $((milliseconds / 1000)) $((milliseconds % 1000)) "$name"
+done | sort -k1,1nr >"$run_folder/script-times.txt"
+echo "The slowest scripts, of all in $run_folder/script-times.txt:"
+head -n 20 "$run_folder/script-times.txt"
 limits_held=true
 if [ "$not_run" -gt "$most_not_run" ]; then
     echo "$not_run scripts were not run on this host, more than the $most_not_run that tools/drive-linux.sh allows" >&2

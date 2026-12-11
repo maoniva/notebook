@@ -16,5 +16,5 @@ app area 720 by 360
 expect handled
 refresh
 expect frame
-expect viewport offset 4589
-expect block tops 4517 4655 4715
+expect viewport offset 4929
+expect block tops 4857 5021 5081

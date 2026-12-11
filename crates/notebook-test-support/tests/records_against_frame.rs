@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use drawing::{Colour, DisplayItem, DisplayList, GlyphRun};
+use drawing::{Colour, DisplayItem, DisplayList, GlyphRun, Group};
 use geometry::{Point, Rect};
 use host_contract::Frame;
 use host_test::TestHost;
@@ -62,14 +62,10 @@ fn items_changed(
                 corner_radius: *corner_radius,
                 items: items_changed(items, change),
             }),
-            DisplayItem::Faded { opacity, items } => Some(DisplayItem::Faded {
-                opacity: *opacity,
-                items: items_changed(items, change),
-            }),
-            DisplayItem::Scaled { scaling, items } => Some(DisplayItem::Scaled {
-                scaling: *scaling,
-                items: items_changed(items, change),
-            }),
+            DisplayItem::Group(group) => Some(DisplayItem::Group(Group {
+                items: items_changed(&group.items, change),
+                ..group.clone()
+            })),
             other => change(other),
         };
         if let Some(kept) = kept {
@@ -82,7 +78,6 @@ fn items_changed(
 fn frame_changed(frame: &Frame, change: fn(&DisplayItem) -> Option<DisplayItem>) -> Frame {
     Frame {
         display_list: items_changed(&frame.display_list, change),
-        over_selection: items_changed(&frame.over_selection, change),
         ..frame.clone()
     }
 }
@@ -173,7 +168,7 @@ fn a_toolbar_filled_apart_from_its_shadow_fails_the_refresh_that_drew_it() {
             })
         }),
         Err(
-            "11: the app records the toolbar at 237 46 326 by 36, but the frame it drew draws a rounded rectangle with its \
+            "11: the app records the toolbar at 237 54 326 by 36, but the frame it drew draws a rounded rectangle with its \
              shadow nowhere"
                 .to_owned()
         )
@@ -191,7 +186,7 @@ fn a_toolbar_drawn_without_its_controls_fails_the_refresh_that_drew_it() {
             })
         }),
         Err(
-            "11: the app records the toolbar's control for \"list\" at 242 51 26 by 26, but the frame it drew draws \
+            "11: the app records the toolbar's control for \"list\" at 242 59 26 by 26, but the frame it drew draws \
              nothing inside it"
                 .to_owned()
         )
@@ -224,8 +219,8 @@ refresh
             paper_fills_moved_right(frame)
         }),
         Err(
-            "7: the app records the notes sidebar shown at 0 0 250 by 800, but the frame it drew fills the paper as tall \
-             as it at 1 0 1200 by 800, 1 0 250 by 800"
+            "7: the app records the notes sidebar shown at 0 0 250 by 800, which it lays out at 0 0 250 by 800, but the \
+             frame it drew fills the paper as tall as it at 1 0 1200 by 800, 1 0 250 by 800"
                 .to_owned()
         )
     );
@@ -253,8 +248,8 @@ refresh
             }
         }),
         Err(
-            "9: the app records the strip at 348.16, which shows the notes sidebar at 0 0 348.16 by 800, but the frame it \
-             drew fills the paper as tall as it at 1 0 400 by 800, 1 0 348.16 by 800"
+            "9: the app records the strip at 348.16, which lays the notes sidebar out at -51.84 0 400 by 800, but the \
+             frame it drew fills the paper as tall as it at 1 0 400 by 800, -51 0 400 by 800"
                 .to_owned()
         )
     );

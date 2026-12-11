@@ -16,8 +16,8 @@ use host_apple::{LayerDrawing, ScrollerHost, WarmUpStep, note_graphics_card_read
 use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
-/// the commit that also moves the scroll view, and what each frame gives to go over the selection onto a second one in
-/// the view laid over the scroll view, over UIKit's selection views.
+/// the commit that also moves the scroll view, and the stretches of each frame after its slot for the selection views
+/// onto a second one in the view laid over the scroll view, over UIKit's selection views.
 ///
 /// A frame is drawn only while the scene can be seen. One the app asks for while it cannot, or one the graphics card
 /// gives no drawable for, is owed, and drawn at the next layout pass once the scene can be seen again. At most one
@@ -53,8 +53,8 @@ impl FrameDrawing {
         }
     }
 
-    /// Draws with `renderer` from now on, onto a layer added over the drawing view, and what goes over the selection
-    /// onto a second layer added over the view above the platform's selection views.
+    /// Draws with `renderer` from now on, onto a layer added over the drawing view, and the stretches after the
+    /// selection views' slot onto a second layer added over the view above the platform's selection views.
     pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
         if let Some(frame_log) = frame_log {
             note_graphics_card_ready(frame_log, &renderer);
@@ -181,7 +181,10 @@ impl FrameDrawing {
         let presented = layer_drawing.draw(&frame, host.frame_size());
         if let Some(frame_log) = frame_log {
             match &presented {
-                Ok(()) => frame_log.frame_presented(frame_started, frame_drawn),
+                Ok(drawn) => {
+                    frame_log.frame_presented(frame_started, frame_drawn);
+                    frame_log.frame_stretches(drawn.stretches, drawn.splitting);
+                }
                 Err(not_presented) => {
                     frame_log.happening("frame not presented", &not_presented.reason());
                 }

@@ -34,6 +34,67 @@ impl PresentedFrame {
     }
 }
 
+/// A stretch of a run on the wall clock, in milliseconds, between two lines the measuring wrote, such as typing
+/// started and typing stopped.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WallClockStretch {
+    started: f64,
+    stopped: f64,
+}
+
+impl WallClockStretch {
+    /// The stretch from the first line for `started` to the first line for `stopped`.
+    pub fn between(log: &Log, started: &str, stopped: &str) -> Result<Self, String> {
+        Ok(Self {
+            started: log.value(started, WALL_CLOCK)?,
+            stopped: log.value(stopped, WALL_CLOCK)?,
+        })
+    }
+
+    /// Whether `moment` is in the stretch, from its start up to and not with its stop, as for a key pressed in it.
+    pub fn holds(&self, moment: f64) -> bool {
+        moment >= self.started && moment < self.stopped
+    }
+
+    /// Whether `moment` is in the stretch, from its start up to and with its stop, as for a line written for a key
+    /// pressed in it.
+    pub fn holds_with_its_stop(&self, moment: f64) -> bool {
+        moment >= self.started && !self.stopped_before(moment)
+    }
+
+    /// Whether the stretch stopped before `moment`, as for a frame presented after it, whatever the start: the wall
+    /// clock can step back between a key and its frame.
+    pub fn stopped_before(&self, moment: f64) -> bool {
+        moment > self.stopped
+    }
+}
+
+/// The name of a line's moment on the wall clock, in milliseconds since the Unix epoch.
+pub const WALL_CLOCK: &str = "unix_ms";
+/// The name of a line's moment on the program's monotonic clock, in milliseconds since it started.
+pub const SINCE_START: &str = "since_start_ms";
+const PARTS_LINE_OWN_FIELDS: [&str; 2] = [SINCE_START, WALL_CLOCK];
+
+/// One part on a parts line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimedPart {
+    /// The part's name.
+    pub name: String,
+    /// The name of the part it ran directly inside, when there is one.
+    pub parent: Option<String>,
+    /// Its time in milliseconds.
+    pub took: f64,
+}
+
+/// One `frame N parts` line of a frame log, in the format of `FrameLog::frame_parts_timed` in `host-shared`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PartsLine {
+    /// The wall clock when the line was written.
+    pub written_at: f64,
+    /// Each part, in the order written, which is the order they started.
+    pub parts: Vec<TimedPart>,
+}
+
 /// A log of one run of a program, as lines of `<moment>: <name>=<number> ...`.
 pub struct Log {
     path: PathBuf,
@@ -105,17 +166,11 @@ impl Log {
 
     /// Every frame presented, in order.
     pub fn presented_frames(&self) -> Result<Vec<PresentedFrame>, String> {
-        self.text
-            .lines()
-            .filter_map(|line| {
-                let (moment, values) = line.split_once(": ")?;
-                let number = moment.strip_prefix("frame ")?.strip_suffix(" presented")?;
-                number.parse::<u64>().ok().map(|_| values)
-            })
+        self.values_of_every_frame("presented")
             .map(|values| {
                 Ok(PresentedFrame {
-                    presented_at: self.value_in(values, "unix_ms")?,
-                    presented_since_start: self.value_in(values, "since_start_ms")?,
+                    presented_at: self.value_in(values, WALL_CLOCK)?,
+                    presented_since_start: self.value_in(values, SINCE_START)?,
                     app: self.value_in(values, "app_ms")?,
                     drawing: self.value_in(values, "draw_ms")?,
                 })
@@ -123,10 +178,52 @@ impl Log {
             .collect()
     }
 
+    /// Every `frame N parts` line, in order.
+    pub fn parts_lines(&self) -> Result<Vec<PartsLine>, String> {
+        self.values_of_every_frame("parts")
+            .map(|values| {
+                let parts = values
+                    .split_whitespace()
+                    .filter(|pair| {
+                        !PARTS_LINE_OWN_FIELDS
+                            .iter()
+                            .any(|field| value_named(pair, field).is_some())
+                    })
+                    .map(|pair| {
+                        timed_part(pair).ok_or_else(|| {
+                            format!(
+                                "{} has a parts line with a part not as <place>_ms=<number>: {values}",
+                                self.path.display()
+                            )
+                        })
+                    })
+                    .collect::<Result<_, String>>()?;
+                Ok(PartsLine {
+                    written_at: self.value_in(values, WALL_CLOCK)?,
+                    parts,
+                })
+            })
+            .collect()
+    }
+
+    fn values_of_every_frame<'log>(
+        &'log self,
+        line_kind: &'log str,
+    ) -> impl Iterator<Item = &'log str> {
+        self.text.lines().filter_map(move |line| {
+            let (moment, values) = line.split_once(": ")?;
+            let number = moment
+                .strip_prefix("frame ")?
+                .strip_suffix(line_kind)?
+                .strip_suffix(' ')?;
+            number.parse::<u64>().ok().map(|_| values)
+        })
+    }
+
     fn value_in(&self, values: &str, name: &str) -> Result<f64, String> {
         values
             .split_whitespace()
-            .find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))
+            .find_map(|pair| value_named(pair, name))
             .and_then(|number| number.parse().ok())
             .ok_or_else(|| {
                 format!(
@@ -135,6 +232,24 @@ impl Log {
                 )
             })
     }
+}
+
+fn value_named<'pair>(pair: &'pair str, name: &str) -> Option<&'pair str> {
+    pair.strip_prefix(name)?.strip_prefix('=')
+}
+
+fn timed_part(pair: &str) -> Option<TimedPart> {
+    let (place, took) = pair.split_once("_ms=")?;
+    let (parent, name) = place
+        .split_once('/')
+        .map_or((None, place), |(parent, name)| {
+            (Some(parent.to_owned()), name)
+        });
+    Some(TimedPart {
+        name: name.to_owned(),
+        parent,
+        took: took.parse().ok()?,
+    })
 }
 
 /// The logs in `folder` whose names start with `prefix`, in the order of their names.

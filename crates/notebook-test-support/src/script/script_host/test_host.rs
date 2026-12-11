@@ -3,14 +3,16 @@ use std::time::Duration;
 use drawing_skia::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, Frame, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
-    Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId,
-    ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
+    InputSelection, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion, ScrollerName,
+    ServiceResult, WindowPlace,
 };
 use host_test::{TestHost, TestKeyStore, draw_device_image, draw_image, draw_over_selection_image};
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
+use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
 use crate::script::platform_steps::{change_appearance, press_platform_paste_control};
 
@@ -19,6 +21,25 @@ use super::ScriptHost;
 impl ScriptHost for TestHost<NotebookApp> {
     fn app(&self) -> &NotebookApp {
         Self::app(self)
+    }
+
+    fn caret_rect_answered(&mut self, offset: InputOffset) -> Option<Rect> {
+        Self::text_input(self).map(|document| document.caret_rect(offset))
+    }
+
+    fn selection_rects_answered(&mut self) -> Option<Vec<Rect>> {
+        Self::text_input(self).map(|document| {
+            let selection = document.selection();
+            let range = InputRange {
+                start: selection.anchor.min(selection.head),
+                end: selection.anchor.max(selection.head),
+            };
+            document
+                .line_rects(range)
+                .into_iter()
+                .map(|line| line.rect)
+                .collect()
+        })
     }
 
     fn state(&self) -> HostState {
@@ -32,11 +53,17 @@ impl ScriptHost for TestHost<NotebookApp> {
     fn finish(&mut self) -> Result<(), String> {
         let on_screen = self.last_frame().cloned();
         match Self::refresh(self) {
-            Some(frame) if Some(frame) != on_screen.as_ref() => Err(
-                "the app asked for a frame that differs from the one on screen, which a \
+            Some(frame)
+                if !on_screen
+                    .as_ref()
+                    .is_some_and(|shown| crate::frames_show_the_same(frame, shown)) =>
+            {
+                Err(
+                    "the app asked for a frame that differs from the one on screen, which a \
                      driven host presents while nothing happens"
-                    .to_owned(),
-            ),
+                        .to_owned(),
+                )
+            }
             _ => Ok(()),
         }
     }
@@ -119,21 +146,20 @@ impl ScriptHost for TestHost<NotebookApp> {
         position: Point,
         modifiers: Modifiers,
     ) -> EventOutcome {
-        let (phase, button) = match phase {
-            MousePhase::Move => (PointerPhase::Move, None),
-            MousePhase::Press => (PointerPhase::Down, Some(PointerButton::Primary)),
-            MousePhase::Release => (PointerPhase::Up, Some(PointerButton::Primary)),
-            MousePhase::SecondaryPress => (PointerPhase::Down, Some(PointerButton::Secondary)),
-            MousePhase::SecondaryRelease => (PointerPhase::Up, Some(PointerButton::Secondary)),
+        let (phase, button) = phase.pointer_phase_and_button();
+        self.send_pointer(mouse_event(phase, position, button, modifiers))
+    }
+
+    fn send_mouse_leave_or_cancel(
+        &mut self,
+        leave_or_cancel: MouseLeaveOrCancel,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        let phase = match leave_or_cancel {
+            MouseLeaveOrCancel::Leave => PointerPhase::Leave,
+            MouseLeaveOrCancel::Cancel => PointerPhase::Cancel,
         };
-        self.send_pointer(PointerEvent {
-            pointer: PointerId(0),
-            kind: PointerKind::Mouse,
-            phase,
-            position,
-            button,
-            modifiers,
-        })
+        Ok(self.send_pointer(mouse_event(phase, position, None, Modifiers::NONE)))
     }
 
     fn send_finger(
@@ -243,8 +269,18 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.send_keyboard_caret_float(started))
     }
 
+    fn slots_laid(&self) -> Result<crate::script::LaidSlots, String> {
+        if self.last_frame().is_none() {
+            return Err("no frame has been drawn".to_owned());
+        }
+        Ok(crate::script::LaidSlots {
+            slots: self.last_slots().to_vec(),
+            surfaces: self.last_surfaces_drawn(),
+        })
+    }
+
     fn last_paste_control(&self) -> Result<Option<host_contract::PlatformPasteControl>, String> {
-        Ok(self.last_frame().and_then(|frame| frame.paste_control))
+        Ok(self.last_paste_control_slot())
     }
 
     fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {
@@ -291,5 +327,21 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn last_frame_device_image(&self) -> Result<Option<Image>, String> {
         Ok(self.last_frame().map(draw_device_image))
+    }
+}
+
+const fn mouse_event(
+    phase: PointerPhase,
+    position: Point,
+    button: Option<PointerButton>,
+    modifiers: Modifiers,
+) -> PointerEvent {
+    PointerEvent {
+        pointer: PointerId(0),
+        kind: PointerKind::Mouse,
+        phase,
+        position,
+        button,
+        modifiers,
     }
 }

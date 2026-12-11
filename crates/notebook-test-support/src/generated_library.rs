@@ -11,6 +11,8 @@ use notebook_store_sqlite::start_storage_thread;
 
 use crate::recipe::Recipe;
 
+const GENERATED_LIBRARIES_FOLDER_VARIABLE: &str = "NOTEBOOK_GENERATED_LIBRARIES_FOLDER";
+
 /// Why a generated library could not be made.
 #[derive(Debug)]
 pub enum GeneratedLibraryError {
@@ -57,6 +59,33 @@ impl From<io::Error> for GeneratedLibraryError {
 /// refuses the library.
 pub fn make_generated_library(recipe: &Recipe, path: &Path) -> Result<(), GeneratedLibraryError> {
     make_library_file(recipe.content(), path)
+}
+
+/// The library file of `recipe` made once for a whole run of `drive`, in the folder `NOTEBOOK_GENERATED_LIBRARIES_FOLDER`
+/// names, so that each script copies it rather than making it again; `None` when the variable names no folder.
+#[must_use]
+pub fn library_made_once_for_the_run(recipe: &Recipe) -> Option<PathBuf> {
+    std::env::var_os(GENERATED_LIBRARIES_FOLDER_VARIABLE)
+        .map(|folder| PathBuf::from(folder).join(format!("{}.sqlite", recipe.name)))
+}
+
+/// Copies the library file at `made_once` to `path`, replacing any file there.
+///
+/// # Errors
+///
+/// As [`make_generated_library`], and when `made_once` lies in an app's data folder or cannot be read.
+pub fn copy_library_file(made_once: &Path, path: &Path) -> Result<(), GeneratedLibraryError> {
+    for file in [made_once, path] {
+        let file = std::path::absolute(file)?;
+        if !app_data_folders_holding(&file).is_empty() {
+            return Err(GeneratedLibraryError::InAppDataFolder(file));
+        }
+    }
+    remove_library_file_and_sqlite_files(path)?;
+    std::fs::copy(made_once, path).map_err(|error| {
+        io::Error::new(error.kind(), format!("{}: {error}", made_once.display()))
+    })?;
+    Ok(())
 }
 
 /// Writes `content` to a library file at `path`, replacing any file there, as [`make_generated_library`] does.

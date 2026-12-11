@@ -19,12 +19,12 @@ fn loaded_texts_on_opening(places: ProgramPlaces<'_>) -> Vec<String> {
     let opened = open_program(vec![OsString::from("/opt/notebook-ios")], places);
     let mut host = TestHost::new(opened.app, linux_desktop_state(WINDOW));
     host.refresh();
-    host.app()
-        .loaded_run()
-        .blocks
-        .iter()
-        .map(|note_block| note_block.block.text().to_owned())
-        .collect()
+    host.app().with_loaded_run(|run| {
+        run.blocks
+            .iter()
+            .map(|note_block| note_block.block.text().to_owned())
+            .collect()
+    })
 }
 
 fn starter_library_in(folder: &Path, text: &str) -> PathBuf {

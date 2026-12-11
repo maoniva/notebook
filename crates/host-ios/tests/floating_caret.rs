@@ -88,7 +88,7 @@ fn the_caret_in_the_text_fades_while_the_floating_caret_is_within_15_points() {
 
     assert_eq!(
         caret.text_caret_look(TEXT_CARET_AT_THE_START),
-        TextCaretLook::Faded
+        TextCaretLook::Faint
     );
 }
 
@@ -217,13 +217,13 @@ fn a_new_float_clamps_its_hit_tests_again() {
 
 #[test]
 fn the_ghost_fades_in_as_the_floating_caret_leaves_the_caret_in_the_text() {
-    assert!(TextCaretLook::Ghost.fades_in_after(TextCaretLook::Faded));
+    assert!(TextCaretLook::Ghost.fades_in_after(TextCaretLook::Faint));
     assert!(TextCaretLook::Ghost.fades_in_after(TextCaretLook::Usual));
 }
 
 #[test]
-fn the_ghost_does_not_fade_in_again_while_it_shows_nor_the_faded_caret_ever() {
+fn the_ghost_does_not_fade_in_again_while_it_shows_nor_the_faint_caret_ever() {
     assert!(!TextCaretLook::Ghost.fades_in_after(TextCaretLook::Ghost));
-    assert!(!TextCaretLook::Faded.fades_in_after(TextCaretLook::Ghost));
+    assert!(!TextCaretLook::Faint.fades_in_after(TextCaretLook::Ghost));
     assert!(!TextCaretLook::Usual.fades_in_after(TextCaretLook::Ghost));
 }
