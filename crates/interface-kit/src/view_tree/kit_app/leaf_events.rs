@@ -375,7 +375,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .text_input()
                 .map(|document| moved_to_place(document.caret_rect(InputOffset(0)), place));
             self.text_input_taker = Some(TextInputTaker {
-                first_caret_rect_told: first_caret_rect_now,
+                first_caret_rect_told: first_caret_rect_now.or(taker.first_caret_rect_told),
                 ..taker
             });
             let moved = taker
