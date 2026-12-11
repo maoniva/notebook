@@ -79,6 +79,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "measure-unchanged-frames"
+path = "src/bin/measure_unchanged_frames.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "measure-search"
 path = "src/bin/measure_search.rs"
 test = false

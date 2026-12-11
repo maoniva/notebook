@@ -54,4 +54,5 @@ tasks:
   speed-search: cargo xtask speed search
   speed-sidebars: cargo xtask speed sidebars
   speed-animation: cargo xtask speed animation
+  speed-unchanged-frame: cargo xtask speed unchanged-frame
   speed-first-use: cargo xtask speed first-use

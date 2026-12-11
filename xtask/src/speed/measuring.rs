@@ -38,6 +38,8 @@ pub const SEARCH_PROGRAM: &str = "target/release/measure-search";
 pub const SIDEBARS_PROGRAM: &str = "target/release/measure-sidebars";
 /// The program that times the frames of one animation on the test host.
 pub const ANIMATION_PROGRAM: &str = "target/release/measure-animation";
+/// The program that times frames in which nothing changed on the test host.
+pub const UNCHANGED_FRAMES_PROGRAM: &str = "target/release/measure-unchanged-frames";
 /// The program that saves a viewport anchor into a generated library.
 pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
 const NOTE_ORDER_PROGRAM: &str = "target/release/save-note-order";
@@ -95,6 +97,8 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "measure-sidebars",
                 "--bin",
                 "measure-animation",
+                "--bin",
+                "measure-unchanged-frames",
                 "--bin",
                 "save-viewport-anchor",
                 "--bin",

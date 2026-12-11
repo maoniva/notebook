@@ -16,6 +16,7 @@ mod slice_writing;
 mod statistics;
 mod toolbar;
 mod typing;
+mod unchanged_frame;
 mod virtual_screen;
 
 use std::fmt::Write as _;
@@ -54,6 +55,7 @@ pub const ALL: &[Measurement] = &[
     search::MEASUREMENT,
     sidebars::MEASUREMENT,
     animation::MEASUREMENT,
+    unchanged_frame::MEASUREMENT,
     first_use::MEASUREMENT,
 ];
 
