@@ -55,6 +55,13 @@ fn rename_field_dialog(_: RenameDialogProps) -> View<Action> {
 }
 
 fn dialog_with_body(body: fn() -> DialogBody) -> View<Action> {
+    rename_dialog_of(body, |answer| Action::Answered(answer.button))
+}
+
+fn rename_dialog_of<A: Clone + 'static>(
+    body: fn() -> DialogBody,
+    answered: fn(DialogAnswer) -> A,
+) -> View<A> {
     let content = derived("rename dialog content", move || DialogContent {
         id: ControlId::new("rename dialog", 0),
         title: "Rename".to_owned(),
@@ -66,11 +73,28 @@ fn dialog_with_body(body: fn() -> DialogBody) -> View<Action> {
             kind: DialogButtonKind::Cancel,
         }],
     });
-    dialog(
-        content,
-        DialogEvents {
-            answered: |answer: DialogAnswer| Action::Answered(answer.button),
-        },
+    dialog(content, DialogEvents { answered })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MappedAction {
+    Answered(u32),
+}
+
+fn dialog_behind_a_boundary(_: RenameDialogProps) -> View<Action> {
+    rename_dialog_of(
+        || DialogBody::Nothing,
+        |answer| MappedAction::Answered(answer.button),
+    )
+    .map_actions(|MappedAction::Answered(button)| Action::Answered(button))
+}
+
+fn root_with_dialog_behind_a_boundary(values: &Values) -> View<Action> {
+    column(()).named("root").overlay(
+        values.shown,
+        "rename dialog",
+        RenameDialogProps,
+        dialog_behind_a_boundary,
     )
 }
 
@@ -229,8 +253,17 @@ fn a_dialog_with_a_field_settles_the_platform_s_paste_control_and_edit_menu_befo
 }
 
 #[test]
+fn a_dialog_behind_a_boundary_is_modal() {
+    assert_a_key_reaches_nothing_under_the_dialog(root_with_dialog_behind_a_boundary);
+}
+
+#[test]
 fn a_key_with_a_dialog_s_field_focused_reaches_nothing_under_it_not_even_the_app_s_other_events() {
-    let mut app = started_with(root_with_field_dialog);
+    assert_a_key_reaches_nothing_under_the_dialog(root_with_field_dialog);
+}
+
+fn assert_a_key_reaches_nothing_under_the_dialog(root: fn(&Values) -> View<Action>) {
+    let mut app = started_with(root);
     LEFT_UNDER_THE_DIALOG.with(|left| left.borrow_mut().clear());
 
     let outcome = app.handle_event(at(
