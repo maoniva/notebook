@@ -205,6 +205,16 @@ impl FrameLog {
         ));
     }
 
+    /// Writes how many stretches of its display list the frame last presented was drawn in, each onto a surface of its
+    /// own with a view of the platform's between, and how long splitting the list took.
+    pub fn frame_stretches(&self, drawn: usize, splitting: Duration) {
+        self.write_line(&format!(
+            "frame {} stretches: drawn={drawn} split_ms={:.3}",
+            self.presented_frames,
+            milliseconds(splitting)
+        ));
+    }
+
     /// Writes a key that arrived at `arrived` and was handled by `handled`.
     pub fn key_pressed(&self, arrived: Instant, handled: Instant) {
         self.write_line(&format!(
