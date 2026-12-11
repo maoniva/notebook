@@ -4,32 +4,32 @@
 
 library small
 host linux desktop, macos desktop, ios
-app area 480 by 360
+app area 480 by 180
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 5849
+expect viewport offset 6051
 expect paper in place of blocks 0 pixels
 expect block reads at launch
 
 # A taller app area shows more of the notebook above than is read.
 storage holds replies back
-app area 480 by 1600
+app area 480 by 860
 refresh
 expect frame
-expect viewport offset 5505
-expect paper in place of blocks 18 pixels
-expect block tops 5523 5791 5851 5885 5945 6005 6039 6099 6327 6361 6551 6611
-expect block reads backward of 63 blocks
+expect viewport offset 5371
+expect paper in place of blocks 116 pixels
+expect block tops 5487 5677 5737
+expect block reads backward of 35 blocks
 refresh
 expect no frame
 
 # The reply wakes the app, which asks for a frame with no input. The blocks above come in taller than their estimate,
-# and those that were on screen stay where they were, 108 pixels further down the notebook view.
+# and those that were on screen stay where they were, 26 pixels further down the notebook view.
 storage lets replies through
 refresh
 expect frame
 expect paper in place of blocks 0 pixels
 expect no drift
-expect viewport offset 5613
-expect block tops 5631 5899 5959 5993 6053 6113 6147 6207 6435 6469 6659 6719
+expect viewport offset 5397
+expect block tops 5251 5479 5513 5703 5763
