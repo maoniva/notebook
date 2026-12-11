@@ -146,6 +146,13 @@ impl<A: Clone + 'static> Node<A> {
         self.show_focus_with_keys_row(focused, ring_shown, ring_theme, None);
     }
 
+    const fn may_show_focus(&self) -> bool {
+        self.description.is_some()
+            || self.leaf.is_some()
+            || self.list.is_some()
+            || self.row_key.is_some()
+    }
+
     fn show_focus_with_keys_row(
         &self,
         focused: ControlId,
@@ -154,6 +161,12 @@ impl<A: Clone + 'static> Node<A> {
         keys_row: Option<u64>,
     ) {
         let ring_shown = ring_shown && !self.reach.is_out_of_reach();
+        if !self.may_show_focus() {
+            for child in &self.children {
+                child.show_focus_with_keys_row(focused, ring_shown, ring_theme, keys_row);
+            }
+            return;
+        }
         let role = self.role_of(focused);
         let keys_row = self
             .list

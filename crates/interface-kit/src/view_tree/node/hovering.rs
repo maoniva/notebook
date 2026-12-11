@@ -11,7 +11,9 @@ impl<A: Clone + 'static> Node<A> {
     pub fn set_hovered(&self, point: Option<Point>, row_hovered: bool) {
         let under =
             point.filter(|point| self.rect.contains(*point) && !self.reach.is_out_of_reach());
-        self.hovered.set(under.is_some());
+        if self.last_hovered.replace(under.is_some()) != under.is_some() {
+            self.hovered.set(under.is_some());
+        }
         self.set_awaits_hover(false);
         let row_hovered = if self.row_key.is_some() {
             under.is_some()

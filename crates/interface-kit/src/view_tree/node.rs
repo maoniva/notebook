@@ -86,6 +86,7 @@ pub struct Node<A> {
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
     last_shown_focus: Cell<LastShownFocus>,
+    last_hovered: Cell<bool>,
     frame: FrameValues,
     path: u64,
     layering: NodeLayering,
@@ -274,6 +275,7 @@ impl<A: Clone + 'static> Node<A> {
             focused: values.focused,
             shown_focus_ring: values.shown_focus_ring,
             last_shown_focus: Cell::default(),
+            last_hovered: Cell::default(),
             frame,
             path,
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
@@ -326,6 +328,9 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Adds the names of the views whose drawing ran since the last time it was asked, in tree order.
     pub fn gather_drawn_again(&mut self, drawn_again: &mut Vec<String>) {
+        if self.last_frame_left_branch_out() {
+            return;
+        }
         let runs = self.drawing.runs();
         if runs != self.drawing_runs {
             drawn_again.push(self.shown_name());
@@ -416,6 +421,9 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Whether a value this view or one under it lays out, draws or shows from has changed after the stamp `stamp`.
     pub fn reads_changed_after(&self, stamp: u64) -> bool {
+        if self.branch_reads_unchanged_after(stamp) {
+            return false;
+        }
         let changed = |newest_read_stamp: u64| newest_read_stamp > stamp;
         self.measured
             .is_some_and(|measured| changed(measured.newest_read_stamp()))

@@ -155,6 +155,10 @@ impl DisplayList {
     #[must_use]
     pub fn split_at_slots(&self) -> SplitAtSlots {
         let mut split = SplitAtSlots::default();
+        if !self.holds_slot() {
+            split.stretches.push(self.clone());
+            return split;
+        }
         let mut stretch = Self::new();
         for piece in pieces_at_slots(self, Vector::new(0.0, 0.0)) {
             match piece {

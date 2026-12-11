@@ -1,19 +1,21 @@
 use std::time::Duration;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
-    App, Frame, HostEvent, HostEventKind, HostTime, Key, PointerPhase, ScrollAxis, ScrollBar,
-    ScrollerMotion, ScrollerName, Scrolling,
+    App, Frame, HostEvent, HostEventKind, HostRequest, HostState, HostTime, Key, PasteControl,
+    PlatformViewSlot, PointerPhase, ScrollAxis, ScrollBar, ScrollerMotion, ScrollerName, Scrolling,
 };
 use interface_kit::{
     ControlId, ControlSizes, DrawContext, Ease, Easing, Goal, KitApp, KitParts, Leaf, ListLook,
-    ListRows, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, Picture, RowGlide,
-    RowSwipe, ScrollViewOptions, Style, View, animated, column, component, leaf, list, menu,
-    scroll_view,
+    ListRows, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuShown, Motion, PasteControlLook,
+    Picture, RowGlide, RowSwipe, ScrollViewOptions, Style, View, animated, column, component, leaf,
+    list, menu, scroll_view,
 };
 use part_timing::{part_timing_clock_counting_reads, set_part_timing_clock, take_timed_parts};
-use reactive_values::{CheckSwitch, Reactive, derived, set_check_switch, set_time_limit_clock};
+use reactive_values::{
+    CheckSwitch, Reactive, Readable, derived, set_check_switch, set_time_limit_clock,
+};
 
 use crate::bar_segments::type_at;
 use crate::scrolled_views::wheel_lines_at;
@@ -173,6 +175,15 @@ fn started(
     root: fn(&Values) -> View<Change>,
     scrolling: Scrolling,
 ) -> KitApp<Model, Values, Change> {
+    started_with(root, |host_state| {
+        host_state.abilities.scrolling = scrolling
+    })
+}
+
+fn started_with(
+    root: fn(&Values) -> View<Change>,
+    set_abilities: impl FnOnce(&mut HostState),
+) -> KitApp<Model, Values, Change> {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
@@ -185,7 +196,7 @@ fn started(
         keeps_last_frame: never_kept,
     });
     let mut host_state = state(Size::new(200.0, 100.0), 1.0);
-    host_state.abilities.scrolling = scrolling;
+    set_abilities(&mut host_state);
     app.handle_event(at(0, HostEventKind::Started(host_state)));
     set_part_timing_clock(part_timing_clock_counting_reads);
     for millis in 1..4 {
@@ -261,6 +272,51 @@ fn a_frame_after_a_change_of_what_a_branch_reads_visits_it_in_every_walk() {
     assert_eq!(visits, [UPDATE, PLACING, DRAWING]);
     assert_eq!(after, Vec::<&str>::new());
     assert_eq!(fills_of(&frame)[1], (1, rect(0.0, 10.0, 40.0, 20.0)));
+}
+
+fn under_a_paste_control(values: &Values) -> View<Change> {
+    let look = derived("paste control look", {
+        let shade = values.shade_inside;
+        move || {
+            Some(PasteControlLook {
+                ink: Colour::opaque(0, 0, 0),
+                fill: Colour::opaque(255, 255, 255),
+                opacity: shade.get(),
+                scaling: Scaling::NONE,
+                takes_presses: true,
+            })
+        }
+    });
+    beside(
+        values,
+        column((column(())
+            .style(sized(40.0, 20.0))
+            .platform_paste_control_over(look),)),
+    )
+}
+
+#[test]
+fn a_paste_control_that_changes_over_a_branch_the_frame_left_out_asks_for_a_frame_and_is_drawn_in_it()
+ {
+    let mut app = started_with(under_a_paste_control, |host_state| {
+        host_state.abilities.paste_control = PasteControl::Platform;
+    });
+    let mut requests = Vec::new();
+    app.drain_requests(&mut requests);
+    requests.clear();
+
+    type_at(&mut app, 10, "i");
+    app.drain_requests(&mut requests);
+    let frame = app.draw_frame(frame_at(20));
+
+    assert!(requests.contains(&HostRequest::Frame));
+    let opacities: Vec<u8> = (frame.display_list.slots().into_iter())
+        .filter_map(|slot| match slot {
+            PlatformViewSlot::PasteControl(control) => Some(control.opacity),
+            PlatformViewSlot::SelectionViews(_) => None,
+        })
+        .collect();
+    assert_eq!(opacities, [1]);
 }
 
 fn plain_view_of_two(values: &Values) -> View<Change> {
