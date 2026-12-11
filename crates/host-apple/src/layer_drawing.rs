@@ -43,6 +43,15 @@ pub struct FinishedFrame {
     pub finished_at_s: f64,
 }
 
+/// How [`LayerDrawing::draw`] drew a frame it presented.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DrawnInStretches {
+    /// How many stretches of the frame's display list were drawn, each onto a layer of its own.
+    pub stretches: usize,
+    /// How long splitting the display list into them took.
+    pub splitting: Duration,
+}
+
 /// The app's frames drawn on the graphics card with Skia onto a `CAMetalLayer` that presents with Core Animation's
 /// transaction.
 ///
@@ -188,25 +197,30 @@ impl LayerDrawing {
 
     /// Draws `frame` onto the layer at `size` device pixels, and the stretches after its slot for the platform's
     /// selection views onto the second layer when there is one, and presents both with the commit that follows. The
-    /// second layer is hidden, and drawn nothing, while the frame draws nothing after that slot.
+    /// second layer is hidden, and drawn nothing, while the frame draws nothing after that slot. Gives how many
+    /// stretches it drew.
     ///
     /// # Errors
     ///
     /// Returns [`NotPresented`] when the frame did not reach a layer, which keeps the last frame.
-    pub fn draw(&mut self, frame: &Frame, size: FrameSize) -> Result<(), NotPresented> {
+    pub fn draw(
+        &mut self,
+        frame: &Frame,
+        size: FrameSize,
+    ) -> Result<DrawnInStretches, NotPresented> {
         let started_s = CACurrentMediaTime();
         CATransaction::begin();
         CATransaction::setDisableActions(true);
         let presented = self.draw_and_present(frame, size);
         CATransaction::commit();
-        let command_buffer = presented?;
+        let (command_buffer, drawn) = presented?;
         if self.awaiting_the_graphics_card.len() == FRAMES_AWAITING_THE_GRAPHICS_CARD {
             self.awaiting_the_graphics_card.pop_front();
             self.frames_lost += 1;
         }
         self.awaiting_the_graphics_card
             .push_back((started_s, command_buffer));
-        Ok(())
+        Ok(drawn)
     }
 
     /// The frames presented whose commands the graphics card has finished since this was last asked, in the order
@@ -343,12 +357,14 @@ impl LayerDrawing {
         &mut self,
         frame: &Frame,
         size: FrameSize,
-    ) -> Result<CommandBuffer, NotPresented> {
+    ) -> Result<(CommandBuffer, DrawnInStretches), NotPresented> {
         let mut drawables = Vec::with_capacity(2);
         fit_layer(&self.layer, frame.scale, size);
         let (drawable, mut texture) = next_texture(&self.layer)?;
         texture.keep_readable(self.frames_readable);
+        let splitting_started = Instant::now();
         let around_selection = self.around_selection(&frame.display_list);
+        let splitting = splitting_started.elapsed();
         let (under_selection, over_selection) = around_selection
             .as_ref()
             .map_or((&frame.display_list, None), |(under, over)| {
@@ -373,7 +389,11 @@ impl LayerDrawing {
         if self.frames_readable {
             self.last_frame = texture.take_drawn_frame().map(LastFrame::Unread);
         }
-        Ok(command_buffer)
+        let drawn = DrawnInStretches {
+            stretches: drawables.len(),
+            splitting,
+        };
+        Ok((command_buffer, drawn))
     }
 
     fn around_selection(&self, display_list: &DisplayList) -> Option<(DisplayList, DisplayList)> {

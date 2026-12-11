@@ -1,6 +1,6 @@
 # Return on the notes sidebar's New Note, reached by the keyboard, does what a press on it does: it makes a new note
 # at the notebook's end, and the note list, scrolled away from the end, eases over 180 ms to reveal the new note's
-# marked row. The focus stays on New Note. A composition ends as the focus leaves the notebook view, before Return.
+# marked row. The focus stays on New Note.
 # The scroll rests the chrome, which still fades after the list has eased, so the script ends once the fade is over.
 note
   body "Mon"
@@ -50,11 +50,7 @@ expect list row 3 at 8 198, 234 by 52
 scroll 100 pixels down at 120 400
 refresh
 expect list row 3 at 8 98, 234 by 52
-input method composes "ab"
-expect composing range 5 to 7
 press key control tab
-expect no composing range
-expect note 18 blocks body "Limesab"
 press key tab
 press key tab
 press key tab

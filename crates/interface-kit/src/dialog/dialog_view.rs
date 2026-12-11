@@ -169,6 +169,7 @@ impl<A> DialogLeaf<A> {
             let touched = dialog.is_touched();
             dialog.set_problem(problem.filter(|_| touched));
         }
+        dialog.set_host(host.field);
         with_kit_fonts(|fonts| dialog.place(host.area, host.room, fonts));
         Some((dialog, host))
     }

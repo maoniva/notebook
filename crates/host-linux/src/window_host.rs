@@ -10,6 +10,7 @@ use host_contract::{
     HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle,
     Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape,
     RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceRequest, ServiceResult,
+    TextInputDocument,
 };
 
 use super::linux;
@@ -145,6 +146,11 @@ impl<A: App> WindowHost<A> {
     /// The app, to read.
     pub const fn app(&self) -> &A {
         &self.app
+    }
+
+    /// The text input document the app lends, as the input method is told of it.
+    pub fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
+        self.app.text_input()
     }
 
     /// The state last sent to the app.

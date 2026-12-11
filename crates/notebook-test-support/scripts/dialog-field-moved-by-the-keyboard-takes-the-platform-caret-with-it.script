@@ -1,0 +1,34 @@
+# On the iPhone the dialog that asks for a notebook's name raises the keyboard as it opens, which moves the dialog up
+# to the middle of the room left. The platform, which draws the caret there, is told that the field moved, so that its
+# caret moves with the field, and the app draws no caret of its own in it. Moving the keyboard away tells it again.
+notebook "Journal"
+note
+  body "Monday"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect text input requests start, changed geometry, stop, start, changed geometry
+tap menu button "Journal"
+refresh
+tap menu item "New Notebook…"
+refresh
+wait 300 ms
+refresh
+expect text input requests start, raise keyboard
+expect dialog "New Notebook" holds text field "Name" focused, button "Cancel", button "Create" disabled
+keyboard shows 300 pixels tall
+refresh
+expect text input requests changed geometry
+expect drawn in 60 240 280 by 40 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, fill scrim 0 0 400 by 800, shadow scrim 30 172 340 by 204 radius 24 drop 0 blur 10, rounded rect paper 30 172 340 by 204 radius 24, stroke row edge 30 172 340 by 204 width 1, rounded rect hovered fill 54 232 292 by 36 radius 6, stroke row edge 54 232 292 by 36 width 1, text secondary ink 65.49 243.63 44.83 by 12.58 "Inter Regular" size 17 baseline 256 and no others
+keyboard shows 300 pixels tall
+refresh
+expect text input requests none
+keyboard hides
+refresh
+expect text input requests changed geometry

@@ -120,6 +120,34 @@ fn a_frame_presented_before_any_graphics_card_was_made_ready_names_none() {
     assert_eq!(presented_lines(None), ["frame 1 presented: "]);
 }
 
+#[test]
+fn a_frame_drawn_in_stretches_says_how_many_after_its_presented_line() {
+    let written = WrittenLines::default();
+    let mut frame_log = FrameLog::writing_to(Instant::now(), Box::new(written.clone()));
+    let now = Instant::now();
+
+    for (stretches, splitting) in [
+        (2, Duration::from_micros(125)),
+        (1, Duration::from_micros(8)),
+    ] {
+        frame_log.frame_presented(now, now);
+        frame_log.frame_stretches(stretches, splitting);
+    }
+
+    let log = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
+    let stretches_lines: Vec<&str> = log
+        .lines()
+        .filter(|line| line.contains(" stretches: "))
+        .collect();
+    assert_eq!(
+        stretches_lines,
+        [
+            "frame 1 stretches: drawn=2 split_ms=0.125",
+            "frame 2 stretches: drawn=1 split_ms=0.008"
+        ]
+    );
+}
+
 #[derive(Clone)]
 struct HandMovedClocks {
     monotonic: Rc<RefCell<Instant>>,

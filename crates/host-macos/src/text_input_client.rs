@@ -111,6 +111,7 @@ pub fn attributed_text(
 
 /// The rectangle of the first line `range` touches, in the app area, with the part of the range on it, or the
 /// caret's rectangle at its start when it covers nothing.
+#[must_use]
 pub fn first_rect(document: &Utf16Document<'_>, range: NSRange) -> (Rect, NSRange) {
     let range = utf16_range(range).map_or_else(
         || document.selected_range(),

@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use geometry::{Point, pixels_from_f64};
+use geometry::{Point, Rect, pixels_from_f64};
 use host_contract::{
     App, EventOutcome, InputOffset, Key, NamedKey, PointerButton, PointerPhase, TextInputRequest,
     utf16_from_input_offset,
@@ -11,6 +11,7 @@ use host_apple::{MarkedText, Utf16Clause, Utf16Document, Utf16Range};
 use host_macos::parts::{self as host_input, KeyRoute, Typing};
 use host_macos::{PlatformKey, key_code_of, modifier_flags, standard_selector};
 use host_shared::InputMethodEvent;
+use objc2_foundation::NSRange;
 
 const UNNAMED_KEY_CODE: u16 = 0xFFFF;
 
@@ -94,6 +95,16 @@ impl<A: App> DrivenWindow<A> {
             .host
             .with_text_input_at(self.time, |document| document.insert_text(text, None));
         self.follow_app();
+    }
+
+    /// Where the content view puts an input method's window with the caret at `offset`, in the app area, as
+    /// `firstRectForCharacterRange:` of an empty range answers before it is moved onto the screen, or `None` when the
+    /// app lends no text input document.
+    pub fn input_method_place(&mut self, offset: InputOffset) -> Option<Rect> {
+        self.host.with_text_input_at(self.time, |document| {
+            let unit = utf16_from_input_offset(&whole_text(document), offset);
+            host_input::first_rect(document, NSRange::new(unit, 0)).0
+        })
     }
 
     /// Passes what an input method sent to the calls of `NSTextInputClient` that `AppKit` would make for it.

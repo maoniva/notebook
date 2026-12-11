@@ -1,14 +1,15 @@
 use std::rc::Rc;
 
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerButton, PointerEvent,
-    PointerKind, PointerPhase, TextCommand, TextInputDocument, TextInputRequest,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, InputChanges, InputOffset,
+    PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand, TextInputDocument,
+    TextInputRequest,
 };
 use part_timing::time_part;
 use reactive_values::revision;
 
-use crate::describing::{ControlId, moved_from_place};
+use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress};
@@ -19,6 +20,12 @@ use crate::view_tree::leaf::{Leaf, LeafIdentity, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
 use crate::view_tree::view::PressSends;
+
+#[derive(Clone, Copy)]
+pub(super) struct TextInputTaker {
+    control: ControlId,
+    first_caret_rect_told: Option<Rect>,
+}
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_pointer(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
@@ -285,11 +292,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let taking = input_leaf
             .filter(|_| content_type.is_some())
             .map(|(control, _, _)| control);
-        if taking == self.text_input_control {
+        let taker = self.text_input_taker.map(|taker| taker.control);
+        if taking == taker {
             return;
         }
         self.take_written_text_input();
-        if let Some(leaving) = self.text_input_control {
+        if let Some(leaving) = taker {
             self.end_composition_of(leaving);
             self.requests
                 .request(HostRequest::TextInput(TextInputRequest::Stop));
@@ -303,7 +311,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.requests
                 .request(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
         }
-        self.text_input_control = taking;
+        self.text_input_taker = taking.map(|control| TextInputTaker {
+            control,
+            first_caret_rect_told: None,
+        });
         self.lent_document = None;
     }
 
@@ -352,15 +363,32 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn tell_text_input_of_changes(&mut self) {
-        let Some(control) = self.text_input_control else {
+    pub(super) fn tell_text_input_of_changes(&mut self, after_its_own_write: bool) {
+        let Some(taker) = self.text_input_taker else {
             return;
         };
         time_part(TEXT_INPUT_CHANGES, || {
-            let changes = self
-                .leaf_of_input_control(control)
-                .and_then(|(leaf, _)| leaf.text_input_changed());
-            if let Some(changes) = changes {
+            let Some((leaf, place)) = self.leaf_of_input_control(taker.control) else {
+                return;
+            };
+            let first_caret_rect_now = leaf
+                .text_input()
+                .map(|document| moved_to_place(document.caret_rect(InputOffset(0)), place));
+            self.text_input_taker = Some(TextInputTaker {
+                first_caret_rect_told: first_caret_rect_now.or(taker.first_caret_rect_told),
+                ..taker
+            });
+            let moved = taker
+                .first_caret_rect_told
+                .zip(first_caret_rect_now)
+                .is_some_and(|(told, now)| told != now && !after_its_own_write);
+            let changes = leaf.text_input_changed();
+            if moved || changes.is_some() {
+                let changes = changes.unwrap_or_default();
+                let changes = InputChanges {
+                    geometry: changes.geometry || moved,
+                    ..changes
+                };
                 self.requests
                     .request(HostRequest::TextInput(TextInputRequest::Changed(changes)));
             }

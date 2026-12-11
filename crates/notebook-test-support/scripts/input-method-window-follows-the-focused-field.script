@@ -1,0 +1,30 @@
+# An input method's window is placed from the text input document of what has the focus: at the caret in the note
+# while the notebook view has it, at the caret in the search field while that has it, and in the note again after.
+note
+  body "Limes"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+expect focus on text area "Notebook"
+expect caret rect at 5 answered at 375 346 2 by 26
+
+click text field "Search"
+refresh
+expect focus on text field "Search"
+input method composes "ab"
+refresh
+expect caret rect at 2 answered at 52.259766 49 2 by 18
+input method commits "ab"
+refresh
+
+press at 400 360
+release at 400 360
+refresh
+expect focus on text area "Notebook"
+expect caret rect at 5 answered at 375 346 2 by 26
+repeat until no frame, wait 100 ms, refresh

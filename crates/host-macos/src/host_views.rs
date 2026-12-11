@@ -273,7 +273,7 @@ pub fn draw_frame<A: App>(
     tell_watcher(|watcher| watcher.frame_drawn(frame_started.elapsed()));
     if let Some(frame_log) = frame_log.as_deref_mut() {
         match &presented {
-            Ok(()) => frame_log.frame_presented(frame_started, frame_drawn),
+            Ok(_) => frame_log.frame_presented(frame_started, frame_drawn),
             Err(not_presented) => {
                 frame_log.happening("frame not presented", &not_presented.reason());
             }
