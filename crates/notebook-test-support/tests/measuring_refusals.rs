@@ -4,14 +4,14 @@ use notebook_model::NoteOrder;
 use notebook_test_support::{
     Recipe, report_sync_library, save_note_order, save_viewport_anchor, time_note_list,
     time_notebook_switching, time_reads, time_saves, time_saving_while_pulling, time_search,
-    time_sidebars, time_slice_writes,
+    time_sidebars, time_slice_writes, time_unchanged_frames,
 };
 
 use crate::support::new_test_folder;
 
 type Measuring = fn(&Path) -> Result<(), String>;
 
-const MEASURING_PROGRAMS: [(&str, Measuring); 11] = [
+const MEASURING_PROGRAMS: [(&str, Measuring); 12] = [
     ("measure-reading", |file| {
         time_reads(file.to_path_buf(), &mut Vec::new())
     }),
@@ -29,6 +29,9 @@ const MEASURING_PROGRAMS: [(&str, Measuring); 11] = [
     }),
     ("measure-sidebars", |file| {
         time_sidebars(file.to_path_buf(), &mut Vec::new())
+    }),
+    ("measure-unchanged-frames", |file| {
+        time_unchanged_frames(file.to_path_buf(), &mut Vec::new())
     }),
     ("measure-notebook-switching", |file| {
         time_notebook_switching(file.to_path_buf(), &mut Vec::new())

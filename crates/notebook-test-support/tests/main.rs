@@ -19,6 +19,7 @@ mod scratch_folders;
 mod small_library;
 mod stored_images;
 mod support;
+mod unchanged_frames;
 mod unknown_options;
 
 mod scripts {

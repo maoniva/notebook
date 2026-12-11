@@ -2,7 +2,7 @@ use std::process::Command;
 
 use crate::support::new_test_folder;
 
-const PROGRAMS_AND_USAGES: [(&str, &str); 12] = [
+const PROGRAMS_AND_USAGES: [(&str, &str); 13] = [
     (
         env!("CARGO_BIN_EXE_run-generated-runs"),
         "usage: run-generated-runs [<first-seed> <seeds> <length>] | --once <seed> <length> | --shrunk <seed> \
@@ -40,6 +40,10 @@ const PROGRAMS_AND_USAGES: [(&str, &str); 12] = [
     (
         env!("CARGO_BIN_EXE_measure-sidebars"),
         "usage: measure-sidebars <library-file>",
+    ),
+    (
+        env!("CARGO_BIN_EXE_measure-unchanged-frames"),
+        "usage: measure-unchanged-frames <library-file>",
     ),
     (
         env!("CARGO_BIN_EXE_measure-search"),
