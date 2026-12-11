@@ -2,18 +2,16 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers};
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 
 use crate::generated_library::refuse_protected_data_folder;
-use crate::timing_host::{FRAME_INTERVAL, open_app, settle};
+use crate::timing_host::{FRAME_INTERVAL, INFO_SIDEBAR_KEY, open_app, press_with_control, settle};
 
 const ROUNDS: u32 = 20;
 const MOST_FRAMES_OF_A_SLIDE: u32 = 200;
 const RANDOM_SEED: u64 = 121;
 const NOTES_SIDEBAR_KEY: &str = "1";
-const INFO_SIDEBAR_KEY: &str = "2";
 
 /// Times opening and closing the sidebars over the library file at `library_file`, in a 1200 by 900 window of the
 /// test host, as `measure-sidebars` does.
@@ -45,19 +43,8 @@ pub fn time_sidebars(library_file: PathBuf, out: &mut dyn Write) -> Result<(), S
 }
 
 fn slide(host: &mut TestHost<NotebookApp>, key: &str, out: &mut dyn Write) -> Result<(), String> {
-    let pressed = KeyEvent {
-        key: Key::Character(key.to_owned()),
-        state: KeyState::Pressed,
-        repeat: false,
-        modifiers: Modifiers::NONE.with(ModifierKey::Control),
-        text: Some(key.to_owned()),
-    };
     let mut started = Instant::now();
-    host.send_key(pressed.clone());
-    host.send_key(KeyEvent {
-        state: KeyState::Released,
-        ..pressed
-    });
+    press_with_control(host, key);
     for _ in 0..MOST_FRAMES_OF_A_SLIDE {
         host.pass_thread_wakes();
         host.advance_time(FRAME_INTERVAL);

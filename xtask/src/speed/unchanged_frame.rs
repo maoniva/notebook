@@ -5,7 +5,6 @@ use std::process::Command;
 use super::Measurement;
 use super::logs::Log;
 use super::measuring;
-use super::statistics::Sorted;
 use crate::speed_budgets;
 
 pub const MEASUREMENT: Measurement = Measurement {
@@ -37,28 +36,5 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
 fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     println!("A frame in which nothing changed: the app's part of each, in milliseconds\n");
-    let times = Sorted::new(
-        log.values_of_every("unchanged frame", &["ms"])?
-            .into_iter()
-            .flatten()
-            .collect(),
-    );
-    let budget = speed_budgets::UNCHANGED_FRAME.limit;
-    let at_rank = times.at_rank(budget.fraction());
-    println!("| What | Times | Median | Budget's share within | Slowest |");
-    println!("|---|---|---|---|---|");
-    println!(
-        "| unchanged frame | {} | {:.3} | {at_rank:.3} | {:.3} |\n",
-        times.count(),
-        times.median(),
-        times.largest()
-    );
-    Ok(measuring::report_against_budget(
-        &speed_budgets::UNCHANGED_FRAME,
-        &format!(
-            "{} in {} within {at_rank:.3} ms",
-            budget.count, budget.out_of
-        ),
-        (times.count() > 0).then_some(at_rank),
-    ))
+    measuring::report_times_of_every("unchanged frame", &log, &speed_budgets::UNCHANGED_FRAME)
 }

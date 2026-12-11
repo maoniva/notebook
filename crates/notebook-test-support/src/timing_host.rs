@@ -1,13 +1,17 @@
 use std::time::Duration;
 
 use geometry::{Point, Rect, Size};
-use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
+use host_contract::{
+    Key, KeyEvent, KeyState, ModifierKey, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase,
+};
 use host_test::{TestHost, linux_desktop_state};
 use interface_kit::{ControlDescription, DescribesControls};
 use notebook_app::{NotebookApp, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
 
 pub const WINDOW: Size = Size::new(1200.0, 900.0);
+pub const INFO_SIDEBAR_KEY: &str = "2";
 pub const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 const MOST_FRAMES_TO_SETTLE: u32 = 2000;
 
@@ -32,6 +36,18 @@ pub fn control_rect(
         .find(|description| is_it(description))
         .map(|description| description.rect)
         .ok_or_else(|| format!("no {what} shows"))
+}
+
+pub fn press_with_control(host: &mut TestHost<NotebookApp>, key: &str) {
+    for state in [KeyState::Pressed, KeyState::Released] {
+        host.send_key(KeyEvent {
+            key: Key::Character(key.to_owned()),
+            text: Some(key.to_owned()),
+            state,
+            repeat: false,
+            modifiers: Modifiers::NONE.with(ModifierKey::Control),
+        });
+    }
 }
 
 pub fn click_at(host: &mut TestHost<NotebookApp>, position: Point) {
