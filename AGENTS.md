@@ -42,7 +42,7 @@ Run these from the repository root.
 | Command | What it does |
 |---|---|
 | `livetree task build`, `test`, `lint`, `format` | Build, test through `cargo-nextest`, check formatting and clippy, format |
-| `livetree task precheck` | After each change and before each push: formatting, the checks that read sources, and clippy on the changed crates, reporting every failure in one run |
+| `livetree task precheck` | After each change and before each push: formatting, the checks that read sources, clippy on the changed crates, with `--base` the commit messages, and on a changed script the count of scripts `drive` does not run, reporting every failure in one run |
 | `livetree task check` | Every check of the architecture's rules; `cargo xtask check <name>` runs one |
 | `livetree task verify` | Formatting, clippy, every check and every test, as the `verify` job runs them; for running by hand |
 

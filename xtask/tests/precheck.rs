@@ -327,7 +327,7 @@ fn write_stand_in_drive(work: &Path, shell: &str) {
 #[test]
 fn a_changed_script_is_held_to_the_count_of_scripts_drive_does_not_run() {
     let folder = scratch("scripts-not-run");
-    let work = workspace_with_a_script(&folder);
+    let work = workspace(&folder);
     let drive =
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../tools/drive-linux.sh"))
             .expect("drive")
@@ -339,7 +339,12 @@ fn a_changed_script_is_held_to_the_count_of_scripts_drive_does_not_run() {
             })
             .collect::<Vec<&str>>()
             .join("\n");
-    write_file(&work, "tools/drive-linux.sh", &drive);
+    commit_file(&work, "tools/drive-linux.sh", &drive);
+    write_file(
+        &work,
+        "crates/notebook-test-support/scripts/closes.script",
+        "refresh\n",
+    );
     let uname = folder.join("bin/uname");
     fs::write(&uname, "#!/bin/sh\necho Linux\n").expect("a stand-in uname");
     fs::set_permissions(&uname, fs::Permissions::from_mode(0o755)).expect("an executable uname");

@@ -46,7 +46,7 @@ log_of_step() {
 
 problem_lines() {
     awk -v after="$lines_after_problem" '
-        /^(error|warning)(\[|:)|rule [0-9]+:|^Diff in |^check-commit-message: / { left = after + 1 }
+        /^(error|warning)(\[|:)|rule [0-9]+:|^Diff in |^(check-commit-message|notebook-script-driver): / { left = after + 1 }
         left > 0 { print; left-- }
     ' "$1" | head -n "$problem_lines_per_step"
 }
