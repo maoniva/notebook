@@ -41,7 +41,8 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
 - A test reads what the host sees: the frames, the display list and the requests the contract carries. A public
   accessor that only tests call is a finding; where the behaviour cannot be seen from outside, the smallest such
   accessor stays and the test says why.
-- Expected values are literals, not worked out in the test or captured earlier in the same run.
+- Expected values are literals, not worked out in the test or captured earlier in the same run. A test that
+  something stays the same, or changes, may compare two readings of one run.
 - A self-report is a finding: an expectation that says what the app drew, or a test that checks a drawing, by
   reading a record the app keeps of what it meant to draw, so that the app's belief about itself is checked against
   itself. It reads the frame's display list. In the script runner `cargo xtask check drawn-expectations` (rule 23 of
