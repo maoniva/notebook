@@ -163,6 +163,7 @@ and over them, and 24 in one, when no view of the platform's was placed.
 | s10 | as expected, with `scenario.sh dump` asking again when no state came back |
 | s11, s12, s16, s17, s18, s22 and s23 | as expected |
 | s13 | neither `UITextView` nor the app moved, as before |
+| s14 | 9.4 lines a second against `UITextView`'s 116.2, as before; run after the fix below |
 | s15 | moved 1,155.7 points against the 1,078.0 of the run before |
 | s19 | 63 places to `UITextView`'s 65, each with steps of at most 2.3 and the ghost caret faded in alike |
 | s20 | at the bottom 56 points in the first second against `UITextView`'s 75, at the top 86 against 138 |
