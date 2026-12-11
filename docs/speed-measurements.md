@@ -932,6 +932,49 @@ run 200 keys were typed and each was presented in one frame. The output of the r
   glyphs.
 - **The Mac** was not measured: no conclusion here waits on it.
 
+### A typed key within its budget
+
+Measured on 10 December 2026 by ticket #560, on Linux with the build switch `part-timing` on, within half an hour.
+"Before" is `0a67b15e`, with #668 and #669 both merged, six runs of `livetree task speed-typing`, the first just after
+it built the program; "after" is the same with a typed key's block planned alone (`94f82ce3`), four runs, the first
+just after its build. The load averages over one minute were 0.9 to 7.3 before and 2.0 to 4.3 after. In every run 200
+keys were typed and each was presented in one frame. The runs' output is kept in
+`/var/tmp/notebook-rust/speed-typing-edit-planned-alone` (`run1.txt` to `run6.txt` and `cut0.txt` to `cut3.txt`).
+
+| Milliseconds | Before | After |
+|---|---|---|
+| The work for one keystroke, median | 2.48, 2.50, 2.59, 2.76, 2.47, 2.50 | 2.25, 2.30, 2.25, 2.21 |
+| The work for one keystroke, 95 in 100 within | 2.70, 3.01, 3.10, 3.07, 2.95, 2.98 | 2.62, 2.72, 2.84, 2.58 |
+
+| Median in milliseconds | Before, runs 4 to 6 | After, runs 2 to 4 |
+|---|---|---|
+| Handling the key: the edit | 2.03, 1.81, 1.86 | 1.64, 1.58, 1.55 |
+| The frame's app part | 0.69, 0.64, 0.64 | 0.66, 0.64, 0.64 |
+| `apply_typed_text` | 1.575, 1.394, 1.454 | 1.204, 1.169, 1.147 |
+| `apply_key` | 0.126, 0.116, 0.116 | 0.121, 0.117, 0.117 |
+| `advance_leaves_and_scrollers` | 0.135, 0.125, 0.126 | 0.130, 0.126, 0.126 |
+| The frame's `stamp_values` | 0.161, 0.146, 0.145 | 0.152, 0.151, 0.147 |
+| `show_focus` | 0.085, 0.081, 0.081 | 0.084, 0.081, 0.081 |
+| `layout` | 0.071, 0.066, 0.067 | 0.070, 0.068, 0.067 |
+| `display_list` | 0.044, 0.040, 0.040 | 0.041, 0.040, 0.040 |
+
+- **The budget holds.** The kit's two slices together brought a key to the edge of `TYPING_WORK`, over it in three
+  runs of six, and the cut below brought it within, 0.16 to 0.42 ms under in the four runs. No ticket is filed for the
+  rest.
+- **What was cut.** Sampled with `perf` while typing, planning the edit took 0.23 ms of `apply_typed_text`: it copied
+  every loaded block of the note and looked each one up among the others, twice over, to find the one the key changed,
+  which takes the square of the loaded blocks. Replacing text in one block now plans that block alone. The
+  interaction `typing-a-key-in-a-long-note` counts it: 2,468,038 instructions before and 2,313,893 after, and
+  `typing-a-key` 3,492,364 before and 3,454,280 after, on the Linux machine.
+- **What is left.** Laying out the block typed in, all of it, is about two thirds of `apply_typed_text`. The walks of
+  every view and the small steps the two slices left, listed in their records above, would each save under 0.1 ms.
+- **The Mac** holds it with more room: three runs of `tools/speed-mac.sh` at `94f82ce3`, without part timing, the
+  owner away, at a load average of 6.3 falling to 2.6, gave the work for one keystroke 95 in 100 within 2.11, 1.77 and
+  1.68 ms, the median 1.51 to 1.54 ms, against 2.53 to 2.62 ms and 2.39 to 2.46 ms in #338's runs. Every other budget
+  there held too: a key press to its frame 99 in 100 within 5.45 to 6.36 ms, saving 95 in 100 within 2.10 to 2.26 ms,
+  a frame's drawing within 6.93 ms, at most 13.8 in 100 refreshes without a frame, and cold opens of 413 to 415 ms
+  after an install and 187 to 188 ms later.
+
 ## Instruction counts on the test host
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind
