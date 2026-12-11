@@ -10,6 +10,7 @@ use crate::generated_library::refuse_protected_data_folder;
 use crate::timing_host::{control_rect, open_app, settle};
 
 const FRAMES: u32 = 1000;
+const FRAMES_UNTIL_THE_PROCESSOR_IS_AT_SPEED: u32 = 1000;
 const TURNS_TO_REST: u32 = 200;
 const TURN_TO_REST: Duration = Duration::from_millis(1);
 const RANDOM_SEED: u64 = 343;
@@ -18,9 +19,10 @@ const INFO_SIDEBAR_KEY: &str = "2";
 /// Times frames in which nothing changed, over the library file at `library_file`, in a 1200 by 900 window of the
 /// test host with both sidebars open, as `measure-unchanged-frames` does.
 ///
-/// The app opens with the notes sidebar open; Ctrl+2 opens the info sidebar, and the app comes to rest. Then 1,000
-/// frames are drawn that the app did not ask for, and `unchanged frame: ms=..` is written for each, the app's part.
-/// No time passes between them, so the caret does not blink.
+/// The app opens with the notes sidebar open; Ctrl+2 opens the info sidebar, and the app comes to rest. Then frames are drawn
+/// that the app did not ask for: 1,000 not timed, in which a processor that slowed while the app rested comes up to
+/// speed, and 1,000 for each of which `unchanged frame: ms=..` is written, the app's part. No time passes between
+/// them, so the caret does not blink.
 ///
 /// # Errors
 ///
@@ -35,7 +37,9 @@ pub fn time_unchanged_frames(library_file: PathBuf, out: &mut dyn Write) -> Resu
     for sidebar in ["Notes Sidebar", "Info Sidebar"] {
         control_rect(&host, sidebar, |description| description.label == sidebar)?;
     }
-    host.force_frame();
+    for _ in 0..FRAMES_UNTIL_THE_PROCESSOR_IS_AT_SPEED {
+        host.force_frame();
+    }
     for number in 1..=FRAMES {
         let started = Instant::now();
         host.force_frame();
