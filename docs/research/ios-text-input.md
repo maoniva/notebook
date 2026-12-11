@@ -177,6 +177,29 @@ and over them, and 24 in one, when no view of the platform's was placed.
   to a host that draws it (`dialog-field-moved-by-the-keyboard-takes-the-platform-caret-with-it`).
 - Dictation cannot be spoken to the simulator, so it was not run.
 
+## After the cut of the kit's walks, 10 December 2026
+
+#678 ran every scenario at `6be6e8cc`, which holds #675's cut of the views the kit's walks visit.
+
+| Scenario | Result |
+|---|---|
+| s1 | 5 of 9 the same; difference 1, as before |
+| s2 to s6, s8 and s9 | all the same |
+| s7 | `typed` differs in its first letter's case, so every step after it does; the driver's lost Shift, as above |
+| s10 | one run ended with no state in its last dump, as `scenario.sh` asked five times (#525); the 3 runs after it as expected |
+| s11, s12, s16 to s18 and s22 to s26 | as expected |
+| s13 | neither `UITextView` nor the app moved, as before |
+| s14 | 9.6 lines a second against `UITextView`'s 117.8, as before |
+| s15 | moved 1,116.7 points |
+| s19 | 63 places to `UITextView`'s 66, each with steps of at most 2.3 |
+| s20 | at the bottom 61 points in the first second against `UITextView`'s 69, at the top 86 against 134 |
+| s21 | the drags that failed on 22 November fail still (issue #165, `docs/research/ios-caret-drag.md`) |
+
+- **A long notebook name's chevron lay under the note order button**, as s25's screenshot of the notes sidebar shows.
+  The name is now cut to end before the button
+  (`long-notebook-name-on-the-strip-stops-before-the-note-order-button`); s24 to s26 ran again at `32afc962`, which
+  holds the fix, as expected.
+
 ## Versions
 
 | Part | Version |
