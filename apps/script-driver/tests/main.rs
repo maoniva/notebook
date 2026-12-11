@@ -141,7 +141,7 @@ fn the_driver_takes_one_script_and_an_output_folder() {
         "notebook-script-driver: usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
          <app-trace> <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type \
-         <library-file> <log-file>\n"
+         <library-file> <log-file>, or places <script>...\n"
     );
 }
 
@@ -157,7 +157,7 @@ fn the_driver_refuses_an_unknown_option_rather_than_take_it_for_a_script() {
         "unknown option --help; usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
          <app-trace> <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type \
-         <library-file> <log-file>\n"
+         <library-file> <log-file>, or places <script>...\n"
     );
     assert!(!output_folder.exists());
 }
