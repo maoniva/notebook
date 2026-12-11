@@ -1034,6 +1034,7 @@ The median went from 0.020 ms to 0.005 or 0.006 ms, or to 0.010 to 0.019 ms in a
   #345's program from `4d11fcb4` takes 0.017 ms in the first kind and 0.057 to 0.061 ms in the second. After this
   ticket the first kind takes 0.013 to 0.021 ms and the second 0.045 to 0.051 ms, so the six runs of ten that started
   fast hold with room and the four that started slow hold or miss by 0.001 ms. The budget has no room to spare there.
+  Three more runs after the review's changes, all starting slow at a load average of 3, took 0.049, 0.052 and 0.050 ms.
 - **What was slower: the test app.** Since #332 each stamp of the test app's model made the words of the list page's
   40 rows, though the animation page shows none, and its model had grown from 7 values to 25. That was 45% of the
   run's instructions. The rows' words are now a derived value, which runs only when a view reads it, and a stamp
