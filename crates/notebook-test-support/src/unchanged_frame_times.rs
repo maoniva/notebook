@@ -19,10 +19,10 @@ const RANDOM_SEED: u64 = 343;
 ///
 /// # Errors
 ///
-/// Returns why when the app does not come to rest, as [`notebook_at_rest`] does, or when a frame draws anything
+/// Returns why when the app does not come to rest, as [`app_at_rest_with_both_sidebars`] does, or when a frame draws anything
 /// again, as [`time_unchanged_frames_on`] does.
 pub fn time_unchanged_frames(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
-    time_unchanged_frames_on(&mut notebook_at_rest(library_file)?, out)
+    time_unchanged_frames_on(&mut app_at_rest_with_both_sidebars(library_file)?, out)
 }
 
 /// The app at rest over the library file at `library_file`, in a 1200 by 900 window of the test host with both
@@ -32,7 +32,9 @@ pub fn time_unchanged_frames(library_file: PathBuf, out: &mut dyn Write) -> Resu
 ///
 /// Returns why when the library file lies in a protected data folder, when storage fails or when a sidebar does not
 /// show.
-pub fn notebook_at_rest(library_file: PathBuf) -> Result<TestHost<NotebookApp>, String> {
+pub fn app_at_rest_with_both_sidebars(
+    library_file: PathBuf,
+) -> Result<TestHost<NotebookApp>, String> {
     refuse_protected_data_folder(&library_file)?;
     let mut host = open_app(library_file, RANDOM_SEED)?;
     settle(&mut host);
@@ -41,7 +43,6 @@ pub fn notebook_at_rest(library_file: PathBuf) -> Result<TestHost<NotebookApp>, 
     for sidebar in ["Notes Sidebar", "Info Sidebar"] {
         control_rect(&host, sidebar, |description| description.label == sidebar)?;
     }
-    host.force_frame();
     Ok(host)
 }
 

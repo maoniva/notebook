@@ -11,6 +11,7 @@ use notebook_app::{NotebookApp, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
 
 pub const WINDOW: Size = Size::new(1200.0, 900.0);
+pub const NOTES_SIDEBAR_KEY: &str = "1";
 pub const INFO_SIDEBAR_KEY: &str = "2";
 pub const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 const MOST_FRAMES_TO_SETTLE: u32 = 2000;

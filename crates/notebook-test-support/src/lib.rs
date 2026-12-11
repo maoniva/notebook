@@ -89,7 +89,7 @@ pub use slice_writing_times::{report_slice_writes, time_slice_writes};
 pub use stored_images::{DrawnOn, StoredImageUpdate};
 pub use sync_library_report::report_sync_library;
 pub use unchanged_frame_times::{
-    notebook_at_rest, time_unchanged_frames, time_unchanged_frames_on,
+    app_at_rest_with_both_sidebars, time_unchanged_frames, time_unchanged_frames_on,
 };
 pub use watched_app::{
     FrameWatch, LastFrameKept, WatchedApp, WatchedNotebook, why_a_driven_window_does_not_run,

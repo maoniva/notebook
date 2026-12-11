@@ -1,6 +1,6 @@
 use host_contract::{Key, KeyEvent, KeyState, Modifiers};
 use notebook_test_support::{
-    Recipe, make_generated_library, notebook_at_rest, time_unchanged_frames,
+    Recipe, app_at_rest_with_both_sidebars, make_generated_library, time_unchanged_frames,
     time_unchanged_frames_on,
 };
 
@@ -28,7 +28,7 @@ fn a_frame_that_draws_a_typed_letter_is_refused_rather_than_timed() {
     let test_folder = new_test_folder();
     let path = test_folder.path().join("small.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
-    let mut host = notebook_at_rest(path).expect("the app comes to rest");
+    let mut host = app_at_rest_with_both_sidebars(path).expect("the app comes to rest");
     for state in [KeyState::Pressed, KeyState::Released] {
         host.send_key(KeyEvent {
             key: Key::Character("x".to_owned()),

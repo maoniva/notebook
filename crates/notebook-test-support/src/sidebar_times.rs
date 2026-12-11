@@ -6,12 +6,13 @@ use host_test::TestHost;
 use notebook_app::NotebookApp;
 
 use crate::generated_library::refuse_protected_data_folder;
-use crate::timing_host::{FRAME_INTERVAL, INFO_SIDEBAR_KEY, open_app, press_with_control, settle};
+use crate::timing_host::{
+    FRAME_INTERVAL, INFO_SIDEBAR_KEY, NOTES_SIDEBAR_KEY, open_app, press_with_control, settle,
+};
 
 const ROUNDS: u32 = 20;
 const MOST_FRAMES_OF_A_SLIDE: u32 = 200;
 const RANDOM_SEED: u64 = 121;
-const NOTES_SIDEBAR_KEY: &str = "1";
 
 /// Times opening and closing the sidebars over the library file at `library_file`, in a 1200 by 900 window of the
 /// test host, as `measure-sidebars` does.
