@@ -72,12 +72,12 @@ alone may be a store (`docs/design/components.md`, "Stores").
 
 ## Consequences
 
-- `docs/design/components.md` describes the kit, and `docs/design/controls.md` stays, marked as being replaced, until
-  the last ticket of Phase 3.2 deletes the old controls (#342).
+- `docs/design/components.md` describes the kit. `docs/design/controls.md` went with the old controls (#342).
 - `reactive-values` is a kit crate at layer 0, below `interface-kit`. Its tests need no tree.
 - A handle costs a read of the arena: 12 to 13 ns against 5 ns for a shared handle, which did not show in a frame
   (`docs/not-yet.md`).
-- A dead read is a failure at run time, not a compile error. In screen code the rules above make it hard to write;
-  in the kit and in `notebook-app`, which keep handles outside a screen, the loud failure is the backstop.
+- A dead read is a failure at run time, not a compile error. In screen code, `notebook-app`'s
+  among it, the rules above make it hard to write; in the kit, and in the handles `notebook-app`'s shell still keeps
+  (`docs/not-yet.md`), the loud failure is the backstop.
 - The kit grows: the arena, scopes and leaves are more code than shared handles and structs. The screens shrink by
   more.

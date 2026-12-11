@@ -106,9 +106,10 @@ read, and the check fails screen code that calls it too, as it does `set_up_in_s
 - **The time limit** (#325): a derived value, or a worker value's inputs, whose own run takes longer than the limit
   panics in debug builds, naming the value. Its own run leaves out the time of the values it brings up to date inside
   it and of sending a worker value's request, so the panic names the value to fix; the check switch's second run is
-  not timed. The limit is 4 ms, in one place in `graph.rs`, until #334 sets it from a measurement of the debug build,
-  of the time a thread itself has worked (#542), not the clock on the wall, so a run the system puts aside on a loaded
-  machine, or one that waits, is not held to it. `host-shared` reads that time from the thread's processor clock, and
+  not timed. The limit is 4 ms, in one place in `graph.rs`, a guess until it is set from a measurement of the debug
+  build (`docs/not-yet.md`, "The time limit outside debug builds and hosts, and a measured limit"). It is of the time
+  a thread itself has worked (#542), not the clock on the wall, so a run the system puts aside on a loaded machine, or
+  one that waits, is not held to it. `host-shared` reads that time from the thread's processor clock, and
   each host offers it to its interface thread as it starts, through one function of `host-shared`,
   `offer_thread_working_time_to_time_limit` (#554): the Linux host, `host-apple`'s scroll view host for macOS and iOS,
   and the test host; the kit's tests offer it as they make a kit app. The offer does not go through the host contract
