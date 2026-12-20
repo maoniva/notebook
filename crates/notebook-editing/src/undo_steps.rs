@@ -97,9 +97,7 @@ impl UndoStep {
     /// Whether the step puts or removes `block`, either way.
     #[must_use]
     pub fn names_block(&self, block: BlockId) -> bool {
-        [&self.patch, &self.inverse].iter().any(|patch| {
-            patch.remove.contains(&block) || patch.put.iter().any(|put| put.block.id() == block)
-        })
+        self.patch.names_block(block) || self.inverse.names_block(block)
     }
 
     fn changes_nothing(&self) -> bool {
@@ -351,7 +349,7 @@ impl UndoSteps {
     /// so far left it cuts nothing.
     pub fn cut_at_remote_change(&mut self, blocks: &[WrittenBlock<'_>], notes: &[NoteId]) {
         let changed: Vec<BlockId> = (blocks.iter())
-            .filter(|(block, written)| self.block_as_left(*block) != Some(*written))
+            .filter(|(block, written)| !self.leaves_block_as(*block, *written))
             .map(|(block, _)| *block)
             .collect();
         let touched = |step: &UndoStep| {
@@ -379,10 +377,12 @@ impl UndoSteps {
         }
     }
 
-    fn block_as_left(&self, block: BlockId) -> Option<Option<&NoteBlock>> {
+    fn leaves_block_as(&self, block: BlockId, written: Option<&NoteBlock>) -> bool {
         let done = self.done.iter().rev().map(|step| &step.patch);
         let undone = self.undone.iter().rev().map(|step| &step.inverse);
-        done.chain(undone).find_map(|patch| patch.leaves(block))
+        done.chain(undone)
+            .find(|patch| patch.names_block(block))
+            .is_some_and(|patch| patch.put_of(block) == written)
     }
 
     /// Records that the step to redo was made again, so Undo can reverse it.

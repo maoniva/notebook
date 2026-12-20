@@ -280,9 +280,12 @@ impl Patch {
             && self.put.iter().all(|put| inverse.put.contains(put))
     }
 
-    pub(crate) fn leaves(&self, block: BlockId) -> Option<Option<&NoteBlock>> {
-        let put = self.put.iter().find(|put| put.block.id() == block);
-        (put.is_some() || self.remove.contains(&block)).then_some(put)
+    pub(crate) fn names_block(&self, block: BlockId) -> bool {
+        self.remove.contains(&block) || self.put_of(block).is_some()
+    }
+
+    pub(crate) fn put_of(&self, block: BlockId) -> Option<&NoteBlock> {
+        self.put.iter().find(|put| put.block.id() == block)
     }
 
     /// A patch that changes no block and leaves the selection at `selection`.
