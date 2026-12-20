@@ -320,31 +320,51 @@ fn the_upgrade_from_version_14_keeps_every_block_as_it_was() {
         (vec![Some(44), Some(66)], Some(22))
     );
     asker.close();
-    let bold_note = vec![0, 0, 0, 0, 4, 0, 0, 0, 1];
-    let expected = [
-        (1, 1, 0x80, (1, 0, 0), "note 0 block 0", vec![]),
-        (2, 1, 0x81, (3, 0, 1), "note 0 block 1", bold_note),
-        (3, 1, 0x82, (5, 1, 8), "note 0 block 2", vec![]),
-        (4, 2, 0x80, (2, 0, 0), "note 1 block 0", vec![]),
-        (5, 2, 0x81, (4, 0, 2), "note 1 block 1", vec![]),
-        (6, 2, 0x82, (5, 0, 0), "note 1 block 2", vec![]),
-    ];
-    let expected = (0..).zip(expected).map(|(number, row)| {
-        let (block_row, note_row, order_key, numbers, text, spans) = row;
-        let (kind, checkbox_checked, indent) = numbers;
-        StoredBlock {
-            block_row,
-            id: block_id(number).id().to_bytes().to_vec(),
-            note_row,
-            order_key: vec![order_key],
-            kind,
-            checkbox_checked,
-            indent,
-            text: text.to_owned(),
-            spans,
-        }
-    });
-    assert_eq!(block_rows(&path), expected.collect::<Vec<_>>());
+    let body = |number: u32, note_row, order_key, text: &str| StoredBlock {
+        block_row: i64::from(number) + 1,
+        id: block_id(number).id().to_bytes().to_vec(),
+        note_row,
+        order_key: vec![order_key],
+        kind: 0,
+        checkbox_checked: 0,
+        indent: 0,
+        text: text.to_owned(),
+        spans: vec![],
+    };
+    assert_eq!(
+        block_rows(&path),
+        [
+            StoredBlock {
+                kind: 1,
+                ..body(0, 1, 0x80, "note 0 block 0")
+            },
+            StoredBlock {
+                kind: 3,
+                indent: 1,
+                spans: vec![0, 0, 0, 0, 4, 0, 0, 0, 1],
+                ..body(1, 1, 0x81, "note 0 block 1")
+            },
+            StoredBlock {
+                kind: 5,
+                checkbox_checked: 1,
+                indent: 8,
+                ..body(2, 1, 0x82, "note 0 block 2")
+            },
+            StoredBlock {
+                kind: 2,
+                ..body(3, 2, 0x80, "note 1 block 0")
+            },
+            StoredBlock {
+                kind: 4,
+                indent: 2,
+                ..body(4, 2, 0x81, "note 1 block 1")
+            },
+            StoredBlock {
+                kind: 5,
+                ..body(5, 2, 0x82, "note 1 block 2")
+            },
+        ]
+    );
 }
 
 #[test]
