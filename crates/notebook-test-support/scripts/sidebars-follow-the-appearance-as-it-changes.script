@@ -1,0 +1,21 @@
+# When the platform's appearance changes while the sidebars show, all that is drawn over the new paper changes with it:
+# the note list's rows, the sidebars' buttons and the notebook switcher, whose ink is light on black paper and dark on
+# light paper.
+note
+  body "Monday"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+appearance changes to dark
+refresh
+expect drawn in 8 82 234 by 52 text ink 19.14 95.54 48.57 by 12.16 "Inter Regular" opsz 14 wght 500 size 13 baseline 105, text secondary ink 18.54 114 25.02 by 8.14 "Inter Regular" size 11 baseline 122
+expect drawn in 0 762 250 by 28 text ink 25.05 770.98 132.15 by 9.17 "Inter Regular" opsz 14 wght 600 size 12 baseline 780
+expect drawn in 15 15 20 by 20 stroke #e0e0e04d 18.59 19.09 14.81 by 11.81 width 1.31
+expect drawn in 180 10 60 by 30 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 189.34 20.59 13.31 by 8.81 width 1.31, stroke ink 221.34 17.22 14.44 by 14.44 width 1.31 and no others
+
+appearance changes to light
+refresh
+expect drawn in 8 82 234 by 52 text #37342cff 19.14 95.54 48.57 by 12.16 "Inter Regular" opsz 14 wght 500 size 13 baseline 105

@@ -140,7 +140,7 @@ fn rough_bounds(drawn: &DisplayItem) -> Option<Rect> {
                 ]
             })
             .collect(),
-        DisplayItem::StrokePath { path, .. } => path
+        DisplayItem::StrokePath { path, .. } | DisplayItem::FillPath { path, .. } => path
             .steps()
             .iter()
             .flat_map(|step| match *step {

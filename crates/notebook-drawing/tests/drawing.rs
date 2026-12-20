@@ -123,6 +123,7 @@ fn drawn_block_with(
             DisplayItem::FillRoundedRect { .. }
             | DisplayItem::RoundedRectShadow(_)
             | DisplayItem::StrokePath { .. }
+            | DisplayItem::FillPath { .. }
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }
             | DisplayItem::FillRectFadingUp { .. }

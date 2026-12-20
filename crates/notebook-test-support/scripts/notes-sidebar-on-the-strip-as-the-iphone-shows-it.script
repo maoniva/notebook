@@ -1,9 +1,9 @@
-# On the iPhone the notes sidebar is laid out as the Swift app's was. The notebook's name stands at the top in large
-# type over its count, 24 in from the sidebar's leading edge and 16 below the status bar, and is the notebook switcher:
-# a press opens the notebooks' menu. The note order button, 44 square, sits at the trailing end of that band, 12 in
-# from the gutter of 9 the hairline keeps. The rows start 86 below the status bar, 12 in from each side of the list,
-# and scroll under the title and the foot, where the search field, 46 tall, sits 16 in beside New Note, a circle 46
-# across, 14 above the home indicator, or 12 above the on-screen keyboard while it shows.
+# On the iPhone the notes sidebar is a pane of its own. The notebook's name stands at the top in large type over its
+# count, 24 in from the sidebar's leading edge and 16 below the status bar, and is the notebook switcher: a press
+# opens the notebooks' menu. The note order button, 44 square, sits at the trailing end of that band, 12 in from the
+# sidebar's trailing edge. The rows start 86 below the status bar, 12 in from each side of the list, and scroll under
+# the title and the foot, where the search field, 46 tall, sits 16 in beside New Note, a circle 46 across, 14 above
+# the home indicator, or 12 above the on-screen keyboard while it shows.
 
 notebook "Journal"
 note
@@ -43,13 +43,13 @@ move scroller "note list" to 0 settled
 refresh
 expect menu button "Journal" at 24 63, 137.6875 by 38
 expect menu button "Journal" reads "10 notes"
-expect menu button "Note Order" at 335 60, 44 by 44
-expect list row 1 at 12 133, 367 by 64
-expect text field "Search" at 16 706, 301 by 46
-expect button "New Note" at 329 706, 46 by 46
+expect menu button "Note Order" at 344 60, 44 by 44
+expect list row 1 at 12 133, 376 by 64
+expect text field "Search" at 16 706, 310 by 46
+expect button "New Note" at 338 706, 46 by 46
 expect frame like notes-sidebar-on-the-strip
 expect drawn in 0 0 400 by 107 fill fading down paper 0 0 400 by 107, text ink 25.56 69.72 113.73 by 23.69 "Inter Regular" opsz 14 wght 700 size 32 baseline 93, fill fading down paper 0 0 400 by 70.5
-expect drawn in 0 700 400 by 100 text ink 25.32 780.09 121.3 by 14.03 "Inter Regular" opsz 14 wght 600 size 15 baseline 791, fill fading up paper 0 756 400 by 44, rounded rect row fill 329 706 46 by 46 radius 23, rounded rect row fill 16 706 301 by 46 radius 23
+expect drawn in 0 700 400 by 100 text ink 25.32 780.09 121.3 by 14.03 "Inter Regular" opsz 14 wght 600 size 15 baseline 791, fill fading up paper 0 756 400 by 44, rounded rect row fill 338 706 46 by 46 radius 23, rounded rect row fill 16 706 310 by 46 radius 23
 
 # As the list scrolls, the title shrinks by 1 for every 220 the list moves, to 0.62 at least, from its top left
 # corner, and the note order button rises with it: scrolled 55, the title is drawn at 0.75 of its size, its line 29
@@ -57,8 +57,8 @@ expect drawn in 0 700 400 by 100 text ink 25.32 780.09 121.3 by 14.03 "Inter Reg
 move scroller "note list" to 55 settled
 refresh
 expect menu button "Journal" at 24 60, 103.265625 by 29
-expect menu button "Note Order" at 335 52, 44 by 44
-expect list row 1 at 12 78, 367 by 64
+expect menu button "Note Order" at 344 52, 44 by 44
+expect list row 1 at 12 78, 376 by 64
 expect frame like notes-sidebar-on-the-strip-scrolled
 expect drawn in 0 0 400 by 136 text ink 25.32 95.09 55.51 by 14.03 "Inter Regular" size 15 baseline 106, fill fading down paper 0 0 400 by 107, fill paper 0 0 400 by 75, fill #fffefc05 0 135 400 by 1, text ink 25.17 65.04 85.3 by 17.77 "Inter Regular" opsz 14 wght 700 size 24 baseline 82.5, fill fading down paper 0 0 400 by 70.5
 move scroller "note list" to 0 settled
@@ -79,15 +79,15 @@ tap text field "Search"
 keyboard shows 300 pixels tall
 refresh
 expect focus on text field "Search"
-expect button "New Note" at 329 706, 46 by 46
+expect button "New Note" at 338 706, 46 by 46
 wait 125 ms
 refresh
-expect text field "Search" at 16 480, 301 by 46
-expect button "New Note" at 329 480, 46 by 46
+expect text field "Search" at 16 480, 310 by 46
+expect button "New Note" at 338 480, 46 by 46
 wait 125 ms
 refresh
-expect text field "Search" at 16 442, 301 by 46
-expect button "New Note" at 329 442, 46 by 46
+expect text field "Search" at 16 442, 310 by 46
+expect button "New Note" at 338 442, 46 by 46
 type "Mon"
 refresh
 expect list "Note List" holds list row "Monday", list row "Next Monday"

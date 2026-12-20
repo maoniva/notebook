@@ -318,6 +318,51 @@ fn a_warm_up_readies_each_kind_of_draw_cut_by_a_clip_wherever_it_lies() {
     assert_eq!(renderer.take_compiled_programs(), Vec::new());
 }
 
+fn filled_curve_at(left: f32, top: f32) -> DisplayItem {
+    DisplayItem::FillPath {
+        path: drawing::Path::new(vec![
+            PathStep::MoveTo(Point::new(left, top)),
+            PathStep::LineTo(Point::new(left + 90.0, top)),
+            PathStep::CubicTo(
+                Point::new(left + 98.0, top),
+                Point::new(left + 100.0, top + 2.0),
+                Point::new(left + 100.0, top + 10.0),
+            ),
+            PathStep::LineTo(Point::new(left + 100.0, top + 50.0)),
+            PathStep::LineTo(Point::new(left, top + 50.0)),
+        ]),
+        colour: INK,
+    }
+}
+
+#[test]
+fn a_warm_up_with_a_filled_path_readies_it_elsewhere_and_cut_by_a_clip() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    let mut filled = DisplayList::new();
+    filled.push(filled_curve_at(12.0, 20.0));
+    renderer.warm_up(&filled, Scale(1.0), &surface).unwrap();
+    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+    let mut items = DisplayList::new();
+    items.push(filled_curve_at(30.0, 60.5));
+    let mut cut = DisplayList::new();
+    cut.push(DisplayItem::Clip {
+        rect: rect(0.0, 0.0, 60.0, 90.0),
+        corner_radius: 0.0,
+        items: items.clone(),
+    });
+
+    renderer
+        .draw_frame(&items, Scale(1.0), &mut surface)
+        .unwrap();
+    renderer.draw_frame(&cut, Scale(1.0), &mut surface).unwrap();
+
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+}
+
 fn inside_a_rounded_clip(clip: Rect, items: DisplayList) -> DisplayList {
     let mut clipped = DisplayList::new();
     clipped.push(DisplayItem::Clip {

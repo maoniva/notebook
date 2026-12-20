@@ -368,12 +368,13 @@ these, written in `expect drawn in` as shown:
 | A rounded rectangle | `rounded rect <colour> <x> <y> <w> by <h> radius <r>` | The rectangle, corners and all |
 | A rounded rectangle's shadow | `shadow <colour> <x> <y> <w> by <h> radius <r> drop <d> blur <b>` | The rectangle that casts it |
 | A stroke | `stroke <colour> <x> <y> <w> by <h> width <w>` | The box of its path's points, control points included, widened by half the pen |
+| A filled path | `filled path <colour> <x> <y> <w> by <h>` | The box of its path's points, control points included |
 | A glyph run | `text <colour> <x> <y> <w> by <h> "<font's full name>" <axis> <value> ... size <s> baseline <b>` | Its ink: the boxes of its glyphs' outlines |
 
 A colour is written by its name in the notebook's theme or the kit's, for the appearance the host has now (`paper`,
 `ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `row edge`, `row fill`, `row shadow`,
 `hovered fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `focus ring`, `disabled ink`,
-`label highlight`, `pane border`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field fill`,
+`label highlight`, `marked row fill`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field fill`,
 `text selection`, `scrim`, `panel shadow`; a failure writes the first of these that has the colour), and as
 `#rrggbbaa` otherwise, as a faded item's is. A glyph run's font is its full name from the font's `name` table, such
 as `"Inter Italic"`, followed by each variation axis the run sets, by its tag, at its value in the axis's units to a

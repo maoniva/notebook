@@ -115,6 +115,10 @@ fn an_item_moved_by_a_vector_is_drawn_that_far_away_with_whatever_it_holds() {
         width: 1.0,
         colour: ink,
     };
+    let filled = |from: Point, to: Point| DisplayItem::FillPath {
+        path: Path::new(vec![PathStep::MoveTo(from), PathStep::LineTo(to)]),
+        colour: ink,
+    };
     let clip = |x: f32, y: f32, items: DisplayList| DisplayItem::Clip {
         rect: Rect::new(Point::new(x, y), Size::new(10.0, 10.0)),
         corner_radius: 2.0,
@@ -126,6 +130,10 @@ fn an_item_moved_by_a_vector_is_drawn_that_far_away_with_whatever_it_holds() {
     assert_eq!(
         line(Point::new(30.0, 0.0), Point::new(32.0, 4.0)).moved_by(by),
         line(Point::new(0.0, 0.5), Point::new(2.0, 4.5))
+    );
+    assert_eq!(
+        filled(Point::new(30.0, 0.0), Point::new(32.0, 4.0)).moved_by(by),
+        filled(Point::new(0.0, 0.5), Point::new(2.0, 4.5))
     );
     let mut moved_clipped = DisplayList::new();
     moved_clipped.push(fill(-29.0, 1.5));

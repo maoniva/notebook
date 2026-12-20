@@ -35,7 +35,7 @@ pub use header::{
 pub use note_dialogs::{NOTE_DIALOG, NoteDialogAsks};
 pub use note_list::{
     NOTE_LIST_SCROLLER, NoteList, NoteListAnswer, NoteListAsk, NoteListBands, NoteListLook,
-    NoteListPlace, NoteListProps, NoteRow, NoteRowPress, note_list, strip_trailing_gutter,
+    NoteListPlace, NoteListProps, NoteRow, NoteRowPress, note_list,
 };
 pub use note_list_rows::{FoundNote, NoteListRows, NotesFound, found_gone};
 pub use notebook_dialogs::{
@@ -60,7 +60,6 @@ pub use sidebar_menus::{
     notes_sidebar_menu,
 };
 pub use sidebar_views::{
-    NOTES_SIDEBAR, NotesSidebarButton, NotesSidebarLook, NotesSidebarProps, StripBacking,
-    notes_sidebar,
+    NOTES_SIDEBAR, NotesSidebarButton, NotesSidebarLook, NotesSidebarProps, notes_sidebar,
 };
 pub use strip_layout::NotesSidebarOnStrip;

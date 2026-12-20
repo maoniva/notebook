@@ -1,4 +1,4 @@
-use crate::theme::{STRIP_FOOT_SIDE_ROOM, STRIP_NOTE_ORDER_IN_FROM_GUTTER, STRIP_NOTE_ORDER_SIDE};
+use crate::theme::{STRIP_FOOT_SIDE_ROOM, STRIP_NOTE_ORDER_SIDE, STRIP_NOTE_ORDER_SIDE_ROOM};
 use geometry::{Point, Rect, Size};
 
 use crate::note_list::NoteListBands;
@@ -25,9 +25,6 @@ pub struct NotesSidebarOnStrip {
     pub covered_bottom: f32,
     /// How far up from the sidebar's foot an on-screen keyboard reaches, 0 when none shows.
     pub keyboard: f32,
-    /// The gutter kept beside the sidebar's trailing edge, where the strip's hairline is
-    /// ([`strip_trailing_gutter`](crate::strip_trailing_gutter)).
-    pub trailing_gutter: f32,
 }
 
 impl NotesSidebarOnStrip {
@@ -62,8 +59,7 @@ impl NotesSidebarOnStrip {
             self.covered_bottom + FOOT_ABOVE_COVERED_BOTTOM
         };
         let bottom = content.origin.y + content.size.height - above;
-        let right =
-            content.origin.x + content.size.width - self.trailing_gutter - STRIP_FOOT_SIDE_ROOM;
+        let right = content.origin.x + content.size.width - STRIP_FOOT_SIDE_ROOM;
         Rect::new(
             Point::new(right - FOOT_HEIGHT, bottom - FOOT_HEIGHT),
             Size::new(FOOT_HEIGHT, FOOT_HEIGHT),
@@ -81,16 +77,13 @@ impl NotesSidebarOnStrip {
             + geometry::pixels_from_f64(HEADER_BUTTON_FALL_WITH_TITLE * title_scale)
             - HEADER_BUTTON_RISE;
         Rect::new(
-            Point::new(note_order_left(content, self.trailing_gutter), top),
+            Point::new(note_order_left(content), top),
             Size::new(STRIP_NOTE_ORDER_SIDE, STRIP_NOTE_ORDER_SIDE),
         )
     }
 }
 
 /// Where the note order button's leading edge lies on a phone's strip, which the notebook's title ends before.
-pub fn note_order_left(content: Rect, trailing_gutter: f32) -> f32 {
-    content.origin.x + content.size.width
-        - trailing_gutter
-        - STRIP_NOTE_ORDER_IN_FROM_GUTTER
-        - STRIP_NOTE_ORDER_SIDE
+pub fn note_order_left(content: Rect) -> f32 {
+    content.origin.x + content.size.width - STRIP_NOTE_ORDER_SIDE_ROOM - STRIP_NOTE_ORDER_SIDE
 }

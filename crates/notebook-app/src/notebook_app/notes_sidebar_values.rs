@@ -38,7 +38,7 @@ impl NotesSidebarValues {
                 header
                     .as_ref()
                     .map_or(NotesSidebarLook::HIDDEN, |header| NotesSidebarLook {
-                        strip_backing: strip.backing.get(),
+                        strip_paper: strip.paper.get(),
                         ..header.look(
                             opacity.get(),
                             placed.search_field.get(),

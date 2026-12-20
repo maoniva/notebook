@@ -74,6 +74,19 @@ fn push_shapes(display_list: &mut DisplayList) {
         width: 2.0,
         colour: INK,
     });
+    display_list.push(DisplayItem::FillPath {
+        path: Path::new(vec![
+            PathStep::MoveTo(Point::new(30.0, 12.0)),
+            PathStep::LineTo(Point::new(36.0, 12.0)),
+            PathStep::CubicTo(
+                Point::new(39.0, 12.0),
+                Point::new(40.0, 13.0),
+                Point::new(40.0, 18.0),
+            ),
+            PathStep::LineTo(Point::new(30.0, 18.0)),
+        ]),
+        colour: INK,
+    });
 }
 
 fn nested_groups() -> DisplayItem {
@@ -141,6 +154,7 @@ struct KindsOfItem {
     rounded_rect_shadow: Held,
     glyph_run: Held,
     stroke_path: Held,
+    fill_path: Held,
     clip: Held,
     faded_group: Held,
     scaled_group: Held,
@@ -157,6 +171,7 @@ impl KindsOfItem {
                 DisplayItem::RoundedRectShadow(_) => self.rounded_rect_shadow = Held::Yes,
                 DisplayItem::GlyphRun(_) => self.glyph_run = Held::Yes,
                 DisplayItem::StrokePath { .. } => self.stroke_path = Held::Yes,
+                DisplayItem::FillPath { .. } => self.fill_path = Held::Yes,
                 DisplayItem::Clip { items, .. } => {
                     self.clip = Held::Yes;
                     self.note(items);
@@ -190,6 +205,7 @@ fn the_frame_holds_every_kind_of_display_item() {
             rounded_rect_shadow: Held::Yes,
             glyph_run: Held::Yes,
             stroke_path: Held::Yes,
+            fill_path: Held::Yes,
             clip: Held::Yes,
             faded_group: Held::Yes,
             scaled_group: Held::Yes,

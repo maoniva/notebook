@@ -1,16 +1,17 @@
+use drawing::Colour;
 use interface_kit::{PanesPlace, View, column};
-use notebook_notes_sidebar::StripBacking;
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use super::host_values::HostValues;
 use super::{AppNews, WHOLE_AREA};
-use crate::shell::{NotebookShell, StripBottomFade, StripListFades, strip_backing};
+use crate::environment::paper;
+use crate::shell::{NotebookShell, StripBottomFade, StripListFades};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct StripValues {
     pub(super) place: PanesPlace,
     pub(super) holds_sidebars: Reactive<bool>,
-    pub(super) backing: Derived<Option<StripBacking>>,
+    pub(super) paper: Derived<Option<Colour>>,
     pub(super) list_fades: Derived<Option<StripListFades>>,
     bottom_fade: Derived<Option<StripBottomFade>>,
 }
@@ -22,7 +23,7 @@ impl StripValues {
         Self {
             place,
             holds_sidebars,
-            backing: derived("strip backing", move || state_on_strip().map(strip_backing)),
+            paper: derived("strip paper", move || state_on_strip().map(paper)),
             list_fades: derived("strip list fades", move || {
                 StripListFades::over_list_on(place, state_on_strip()?)
             }),
