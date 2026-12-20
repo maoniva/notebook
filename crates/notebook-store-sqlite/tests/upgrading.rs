@@ -271,27 +271,40 @@ fn the_upgrade_from_version_13_keeps_the_saved_heights_and_a_changed_block_still
     asker.close();
 }
 
-type BlockRow = (i64, String, i64, i64, i64, String, Vec<u8>);
+#[derive(Debug, PartialEq, Eq)]
+struct StoredBlock {
+    block_row: i64,
+    id: Vec<u8>,
+    note_row: i64,
+    order_key: Vec<u8>,
+    kind: i64,
+    checkbox_checked: i64,
+    indent: i64,
+    text: String,
+    spans: Vec<u8>,
+}
 
-fn block_rows(path: &Path) -> Vec<BlockRow> {
+fn block_rows(path: &Path) -> Vec<StoredBlock> {
     let connection = Connection::open(path).expect("the file opens");
     let mut statement = connection
         .prepare(
-            "SELECT block_row, hex(order_key), kind, checkbox_checked, indent, text, spans FROM blocks \
-             ORDER BY block_row",
+            "SELECT block_row, id, note_row, order_key, kind, checkbox_checked, indent, text, spans \
+             FROM blocks ORDER BY block_row",
         )
         .expect("prepared");
     statement
         .query_map([], |row| {
-            Ok((
-                row.get(0)?,
-                row.get(1)?,
-                row.get(2)?,
-                row.get(3)?,
-                row.get(4)?,
-                row.get(5)?,
-                row.get(6)?,
-            ))
+            Ok(StoredBlock {
+                block_row: row.get("block_row")?,
+                id: row.get("id")?,
+                note_row: row.get("note_row")?,
+                order_key: row.get("order_key")?,
+                kind: row.get("kind")?,
+                checkbox_checked: row.get("checkbox_checked")?,
+                indent: row.get("indent")?,
+                text: row.get("text")?,
+                spans: row.get("spans")?,
+            })
         })
         .expect("read")
         .collect::<Result<_, _>>()
@@ -307,35 +320,31 @@ fn the_upgrade_from_version_14_keeps_every_block_as_it_was() {
         (vec![Some(44), Some(66)], Some(22))
     );
     asker.close();
-    let row = |row: i64, order_key: &str, numbers: (i64, i64, i64), text: &str, spans: &[u8]| {
-        let (kind, checked, indent) = numbers;
-        (
-            row,
-            order_key.to_owned(),
+    let bold_note = vec![0, 0, 0, 0, 4, 0, 0, 0, 1];
+    let expected = [
+        (1, 1, 0x80, (1, 0, 0), "note 0 block 0", vec![]),
+        (2, 1, 0x81, (3, 0, 1), "note 0 block 1", bold_note),
+        (3, 1, 0x82, (5, 1, 8), "note 0 block 2", vec![]),
+        (4, 2, 0x80, (2, 0, 0), "note 1 block 0", vec![]),
+        (5, 2, 0x81, (4, 0, 2), "note 1 block 1", vec![]),
+        (6, 2, 0x82, (5, 0, 0), "note 1 block 2", vec![]),
+    ];
+    let expected = (0..).zip(expected).map(|(number, row)| {
+        let (block_row, note_row, order_key, numbers, text, spans) = row;
+        let (kind, checkbox_checked, indent) = numbers;
+        StoredBlock {
+            block_row,
+            id: block_id(number).id().to_bytes().to_vec(),
+            note_row,
+            order_key: vec![order_key],
             kind,
-            checked,
+            checkbox_checked,
             indent,
-            text.to_owned(),
-            spans.to_vec(),
-        )
-    };
-    assert_eq!(
-        block_rows(&path),
-        [
-            row(1, "80", (1, 0, 0), "note 0 block 0", &[]),
-            row(
-                2,
-                "81",
-                (3, 0, 1),
-                "note 0 block 1",
-                &[0, 0, 0, 0, 4, 0, 0, 0, 1]
-            ),
-            row(3, "82", (5, 1, 8), "note 0 block 2", &[]),
-            row(4, "80", (2, 0, 0), "note 1 block 0", &[]),
-            row(5, "81", (4, 0, 2), "note 1 block 1", &[]),
-            row(6, "82", (5, 0, 0), "note 1 block 2", &[]),
-        ]
-    );
+            text: text.to_owned(),
+            spans,
+        }
+    });
+    assert_eq!(block_rows(&path), expected.collect::<Vec<_>>());
 }
 
 #[test]
@@ -370,5 +379,5 @@ fn a_library_upgraded_from_version_14_takes_a_dash_and_queues_only_its_block() {
         .collect();
     assert_eq!(queued, [ContentId::Block(block_id(3))]);
     asker.close();
-    assert_eq!(block_rows(&path)[3].2, 6);
+    assert_eq!(block_rows(&path)[3].kind, 6);
 }

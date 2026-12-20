@@ -7,7 +7,8 @@ const INDENT_COUNT: usize = Indent::DEEPEST as usize + 1;
 ///
 /// A numbered item counts the numbered items at its indent back to the nearest block that is shallower, or that
 /// is at its indent and is not a list item, or to the start of its note. Child blocks between two items, being
-/// deeper, do not restart the count, and nor does a bullet or checkbox list item at the same indent.
+/// deeper, do not restart the count, and nor does a bullet, dash or checkbox list item at the same
+/// indent.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ListNumbering {
     note: Option<NoteId>,

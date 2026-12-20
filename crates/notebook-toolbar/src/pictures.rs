@@ -2,6 +2,8 @@ use interface_kit::{Picture, PictureStep};
 
 use PictureStep::{CubicTo, Dot, LineTo, MoveTo};
 
+const DASH_START: f32 = 2.4;
+const DASH_END: f32 = 5.2;
 const LIST_LINE_START: f32 = 9.0;
 const LINE_END: f32 = 22.0;
 
@@ -23,12 +25,12 @@ pub const BULLET_LIST: Picture = Picture {
 /// Three dashes, each before a line: what the list control shows when a press makes dashes.
 pub const DASH_LIST: Picture = Picture {
     steps: &[
-        MoveTo(2.4, 6.0),
-        LineTo(5.2, 6.0),
-        MoveTo(2.4, 12.0),
-        LineTo(5.2, 12.0),
-        MoveTo(2.4, 18.0),
-        LineTo(5.2, 18.0),
+        MoveTo(DASH_START, 6.0),
+        LineTo(DASH_END, 6.0),
+        MoveTo(DASH_START, 12.0),
+        LineTo(DASH_END, 12.0),
+        MoveTo(DASH_START, 18.0),
+        LineTo(DASH_END, 18.0),
         MoveTo(LIST_LINE_START, 6.0),
         LineTo(LINE_END, 6.0),
         MoveTo(LIST_LINE_START, 12.0),

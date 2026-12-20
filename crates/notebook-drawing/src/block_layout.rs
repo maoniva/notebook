@@ -21,10 +21,7 @@ enum Look {
         divider_width: u16,
         divider_thickness: u16,
     },
-    Bullet {
-        marker: ParagraphLayout,
-    },
-    Dash {
+    BulletOrDash {
         marker: ParagraphLayout,
     },
     Numbered {
@@ -147,7 +144,7 @@ impl BlockLayout {
     #[must_use]
     pub fn list_marker_rect(&self) -> Option<Rect> {
         match &self.look {
-            Look::Bullet { marker } | Look::Dash { marker } | Look::Numbered { marker, .. } => {
+            Look::BulletOrDash { marker } | Look::Numbered { marker, .. } => {
                 let right = f32::from(self.text_left) - f32::from(self.marker_gap);
                 Some(Rect::new(
                     Point::new(right - marker.width(), f32::from(self.text_top)),
@@ -261,7 +258,7 @@ impl BlockLayout {
         let marker_right = text_origin.x - f32::from(self.marker_gap);
         match &self.look {
             Look::Text | Look::SectionBreak { .. } => {}
-            Look::Bullet { marker } | Look::Dash { marker } | Look::Numbered { marker, .. } => {
+            Look::BulletOrDash { marker } | Look::Numbered { marker, .. } => {
                 marker.draw(
                     Point::new(marker_right - marker.width(), text_origin.y),
                     theme.text_colours(false),
@@ -372,10 +369,10 @@ pub fn lay_out_block(
             divider_thickness: typography.section_break_thickness,
         },
         Kind::Body | Kind::LargeHeading | Kind::SmallHeading => Look::Text,
-        Kind::Bullet => Look::Bullet {
+        Kind::Bullet => Look::BulletOrDash {
             marker: marker(BULLET),
         },
-        Kind::Dash => Look::Dash {
+        Kind::Dash => Look::BulletOrDash {
             marker: marker(DASH),
         },
         Kind::Numbered => {

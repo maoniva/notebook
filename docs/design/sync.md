@@ -93,7 +93,8 @@ The rules for every payload:
   The fields are laid out alike in both. A build from before the dash reads format 1 alone, so it passes over the dashes
   and goes on with everything else; it drops them until #276 holds them (`docs/not-yet.md`), so both of a person's
   devices are updated together. Each content has one format, so a dash in format 1, or anything but a dash in
-  format 2, is unreadable. The next change to a payload takes format 3.
+  format 2, is unreadable. The next change to a payload takes format 3, which this build's tests use for what a build
+  from before the dash sees of format 2.
 - **A reader that finds a higher number than it knows** holds the record as written in a newer format ("Records that
   cannot be read"); one that finds `0x00` or a payload that breaks any rule below holds it as unreadable.
 - **Numbers are little-endian**, as the spans in storage are. Times are signed 64-bit whole milliseconds since the
