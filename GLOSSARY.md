@@ -138,15 +138,21 @@ line. Every other text position keeps to the character after.
 _Avoid_: Side, gravity, bias
 
 **Selection**:
-A stretch of a notebook's text between two text positions, the selection anchor and the selection head. It can
-cross blocks and notes but never notebooks, and a notebook has exactly one at a time.
+A stretch of a notebook between two selection ends, the selection anchor and the selection head. It can cross blocks
+and notes but never notebooks, and a notebook has exactly one at a time. It holds the text between its ends, and each
+note date that lies between them.
+
+**Selection end**:
+One of a selection's two ends: a text position, or the start of a note's note date, which lies after every text
+position of the note before and before every text position of its own note. A caret is always a text position.
+_Avoid_: Endpoint, selection position
 
 **Selection anchor**:
-The text position where a selection began.
+The selection end where a selection began.
 _Avoid_: Anchor on its own
 
 **Selection head**:
-The text position at the end of a selection that moves. It can come before the selection anchor.
+The selection end that moves. It can come before the selection anchor.
 _Avoid_: Focus; head on its own
 
 **Caret**:
@@ -253,7 +259,8 @@ _Avoid_: Window, screen, visible area
 _Not in code_: visible area
 
 **Note height**:
-The height of a note's blocks as laid out, without its margins.
+The height of a note's blocks as laid out, and of its note date and the space below it when one shows, without its
+margins.
 
 **Estimated note height**:
 A note height worked out from the note's block count and text bytes, used until the note is laid out.
@@ -294,8 +301,9 @@ _Avoid_: Zoom
 
 **Text layout environment**:
 Everything outside a notebook's content that changes where lines break and how tall blocks are: the width given to
-text, the text size and the fonts. The same content in the same text layout environment always lays out the same
-way.
+text, the text size, the fonts, the weight, the line height, the space below body blocks and between list items,
+the first line indent, and whether a note date shows, its size and the space below it. The same content in the same
+text layout environment always lays out the same way.
 _Avoid_: Layout key, layout context, metrics
 _Not in code_: layout key
 
@@ -437,6 +445,16 @@ Light or Dark. The appearance mode setting is System, Light or Dark, where Syste
 labelled "Mode" on screen.
 _Avoid_: Theme (for this), colour scheme, dark mode
 _Not in code_: colour scheme
+
+**Slider**:
+A control for an amount: a rounded bar that holds its setting's name and value and fills from the leading side to
+the value. A drag or a press sets it, and a double-click or double tap puts it back at its default.
+_Avoid_: Adjuster, range input, stepper (for this)
+
+**Appearance preview**:
+A sample notebook view pinned at the foot of the settings pane with a finger, drawn from fixed text, never from the
+library, so that a person sees each change while the pane covers their notebook.
+_Avoid_: Preview on its own, sample, live preview
 
 **Text width**:
 The widest a block's text is laid out, however wide the app area. It is part of the text layout environment, and on

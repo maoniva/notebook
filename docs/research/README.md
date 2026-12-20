@@ -38,4 +38,5 @@ here.
 | `emoji.md` | Issue #87: how emoji looked before, how Core Text sizes Apple Color Emoji beside text (measured at 341 sizes), the rule the app takes from it, and every difference left against `NSTextView` and `UITextView` |
 | `ios-caret-drag.md` | Issue #165: why a quick drag of the caret on the iPhone puts it back when the finger lifts (UIKit's tap recognizer takes the lift for a tap), measured against `UITextView` |
 | `ios-paged-scroll-view.md` | Issue #513: how a paged `UIScrollView` chooses its page on letting go (projecting where its momentum would bring it to rest, at most one page on), and the rule the strip takes |
+| `appearance-settings-in-text-layout.md` | Which of the Swift app's appearance settings this app's text layout and drawing can honour, and at what cost, read on 22 November 2026 |
 | `macos-window-edge-and-system-font.md` | How an empty toolbar changes a Mac window's corners and moves its buttons, how its bright edge and buttons fade, and where the system font's files are, tried on macOS 26.6 |
