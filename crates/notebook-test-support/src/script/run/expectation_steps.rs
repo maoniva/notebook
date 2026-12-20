@@ -90,7 +90,8 @@ const fn sidebar_step_is_expectation(step: &SidebarStep) -> bool {
         | SidebarStep::ExpectChromeOpacities(_) => true,
         SidebarStep::WindowGrowth(_)
         | SidebarStep::WidestAppArea(_)
-        | SidebarStep::FullScreen(_) => false,
+        | SidebarStep::EnterFullScreen
+        | SidebarStep::LeaveFullScreen => false,
     }
 }
 

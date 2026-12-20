@@ -728,7 +728,7 @@ Chrome fades only under the `Beside` arrangement. It has five regions, each draw
 | The info sidebar | The sidebar |
 | The notes sidebar's button | |
 | The info sidebar's button | |
-| The window's own buttons | The group the platform draws over the app area, such as the Mac's three, with the window's edge |
+| The window chrome: the window's own buttons | The group the platform draws over the app area, such as the Mac's three, with the window's edge |
 
 | Level | Opacity | Takes the pointer's presses |
 |---|---|---|

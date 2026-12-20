@@ -1,7 +1,7 @@
 use geometry::{Point, Rect};
 use host_contract::{HostRequest, HostTime, PointerEvent, PointerKind, PointerPhase};
 use interface_kit::{Eased, SidebarSide};
-use notebook_editor::{Action, ChromeLevel, ChromeRegion, Sidebar};
+use notebook_editor::{Action, ChromeLevel, ChromeRegion, ChromeRegionShowing, Sidebar};
 
 use super::NotebookShell;
 use super::sidebars::side_of;
@@ -12,7 +12,7 @@ const CHROME_REGIONS: [ChromeRegion; 5] = [
     ChromeRegion::Sidebar(Sidebar::Info),
     ChromeRegion::SidebarButton(Sidebar::Notes),
     ChromeRegion::SidebarButton(Sidebar::Info),
-    ChromeRegion::WindowButtons,
+    ChromeRegion::WindowChrome,
 ];
 
 const WINDOW_CHROME_OPACITY_UNTIL_ASKED: f32 = 1.0;
@@ -67,18 +67,18 @@ impl NotebookShell {
         let now = self.sidebars.chrome.now;
         let levels = CHROME_REGIONS.map(|region| {
             let rect = self.chrome_region_rect(region);
-            let under_pointer = self
-                .sidebars
-                .chrome
-                .pointer_at
-                .is_some_and(|point| rect.is_some_and(|rect| rect.contains(point)));
-            let unseen = rect.is_none_or(|rect| rect.size.width <= 0.0);
-            let level = if region == ChromeRegion::WindowButtons && unseen {
-                ChromeLevel::Full
-            } else {
-                chrome.level(region, under_pointer)
+            let pointer_at = self.sidebars.chrome.pointer_at;
+            let showing = match rect.filter(|rect| rect.size.width > 0.0) {
+                None => ChromeRegionShowing::Unseen,
+                Some(rect) if pointer_at.is_some_and(|point| rect.contains(point)) => {
+                    ChromeRegionShowing::UnderPointer
+                }
+                Some(_) => ChromeRegionShowing::Seen,
             };
-            (opacity_at(level), unseen)
+            (
+                opacity_at(chrome.level(region, showing)),
+                showing == ChromeRegionShowing::Unseen,
+            )
         });
         let opacities = self.sidebars.chrome.opacities.get_or_insert_with(|| {
             levels.map(|(level, _)| Eased::still_easing(level, CHROME_FADE))
@@ -98,12 +98,11 @@ impl NotebookShell {
         if changed {
             self.requests.push(HostRequest::Frame);
         }
-        self.ask_for_window_chrome_opacity();
     }
 
-    fn ask_for_window_chrome_opacity(&mut self) {
+    pub(super) fn ask_for_window_chrome_opacity(&mut self) {
         let chrome = &mut self.sidebars.chrome;
-        let opacity = geometry::pixels_from_f64(chrome.opacity(ChromeRegion::WindowButtons));
+        let opacity = geometry::pixels_from_f64(chrome.opacity(ChromeRegion::WindowChrome));
         let asked = chrome
             .window_chrome_opacity_asked
             .unwrap_or(WINDOW_CHROME_OPACITY_UNTIL_ASKED);
@@ -183,7 +182,7 @@ impl NotebookShell {
                 SidebarSide::Right => places.right.shown,
             }),
             ChromeRegion::SidebarButton(sidebar) => Some(panels.button_place(side_of(sidebar))),
-            ChromeRegion::WindowButtons => self.host_state?.area.window_buttons,
+            ChromeRegion::WindowChrome => self.host_state?.area.window_buttons,
         }
     }
 }
@@ -202,6 +201,6 @@ const fn place_of(region: ChromeRegion) -> usize {
         ChromeRegion::Sidebar(Sidebar::Info) => 1,
         ChromeRegion::SidebarButton(Sidebar::Notes) => 2,
         ChromeRegion::SidebarButton(Sidebar::Info) => 3,
-        ChromeRegion::WindowButtons => 4,
+        ChromeRegion::WindowChrome => 4,
     }
 }

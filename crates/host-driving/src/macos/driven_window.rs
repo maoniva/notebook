@@ -21,7 +21,8 @@ use super::keep_in_sight;
 use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_macos::MACOS_ABILITIES;
 use host_macos::parts::{
-    HostViews, KeysToApp, draw_frame, lay_out_pass, make_window, view_size_of,
+    HostViews, KeysToApp, draw_frame, lay_out_pass, make_window, set_window_chrome_opacity,
+    view_size_of,
 };
 use host_shared::FrameLog;
 use host_shared::fallback_preferences;
@@ -367,6 +368,7 @@ impl<A: App> DrivenWindow<A> {
         self.views.scroll_view_scroller = None;
         self.views.children.remove_all();
         self.host = start_host(app, &self.content_view, &self.taking, self.time)?;
+        set_window_chrome_opacity(&self.window, 1.0);
         self.report_window_place(self.host.state().area.size);
         self.follow_app();
         Ok(())

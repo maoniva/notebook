@@ -894,7 +894,7 @@ and the primary selection on Linux, each a row.
 | `WakeAt(HostTime)` | One `Wake` event at or after that time |
 | `PointerShape(PointerShape)` | `Arrow`, `Text`, `Hand`, `Grab`, `Grabbing` or, since ticket #126, `ResizeSideways`, the shape over an edge that drags left and right: winit's `EwResize`, AppKit's `resizeLeftRightCursor`. Hosts without a pointer to shape ignore it. |
 | `SetMinimumWindowSize(Size)`, `GrowWindow { left, right, motion }` | As under "The window's least size and growing it" |
-| `SetWindowChromeOpacity(f32)` | How opaque the window's own buttons, where `AppArea::window_buttons` says, and the window's edge are drawn from now on, from 0 to 1. They are at 1 until the first. The app asks for each opacity of a fade, one a frame, and for none once it has ended (`docs/design/sidebars.md`, "When chrome fades"). The host may draw them at 1 whatever was asked. Only the macOS host carries it out; every other ignores it. |
+| `SetWindowChromeOpacity(f32)` | How opaque the window's own buttons, where `AppArea::window_buttons` says, and the window's edge are drawn from now on, from 0 to 1. They are at 1 until the first. The app asks for each opacity of a fade, at most one a frame however many events come between, and for none once it has ended (`docs/design/sidebars.md`, "When chrome fades"). The host may draw them at 1 whatever was asked. Only the macOS host carries it out; every other ignores it. |
 | `TextInput(TextInputRequest)` | As under "Text input" |
 | `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
@@ -1508,7 +1508,7 @@ against the same promises a real host keeps:
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a
   unit boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a
   service request id is never used twice, `Close` comes only after `CloseRequested`, and a change made through
-  the document is never reported back with `TextInputRequest::Changed`. A broken promise panics,
+  the document is never reported back with `TextInputRequest::Changed`, and a `SetWindowChromeOpacity` lies from 0 to 1. A broken promise panics,
   which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
 - **Misuse by the test panics too:** answering a service twice, scrolling input to a host that owns its scroller, or
   input system changes while text input is stopped.

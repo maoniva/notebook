@@ -320,6 +320,12 @@ show or hide each sidebar there, each naming an action. A menu the kit draws ins
 menu bar.
 _Avoid_: Main menu, app menu (for the whole bar), commands
 
+**Window chrome**:
+The window's own buttons, which the platform draws over the app area, and the window's bright edge, which fade together
+by the rules of the buttons that open the sidebars. The Mac has both. It is one of the parts of the chrome, with the
+sidebars and those buttons.
+_Avoid_: Traffic lights, title bar, window controls
+
 **New note control**:
 The control at the end of a notebook view that makes a new note. Under a mouse it shows inside the last note's
 bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook

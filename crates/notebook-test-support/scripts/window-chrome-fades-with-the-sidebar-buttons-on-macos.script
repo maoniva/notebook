@@ -103,3 +103,23 @@ refresh
 wait 200 ms
 refresh
 expect window chrome opacities 0.5, 1
+
+# Each change costs the host a new shadow, so the app asks once a frame, however many events come between two frames.
+move pointer to 600 400
+wait 400 ms
+refresh
+expect window chrome opacities 0.3
+move pointer to 41 26
+wait 200 ms
+refresh
+expect window chrome opacities 0.65
+wait 20 ms
+move pointer to 42 26
+wait 20 ms
+move pointer to 43 26
+wait 20 ms
+move pointer to 44 26
+expect window chrome opacities none
+wait 140 ms
+refresh
+expect window chrome opacities 1

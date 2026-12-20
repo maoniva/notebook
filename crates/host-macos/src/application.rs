@@ -109,14 +109,14 @@ define_class!(
         fn window_will_enter_full_screen(&self, _notification: &NSNotification) {
             if let Some(window) = self.ivars().window.get() {
                 window.setToolbar(None);
-                window.show_chrome_again();
+                window.apply_chrome_opacity_again();
             }
         }
 
         #[unsafe(method(windowDidEnterFullScreen:))]
         fn window_did_enter_full_screen(&self, _notification: &NSNotification) {
             if let Some(window) = self.ivars().window.get() {
-                window.show_chrome_again();
+                window.apply_chrome_opacity_again();
             }
         }
 
@@ -171,6 +171,7 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
     application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     application.setMainMenu(Some(&main_menu(mtm, &quit_title)));
     application.run();
+    delegate.stop_watching_voiceover();
     delegate
         .ivars()
         .graphics_card_unavailable
@@ -343,7 +344,7 @@ impl AppDelegate {
 
     fn watch_voiceover(&self) {
         // SAFETY: the delegate answers `observeValueForKeyPath:ofObject:change:context:`, observes nothing else, and
-        // lives until the program ends, and the context is null.
+        // is kept by `run` until it has called `stop_watching_voiceover`, and the context is null.
         unsafe {
             NSWorkspace::sharedWorkspace().addObserver_forKeyPath_options_context(
                 self,
@@ -354,10 +355,22 @@ impl AppDelegate {
         }
     }
 
+    fn stop_watching_voiceover(&self) {
+        if self.ivars().window.get().is_none() {
+            return;
+        }
+        // SAFETY: a delegate that holds its window began observing this key path as it opened the window, with no
+        // context, and stops once, after the event loop has ended.
+        unsafe {
+            NSWorkspace::sharedWorkspace()
+                .removeObserver_forKeyPath(self, ns_string!("voiceOverEnabled"));
+        }
+    }
+
     fn show_empty_window_toolbar_again(&self) {
         if let Some(window) = self.ivars().window.get() {
             show_empty_window_toolbar(window, self.mtm());
-            window.show_chrome_again();
+            window.apply_chrome_opacity_again();
         }
     }
 

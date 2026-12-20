@@ -73,7 +73,7 @@ impl HostWindow {
 
     /// Gives the window's own buttons and its edge their opacity again, after a change to the title bar that may have
     /// made their views anew.
-    pub fn show_chrome_again(&self) {
+    pub fn apply_chrome_opacity_again(&self) {
         self.change_chrome(|_| {});
     }
 
@@ -143,6 +143,14 @@ impl HostWindow {
             }
         }
         None
+    }
+}
+
+/// Draws the own buttons and the edge of `window`, which [`make_window`](crate::parts::make_window) made, this opaque,
+/// from 0 to 1.
+pub fn set_window_chrome_opacity(window: &NSWindow, opacity: f32) {
+    if let Some(window) = window.downcast_ref::<HostWindow>() {
+        window.set_chrome_opacity(opacity);
     }
 }
 

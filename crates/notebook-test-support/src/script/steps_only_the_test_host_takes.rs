@@ -27,7 +27,8 @@ impl Step {
             | Self::Sidebar(
                 SidebarStep::WindowGrowth(_)
                 | SidebarStep::WidestAppArea(_)
-                | SidebarStep::FullScreen(_),
+                | SidebarStep::EnterFullScreen
+                | SidebarStep::LeaveFullScreen,
             )
             | Self::MenuBar(MenuBarStep::Choose(_))
             | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. })

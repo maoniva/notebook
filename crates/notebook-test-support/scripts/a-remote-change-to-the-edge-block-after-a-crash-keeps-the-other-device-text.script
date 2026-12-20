@@ -71,6 +71,7 @@ on A: refresh
 on A: wait 50 ms
 on A: type " a4."
 on A: refresh
+# The typing hides the chrome, whose fade ends in a frame of its own.
 on A: wait 800 ms
 on A: refresh
 on B: wait 800 ms
