@@ -305,6 +305,10 @@ pub struct ControlSizes {
     pub form_label_gap: u16,
     /// The room between a form group's title and its first row.
     pub form_title_gap: u16,
+    /// The height of a choice, and of its track.
+    pub choice_height: u16,
+    /// The width of each segment of a choice.
+    pub choice_segment_width: u16,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {

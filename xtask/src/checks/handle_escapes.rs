@@ -52,6 +52,7 @@ const KIT_ONLY_CALLS: &[&str] = &[
     "derived_for_kit",
     "get_untracked_for_kit",
     "set_up_in_scope_for_kit",
+    "on_key_for_kit",
 ];
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {

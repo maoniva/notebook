@@ -45,6 +45,26 @@ pub fn bar_segmented_control<A: 'static>(
     segments: Vec<BarSegment<A>>,
 ) -> View<A> {
     let segment_count = segments.len();
+    segmented_control(theme, chosen, showing, segment_count, move |chosen| {
+        segments
+            .into_iter()
+            .enumerate()
+            .map(|(index, segment)| {
+                let on = derived_for_kit("segment is chosen", move || chosen.get() == Some(index));
+                bar_button(segment.name, theme, segment.content, on, true)
+                    .on_release(segment.action)
+            })
+            .collect()
+    })
+}
+
+pub fn segmented_control<A: 'static>(
+    theme: impl Property<Theme> + Copy,
+    chosen: impl Property<Option<usize>> + Copy,
+    showing: impl Property<u32> + Copy,
+    segment_count: usize,
+    segments: impl FnOnce(Derived<Option<usize>>) -> Vec<View<A>>,
+) -> View<A> {
     let chosen = derived_for_kit("chosen segment", move || {
         chosen.read_with(|chosen| chosen.filter(|index| *index < segment_count))
     });
@@ -56,10 +76,7 @@ pub fn bar_segmented_control<A: 'static>(
         RaisedFillValues { chosen, showing },
         segment_count,
     )];
-    children.extend(segments.into_iter().enumerate().map(|(index, segment)| {
-        let on = derived_for_kit("segment is chosen", move || chosen.get() == Some(index));
-        bar_button(segment.name, theme, segment.content, on, true).on_release(segment.action)
-    }));
+    children.extend(segments(chosen));
     row(children)
         .named("segmented control")
         .style_from(theme, |theme| Style {

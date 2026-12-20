@@ -119,7 +119,7 @@ impl KeyboardFocus {
     }
 
     /// Moves the focus if `key` is one that moves it between `controls`, and says whether it took the key; Tab with no
-    /// stop to move to is not taken.
+    /// stop to move to is not taken, nor Left and Right in a group of segments alone, which are its own.
     pub fn handle_key(&mut self, key: &KeyEvent, controls: &ControlDescriptions) -> bool {
         match FocusKey::of(key) {
             Some(FocusKey::AmongStops {
@@ -244,13 +244,11 @@ impl KeyboardFocus {
         else {
             return false;
         };
-        let parts: Vec<ControlId> = all
-            .iter()
-            .filter(|description| {
-                description.parent == Some(group)
-                    && is_stop(description)
-                    && shows_some_area(description)
-            })
+        if holds_segments_alone(group, all) {
+            return false;
+        }
+        let parts: Vec<ControlId> = parts_of(group, all)
+            .filter(|description| is_stop(description) && shows_some_area(description))
             .map(|description| description.id)
             .collect();
         let to = match (
@@ -344,14 +342,24 @@ const fn is_stop(description: &ControlDescription) -> bool {
     }
 }
 
+fn parts_of(
+    group: ControlId,
+    all: &[ControlDescription],
+) -> impl Iterator<Item = &ControlDescription> {
+    all.iter()
+        .filter(move |description| description.parent == Some(group))
+}
+
+fn holds_segments_alone(group: ControlId, all: &[ControlDescription]) -> bool {
+    let mut parts = parts_of(group, all).peekable();
+    parts.peek().is_some() && parts.all(|part| part.role == Role::Segment)
+}
+
 fn is_group_of_buttons(group: &ControlDescription, all: &[ControlDescription]) -> bool {
     if group.role != Role::Group {
         return false;
     }
-    let mut parts = all
-        .iter()
-        .filter(|description| description.parent == Some(group.id))
-        .peekable();
+    let mut parts = parts_of(group.id, all).peekable();
     parts.peek().is_some()
         && parts.all(|part| matches!(part.role, Role::Button | Role::Segment | Role::MenuButton))
 }
