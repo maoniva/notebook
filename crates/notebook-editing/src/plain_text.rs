@@ -2,15 +2,17 @@ use notebook_model::{Block, Fragment, FragmentBlock, Indent, Kind};
 
 const TAB: char = '\t';
 
-const LIST_HEADS_WRITTEN: [(Kind, &str); 4] = [
-    (Kind::Bullet, "- "),
+const LIST_HEADS_WRITTEN: [(Kind, &str); 5] = [
+    (Kind::Bullet, "• "),
+    (Kind::Dash, "- "),
     (Kind::Numbered, "1. "),
     (Kind::Checkbox { checked: false }, "[ ] "),
     (Kind::Checkbox { checked: true }, "[x] "),
 ];
 
-const LIST_HEADS_READ: [(&str, Kind); 4] = [
-    ("- ", Kind::Bullet),
+const LIST_HEADS_READ: [(&str, Kind); 5] = [
+    ("- ", Kind::Dash),
+    ("• ", Kind::Bullet),
     ("* ", Kind::Bullet),
     ("[ ] ", Kind::Checkbox { checked: false }),
     ("[x] ", Kind::Checkbox { checked: true }),
@@ -20,9 +22,9 @@ const LIST_HEADS_READ: [(&str, Kind); 4] = [
 ///
 /// A fragment of one block is its text alone, so copying part of a block gives just that text. A fragment of more
 /// blocks is one line for each block, with a line break between each two: a tab for each step of the block's
-/// indent, then for a list item its head, `- ` for a bullet, `1. ` for a numbered item, and `[ ] ` or `[x] ` for a
-/// checkbox list item, unchecked or checked, then its text. Headings and body text have no head, and formats are
-/// not written.
+/// indent, then for a list item its head, `• ` for a bullet, `- ` for a dash, `1. ` for a numbered item, and `[ ] ` or
+/// `[x] ` for a checkbox list item, unchecked or checked, then its text. Headings and body text have no head, and
+/// formats are not written.
 #[must_use]
 pub fn fragment_plain_text(fragment: &Fragment) -> String {
     match fragment.blocks() {
@@ -49,8 +51,8 @@ fn plain_text_line(block: &FragmentBlock) -> String {
 /// Text of one line is one body block holding the line as it is. Text of more lines, split at `\r\n` and at each
 /// of [`Block::LINE_BREAKS`], is one block for each line, a line break at the end making an empty block after the last line. Each tab at
 /// a line's start is a step of the block's indent, up to the deepest, and a head after the tabs makes the block a
-/// list item and is not kept in its text: `- ` or `* ` a bullet, a number and `. ` a numbered item, and `[ ] ` or
-/// `[x] ` a checkbox list item, unchecked or checked. A line with no head is body text. NUL characters are dropped,
+/// list item and is not kept in its text: `- ` a dash, `* ` or `• ` a bullet, a number and `. ` a numbered item, and
+/// `[ ] ` or `[x] ` a checkbox list item, unchecked or checked. A line with no head is body text. NUL characters are dropped,
 /// and nothing is formatted.
 #[must_use]
 pub fn fragment_from_plain_text(text: &str) -> Option<Fragment> {

@@ -173,6 +173,7 @@ pub const OWN_CONTROL_NAMES: &[&str] = &["list", "more", OPEN_EDIT_MENU];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NextList {
     Bullet,
+    Dash,
     Numbered,
     Checkbox,
     None,
@@ -181,7 +182,8 @@ pub enum NextList {
 impl NextList {
     pub fn after(kind: Option<Kind>) -> Self {
         match kind.map(Kind::unchecked) {
-            Some(Kind::Bullet) => Self::Numbered,
+            Some(Kind::Bullet) => Self::Dash,
+            Some(Kind::Dash) => Self::Numbered,
             Some(Kind::Numbered) => Self::Checkbox,
             Some(Kind::Checkbox { .. }) => Self::None,
             _ => Self::Bullet,
@@ -191,6 +193,7 @@ impl NextList {
     pub const fn picture(self) -> Picture {
         match self {
             Self::Bullet => pictures::BULLET_LIST,
+            Self::Dash => pictures::DASH_LIST,
             Self::Numbered => pictures::NUMBERED_LIST,
             Self::Checkbox => pictures::CHECKBOX_LIST,
             Self::None => pictures::NO_LIST,
@@ -200,6 +203,7 @@ impl NextList {
     pub const fn action(self) -> NamedAction {
         match self {
             Self::Bullet => NamedAction::ToggleListKind(Kind::Bullet),
+            Self::Dash => NamedAction::ToggleListKind(Kind::Dash),
             Self::Numbered => NamedAction::ToggleListKind(Kind::Numbered),
             Self::Checkbox => NamedAction::ToggleListKind(Kind::Checkbox { checked: false }),
             Self::None => NamedAction::SetKind(Kind::Body),
@@ -209,6 +213,7 @@ impl NextList {
     pub const fn described(self) -> &'static str {
         match self {
             Self::Bullet => "list next bullet",
+            Self::Dash => "list next dash",
             Self::Numbered => "list next numbered",
             Self::Checkbox => "list next checkbox",
             Self::None => "list next none",

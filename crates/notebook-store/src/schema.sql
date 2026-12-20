@@ -34,7 +34,7 @@ CREATE TABLE blocks (
     id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
     note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
     order_key BLOB NOT NULL CHECK (length(order_key) > 0 AND substr(order_key, -1) <> x'00'),
-    kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 5),
+    kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 6),
     checkbox_checked INTEGER NOT NULL DEFAULT 0 CHECK (checkbox_checked IN (0, 1) AND (checkbox_checked = 0 OR kind = 5)),
     indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
     text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),

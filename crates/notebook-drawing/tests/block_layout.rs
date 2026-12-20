@@ -76,6 +76,7 @@ fn a_small_heading_is_set_between_body_and_large_heading() {
 #[test]
 fn a_list_items_text_sits_one_indent_step_right_with_its_marker_in_that_step() {
     let bullet = shape(&laid_out(&block(Kind::Bullet, 0, SAMPLE), None));
+    let dash = shape(&laid_out(&block(Kind::Dash, 0, SAMPLE), None));
     let numbered = shape(&laid_out(&block(Kind::Numbered, 0, SAMPLE), Some(1)));
     let checkbox = shape(&laid_out(
         &block(Kind::Checkbox { checked: true }, 0, SAMPLE),
@@ -86,6 +87,7 @@ fn a_list_items_text_sits_one_indent_step_right_with_its_marker_in_that_step() {
         bullet,
         (4 * 26 + 8, 28, 0, vec![0..33, 33..75, 75..109, 109..134])
     );
+    assert_eq!(dash, bullet);
     assert_eq!(numbered, bullet);
     assert_eq!(checkbox, bullet);
 }
