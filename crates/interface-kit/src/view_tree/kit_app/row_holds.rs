@@ -131,27 +131,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 true
             }
             PointerPhase::Up | PointerPhase::Cancel => {
-                self.take_row_hold();
-                let lifted = pointer.phase == PointerPhase::Up;
-                if let Some(list) = self.tree.list_of_path(hold.list) {
-                    if list.swiping().swipes() {
-                        let acts = list.swiping().end(pointer, lifted, time);
-                        if let Some(action) = acts.and_then(|key| list.swipe_action(key)) {
-                            self.requests.send(action);
-                        }
-                        return true;
-                    }
-                    list.swiping().forget_unstarted();
-                }
-                if lifted
-                    && hold.over
-                    && let Some(target) = self
-                        .tree
-                        .press_target_at(pointer.position)
-                        .filter(|target| Some(target.path) == hold.target)
-                {
-                    self.requests.press(target.action.clone(), target.haptic);
-                }
+                self.end_row_hold(&hold, pointer, time);
                 true
             }
             PointerPhase::Leave => {
@@ -159,6 +139,30 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 false
             }
             PointerPhase::Down => false,
+        }
+    }
+
+    fn end_row_hold(&mut self, hold: &RowHold, pointer: &PointerEvent, time: HostTime) {
+        self.take_row_hold();
+        let lifted = pointer.phase == PointerPhase::Up;
+        if let Some(list) = self.tree.list_of_path(hold.list) {
+            if list.swiping().swipes() {
+                let acts = list.swiping().end(pointer, lifted, time);
+                if let Some(action) = acts.and_then(|key| list.swipe_action(key)) {
+                    self.requests.send(action);
+                }
+                return;
+            }
+            list.swiping().forget_unstarted();
+        }
+        if lifted
+            && hold.over
+            && let Some(target) = self
+                .tree
+                .press_target_at(pointer.position)
+                .filter(|target| Some(target.path) == hold.target)
+        {
+            self.requests.press(target.action.clone(), target.haptic);
         }
     }
 
