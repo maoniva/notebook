@@ -1,0 +1,46 @@
+# Each group of the kit's form is described as a group labelled by its title, holding its rows' labels and views in
+# order. Tab visits each row's view once, in order, and Shift-Tab goes back. A hidden row takes no room and is not
+# described; a press on "Show Nickname" shows it below its row, and Tab then visits its view in its place, while
+# the focus stays where it was.
+controls form
+host linux desktop
+app area 600 by 400
+
+refresh
+expect group "Profile" holds text "Name", text field "Name", text "More", button "Show Nickname"
+expect group "Layout" holds text "Wide", button "Wide", button "Across"
+expect no text "Nickname"
+expect no text field "Nickname"
+
+press key tab
+expect focus on text field "Name"
+press key tab
+expect focus on button "Show Nickname"
+press key tab
+expect focus on button "Wide"
+press key tab
+expect focus on button "Across"
+press key shift tab
+expect focus on button "Wide"
+
+click button "Show Nickname"
+refresh
+expect group "Profile" at 0 0, 600 by 146
+expect group "Profile" holds text "Name", text field "Name", text "More", button "Hide Nickname", text "Nickname", text field "Nickname"
+expect text "Nickname" in group "Profile" at 16 119, 68 by 18
+expect text field "Nickname" at 384 114, 200 by 28
+expect group "Layout" at 0 146, 600 by 110
+expect button "Wide" at 284 188, 300 by 28
+
+press key shift tab
+expect focus on text field "Nickname"
+press key shift tab
+expect focus on button "Hide Nickname"
+press key tab
+press key tab
+expect focus on button "Wide"
+
+click button "Hide Nickname"
+refresh
+expect no text field "Nickname"
+expect group "Layout" at 0 110, 600 by 110
