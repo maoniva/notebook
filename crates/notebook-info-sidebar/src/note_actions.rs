@@ -4,7 +4,7 @@ use interface_kit::{
     DialogButton, DialogButtonKind, DialogContent, MenuContent, MenuFrom, MenuItem, MenuShown,
     Weekday,
 };
-use notebook_model::{NoteId, Time, TimeZone, date_with_year_words, day_words};
+use notebook_model::{NoteId, Time, TimeZone, date_with_year_words, written_day_with_year_words};
 
 const NOTE_ACTIONS_MENU: ControlId = ControlId::new("note actions menu", 0);
 const WRITTEN_DATE_CALENDAR: ControlId = ControlId::new("written date calendar", 0);
@@ -112,10 +112,9 @@ impl NoteActionsOverlay {
     #[must_use]
     pub fn menu(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
         let zone = &opening.time_zone;
-        let written_words = dates.written.map_or_else(
-            || "None".to_owned(),
-            |day| day_words(i64::from(day), opening.now, zone, true),
-        );
+        let written_words = dates
+            .written
+            .map_or_else(|| "None".to_owned(), written_day_with_year_words);
         let mut items = vec![MenuItem::item(
             NoteActionsItem::SetWrittenDate,
             "Set Written Date",
@@ -212,18 +211,12 @@ pub const WRITTEN_DATE_SET: u32 = 1;
 /// in English with weeks from Sunday (`docs/not-yet.md`).
 #[must_use]
 pub fn written_date_calendar(dates: NoteDates, now: Time, zone: &TimeZone) -> CalendarContent {
-    let chosen = dates
-        .written
-        .unwrap_or_else(|| day_since_epoch(zone.day_of(dates.created)));
+    let chosen = dates.written.unwrap_or_else(|| zone.day_of(dates.created));
     CalendarContent {
         id: WRITTEN_DATE_CALENDAR,
         label: WRITTEN_DATE_LABEL.to_owned(),
         chosen: CalendarDay::from_days_since_epoch(chosen),
-        today: CalendarDay::from_days_since_epoch(day_since_epoch(zone.day_of(now))),
+        today: CalendarDay::from_days_since_epoch(zone.day_of(now)),
         words: CALENDAR_WORDS,
     }
-}
-
-fn day_since_epoch(day: i64) -> i32 {
-    i32::try_from(day).unwrap_or(0)
 }

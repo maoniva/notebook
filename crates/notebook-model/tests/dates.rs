@@ -1,6 +1,6 @@
 use notebook_model::{
     LocalTime, Time, TimeZone, TimeZoneChange, date_and_time_words, date_with_year_words,
-    day_words, how_long_ago_words, time_or_day_words,
+    how_long_ago_words, time_or_day_words, written_day_with_year_words, written_day_words,
 };
 
 const HOUR: i64 = 3_600;
@@ -34,7 +34,7 @@ const fn seconds_after(time: Time, seconds: i64) -> Time {
     Time::from_unix_millis(time.unix_millis() + seconds * 1000)
 }
 
-const fn local(day: i64, hour: u8, minute: u8) -> LocalTime {
+const fn local(day: i32, hour: u8, minute: u8) -> LocalTime {
     LocalTime { day, hour, minute }
 }
 
@@ -97,12 +97,33 @@ fn a_time_is_written_in_the_zone() {
 fn a_written_day_reads_the_same_in_every_zone() {
     let first_of_march_2024 = 19_783;
     let words = [&TimeZone::UTC, &new_york(), &tokyo()]
-        .map(|zone| day_words(first_of_march_2024, NOON_22_NOVEMBER_2026, zone, false));
+        .map(|zone| written_day_words(first_of_march_2024, NOON_22_NOVEMBER_2026, zone));
     assert_eq!(words, ["Mar 1, 2024", "Mar 1, 2024", "Mar 1, 2024"]);
     let today = 20_779;
     let words = [&TimeZone::UTC, &new_york(), &tokyo()]
-        .map(|zone| day_words(today, NOON_22_NOVEMBER_2026, zone, false));
+        .map(|zone| written_day_words(today, NOON_22_NOVEMBER_2026, zone));
     assert_eq!(words, ["Nov 22", "Nov 22", "Nov 22"]);
+    assert_eq!(written_day_with_year_words(today), "Nov 22, 2026");
+}
+
+#[test]
+fn the_hour_goes_back_by_one_across_the_change_back_from_summer_time() {
+    let zone = new_york();
+    let first_sunday_of_november_2026_at_six = Time::from_unix_millis(1_793_512_800_000);
+    let just_before = zone.local_time(seconds_after(first_sunday_of_november_2026_at_six, -60));
+    let at_the_change = zone.local_time(first_sunday_of_november_2026_at_six);
+    assert_eq!(just_before, local(20_758, 1, 59));
+    assert_eq!(at_the_change, local(20_758, 1, 0));
+}
+
+#[test]
+fn a_time_before_1970_reads_its_day_and_hour() {
+    let moon_landing = Time::from_unix_millis(-14_182_980_000);
+    assert_eq!(TimeZone::UTC.local_time(moon_landing), local(-165, 20, 17));
+    assert_eq!(
+        date_with_year_words(moon_landing, &new_york()),
+        "Jul 20, 1969 at 3:17 PM"
+    );
 }
 
 #[test]

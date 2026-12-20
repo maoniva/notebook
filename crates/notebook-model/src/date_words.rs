@@ -1,8 +1,5 @@
+use crate::time_zone::{SECONDS_IN_A_DAY, SECONDS_IN_A_MINUTE, SECONDS_IN_AN_HOUR};
 use crate::{LocalTime, Time, TimeZone};
-
-const SECONDS_IN_A_MINUTE: i64 = 60;
-const SECONDS_IN_AN_HOUR: i64 = 3_600;
-const SECONDS_IN_A_DAY: i64 = 86_400;
 const LONG_UNITS: [(i64, &str); 4] = [
     (365 * SECONDS_IN_A_DAY, "year"),
     (30 * SECONDS_IN_A_DAY, "month"),
@@ -42,20 +39,15 @@ pub fn how_long_ago_words(date: Time, now: Time) -> String {
 pub fn date_and_time_words(date: Time, now: Time, zone: &TimeZone) -> String {
     let local = zone.local_time(date);
     let date_day = CivilDay::of(local.day);
-    let time = clock_words(local);
     if date_day.year == CivilDay::of(zone.day_of(now)).year {
         format!(
-            "{} {}, {time}",
-            date_day.month_name(),
-            date_day.day_of_month
-        )
-    } else {
-        format!(
-            "{} {}, {} at {time}",
+            "{} {}, {}",
             date_day.month_name(),
             date_day.day_of_month,
-            date_day.year
+            clock_words(local)
         )
+    } else {
+        date_with_year_words(date, zone)
     }
 }
 
@@ -63,44 +55,44 @@ pub fn date_and_time_words(date: Time, now: Time, zone: &TimeZone) -> String {
 #[must_use]
 pub fn date_with_year_words(date: Time, zone: &TimeZone) -> String {
     let local = zone.local_time(date);
-    let date_day = CivilDay::of(local.day);
     format!(
-        "{} {}, {} at {}",
-        date_day.month_name(),
-        date_day.day_of_month,
-        date_day.year,
+        "{} at {}",
+        CivilDay::of(local.day).with_year_words(),
         clock_words(local)
     )
 }
 
-/// A day, as days since the Unix epoch, in words, as "Dec 20".
-///
-/// The year follows when it is not the year of `now` in `zone`, or always when `with_year`, as "Dec 20, 2025". The
-/// day is a day already and is not moved by `zone`.
+/// A written day in words, as "Dec 20", with its year when it is not the year of `now` in `zone`, as
+/// "Dec 20, 2025". A written day is a day already and is not moved by `zone`.
 #[must_use]
-pub fn day_words(day: i64, now: Time, zone: &TimeZone, with_year: bool) -> String {
-    let civil_day = CivilDay::of(day);
-    if with_year || civil_day.year != CivilDay::of(zone.day_of(now)).year {
-        format!(
-            "{} {}, {}",
-            civil_day.month_name(),
-            civil_day.day_of_month,
-            civil_day.year
-        )
-    } else {
-        format!("{} {}", civil_day.month_name(), civil_day.day_of_month)
-    }
+pub fn written_day_words(day: i32, now: Time, zone: &TimeZone) -> String {
+    day_words(day, now, zone)
 }
 
-/// `time` in `zone` as its time alone, such as "3:42 PM", when it falls on the day of `now`, and otherwise as its day
-/// in [`day_words`], such as "Nov 22" or "Nov 22, 2025".
+/// A written day in words with its year always, as "Dec 20, 2026".
+#[must_use]
+pub fn written_day_with_year_words(day: i32) -> String {
+    CivilDay::of(day).with_year_words()
+}
+
+/// `time` in `zone` as its time alone, such as "3:42 PM", when it falls on the day of `now`, and otherwise as its
+/// day, such as "Nov 22" or "Nov 22, 2025".
 #[must_use]
 pub fn time_or_day_words(time: Time, now: Time, zone: &TimeZone) -> String {
     let local = zone.local_time(time);
     if local.day == zone.day_of(now) {
         clock_words(local)
     } else {
-        day_words(local.day, now, zone, false)
+        day_words(local.day, now, zone)
+    }
+}
+
+fn day_words(day: i32, now: Time, zone: &TimeZone) -> String {
+    let civil_day = CivilDay::of(day);
+    if civil_day.year == CivilDay::of(zone.day_of(now)).year {
+        format!("{} {}", civil_day.month_name(), civil_day.day_of_month)
+    } else {
+        civil_day.with_year_words()
     }
 }
 
@@ -120,8 +112,8 @@ struct CivilDay {
 }
 
 impl CivilDay {
-    const fn of(days_since_epoch: i64) -> Self {
-        let shifted = days_since_epoch + 719_468;
+    fn of(days_since_epoch: i32) -> Self {
+        let shifted = i64::from(days_since_epoch) + 719_468;
         let era = shifted.div_euclid(146_097);
         let day_of_era = shifted.rem_euclid(146_097);
         let year_of_era =
@@ -134,12 +126,16 @@ impl CivilDay {
         } else {
             month_from_march - 9
         };
-        let year = year_of_era + era * 400 + if month <= 2 { 1 } else { 0 };
+        let year = year_of_era + era * 400 + i64::from(month <= 2);
         Self {
             year,
             month,
             day_of_month,
         }
+    }
+
+    fn with_year_words(&self) -> String {
+        format!("{} {}, {}", self.month_name(), self.day_of_month, self.year)
     }
 
     fn month_name(&self) -> &'static str {

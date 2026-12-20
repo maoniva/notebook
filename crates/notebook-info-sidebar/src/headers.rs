@@ -2,7 +2,7 @@ use drawing::Colour;
 use geometry::{Point, Rect, Size};
 use interface_kit::Theme;
 use notebook_editor::DatesRead;
-use notebook_model::{NoteId, Time, TimeZone, day_words};
+use notebook_model::{NoteId, Time, TimeZone, written_day_words};
 
 use crate::dates::date_words;
 use crate::header_places::{HeaderRoom, NoteTextOnScreen, place_headers};
@@ -171,7 +171,7 @@ pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownH
                 },
                 |day| HeaderLine {
                     label: WRITTEN,
-                    date: day_words(i64::from(day), look.now, &look.time_zone, false),
+                    date: written_day_words(day, look.now, &look.time_zone),
                 },
             );
             Some(ShownHeader {

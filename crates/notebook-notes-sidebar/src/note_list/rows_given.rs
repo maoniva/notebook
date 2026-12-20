@@ -12,7 +12,7 @@ use crate::row_date::row_date_in_order;
 struct RowsLook {
     note_order: NoteOrder,
     time_zone: TimeZone,
-    day: i64,
+    day: i32,
     width: f32,
     deleted: bool,
 }
