@@ -12,9 +12,9 @@ checked against the code at `caa434c8`; the list of settings, the controls, the 
 rewritten; and the colours, the stepper, the switch and the swatch went to #200 and the phases that need them.
 
 The design is fresh (ADR 0001). The reading report "the Swift settings sheet" on #169 says how the Swift app behaved,
-`docs/research/appearance-settings-in-text-layout.md` on the branch `research/appearance-settings-in-text-layout`
-(#180) what each setting costs in the text layout, and `docs/research/macos-window-edge-and-system-font.md` what the
-platform's font is made of. Where this note agrees with the Swift app, the reason given here is the reason.
+`docs/research/appearance-settings-in-text-layout.md` (#180), brought here from its own branch, what each setting costs
+in the text layout, and `docs/research/macos-window-edge-and-system-font.md` what the platform's font is made of. Where
+this note agrees with the Swift app, the reason given here is the reason.
 
 ## Decision records it touches
 
@@ -25,7 +25,7 @@ No record is contradicted, so none is written. Each that this note leans on, and
 | ADR 0005, own text layout and drawing | The text layout environment grows by the settings that change a block's height ("What a saved note height is keyed by"), so "the same content in the same environment lays out the same" still holds. The platform's font is a file the host names, read and laid out by our code as the emoji font is, and nothing scans the system's fonts ("The platform's font"). |
 | ADR 0006, one host contract | Every difference goes through the contract as data: the settings platform, the platform's font files, the time zone, and a request that the host draw its own parts in the mode in effect ("What the host contract gains"). Shared code never compares the settings platform with a literal. |
 | ADR 0007, the platform queries our text | The note date is not text of the document the platform asks about. A selection that holds a note date is told to the platform as its text range alone ("The note date in a selection"). |
-| ADR 0014, one way to change the interface model | A setting changes only by applying an action, a slider's drag too ("How a change flows"). The settings in effect live in the open library, not in the interface model; the model gains whether the settings pane is open and loses the text size. |
+| ADR 0014, one way to change the interface model | A setting changes only by applying an action, a slider's drag too ("How a change flows"). The settings in effect live in the open library, not in the interface model; the model gains whether the settings pane is open and loses the text size. Scripts set a value only through the pane's views, as a person does, or as rows of the library file written before launch, and send no action, as ADR 0014's consequences ask ("Scripts"). A selection end at a hidden note date is read as its note's first text position, not moved, so nothing changes the model outside an action ("The note date in a selection"). |
 | ADR 0019 and ADR 0021 | The merge of settings lives in `notebook-merge`, which the engine calls; the panel, the form and the slider are functions on the kit's views, and the pane a set-up function in a screen crate. |
 
 ADR 0003 is not touched: a setting is not content of a notebook's text, so no change to one is an edit, a patch or an
@@ -36,7 +36,7 @@ undo step.
 `GLOSSARY.md` holds setting, reach, settings pane, theme, appearance mode, text width, text size, note spacing, note
 separator, note date, slider, appearance preview and selection end. These are for how the code is built:
 
-- **Holder**: what a setting's value belongs to, the library or one notebook.
+- **Settings holder**: what a setting's value belongs to, the library or one notebook.
 - **Synced value**: a value in the table that syncs. **Device value**: a value in the table that does not.
 - **Kept on this device**: said of a setting whose reach a device has narrowed to this device, by the flag of the
   spec.
@@ -65,8 +65,10 @@ separator, note date, slider, appearance preview and selection end. These are fo
 
 ## The settings
 
-Every setting has a name, fixed forever, built from `GLOSSARY.md`'s terms. The name is what storage and a record
-hold. The rows are in the spec's order, which is the pane's.
+Every setting has a name, fixed forever, built from `GLOSSARY.md`'s terms and plain words, never from a word an entry
+says to avoid: the space below a body block is `block_spacing`, since "paragraph" is the avoided word for a block, and
+the note separator's are `note_separator_*`, though both are labelled otherwise on screen. The name is what storage and
+a record hold. The rows are in the spec's order, which is the pane's.
 
 | Name | On screen | Stored as | Range | Default | Reach |
 |---|---|---|---|---|---|
@@ -76,13 +78,13 @@ hold. The rows are in the spec's order, which is the pane's.
 | `text_size` | Font size | whole pixels | 10 to 32 | the host's `body_text_size`: 13 on the Mac and Linux, 17 on the iPhone | this device |
 | `line_height` | Line height | ten-thousandths of the text size | 10000 to 25000 | 15294 | every device |
 | `text_width` | Note width | whole pixels | 400 to 1200 | 544 | every device |
-| `paragraph_spacing` | Paragraph spacing | ten-thousandths of a line | 0 to 10000 | 3077 | every device |
+| `block_spacing` | Paragraph spacing | ten-thousandths of a line | 0 to 10000 | 3077 | every device |
 | `first_line_indent` | First line indent | ten-thousandths of the width of the digit 0 | 0 to 100000 | 0 | every device |
 | `list_item_spacing` | List item spacing | ten-thousandths of a line | 0 to 10000 | 3077 | every device |
 | `note_spacing` | Note spacing | ten-thousandths of the room a margin can take | 0 to 10000 | 10000 | every device |
 | `note_separator_opacity` | Divider opacity | ten-thousandths | 0 to 10000 | 10000 | every device |
 | `note_separator_width` | Divider width | ten-thousandths of the way from 40 pixels to the text column's width | 0 to 10000 | 10000 | every device |
-| `note_date` | Show | text: `none`, `written`, `modified` | those three | `none` | every device |
+| `note_date_shown` | Show | text: `none`, `written`, `modified` | those three | `none` | every device |
 | `note_date_format` | Format | text: a pattern of Unicode's date codes | 1 to 64 bytes that read as a pattern | `MMMM d, yyyy` | every device |
 | `note_date_opacity` | Opacity | ten-thousandths | 0 to 10000 | 6000 | every device |
 | `note_date_size` | Size | ten-thousandths of the way from body text to a large heading | 0 to 10000 | 0 | every device |
@@ -103,8 +105,8 @@ A notebook may hold a value of every setting but `appearance_mode`.
   `line_height`, reads as the default. A pattern that does not read reads as the default pattern. Either way the
   stored value stays until the person changes it, so a value from a newer build that offers more survives an older
   one.
-- **The defaults are today's look.** With every setting at its default and `note_date` `none`, every block top, line
-  height, margin, colour and saved note height is what it was before this phase.
+- **The defaults are today's look.** With every setting at its default and `note_date_shown` `none`, every block top,
+  line height, margin, colour and saved note height is what it was before this phase.
 - **The weight's default is 400 on every platform**, which is what body text is today; it stays a setting of the
   reach each platform, so a weight chosen on the iPhone leaves the Mac's alone. The text size's default differs by
   platform, so it comes from the host, as it does today.
@@ -130,16 +132,21 @@ and rounded once, at the end:
 |---|---|
 | A kind's font size | the text size / 17 |
 | A kind's line height | the text size / 17, and `line_height` / 15294 |
-| Body text's space below, after a block that is not a list item followed by one | the text size / 17, and `paragraph_spacing` / 3077 |
-| Body text's space below, between two list items that follow one another | the text size / 17, and `list_item_spacing` / 3077 |
+| Body text's space below, after a block that is not a list item followed by one | the text size / 17, `line_height` / 15294, and `block_spacing` / 3077 |
+| Body text's space below, between two list items that follow one another | the text size / 17, `line_height` / 15294, and `list_item_spacing` / 3077 |
 | A heading's space above and below, a section break, the indent step, the marker gap, the checkbox | the text size / 17 |
 
 - **At its default a factor is exactly 1**, so the defaults give today's pixels at every text size whatever the
-  rounding. A whole line, 10000, of either spacing is 8 × 10000 / 3077 = 26 pixels of the table, a line.
+  rounding.
+- **A line**, wherever the note counts in lines, is body text's line height in effect before rounding: the text size
+  × `line_height` / 10000. A whole line, 10000, of either spacing is 8 × 10000 / 3077 = 26 pixels of the table scaled
+  by the same factors as body text's line height, so it is a line at every line height. The note date's space below
+  and note spacing's one line at 0 count the same line.
 - **Headings keep their proportions to body text** in size and in line height, since the same factors scale them.
-  The space above and below a heading stays as it is: it sets a heading apart and is not the gap between paragraphs.
+  The space above and below a heading stays as it is: it sets a heading apart and is not the gap between blocks.
 - **List item spacing** is the space between two list items that follow one another, child blocks between them
-  included. Paragraph spacing is the space after every other body block, and after a list's last item.
+  included. `block_spacing`, "Paragraph spacing" on screen, is the space after every other body block, and after a
+  list's last item.
 - **The first line indent** moves in the first line of a body block at indent 0 by `first_line_indent` / 10000 of the
   advance of the digit 0 in the font and weight in effect at the text size, rounded to a whole pixel. Headings, list
   items, a body block under a list item and a section break have none. `text-layout`'s paragraph style gains a first
@@ -149,8 +156,10 @@ and rounded once, at the end:
   has. A font without all three weights, EB Garamond, whose weights start at 400, is laid out at 400, and the stored
   weight is left as it is.
 - **The text width** replaces `LONGEST_TEXT_WIDTH`: the text column is `text_width` wide, or the room less a side
-  margin on each side where that is narrower. Where the primary pointer is a finger the text column is the room, the
-  setting is not read, and its synced value is left as it is.
+  margin on each side where that is narrower, on every host. Where the primary pointer is a finger the row is not
+  shown, but the width in effect still caps the column, so an iPhone in landscape or a wide touch screen keeps
+  today's column of 544 at the default, and a width chosen on the Mac reaches it as every other setting of its reach
+  does.
 - **Note spacing.** Each margin of a note view is one line of body text at 0, what it is today at 10000, and evenly
   in between: `line + note_spacing / 10000 × (today's margin − line)`, rounded. Today's margin still depends on the
   viewport's height and the note's (`notebook-view`, `NoteViewMargins`). The new note control, the margins' clicks and
@@ -176,14 +185,16 @@ The interface, as a starting point for the ticket that builds it; the split of w
 /// One setting the app knows: a constant of this crate.
 pub struct Setting { /* name, reach, default, range, whether a notebook may hold one */ }
 pub enum Reach { EveryDevice, EachPlatform, ThisDevice }
-pub enum Holder { Library, Notebook(NotebookId) }
+pub enum SettingsHolder { Library, Notebook(NotebookId) }
 
 /// What the host says of the device: the settings platform and the defaults that differ by platform.
-pub struct DeviceFacts { pub settings_platform: String, pub body_text_size: u16 }
+pub struct SettingsDeviceFacts { pub settings_platform: SettingsPlatform, pub body_text_size: u16 }
+/// The settings platform, a name such as `macos` that no shared code compares with a literal.
+pub struct SettingsPlatform(&'static str);
 
 /// Every value a library file holds, as read at launch.
 impl Settings {
-    pub fn from_stored(stored: StoredSettings, device: DeviceFacts) -> Self;
+    pub fn from_stored(stored: StoredSettings, device: SettingsDeviceFacts) -> Self;
     /// Every setting in effect in a notebook: the notebook's, else the library's, else the default, read into range.
     pub fn in_effect(&self, notebook: NotebookId) -> SettingsInEffect;
     /// The library's own value, which the settings pane shows and writes.
@@ -191,12 +202,12 @@ impl Settings {
     /// Makes one change, and says what to write: nothing for a change that is not settled.
     pub fn change(&mut self, change: SettingChange, time: Time) -> SettingWrites;
     /// Takes in a holder's synced entries as storage wrote them from another device.
-    pub fn take_remote(&mut self, holder: Holder, entries: SyncedSettings);
+    pub fn take_remote(&mut self, holder: SettingsHolder, entries: SyncedSettings);
 }
 
 pub enum SettingChange {
-    Set { holder: Holder, setting: &'static Setting, value: SettingValue, settled: bool },
-    Clear { holder: Holder, setting: &'static Setting },
+    Set { holder: SettingsHolder, setting: &'static Setting, value: SettingValue, settled: bool },
+    Clear { holder: SettingsHolder, setting: &'static Setting },
     ResetAppearance,
     KeepOnThisDevice { setting: &'static Setting, kept: bool },
 }
@@ -538,15 +549,17 @@ The stepper, the switch and the swatch of the November note are not built; the p
 
 ## The settings pane
 
-`notebook-settings-pane`, a screen crate under rule 12 and the blocking-work rule: a set-up function that returns the
+`notebook-settings-pane`, a screen crate under rule 27, on screen code, and rule 28, on blocking
+work, of `docs/architecture.md`: a set-up function that returns the
 kit's panel titled "Appearance", holding one form. `notebook-app` sets it up in the root's scope, hands it the settings
 in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
   Appearance at the end. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows
   Appearance alone, with no way to change page.
-- **Which row is which control.** Mode and Show are choices. Font is a choice of the fonts the host can draw: Inter
-  and EB Garamond everywhere, and System where the host names a font of its own. Weight is a choice, shown while the
+- **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on
+  every host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter
+  ("The platform's font"). Weight is a choice, shown while the
   chosen font has all three weights. Format is a menu row, whose Custom shows a text field, a live example and a key
   to the codes (#707). Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where
   the primary pointer is a finger. Opacity, Size, Format and Space below show only while Show is not None.
@@ -573,8 +586,9 @@ in effect, and applies the actions it names.
 | `ResetAppearance` | none | | Gives back the reset, after the dialog's confirmation |
 | `ChangeTextSize(change)` | as now | as now | "How a change flows" |
 
-Two more exist for scripts, and for the interfaces the spec leaves out: `SetSettingOf { holder, setting, value }`,
-whose value may be none to clear it, and `KeepSettingOnThisDevice { setting, kept }`.
+No action sets a notebook's value or keeps a setting on this device: no interface does, and scripts send no actions
+(ADR 0014). `SettingChange` holds the holder and the flag, so the interface for them, when it comes, adds its actions
+and nothing beneath them.
 
 - **The button** with a finger is a header button labelled "Appearance" in the notes sidebar's header. Under a mouse
   there is none.
@@ -588,17 +602,17 @@ whose value may be none to clear it, and `KeepSettingOnThisDevice { setting, kep
 
 ## The note date
 
-The note date (`GLOSSARY.md`) is drawn above a note's first block when `note_date` is not `none` (#706).
+The note date (`GLOSSARY.md`) is drawn above a note's first block when `note_date_shown` is not `none` (#706).
 
 - **Its words** are the note's written day, or the day of its modified time, in the format in effect, in English,
-  counted in the person's time zone (#705). The written day is a day already and is never moved by a zone.
+  counted in the person's time zone ("Dates"). The written day is a day already and is never moved by a zone.
 - **Its layout.** One line, at the text column's leading edge, in the font, weight and ink of body text at
   `note_date_opacity` / 10000 of the ink's opacity. Its size and its line height are body text's at 0 and a large
   heading's at 10000, each moved evenly by `note_date_size` and rounded, so its line height moves with its size in a
   heading's proportion. Below it lie `note_date_space_below` lines of body text. Words that do not fit are cut with an
   ellipsis; it never wraps.
 - **Its height** is part of the note view, above the note's first block and below the top margin: the glossary's
-  **Note height** gains it. Since it is one line, its words never change the height: only whether it shows, its size
+  **Note height** holds it. Since it is one line, its words never change the height: only whether it shows, its size
   and the space below do, and those enter what a saved note height is keyed by. An estimated note height adds it
   exactly. Edited following an edit, or Written following a written day set in the info sidebar, draws only.
 - **It is not text.** It is laid out by `notebook-drawing` from the note's dates and the settings, as a margin is, and
@@ -627,10 +641,29 @@ before every text position of its own note. In `notebook-model`, `Selection`'s a
 - **Copies.** Plain text and Markdown copies hold each selected date's words on a line of its own above its note's
   first copied block; in Markdown it is a paragraph of its own. The app's own clipboard format does not carry it, so a
   paste into Notebook leaves it out.
-- **When the date stops showing**, by a setting or a remote change, a selection end at the start of a date becomes
-  its note's first text position.
-- **`GLOSSARY.md`'s selection** gains the selection end: a selection lies between two selection ends, its anchor and
-  its head, and an end is a text position or the start of a note's date.
+- **When the date stops showing**, by a setting or a remote change, a selection end at the start of a date is read
+  as its note's first text position, and nothing changes the selection: the model changes only when an action is
+  applied (ADR 0014), and the next action that sets the selection replaces the end.
+- **`GLOSSARY.md`'s selection** holds the selection end: a selection lies between two selection ends, its anchor and
+  its head, and an end is a text position or the start of a note's date ("Selection end").
+
+## Dates
+
+Every date the app shows is the day and hour it was where the person is (#705). The host gives the time zone in
+`Preferences::time_zone` and gives it again when it changes ("What the host contract gains").
+
+- **Where.** The note date, the note list, the info sidebar's dates, Note Actions' Created and Edited, the
+  calendar's today, and the day shown for a note with no written day. The two ways of writing a date that exist,
+  `notebook-info-sidebar`'s `dates.rs` and the note list's, become one.
+- **The stored note order is unchanged.** A note with no written day is still placed by its created day in UTC
+  (`docs/design/storage.md`, "The note order"), so no row of a library file moves, and the row of `docs/not-yet.md`
+  for the written order's day stays. A written day a person set is a day, not a time, and reads the same in every
+  zone.
+- **A custom pattern** (#707) is read by Unicode's rules for the codes it offers: the spec's `EEEE`, `EEE`, `d`,
+  `MMMM`, `MMM`, `M`, `yy` and `yyyy`, and `MM` and `dd` ("The settings"). Words go in single quotes, as `'on' MMMM
+  d`, and two single quotes are one. Any other character but a letter stands for itself. A letter outside quotes that
+  is not a code, or a quote left open, makes the pattern one that does not read: it changes nothing, marks the field
+  with the reason, and a stored one reads as the default pattern.
 
 ## The platform's font
 
@@ -650,8 +683,9 @@ before every text position of its own note. In `notebook-model`, `Selection`'s a
   axis. `text-layout` sets the weight from the settings and the optical size from the paragraph's font size in
   pixels, kept within the axis, as Core Text sets it from the point size. Inter's optical size stays as it is today
   (`docs/not-yet.md`).
-- **Where the host names no file**, System is laid out and drawn as Inter, and the row says nothing of it. The test
-  host stands another bundled font in for it, so a script shows System differ from Inter.
+- **Where the host names no file**, as on Linux, System is still offered in the Font row and is laid out and drawn
+  as Inter, as the spec says; a library synced from the Mac with System shows System chosen. The test host stands
+  another bundled font in for it, so a script shows System differ from Inter.
 - **If it cannot be made right** on the Mac and in the simulator, System is left out of the row, its row goes in
   `docs/not-yet.md`, and the owner is told why. Nothing else in this note depends on it.
 - **EB Garamond** is bundled as a subset to what the bundled Inter covers, Latin and Latin Extended, upright and
@@ -664,7 +698,7 @@ before every text position of its own note. In `notebook-model`, `Selection`'s a
 A saved note height is keyed by its text layout environment: today `layout_environments`' `text_width`, `text_size`
 and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout library, the layout rules and the fonts.
 
-- **What enters it.** The font, the weight, the line height, the paragraph spacing, the list item spacing and the
+- **What enters it.** The font, the weight, the line height, the block spacing, the list item spacing and the
   first line indent, and of the note date whether it shows, its size and its space below. The text width and the text
   size already do. Not the note spacing, the separator's opacity and width, the note date's words, format and opacity,
   or the mode, since none changes a note height. Margins are not part of a note height.
@@ -678,8 +712,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
   the choice alone; if hashing EB Garamond's bytes moves the cold open, that part is worked out when the program is
   built. For System, the identity of the files the host names, their length and their first 4096 bytes as for the
   emoji font, is mixed in, read only when System is in effect, since an update of the system can change the font.
-- **The glossary's text layout environment** grows to "the width given to text, the text size, the fonts, the weight,
-  the line height, the spacings, the first line indent and the note date's height", with this ticket.
+- **The glossary's text layout environment** names each of them (`GLOSSARY.md`, "Text layout environment").
 - **A change of any of them lays out anew**, by the path a change of text size takes today: every paragraph layout is
   dropped and built again, and the place kept is the caret's block when the caret is in the viewport and the viewport
   anchor's otherwise. A slider's drag lays out at most once a frame.
@@ -692,7 +725,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 
 | Added | What it is | Each host |
 |---|---|---|
-| `HostAbilities::settings_platform: &'static str` | The name this host's each-platform settings travel under (#196) | `macos`, `ios`, `linux`; the test host whichever a script's `host` line names |
+| `HostAbilities::settings_platform: SettingsPlatform` | The name this host's each-platform settings travel under (#196) | `macos`, `ios`, `linux`; the test host whichever a script's `host` line names |
 | `HostAbilities::system_font_files: Option<SystemFontFiles>` | The upright and italic files of the platform's own font (#709) | macOS: `SFNS.ttf` and `SFNSItalic.ttf`, from `NSFont`'s URL attribute. iOS: the files UIKit's system font names. Linux: none |
 | `Preferences::time_zone` | What the app needs to turn a time into the person's local day and hour, with its changes over the year, sent again when it changes (#705) | The platform's zone; the test host's is set by a script |
 | `HostRequest::SetAppearance(Appearance)` | Draw what the platform draws itself in this mode: the keyboard, the edit menu, the title bar, a scroller (#199) | macOS: the window's appearance. iOS: the window's interface style. Linux: winit's theme |
@@ -709,16 +742,17 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 
 ## Scripts
 
-`docs/design/scripts.md` gains these with the tickets that need them. The steps that set what no interface sets apply
-the action of the same name, and only the test host takes them.
+`docs/design/scripts.md` gains these with the tickets that need them. No step sends an action (ADR 0014): a script
+changes a setting through the pane's views by the pointer, finger and key steps it has, and gives what no interface
+sets as scene lines that write rows into the library file before launch, as a library's notes are given today.
 
 | Line or step | Meaning |
 |---|---|
 | `host of <name> <host>`, `app area of <name> <w> by <h>` | Scene lines after `devices`: that device reports another host, or has another app area, than the scene's |
 | `time zone <zone>` | The test host's time zone, a scene line and a step |
-| `set setting <name> to <value>` | `SetSetting`, settled: the library's value, a number or text in quotes |
-| `set setting <name> of notebook "<notebook>" to <value>`, `clear setting <name> of notebook "<notebook>"` | `SetSettingOf` |
-| `keep setting <name> on this device`, `sync setting <name> again` | `KeepSettingOnThisDevice` |
+| `setting <name> <value>` | A scene line: the library's synced value, or device value for a setting on this device alone, a number or text in quotes, stored before launch |
+| `setting <name> of notebook "<notebook>" <value>` | A scene line: a notebook's synced value, stored before launch |
+| `setting <name> kept on this device` | A scene line: the flag, with the setting's values in effect copied into device values, as a change that keeps it would |
 | `expect setting <name> <value>` | The value in effect in the current notebook |
 | `expect library setting <name> <value>` | The library's own value |
 | `expect synced settings <holder>: <name> [on <platform>] <value> at <time>, ...` | The rows of `synced_settings` for the library or a notebook, as stored, a cleared value written `none`; `expect synced settings <holder>: none` |
@@ -752,6 +786,12 @@ By the spec's testing decisions, through the highest seam that shows each:
   value arrives; a record from a build that knows a setting this one does not, kept and pushed back whole.
 - **`livetree task speed`** and **`livetree task end-to-end`**, as the spec says. The Mac and the simulator run the
   scripts when the Mac is free.
+
+## What `docs/architecture.md` gains
+
+- #195 adds `notebook-settings` and `notebook-settings-pane` to the crate table, the layer picture and `layers.toml`.
+- #202 and #709 bring the `text-layout` row and the launch path in step: with System in effect at launch, the two
+  files the host names are read beside the emoji font.
 
 ## Rows for `docs/not-yet.md`
 
@@ -807,9 +847,9 @@ Each is added by the ticket that leaves it out.
 | #704 | Note spacing and the divider | "How an amount becomes pixels", note spacing and the note separator |
 | #202 | EB Garamond and the Font row | "The platform's font", EB Garamond and a paragraph's family |
 | #709 | The system's font | "The platform's font", `system_font_files` |
-| #705 | Dates in the person's time zone | `time_zone` |
+| #705 | Dates in the person's time zone | "Dates", `time_zone` |
 | #706 | The note date | "The note date" |
-| #707 | How the note date reads | `note_date_format` |
+| #707 | How the note date reads | `note_date_format`, "Dates" for a custom pattern |
 | #708 | Selecting and copying the note date | "The note date in a selection" |
 | #710 | The appearance preview | "The settings pane", the appearance preview |
 | #203 | Closing checks | "Testing", end to end, the Mac and the iPhone, the rows for `docs/not-yet.md` |

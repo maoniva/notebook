@@ -301,9 +301,9 @@ _Avoid_: Zoom
 
 **Text layout environment**:
 Everything outside a notebook's content that changes where lines break and how tall blocks are: the width given to
-text, the text size, the fonts, the weight, the line height, the paragraph and list item spacing, the first line
-indent, and whether a note date shows, its size and the space below it. The same content in the same text layout
-environment always lays out the same way.
+text, the text size, the fonts, the weight, the line height, the space below body blocks and between list items,
+the first line indent, and whether a note date shows, its size and the space below it. The same content in the same
+text layout environment always lays out the same way.
 _Avoid_: Layout key, layout context, metrics
 _Not in code_: layout key
 
