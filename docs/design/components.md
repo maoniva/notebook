@@ -559,7 +559,8 @@ shrinks, and a child alone on a line that is still too long shrinks as its `shri
   or the root while the focus is on an undescribed main control: for a described view the leaves inside it
   that describe nothing (#575, "Leaves"), then its leaf, then its `on_key`, then, for Return or Space, its press;
   then up through the views around it, each its leaf and then its `on_key`; then to `other_events`.
-  Since the focus's own keys come first, a focused leaf never sees Tab or Left and Right in a group of buttons. Escape
+  Since the focus's own keys come first, a focused leaf never sees Tab or Left and Right in a group of buttons, but
+  for a group of segments alone, a choice, whose own keys Left and Right are. Escape
   is the exception: it goes to the views first, and gives the focus back only when none took it, so a text field cancels
   with it and keeps the focus. A view marked `focused_at_start` has the focus when the app starts. When no such view
   describes a control then, such as one shown only once the app's data loads, the first one described gets it
@@ -1493,8 +1494,31 @@ and Tab visits each in turn, as anywhere else. The titles and labels name views,
 two rows labelled alike in one app would share a control's id.
 
 The `ControlsApp` page `form` shows it, and the scripts `form-wraps-a-wide-view-below-its-label`,
-`form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. The choice, a
-menu row and a marked field come with the tickets after it.
+`form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. A menu row and
+a marked field come with the tickets after it.
+
+### The choice
+
+As built (#754), `choice(name, label, chosen, segments)` in `choice.rs` is the bar's segmented control at the form's
+sizes, for two to four values, one chosen by its index. Each `ChoiceSegment` gives its view's name, its words, which
+also label it, and the action that chooses it.
+
+- **Built on the bar's.** `bar_segmented_control` and the choice share `segmented_control` in `bar_segments.rs`: the
+  track, and the raised fill that slides to the chosen segment over `segment_slide_millis`. Each segment is a
+  `bar_button`, which sends its action as a press on it is let go over it. The choice follows the host's theme as a
+  form's rows do, and hands the control a theme whose segment sizes are the choice's: `choice_height`, 28 / 36, for the
+  control and its track, `choice_segment_width`, 72 / 84, for each segment, no lead, and the words' type for the
+  segments' words.
+- **Keys.** It is one Tab stop, since it is described as a group of segments alone. While it has the focus, Left and
+  Right send the action of the segment before or after the chosen one, and nothing at an end. The focus's own keys
+  leave Left and Right to a group of segments alone (`KeyboardFocus::handle_key`), and the choice takes them through
+  its `on_key`, which reads the chosen index.
+- **Described** as a `Group` labelled by the row's label and named by the choice's name, holding its segments as
+  `Segment`, the chosen one `On`.
+
+The page `form` holds it in a group "Choice", a row "Size" of "Small", "Medium" and "Large", with words below the form
+that read back the value chosen. The scripts `form-choice-chosen-by-a-press`, `form-choice-chosen-by-left-and-right`
+and `form-choice-is-one-tab-stop` check it, and `form-rows-at-a-finger-s-sizes` its finger's sizes.
 
 ## The calendar
 

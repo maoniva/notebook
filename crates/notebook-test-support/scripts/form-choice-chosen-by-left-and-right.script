@@ -1,0 +1,33 @@
+# With the focus on the form page's choice "Size", Right chooses the segment after the chosen one and Left the one
+# before, and neither goes past an end; the words below the form read back the value chosen, and the focus stays on
+# the choice.
+controls form
+host linux desktop
+app area 600 by 400
+
+refresh
+press key shift tab
+expect focus on group "Size"
+expect segment "Medium" is on
+
+press key right
+refresh
+expect segment "Large" is on
+expect segment "Medium" is plain
+expect text "Chosen Large" is plain
+press key right
+refresh
+expect segment "Large" is on
+expect text "Chosen Large" is plain
+
+press key left
+press key left
+refresh
+expect segment "Small" is on
+expect segment "Large" is plain
+expect text "Chosen Small" is plain
+press key left
+refresh
+expect segment "Small" is on
+expect text "Chosen Small" is plain
+expect focus on group "Size"

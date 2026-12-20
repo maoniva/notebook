@@ -119,7 +119,7 @@ impl KeyboardFocus {
     }
 
     /// Moves the focus if `key` is one that moves it between `controls`, and says whether it took the key; Tab with no
-    /// stop to move to is not taken.
+    /// stop to move to is not taken, nor Left and Right in a group of segments alone, which are its own.
     pub fn handle_key(&mut self, key: &KeyEvent, controls: &ControlDescriptions) -> bool {
         match FocusKey::of(key) {
             Some(FocusKey::AmongStops {
@@ -244,6 +244,9 @@ impl KeyboardFocus {
         else {
             return false;
         };
+        if is_choice(group, all) {
+            return false;
+        }
         let parts: Vec<ControlId> = all
             .iter()
             .filter(|description| {
@@ -342,6 +345,13 @@ const fn is_stop(description: &ControlDescription) -> bool {
         Role::List | Role::Calendar | Role::TextArea => true,
         _ => false,
     }
+}
+
+/// Whether `group` holds segments alone, as a choice does, whose own keys choose among them.
+fn is_choice(group: ControlId, all: &[ControlDescription]) -> bool {
+    all.iter()
+        .filter(|description| description.parent == Some(group))
+        .all(|part| part.role == Role::Segment)
 }
 
 fn is_group_of_buttons(group: &ControlDescription, all: &[ControlDescription]) -> bool {
