@@ -33,15 +33,20 @@ enum MenuBarEditMenuActsOn {
     NotebookView {
         has_caret_or_selection: bool,
         has_characters_selected: bool,
-        has_step_to_undo: bool,
-        has_step_to_redo: bool,
+        steps: StepsTheMenuBarOffers,
     },
     TextField {
         has_characters_selected: bool,
         in_dialog: bool,
     },
     DialogWithNoFieldFocused,
-    AnotherControlFocused,
+    AnotherControlFocused(StepsTheMenuBarOffers),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct StepsTheMenuBarOffers {
+    to_undo: bool,
+    to_redo: bool,
 }
 
 impl NotebookShell {
@@ -132,15 +137,18 @@ impl NotebookShell {
         if in_dialog {
             return MenuBarEditMenuActsOn::DialogWithNoFieldFocused;
         }
+        let steps = StepsTheMenuBarOffers {
+            to_undo: TextInputDocument::has_step_to_undo(self),
+            to_redo: TextInputDocument::has_step_to_redo(self),
+        };
         if !self.model.notebook_view_focused() {
-            return MenuBarEditMenuActsOn::AnotherControlFocused;
+            return MenuBarEditMenuActsOn::AnotherControlFocused(steps);
         }
         let selection = self.model.selection();
         MenuBarEditMenuActsOn::NotebookView {
             has_caret_or_selection: selection.is_some(),
             has_characters_selected: selection.is_some_and(|selection| !selection.is_caret()),
-            has_step_to_undo: TextInputDocument::has_step_to_undo(self),
-            has_step_to_redo: TextInputDocument::has_step_to_redo(self),
+            steps,
         }
     }
 }
@@ -199,11 +207,10 @@ impl MenuBarEditMenuActsOn {
             Self::NotebookView {
                 has_caret_or_selection,
                 has_characters_selected,
-                has_step_to_undo,
-                has_step_to_redo,
+                steps,
             } => match action {
-                NamedAction::Undo => always_if(has_step_to_undo),
-                NamedAction::Redo => always_if(has_step_to_redo),
+                NamedAction::Undo => always_if(steps.to_undo),
+                NamedAction::Redo => always_if(steps.to_redo),
                 NamedAction::Cut | NamedAction::Copy | NamedAction::CopyAsMarkdown => {
                     always_if(has_characters_selected)
                 }
@@ -230,7 +237,11 @@ impl MenuBarEditMenuActsOn {
                 _ => MenuBarItemEnabled::Never,
             },
             Self::DialogWithNoFieldFocused => MenuBarItemEnabled::Never,
-            Self::AnotherControlFocused => always_if(action.applies_wherever_the_focus_is()),
+            Self::AnotherControlFocused(steps) => match action {
+                NamedAction::Undo => always_if(steps.to_undo),
+                NamedAction::Redo => always_if(steps.to_redo),
+                _ => always_if(action.applies_while_another_control_has_the_focus()),
+            },
         }
     }
 }

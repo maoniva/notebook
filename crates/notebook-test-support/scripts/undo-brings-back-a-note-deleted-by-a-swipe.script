@@ -1,0 +1,43 @@
+# Undo after a swipe on its row deleted a note on the iPhone brings the note back to its place in the note list.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+finger down at 200 118
+finger moves to 212 118
+finger moves to 320 118
+finger up at 320 118
+refresh
+tap button "Delete"
+refresh
+expect list "Note List" holds list row "Milk" marked
+wait 1000 ms
+refresh
+
+press keys for undo
+expect handled
+refresh
+expect list "Note List" holds list row "Eggs", list row "Milk" marked
+expect note count 2
+expect note 1 blocks body "Eggs"
+expect library notebooks "Notebook written in a script" with 2 notes
+wait 1000 ms
+refresh
+tap menu button "Note Order"
+refresh
+tap menu item "Recently Deleted"
+refresh
+expect list "Note List" counts 0 rows
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

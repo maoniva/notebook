@@ -1,0 +1,55 @@
+# Undo after a note is deleted from its row's menu, with the caret in another note, brings it back to its place and
+# leaves the caret where it was. Recently Deleted, shown meanwhile, lets go of the note.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row "Bread"
+press keys for move to note end
+right click list row "Milk"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+expect note count 2
+wait 300 ms
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" holds list row "Milk"
+
+press keys for undo
+expect handled
+refresh
+expect list "Note List" counts 0 rows
+expect menu button "Notebook written in a script" reads "0 deleted notes"
+expect note count 3
+expect note 2 blocks body "Milk"
+expect caret at note 3 block 1 offset 5
+press keys for redo
+refresh
+expect list "Note List" holds list row "Milk"
+expect note count 2
+press keys for undo
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Back to Notes"
+refresh
+expect list "Note List" holds list row "Eggs", list row "Milk", list row "Bread" marked
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

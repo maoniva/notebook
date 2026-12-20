@@ -217,7 +217,7 @@ the three in a large notebook because its index visits the notes' rows in no ord
 
 A note in Recently Deleted is its row with `deleted` set to the time it was moved there, and its blocks as they
 were. Restoring it sets `deleted` back to null. Nothing else changes either way: not a block, not `modified`, not a
-saved height. A deleted note stays until a person restores it or deletes it for good; nothing removes it by its age.
+saved height. Undo of the deletion is that same save, and Redo a deletion again (#693). A deleted note stays until a person restores it or deletes it for good; nothing removes it by its age.
 
 - **A column, not a table of deleted notes.** A restored note must come back with its id, its blocks and their
   ids, so that sync sees one record whose deleted state changed (`docs/design/sync.md`, "A note's deleted state"),

@@ -1,0 +1,53 @@
+# A note deleted with the keyboard's focus on the note list comes back from there: Undo's key takes the deletion back,
+# and so does the menu bar's Undo, which is enabled there, as is Redo once there is a step to make again.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+choose menu bar item "Find"
+refresh
+press key tab
+refresh
+expect list "Note List" is focused
+right click list row "Milk"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+expect list "Note List" is focused
+expect note count 1
+expect menu bar items enabled "Undo"
+expect menu bar items disabled "Redo", "Cut", "Paste"
+
+press key command "z"
+expect handled
+refresh
+expect note count 2
+expect note 2 blocks body "Milk"
+expect list "Note List" is focused
+expect menu bar items enabled "Redo"
+expect menu bar items disabled "Undo"
+choose menu bar item "Redo"
+expect handled
+refresh
+expect note count 1
+choose menu bar item "Undo"
+expect handled
+refresh
+expect note count 2
+expect note 2 blocks body "Milk"
+expect list "Note List" is focused
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

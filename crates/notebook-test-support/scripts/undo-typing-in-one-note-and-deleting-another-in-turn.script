@@ -1,0 +1,53 @@
+# Typing in one note and deleting another are a step each, and the deletion keeps the steps of both notes: Undo brings
+# the note back, then takes back the typing in the other, then the typing in the note that was deleted. Redo makes them
+# again in their order.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+type " and bread"
+expect note 2 blocks body "Milk and bread"
+click list row "Eggs"
+press keys for move to note end
+type " and ham"
+right click list row "Milk and bread"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+expect note count 1
+
+press keys for undo
+refresh
+expect note count 2
+expect note 1 blocks body "Eggs and ham"
+expect note 2 blocks body "Milk and bread"
+press keys for undo
+refresh
+expect note 1 blocks body "Eggs"
+press keys for undo
+refresh
+expect note 2 blocks body "Milk"
+expect caret at note 2 block 1 offset 4
+press keys for redo
+press keys for redo
+refresh
+expect note 1 blocks body "Eggs and ham"
+expect note 2 blocks body "Milk and bread"
+press keys for redo
+refresh
+expect note count 1
+expect note 1 blocks body "Eggs and ham"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

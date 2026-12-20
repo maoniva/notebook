@@ -1,4 +1,4 @@
-# A deletion across two notes can no longer be undone once one of them is deleted with Delete Note. The step that added
+# A deletion across two notes can no longer be undone once one of them is deleted permanently. The step that added
 # the only block left in the other note goes with it, so Undo leaves the note that block, and what is typed afterwards
 # is saved.
 
@@ -40,6 +40,16 @@ click button "Delete"
 refresh
 expect note count 1
 expect note 1 blocks body "Milk"
+wait 300 ms
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+click button "Delete Permanently" in list row "T"
+refresh
+click button "Delete Permanently"
+refresh
 
 press keys for undo
 expect ignored
@@ -48,7 +58,7 @@ expect note 1 blocks body "Milk"
 type "More "
 expect note 1 blocks body "More Milk"
 wait 1000 ms
-expect saves saved, saved
+expect saves saved, saved, saved
 
 launch again
 refresh

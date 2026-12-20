@@ -19,6 +19,9 @@ impl InterfaceModel {
                 applying.step(UndoOrRedo::Redo),
                 StepPatch::Ready(patch) if !patch.put_notes.is_empty()
             ),
+            ContentChange::Undo => {
+                matches!(applying.step(UndoOrRedo::Undo), StepPatch::NoteDeletion(_))
+            }
             ContentChange::Edit { planned, .. } => !planned.patch.put_notes.is_empty(),
             _ => false,
         });

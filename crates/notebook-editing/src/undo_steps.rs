@@ -5,7 +5,7 @@ use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 
 use crate::PlannedEdit;
 use crate::steps_let_go::StepsLetGo;
-use crate::undo_step::{UndoOrRedo, UndoStep};
+use crate::undo_step::{NoteDeletion, UndoOrRedo, UndoStep};
 
 const PAUSE_THAT_ENDS_A_STEP: Duration = Duration::from_millis(500);
 
@@ -103,6 +103,15 @@ impl DoneStep {
     }
 }
 
+/// The notes a change from another device took out of the notebook or brought into it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NotesGoneOrCome<'a> {
+    /// The notes no step can bring back any more: each left the notebook, or left Recently Deleted for good.
+    pub gone: &'a [NoteId],
+    /// The notes it brought into the notebook, from Recently Deleted or from elsewhere.
+    pub come: &'a [NoteId],
+}
+
 fn cut_redo(undone: &mut Vec<UndoStep>, touched: impl Fn(&UndoStep) -> bool) {
     if let Some(soonest) = undone.iter().rposition(touched) {
         undone.drain(..=soonest);
@@ -152,6 +161,7 @@ impl UndoSteps {
             patch: planned.patch,
             inverse: planned.inverse,
             note_before: None,
+            note_deletion: None,
         };
         let notes = step.notes();
         let burst_in_note = match (joining.burst(), notes.as_slice()) {
@@ -171,12 +181,8 @@ impl UndoSteps {
             }
             earlier => {
                 self.done.extend(earlier);
-                self.done.push_back(DoneStep::recorded(step));
-                self.undone_before_latest = undone_before;
+                self.start_step(step, undone_before);
             }
-        }
-        if self.done.len() > Self::KEPT {
-            self.done.pop_front();
         }
         self.open_step = burst_in_note.map(|(burst, note)| OpenStep {
             note,
@@ -184,6 +190,36 @@ impl UndoSteps {
             began: joined_to.map_or(time, |open| open.began),
             last_edit: time,
         });
+    }
+
+    fn start_step(&mut self, step: UndoStep, undone_before: Vec<UndoStep>) {
+        self.done.push_back(DoneStep::recorded(step));
+        self.undone_before_latest = undone_before;
+        if self.done.len() > Self::KEPT {
+            self.done.pop_front();
+        }
+    }
+
+    /// Records that a note was moved to Recently Deleted, as an undo step of its own, and drops the steps that could
+    /// be redone.
+    pub fn record_note_deletion(&mut self, deletion: NoteDeletion) {
+        self.end_step();
+        let undone_before = std::mem::take(&mut self.undone);
+        self.start_step(UndoStep::of_note_deletion(deletion), undone_before);
+    }
+
+    /// Lets go of the step that moved `note` to Recently Deleted, once the note was taken out of it by anything but
+    /// Undo, and says whether there was one. The note holds its blocks as the step left them, so every other step
+    /// stays.
+    pub fn forget_note_deletion(&mut self, note: NoteId) -> bool {
+        let deletes = |done: &DoneStep| done.step.note_deleted() == Some(note);
+        if self.done.back().is_some_and(deletes) {
+            self.end_step();
+            self.undone_before_latest.clear();
+        }
+        let step_count_before = self.done.len();
+        self.done.retain(|done| !deletes(done));
+        self.done.len() < step_count_before
     }
 
     fn drop_cancelled_by(
@@ -278,17 +314,38 @@ impl UndoSteps {
         }
     }
 
-    /// Lets go of the steps that could no longer be undone or redone once `note` leaves the notebook with no undo
-    /// step, as a note deleted from the note list does: each step that changes it, and each older one, or later one
+    /// Lets go of the steps that could no longer be undone or redone once `note` is out of reach of them, as a note
+    /// moved to another notebook or deleted permanently is: each step that changes it, and each older one, or later one
     /// to redo, that meets a step let go of, since it was recorded on what that step changed: both change the same
     /// block, one puts a block where the other left one, or one changes a note the other adds or removes. A step that
     /// would leave a note with no block goes too, as when a step let go of removed the note's other blocks. Every other
-    /// step is still whole, and stays. `note_block_counts` says how many blocks each note still in the notebook holds.
+    /// step is still whole, and stays. `note_block_counts` says how many blocks each note the steps can reach holds: those in the
+    /// notebook, and those one of the steps moved to Recently Deleted.
     pub fn forget_note(&mut self, note: NoteId, note_block_counts: &HashMap<NoteId, u64>) {
-        self.undone_before_latest.clear();
-        self.let_go_of_done_and_undone(|undo_or_redo| {
-            StepsLetGo::once_gone(note, undo_or_redo, note_block_counts)
-        });
+        self.let_go_of_steps_once_gone(&[note], note_block_counts);
+    }
+
+    fn let_go_of_steps_once_gone(
+        &mut self,
+        notes: &[NoteId],
+        note_block_counts: &HashMap<NoteId, u64>,
+    ) {
+        let lets_go_of_latest = self.let_go_of_done(StepsLetGo::once_gone(
+            notes,
+            UndoOrRedo::Undo,
+            note_block_counts,
+        ));
+        let_go_of_redo(
+            &mut self.undone,
+            StepsLetGo::once_gone(notes, UndoOrRedo::Redo, note_block_counts),
+        );
+        match self.done.back() {
+            Some(latest) if !lets_go_of_latest => let_go_of_redo(
+                &mut self.undone_before_latest,
+                StepsLetGo::to_redo_once_cancelled(&latest.step, notes, note_block_counts),
+            ),
+            _ => self.undone_before_latest.clear(),
+        }
     }
 
     /// Lets go of the steps that could no longer be undone once `note`, which is blank, is removed by `removal` with
@@ -309,8 +366,10 @@ impl UndoSteps {
             patch: removal.inverse.clone(),
             inverse: removal.patch.clone(),
             note_before: went_to,
+            note_deletion: None,
         };
         for waiting in [&mut self.undone, &mut self.undone_before_latest] {
+            waiting.retain(|step| step.note_deleted() != Some(note));
             let soonest = waiting
                 .iter_mut()
                 .rev()
@@ -323,7 +382,7 @@ impl UndoSteps {
             .done
             .back()
             .is_some_and(|done| done.step.makes_note(note));
-        let steps_let_go = StepsLetGo::once_gone(note, UndoOrRedo::Undo, note_block_counts);
+        let steps_let_go = StepsLetGo::once_gone(&[note], UndoOrRedo::Undo, note_block_counts);
         if !self.let_go_of_done(steps_let_go) {
             return;
         }
@@ -331,15 +390,6 @@ impl UndoSteps {
         if latest_made_it && self.undone.is_empty() {
             self.undone = undone_before;
         }
-    }
-
-    fn let_go_of_done_and_undone(
-        &mut self,
-        steps_let_go_for: impl Fn(UndoOrRedo) -> StepsLetGo,
-    ) -> bool {
-        let lets_go_of_latest = self.let_go_of_done(steps_let_go_for(UndoOrRedo::Undo));
-        let_go_of_redo(&mut self.undone, steps_let_go_for(UndoOrRedo::Redo));
-        lets_go_of_latest
     }
 
     fn let_go_of_done(&mut self, steps_let_go: StepsLetGo) -> bool {
@@ -355,59 +405,74 @@ impl UndoSteps {
         lets_go_of_latest
     }
 
-    /// Cuts the history where a change from another device wrote the blocks `written` and took away or brought in
-    /// `notes`, since a step that names one of them was planned against what the change replaced: the newest step to
-    /// undo that names one goes, with every older step, and the step to redo that names one goes, with every step that
-    /// would be redone after it. Steps newer than the cut name none of them, so they stay whole. The steps to redo that
-    /// come back if the latest step is cancelled are cut as the steps to redo are, which alone does not end the open
-    /// step.
+    /// Cuts the history where a change from another device wrote the blocks `written`, since a step that names one of
+    /// them was planned against what the change replaced: the newest step to undo that names one goes, with every
+    /// older step, and the step to redo that names one goes, with every step that would be redone after it. Steps newer
+    /// than the cut name none of them, so they stay whole. The steps to redo that come back if the latest step is
+    /// cancelled are cut as the steps to redo are, which alone does not end the open step.
     ///
-    /// A step that makes or removes a note is touched by any block put in that note, since it would remove the note
-    /// with the block, or make a note that is there.
+    /// A step whose patches make or remove a note is touched by any block put in that note, since it would remove the
+    /// note with the block, or make a note that is there. A step that moved the note to Recently Deleted is not, since
+    /// it leaves the note's blocks as they are.
     ///
     /// A block written exactly as it is here cuts nothing: as the newest step done that names it left it, or, when no
-    /// step done does, as the next step to redo that names it expects it, one that would come back among them.
+    /// step done does, as the next step to redo that names it expects it, one that would come back among them. Nor does
+    /// a block removed with a note that is gone.
     ///
-    /// Of the steps left, each that would leave a note with no block goes too, as when the change removed the note's
-    /// other blocks, with each step that meets it, as [`UndoSteps::forget_note`] lets them go. `note_block_counts` says
-    /// how many blocks each note in the notebook holds after the change. The steps to redo that come back if the latest
-    /// step is cancelled go by what each note would hold without that step, and all go when that step does.
+    /// `notes` says which notes the change took away or brought. A step that names one goes, with each step that meets
+    /// it, as [`UndoSteps::forget_note`] lets them go. Of a note that came back from Recently Deleted, where one of the
+    /// steps had moved it, only that step goes, as [`UndoSteps::forget_note_deletion`] lets it go. So does each step
+    /// that would leave a note with no block, as when the change removed the note's other blocks. `note_block_counts`
+    /// says how many blocks each note holds after the change, as for [`UndoSteps::forget_note`]. The steps to redo that
+    /// come back if the latest step is cancelled go by what each note would hold without that step, and all go when that
+    /// step does.
     pub fn cut_at_remote_change(
         &mut self,
         written: &[WrittenBlock<'_>],
-        notes: &[NoteId],
+        notes: NotesGoneOrCome<'_>,
         note_block_counts: &HashMap<NoteId, u64>,
     ) {
         let step_count_before = self.done.len() + self.undone.len();
         let changed: Vec<&WrittenBlock<'_>> = (written.iter())
             .filter(|written| !self.holds_already(written))
+            .filter(|written| !self.removed_with_its_note(written, notes.gone))
             .collect();
         let touched = |step: &UndoStep| {
             changed.iter().any(|written| {
                 step.names_block(written.id())
                     || (written.put()).is_some_and(|put| {
-                        step.notes_added_or_removed().any(|note| note == put.note)
+                        step.notes_its_patches_add_or_remove()
+                            .any(|note| note == put.note)
                     })
-            }) || step.notes().iter().any(|note| notes.contains(note))
+            })
         };
         cut_redo(&mut self.undone_before_latest, touched);
         cut_redo(&mut self.undone, touched);
         if let Some(newest) = self.done.iter().rposition(|done| touched(&done.step)) {
             self.done.drain(..=newest);
         }
-        let lets_go_of_latest = self.let_go_of_done_and_undone(|undo_or_redo| {
-            StepsLetGo::with_note_block_counts(undo_or_redo, note_block_counts)
-        });
+        let mut out_of_reach = notes.gone.to_vec();
+        for &note in notes.come {
+            if !self.forget_note_deletion(note) {
+                out_of_reach.push(note);
+            }
+        }
+        self.let_go_of_steps_once_gone(&out_of_reach, note_block_counts);
         if self.done.len() + self.undone.len() < step_count_before {
             self.end_step();
         }
-        match self.done.back() {
-            Some(latest) if !lets_go_of_latest => let_go_of_redo(
-                &mut self.undone_before_latest,
-                StepsLetGo::to_redo_once_cancelled(&latest.step, note_block_counts),
-            ),
-            _ => self.undone_before_latest.clear(),
-        }
+    }
+
+    fn removed_with_its_note(&self, written: &WrittenBlock<'_>, gone: &[NoteId]) -> bool {
+        let WrittenBlock::Removed(block) = *written else {
+            return false;
+        };
+        let done = self.done.iter().map(|done| &done.step);
+        done.chain(&self.undone)
+            .chain(&self.undone_before_latest)
+            .flat_map(|step| [&step.patch, &step.inverse])
+            .filter_map(|patch| patch.put_of(block))
+            .any(|put| gone.contains(&put.note))
     }
 
     fn holds_already(&self, written: &WrittenBlock<'_>) -> bool {

@@ -60,17 +60,11 @@ impl LoadedNotebook for AppNotebook<'_> {
     }
 
     fn step_to_undo(&self) -> StepPatch<'_> {
-        step_patch(
-            self.library.has_step_to_undo(),
-            self.library.patch_to_undo(),
-        )
+        step_patch(self.library, UndoOrRedo::Undo)
     }
 
     fn step_to_redo(&self) -> StepPatch<'_> {
-        step_patch(
-            self.library.has_step_to_redo(),
-            self.library.patch_to_redo(),
-        )
+        step_patch(self.library, UndoOrRedo::Redo)
     }
 
     fn reads_made(&self) -> &[ReadFirst] {
@@ -107,8 +101,14 @@ pub(super) fn caret_blocks<'a>(
         .collect()
 }
 
-const fn step_patch(has_step: bool, patch: Option<&notebook_editing::Patch>) -> StepPatch<'_> {
+fn step_patch(library: &OpenLibrary, undo_or_redo: UndoOrRedo) -> StepPatch<'_> {
+    let (has_step, patch) = match undo_or_redo {
+        UndoOrRedo::Undo => (library.has_step_to_undo(), library.patch_to_undo()),
+        UndoOrRedo::Redo => (library.has_step_to_redo(), library.patch_to_redo()),
+    };
+    let deletes_note = library.note_deletion_for(undo_or_redo).is_some();
     match (has_step, patch) {
+        (_, Some(patch)) if deletes_note => StepPatch::NoteDeletion(patch.selection),
         (_, Some(patch)) => StepPatch::Ready(patch),
         (true, None) => StepPatch::NotLoaded,
         (false, None) => StepPatch::NoStep,

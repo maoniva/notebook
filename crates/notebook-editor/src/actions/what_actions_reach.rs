@@ -36,6 +36,14 @@ impl NamedAction {
         )
     }
 
+    /// Whether a key or the menu bar may name the action while a control that is neither the notebook view nor a text
+    /// field has the keyboard's focus, such as the note list: what acts wherever the focus is, and undo and redo, so
+    /// that a note deleted from the note list comes back from where it was deleted.
+    #[must_use]
+    pub const fn applies_while_another_control_has_the_focus(self) -> bool {
+        self.applies_wherever_the_focus_is() || matches!(self, Self::Undo | Self::Redo)
+    }
+
     /// Whether the action edits, copies or selects in whatever has the keyboard's focus, the notebook view or a text
     /// field, as undo, redo, cutting, the copies, the pastes and selecting all do.
     #[must_use]

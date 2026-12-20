@@ -1,5 +1,5 @@
 use icu_segmenter::GraphemeClusterSegmenter;
-use notebook_model::{BlockId, NoteId};
+use notebook_model::{BlockId, NoteId, Selection};
 
 use crate::Patch;
 use crate::edit::changes_nothing;
@@ -24,7 +24,28 @@ impl UndoOrRedo {
     }
 }
 
-/// What one Undo reverses: one edit, or a burst of typing joined into one.
+/// A note moved to Recently Deleted as an undo step, with its blocks left as they are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoteDeletion {
+    /// The note.
+    pub note: NoteId,
+    /// The selection from before the deletion, with the note its head was in.
+    pub before: SelectionInNote,
+    /// The selection after it, with the note its head is in.
+    pub after: SelectionInNote,
+}
+
+/// A selection, with the note its head is in when that is known, so that its blocks can be read once they are no
+/// longer loaded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SelectionInNote {
+    /// The selection.
+    pub selection: Selection,
+    /// The note of its head.
+    pub note: Option<NoteId>,
+}
+
+/// What one Undo reverses: one edit, a burst of typing joined into one, or the deletion of a note.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UndoStep {
     /// The patch that makes the step again, with the selection after its last edit.
@@ -35,9 +56,26 @@ pub struct UndoStep {
     /// [`UndoSteps::keep_note_before`](crate::UndoSteps::keep_note_before) was told it, so that its blocks
     /// can be read once they are no longer loaded.
     pub note_before: Option<NoteId>,
+    /// The note the step moves to Recently Deleted, whose patches change no block: undoing it takes the note out again.
+    pub note_deletion: Option<NoteDeletion>,
 }
 
 impl UndoStep {
+    pub(crate) const fn of_note_deletion(deletion: NoteDeletion) -> Self {
+        Self {
+            patch: Patch::unchanged(deletion.after.selection),
+            inverse: Patch::unchanged(deletion.before.selection),
+            note_before: deletion.before.note,
+            note_deletion: Some(deletion),
+        }
+    }
+
+    /// The note the step moves to Recently Deleted, when it deletes one.
+    #[must_use]
+    pub fn note_deleted(&self) -> Option<NoteId> {
+        self.note_deletion.map(|deletion| deletion.note)
+    }
+
     /// The patch that undoes the step, or the one that makes it again.
     #[must_use]
     pub const fn patch_to(&self, undo_or_redo: UndoOrRedo) -> &Patch {
@@ -61,7 +99,8 @@ impl UndoStep {
                 (self.patch.remove_notes.iter())
                     .chain(&self.inverse.remove_notes)
                     .copied(),
-            );
+            )
+            .chain(self.note_deleted());
         for note in named {
             if !notes.contains(&note) {
                 notes.push(note);
@@ -101,6 +140,11 @@ impl UndoStep {
     }
 
     pub(crate) fn notes_added_or_removed(&self) -> impl Iterator<Item = NoteId> {
+        self.notes_its_patches_add_or_remove()
+            .chain(self.note_deleted())
+    }
+
+    pub(crate) fn notes_its_patches_add_or_remove(&self) -> impl Iterator<Item = NoteId> {
         [&self.patch, &self.inverse].into_iter().flat_map(|patch| {
             let put = patch.put_notes.iter().map(|put_note| put_note.note);
             put.chain(patch.remove_notes.iter().copied())
@@ -117,13 +161,16 @@ impl UndoStep {
     /// The note the head of the selection after the step is in, when the step tells it.
     #[must_use]
     pub fn note_after(&self) -> Option<NoteId> {
+        if let Some(deletion) = self.note_deletion {
+            return deletion.after.note;
+        }
         let head = self.patch.selection.head.block;
         let stays = head == self.inverse.selection.head.block;
         let put = self.patch.put_of(head).map(|put| put.note);
         put.or_else(|| self.note_before.filter(|_| stays))
     }
 
-    /// Whether the step adds or removes a whole note, either way.
+    /// Whether the step adds, removes or deletes a whole note, either way.
     #[must_use]
     pub fn adds_or_removes_notes(&self) -> bool {
         self.notes_added_or_removed().next().is_some()
@@ -159,6 +206,7 @@ impl UndoStep {
             patch,
             inverse,
             note_before: self.note_before,
+            note_deletion: None,
         }
     }
 }

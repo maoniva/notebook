@@ -1,4 +1,4 @@
-# Deleting a note lets go of the undo step that changed it with another note, and keeps an older step in that other
+# Deleting a note permanently lets go of the undo step that changed it with another note, and keeps an older step in that other
 # note that changed another block.
 
 note
@@ -28,6 +28,16 @@ refresh
 click button "Delete"
 refresh
 expect note count 1
+wait 300 ms
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+click button "Delete Permanently" in list row "Tea"
+refresh
+click button "Delete Permanently"
+refresh
 
 press keys for undo
 expect handled

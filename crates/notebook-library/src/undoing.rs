@@ -56,7 +56,8 @@ impl OpenLibrary {
         self.undo_steps.end_step();
     }
 
-    /// The patch Undo applies: the inverse of the latest undo step, with the selection from before it. `None` when
+    /// The patch Undo applies: the inverse of the latest undo step, with the selection from before it. That of
+    /// a note's deletion changes no block, and [`OpenLibrary::undo_note_deletion`] makes it. `None` when
     /// there is no step to undo, or when the blocks it changes are not loaded. [`OpenLibrary::undo`] works out where
     /// the notes it puts back go.
     #[must_use]
@@ -140,7 +141,7 @@ impl OpenLibrary {
         }
     }
 
-    fn step_for(&self, undo_or_redo: UndoOrRedo) -> Option<&UndoStep> {
+    pub(crate) fn step_for(&self, undo_or_redo: UndoOrRedo) -> Option<&UndoStep> {
         match undo_or_redo {
             UndoOrRedo::Undo => self.undo_steps.step_to_undo(),
             UndoOrRedo::Redo => self.undo_steps.step_to_redo(),
@@ -185,6 +186,7 @@ impl OpenLibrary {
     pub(crate) fn note_block_counts(&self) -> HashMap<NoteId, u64> {
         (self.notebook().into_iter())
             .flat_map(|notebook| &notebook.notes)
+            .chain(&self.notes_deleted_by_steps)
             .map(|summary| (summary.id, summary.block_count))
             .collect()
     }

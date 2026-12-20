@@ -346,6 +346,7 @@ impl InterfaceModel {
                 return Ok(false);
             }
             StepPatch::Ready(patch) => patch.selection,
+            StepPatch::NoteDeletion(selection) => selection,
         };
         applying.change(match undo_or_redo {
             UndoOrRedo::Undo => ContentChange::Undo,

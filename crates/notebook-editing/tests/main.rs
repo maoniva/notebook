@@ -14,6 +14,7 @@ mod patches;
 mod plain_text;
 mod planning;
 mod putting_fragments;
+mod steps_let_go;
 mod support;
 mod undo;
 mod undo_steps;

@@ -32,7 +32,7 @@ impl NotebookShell {
             return None;
         };
         self.action_of_key(key).filter(|action| {
-            action.applies_wherever_the_focus_is() && !self.focus_is_on(NOTEBOOK_VIEW)
+            !self.focus_is_on(NOTEBOOK_VIEW) && self.applies_off_the_notebook_view(*action)
         })
     }
 

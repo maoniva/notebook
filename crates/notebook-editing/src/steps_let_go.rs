@@ -21,8 +21,8 @@ pub struct StepsLetGo {
 }
 
 impl StepsLetGo {
-    /// For the steps to undo or to redo when `note_block_counts` says how many blocks each note in the notebook holds.
-    /// A note it does not name is taken to hold none.
+    /// For the steps to undo or to redo when `note_block_counts` says how many blocks each note holds, in the
+    /// notebook or moved to Recently Deleted by one of the steps. A note it does not name is taken to hold none.
     pub fn with_note_block_counts(
         undo_or_redo: UndoOrRedo,
         note_block_counts: &HashMap<NoteId, u64>,
@@ -37,27 +37,28 @@ impl StepsLetGo {
         }
     }
 
-    /// For the steps to undo or to redo once `note` is gone, when `note_block_counts` says how many blocks each note
-    /// still in the notebook holds, as [`StepsLetGo::with_note_block_counts`] takes them.
+    /// For the steps to undo or to redo once `notes` are gone, or came without a step that brings them back, when
+    /// `note_block_counts` says how many blocks each note holds, as [`StepsLetGo::with_note_block_counts`] takes them.
     pub fn once_gone(
-        note: NoteId,
+        notes: &[NoteId],
         undo_or_redo: UndoOrRedo,
         note_block_counts: &HashMap<NoteId, u64>,
     ) -> Self {
         Self {
-            notes_added_or_removed: HashSet::from([note]),
+            notes_added_or_removed: notes.iter().copied().collect(),
             ..Self::with_note_block_counts(undo_or_redo, note_block_counts)
         }
     }
 
-    /// For the steps to redo that come back if `latest`, the latest undo step, is cancelled. `note_block_counts` says
+    /// For the steps to redo that come back if `latest`, the latest undo step, is cancelled, once `notes` are gone. `note_block_counts` says
     /// how many blocks each note holds now, with `latest` made. `latest` must be a step kept by those counts, one that
     /// leaves no note without a block when it is undone.
     pub fn to_redo_once_cancelled(
         latest: &UndoStep,
+        notes: &[NoteId],
         note_block_counts: &HashMap<NoteId, u64>,
     ) -> Self {
-        let mut steps_let_go = Self::with_note_block_counts(UndoOrRedo::Undo, note_block_counts);
+        let mut steps_let_go = Self::once_gone(notes, UndoOrRedo::Undo, note_block_counts);
         let counts_once_cancelled = steps_let_go.note_block_counts_after(latest);
         (steps_let_go.note_block_counts).extend(counts_once_cancelled.unwrap_or_default());
         Self {
