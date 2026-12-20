@@ -3,13 +3,13 @@ use std::collections::{HashMap, HashSet};
 
 use host_contract::{EventOutcome, HostRequest, HostTime, ScrollerMove, ServiceRequest};
 use notebook_drawing::BlockLayout;
-use notebook_editing::LoadedRun;
+use notebook_editing::{LoadedRun, UndoOrRedo};
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, ContentChange, InterfaceModel, LoadedNotebook, NamedAction,
     NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextInputChange, ToolbarShowing,
 };
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, NoteId, Selection, Time};
+use notebook_model::{BlockId, ListNumbering, NoteId, Selection, Time};
 use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
@@ -29,6 +29,10 @@ struct AppNotebook<'a> {
 impl LoadedNotebook for AppNotebook<'_> {
     fn run(&self) -> LoadedRun<'_> {
         self.library.loaded_run()
+    }
+
+    fn list_numbering_before_run(&self) -> ListNumbering {
+        self.library.list_numbering_before_loaded().clone()
     }
 
     fn caret_blocks(&self) -> Vec<CaretBlock<'_>> {
@@ -56,17 +60,11 @@ impl LoadedNotebook for AppNotebook<'_> {
     }
 
     fn step_to_undo(&self) -> StepPatch<'_> {
-        step_patch(
-            self.library.has_step_to_undo(),
-            self.library.patch_to_undo(),
-        )
+        step_patch(self.library, UndoOrRedo::Undo)
     }
 
     fn step_to_redo(&self) -> StepPatch<'_> {
-        step_patch(
-            self.library.has_step_to_redo(),
-            self.library.patch_to_redo(),
-        )
+        step_patch(self.library, UndoOrRedo::Redo)
     }
 
     fn reads_made(&self) -> &[ReadFirst] {
@@ -103,8 +101,14 @@ pub(super) fn caret_blocks<'a>(
         .collect()
 }
 
-const fn step_patch(has_step: bool, patch: Option<&notebook_editing::Patch>) -> StepPatch<'_> {
+fn step_patch(library: &OpenLibrary, undo_or_redo: UndoOrRedo) -> StepPatch<'_> {
+    let (has_step, patch) = match undo_or_redo {
+        UndoOrRedo::Undo => (library.has_step_to_undo(), library.patch_to_undo()),
+        UndoOrRedo::Redo => (library.has_step_to_redo(), library.patch_to_redo()),
+    };
+    let deletes_note = library.note_deletion_for(undo_or_redo).is_some();
     match (has_step, patch) {
+        (_, Some(patch)) if deletes_note => StepPatch::NoteDeletion(patch.selection),
         (_, Some(patch)) => StepPatch::Ready(patch),
         (true, None) => StepPatch::NotLoaded,
         (false, None) => StepPatch::NoStep,
@@ -215,11 +219,8 @@ impl NotebookShell {
         let read = self.library.read_rest_of_notes(&notes);
         if !read.is_empty() {
             self.wait_for_storage();
-            self.library.let_go_beyond_rest_of_notes(
-                &notes,
-                &read,
-                &self.model.blocks_kept_loaded(),
-            );
+            self.library
+                .let_go_beyond_rest_of_notes(&notes, &read, &self.blocks_kept_loaded());
             self.let_go_of_layouts_not_loaded();
         }
     }
@@ -246,6 +247,14 @@ impl NotebookShell {
         self.bring_view_up_to_date();
     }
 
+    pub(super) fn read_where_no_block_is_loaded(&mut self, note: Option<NoteId>) {
+        if self.library.loaded_blocks().is_empty()
+            && let Some(note) = note
+        {
+            self.take_in_note(note, NotePart::First(self.blocks_per_screen()));
+        }
+    }
+
     pub(super) fn take_in_note(&mut self, note: NoteId, part: NotePart) {
         self.library.load_note(note, part);
         self.far_read_place = None;
@@ -258,7 +267,7 @@ impl NotebookShell {
             .changes
             .iter()
             .filter_map(|change| match change {
-                ContentChange::Edit { planned, .. } | ContentChange::EditWithoutUndo(planned) => {
+                ContentChange::Edit { planned, .. } => {
                     Some(planned.patch.put.iter().map(|put| put.block.id()))
                 }
                 _ => None,
@@ -269,7 +278,7 @@ impl NotebookShell {
         let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
-            self.make_change(change);
+            self.make_change(change, before, time);
         }
         self.follow_composition(before.model.composition(), &put);
         self.follow_model(before, time);
@@ -289,35 +298,31 @@ impl NotebookShell {
         }
     }
 
-    fn make_change(&mut self, change: ContentChange) {
+    fn make_change(&mut self, change: ContentChange, before: &Watched, time: HostTime) {
         match change {
             ContentChange::Edit { planned, joining } => {
                 let patch = planned.patch.clone();
+                let note_before = self.note_of_block(planned.inverse.selection.head.block);
                 self.apply_with_layout(&patch, |library, time| {
-                    library.apply_edit(planned, joining, time);
-                });
-            }
-            ContentChange::EditWithoutUndo(planned) => {
-                self.apply_with_layout(&planned.patch, |library, time| {
-                    library.apply(&planned.patch, time);
+                    library.apply_edit(planned, joining, note_before, time);
                 });
             }
             ContentChange::RemoveBlankNote(planned) => {
+                let caret_stayed = |note: &NoteId| self.selection_touches(*note);
+                if planned.patch.remove_notes.iter().any(caret_stayed) {
+                    return;
+                }
                 self.apply_with_layout(&planned.patch, |library, time| {
-                    library.apply_removing_notes(&planned, time);
+                    library.remove_blank_note(&planned, time);
                 });
             }
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
             ContentChange::Undo => {
-                if let Some(patch) = self.library.patch_to_undo().cloned() {
-                    self.apply_with_layout(&patch, OpenLibrary::undo);
-                }
+                self.undo_or_redo(UndoOrRedo::Undo, before.model.selection(), time);
             }
             ContentChange::Redo => {
-                if let Some(patch) = self.library.patch_to_redo().cloned() {
-                    self.apply_with_layout(&patch, OpenLibrary::redo);
-                }
+                self.undo_or_redo(UndoOrRedo::Redo, before.model.selection(), time);
             }
             ContentChange::SetWrittenDay { note, day } => {
                 let time = self.last_event_time;
@@ -361,7 +366,7 @@ impl NotebookShell {
         self.follow_note_order(before.model.note_order(), time);
         self.follow_search_text(before.model.search_text());
         self.follow_note_list_shows(before.model.note_list_shows(), time);
-        self.follow_chrome();
+        self.advance_chrome(time);
         self.start_text_input();
     }
 
@@ -386,7 +391,7 @@ impl NotebookShell {
                 }
             }
             Ask::WriteClipboard { content, cut } => self.write_clipboard(content, cut),
-            Ask::ReadClipboard => self.read_clipboard(),
+            Ask::ReadClipboard(style) => self.read_clipboard(style),
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
             Ask::EndPlatformComposing => self.end_platform_composing(),
             Ask::RaiseKeyboard => self.raise_keyboard(),
@@ -405,6 +410,10 @@ impl NotebookShell {
                 self.caret_blink.restart(time);
                 self.requests.push(HostRequest::Frame);
                 self.report_own_change(change == TextInputChange::TextAndSelection);
+            }
+            Ask::TellTextInputAfterTyping => {
+                self.text_input_owed_a_change = true;
+                self.requests.push(HostRequest::Frame);
             }
         }
     }

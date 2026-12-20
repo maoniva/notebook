@@ -11,8 +11,8 @@ pub use crate::text_size::TextSizeChange;
 
 mod what_actions_reach;
 
-/// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
-/// all name actions from [`ACTIONS`].
+/// Something a person can ask the app to do by name. Keys, the toolbar, the menu bar, the platform's text commands and
+/// scripts all name actions from [`ACTIONS`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NamedAction {
     /// Moves the caret, making the selection a caret wherever it was.
@@ -40,8 +40,13 @@ pub enum NamedAction {
     Cut,
     /// Writes the selection to the clipboard as a fragment, with its plain text beside it.
     Copy,
+    /// Writes the selection to the clipboard as Markdown, in plain text alone.
+    CopyAsMarkdown,
     /// Reads the clipboard and puts the fragment it holds in place of the selection, in the note at the caret.
     Paste,
+    /// Reads the clipboard's plain text and puts it in place of the selection with the formats at the caret, a body
+    /// block for each line, starting no list.
+    PasteAndMatchStyle,
     /// Reverses the latest undo step and puts back the selection from before it, reading its blocks and bringing
     /// them into view when they are not on screen.
     Undo,

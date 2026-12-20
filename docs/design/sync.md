@@ -89,9 +89,14 @@ has nothing to send, and comparing bytes needs no decoding.
 
 The rules for every payload:
 
-- **Byte 0 is the payload format, `0x01`.** A reader that finds a higher number holds the record as written in a
-  newer format ("Records that cannot be read"); one that finds `0x00` or a payload that breaks any rule below holds it
-  as unreadable.
+- **Byte 0 is the payload format**: `0x02` for a block whose kind is dash, and `0x01` for every other payload (#696).
+  The fields are laid out alike in both. A build from before the dash reads format 1 alone, so it passes over the dashes
+  and goes on with everything else; it drops them until #276 holds them (`docs/not-yet.md`), so both of a person's
+  devices are updated together. Each content has one format, so a dash in format 1, or anything but a dash in
+  format 2, is unreadable. The next change to a payload takes format 3, which this build's tests use for what a build
+  from before the dash sees of format 2.
+- **A reader that finds a higher number than it knows** holds the record as written in a newer format ("Records that
+  cannot be read"); one that finds `0x00` or a payload that breaks any rule below holds it as unreadable.
 - **Numbers are little-endian**, as the spans in storage are. Times are signed 64-bit whole milliseconds since the
   Unix epoch in UTC, as storage keeps them. A day is a signed 32-bit count of days since 1970-01-01.
 - **Ids are their 16 bytes.**
@@ -100,7 +105,7 @@ The rules for every payload:
 - **Nothing follows the last field.** A payload with bytes left over is unreadable.
 
 A payload is decoded into `notebook-model`'s values, so it must also pass every rule a model value checks, such as a
-kind from 0 to 5, an indent from 0 to 8, text with no NUL, and spans in their canonical form.
+kind from 0 to 6, an indent from 0 to 8, text with no NUL, and spans in their canonical form.
 
 **Notebook**:
 
@@ -134,7 +139,7 @@ written on 22 November 2026 (day 20,779) and not deleted, is 38 bytes:
 
 | Bytes | Field |
 |---|---|
-| 0 | format, `01` |
+| 0 | format, `01`, or `02` when the kind is dash |
 | 1–16 | note id |
 | 17 | kind, the numbers of `docs/design/storage.md` ("How a block is stored") |
 | 18 | flags: 1 checked |
@@ -149,6 +154,8 @@ written on 22 November 2026 (day 20,779) and not deleted, is 38 bytes:
 The block in note `0190a4b2-6c00-7000-8000-000000000002`, a body block at indent 0 with the order key `80` and the
 text `Hello world`, bold on `Hello`, is 51 bytes:
 `01 0190a4b26c0070008000000000000002 00 00 00 0100 80 0b000000 48656c6c6f20776f726c64 09000000 000000000500000001`.
+The same block as a dash differs in two bytes, the format and the kind:
+`02 0190a4b26c0070008000000000000002 06 00 00 0100 80 0b000000 48656c6c6f20776f726c64 09000000 000000000500000001`.
 
 - **Spans keep storage's bytes,** so a block's spans go from row to payload with no conversion, and the canonical form
   storage already demands makes the payload canonical too.
@@ -1084,19 +1091,55 @@ its `sync_records` row with it.
 
 Changes from other devices are never undo steps. When one touches a block that an undo step names, the history is
 cut at the newest step that names that block: it and every older step are dropped. The same goes for redo: the redo
-step that names the block, and every one after it, are dropped.
+step that names the block, and every one after it, are dropped. A step that makes or removes a note is touched too by
+any block put in that note, so Undo of New Note never removes a block another device put there (#692). The step that
+moved a note to Recently Deleted is not, since it leaves the note's blocks as they are.
 
-A remote change touches each block storage wrote of it, put or removed, and each note it takes out of the open
-notebook, whose blocks go with it; an item storage refused touches nothing. The cut is the library's, made by
-`OpenLibrary::apply_remote` through `UndoSteps::cut_at_remote_change`, so it knows nothing of the engine and happens
-whatever sent the change. A cut also ends the open undo step, so typing after it starts a new one. The scripts
+A change that takes a note away, or brings one into the notebook, cuts nothing by itself (#693). It lets go of the steps
+that can no longer be made and no others, by the rule of "Blank notes" in `docs/design/sidebars.md`:
+
+- **A note another device deletes, moves out or deletes permanently** takes each step that names it, with each that
+  meets a step let go of. A note deleted here and then deleted permanently elsewhere does too, its deletion among them.
+- **A note deleted here that another device restores** takes only the step that deleted it. The steps of its text stay,
+  but for those that name a block the other device changed, which cut as above.
+- **Any other note that comes** takes each step that names it, so Redo never makes a note that is there.
+
+An undone deletion syncs as a restore does, since it saves the same change.
+
+A remote change touches each block storage wrote of it, put or removed, that differs from what the undo steps left
+there, but for a block removed with a note that went; an item storage refused touches nothing. A block written exactly
+as it is here cuts nothing, since every step still fits it: another device made the same change, or this device's own
+push came back after its reply was lost. What the block is here is read from the newest step done that names it, or from
+the next step to redo when none does, so the block need not be loaded. The whole block is compared: its note, order key,
+kind, indent, text and formats.
+
+A step left by the cut goes too when making it would leave a note with no block, as when the other device removed the
+blocks beside the one the step added. Each step that would be made after it and meets it goes with it, as when a note
+goes ("Blank notes" in `docs/design/sidebars.md`), and every other step stays. This goes by how many blocks each note
+holds once the change is applied.
+
+An edit after an Undo leaves nothing to redo, but the steps that could be redone before it come back if its step is
+cancelled, as when it typed a character that is then deleted ("Every action" in `docs/design/interface-model.md`). While
+they wait they are read and cut in the same way: a block none of the other steps names is compared with what the soonest
+of them expects, and a change that touches one drops it and every one after it. One that would leave a note with no
+block is let go of as above, by how many blocks each note would hold with the latest step cancelled. When the latest
+step itself is cut or let go of, they all go, since it can no longer be cancelled.
+
+The cut is the library's, made by `OpenLibrary::apply_remote` through `UndoSteps::cut_at_remote_change`, so it knows
+nothing of the engine and happens whatever sent the change. A cut that drops a step to undo or to redo also ends the
+open undo step, so typing after it starts a new one; one that drops only waiting steps does not. The scripts
 `undo-cut-by-a-remote-change`, `redo-cut-by-a-remote-change` and `undo-steps-of-other-blocks-outlive-a-remote-change`
-show it with a scripted sync engine.
+show it with a scripted sync engine, and `undo-and-redo-outlive-a-push-coming-back` and
+`undo-and-redo-outlive-the-same-change-from-another-device` show with two devices what cuts nothing and what cuts.
+`undo-leaves-a-block-after-another-device-removed-the-others` and its twin for Redo show a note keeping its only block.
+`undo-after-another-device-restored-the-deleted-note`, `undo-after-another-device-deleted-the-deleted-note-for-good` and
+`undo-after-another-device-deleted-a-note` show what a note that comes or goes lets go of.
 
 **Why cut instead of rebase.** An undo step's inverse patch was planned against the blocks as they were. After another
 device changed one of them, applying it would write over that change. Rebasing each step through the merge would keep
 more history, but its rules would be a second merge to get right, for a case that needs two people at once on one
-block. Steps that name only untouched blocks stay valid, since a patch names blocks by id (ADR 0003).
+block. Steps newer than the cut name only untouched blocks and stay valid, since a patch names blocks by
+id (ADR 0003), unless making one would leave a note with no block, or it meets one let go of for that.
 
 ## Joining
 
@@ -1210,7 +1253,7 @@ change, and the sidebars and `notebook-editor` see nothing of sync.
 | To the engine | When |
 |---|---|
 | `Foreground`, `Background`, `Close` | The lifecycle |
-| `Saved` | A save was answered, so the change queue may hold more |
+| `Saved` | A save was written, one sent before a read of blocks included, so the change queue may hold more |
 | `ChangeApplied { change, refused }` | Step 4 of "Applying a slice" is done for the remote change of that number |
 | `KeyStoreAnswered(KeyStoreAnswer)` | The host answered a key store request the engine asked for |
 

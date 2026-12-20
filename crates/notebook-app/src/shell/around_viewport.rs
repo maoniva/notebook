@@ -5,7 +5,7 @@ use notebook_store::Direction;
 use notebook_view::NotebookView;
 
 use super::NotebookShell;
-use crate::block_layouts::{LayingOut, list_numbers};
+use crate::block_layouts::LayingOut;
 use crate::environment::body_line_height;
 use crate::settings::{MOST_SCREENS_READ_AHEAD, SCREENS_KEPT_AROUND_VIEWPORT};
 
@@ -80,7 +80,7 @@ impl NotebookShell {
         let (mut above, mut below) = laid_out_reach(view);
         let environment = self.text_layout_environment(state, self.model.text_size());
         let loaded = self.library.loaded_blocks();
-        let numbers = list_numbers(self.library.list_numbering_before_loaded(), loaded);
+        let numbers = self.library.loaded_list_numbers();
         let mut laid_out = 0;
         while laid_out < amount {
             let upward = match (stretch.blocks_left_above(), stretch.blocks_left_below()) {
@@ -187,7 +187,7 @@ impl NotebookShell {
             .iter()
             .map(|note_block| note_block.block.id())
             .collect();
-        let kept = self.model.blocks_kept_loaded();
+        let kept = self.blocks_kept_loaded();
         let dropped_above = self.library.unload(Direction::Backward, drop_above, &kept);
         let dropped_below = self.library.unload(Direction::Forward, drop_below, &kept);
         let far_blocks = blocks[..dropped_above]

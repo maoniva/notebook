@@ -25,6 +25,7 @@ impl NotebookShell {
             self.library.wait_for_replies();
         }
         let brought_blocks = self.library.take_in_ready_replies();
+        self.follow_written_save();
         self.give_empty_library_its_first_note();
         let Some(state) = self.host_state else {
             return brought_blocks;
@@ -88,10 +89,10 @@ impl NotebookShell {
         environment: TextLayoutEnvironment,
         laying_out: LayingOut,
     ) {
-        let mut numbering = self.library.list_numbering_before_loaded().clone();
-        for note_block in self.library.loaded_blocks() {
+        let loaded = self.library.loaded_blocks();
+        let numbering = self.library.list_numbering_before_loaded().clone();
+        for (note_block, list_number) in loaded.iter().zip(numbering.numbers_of(loaded)) {
             let block = &note_block.block;
-            let list_number = numbering.number(note_block.note, block);
             match self.layouts.entry(block.id()) {
                 Entry::Occupied(laid_out) if laid_out.get().list_number() == list_number => {}
                 Entry::Occupied(mut laid_out) => {

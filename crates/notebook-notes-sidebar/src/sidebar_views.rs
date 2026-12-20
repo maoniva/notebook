@@ -20,10 +20,6 @@ use crate::sidebar_dialogs::{
     NotesSidebarDialogOpener, NotesSidebarDialogProps, notes_sidebar_dialog,
 };
 use crate::sidebar_menus::{NotesSidebarMenuOpener, NotesSidebarMenuProps, notes_sidebar_menu};
-use crate::theme::{
-    STRIP_HAIRLINE_FADE_STEP_HEIGHT, STRIP_HAIRLINE_FADES_IN_OVER,
-    STRIP_HAIRLINE_HIDDEN_BELOW_THE_TOP, STRIP_HAIRLINE_IN_FROM_THE_RIGHT, STRIP_HAIRLINE_WIDTH,
-};
 
 /// The group the notes sidebar's views are described in.
 pub const NOTES_SIDEBAR: ControlId = ControlId::new("notes sidebar", 0);
@@ -35,22 +31,10 @@ const WHOLE_AREA: Style = Style {
     ..Style::COLUMN
 };
 
-/// What backs the notes sidebar on a phone's strip, where it is a pane of its own.
+/// How the notes sidebar shows, as its views draw it, in its own coordinates.
 ///
-/// It is the paper it is filled with, and the hairline drawn under its list, 9 in from its trailing edge, which fades
-/// in downwards from 40 below the covered top over 48.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StripBacking {
-    /// The paper it is filled with.
-    pub paper: Colour,
-    /// The hairline's colour at its whole strength.
-    pub hairline: Colour,
-    /// How far down the platform covers the app area at the top.
-    pub covered_top: f32,
-}
-
-/// How the notes sidebar shows, as its views draw it, in its own coordinates: its header's buttons, its search field,
-/// how much of it shows while the chrome fades, and what backs it on a phone's strip.
+/// It holds its header's buttons, its search field, how much of it shows while the chrome fades, and the paper it is
+/// filled with on a phone's strip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NotesSidebarLook {
     /// The note order button, while it is placed.
@@ -65,8 +49,9 @@ pub struct NotesSidebarLook {
     pub search_field: Option<SearchFieldPlace>,
     /// How much of the sidebar shows: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
-    /// What backs it on a phone's strip, and nothing where it lies beside the notebook view.
-    pub strip_backing: Option<StripBacking>,
+    /// The paper it is filled with on a phone's strip, where it is a pane of its own, and nothing where it lies beside
+    /// the notebook view.
+    pub strip_paper: Option<Colour>,
 }
 
 impl NotesSidebarLook {
@@ -78,7 +63,7 @@ impl NotesSidebarLook {
         note_order_menu_open: false,
         search_field: None,
         opacity: u8::MAX,
-        strip_backing: None,
+        strip_paper: None,
     };
 }
 
@@ -136,7 +121,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
     let look = props.look;
     let switcher = props.switcher;
     column(vec![
-        strip_backing(look),
+        strip_paper(look),
         note_list(props.note_list),
         column(())
             .named("notebook switcher drawing")
@@ -305,16 +290,14 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
     });
 }
 
-fn strip_backing<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
-    let backing = derived("notes sidebar strip backing", move || {
-        look.with(|look| look.strip_backing)
+fn strip_paper<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
+    let paper = derived("notes sidebar strip paper", move || {
+        look.with(|look| look.strip_paper)
     });
     column(())
-        .named("notes sidebar strip backing")
+        .named("notes sidebar strip paper")
         .style(WHOLE_AREA)
-        .draw_from(backing, |backing, context, display_list| {
-            draw_strip_backing(backing.as_ref(), context, display_list);
-        })
+        .fill_from(paper, |paper, _| *paper)
 }
 
 fn new_note_circle<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
@@ -329,47 +312,6 @@ fn new_note_circle<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
         .draw_from(circle, |circle, context, display_list| {
             draw_new_note_circle(circle.as_ref(), context, display_list);
         })
-}
-
-fn draw_strip_backing(
-    backing: Option<&StripBacking>,
-    context: &DrawContext,
-    display_list: &mut DisplayList,
-) {
-    let Some(backing) = backing else {
-        return;
-    };
-    let size = context.size();
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), size),
-        colour: backing.paper,
-    });
-    let x = size.width - STRIP_HAIRLINE_IN_FROM_THE_RIGHT - STRIP_HAIRLINE_WIDTH;
-    let colour = backing.hairline;
-    let top = backing.covered_top + STRIP_HAIRLINE_HIDDEN_BELOW_THE_TOP;
-    for step in 0..STRIP_HAIRLINE_FADES_IN_OVER {
-        let share = f32::from(step + 1) / f32::from(STRIP_HAIRLINE_FADES_IN_OVER + 1);
-        let alpha = geometry::opacity_nearest(f64::from(f32::from(colour.alpha) * share));
-        display_list.push(DisplayItem::FillRect {
-            rect: Rect::new(
-                Point::new(
-                    x,
-                    f32::from(step).mul_add(STRIP_HAIRLINE_FADE_STEP_HEIGHT, top),
-                ),
-                Size::new(STRIP_HAIRLINE_WIDTH, STRIP_HAIRLINE_FADE_STEP_HEIGHT),
-            ),
-            colour: Colour { alpha, ..colour },
-        });
-    }
-    let solid_top =
-        f32::from(STRIP_HAIRLINE_FADES_IN_OVER).mul_add(STRIP_HAIRLINE_FADE_STEP_HEIGHT, top);
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(
-            Point::new(x, solid_top),
-            Size::new(STRIP_HAIRLINE_WIDTH, (size.height - solid_top).max(0.0)),
-        ),
-        colour,
-    });
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

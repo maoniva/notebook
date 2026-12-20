@@ -344,14 +344,16 @@ first leaf is offered the edit menu wanted and the paste control pressed first, 
 an overlay did not settle goes to that leaf through `platform_event`: the edit menu wanted, the
 platform's selection drag started and ended, the keyboard caret float started and ended, the paste control
 pressed and a menu bar item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`;
-the notebook view's leaf ignores every menu bar item chosen, which the app's `other_events` take ("The notebook view's
-leaf").
+the notebook view's leaf ignores every menu bar item chosen, which the app's `other_events` take, but for an item of
+the menu bar's Edit menu chosen while a dialog is open or a text field has the focus, which the app hands the kit as its
+key ("The notebook view's leaf"). Find with no dialog open is not handed over, and goes to `other_events`.
 The rule follows the text input because each of these events is about the text the host edits, and the menu bar's
 choices, such as Bold or Paste, act on it too; it skips the overlays so that a menu bar's choice, a selection drag and
-the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. A leaf of the tree that puts a
-service on the requests it drains (`drain_requests`), with an id of its own below the kit's, takes the reply through
-`reply_to_drained`; the kit keeps which leaf drained each service until the reply comes or the leaf is gone, and a reply
-the leaf ignores, or whose leaf is gone, goes on to `other_events`. A leaf that neither is lent
+the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. An item of the menu bar's Edit
+menu does not, as the app hands the kit its key in its place. A leaf of the tree that puts a service on the requests it
+drains (`drain_requests`), with an id of its own below the kit's, takes the reply through `reply_to_drained`; the kit
+keeps which leaf drained each service until the reply comes or the leaf is gone, and a reply the leaf ignores, or whose
+leaf is gone, goes on to `other_events`. A leaf that neither is lent
 the text input nor would be but for an overlay gets none of these events, so a menu bar choice that must act whatever
 the focus, such as New Note, belongs in the app's `other_events`. Following the views, asking to move the focus and
 taking these events do not depend on the leaf being shown: a hidden leaf that follows the views is told and asked as a
@@ -402,12 +404,14 @@ in the app area (#342). The leaf follows the views (`follows_views`): it tells t
 takes the shell's focus requests (#570). It takes the platform's editing events through `platform_event` and the replies
 to the services the shell drains through `reply_to_drained` (#574); a reply whose draining leaf is gone, as when the
 notebook view moves between the root and the strip's pane, goes on to the app's `other_events`, which take it for the
-shell. The menu bar's choices, New Note and showing or hiding each sidebar, act whatever the focus, and the leaf gets
-none while a kit text field has it, so they go to the app's `other_events` and not to the leaf. It takes the notebook
-view's keys and text commands as the leaf inside the focused view (#575), so a text command with the focus on another
-control, such as the note list, no longer acts on the notebook view. A key for an action that applies wherever the focus
-is, such as New Note's, that no view took goes with the focus off the notebook view to the app's `other_events` too, so
-it acts with the focus on a sidebar or the search field.
+shell. The menu bar's choices go to the app's `other_events` and not to the leaf, which gets none while a kit text field
+has the focus. New Note, showing or hiding each sidebar and Find act whatever the focus, and Undo and Redo unless a text
+field has it or a dialog is open (#693); the other items of the menu bar's Edit menu act on the notebook view only while
+it has the focus, and are ignored with the focus on another control, such as the note list, as their keys are. The leaf
+takes the notebook view's keys and text commands as the leaf inside the focused view (#575), so a text command with the
+focus on another control, such as the note list, no longer acts on the notebook view. A key for an action that applies
+wherever the focus is, such as New Note's, that no view took goes with the focus off the notebook view to the app's
+`other_events` too, so it acts with the focus on a sidebar or the search field.
 It takes the notebook view's scroll through `scroll`, a scroll whose point lies in its rectangle that no view over it
 took (#571), moving the point back into the app area as it does for a hit kind. For it the shell hides the
 toolbar, rests the chrome and follows storage, and offers it to the notebook view's kit scroller; what that leaves goes to the side panels' `SidePanelsPlace` as the sideways swipe. The leaf
@@ -507,7 +511,7 @@ the focus there.
 
 ## The node
 
-The kit keeps a node for each mounted view: its laid-out rectangle; whether it is hovered and focused, as reactive
+The kit keeps a node for each mounted view: its laid-out rectangle; whether it is held and focused, as reactive
 values; its measuring, its drawing and its group numbers (offset, scaling, turn, opacity) as derived values; its key;
 and its scope, if it has one. Measuring a leaf is a tracked read, like drawing, so the kit lays a leaf out again when a
 value it read changes. Nothing tells a view to draw again.
@@ -541,6 +545,9 @@ app area's size.
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
   default.
+- `App::is_bare_paper` is answered the same way (#688). A view is bare where its hit kind is the background, and not
+  where it has another kind or takes presses. `bare_paper()` makes a view's own surface bare whatever its hit kind, as a
+  sidebar's is, and a leaf may answer for itself (`is_bare_paper`), as the notebook view and a dialog do.
 - As built (#328): `KitApp` holds one `KeyboardFocus`, whose main control is the root view, by its name with part 0, and
   whose stops are the views' and leaves' descriptions in tree order. Tab from a main control that
   is not described moves as from any control but the text area, and Tab with no stop to move to is not
@@ -578,9 +585,10 @@ app area's size.
   focus or place, a wake) is offered to every scroll view, and the host's state to every leaf through `follow_host`;
   any other event goes to the scroll views, the topmost first until one takes it. A wheel's scroll that one takes
   stops there; every other event, one a scroll view takes too, then goes to the views. Every pointer
-  event, taken or not, marks hovered the views under it, at each level the topmost child that takes the pointer there
+  event, taken or not, says which list's row the pointer is over, for the views shown while their row is hovered: at
+  each level it is over the topmost child that takes the pointer there
   (it or a view inside it has a press or a hit kind, follows the pointer, or is a leaf that takes the pointer or the
-  focus), or the topmost child under it where none does, and every other view not hovered; a press of the primary
+  focus), or the topmost child under it where none does; a press of the primary
   button sends the action of the topmost view under it that has one, and the hit kind is the topmost one given. A view
   whose hit kind is the background lets the pointer through, it and the views under it among its siblings, to what
   lies under the view around it. A mouse's press, either button, on a view that takes the pointer is taken even when
@@ -879,9 +887,10 @@ either.
 | Return, Space | A `Button`, a `MenuButton`, a `Segment` | Presses it. Space is not pressed again by a key's repeat. |
 | Down, Up | A `MenuButton` | Opens its menu with the first item highlighted |
 
-A key the focused control and the focus do not take goes on to the app's actions that apply wherever the focus is,
-which `NamedAction::applies_wherever_the_focus_is` names: new note, the sidebars and the text size. It never moves the notebook view's caret while another
-control has the focus.
+A key the focused control and the focus do not take goes on to the app's actions that apply wherever the focus is, which
+`NamedAction::applies_wherever_the_focus_is` names: new note, the sidebars and the text size. Undo and redo go there
+too, unless a text field has the focus or a dialog is open (#693). No other key moves the notebook view's caret while
+another control has the focus.
 
 **The pointer and the focus.**
 
@@ -904,7 +913,7 @@ to give it back.
 ## The frame
 
 - Every view draws into a group with its offset, in its own coordinates. A view's drawing reads its size, the frame's
-  time as a reactive value that only a moving view reads, whether it is hovered or focused, and the theme.
+  time as a reactive value that only a moving view reads, whether it is held or focused, and the theme.
 - **Layers.** Only a view that declares a layer, through one function of the kit that names its kind, gives its group
   a key and a content number, which makes it a layer group. The key is a hash of the view's path in the tree, each step
   a child's place or a row's key. The content number is the newest stamp among the values the drawings inside the
@@ -978,7 +987,7 @@ by the ticket that builds it.
 - **The text** (#327): one line of a property's words in a `TextLook`, its paragraph style and its ink, measured by
   its layout.
 - **The button** (#327): a row around a text of its label, padded and rounded by the theme's sizes, filled with the
-  theme's row fill, or its hovered fill while the pointer is over it, and with the control hit kind; it sends its action
+  theme's row fill, and with the control hit kind; it sends its action
   with `on_press`.
 - **The text field** (#333): `text_field(name, label, look, events)` holds one line of text a person edits
   ("The text field"), with its shapes, placeholder, clear button, keys, clipboard and
@@ -1103,7 +1112,7 @@ by the ticket that builds it.
   corner at the point a property gives. It is as wide as its items with the theme's room at each end and between them,
   and as tall as a control with the theme's room above and below; it draws its glass, cuts its items to its capsule
   through `clips_to_capsule`, and takes a mouse's press between its items, so nothing under it does. A button view is as
-  large as the content it shows, draws its fill for what the pointer does to it, held, on or hovered, and its
+  large as the content it shows, draws its fill while it is held or on, never for the mouse over it, and its
   label or picture over it; it is described by its content's role and label, and as on while its property is true.
   A button sends its action with `on_release(action)`: the kit holds it while a primary press on it stays over it,
   sends the action when that press is let go over the view's place then, while the view is still there, and nothing
@@ -1146,7 +1155,7 @@ by the ticket that builds it.
   - **A disabled button** (#615), one whose `enabled` property is false, is a view with `enabled_from`, which any view
     may have: while it is false the view takes no press from the pointer or a key and is described as disabled, so Tab
     passes it. A press on it is taken, so nothing under it is pressed, and sends nothing. The button draws its label or
-    picture faded and no hover. Disabling a button while a press holds it lets go of it: the press stays the views'
+    picture faded. Disabling a button while a press holds it lets go of it: the press stays the views'
     until its pointer lifts, and sends nothing even if the button is enabled again.
   - **A finger's press** (#615) anywhere on a bar, its padding and gaps included, goes to the button nearest along the
     bar, splitting the room between two buttons halfway, any divider there included. While the finger moves the button
@@ -1164,22 +1173,18 @@ by the ticket that builds it.
   - **A secondary press passed on** (#603): `passes_secondary_presses()`, on a bar or any view, has a secondary press on
     it go to what lies under it, so a right click on the new note control shows the toolbar as one on the notebook view
     does. The toolbar's bar keeps its own.
-  - **Shown under a still pointer** (#603): `hovered_as_it_shows()`, on a `shown_when`, has what it shows under a pointer
-    that stays still hovered from its first frame, as the new note control is; whatever else has come under
-    the pointer is hovered then too. It does nothing inside an overlay. Without it a view is hovered at the next move,
-    so the toolbar that pops up under the mouse at the end of a selection drag draws no hover.
-  - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views
-    inside it out of the person's reach while the property is true. They take no press, scroll, hover or key, so what
-    lies under them does, and are described not at all; the focus ring is not drawn on one, a held press lets go and
-    sends nothing, and a scroll view among them stops where it is, its scroller removed and no wake asked for. A drag,
-    an overlay or a text input one of them began before goes on (`docs/not-yet.md`). They are laid out and drawn as
-    ever, as a bar fading out is. A bar that fades or grows in is in reach as soon as the property is false, and takes
-    presses at its whole size, since its group's scaling moves only what is drawn.
+  - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views inside
+    it out of the person's reach while the property is true. They take no press, scroll or key and show no view for the
+    mouse over their row, so what lies under them does, and are described not at all; the focus ring is not drawn on
+    one, a held press lets go and sends nothing, and a scroll view among them stops where it is, its scroller removed
+    and no wake asked for. A drag, an overlay or a text input one of them began before goes on (`docs/not-yet.md`). They
+    are laid out and drawn as ever, as a bar fading out is. A bar that fades or grows in is in reach as soon as the
+    property is false, and takes presses at its whole size, since its group's scaling moves only what is drawn.
   - **Back to its leading end** (#653): `BarScroll`'s `leading_end_jump_count` is a number the app changes each time
     it asks the bar to jump back, as `showing` is for a segmented control. The bar stops any scroll, and is at its
     leading end in the next frame.
   - **Drawn with no events** (#655): `StillViews` mounts views apart from the app's, in a scope of their own, and draws
-    them into a display list, for the renderer's warm-up. It shows a view it is given the name of hovered or held, and
+    them into a display list, for the renderer's warm-up. It shows a view it is given the name of held, and
     scrolls a bar by the name of its scroller, with no pointer and no scroll event. Its views declare no layers, send
     nothing and ask the host for nothing, and dropping it drops every value they made.
   - **The platform's paste control over a button** (#653): `platform_paste_control_over(look)`, on a button or any
@@ -1222,14 +1227,20 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
   lines start 10 / 12 in from its sides and 9 / 13 below its top: the first line, at 13 on 18 / 15 on 20, then 2,
   then the second line, at 11 on 14 / 13 on 16 in the secondary ink. Each line is one line, cut with an ellipsis at
   the room it has. A row with no second line keeps its height.
-- **The marked row** is drawn with its first line at weight 500 / 600 and a border one pixel wide in the hairline's
-  colour, with corners of radius 7 / 9, open on its trailing side, where it runs out to the list's trailing edge
-  and flares into it with the same radius above and below. The list's user draws a hairline down that edge, and the
-  marked row's look (`ListRowLook`) covers that hairline with paper beside the row, so the row reads as a tab
-  joined to what lies beside the list. Marking is the user's: a press marks nothing by itself.
+- **The marked row** is drawn with its first line at weight 500 / 600, on a fill over the whole row in
+  `marked_row_fill`, with no outline and continuous corners of radius 7 / 9. The room around a row, 6 above and below
+  and 8 / 12 at its sides, keeps the fill clear of the list's edges and of the other rows. Marking is the user's: a
+  press marks nothing by itself.
+- **A continuous corner** bends little by little along each edge, as `UIKit` draws its rounded rectangles.
+  `continuous_corner_path(rect, radius)` makes the outline of a rectangle with four of them, for the display list's
+  `FillPath` or `StrokePath`, on the curve PaintCode measured
+  (https://www.paintcodeapp.com/news/code-for-ios-7-rounded-rectangles). A corner reaches 1.52866483 radii along each
+  edge, so the radius is limited to half the shorter side divided by that, as the page says. A test of `host-apple`
+  that runs on the Mac (`tests/continuous_corner.rs`) lays it over a `CALayer` with a continuous `cornerCurve`: at a
+  radius of 100 pixels no pixel's coverage differs by more than a third, where a round corner's differs wholly.
 - **Actions.** A row's actions are square buttons at its trailing end, 20 / 36, with a picture of 11 / 15 and 6
   between them, views of their own in the row at `list_row_action_places`, drawn by `draw_list_row_action`, filled
-  round while the mouse is over one. The last action's trailing edge lies as far in from the row's as its lines
+  round while a press on one is over it. The last action's trailing edge lies as far in from the row's as its lines
   start. An action that shows on hover is 18 square with a picture of 9, shown only under a mouse while it is over
   the row (`shown_while_row_hovered`); with a finger it is not shown and cannot be pressed. Both lines give up the
   room of every action, shown or not, so that a row's lines do not move or lay out again as the mouse comes and goes;
@@ -1252,10 +1263,10 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 ## A header button
 
 A header button (#135) shows a picture with no bar under it, as a sidebar's header holds: the notes sidebar's New
-Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while the mouse is over it
-and darker while it is held, with corners of radius 6, the same as the buttons that open the sidebars, which draw
-through the same code (`HeaderButtonDrawing`). The sidebars' views place it as a `ShownHeaderButton`, clipped to the
-part of the app area that shows, and take its presses.
+Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled only while a press holds it,
+with corners of radius 6, the same as the buttons that open the sidebars, which draw through the same code
+(`HeaderButtonDrawing`). The sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app area that
+shows, and take its presses.
 
 ## The menu
 
@@ -1289,7 +1300,7 @@ enum of its choices, so that no two items can share a key by arithmetic.
   5 / 6 between its edge and its items. It is as wide as its widest item, at least 180 / 220 and at most 320, or
   the room less 16 where that is narrower; a label too long for it is cut with an ellipsis. A menu is opaque where
   the toolbar is see-through, because words lie behind it and nothing blurs them.
-- **A highlighted item** has a fill with corners of radius 5 / 8: `hovered_fill` under the mouse or the keys,
+- **A highlighted item** has a fill with corners of radius 5 / 8: `menu_highlight_fill` under the mouse or the keys,
   `held_fill` while pressed. A disabled item's words are in the disabled ink, it is never highlighted by the mouse
   and never chosen, and the keys still stop on it, so that its second line can be read. A destructive item's label
   is in the destructive colour.
@@ -1479,10 +1490,10 @@ pub struct CalendarContent {
   weight 600, at its leading side, and at its trailing side two square buttons with chevrons, labelled "Previous
   Month" and "Next Month"; then the weekdays' short names, each centred over its column, at 11 on 14 in the
   secondary ink, in a row 18 / 20 tall.
-- **A day** is its number, at 12 on 16 / 17 on 22, centred in its square. The chosen day has a filled circle in the
-  ink, 24 / 36 across, with its number in the paper's colour at weight 600. Today's number is at weight 700 with a
-  ring one pixel wide in the ink where the circle would be. The day under the mouse has the circle in
-  `hovered_fill`.
+- **A day** is its number, at 12 on 16 / 17 on 22, centred in its square. The chosen day has a filled circle in the ink,
+  24 / 36 across, with its number in the paper's colour at weight 600. Today's number is at weight 700 with a ring one
+  pixel wide in the ink where the circle would be. A day or a chevron has its fill in `held_fill` while a press on it is
+  over it; the mouse over one draws nothing.
 - **Choosing.** A press and release on a day chooses it. The calendar opens at the month of the chosen day. Any
   day can be chosen, before or after today.
 - **Keys**, while it has the focus. The keys move the chosen day itself, and the month shown follows it.
@@ -1660,6 +1671,7 @@ The colours of the panels and fields, with the ink and the paper those of the to
 | Colour | Light | Dark | Used for |
 |---|---|---|---|
 | `panel_fill` | 255, 254, 252 | 28, 27, 24 | A menu, a dialog and the calendar's panel: the paper, opaque |
+| `marked_row_fill` | 248, 247, 245 | 22, 21, 19 | A list's marked row: about halfway between the paper and `menu_highlight_fill`, opaque |
 | `secondary_ink` | the ink at 50% | the ink at 50% | A second line, a placeholder, a message, weekdays, a picture that is not pressed |
 | `destructive` | 201, 52, 37 | 255, 105, 97 | A destructive item's label, a destructive button's fill, a problem line, a swipe past its threshold |
 | `on_destructive` | 255, 255, 255 | 28, 27, 24 | The word on a destructive button |
@@ -1668,9 +1680,9 @@ The colours of the panels and fields, with the ink and the paper those of the to
 | `scrim` | black at 20% | black at 20% | Behind a dialog |
 | `panel_shadow` | black at 20% | black at 36% | A dialog's shadow |
 
-The hairline of a panel, a field and a marked row is `row_edge`, the shadow of a menu and a `Capsule` field is the
-row's, and `hovered_fill`, `on_fill`, `held_fill`, `focus_ring`, `ink` and `disabled_ink` are used as they are. No
-control blurs what is behind it (`docs/not-yet.md`, "A blur behind the toolbar").
+The hairline of a panel and a field is `row_edge`, the shadow of a menu and a `Capsule` field is the row's, and
+`menu_highlight_fill`, `on_fill`, `held_fill`, `focus_ring`, `ink` and `disabled_ink` are used as they are. No control
+blurs what is behind it (`docs/not-yet.md`, "A blur behind the toolbar").
 
 The list's and the menu's type is the theme's and does not follow the text size a person chooses for the notebook
 view (`docs/not-yet.md`).

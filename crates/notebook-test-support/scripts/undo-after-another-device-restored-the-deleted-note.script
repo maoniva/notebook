@@ -1,0 +1,55 @@
+# Another device restoring a note deleted here lets go of the step that deleted it and of no other: Undo goes on to the
+# typing in another note, and then to the typing in the note that came back.
+
+devices A B
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: click list row "Milk"
+on A: press keys for move to note end
+on A: type " and jam"
+on A: click list row "Eggs"
+on A: press keys for move to note end
+on A: type " and ham"
+on A: right click list row "Milk and jam"
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+sync all
+on B: refresh
+on B: click menu button "Note Order"
+on B: refresh
+on B: click menu item "Recently Deleted"
+on B: refresh
+on B: click button "Restore" in list row "Milk and jam"
+on B: refresh
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note count 3
+on A: press keys for undo
+on A: expect note count 3
+on A: expect note 1 blocks body "Eggs"
+on A: expect note 2 blocks body "Milk and jam"
+on A: press keys for undo
+on A: expect note count 3
+on A: expect note 2 blocks body "Milk"
+
+# The chrome finishes fading, so that the script ends with both devices at rest.
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

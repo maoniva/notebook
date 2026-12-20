@@ -45,7 +45,6 @@ pub struct ShownSidebars {
     pub(super) note_row_menu: Option<notebook_notes_sidebar::NoteRowMenu>,
     pub(super) notes_sidebar_menu: Option<notebook_notes_sidebar::NotesSidebarMenu>,
     pub(super) notes_sidebar_dialog: Option<notebook_notes_sidebar::NotesSidebarDialog>,
-    pub(super) menu_bar_hides: Option<super::menu_bar::SidebarsTheMenuBarHides>,
     pub(super) warm_up_dialog: Option<interface_kit::DialogContent>,
 }
 
@@ -212,6 +211,26 @@ impl NotebookShell {
             panels.lay_out(room(state), time);
         }
         self.follow_room_with_strip(state);
+    }
+
+    pub(super) fn follow_appearance(&mut self, before: Option<HostState>, state: HostState) {
+        let appearance = state.preferences.appearance;
+        if before.is_some_and(|before| before.preferences.appearance == appearance) {
+            return;
+        }
+        if let Some(panels) = self.sidebars.started_side_panels() {
+            panels.set_theme(theme_for(state));
+        }
+        let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
+        if let Some(note_list) = self.sidebars.note_list.as_mut() {
+            note_list.set_theme(theme);
+        }
+        if let Some(header) = self.sidebars.notes_header.as_mut() {
+            header.set_theme(theme);
+        }
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
+            switcher.set_theme(theme);
+        }
     }
 
     pub(super) fn follow_open_sidebars(&mut self, before: OpenSidebars, time: HostTime) {

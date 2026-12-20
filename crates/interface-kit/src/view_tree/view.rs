@@ -77,6 +77,22 @@ pub enum LeafWork {
     OnlyDraws,
 }
 
+/// What a view answers of a point no view inside it answers for, and what it has those inside it answer.
+#[derive(Clone, Copy)]
+pub struct HitAnswers {
+    pub kind: Option<HitKind>,
+    pub kind_throughout: Option<HitKind>,
+    pub bare_paper: bool,
+}
+
+impl HitAnswers {
+    const NONE: Self = Self {
+        kind: None,
+        kind_throughout: None,
+        bare_paper: false,
+    };
+}
+
 /// One part of the interface as a set-up returns it, before the kit mounts it into the view tree: its style, its
 /// children, its drawing in its own coordinates, and what it does with input.
 ///
@@ -97,8 +113,7 @@ pub struct View<A> {
     pub(crate) on_any_pointer: Option<fn(PointerEvent, HostTime) -> A>,
     pub(crate) on_secondary_press: Option<OnSecondaryPress<A>>,
     pub(crate) description: Option<ViewDescription>,
-    pub(crate) hit_kind: Option<HitKind>,
-    pub(crate) hit_kind_throughout: Option<HitKind>,
+    pub(crate) hit: HitAnswers,
     pub(crate) out_of_reach: Option<Derived<bool>>,
     pub(crate) paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
@@ -151,8 +166,7 @@ impl<A> View<A> {
             on_any_pointer: None,
             on_secondary_press: None,
             description: None,
-            hit_kind: None,
-            hit_kind_throughout: None,
+            hit: HitAnswers::NONE,
             out_of_reach: None,
             paste_control_look: None,
             shown_when: None,
@@ -297,7 +311,7 @@ impl<A> View<A> {
     /// any other kind takes a mouse's press there, though nothing in the view acts on it.
     #[must_use]
     pub const fn hit_kind(mut self, kind: HitKind) -> Self {
-        self.hit_kind = Some(kind);
+        self.hit.kind = Some(kind);
         self
     }
 
@@ -305,7 +319,15 @@ impl<A> View<A> {
     /// one of them says anything, such as a bar of controls that is all of the toolbar.
     #[must_use]
     pub const fn hit_kind_throughout(mut self, kind: HitKind) -> Self {
-        self.hit_kind_throughout = Some(kind);
+        self.hit.kind_throughout = Some(kind);
+        self
+    }
+
+    /// Tells the host that only paper lies where no view inside it says otherwise, though the view keeps the pointer
+    /// there, such as a sidebar's own surface.
+    #[must_use]
+    pub const fn bare_paper(mut self) -> Self {
+        self.hit.bare_paper = true;
         self
     }
 }
@@ -395,19 +417,14 @@ pub fn cut_text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
 }
 
 fn draw_button(context: &DrawContext, display_list: &mut DisplayList) {
-    let colour = if context.hovered() {
-        Theme::LIGHT.hovered_fill
-    } else {
-        Theme::LIGHT.row_fill
-    };
     display_list.push(DisplayItem::FillRoundedRect {
         rect: Rect::new(Point::new(0.0, 0.0), context.size()),
         corner_radius: f32::from(Theme::LIGHT.sizes.view_button_corner_radius),
-        colour,
+        colour: Theme::LIGHT.row_fill,
     });
 }
 
-/// A button showing a property's label, filled more darkly while the pointer is over it. It sends its action with
+/// A button showing a property's label on a rounded fill. It sends its action with
 /// [`View::on_press`].
 #[must_use]
 pub fn button<A>(label: impl Property<String>) -> View<A> {
@@ -462,7 +479,6 @@ pub fn shown_when<A: 'static, P: Copy + 'static>(
     view.shown_when = Some(ShownWhen {
         shown: derived_for_kit("shown when", move || shown.read_with(|shown| *shown)),
         set_up: Box::new(move || component(name, props, set_up)),
-        awaits_hover: None,
     });
     view
 }

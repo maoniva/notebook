@@ -1,5 +1,6 @@
-# A blank note that vanishes takes with it the undo steps of what was typed in it and erased, so Undo goes on to the
-# step before them, in another note, and the note stays gone.
+# A blank note that vanishes takes with it the undo steps that made it and that typed and erased its text, so Undo goes
+# on to the step before them, in another note, and the note stays gone. The Redo of text undone in such a note stays,
+# and brings the note back with that text.
 
 note
   body "Eggs"
@@ -28,6 +29,23 @@ expect note count 2
 expect note 2 blocks body "Milk"
 press keys for redo
 expect note 2 blocks body "Milk and bread"
+
+press keys for new note
+type "Tea"
+press keys for delete word backward
+expect note 3 blocks body ""
+type "Jam"
+press keys for undo
+expect note 3 blocks body ""
+click list row 1
+expect note count 2
+press keys for redo
+expect note count 3
+expect note 3 blocks body "Jam"
+press keys for undo
+expect note count 2
+press keys for undo
+expect note 2 blocks body "Milk"
 refresh
 
 # The chrome finishes fading, so that the script ends with the app at rest.

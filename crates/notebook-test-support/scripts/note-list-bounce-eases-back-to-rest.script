@@ -43,31 +43,31 @@ expect strip offset 400
 # The list revealed the last row as the sidebar opened, so it rests at its end, 297 of 1097 in a region 800 tall.
 expect scroller "note list" at 297 of 1097
 expect scroller moves "note list" 0 of 1097 for jump, 297 of 1097 for jump
-expect list row 12 at 12 606, 367 by 64
+expect list row 12 at 12 606, 376 by 64
 
 # Pulled 60 past the end, then let go: the scroller eases back over the refreshes, the last of them a device pixel
 # each, and settles at the end.
 move scroller "note list" to 357 dragging
 refresh
-expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 537 379 by 82 width 1 and no others
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 546 376 by 64 and no others
 move scroller "note list" to 330 decelerating
 refresh
-expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 564 379 by 82 width 1 and no others
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 573 376 by 64 and no others
 move scroller "note list" to 310 decelerating
 refresh
-expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 584 379 by 82 width 1 and no others
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 593 376 by 64 and no others
 move scroller "note list" to 300 decelerating
 refresh
-expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 594 379 by 82 width 1 and no others
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 603 376 by 64 and no others
 move scroller "note list" to 297.667 decelerating
 refresh
-expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 596.33 379 by 82 width 1 and no others
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 605.33 376 by 64 and no others
 move scroller "note list" to 297.333 decelerating
 refresh
-expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 596.67 379 by 82 width 1 and no others
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 605.67 376 by 64 and no others
 move scroller "note list" to 297 decelerating
 refresh
-expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, stroke row edge 12 597 379 by 82 width 1 and no others
+expect drawn in 12 607 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 606 376 by 64 and no others
 move scroller "note list" to 297 settled
 refresh
 expect no frame
@@ -77,7 +77,7 @@ expect scroller moves "note list" none
 # Back at its start and pulled 60 past it, then let go, it eases back to its start the same way.
 move scroller "note list" to 0 settled
 refresh
-expect list row 1 at 12 133, 367 by 64
+expect list row 1 at 12 133, 376 by 64
 move scroller "note list" to -60 dragging
 refresh
 expect drawn in 30 150 1 by 75 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.32 210.09 55.51 by 14.03 "Inter Regular" size 15 baseline 221 and no others

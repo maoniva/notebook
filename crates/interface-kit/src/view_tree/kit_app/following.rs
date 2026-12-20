@@ -1,4 +1,3 @@
-use geometry::Point;
 use host_contract::{
     HostEvent, HostEventKind, HostTime, PointerButton, PointerEvent, PointerId, PointerPhase,
 };
@@ -9,12 +8,11 @@ use crate::view_tree::sent::Sent;
 use crate::view_tree::view::OnPointer;
 
 /// The views following the pointer that the mouse is over, by their paths, and the one a press went to, with the
-/// pointer that pressed; what the root sends for every pointer event; and where the pointer last hovered the views.
+/// pointer that pressed; and what the root sends for every pointer event.
 pub struct PointerFollowing<A> {
     over: Vec<(u64, OnPointer<A>)>,
     pressed: Option<(PointerId, OnPointer<A>)>,
     every_event: Option<fn(PointerEvent, HostTime) -> A>,
-    pub(super) hover_point: Option<Point>,
 }
 
 impl<A> PointerFollowing<A> {
@@ -23,7 +21,6 @@ impl<A> PointerFollowing<A> {
             over: Vec::new(),
             pressed: None,
             every_event,
-            hover_point: None,
         }
     }
 }

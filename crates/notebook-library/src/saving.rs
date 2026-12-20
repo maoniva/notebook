@@ -12,6 +12,7 @@ use notebook_store::{
 use crate::open_library::OpenNotebook;
 
 mod changes;
+mod removals;
 
 use changes::Changes;
 
@@ -71,6 +72,7 @@ pub struct Saving {
     saved_sidebars: Option<SavedSidebars>,
     choices: Option<SavedChoices>,
     saved_choices: Option<SavedChoices>,
+    save_written: bool,
 }
 
 impl Saving {
@@ -93,6 +95,10 @@ impl Saving {
                 height_above_in_note: anchor.height_above_in_note,
             })
         });
+    }
+
+    pub const fn take_save_written(&mut self) -> bool {
+        std::mem::replace(&mut self.save_written, false)
     }
 
     pub const fn take_in_window_place(&mut self, place: Option<SavedWindowPlace>) {
@@ -186,8 +192,10 @@ impl Saving {
             self.unsaved.change_note(put.note);
             self.saved_heights.remove(&put.note);
         }
+        for &block in &patch.remove {
+            self.unsaved.change_block(block, None);
+        }
         for old in removed {
-            self.unsaved.change_block(old.block.id(), None);
             self.unsaved.change_note(old.note);
             self.saved_heights.remove(&old.note);
         }
@@ -395,6 +403,7 @@ impl Saving {
             return;
         }
         self.retry_at = None;
+        self.save_written = true;
         if sent.environment.is_some() && sent.environment != self.heights_environment {
             self.heights_environment = sent.environment;
             self.saved_heights.clear();

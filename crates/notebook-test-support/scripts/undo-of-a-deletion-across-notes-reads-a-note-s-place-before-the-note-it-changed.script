@@ -1,0 +1,125 @@
+# Undo of a deletion across notes puts the note it removed back where its written day places it, reading the blocks
+# there, when the note the rest of the text stayed in was given a later written day since and stands far below it.
+
+note
+  body "Eggs"
+note
+  body "Milk 1"
+  body "Milk 2"
+  body "Milk 3"
+  body "Milk 4"
+  body "Milk 5"
+  body "Milk 6"
+  body "Milk 7"
+  body "Milk 8"
+  body "Milk 9"
+  body "Milk 10"
+  body "Milk 11"
+  body "Milk 12"
+note
+  body "Jam"
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+  body "Line 41"
+  body "Line 42"
+  body "Line 43"
+  body "Line 44"
+  body "Line 45"
+  body "Line 46"
+  body "Line 47"
+  body "Line 48"
+  body "Line 49"
+  body "Line 50"
+  body "Line 51"
+  body "Line 52"
+  body "Line 53"
+  body "Line 54"
+  body "Line 55"
+  body "Line 56"
+  body "Line 57"
+  body "Line 58"
+  body "Line 59"
+  body "Line 60"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+window gains focus
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+click list row "Milk 1"
+refresh
+press keys for move to note end
+press keys for extend selection down
+press keys for extend selection to line end
+press keys for delete backward
+refresh
+expect note count 3
+expect note 2 holds 12 blocks
+click menu button "Note Actions" in group 2 "Note Dates"
+refresh
+click menu item "Set Written Date"
+refresh
+click day "5 January 2026"
+click button "Set"
+refresh
+expect saves saved
+expect note 3 holds 12 blocks
+press keys for move to notebook end
+refresh
+
+press keys for undo
+expect handled
+refresh
+expect note count 4
+expect note 2 blocks body "Jam"
+expect note 4 holds 12 blocks
+press keys for redo
+refresh
+expect note count 3
+expect note 3 holds 12 blocks
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 800 ms
+refresh

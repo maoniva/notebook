@@ -1,0 +1,74 @@
+# A dash is a list item drawn with "–" where a bullet is drawn, and it behaves as a bullet does. The list control makes
+# one, and so does its key; Return makes another at the same indent, and in an empty one makes it body; Backspace at
+# its start makes it body; its child blocks indent with it; and Undo takes each of these back.
+
+note
+  body "Packing"
+  body "Socks"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+click at 148 299
+click at 148 299
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 5
+refresh
+click control for list
+expect note 1 blocks body "Packing", bullet "Socks"
+refresh
+click control for list
+expect note 1 blocks body "Packing", dash "Socks"
+refresh
+expect drawn in 128 286 26 by 26 fill paper 0 0 800 by 600, text ink 139.5 299.03 8.5 by 1.38 "Inter Regular" size 17 baseline 305 and no others
+press keys for undo
+expect note 1 blocks body "Packing", bullet "Socks"
+press keys for undo
+expect note 1 blocks body "Packing", body "Socks"
+press keys for dash
+expect note 1 blocks body "Packing", dash "Socks"
+
+# Return at the end makes another dash, and Tab puts it under the first, as a child block.
+press keys for move to line end
+press keys for split block
+expect note 1 blocks body "Packing", dash "Socks", dash ""
+type "Wool"
+press keys for indent
+expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool"
+press keys for undo
+expect note 1 blocks body "Packing", dash "Socks", dash "Wool"
+press keys for redo
+expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool"
+
+# Indenting the first takes its child block with it, and the list item rule lets it go one deeper than the body above.
+press keys for move up
+press keys for indent
+expect note 1 blocks body "Packing", dash indent 1 "Socks", dash indent 2 "Wool"
+press keys for indent
+expect note 1 blocks body "Packing", dash indent 1 "Socks", dash indent 2 "Wool"
+press keys for outdent
+expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool"
+
+# Return in an empty dash makes it body at the same indent, and adds no block.
+press keys for move down
+press keys for move to line end
+press keys for split block
+expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool", dash indent 1 ""
+press keys for split block
+expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool", body indent 1 ""
+press keys for undo
+expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool", dash indent 1 ""
+press keys for undo
+expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool"
+
+# Backspace at a dash's start makes it body at the same indent.
+press keys for move to line start
+press keys for delete backward
+expect note 1 blocks body "Packing", dash "Socks", body indent 1 "Wool"
+press keys for undo
+expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool"
+
+# The toolbar starts to fade at the first frame after the selection becomes a caret, and is gone by the last.
+refresh
+wait 400 ms
+refresh

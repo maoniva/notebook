@@ -20,6 +20,8 @@ pub enum SyncStep {
     ExpectRoundStatuses(Vec<SyncStatus>),
     /// The scripted sync engine sends the app this status.
     EngineSendsStatus(SyncStatus),
+    /// How many saves the app told the scripted sync engine of since the last such expectation.
+    ExpectSavesTold(usize),
     /// Something done to the server of a script of several devices.
     Server(ServerStep),
     /// The writes the app sent storage since the last such expectation.
@@ -103,6 +105,9 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Sync(SyncStep::EngineSendsStatus(
             values.one_of(&sync_status_choices(""), SYNC_STATUSES)?,
         )))
+    }),
+    ("expect saves told to the sync engine", |values| {
+        Ok(Step::Sync(SyncStep::ExpectSavesTold(count(values)?)))
     }),
     ("server loses the next reply", |_| {
         Ok(Step::Sync(SyncStep::Server(ServerStep::LosesTheNextReply)))

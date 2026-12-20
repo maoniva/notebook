@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use notebook_editing::{NotePlace, Patch, PutNote};
+use notebook_editing::{NotePlace, NotesGoneOrCome, Patch, PutNote, WrittenBlock};
 use notebook_model::{BlockId, NoteBlock, NoteId, Selection, TextPosition, Time};
 use notebook_store::{
     Content, ContentId, DeletedNote, RemoteChange, RemoteChangeWritten, StorageAnswer,
@@ -182,9 +182,8 @@ impl OpenLibrary {
     /// blocks, where the loaded blocks reach. A loaded block the change puts is always replaced or removed: replaced
     /// where it is when it keeps its note and its order key, and removed when its new place is not one the loaded
     /// blocks reach, so no loaded block holds what storage no longer holds. Nothing it applies is unsaved, and it is no undo step: it cuts the undo
-    /// history at the steps that name a block it wrote or a note the open notebook lost, as
-    /// [`UndoSteps::cut_at_remote_change`] does.
-    ///
+    /// history at the steps that name a block it changed, and lets go of the steps that can no longer be made since a
+    /// note left or came, or that would leave a note with no block, as [`UndoSteps::cut_at_remote_change`] does.
     ///
     /// A note the change brings into the open notebook breaks the loaded blocks where its own are not loaded, so the
     /// loaded blocks then keep only the run in the note order beside `kept`, as for a note restored on this device.
@@ -194,21 +193,59 @@ impl OpenLibrary {
         let Some(written) = taken.written.as_ref() else {
             return;
         };
-        let written_blocks: Vec<BlockId> = (written.written.iter())
+        let written_blocks: Vec<WrittenBlock<'_>> = (written.written.iter())
             .filter_map(|item| match item.id {
-                ContentId::Block(block) => Some(block),
+                ContentId::Block(block) => Some(match &item.value {
+                    Some(Content::Block(note_block)) => WrittenBlock::Put(note_block),
+                    _ => WrittenBlock::Removed(block),
+                }),
                 ContentId::Notebook(_) | ContentId::Note(_) => None,
             })
             .collect();
-        self.undo_steps
-            .cut_at_remote_change(&written_blocks, &taken.remove_notes);
-        let Some(notes) = self.follow_remote_notes(written) else {
+        let mut gone = taken.remove_notes.clone();
+        gone.extend(self.follow_notes_deleted_by_steps(written));
+        let notes = self.follow_remote_notes(written);
+        let note_block_counts = self.note_block_counts();
+        self.undo_steps.cut_at_remote_change(
+            &written_blocks,
+            NotesGoneOrCome {
+                gone: &gone,
+                come: &taken.put_notes,
+            },
+            &note_block_counts,
+        );
+        let Some(notes) = notes else {
             return;
         };
         self.apply_remote_blocks(taken, &notes);
         if !taken.put_notes.is_empty() {
             self.keep_run_after_notes_moved(kept);
         }
+    }
+
+    fn follow_notes_deleted_by_steps(&mut self, written: &RemoteChangeWritten) -> Vec<NoteId> {
+        let open = self.notebook.as_ref().map(|notebook| notebook.id);
+        let mut gone = Vec::new();
+        for (note, stored) in &written.notes {
+            let Some(place) =
+                (self.notes_deleted_by_steps.iter()).position(|held| held.id == *note)
+            else {
+                continue;
+            };
+            match stored {
+                Some(stored) if Some(stored.notebook) == open && stored.deleted.is_some() => {
+                    self.notes_deleted_by_steps[place].clone_from(&stored.summary);
+                }
+                Some(stored) if Some(stored.notebook) == open => {
+                    self.notes_deleted_by_steps.remove(place);
+                }
+                _ => {
+                    self.notes_deleted_by_steps.remove(place);
+                    gone.push(*note);
+                }
+            }
+        }
+        gone
     }
 
     fn follow_remote_notes(&mut self, written: &RemoteChangeWritten) -> Option<Vec<NoteId>> {

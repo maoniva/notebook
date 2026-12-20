@@ -1,0 +1,45 @@
+# In the Edited order, Undo of a deletion that took a whole note puts the note back after the one it stood after, when
+# another note was edited since the last save and so does not stand where its edit will put it yet.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Jam"
+note
+  body "Tea"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+window gains focus
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Edited"
+refresh
+click list row "Milk"
+refresh
+press keys for move to line end
+type "!"
+press keys for move down
+press keys for move to line end
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 3 block 1 offset 3 to note 4 block 1 offset 3
+press keys for delete backward
+expect note count 3
+
+press keys for undo
+expect handled
+expect note count 4
+expect note 2 blocks body "Milk!"
+expect note 3 blocks body "Jam"
+expect note 4 blocks body "Tea"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 800 ms
+refresh

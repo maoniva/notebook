@@ -95,21 +95,13 @@ fn a_still_segmented_control_draws_its_raised_fill_in_place_with_no_app_on_the_t
 }
 
 #[test]
-fn a_still_view_shown_hovered_and_another_shown_held_draw_so_without_a_pointer() {
+fn a_still_view_shown_held_draws_so_without_a_pointer() {
     let mut views = still(whole_bar);
-    let untouched = (
-        fills_drawn_by(&mut views, Theme::LIGHT.hovered_fill),
-        fills_drawn_by(&mut views, Theme::LIGHT.held_fill),
-    );
+    let untouched = fills_drawn_by(&mut views, Theme::LIGHT.held_fill);
 
-    assert!(views.show_hovered("b button"));
     assert!(views.show_held("u button"));
 
-    assert_eq!(untouched, (Vec::new(), Vec::new()));
-    assert_eq!(
-        fills_drawn_by(&mut views, Theme::LIGHT.hovered_fill),
-        vec![rect(105.0, 55.0, 26.0, 26.0)]
-    );
+    assert_eq!(untouched, Vec::new());
     assert_eq!(
         fills_drawn_by(&mut views, Theme::LIGHT.held_fill),
         vec![rect(170.0, 55.0, 26.0, 26.0)]
@@ -164,9 +156,9 @@ fn still_views_leave_an_app_s_frame_as_it_was() {
 fn still_views_say_whether_they_hold_the_view_they_are_asked_to_show() {
     let views = still(narrow_bar);
 
-    assert!(views.show_hovered("b button"));
+    assert!(views.show_held("b button"));
     assert!(views.scroll_to(NARROW_BAR, 4.0));
-    assert!(!views.show_hovered("no such view"));
+    assert!(!views.show_held("no such view"));
     assert!(!views.show_held("bar divider"));
     assert!(!views.scroll_to(ScrollerName("no such scroller"), 4.0));
 }

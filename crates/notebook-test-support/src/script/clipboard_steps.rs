@@ -4,7 +4,7 @@ use host_contract::{
     ClipboardContent, ClipboardRepresentation, HostRequest, RequestId, ServiceFailure,
     ServiceRequest, ServiceResult,
 };
-use notebook_editing::{FRAGMENT_FORMAT, fragment_bytes, fragment_plain_text};
+use notebook_editing::{FRAGMENT_FORMAT, fragment_bytes};
 use notebook_model::{Fragment, FragmentBlock, Indent, Kind};
 
 use crate::script::block_lines::quoted;
@@ -119,7 +119,7 @@ impl ScriptClipboard {
                 ServiceResult::ClipboardRead(self.read(&formats))
             }
             ServiceRequest::CheckClipboard { formats } => {
-                ServiceResult::ClipboardChecked(!self.read(&formats).representations.is_empty())
+                ServiceResult::ClipboardChecked(self.holds(&formats))
             }
             ServiceRequest::PlayHaptic(_)
             | ServiceRequest::ReadSecrets { .. }
@@ -129,6 +129,11 @@ impl ScriptClipboard {
             }
         };
         Ok((id, result))
+    }
+
+    /// Whether the clipboard holds any of `formats`.
+    pub fn holds(&self, formats: &[String]) -> bool {
+        !self.read(formats).representations.is_empty()
     }
 
     fn read(&self, formats: &[String]) -> ClipboardContent {
@@ -175,6 +180,11 @@ impl ScriptClipboard {
                     .map_err(|error| error.to_string())
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let plain_text = counted
+            .iter()
+            .map(FragmentBlock::text)
+            .collect::<Vec<_>>()
+            .join("\n");
         let fragment = Fragment::new(counted).map_err(|error| error.to_string())?;
         self.content = Some(ClipboardContent {
             representations: vec![
@@ -182,7 +192,7 @@ impl ScriptClipboard {
                     format: FRAGMENT_FORMAT.to_owned(),
                     bytes: fragment_bytes(&fragment),
                 },
-                ClipboardRepresentation::plain_text(&fragment_plain_text(&fragment)),
+                ClipboardRepresentation::plain_text(&plain_text),
             ],
         });
         Ok(())

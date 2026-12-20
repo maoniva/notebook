@@ -1,0 +1,35 @@
+# Typing that never pauses ends its undo step ten seconds after the step began, at the start of the next word: the word
+# being typed as the ten seconds pass stays whole in the first step.
+
+note
+  body ""
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type "on"
+repeat 24 times, wait 400 ms, type "e"
+wait 399 ms
+type " "
+type "two"
+wait 400 ms
+type "s"
+wait 400 ms
+type " "
+type "three"
+expect note 1 blocks body "oneeeeeeeeeeeeeeeeeeeeeeee twos three"
+
+press keys for undo
+expect note 1 blocks body "oneeeeeeeeeeeeeeeeeeeeeeee twos "
+expect caret at note 1 block 1 offset 32
+press keys for undo
+expect note 1 blocks body ""
+press keys for undo
+expect ignored
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

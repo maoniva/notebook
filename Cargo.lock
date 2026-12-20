@@ -862,8 +862,10 @@ dependencies = [
  "host-contract",
  "host-shared",
  "host-test-apps",
+ "interface-kit",
  "objc2",
  "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-foundation",
  "objc2-metal",
  "objc2-quartz-core",
@@ -1483,6 +1485,7 @@ dependencies = [
 name = "notebook-editing"
 version = "0.0.0"
 dependencies = [
+ "icu_segmenter",
  "notebook-model",
  "proptest",
 ]

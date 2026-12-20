@@ -15,3 +15,6 @@ expect note 1 blocks body "Milks"
 expect note 1 modified at 2026-11-19 09:00:01.500
 refresh
 expect frame
+# The chrome is still fading out from the typing; the script ends once it is gone.
+wait 400 ms
+refresh

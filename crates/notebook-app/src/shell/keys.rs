@@ -2,7 +2,7 @@ use host_contract::{EventOutcome, HostEvent, HostEventKind, HostTime, KeyEvent, 
 use notebook_editor::{
     Action, CaretBlock, NamedAction, ReadFirst, action_for_key, action_for_text_command,
 };
-use notebook_model::TextPosition;
+use notebook_model::{NoteBlock, TextPosition};
 use notebook_store::Direction;
 
 use super::applying::caret_blocks;
@@ -32,7 +32,7 @@ impl NotebookShell {
             return None;
         };
         self.action_of_key(key).filter(|action| {
-            action.applies_wherever_the_focus_is() && !self.focus_is_on(NOTEBOOK_VIEW)
+            !self.focus_is_on(NOTEBOOK_VIEW) && self.applies_off_the_notebook_view(*action)
         })
     }
 
@@ -41,7 +41,11 @@ impl NotebookShell {
         self.remember_selection_head_note();
     }
 
-    fn run_action_named_by_input(&mut self, action: NamedAction, time: HostTime) -> EventOutcome {
+    pub(super) fn run_action_named_by_input(
+        &mut self,
+        action: NamedAction,
+        time: HostTime,
+    ) -> EventOutcome {
         self.run_named_action(action, Action::NamedByKey(action), time)
     }
 
@@ -87,19 +91,32 @@ impl NotebookShell {
     }
 
     pub(super) fn load_blocks_beside(&mut self, position: TextPosition) {
-        let loaded = self.library.loaded_blocks();
-        let first = loaded.first().map(|note_block| note_block.block.id());
-        let last = loaded.last().map(|note_block| note_block.block.id());
         let blocks_per_screen = self.blocks_per_screen();
-        if first == Some(position.block) && !self.library.reaches_start() {
-            self.library
-                .read_more(Direction::Backward, blocks_per_screen);
+        loop {
+            let ends = self.ends_without_a_block_beside(position);
+            for direction in &ends {
+                self.library.read_more(*direction, blocks_per_screen);
+            }
+            self.wait_for_storage();
+            if ends.is_empty() || self.library.failure().is_some() {
+                return;
+            }
         }
-        if last == Some(position.block) && !self.library.reaches_end() {
-            self.library
-                .read_more(Direction::Forward, blocks_per_screen);
+    }
+
+    fn ends_without_a_block_beside(&self, position: TextPosition) -> Vec<Direction> {
+        let loaded = self.library.loaded_blocks();
+        let is_at = |edge: Option<&NoteBlock>| {
+            edge.is_some_and(|note_block| note_block.block.id() == position.block)
+        };
+        let mut ends = Vec::new();
+        if is_at(loaded.first()) && !self.library.reaches_start() {
+            ends.push(Direction::Backward);
         }
-        self.wait_for_storage();
+        if is_at(loaded.last()) && !self.library.reaches_end() {
+            ends.push(Direction::Forward);
+        }
+        ends
     }
 
     pub(super) fn with_caret_blocks<T>(

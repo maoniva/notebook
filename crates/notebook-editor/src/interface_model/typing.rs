@@ -1,9 +1,14 @@
-use notebook_editing::{Edit, FragmentPut, LoadedRun, StepJoining, selection_in_order};
-use notebook_model::{Formats, Fragment, NoteBlock, Selection, TextPosition};
+use notebook_editing::{
+    Edit, FragmentPut, LoadedRun, StepJoining, fragment_of_lines_in_formats, selection_in_order,
+};
+use notebook_model::{Block, Formats, Fragment, NoteBlock, Selection, TextPosition};
 
 use super::TextInputChange;
 use super::applying::Applying;
-use super::{ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange, ToolbarShowing};
+use super::undo_step_ends::{replaces_text_already_typed, typed_joining};
+use super::{
+    ContentChange, InterfaceModel, LoadedNotebook, Pasted, ReadFirst, TextRange, ToolbarShowing,
+};
 use crate::typing::{TypedPiece, typed_pieces};
 
 impl InterfaceModel {
@@ -54,9 +59,9 @@ impl InterfaceModel {
                     .let_go_of_composition()
                     .is_some_and(|composition| composition.finishes_deletion);
                 applying.change(ContentChange::EndUndoStep);
-                if self.replace_range(over, text, applying)? && finishes_deletion {
-                    applying.change(ContentChange::JoinLatestUndoSteps);
-                }
+                applying.finishing_deletion(finishes_deletion, |applying| {
+                    self.replace_range(over, text, applying)
+                })?;
                 applying.change(ContentChange::EndUndoStep);
                 return Ok(true);
             }
@@ -64,8 +69,12 @@ impl InterfaceModel {
                 return Ok(true);
             }
             self.end_composition(applying)?;
+            self.replace_range(over, text, applying)?;
+            return Ok(true);
         }
-        self.replace_range(over, text, applying)?;
+        if self.replace_range(over, text, applying)? {
+            self.start_list_at_typed_marker(text, applying)?;
+        }
         Ok(true)
     }
 
@@ -77,23 +86,49 @@ impl InterfaceModel {
     ) -> Result<bool, ReadFirst> {
         applying.read_beside_text_positions(&[range.start, range.end])?;
         let before = self.selection();
+        let joining = typed_joining(range, text, applying.run());
+        let own_step =
+            before.is_some_and(|before| replaces_text_already_typed(before, range, text));
+        if own_step || text.contains(Block::LINE_BREAKS) {
+            applying.start_undo_step_with_next_edit();
+        }
         self.select_from_to(range);
+        let edited = applying.undoing_first_edit_to(before, |applying| {
+            self.type_over_range(range, text, joining, applying)
+        })?;
+        let Some(edited) = edited else {
+            if let Some(before) = before {
+                self.set_selection(before);
+            }
+            return Ok(false);
+        };
+        if own_step && edited {
+            applying.change(ContentChange::EndUndoStep);
+        }
+        if let Some(selection) = self.selection() {
+            applying.ask(super::Ask::Reveal(selection.head));
+        }
+        Ok(edited)
+    }
+
+    fn type_over_range(
+        &mut self,
+        range: TextRange,
+        text: &str,
+        joining: StepJoining,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<Option<bool>, ReadFirst> {
         let joined = is_one_line_break(applying.run(), range);
         if joined {
             let join = Edit::JoinBlock {
                 block: range.end.block,
             };
             let after = match self.selection() {
-                Some(selection) => {
-                    applying.edit_reading_notes(&join, selection, StepJoining::Typing)?
-                }
+                Some(selection) => applying.edit_reading_notes(&join, selection, joining)?,
                 None => None,
             };
             let Some(after) = after else {
-                if let Some(before) = before {
-                    self.set_selection(before);
-                }
-                return Ok(false);
+                return Ok(None);
             };
             self.set_selection(after);
         }
@@ -101,16 +136,14 @@ impl InterfaceModel {
         if pieces.is_empty() {
             pieces.push(TypedPiece::Text(String::new()));
         }
-        let typed = self.type_pieces(&pieces, applying)?;
-        if let Some(selection) = self.selection() {
-            applying.ask(super::Ask::Reveal(selection.head));
-        }
-        Ok(joined || typed)
+        let typed = self.type_pieces(&pieces, joining, applying)?;
+        Ok(Some(joined || typed))
     }
 
     fn type_pieces(
         &mut self,
         pieces: &[TypedPiece],
+        joining: StepJoining,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
         let mut edited = false;
@@ -119,10 +152,12 @@ impl InterfaceModel {
                 break;
             };
             let typed = match piece {
-                TypedPiece::Text(text) => self.type_over_selection(selection, text, applying)?,
+                TypedPiece::Text(text) => {
+                    self.type_over_selection(selection, text, joining, applying)?
+                }
                 TypedPiece::LineBreak => {
                     if !selection.is_caret() {
-                        self.type_over_selection(selection, "", applying)?;
+                        self.type_over_selection(selection, "", joining, applying)?;
                     }
                     self.split_at_caret(applying)?
                 }
@@ -139,6 +174,7 @@ impl InterfaceModel {
         &mut self,
         selection: Selection,
         text: &str,
+        joining: StepJoining,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
         if selection.is_caret() && text.is_empty() {
@@ -153,7 +189,7 @@ impl InterfaceModel {
         };
         let formats = self.typing_formats_at(selection, &block.block, start.text_offset);
         let edit = replacement(start, end, text, formats);
-        let after = applying.edit_reading_notes(&edit, selection, StepJoining::Typing)?;
+        let after = applying.edit_reading_notes(&edit, selection, joining)?;
         if let Some(after) = after {
             self.set_selection(after);
         }
@@ -196,7 +232,18 @@ impl InterfaceModel {
         }
     }
 
-    pub(super) fn put_fragment(
+    pub(super) fn put_pasted(
+        &mut self,
+        pasted: Pasted,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        match pasted {
+            Pasted::Fragment(fragment) => self.put_fragment(fragment, applying),
+            Pasted::Text(text) => self.put_text_in_the_style_at_the_caret(&text, applying),
+        }
+    }
+
+    fn put_fragment(
         &mut self,
         fragment: Fragment,
         applying: &mut Applying<'_, impl LoadedNotebook>,
@@ -220,6 +267,29 @@ impl InterfaceModel {
         });
         self.edit_alone_and_show(&edit, selection, applying)?;
         Ok(true)
+    }
+
+    fn put_text_in_the_style_at_the_caret(
+        &mut self,
+        text: &str,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let Some(selection) = self.selection() else {
+            return Ok(true);
+        };
+        applying.read_beside(selection)?;
+        let formats = {
+            let run = applying.run();
+            let Ok((start, _)) = selection_in_order(run, selection) else {
+                return Ok(true);
+            };
+            let Some(block) = run.block(start.block) else {
+                return Ok(true);
+            };
+            self.typing_formats_at(selection, &block.block, start.text_offset)
+        };
+        fragment_of_lines_in_formats(text, formats)
+            .map_or(Ok(true), |fragment| self.put_fragment(fragment, applying))
     }
 
     pub(super) fn delete_cut(

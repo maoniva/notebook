@@ -1,12 +1,12 @@
 use geometry::Point;
 use host_contract::{HostRequest, HostTime};
+use notebook_editing::SelectionsOfDeletion;
 use notebook_editor::{Action, NamedAction, NoteListShows};
-use notebook_library::OpenLibrary;
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
     NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers,
 };
-use notebook_store::{NotePart, NoteSummary};
+use notebook_store::NoteSummary;
 
 use super::NotebookShell;
 use super::view::note_entry;
@@ -85,8 +85,13 @@ impl NotebookShell {
     }
 
     pub(super) fn delete_note(&mut self, note: NoteId, time: HostTime) {
-        self.take_note_out(note, time, |library, wall_time| {
-            library.delete_note(note, wall_time)
+        let before = self.selection_with_its_notes();
+        self.take_note_out(note, time, |shell, wall_time| {
+            let after = shell.selection_with_its_notes();
+            let selections = before
+                .zip(after)
+                .map(|(before, after)| SelectionsOfDeletion { before, after });
+            shell.library.delete_note(note, selections, wall_time)
         });
     }
 
@@ -94,47 +99,51 @@ impl NotebookShell {
         &mut self,
         note: NoteId,
         time: HostTime,
-        take_out: impl FnOnce(&mut OpenLibrary, Time) -> bool,
+        take_out: impl FnOnce(&mut Self, Time) -> bool,
     ) {
-        let notes: Vec<NoteId> = self
-            .library
-            .notebook()
-            .map(|notebook| notebook.notes.iter().map(|summary| summary.id).collect())
-            .unwrap_or_default();
-        let Some(place) = notes.iter().position(|listed| *listed == note) else {
+        let Some(summary) = self.note_summary(note) else {
             return;
         };
-        let neighbour = notes
-            .get(place + 1)
-            .or_else(|| notes.get(place.checked_sub(1)?))
-            .copied();
-        if notes.len() == 1 {
-            if self
-                .note_summary(note)
-                .is_some_and(|summary| summary.preview.is_none())
-            {
-                return;
-            }
-            self.apply_action(Action::Named(NamedAction::NewNote), time);
-        } else if let Some(neighbour) = neighbour.filter(|_| self.selection_touches(note)) {
+        let is_blank = summary.preview.is_none();
+        let neighbour = self.neighbour_of(note);
+        if neighbour.is_none() && is_blank {
+            return;
+        }
+        if let Some(neighbour) = neighbour.filter(|_| self.selection_touches(note)) {
             self.apply_action(Action::GoToNote(neighbour), time);
         }
         let wall_time = self.wall_time(time);
-        if !take_out(&mut self.library, wall_time) {
-            self.after_notes_changed(time);
-            return;
+        if take_out(self, wall_time) {
+            self.follow_note_taken_out(note, neighbour, time);
         }
-        if self.library.loaded_blocks().is_empty()
-            && let Some(shown) = neighbour
-        {
-            self.take_in_note(shown, NotePart::First(self.blocks_per_screen()));
-        }
+        self.after_notes_changed(time);
+    }
+
+    pub(super) fn neighbour_of(&self, note: NoteId) -> Option<NoteId> {
+        let notes = &self.library.notebook()?.notes;
+        let place = notes.iter().position(|summary| summary.id == note)?;
+        let neighbour = notes
+            .get(place + 1)
+            .or_else(|| notes.get(place.checked_sub(1)?));
+        neighbour.map(|summary| summary.id)
+    }
+
+    pub(super) fn follow_note_taken_out(
+        &mut self,
+        note: NoteId,
+        neighbour: Option<NoteId>,
+        time: HostTime,
+    ) {
+        self.read_where_no_block_is_loaded(neighbour);
         self.let_go_of_layouts_not_loaded();
         self.bring_view_up_to_date();
         if let Some(view) = self.view.as_mut() {
             view.remove_note(note);
         }
-        self.after_notes_changed(time);
+        let only_note = self.notes().first().map(|first| first.id);
+        if let Some(blank) = only_note.filter(|_| neighbour.is_none()) {
+            self.apply_action(Action::GoToNote(blank), time);
+        }
     }
 
     fn restore_note(&mut self, note: NoteId, time: HostTime) {
@@ -147,6 +156,13 @@ impl NotebookShell {
     }
 
     pub(super) fn show_note_joined(&mut self, note: NoteId, time: HostTime) {
+        if self.put_note_in_view(note, time) {
+            self.apply_action(Action::Named(NamedAction::ShowNotes), time);
+            self.apply_action(Action::GoToNote(note), time);
+        }
+    }
+
+    pub(super) fn put_note_in_view(&mut self, note: NoteId, time: HostTime) -> bool {
         let placed = self.library.notebook().and_then(|notebook| {
             let index = notebook
                 .notes
@@ -154,23 +170,20 @@ impl NotebookShell {
                 .position(|summary| summary.id == note)?;
             Some((index, notebook.notes[index].clone()))
         });
-        if let (Some((index, summary)), Some(state)) = (placed, self.host_state) {
-            let environment = self.text_layout_environment(state, self.model.text_size());
-            let saved_heights_hold = self.launch_environment == Some(environment);
-            if let Some(view) = self.view.as_mut() {
-                view.insert_note_entry(
-                    index,
-                    note_entry(&summary, environment, saved_heights_hold),
-                );
-            }
-            self.let_go_of_layouts_not_loaded();
-            self.bring_view_up_to_date();
-            self.apply_action(Action::Named(NamedAction::ShowNotes), time);
-            self.apply_action(Action::GoToNote(note), time);
-            if let Some(note_list) = self.sidebars.note_list.as_mut() {
-                note_list.glide_in(note, time);
-            }
+        let (Some((index, summary)), Some(state)) = (placed, self.host_state) else {
+            return false;
+        };
+        let environment = self.text_layout_environment(state, self.model.text_size());
+        let saved_heights_hold = self.launch_environment == Some(environment);
+        if let Some(view) = self.view.as_mut() {
+            view.insert_note_entry(index, note_entry(&summary, environment, saved_heights_hold));
         }
+        self.let_go_of_layouts_not_loaded();
+        self.bring_view_up_to_date();
+        if let Some(note_list) = self.sidebars.note_list.as_mut() {
+            note_list.glide_in(note, time);
+        }
+        true
     }
 
     fn delete_notes_for_good(&mut self, notes: &[NoteId], time: HostTime) {
@@ -186,7 +199,7 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn selection_touches(&self, note: NoteId) -> bool {
+    pub(super) fn selection_touches(&self, note: NoteId) -> bool {
         let Some(selection) = self.model.selection() else {
             return false;
         };

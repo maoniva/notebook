@@ -3,7 +3,7 @@ use crate::Sidebar;
 
 /// Whether typing or Escape hid the chrome, whether it rests after a scroll, and which sidebars show in full.
 ///
-/// The chrome is the sidebars, with their headers, and the two buttons that open them.
+/// The chrome is the sidebars, with their headers, the two buttons that open them, and the window chrome.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ChromeShowing {
     hidden: bool,
@@ -14,20 +14,23 @@ pub struct ChromeShowing {
 /// A part of the chrome that fades as one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ChromeRegion {
-    /// A sidebar, with its header and its hairline.
+    /// A sidebar, with its header.
     Sidebar(Sidebar),
     /// The button that opens and closes a sidebar.
     SidebarButton(Sidebar),
+    /// The window's own buttons over the app area, as a group, with the window's edge, which the platform draws.
+    WindowChrome,
 }
 
-impl ChromeRegion {
-    /// The sidebar the region is part of or opens.
-    #[must_use]
-    pub const fn sidebar(self) -> Sidebar {
-        match self {
-            Self::Sidebar(sidebar) | Self::SidebarButton(sidebar) => sidebar,
-        }
-    }
+/// Whether a chrome region shows in the app area, and whether the pointer is over it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ChromeRegionSight {
+    /// It does not show, as a closed sidebar, or the window chrome in full screen.
+    Unseen,
+    /// It shows, with the pointer elsewhere.
+    Seen,
+    /// It shows, with the pointer over it.
+    UnderPointer,
 }
 
 /// How much of a chrome region shows.
@@ -73,9 +76,15 @@ impl ChromeShowing {
         }
     }
 
-    /// The level `region` is drawn at, with the pointer over it when `under_pointer`.
+    /// The level `region` is drawn at. The window chrome is full where the app area does not show it, since the
+    /// platform then shows it only when the person reaches for it.
     #[must_use]
-    pub const fn level(self, region: ChromeRegion, under_pointer: bool) -> ChromeLevel {
+    pub const fn level(self, region: ChromeRegion, sight: ChromeRegionSight) -> ChromeLevel {
+        if matches!(region, ChromeRegion::WindowChrome)
+            && matches!(sight, ChromeRegionSight::Unseen)
+        {
+            return ChromeLevel::Full;
+        }
         if let ChromeRegion::Sidebar(sidebar) = region
             && self.shows_in_full(sidebar)
         {
@@ -85,7 +94,7 @@ impl ChromeShowing {
             ChromeLevel::Hidden
         } else if self.resting {
             ChromeLevel::Resting
-        } else if under_pointer {
+        } else if matches!(sight, ChromeRegionSight::UnderPointer) {
             ChromeLevel::Full
         } else {
             ChromeLevel::Resting

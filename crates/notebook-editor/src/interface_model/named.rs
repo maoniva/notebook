@@ -1,12 +1,13 @@
 use host_contract::{ClipboardContent, ClipboardRepresentation};
 use notebook_editing::{
-    FRAGMENT_FORMAT, LoadedRun, StepJoining, fragment_bytes, fragment_plain_text, lift_fragment,
+    FRAGMENT_FORMAT, LoadedRun, StepJoining, UndoOrRedo, fragment_bytes,
+    lift_fragment_with_plain_text, lift_markdown,
 };
 use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
-use super::applying::{Applying, UndoOrRedo};
+use super::applying::Applying;
 use super::{
-    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, StepPatch,
+    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, PasteStyle, ReadFirst, StepPatch,
     TextInputChange, ToolbarShowing, TypingFormat,
 };
 use crate::actions::{CaretMovement, NamedAction, NotebookEnd, TextSizeChange};
@@ -49,7 +50,11 @@ impl InterfaceModel {
             NamedAction::SplitBlock => self.split_block(applying),
             NamedAction::Delete(movement) => self.delete(movement, applying),
             NamedAction::Cut | NamedAction::Copy => Ok(self.copy(action, applying)),
-            NamedAction::Paste => Ok(self.ask_to_paste(applying)),
+            NamedAction::CopyAsMarkdown => Ok(self.copy_as_markdown(applying)),
+            NamedAction::Paste => Ok(self.ask_to_paste(PasteStyle::Copied, applying)),
+            NamedAction::PasteAndMatchStyle => {
+                Ok(self.ask_to_paste(PasteStyle::AtTheCaret, applying))
+            }
             NamedAction::Undo => self.step_through_undo(UndoOrRedo::Undo, applying),
             NamedAction::Redo => self.step_through_undo(UndoOrRedo::Redo, applying),
             NamedAction::ToggleFormat(format) => Ok(self.toggle_format(format, applying)),
@@ -105,7 +110,10 @@ impl InterfaceModel {
     ) -> Result<bool, ReadFirst> {
         if matches!(
             action,
-            NamedAction::Cut | NamedAction::Copy | NamedAction::Paste
+            NamedAction::Cut
+                | NamedAction::Copy
+                | NamedAction::Paste
+                | NamedAction::PasteAndMatchStyle
         ) {
             self.toolbar = ToolbarShowing::Hidden;
         }
@@ -210,8 +218,9 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return Ok(false);
         };
+        applying.start_undo_step_with_next_edit();
         if !selection.is_caret() {
-            self.type_over_selection(selection, "", applying)?;
+            self.type_over_selection(selection, "", StepJoining::Typing, applying)?;
         }
         if !self.split_at_caret(applying)? {
             return Ok(false);
@@ -248,13 +257,13 @@ impl InterfaceModel {
             let joining = if movement == CaretMovement::LineStart {
                 StepJoining::Alone
             } else {
-                StepJoining::Typing
+                StepJoining::Deleting
             };
             let Some(after) = applying.edit_reading_notes(&edit, selection, joining)? else {
                 return Ok(false);
             };
             self.set_selection(after);
-        } else if !self.type_over_selection(selection, "", applying)? {
+        } else if !self.type_over_selection(selection, "", StepJoining::Deleting, applying)? {
             return Ok(false);
         }
         if let Some(after) = self.selection() {
@@ -267,7 +276,11 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return false;
         };
-        let Ok(fragment) = lift_fragment(applying.run(), selection) else {
+        let run = applying.run();
+        let numbering_before_run = applying.list_numbering_before_run();
+        let Ok((fragment, plain_text)) =
+            lift_fragment_with_plain_text(run, selection, numbering_before_run)
+        else {
             return false;
         };
         let content = ClipboardContent {
@@ -276,7 +289,7 @@ impl InterfaceModel {
                     format: FRAGMENT_FORMAT.to_owned(),
                     bytes: fragment_bytes(&fragment),
                 },
-                ClipboardRepresentation::plain_text(&fragment_plain_text(&fragment)),
+                ClipboardRepresentation::plain_text(&plain_text),
             ],
         };
         applying.ask(Ask::WriteClipboard {
@@ -286,11 +299,35 @@ impl InterfaceModel {
         true
     }
 
-    fn ask_to_paste(&self, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
+    fn copy_as_markdown(&self, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
+        let Some(selection) = self.selection() else {
+            return false;
+        };
+        let numbering_before_run = applying.list_numbering_before_run();
+        let Ok(markdown) = lift_markdown(applying.run(), selection, numbering_before_run) else {
+            return false;
+        };
+        if markdown.is_empty() {
+            return false;
+        }
+        applying.ask(Ask::WriteClipboard {
+            content: ClipboardContent {
+                representations: vec![ClipboardRepresentation::plain_text(&markdown)],
+            },
+            cut: None,
+        });
+        true
+    }
+
+    fn ask_to_paste(
+        &self,
+        style: PasteStyle,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
         if self.selection.is_none() {
             return false;
         }
-        applying.ask(Ask::ReadClipboard);
+        applying.ask(Ask::ReadClipboard(style));
         true
     }
 
@@ -309,6 +346,7 @@ impl InterfaceModel {
                 return Ok(false);
             }
             StepPatch::Ready(patch) => patch.selection,
+            StepPatch::NoteDeletion(selection) => selection,
         };
         applying.change(match undo_or_redo {
             UndoOrRedo::Undo => ContentChange::Undo,

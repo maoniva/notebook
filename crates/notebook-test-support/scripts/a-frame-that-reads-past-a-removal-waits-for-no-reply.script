@@ -1,0 +1,148 @@
+# A frame that reads past a removal sent to storage and not answered yet waits for no reply. Deleting 45 blocks of
+# note 2 while storage refuses saves leaves their removal unsaved, and the first read past the note's block gives only
+# removed blocks. Scrolling up then makes one frame read at both ends: above from an unsaved block, which sends the
+# save that holds the removal, and below from a block that save removes. With storage holding its replies back, the
+# frame leaves the blocks loaded as they are. Once storage answers, the rest of the note is read past the removal.
+
+note
+  body "Above 1."
+  body "Above 2."
+  body "Above 3."
+  body "Above 4."
+  body "Above 5."
+  body "Above 6."
+  body "Above 7."
+  body "Above 8."
+  body "Above 9."
+  body "Above 10."
+  body "Above 11."
+  body "Above 12."
+  body "Above 13."
+  body "Above 14."
+  body "Above 15."
+  body "Above 16."
+  body "Above 17."
+  body "Above 18."
+  body "Above 19."
+  body "Above 20."
+  body "Above 21."
+  body "Above 22."
+  body "Above 23."
+  body "Above 24."
+  body "Above 25."
+  body "Above 26."
+  body "Above 27."
+  body "Above 28."
+  body "Above 29."
+  body "Above 30."
+  body "Above 31."
+  body "Above 32."
+  body "Above 33."
+  body "Above 34."
+  body "Above 35."
+  body "Above 36."
+  body "Above 37."
+  body "Above 38."
+  body "Above 39."
+  body "Above 40."
+note
+  body "Block 1."
+  body "Block 2."
+  body "Block 3."
+  body "Block 4."
+  body "Block 5."
+  body "Block 6."
+  body "Block 7."
+  body "Block 8."
+  body "Block 9."
+  body "Block 10."
+  body "Block 11."
+  body "Block 12."
+  body "Block 13."
+  body "Block 14."
+  body "Block 15."
+  body "Block 16."
+  body "Block 17."
+  body "Block 18."
+  body "Block 19."
+  body "Block 20."
+  body "Block 21."
+  body "Block 22."
+  body "Block 23."
+  body "Block 24."
+  body "Block 25."
+  body "Block 26."
+  body "Block 27."
+  body "Block 28."
+  body "Block 29."
+  body "Block 30."
+  body "Block 31."
+  body "Block 32."
+  body "Block 33."
+  body "Block 34."
+  body "Block 35."
+  body "Block 36."
+  body "Block 37."
+  body "Block 38."
+  body "Block 39."
+  body "Block 40."
+  body "Block 41."
+  body "Block 42."
+  body "Block 43."
+  body "Block 44."
+  body "Block 45."
+  body "Block 46."
+  body "Block 47."
+  body "Block 48."
+  body "Block 49."
+  body "Block 50."
+  body "Block 51."
+  body "Block 52."
+  body "Block 53."
+  body "Block 54."
+  body "Block 55."
+  body "Block 56."
+  body "Block 57."
+  body "Block 58."
+  body "Block 59."
+  body "Block 60."
+host linux desktop
+app area 1200 by 200
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+refresh
+storage refuses saves
+press keys for move to notebook start
+refresh
+press keys for extend selection to note end
+press keys for indent
+press keys for move to notebook end
+refresh
+press keys for move to note start
+repeat 44 times, press keys for extend selection down
+press keys for delete backward
+press keys for move to notebook start
+refresh
+click list row 1
+refresh
+click list row 2
+storage holds replies back
+refresh
+storage lets replies through
+refresh
+scroll 3 lines up
+wait 8 ms
+scroll 1 lines up
+storage lets replies through
+expect blocks loaded from note 1 block 32 to note 2 block 1 and no others
+refresh
+expect blocks loaded from note 1 block 32 to note 2 block 1 and no others
+storage answers at once
+repeat 30 times, scroll 10 lines down, refresh
+expect blocks loaded from note 2 block 1 to note 2 block 16
+expect no block loaded twice
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -20,6 +20,13 @@ pub struct WindowGrowthAsked {
     pub right: f32,
 }
 
+pub(super) fn check_window_chrome_opacity(opacity: f32) {
+    assert!(
+        (0.0..=1.0).contains(&opacity),
+        "the app asked for the window's own buttons at an opacity of {opacity}, outside 0 to 1"
+    );
+}
+
 impl<A: App> TestHost<A> {
     fn area_now(&self) -> Size {
         self.window_size

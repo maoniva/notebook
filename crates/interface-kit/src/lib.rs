@@ -34,6 +34,7 @@ mod bar_views;
 mod calendar;
 mod calendar_panel;
 mod centring;
+mod continuous_corner;
 mod describing;
 mod dialog;
 mod eased;
@@ -67,6 +68,7 @@ pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
 pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
 pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
+pub use continuous_corner::continuous_corner_path;
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
     ControlStates, DescribedControls, DescribesControls, PlaceInSet, Role,
@@ -90,9 +92,8 @@ pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use side_panels::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsMoment, SidePanelsPlace, SidePanelsRoom,
-    SidePanelsSizes, SidePanelsStart, SidePanelsSwipe, SidebarButtonDrawing, SidebarPanelDrawing,
-    SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths, side_panels,
-    side_panels_place,
+    SidePanelsSizes, SidePanelsStart, SidePanelsSwipe, SidebarButtonDrawing, SidebarPlace,
+    SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths, side_panels, side_panels_place,
 };
 pub use spring_value::{SpringTimes, SpringValue};
 pub use text_field::{

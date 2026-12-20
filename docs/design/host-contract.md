@@ -371,10 +371,11 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
 - The display list covers the whole app area and starts by filling it with the background. Nothing outside the
   display list reaches the screen.
 - **Display items.** A display list holds fills, a fill that fades to clear, rounded rectangles and their shadows,
-  glyph runs, strokes, clips, groups and platform view slots, from back to front. A `Clip` draws its items only inside a rounded
-  rectangle. A `Group` holds its items in coordinates of its own and draws them turned about a point, scaled about a
-  point, both in its own coordinates, and moved by its offset into the coordinates of what holds it, as one picture
-  laid over what is behind it at its opacity. Groups nest, and clips and groups nest in each other.
+  filled paths, glyph runs, strokes, clips, groups and platform view slots, from back to front. A `Clip` draws its
+  items only inside a rounded rectangle. A `Group` holds its items in coordinates of its own and draws them turned
+  about a point, scaled about a point, both in its own coordinates, and moved by its offset into the coordinates of
+  what holds it, as one picture laid over what is behind it at its opacity. Groups nest, and clips and groups nest in
+  each other.
 - **Layer groups.** A group with a `Layer` is a layer group: it carries a key, the same on every frame and unique within
   one, a content number, which changes only when its content does and stays when the items draw another part of the same
   content, and the rectangle its items cover in its own coordinates. A renderer may keep a layer group as one image, and
@@ -694,6 +695,7 @@ Queries take `&self`; changes take `&mut self`. `unit` is a `TextUnit`: `Charact
 | `offset_at_point(point) -> InputOffset` | The offset nearest a point. A point above or below the input text gives its start or end. |
 | `unit_boundary(offset, unit, direction) -> Option<InputOffset>` | The nearest boundary of a unit strictly after (`Forward`) or before (`Backward`) the offset, or `None` at the input text's end. Because it is strict, walking by it always moves, which the prototype found UIKit's line walk depends on. |
 | `writing_direction(offset) -> WritingDirection` | `LeftToRight` or `RightToLeft` at an offset. Always `LeftToRight` until right-to-left text exists (`docs/not-yet.md`). |
+| `has_step_to_undo() -> bool`, `has_step_to_redo() -> bool` | Whether `TextCommand::Undo` or `Redo` would do something for what has the focus, for a platform whose own undo asks before it offers one. The notebook view answers from the app's undo steps, where composing text is a step to undo and leaves none to redo, and a text field, which keeps none, answers no. |
 | `replace_range(range, text)` | Replaces a range with text, ends any composition, and puts the caret after the new text |
 | `set_composing(Composition { range, text, selection_in_text, clauses })` | Replaces a range with composing text, which becomes the composing range. `range` is the composing range if there is one, otherwise the selection, unless the platform names another. `selection_in_text` is the selection within the composing text, relative to its start. `clauses` are `ComposingClause { range, active }`, relative to its start, and may be empty. Empty text removes the composition, and doing so when there is none does nothing. |
 | `end_composing()` | Keeps the composing text as ordinary text, and there is no composition any more |
@@ -729,7 +731,9 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
 
 - **`Changed` covers only changes the platform did not make.** A change made through the document is never reported
   back. The app reports a change of its own: an action such as undo, a click that moves the caret, the stretch of
-  input text moving, a scroll or a new layout that moves the text on screen (`geometry`).
+  input text moving, a scroll or a new layout that moves the text on screen (`geometry`). A change the app adds of
+  its own to one the platform makes, such as a typed list marker that goes as its list starts, is reported with the
+  next frame that finds no composition open, since a host drops a `Changed` that comes during the platform's call.
 - **`EndComposing`** is for a change the app must make while a composition is open, such as the person clicking
   elsewhere. The host tells its platform to let go of the composition, then calls `end_composing` itself, so the
   composing text stays, even on a platform whose way of letting go throws the text away.
@@ -783,6 +787,7 @@ missing. The last column is the gap, and how it is resolved.
 | `offset_at_point` | `closestPositionToPoint:`, `closestPositionToPoint:withinRange:` (the host clamps), `characterRangeAtPoint:` (with `unit_boundary` by `Character`) | `characterIndexForPoint:` | Not asked | Not asked | Not asked | None |
 | `unit_boundary` | `tokenizer` (`positionFromPosition:toBoundary:inDirection:`, `rangeEnclosingPosition:withGranularity:inDirection:`, `isPosition:atBoundary:inDirection:`, `isPosition:withinTextUnit:inDirection:`), `positionFromPosition:inDirection:offset:` | Not asked: AppKit sends moves as commands | `getCursorCapsMode` (the host reads the text before the caret, as `TextUtils.getCapsMode` does), `deleteSurroundingTextInCodePoints` (by `Character`) | Not asked | Not asked | None |
 | `writing_direction` | `baseWritingDirectionForPosition:inDirection:`; `setBaseWritingDirection:forRange:` is ignored | Not asked | Not asked | Not asked | Not asked | Right-to-left text is already a row |
+| `has_step_to_undo`, `has_step_to_redo` | `canUndo` and `canRedo` of the text input view's `undoManager` | Not asked: the app's keys reach its own Undo and Redo | Not asked | Not asked | Not asked | None |
 | `replace_range` | `replaceRange:withText:`, `insertText:` (at the composing range or the selection), `insertDictationResult:` (joined into one text) | `insertText:replacementRange:` (`NSNotFound` means the composing range or the selection) | `commitText` (then `set_selection` for its `newCursorPosition`), `deleteSurroundingText`, `deleteSurroundingTextInCodePoints` (as empty replacements) | `Ime::Commit` at the composing range or the selection; `Ime::DeleteSurrounding` (Wayland only), deletion first; a key's text when no input method took it | `textupdate` (`updateRangeStart`, `updateRangeEnd`, `text`, then `set_selection` from `selectionStart`, `selectionEnd`) | X11 never deletes around the caret: the IBus row |
 | `set_composing` | `setMarkedText:selectedRange:`, `setAttributedMarkedText:selectedRange:` (clauses from its underlines) | `setMarkedText:selectedRange:replacementRange:` (a clause for each run of the marked string's `NSUnderlineStyle`, the active one underlined more heavily than single) | `setComposingText` (its caret at the start or end of the text), `setComposingRegion` (the existing text, read with `text_in_range`, becomes composing) | `Ime::Preedit(text, Some((begin, end)))`; `None` puts the selection at the end. No clauses. | `textupdate` while composing; `textformatupdate` gives the clauses, and the host calls `set_composing` again with the same text | Linux sends no clauses: the app draws one underline. X11 reports the caret inside composing text in the wrong place: covered by the row for input methods beyond plain composing. |
 | `end_composing` | `unmarkText` | `unmarkText` | `finishComposingText` | Not asked: a composition ends with a `Commit` | `compositionend` | None |
@@ -891,6 +896,7 @@ and the primary selection on Linux, each a row.
 | `WakeAt(HostTime)` | One `Wake` event at or after that time |
 | `PointerShape(PointerShape)` | `Arrow`, `Text`, `Hand`, `Grab`, `Grabbing` or, since ticket #126, `ResizeSideways`, the shape over an edge that drags left and right: winit's `EwResize`, AppKit's `resizeLeftRightCursor`. Hosts without a pointer to shape ignore it. |
 | `SetMinimumWindowSize(Size)`, `GrowWindow { left, right, motion }` | As under "The window's least size and growing it" |
+| `SetWindowChromeOpacity(f32)` | How opaque the window's own buttons, where `AppArea::window_buttons` says, and the window's edge are drawn from now on, from 0 to 1. They are at 1 until the first. The app asks for each opacity of a fade, at most one a frame however many events come between, and for none once it has ended (`docs/design/sidebars.md`, "When chrome fades"). The host may draw them at 1 whatever was asked. Only the macOS host carries it out; every other ignores it. |
 | `TextInput(TextInputRequest)` | As under "Text input" |
 | `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
@@ -905,8 +911,11 @@ Ticket #139 adds the platform's menu bar, which the Mac has and the other platfo
 
 ```
 HostRequest::SetMenuBar(Vec<MenuBarMenu>)
-MenuBarMenu { title: String, items: Vec<MenuBarItem> }
-MenuBarItem { label: String, key: Option<char>, action: String }
+MenuBarMenu { title: String, entries: Vec<MenuBarEntry> }
+MenuBarEntry::Item(MenuBarItem) | Separator
+MenuBarItem { label: String, key: Option<MenuBarKey>, action: String, enabled: MenuBarItemEnabled }
+MenuBarKey { character: char, shift: bool, alt: bool }
+MenuBarItemEnabled::Always | Never | WhileClipboardHolds(Vec<String>)
 HostEventKind::MenuBarItemChosen { action: String }
 ```
 
@@ -915,20 +924,39 @@ HostEventKind::MenuBarItemChosen { action: String }
   Show once its sidebar opens. Each request replaces the one before.
 - **An item names an action** of the action table (`notebook-editor`), by its name, such as `"show or hide notes
   sidebar"`. Choosing it, by the pointer or by its key, sends `MenuBarItemChosen` with that name, and the app runs the
-  action as a key naming it would, wherever the keyboard's focus is. The contract holds no Notebook type: the name
-  is a string the app gave.
-- **`key`** is the key that chooses the item with the platform's command modifier held, `n` for ⌘N. On the Mac the
-  menu bar takes the key before the window does, so the app hears the choice and not the key; the action is the same.
+  action as a key naming it would: New Note, the sidebars' items and Find act wherever the keyboard's focus is, and the
+  other items of the menu bar's Edit menu act on what has the focus. The contract holds no Notebook type: the name is a
+  string the app gave.
+- **`key`** is the key that chooses the item with the platform's command modifier held, `n` for ⌘N, and with Shift or
+  Alt (Option on the Mac) where it says so. On the Mac the menu bar takes the key before the window does, so the app
+  hears the choice and not the key, and acts once; the action is the same.
+  The macOS host gives `AppKit` a key held with Shift as its capital letter: with the small letter and Shift in the
+  mask, ⇧⌘Z and ⌥⇧⌘V went past the menu to the window (seen on the Mac, 20 December 2026).
+- **`enabled`** (#700) greys an item whose action can do nothing. The app knows its own steps and selection, and sends
+  the menus again when an item turns from `Always` to `Never` or back. It does not know the clipboard, which another app
+  can fill without Notebook hearing of it: an item that pastes names the formats it reads (`WhileClipboardHolds`), and
+  the host looks at which types the clipboard holds, not at its contents, as the menu opens and as the item's key
+  arrives. A clipboard that cannot tell leaves the item enabled, so no paste is refused on an older answer or a guess,
+  and so does a host with no clipboard to ask, or one asked while it is still busy with another event.
+- **The menu bar's Edit menu** (#700) holds Undo, Redo, Cut, Copy, Copy as Markdown, Paste, Paste and Match Style,
+  Select All and Find. They act on what has the keyboard's focus: the notebook view, or an open dialog or a text field,
+  where the app takes a choice as a press of the item's key. Undo and Redo follow `has_step_to_undo` and
+  `has_step_to_redo` of the text input document, so the menu and the iPhone's undo gestures agree. A field has no use
+  for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps and holds plain text; a dialog with
+  no field focused has none for any of the items, and Find is disabled under any dialog. With the focus on another
+  control, such as the note list, Find is enabled, and so are Undo and Redo while there is a step, so that a note
+  deleted from the note list comes back from there (#693). The keys of the other items are ignored there.
 - **No reply.** A host with no menu bar ignores the request, and the app's keys reach the same actions there.
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view | ignored | kept for a script to read and choose from |
+| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view, which answers `validateMenuItem:` with whether it is enabled. Menus that hold the same entries as those shown are changed in place, so an open menu and the items `AppKit` adds to a menu titled Edit stay | ignored | kept for a script to read and choose from |
 
 ## What lies under a point
 
 ```
-App::hit_kind(&self, point: Point) -> HitKind    // Text, Control, Toolbar or Background
+App::hit_kind(&self, point: Point) -> HitKind       // Text, Control, Toolbar or Background
+App::is_bare_paper(&self, point: Point) -> bool     // by default, whether hit_kind answers Background
 ```
 
 A host whose platform runs its own gestures over the text (`handles_selection_gestures`, iOS's
@@ -945,6 +973,13 @@ over the new note control and over a list marker, which a finger holds for 400 m
 item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
 the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
 first holds a list item puts the item back, as a `Cancel` of the first does.
+
+A host whose title bar lies over the app area, the macOS one, asks `is_bare_paper` whether a drag from a point may move
+the window. It is a question of its own since `hit_kind` says more of some bare points: the paper beside the text is
+`Text`, as a tap there places the caret, and an open sidebar is `Control` all over, as it keeps the pointer from the
+notebook view under it. The paper beside the text column, a sidebar's own surface and what a dialog dims around its
+panel are bare. Text between the column's sides, the buttons, rows and fields on a sidebar, a sidebar's edge and the
+toolbar are not.
 
 ## Host abilities
 
@@ -1064,6 +1099,15 @@ code units with the platforms' way of placing inserted and marked text, and the 
   change of text and selection, which UIKit takes as a reason to ask for every position again. `InputOffset` does
   not change. The scenarios move the stretch between steps and showed nothing wrong; a handle drag that scrolls the
   stretch was not driven, and would reopen this point if UIKit held a position across it.
+- **The platform's own undo (#695).** The text input view answers `undoManager` with a subclass of `NSUndoManager`
+  that holds no history: `canUndo` and `canRedo` ask the text input document, and `undo` and `redo` each send the app
+  one `TextCommand`, so the app's undo steps stay the only history. Shaking, the three finger gestures and an iPad
+  keyboard's undo keys find it through the first responder, so they act only while the keyboard's focus is in the
+  text, and do nothing in a text field. ⌘Z and ⇧⌘Z on a hardware keyboard do not go through it: the app takes the
+  key press first, and a press it takes is not passed on to UIKit, so one press undoes once.
+  `tools/ios-scenarios/s27-platform-undo.sh` shows the shake and the keys in the simulator. `idb` makes one touch at
+  a time, so these are for the owner to try (#747): a three finger swipe left undoes and right redoes, a three finger
+  tap's bar offers both, and an iPad keyboard's undo and redo keys work and light up once there is a step.
 - **The iOS abilities.** `UITextInteraction` stays, so `draws_caret`, `draws_selection` and
   `handles_selection_gestures` are all `true` on iOS and stay three abilities: a platform could draw the caret and
   leave the gestures to the app.
@@ -1215,6 +1259,47 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   transparent title bar and its title hidden. The content reaches the top of the window, and the window's three
   buttons sit over it. The band they sit in is reported as `covered.top`, and its height comes from AppKit (the
   content view's height less that of `contentLayoutRect`), not from a number in the host.
+- **The window's corners** (#688). An empty `NSToolbar` in the `Unified` style, with no separator and nothing to
+  customise, gives the window the larger corners of current Mac apps. On macOS 26.6 it moves the window's own buttons
+  from 9 to 19 points in from the left and the top, and the band from 32 to 66
+  (`docs/research/macos-window-edge-and-system-font.md`). The host takes the toolbar away before the window goes into
+  full screen, so no strip of it shows there, and gives it back once the window is out, or could not go in: given
+  back while the window is still leaving, AppKit lays the title bar out as if there were none. The app draws no fade
+  under the band, as before.
+- **The window's own buttons and its edge** (#689) are drawn as opaque as `SetWindowChromeOpacity` last asked, and at
+  full strength while VoiceOver runs, which the host watches for itself. `HostWindow`, the host's `NSWindow`, has three
+  parts to change, found by trying them (`docs/research/macos-window-edge-and-system-font.md`):
+  - the buttons, by the `alphaValue` of the three `standardWindowButton`s;
+  - the edge on the window's four sides, the rim in its shadow: `HostWindow` overrides the private method
+    `shadowParameters` and scales each parameter whose name holds `RimDensity`, so the soft shadow stays, and turns the
+    shadow off and on for AppKit to read them again, only when the opacity changed;
+  - the fainter line along the top, by the `alphaValue` of the private `_NSTitlebarDecorationView`.
+
+  It looks for each private part every time before it uses it, and leaves that part of the edge as the system draws it
+  when it is missing. The opacity is set again after the host takes the toolbar away or gives it back, and once the
+  window is in full screen, since AppKit may lay the title bar out anew then. The edge fades rather than switching at
+  the fade's end, since the gaps between a fade's frames were no longer with it than without. The choice rests on that
+  and not on a budget: the budget of a sidebar's fade counts the app's part of a frame alone, which holds it, and the
+  host's change of the window on top would miss it (`docs/speed-measurements.md`, "The Mac window's own buttons and edge
+  fading").
+- **Moving the window.** AppKit moves a window dragged by any view in the title bar's height whose
+  `mouseDownCanMoveWindow` is true, which with the taller title bar would take every drag in the top 66 points from
+  the text. The host's views answer false, and the host starts the window's move itself, with
+  `performWindowDragWithEvent:`, for a drag of 3 points or more from a press in the top 32 points where the app's
+  `is_bare_paper` is true (under "What lies under a point"). The 32 is the host's own number: it is as high as the
+  title bar is without a toolbar, which AppKit took drags in before, and which it reports nowhere once the window has
+  one. Every press and drag on text or a control reaches the app, and so does every one lower than 32 points. In full
+  screen the app gets them all.
+  - A press that may move the window is held back from the app until the mouse is let go, and reaches it then, unless
+    the window moved. When it did, neither the press, nor the rest of the drag, nor the release reaches the app. A
+    press of the other button meanwhile sends the held press on first, so the app hears of both in order, and the
+    drag no longer moves the window.
+  - An inactive window's first press moves it too, as a title bar's does: the host's views answer `acceptsFirstMouse:`
+    true where the press would be held, and false anywhere else, so a first press on text only activates the window. A
+    first press that is held and moves nothing only activates the window as well.
+  - A double-click there reaches the app as two presses and two releases, and the host zooms or minimises nothing. On
+    macOS 26.6 the window did the same before it had a toolbar, for a double-click sent inside the program at text in
+    the top 32 points. One on bare paper, with a real mouse, has not been tried (#747).
 - **The scroll view.** The window's content view holds a view the frames are drawn into, a layer the host owns, and
   over it a transparent `NSScrollView` that takes the person's scrolling. This is the notebook's scroller; with named
   scrollers each scroller is such a scroll view, with its bar and its elasticity on its own axis, and a child hands
@@ -1314,6 +1399,7 @@ pub trait App {
     fn draw_frame(&mut self, request: FrameRequest) -> Frame;
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
     fn hit_kind(&self, point: Point) -> HitKind;
+    fn is_bare_paper(&self, point: Point) -> bool { .. }
     fn window_place_at_open(&mut self) -> Option<WindowPlace> { None }
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {}
     fn warm_up_display_list(&mut self, number: usize) -> Option<DisplayList> { None }
@@ -1334,6 +1420,8 @@ pub trait TextInputDocument {
     fn offset_at_point(&self, point: Point) -> InputOffset;
     fn unit_boundary(&self, offset: InputOffset, unit: TextUnit, direction: TextDirection) -> Option<InputOffset>;
     fn writing_direction(&self, offset: InputOffset) -> WritingDirection;
+    fn has_step_to_undo(&self) -> bool;
+    fn has_step_to_redo(&self) -> bool;
     fn replace_range(&mut self, range: InputRange, text: &str);
     fn set_composing(&mut self, composition: Composition);
     fn end_composing(&mut self);
@@ -1443,6 +1531,8 @@ against the same promises a real host keeps:
 - **The window's least size and growth:** it keeps the last `SetMinimumWindowSize` and every `GrowWindow` for the
   test to read, and widens its area at once for each growth, up to the widest area the test set, reporting the new
   size in a `StateChanged`. It does not widen an area under the least size, so a test may use any area. A `GrowWindow` its `window_growth` does not allow panics.
+- **Full screen:** `enter_full_screen` takes away what the macOS host no longer reports there, the band at the top, the
+  window's own buttons and the window's growth, and `leave_full_screen` gives them back. The area keeps its size.
 - **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
   insets or keyboard.
 - **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for
@@ -1451,11 +1541,11 @@ against the same promises a real host keeps:
   `drawing-skia`'s processor target on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
 - **Requests out:** every request the app made, in order, for the test to read. Services are answered when the test
   answers them; the key store's, from a `TestKeyStore` the test gives it, when the test asks it to answer them.
-- **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a
-  unit boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a
-  service request id is never used twice, `Close` comes only after `CloseRequested`, and a change made through
-  the document is never reported back with `TextInputRequest::Changed`. A broken promise panics,
-  which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
+- **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a unit
+  boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a service request
+  id is never used twice, `Close` comes only after `CloseRequested`, a change made through the document is never
+  reported back with `TextInputRequest::Changed`, and a `SetWindowChromeOpacity` lies from 0 to 1. A broken promise
+  panics, which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
 - **Misuse by the test panics too:** answering a service twice, scrolling input to a host that owns its scroller, or
   input system changes while text input is stopped.
 

@@ -17,12 +17,12 @@ sidebars:
 
 - **The bar** is the kit's bar of controls (`interface_kit::scrolled_bar`, `docs/design/components.md`, "The bar"),
   named `toolbar`, each control a view of its own that sends its press as `AppNews::ToolbarControlPressed` with the
-  control's name, so a hover or a press draws one control again. It is all of the toolbar to the host
-  (`HitKind::Toolbar`), describes itself as a group labelled "Toolbar", and is out of the person's reach while the
-  toolbar is hidden but still drawn. It is set up only while the toolbar is placed beside the selection or still
+  control's name, so a press draws one control again and the mouse over one draws nothing. It is all of the toolbar to
+  the host (`HitKind::Toolbar`), describes itself as a group labelled "Toolbar", and is out of the person's reach while
+  the toolbar is hidden but still drawn. It is set up only while the toolbar is placed beside the selection or still
   drawn, so a gone toolbar has no views, and one shown afresh starts at its leading end with the chosen heading's fill
-  in place. One hidden and shown again between two frames keeps its views and how far its row is
-  scrolled, and is told to put the fill in place (`Toolbar::put_heading_fill_in_place`).
+  in place. One hidden and shown again between two frames keeps its views and how far its row is scrolled, and is told
+  to put the fill in place (`Toolbar::put_heading_fill_in_place`).
 - **Its open menu** is the kit's bar of one button (`interface_kit::bar`), named `more menu`, set up while the menu is
   open and the toolbar is placed or still drawn. It is all of the toolbar to the host (`HitKind::Toolbar`), describes
   itself as a menu labelled "More", and is out of the person's reach while the toolbar is hidden but still drawn.
@@ -242,6 +242,39 @@ for cut, copy and paste are not presses on the toolbar, and leave a shown toolba
 platform's paste control from the platform's paste command, the host sends a press on the control as
 `HostEventKind::PlatformPasteControlPressed`, not as `TextCommand::Paste`.
 
+## Copy as Markdown
+
+Copy as Markdown (#699) has no control on the toolbar. Its keys are ⌥⌘C on the Mac and on an iPhone's hardware
+keyboard, and Ctrl+Alt+C on Linux, and a shown toolbar stays shown, as for Copy's keys. With no selection, or when the
+Markdown of the selection is empty, as of spaces or of blank body blocks alone, it does nothing. The clipboard then
+holds the Markdown in plain text alone, so a paste into Notebook puts that text in; Copy writes what it always has.
+`lift_markdown` in `notebook-editing` writes it:
+
+- A large heading starts with `# ` and a small one with `## `; a bullet and a dash with `- `; a numbered item with the
+  number drawn beside it, as Copy's plain text has it; a checkbox list item with `- [ ] ` or `- [x] `. A section break
+  is `***`, whichever way it was typed, and `---` stands between two notes.
+- A blank line stands around every block but between list items. Blank body blocks and the spaces at a block's ends,
+  which Markdown does not read, are left out, and an empty list item right under its parent block has a blank line
+  before it, since a lone `-` under a line of text makes that line a heading. A block right under an empty list item
+  has none before it, since a blank line there would put it outside the list.
+- A block under a list item starts where that item's text does: two columns in for `- `, three for `1. `, four for
+  `10. `. Markdown has no deeper nesting than one step at a time, so an item two steps in from the one above nests
+  one step. A block nests only in list items the selection holds: one whose parent block lies above the selection, or
+  that is indented under no list item, starts at the first column.
+- The numbers written are those drawn, but a Markdown reader numbers a list on from its first item. It shows other
+  numbers where two lists stand next to each other, such as two that only a blank body block parts, or where nesting
+  is lost as above.
+- Part of one block is its text and formats alone; the whole of one block has what its kind starts with.
+- Bold is `**`, italic `*`, strikethrough `~~`, highlight `==` and underline `<u>`. Marks leave out the spaces at a
+  format's ends. Formats that overlap are closed and opened again, so that each lies inside another.
+- A reader takes marks for text in places, such as in the middle of a word beside punctuation, or where one format
+  ends and another starts with no space between. A format there is written `<b>`, `<i>`, `<s>` or `<mark>`, as in
+  `f<b>(x)</b>y`.
+- A character that Markdown would read as a mark where it stands has a `\` before it: `2 \* 3`, `1\. One` at a block's
+  start. One it would not, as in `snake_case` or `1.5`, has none. A `_` or `~` escaped in a web address shows right,
+  but a reader that makes links of bare addresses, such as GitHub's, may take the `\` into the link
+  (`docs/not-yet.md`).
+
 ## One bar, one row
 
 The toolbar is **one bar with fully rounded ends, holding one row of controls**. It never wraps onto a second row.
@@ -282,10 +315,11 @@ From the leading end, with dividers (`|`) between groups:
   and goes with it. A mouse's toolbar has none of them: the keys and the platform's menus do that work there.
 - **Highlight** has no control, as on the Swift toolbar: the owner took it off on 21 November 2026, for now
   (`docs/not-yet.md`). Its keys still highlight.
-- **The list control** is one control that shows the list kind a press gives next, in the order bullet, numbered,
-  checkbox, none: bullet when the blocks the selection touches are not all one list kind, numbered when they are all
-  bullets, checkbox when they are all numbered, and none when they are all checkboxes. A press runs `bullet`,
-  `numbered`, `checkbox` or `body`. It is never shown on.
+- **The list control** is one control that shows the list kind a press gives next, in the order bullet, dash,
+  numbered, checkbox, none: bullet when the blocks the selection touches are not all one list kind, dash when they are
+  all bullets, numbered when they are all dashes, checkbox when they are all numbered, and none when they are all
+  checkboxes. A press runs `bullet`, `dash`, `numbered`, `checkbox` or `body`. It is never shown on. Its picture for
+  the dash is three short lines, each before a line.
 - **The headings** are one segmented control of three segments, large heading, small heading and body, on a shared
   track. The segment of the kind every block the selection touches has is drawn raised; none is when they differ. A
   press on a segment runs its action.

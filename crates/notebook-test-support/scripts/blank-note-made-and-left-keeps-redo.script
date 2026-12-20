@@ -1,0 +1,30 @@
+# A note made and left blank leaves nothing to undo, and Redo still makes what was undone before it.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+type " and bread"
+press keys for undo
+expect note 2 blocks body "Milk"
+press keys for new note
+expect note count 3
+click list row 1
+expect note count 2
+press keys for undo
+expect ignored
+press keys for redo
+expect handled
+expect note count 2
+expect note 2 blocks body "Milk and bread"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -7,8 +7,8 @@ use notebook_editor::{
     TextSizeChange, TextSizeSteps, ToolbarShowing, WindowFocus,
 };
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
-    TextOffset, TextPosition, Time,
+    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, ListNumbering, NoteBlock, NoteId,
+    OrderKey, Selection, TextOffset, TextPosition, Time,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
@@ -147,6 +147,10 @@ impl LoadedNotebook for FixedNotebook {
         }
     }
 
+    fn list_numbering_before_run(&self) -> ListNumbering {
+        ListNumbering::default()
+    }
+
     fn caret_blocks(&self) -> Vec<CaretBlock<'_>> {
         self.blocks
             .iter()
@@ -232,9 +236,6 @@ pub fn described(changes: &[ContentChange]) -> Vec<String> {
             ContentChange::Edit { planned, joining } => {
                 format!("{joining:?} edit putting {}", texts(&planned.patch))
             }
-            ContentChange::EditWithoutUndo(planned) => {
-                format!("edit without undo putting {}", texts(&planned.patch))
-            }
             other => format!("{other:?}"),
         })
         .collect()
@@ -255,7 +256,7 @@ fn moving_right_moves_the_caret_and_asks_to_reveal_it_and_tell_text_input() {
         applied,
         Ok(Applied {
             taken: true,
-            changes: Vec::new(),
+            changes: vec![ContentChange::EndUndoStep],
             asks: vec![
                 Ask::Reveal(at(2, "cd", 0)),
                 Ask::TellTextInput(TextInputChange::Selection)
@@ -314,7 +315,7 @@ fn an_action_on_a_selection_that_was_let_go_of_reads_it_back_first() {
 }
 
 #[test]
-fn deleting_backward_is_a_typing_edit_that_tells_text_input_of_the_text() {
+fn deleting_backward_is_a_deleting_edit_that_tells_text_input_of_the_text() {
     let mut notebook = FixedNotebook::of(&[(1, "abc")]);
     let mut model = model_with(caret(1, "abc", 3));
 
@@ -325,7 +326,10 @@ fn deleting_backward_is_a_typing_edit_that_tells_text_input_of_the_text() {
     )
     .expect("every block is loaded");
 
-    assert_eq!(described(&applied.changes), ["Typing edit putting \"ab\""]);
+    assert_eq!(
+        described(&applied.changes),
+        ["Deleting edit putting \"ab\""]
+    );
     assert_eq!(
         applied.asks,
         [
@@ -337,7 +341,8 @@ fn deleting_backward_is_a_typing_edit_that_tells_text_input_of_the_text() {
 }
 
 #[test]
-fn splitting_over_a_selection_deletes_it_and_plans_the_split_on_the_blocks_the_deletion_leaves() {
+fn splitting_over_a_selection_starts_an_undo_step_that_deletes_it_and_splits_what_the_deletion_leaves()
+ {
     let mut notebook = FixedNotebook::of(&[(1, "abcd")]);
     let mut model = model_with(Selection {
         anchor: at(1, "abcd", 1),
@@ -350,6 +355,7 @@ fn splitting_over_a_selection_deletes_it_and_plans_the_split_on_the_blocks_the_d
     assert_eq!(
         described(&applied.changes),
         [
+            "EndUndoStep",
             "Typing edit putting \"ad\"",
             "Typing edit putting \"a\" \"d\""
         ]
@@ -469,7 +475,7 @@ fn moving_to_the_note_start_goes_to_its_first_block_and_on_to_the_note_before_on
         applied,
         Ok(Applied {
             taken: true,
-            changes: Vec::new(),
+            changes: vec![ContentChange::EndUndoStep],
             asks: vec![
                 Ask::Reveal(at(2, "cd", 0)),
                 Ask::TellTextInput(TextInputChange::Selection)
@@ -580,17 +586,14 @@ fn going_on_to_a_note_before_that_is_not_loaded_in_full_reads_the_rest_of_it_fir
 }
 
 #[test]
-fn new_note_adds_a_note_after_ending_the_undo_step_and_goes_to_it() {
+fn new_note_adds_a_note_as_an_undo_step_of_its_own_and_goes_to_it() {
     let mut notebook = FixedNotebook::of(&[(1, "ab")]);
     let mut model = model_with(caret(1, "ab", 2));
 
     let applied =
         apply(&mut model, NamedAction::NewNote, &mut notebook).expect("the end is loaded");
 
-    assert_eq!(
-        described(&applied.changes),
-        ["EndUndoStep", "edit without undo putting \"\""]
-    );
+    assert_eq!(described(&applied.changes), ["Alone edit putting \"\""]);
     assert_eq!(
         applied.asks,
         [
@@ -611,7 +614,7 @@ fn new_note_goes_to_the_newest_note_when_it_is_blank() {
     let applied =
         apply(&mut model, NamedAction::NewNote, &mut notebook).expect("the end is loaded");
 
-    assert_eq!(applied.changes, []);
+    assert_eq!(applied.changes, [ContentChange::EndUndoStep]);
     assert_eq!(model.selection(), Some(caret(2, " ", 0)));
 }
 
@@ -651,6 +654,28 @@ fn a_cut_asks_to_write_the_clipboard_and_names_the_selection_it_deletes() {
     assert_eq!(content.plain_text(), Some("ab"));
     assert_eq!(*cut, Some(selection));
     assert_eq!(applied.changes, []);
+}
+
+#[test]
+fn copying_as_markdown_what_markdown_does_not_read_leaves_the_clipboard_as_it_is() {
+    let spaces = Selection {
+        anchor: at(1, "a  b", 1),
+        head: at(1, "a  b", 3),
+    };
+    let blank_blocks = Selection {
+        anchor: at(2, "", 0),
+        head: at(3, " ", 1),
+    };
+    for selection in [spaces, blank_blocks] {
+        let mut notebook = FixedNotebook::of(&[(1, "a  b"), (1, ""), (2, " ")]);
+        let mut model = model_with(selection);
+
+        let applied =
+            apply(&mut model, NamedAction::CopyAsMarkdown, &mut notebook).expect("loaded");
+
+        assert_eq!(applied.asks, []);
+        assert!(!applied.taken);
+    }
 }
 
 #[test]

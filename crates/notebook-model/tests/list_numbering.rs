@@ -118,9 +118,11 @@ fn another_list_item_at_the_same_indent_does_not_restart_the_count() {
             (1, B, 0),
             (1, N, 0),
             (1, Kind::Checkbox { checked: true }, 0),
+            (1, N, 0),
+            (1, Kind::Dash, 0),
             (1, N, 0)
         ]),
-        [Some(1), None, Some(2), None, Some(3)]
+        [Some(1), None, Some(2), None, Some(3), None, Some(4)]
     );
 }
 

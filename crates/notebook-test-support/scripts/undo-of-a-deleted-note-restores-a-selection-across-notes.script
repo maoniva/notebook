@@ -1,0 +1,51 @@
+# Undo of a deletion puts back a selection that ran from another note into the deleted one, and one that ran out of it
+# the other way, whole.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+host linux desktop, macos desktop
+app area 1600 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row "Eggs"
+press keys for extend selection down
+expect selection from note 1 block 1 offset 0 to note 2 block 1 offset 0
+right click list row "Milk"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+press keys for undo
+refresh
+expect note count 3
+expect selection from note 1 block 1 offset 0 to note 2 block 1 offset 0
+wait 300 ms
+refresh
+click list row "Milk"
+press keys for extend selection up
+expect selection from note 2 block 1 offset 0 to note 1 block 1 offset 0
+right click list row "Milk"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+press keys for undo
+refresh
+expect note count 3
+expect selection from note 2 block 1 offset 0 to note 1 block 1 offset 0
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

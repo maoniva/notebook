@@ -1,0 +1,31 @@
+# A row of the note list that is not selected has no fill under the mouse: only the cross that deletes its note shows.
+# The mouse over the cross adds nothing, and a press on it draws the cross on a round of the held fill.
+note
+  body "Monday"
+note
+  body "Tuesday"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect list row 1 at 8 82, 234 by 52
+move pointer to 60 108
+refresh
+expect drawn again note list delete
+expect drawn in 8 82 234 by 52 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text ink 19.14 95.54 48.11 by 12.16 "Inter Regular" size 13 baseline 105, text secondary ink 18.54 114 25.02 by 8.14 "Inter Regular" size 11 baseline 122, stroke ink 220.42 105.42 5.16 by 5.16 width 0.66 and no others
+
+expect button "Delete Note" at 214 99, 18 by 18
+move pointer to button "Delete Note"
+refresh
+expect no frame
+press button "Delete Note"
+refresh
+expect drawn in 214 99 18 by 18 rounded rect held fill 214 99 18 by 18 radius 9
+release on button "Delete Note"
+wait 300 ms
+refresh
+press key escape
+wait 300 ms
+refresh

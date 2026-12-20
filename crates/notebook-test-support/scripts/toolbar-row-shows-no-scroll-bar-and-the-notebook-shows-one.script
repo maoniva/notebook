@@ -39,10 +39,10 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect scroller notebook shows a scroll bar
-click at 45 104
-click at 45 104
+click at 45 138
+click at 45 138
 refresh
-expect selection from note 1 block 23 offset 0 to note 1 block 23 offset 4
-expect scroller region "toolbar row" 12 50 296 36
+expect selection from note 1 block 24 offset 0 to note 1 block 24 offset 4
+expect scroller region "toolbar row" 12 84 296 36
 expect scroller "toolbar row" shows none
 expect scroller notebook shows a scroll bar

@@ -1,0 +1,71 @@
+# Moving, copying and duplicating a note change no step, so what was undone in another note before each can still be
+# made again after it.
+
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+note
+  body "Wednesday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+refresh
+click list row 1
+press keys for move to note end
+type " early"
+press keys for undo
+expect note 1 blocks body "Monday"
+refresh
+right click list row "Tuesday"
+refresh
+move pointer to menu item "Move to Notebook"
+wait 200 ms
+refresh
+click menu item "Work"
+refresh
+expect library notebooks "Journal" with 2 notes, "Work" with 2 notes
+press keys for redo
+expect handled
+expect note 1 blocks body "Monday early"
+
+press keys for undo
+expect note 1 blocks body "Monday"
+refresh
+right click list row "Wednesday"
+refresh
+move pointer to menu item "Copy to Notebook"
+wait 200 ms
+refresh
+click menu item "Work"
+refresh
+expect library notebooks "Journal" with 2 notes, "Work" with 3 notes
+press keys for redo
+expect handled
+expect note 1 blocks body "Monday early"
+
+press keys for undo
+expect note 1 blocks body "Monday"
+refresh
+right click list row "Wednesday"
+refresh
+click menu item "Duplicate"
+refresh
+expect note count 3
+press keys for redo
+expect handled
+expect note count 3
+expect note 1 blocks body "Monday early"
+expect library notebooks "Journal" with 3 notes, "Work" with 3 notes
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

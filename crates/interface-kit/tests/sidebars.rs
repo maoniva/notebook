@@ -384,7 +384,7 @@ fn the_panels_put_back_to_a_moment_lie_and_ask_as_they_did_then() {
 }
 
 #[test]
-fn the_buttons_sit_level_with_the_window_buttons_where_the_platform_draws_them_the_left_one_beside_them()
+fn the_buttons_sit_level_with_the_window_buttons_the_left_one_beside_them_and_the_right_one_as_far_in_as_they_are()
  {
     let sidebars = panels_in(
         NONE_OPEN,
@@ -399,7 +399,7 @@ fn the_buttons_sit_level_with_the_window_buttons_where_the_platform_draws_them_t
     );
     assert_eq!(
         sidebars.place.button_place(SidebarSide::Right),
-        Rect::new(Point::new(1160.0, 1.0), Size::new(28.0, 26.0))
+        Rect::new(Point::new(1165.0, 1.0), Size::new(28.0, 26.0))
     );
 }
 
@@ -419,55 +419,6 @@ fn without_the_window_buttons_as_in_full_screen_the_buttons_go_back_to_the_corne
         [
             Rect::new(Point::new(12.0, 12.0), Size::new(28.0, 26.0)),
             Rect::new(Point::new(1160.0, 12.0), Size::new(28.0, 26.0)),
-        ]
-    );
-}
-
-#[test]
-fn a_panel_is_drawn_at_its_whole_width_with_its_hairline_along_its_inner_edge() {
-    let paper = drawing::Colour::opaque(250, 250, 248);
-    let hairline = drawing::Colour {
-        red: 0,
-        green: 0,
-        blue: 0,
-        alpha: 18,
-    };
-    let sidebars = closed_in(1200.0, WindowGrowth::EitherSide);
-    let size = Size::new(250.0, 800.0);
-    let drawn = |side| {
-        let mut display_list = drawing::DisplayList::new();
-        sidebars
-            .place
-            .panel_drawing(side, paper)
-            .draw(size, &mut display_list);
-        display_list.into_items()
-    };
-    let rect = |x, w| Rect::new(Point::new(x, 0.0), Size::new(w, 800.0));
-
-    assert_eq!(
-        drawn(SidebarSide::Left),
-        vec![
-            drawing::DisplayItem::FillRect {
-                rect: rect(0.0, 250.0),
-                colour: paper,
-            },
-            drawing::DisplayItem::FillRect {
-                rect: rect(249.0, 1.0),
-                colour: hairline,
-            },
-        ]
-    );
-    assert_eq!(
-        drawn(SidebarSide::Right),
-        vec![
-            drawing::DisplayItem::FillRect {
-                rect: rect(0.0, 250.0),
-                colour: paper,
-            },
-            drawing::DisplayItem::FillRect {
-                rect: rect(0.0, 1.0),
-                colour: hairline,
-            },
         ]
     );
 }

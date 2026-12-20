@@ -121,6 +121,7 @@ pub struct OpenLibrary {
     pub(crate) stored_past_end: Option<StoredPast>,
     pub(crate) removed_notes: Vec<NoteSummary>,
     pub(crate) deleted_notes: Option<Vec<notebook_store::DeletedNote>>,
+    pub(crate) notes_deleted_by_steps: Vec<NoteSummary>,
     pub(crate) whole_note: Option<Vec<NoteBlock>>,
     pub(crate) block_at_place: Option<BlockId>,
     pub(crate) found_no_notebook: bool,
@@ -152,6 +153,7 @@ impl OpenLibrary {
             stored_past_end: None,
             removed_notes: Vec::new(),
             deleted_notes: None,
+            notes_deleted_by_steps: Vec::new(),
             whole_note: None,
             block_at_place: None,
             found_no_notebook: false,
@@ -182,22 +184,20 @@ impl OpenLibrary {
     }
 
     /// Asks for up to `count` more blocks at one end of the loaded blocks. Does nothing when that end is the
-    /// notebook's, when a read at that end is awaited, or when no block is loaded. An end block that is not saved
-    /// yet, such as a new note's, is saved first, so that storage reads from a block it holds.
+    /// notebook's, when a read at that end is awaited, or when no block is loaded.
+    ///
+    /// It reads on from the loaded block at that end, or from the last removed block storage gave past it. Once a
+    /// save that removes the latter is sent, it reads from the loaded block again. When the block it reads from has
+    /// an unsaved change that is no removal, as a new note's has, what is unsaved is saved first, so that storage
+    /// holds the block. It saves nothing otherwise, so a caller that took a note out or put one back saves first.
     pub fn read_more(&mut self, direction: Direction, count: u32) {
-        let reading_there = self.is_reading_more(direction);
-        let edge = match direction {
-            Direction::Forward => self.loaded_blocks.last().filter(|_| !self.reaches_end),
-            Direction::Backward => self.loaded_blocks.first().filter(|_| !self.reaches_start),
-        };
-        let Some(from) = edge.map(|note_block| self.read_from(direction, note_block.block.id()))
-        else {
+        let Some(from) = self.next_read_from(direction) else {
             return;
         };
-        if reading_there || count == 0 {
+        if self.is_reading_more(direction) || count == 0 {
             return;
         }
-        if self.saving.holds(from) {
+        if self.saving.holds(from) && !self.saving.removes(from) {
             self.send_unsaved_save();
         }
         let request = BlocksRequest {
@@ -239,6 +239,7 @@ impl OpenLibrary {
         if count == 0 {
             return 0;
         }
+        *self.stored_past_mut(direction) = None;
         match direction {
             Direction::Forward => {
                 let kept = self.loaded_blocks.len() - count;
@@ -410,9 +411,9 @@ impl OpenLibrary {
     }
 
     /// Saves at `now` what is unsaved, with what `view` holds that is not saved yet, and waits for storage to answer.
-    /// Says whether a save was sent. A save storage refuses leaves the blocks unsaved, to be tried again later. After
-    /// a failure ([`Self::failure`]) it sends nothing, leaves what is unsaved unsaved and due again when a refused
-    /// save would be tried again, and says so.
+    /// Says whether a save was sent; [`Self::take_save_written`] says whether storage wrote one. A save storage refuses
+    /// leaves the blocks unsaved, to be tried again later. After a failure ([`Self::failure`]) it sends nothing, leaves
+    /// what is unsaved unsaved and due again when a refused save would be tried again, and says so.
     pub fn save(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
         if !self.send_save(view, now) {
             return false;

@@ -21,7 +21,6 @@ use crate::view_tree::views_seen::{FocusRequest, ViewsSeen};
 #[derive(Clone, Copy, Debug)]
 pub struct DrawContext {
     pub(crate) size: Size,
-    pub(crate) hovered: Reactive<bool>,
     pub(crate) held: Option<Reactive<bool>>,
     pub(crate) focused: Reactive<bool>,
     pub(crate) frame: FrameValues,
@@ -39,12 +38,6 @@ impl DrawContext {
     #[must_use]
     pub const fn size(&self) -> Size {
         self.size
-    }
-
-    /// Whether the pointer is over the view.
-    #[must_use]
-    pub fn hovered(&self) -> bool {
-        self.hovered.get()
     }
 
     /// Whether a press of the pointer on the view has not yet let go.
@@ -188,6 +181,13 @@ pub trait Leaf<A>: 'static {
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
         let _ = point;
         None
+    }
+
+    /// Whether only paper lies under `point`, in its own coordinates, for the host to move the window by; `None` leaves
+    /// the answer to the view. By default it follows [`Leaf::hit_kind`]: bare where that is [`HitKind::Background`],
+    /// not where it is another kind, and `None` where it is.
+    fn is_bare_paper(&self, point: Point) -> Option<bool> {
+        self.hit_kind(point).map(|kind| kind == HitKind::Background)
     }
 
     /// What it types, for a leaf that holds a text input document: the kit starts the host's text input with it

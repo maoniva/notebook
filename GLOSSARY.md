@@ -49,7 +49,8 @@ _Avoid_: Checklist
 _Not in code_: checklist
 
 **List marker**:
-What is drawn before a list item's text: a bullet, a dash, a number or a checkbox.
+What is drawn before a list item's text: a bullet, a dash, a number or a checkbox. Typed as text at the start of a
+body block, with a space after it, it starts a list.
 _Avoid_: Bullet for all four
 
 **Checked**:
@@ -178,8 +179,10 @@ What one Undo reverses: one edit, or a burst of typing joined into one. Typed te
 does deleting by a character or a word, until something ends it: a switch between typing and deleting, Return, the
 caret moving by anything but the typing itself, a pause of half a second, or ten seconds of typing, where the step
 ends at the start of the next word. A replacement the platform makes, such as a corrected word, is an undo step of
-its own. So are making a note and deleting one, but not the removal of a blank note that was left. Undoing a step
-also restores the selection from before it.
+its own. So are starting a list by typing its list marker, making a note and deleting one, but not the removal of a
+blank note that was left. An edit that changes nothing is no undo step, and a character typed and then deleted leaves
+none; of several letters typed as steps of their own and then deleted, only the last leaves none. Undoing a step also
+restores the selection from before it.
 _Avoid_: History entry, undo group
 _Not in code_: history entry, undo group
 
@@ -262,6 +265,12 @@ note, and any room kept below the last note for an on-screen keyboard.
 _Avoid_: Spine, height map
 _Not in code_: spine, height map
 
+**Bare paper**:
+A place in the app's window where nothing but paper is drawn: the paper beside the text and between notes, a sidebar's
+own surface, and what a dialog dims around its panel. On the Mac the window is moved by a drag from it at the window's
+top. A click there may still do something, as one beside the text places the caret.
+_Avoid_: Background, empty space
+
 **Viewport offset**:
 How far the top edge of the viewport is from the top of the notebook view: how far a notebook is scrolled.
 _Avoid_: Scroll offset, scroll position, viewport top
@@ -308,10 +317,20 @@ the person asks for it from the toolbar. The Edit menu of the Mac's menu bar is 
 _Avoid_: Callout, context menu (for this menu)
 
 **Menu bar**:
-The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note and the items that
-show or hide each sidebar there, each naming an action. A menu the kit draws inside the window is a menu, not the
-menu bar.
+The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note, the items of the menu
+bar's Edit menu and the items that show or hide each sidebar there, each naming an action. A menu the kit draws inside
+the window is a menu, not the menu bar.
 _Avoid_: Main menu, app menu (for the whole bar), commands
+
+**Chrome**:
+The parts around the notebook view that fade while the person types, scrolls or moves the pointer away: the sidebars
+with their headers, the buttons that open them, and the window chrome. The toolbar is not part of it.
+_Avoid_: Interface, controls (for these parts)
+
+**Window chrome**:
+The window's own buttons, which the platform draws over the app area, and the window's bright edge, which fade together
+by the rules of the buttons that open the sidebars. The Mac has both.
+_Avoid_: Traffic lights, title bar, window controls
 
 **New note control**:
 The control at the end of a notebook view that makes a new note. Under a mouse it shows inside the last note's

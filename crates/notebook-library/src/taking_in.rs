@@ -26,6 +26,9 @@ impl OpenLibrary {
         let brings_blocks = awaited.brings_blocks();
         match (awaited, reply.answer) {
             (AwaitedAnswer::Saved, answer) => {
+                if answer.is_ok() {
+                    self.forget_stored_past_removed();
+                }
                 self.saving.take_in_answer(reply.request_number, &answer);
             }
             (AwaitedAnswer::RemoteChange, answer) => self.take_in_remote_written(answer),
@@ -33,6 +36,12 @@ impl OpenLibrary {
             (_, Err(error)) => self.fail(LibraryError::Store(error)),
         }
         brings_blocks
+    }
+
+    /// Whether storage wrote a save since this was last asked: one [`OpenLibrary::save`] sent, or one sent before
+    /// a read so that the read finds what was unsaved.
+    pub const fn take_save_written(&mut self) -> bool {
+        self.saving.take_save_written()
     }
 
     fn take_in(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
@@ -119,13 +128,50 @@ impl OpenLibrary {
         });
     }
 
-    pub(crate) fn read_from(&self, direction: Direction, edge: BlockId) -> BlockId {
-        let past = match direction {
-            Direction::Forward => self.stored_past_end,
-            Direction::Backward => self.stored_past_start,
+    pub(crate) fn next_read_from(&self, direction: Direction) -> Option<BlockId> {
+        let reaches = match direction {
+            Direction::Forward => self.reaches_end,
+            Direction::Backward => self.reaches_start,
         };
-        past.filter(|past| past.edge == edge)
-            .map_or(edge, |past| past.stored)
+        let (edge, stored) = self.edge_and_stored_past(direction).filter(|_| !reaches)?;
+        let stored = stored.filter(|stored| !self.saving.has_sent_removal(*stored));
+        Some(stored.unwrap_or(edge))
+    }
+
+    fn reads_on_from(&self, direction: Direction, from: BlockId) -> bool {
+        self.edge_and_stored_past(direction)
+            .is_some_and(|(edge, stored)| from == edge || stored == Some(from))
+    }
+
+    fn edge_and_stored_past(&self, direction: Direction) -> Option<(BlockId, Option<BlockId>)> {
+        let (edge, past) = match direction {
+            Direction::Forward => (self.loaded_blocks.last(), self.stored_past_end),
+            Direction::Backward => (self.loaded_blocks.first(), self.stored_past_start),
+        };
+        let edge = edge?.block.id();
+        let past = past.filter(|past| past.edge == edge);
+        Some((edge, past.map(|past| past.stored)))
+    }
+
+    pub(crate) const fn stored_past_mut(
+        &mut self,
+        direction: Direction,
+    ) -> &mut Option<StoredPast> {
+        match direction {
+            Direction::Forward => &mut self.stored_past_end,
+            Direction::Backward => &mut self.stored_past_start,
+        }
+    }
+
+    pub(crate) const fn forget_stored_past(&mut self) {
+        self.stored_past_start = None;
+        self.stored_past_end = None;
+    }
+
+    fn forget_stored_past_removed(&mut self) {
+        for past in [&mut self.stored_past_start, &mut self.stored_past_end] {
+            past.take_if(|past| self.saving.removes(past.stored));
+        }
     }
 
     fn take_in_blocks(&mut self, request: BlocksRequest, read: BlocksRead) {
@@ -147,26 +193,22 @@ impl OpenLibrary {
                 stored,
             })
         };
+        if !self.reads_on_from(request.direction, request.from) {
+            return;
+        }
         match request.direction {
             Direction::Forward => {
-                let edge = self.loaded_blocks.last().map(|edge| edge.block.id());
-                if edge.map(|edge| self.read_from(Direction::Forward, edge)) == Some(request.from) {
-                    self.loaded_blocks.extend(blocks);
-                    self.reaches_end = reaches;
-                    self.stored_past_end = past(self.loaded_blocks.last());
-                }
+                self.loaded_blocks.extend(blocks);
+                self.reaches_end = reaches;
+                self.stored_past_end = past(self.loaded_blocks.last());
             }
             Direction::Backward => {
-                let edge = self.loaded_blocks.first().map(|edge| edge.block.id());
-                if edge.map(|edge| self.read_from(Direction::Backward, edge)) == Some(request.from)
-                {
-                    self.loaded_blocks.splice(..0, blocks);
-                    if let Some(list_numbering) = list_numbering {
-                        self.list_numbering_before_loaded = list_numbering;
-                    }
-                    self.reaches_start = reaches;
-                    self.stored_past_start = past(self.loaded_blocks.first());
+                self.loaded_blocks.splice(..0, blocks);
+                if let Some(list_numbering) = list_numbering {
+                    self.list_numbering_before_loaded = list_numbering;
                 }
+                self.reaches_start = reaches;
+                self.stored_past_start = past(self.loaded_blocks.first());
             }
         }
     }

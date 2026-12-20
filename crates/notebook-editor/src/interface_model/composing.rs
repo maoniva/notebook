@@ -354,15 +354,15 @@ impl InterfaceModel {
         let Some(replaced_selection) = self.selection() else {
             return Ok(true);
         };
-        let Some(after) =
-            applying.edit_reading_notes(&edit, replaced_selection, StepJoining::Alone)?
-        else {
+        let after = applying.finishing_deletion(composition.finishes_deletion, |applying| {
+            applying.undoing_first_edit_to(composition.selection_before, |applying| {
+                applying.edit_reading_notes(&edit, replaced_selection, StepJoining::Alone)
+            })
+        })?;
+        let Some(after) = after else {
             return Ok(true);
         };
         self.set_selection(after);
-        if composition.finishes_deletion {
-            applying.change(ContentChange::JoinLatestUndoSteps);
-        }
         if let Some(selection) = selection {
             self.set_selection(selection);
         }

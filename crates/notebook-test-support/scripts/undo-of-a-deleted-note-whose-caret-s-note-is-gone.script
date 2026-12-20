@@ -1,0 +1,53 @@
+# Undo of a deletion whose caret was in a note since deleted permanently puts the caret at the start of the note it brings
+# back. The blank note the notebook got meanwhile vanishes as the caret leaves it, and typing goes into the note that
+# is there.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1600 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row "Eggs"
+right click list row "Milk"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+right click list row "Eggs"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+click button "Delete Permanently" in list row "Eggs"
+refresh
+click button "Delete Permanently"
+refresh
+expect note count 1
+
+press keys for undo
+expect handled
+refresh
+expect note count 1
+expect caret at note 1 block 1 offset 0
+type "x"
+expect note 1 blocks body "xMilk"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

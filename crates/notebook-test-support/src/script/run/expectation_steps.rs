@@ -51,7 +51,9 @@ const fn toolbar_step_is_expectation(step: &ToolbarStep) -> bool {
 
 const fn touch_step_is_expectation(step: &TouchStep) -> bool {
     match step {
-        TouchStep::ExpectHitKind(..) | TouchStep::ExpectTextInputRequests(_) => true,
+        TouchStep::ExpectHitKind(..)
+        | TouchStep::ExpectBarePaper(..)
+        | TouchStep::ExpectTextInputRequests(_) => true,
         TouchStep::Finger { .. } | TouchStep::Tap(_) | TouchStep::Pan { .. } => false,
     }
 }
@@ -84,14 +86,20 @@ const fn sidebar_step_is_expectation(step: &SidebarStep) -> bool {
         | SidebarStep::ExpectStripOffset(_)
         | SidebarStep::ExpectLeastWindowSize(_)
         | SidebarStep::ExpectWindowGrowths(_)
+        | SidebarStep::ExpectWindowChromeOpacities(_)
         | SidebarStep::ExpectChromeOpacities(_) => true,
-        SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_) => false,
+        SidebarStep::WindowGrowth(_)
+        | SidebarStep::WidestAppArea(_)
+        | SidebarStep::EnterFullScreen
+        | SidebarStep::LeaveFullScreen => false,
     }
 }
 
 const fn menu_bar_step_is_expectation(step: &MenuBarStep) -> bool {
     match step {
-        MenuBarStep::ExpectMenu(_) => true,
+        MenuBarStep::ExpectMenu(_)
+        | MenuBarStep::ExpectItems { .. }
+        | MenuBarStep::ExpectAskedFor(_) => true,
         MenuBarStep::Choose(_) => false,
     }
 }
@@ -111,6 +119,7 @@ const fn sync_step_is_expectation(step: &SyncStep) -> bool {
         SyncStep::ExpectSyncStatus(_)
         | SyncStep::ExpectRoundStatuses(_)
         | SyncStep::ExpectLibraryWrites(_)
+        | SyncStep::ExpectSavesTold(_)
         | SyncStep::ExpectServerLibraries(_)
         | SyncStep::ExpectLibraryKeys(_)
         | SyncStep::ExpectEveryDeviceOnTheOldestLibrary

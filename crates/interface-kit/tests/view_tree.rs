@@ -347,6 +347,36 @@ fn the_hit_kind_is_the_topmost_view_s_under_the_point_and_the_background_outside
     assert_eq!(app.hit_kind(Point::new(150.0, 150.0)), HitKind::Background);
 }
 
+fn sidebar_with_a_button(_: &Values) -> View<Action> {
+    column((column((button("Inner")
+        .style(BUTTON_STYLE)
+        .on_press(Action::PressedInner),))
+    .hit_kind(HitKind::Control)
+    .bare_paper()
+    .style(sized(100.0, 200.0)),))
+}
+
+#[test]
+fn a_view_s_own_surface_marked_bare_paper_is_bare_though_it_is_a_control_and_a_button_on_it_is_not()
+{
+    let mut app = started_app(sidebar_with_a_button, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    assert!(!app.is_bare_paper(Point::new(10.0, 10.0)));
+    assert!(app.is_bare_paper(Point::new(50.0, 150.0)));
+    assert_eq!(app.hit_kind(Point::new(50.0, 150.0)), HitKind::Control);
+    assert!(app.is_bare_paper(Point::new(150.0, 150.0)));
+}
+
+#[test]
+fn a_view_that_takes_presses_is_no_bare_paper() {
+    let mut app = started_app(pressed_inside, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    assert!(!app.is_bare_paper(Point::new(30.0, 30.0)));
+    assert!(!app.is_bare_paper(Point::new(150.0, 150.0)));
+}
+
 fn overlapped(values: &Values) -> View<Action> {
     column((
         column(())
@@ -359,29 +389,6 @@ fn overlapped(values: &Values) -> View<Action> {
         }),
         presses(values),
     ))
-}
-
-fn button_under_overlay(_: &Values) -> View<Action> {
-    column((
-        button("Under")
-            .style(BUTTON_STYLE)
-            .on_press(Action::PressedInner),
-        column(()).style(Style {
-            placing: Placing::At(Point::new(0.0, 0.0)),
-            ..sized(50.0, 50.0)
-        }),
-    ))
-}
-
-#[test]
-fn a_view_over_a_button_that_takes_nothing_leaves_the_hover_to_the_button() {
-    let mut app = started_app(button_under_overlay, Size::new(200.0, 200.0), 1.0);
-    app.draw_frame(frame_at(0));
-
-    pointer_at(&mut app, 10, PointerPhase::Move, 10.0, 10.0);
-    let frame = app.draw_frame(frame_at(20));
-
-    assert_eq!(drawn_fills(&frame)[0].0, Colour::opaque(241, 240, 237));
 }
 
 #[test]
@@ -437,62 +444,6 @@ pub const BUTTON_STYLE: Style = Style {
     height: Length::Fixed(20.0),
     ..Style::ROW
 };
-
-fn two_buttons(_: &Values) -> View<Action> {
-    row((
-        button("Outer")
-            .named("outer button")
-            .style(BUTTON_STYLE)
-            .on_press(Action::PressedOuter),
-        button("Inner")
-            .named("inner button")
-            .style(BUTTON_STYLE)
-            .on_press(Action::PressedInner),
-    ))
-    .style(Style {
-        gap: 10.0,
-        align_children: Alignment::Start,
-        ..Style::ROW
-    })
-}
-
-#[test]
-fn hovering_a_button_draws_it_again_and_a_frame_with_nothing_changed_draws_nothing() {
-    let mut app = started_app(two_buttons, Size::new(300.0, 100.0), 1.0);
-    app.draw_frame(frame_at(0));
-
-    pointer_at(&mut app, 10, PointerPhase::Move, 100.0, 10.0);
-    let mut requests = Vec::new();
-    app.drain_requests(&mut requests);
-    app.draw_frame(frame_at(20));
-    let after_hover = app.drawn_again().to_vec();
-    app.draw_frame(frame_at(30));
-
-    assert_eq!(requests, vec![HostRequest::Frame]);
-    assert_eq!(after_hover, vec!["inner button"]);
-    assert_eq!(app.drawn_again(), &[] as &[String]);
-}
-
-#[test]
-fn a_finger_that_presses_a_button_leaves_it_unhovered() {
-    let mut app = started_app(two_buttons, Size::new(300.0, 100.0), 1.0);
-    app.draw_frame(frame_at(0));
-
-    for (millis, phase) in [(10, PointerPhase::Down), (20, PointerPhase::Up)] {
-        app.handle_event(at(
-            millis,
-            HostEventKind::Pointer(crate::support::pointer(
-                PointerKind::Finger,
-                phase,
-                100.0,
-                10.0,
-            )),
-        ));
-    }
-    app.draw_frame(frame_at(30));
-
-    assert_eq!(app.drawn_again(), &[] as &[String]);
-}
 
 struct UntrackedWidth {
     width: Reactive<f32>,

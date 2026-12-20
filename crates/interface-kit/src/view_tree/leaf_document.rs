@@ -91,6 +91,14 @@ impl<A: 'static> TextInputDocument for LeafDocument<A> {
         self.document().writing_direction(offset)
     }
 
+    fn has_step_to_undo(&self) -> bool {
+        self.document().has_step_to_undo()
+    }
+
+    fn has_step_to_redo(&self) -> bool {
+        self.document().has_step_to_redo()
+    }
+
     fn replace_range(&mut self, range: InputRange, text: &str) {
         self.document().replace_range(range, text);
         self.written = true;

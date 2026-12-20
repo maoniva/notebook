@@ -15,6 +15,7 @@ use host_shared::offer_thread_working_time_to_time_limit;
 
 use crate::TestKeyStore;
 
+mod full_screen;
 mod key_store;
 mod menu_bar;
 mod scrollers;
@@ -25,7 +26,7 @@ mod window_sizing;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
-use window_sizing::WindowSizing;
+use window_sizing::{WindowSizing, check_window_chrome_opacity};
 
 const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
 const THREAD_WAKES_IN_A_ROW_LIMIT: usize = 100;
@@ -65,6 +66,7 @@ pub struct TestHost<A: App> {
     key_store: Option<TestKeyStore>,
     key_store_requests: Vec<(RequestId, ServiceRequest)>,
     window_size: WindowSizing,
+    state_before_full_screen: Option<HostState>,
     menu_bar: Vec<host_contract::MenuBarMenu>,
     fingers_passed_on: Option<bool>,
     fingers_at: Point,
@@ -104,6 +106,7 @@ impl<A: App> TestHost<A> {
             key_store: None,
             key_store_requests: Vec::new(),
             window_size: WindowSizing::default(),
+            state_before_full_screen: None,
             menu_bar: Vec::new(),
             fingers_passed_on: None,
             fingers_at: Point::new(0.0, 0.0),
@@ -463,19 +466,22 @@ impl<A: App> TestHost<A> {
                 "the app reported a change made through the text input document back with Changed({changes:?})"
             ),
             HostRequest::PointerShape(_) => {}
+            HostRequest::SetWindowChromeOpacity(opacity) => check_window_chrome_opacity(*opacity),
             HostRequest::SetMinimumWindowSize(size) => self.keep_least_window_size(*size),
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
             HostRequest::SetMenuBar(menus) => self.menu_bar.clone_from(menus),
-            HostRequest::ShowEditMenu => {
-                assert!(
-                    matches!(
-                        self.state.abilities.edit_menu,
-                        host_contract::EditMenu::OnRequest(_)
-                    ),
-                    "the app asked for the platform's edit menu of a host that has none"
-                );
-                self.edit_menus_shown += 1;
-            }
+            HostRequest::ShowEditMenu => self.show_edit_menu(),
         }
+    }
+
+    fn show_edit_menu(&mut self) {
+        assert!(
+            matches!(
+                self.state.abilities.edit_menu,
+                host_contract::EditMenu::OnRequest(_)
+            ),
+            "the app asked for the platform's edit menu of a host that has none"
+        );
+        self.edit_menus_shown += 1;
     }
 }

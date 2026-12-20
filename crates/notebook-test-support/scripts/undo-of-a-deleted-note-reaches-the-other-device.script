@@ -1,0 +1,42 @@
+# An undone deletion syncs as a restore does: the note is back in its place on the other device, with its blocks.
+
+devices A B
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: right click list row "Milk"
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+sync all
+on B: expect note count 2
+on A: press keys for undo
+on A: expect note count 3
+on A: wait 800 ms
+sync all
+on B: refresh
+on B: expect note count 3
+on B: expect note 2 blocks body "Milk"
+on B: refresh
+on B: expect list "Note List" holds list row "Eggs", list row "Milk", list row "Bread" marked
+on A: expect sync status up to date
+on B: expect sync status up to date
+
+# The chrome finishes fading, so that the script ends with both devices at rest.
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

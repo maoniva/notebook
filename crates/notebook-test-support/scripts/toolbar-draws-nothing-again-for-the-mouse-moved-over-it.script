@@ -1,0 +1,35 @@
+# The mouse moved onto a toolbar control, from it to the next and off the toolbar asks for no frame and draws nothing
+# again. Each control is a view of its own, so a press on one draws that control again and nothing else.
+#
+# A double click selects "noon", and the toolbar floats at 241, 222, with bold's middle at 361, 240 and italic's at
+# 389, 240, as in `toolbar-bold`.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+click at 398 279
+click at 398 279
+refresh
+expect toolbar at 241 222 326 by 36
+move pointer to 361 240
+expect pointer shape arrow
+refresh
+expect no frame
+move pointer to 389 240
+refresh
+expect no frame
+force frame
+expect nothing drawn again
+press at 389 240
+refresh
+expect drawn again italic
+move pointer to 100 500
+refresh
+expect drawn again italic
+release at 100 500
+refresh
+expect no frame

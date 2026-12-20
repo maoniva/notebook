@@ -22,8 +22,8 @@ Every length is in pixels of the app area, which do not depend on the screen's d
   Today it is the whole app area's width up to 592: the longest text width, 544, and a side margin of 24 twice
   (`notebook-drawing`'s `LONGEST_TEXT_WIDTH` and `SIDE_MARGIN`).
 - **Progress**: how far a sidebar is open, from 0, closed, to 1, open.
-- **Chrome**: the sidebars, with their headers, and the two buttons that open them. The toolbar is not chrome: its
-  own rules are in `docs/design/toolbar.md`.
+- **Chrome**: the sidebars, with their headers, the two buttons that open them, and the window chrome. The
+  toolbar is not chrome: its own rules are in `docs/design/toolbar.md`.
 - **Arrangement**: which of two ways the three parts are laid out, beside one another on the desktop or as the
   strip on a phone.
 
@@ -61,6 +61,8 @@ impl SidePanelsPlace {
     pub fn start(self, start: &SidePanelsStart, time: HostTime);
     /// The room, sent again whenever any of it changes.
     pub fn lay_out(self, room: SidePanelsRoom, time: HostTime);
+    /// Draws the panels' buttons in `theme` from now on, as when the platform's appearance changes.
+    pub fn set_theme(self, theme: Theme);
     /// Follows the interface model: a change starts the spring toward it, and asks the host for room.
     pub fn set_open(self, open: OpenSidebars, time: HostTime);
     pub fn advance(self, time: HostTime);
@@ -81,6 +83,10 @@ pub struct SidebarPlace { pub shown: Rect, pub content: Rect, pub progress: f32 
 /// `settled_open` is what a swipe left open as it ended, which the shell applies as an action.
 pub struct SidePanelsSwipe { pub taken: bool, pub settled_open: Option<OpenSidebars> }
 ```
+
+The notes sidebar, its notebook switcher and the sidebars' buttons follow a change of the platform's appearance: the
+shell gives each the new theme as it learns of the change (#686). A menu, calendar or dialog open at that moment
+keeps the theme it opened with (`docs/not-yet.md`).
 
 **As built.** #126 made the desktop's arrangement a control of the kit, which #606 moved into the side panels view's
 `SidePanelsPlace`. #140 made the strip, which shares no state with it, and #336 and #605 made it the kit's panes
@@ -106,32 +112,32 @@ through.
   app names its panes, "strip notes sidebar", "strip notebook view" and "strip info sidebar", with the shares 1, 1
   and 0.6. A pan and a settle change only the panes' group offset, the shift of `place`, so a pane that has shown once
   draws nothing again while the strip moves, and its rows keep their keys.
-- **`side_panels(place, left, middle, right, on_edge)`**, the desktop: a left and a right panel beside a middle part, each laid
-  out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the kind
-  `Pane`. `place` is the `SidePanelsPlace`, whose three rectangles the view reads for each frame, so a
-  sidebar sliding open or shut draws nothing again but what newly shows. Each sidebar's fill and hairline is a view
-  under its contents, drawn at the sidebar's whole width in its own place, so it moves with them. Each sidebar button is
-  its own view beside the kit's `side_panels`, inside the root's view named `side panels`; the button's view draws it,
-  takes its press and hover, describes it and, for the notes sidebar's, takes its keys (#562); the chrome fade is each
-  drawing view's group opacity, so it draws nothing again. Each sidebar's view takes the pointer over all of the
+- **`side_panels(place, left, middle, right, on_edge)`**, the desktop: a left and a right panel beside a middle part,
+  each laid out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the
+  kind `Pane`. `place` is the `SidePanelsPlace`, whose three rectangles the view reads for each frame, so a sidebar
+  sliding open or shut draws nothing again but what newly shows. Each sidebar's fill is a view under its contents, drawn
+  at the sidebar's whole width in its own place, so it moves with them. Each sidebar button is its own view beside the
+  kit's `side_panels`, inside the root's view named `side panels`; the button's view draws it, takes its press, brings
+  it to full strength under the mouse, describes it and, for the notes sidebar's, takes its keys (#562); the chrome fade
+  is each drawing view's group opacity, so it draws nothing again. Each sidebar's view takes the pointer over all of the
   sidebar, answers `HitKind::Control` there, so no press in a sidebar reaches the notebook view, and describes the
   sidebar as a group, `Notes Sidebar` or `Info Sidebar`, where it shows (`described_where_shown`). Each sidebar's inner
   edge is a view of `side_panels` over the sidebars that follows the pointer, drags the sidebar's width and sends the
-  shell `on_edge` of each event (#606): the resize handle while the edge drags, and the same size just left
-  of the app area while it does not, so that it keeps its size and draws nothing again as the sidebar slides (#563).
+  shell `on_edge` of each event (#606): the resize handle while the edge drags, and the same size just left of the app
+  area while it does not, so that it keeps its size and draws nothing again as the sidebar slides (#563).
   `SidePanelsPlace` moves the sidebars, works out the widths from an edge's drag and gives each button its place, and
-  the shell keeps the widths for saving and shapes the pointer. The strip's pan is its panes view's (#567),
-  a sideways swipe reaches `SidePanelsPlace` from the notebook view's scroll, which its leaf takes (#571), and a mouse's move
-  without a press over a desktop sidebar reaches the notebook view's leaf through the kit's hover, which passes over
-  the sidebar's views, and over a sidebar pane of the strip the root's news of every pointer; each shapes the pointer
-  from the sidebars' places (#573, #580).
+  the shell keeps the widths for saving and shapes the pointer. The strip's pan is its panes view's (#567), a sideways
+  swipe reaches `SidePanelsPlace` from the notebook view's scroll, which its leaf takes (#571), and a mouse's move
+  without a press over a desktop sidebar reaches the notebook view's leaf through the kit's hover, which passes over the
+  sidebar's views, and over a sidebar pane of the strip the root's news of every pointer; each shapes the pointer from
+  the sidebars' places (#573, #580).
 - **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own
   coordinates, which are the screen's while the sidebar is open (`docs/not-yet.md`).
-- **What backs a pane** is the sidebar's own drawing: on the strip the notes sidebar fills its pane with the paper and
-  draws its hairline under its list, with the hairline's sizes in `notebook-notes-sidebar`'s theme, and the info
-  sidebar fills its pane and draws the pane border down its left edge. Neither view of the kit draws a hairline.
+- **What backs a pane** is the sidebar's own drawing: on the strip each sidebar fills its pane with the paper.
+- **No sidebar has a line at its edge**, beside the notebook view or on the strip, so that the window reads as one sheet
+  of paper (#686).
 
 ## The desktop: three parts side by side
 
@@ -145,7 +151,6 @@ as the Mac.
 | The text column | as wide as the room allows up to 592, and never asked to be under 440 |
 | The window's least width | 440, and the width of each open sidebar |
 | The window's least height | 360 |
-| A sidebar's hairline | 1 wide at its inner edge, in the pane border colour: black at 0.07 in light, white at 0.24 in dark |
 | The resize handle | 16 wide, centred on the sidebar's inner edge, the whole height |
 | The header band at the top of each sidebar | 42 high |
 | The buttons that open the sidebars | 28 by 26 each |
@@ -159,8 +164,10 @@ as the Mac.
 - **The buttons** sit at the top of the app area, the notes sidebar's 12 from the left edge and the info sidebar's
   12 from the right, each 12 from the top, and do not move with the sidebars. Where the platform draws the
   window's own buttons over the app area, the host reports their rectangle (`AppArea::window_buttons`, below), and
-  both buttons sit level with them, centred on their height, the notes sidebar's 8 to the right of them (#139). In
-  full screen the window's buttons are gone, the host reports none, and the buttons go back to 12 from the top. Their labels are "Show Notes
+  both buttons sit level with them, centred on their height, the notes sidebar's 8 to the right of them (#139) and
+  the info sidebar's as far from the right edge as the close button is from the left (#688): on the Mac at 87 13, and
+  19 from the right. In full screen the window's buttons are gone, the host reports none, and the buttons go back to
+  12 from the top and from each edge. Their labels are "Show Notes
   Sidebar" and "Show Info Sidebar", and the sidebars' own are "Notes Sidebar" and "Info Sidebar"; the roles are
   `docs/design/components.md`'s.
 - **The window never shrinks by itself.** Closing a sidebar lowers the least width and leaves the window as it is
@@ -219,9 +226,8 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
   right edge at the strip's right edge, so the content slides in from beyond the left edge.
 - **The info sidebar** shows the strip to the right edge that is `width × progress` wide, with the content's left
   edge at the strip's left edge, so it slides in from beyond the right edge.
-- The hairline shows while progress is above 0.001, because the panel has no shown width below that. The resize handle
-  takes presses only while progress is above 0.99, even while the sidebar's chrome is hidden (`docs/not-yet.md`), and
-  the pointer over it takes the shape `PointerShape::ResizeSideways`.
+- The resize handle takes presses only while progress is above 0.99, even while the sidebar's chrome is hidden
+  (`docs/not-yet.md`), and the pointer over it takes the shape `PointerShape::ResizeSideways`.
 - A sidebar that is closed and settled builds nothing: no rows, no headers, no reads from storage.
 
 ### The notes sidebar as views
@@ -321,16 +327,27 @@ Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create
 - **New Note goes to a blank note the notebook already ends with** in place of making another, which the
   interface model's `NewNote` already did in Phase 1. The New Note button and the keys are one path.
 - **A blank note vanishes when the person leaves it.** After any action that moves the selection out of a note
-  into another without an edit that keeps an undo step, such as a press, a key that moves the caret, `GoToNote` or
-  `NewNote` from a blank note that is not the last, the interface model looks at the note it left. When that note's
-  blocks are all loaded and hold nothing but whitespace, it gives back `ContentChange::RemoveBlankNote` with an edit
-  that removes the note. The note goes for good: from the note list, the notebook view and, at the next save, the
-  library file, never through Recently Deleted (`docs/design/storage.md`, "Deleted notes"), and with no undo step.
+  into another with no edit but making a note, such as a press, a key that moves the caret, `GoToNote` or
+  `NewNote` from a blank note that is not the last, or a Redo that brings a note back, the interface model looks at
+  the note it left. When that note's blocks are all loaded and hold nothing but whitespace, it gives back
+  `ContentChange::RemoveBlankNote` with an edit that removes the note. The note goes for good: from the note list,
+  the notebook view and, at the next save, the library file, never through Recently Deleted
+  (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note stays when the move out of
+  it reads blocks in place of the loaded ones, since its own are no longer loaded once the caret has left
+  (`docs/not-yet.md`). Removing it there means planning the removal before the read, when the caret has no place to
+  go to yet, and telling the undo steps after the read where it went. A note also stays when the selection is back in
+  it by the time it would go, as when the same Undo puts the caret there again, since the caret would be left in a
+  note that is gone (#694).
 - **A notebook's only note stays** while blank, since the selection has no other note to go to.
-- **The undo steps go with it.** A step that changed that note alone is let go of, since it changed no other
-  note's blocks; a step that changed it and other notes is let go of with every step before it
-  (`UndoSteps::forget_note`). So Undo after a blank note vanishes goes on to the latest step in another note, and
-  never waits for a note that is gone.
+- **The undo steps that need it go with it** (`UndoSteps::leave_blank_note`, #692), the step that made it among them.
+  A step that changed it and other notes goes too, with each older step that meets a step let go of: both changed
+  the same block, one puts a block where the other left one, or one added or removed a note the other changed. So
+  does a step whose Undo would leave a note with no block, as when a step let go of removed the note's other blocks.
+  Every other step stays. So Undo after a blank note vanishes goes on to the latest step that can still be made.
+- **Redo stays.** When text was undone in the note, one Redo brings the note back with the text of the first step
+  undone there. A deletion of the note that Redo would make after that step stays too, and one that Redo would make
+  first goes, since the note is no longer there to delete. A note made and left with nothing typed in it leaves no step,
+  and what could be redone before it was made can be redone again.
 - **Scrolled away.** The Swift app also removed a blank note that held the caret once it was scrolled wholly out of
   view for 150 ms while the text had no keyboard focus. That is not built yet (`docs/not-yet.md`).
 
@@ -347,12 +364,22 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   `notebook-notes-sidebar`: “Delete “<note preview>”?”, "You can restore it from Recently Deleted.", Cancel and a
   destructive Delete, with the focus on Cancel. A blank note is deleted at once, without asking, and for good, as a
   blank note left behind is (above): there is nothing in it to restore.
-- **What deleting does.** The note leaves the notebook's notes, the loaded blocks and the notebook view at once,
-  with its undo steps (`UndoSteps::forget_note`), and the app saves at once, so the note leaves the file's reads
+- **What deleting does.** The note leaves the notebook's notes, the loaded blocks and the notebook view at once, and the
+  app saves at once, so the note leaves the file's reads
   before any later read is sent. When the selection is in the note, the caret goes first to the start of the next
   note, or the note before it when it is the last, as `GoToNote` goes. A notebook's only note that holds text is
-  deleted after New Note has made a blank note for the caret, so the notebook is never left with no note; its only
+  deleted and the notebook gets a blank note for the caret, as an empty one does, with no undo step for it; its only
   note that is blank stays, as it does when it is left.
+- **Deleting a note is an undo step** of its own (#693), wherever it was deleted from. Undo takes the note out of
+  Recently Deleted, back to where the note order places it, with its id, its blocks, its dates and the selection from
+  before, and Redo deletes it again. The undo steps of the note's text stay, since its blocks come back as they were, so
+  a second Undo goes on to them. The open library keeps the note's summary for Undo (`OpenLibrary::undo_note_deletion`).
+  The note list goes on showing what it showed. Undo works with the keyboard's focus on the note list too
+  ("Undo and Redo off the notebook view" in `docs/design/interface-model.md`). The blank note a notebook got in place of
+  its only note vanishes when Undo brings that note back, and Redo gives it another. Deleting a blank note is no step,
+  and its undo steps go as those of one left blank do, since there is nothing in it to bring back. Deleting a
+  note when there is no selection before or after it is no step either; no way to reach that is known
+  (`docs/not-yet.md`).
 - **Recently Deleted is a mode of the note list**, the interface model's `NoteListShows`, entered from the note order
   menu's Recently Deleted, below its note orders and a section line. Entering it saves what is unsaved and reads the
   notebook's deleted notes, waiting for storage (`OpenLibrary::read_deleted_notes`); the open library keeps that list
@@ -363,13 +390,16 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   Recently Deleted Notes", and the notebook switcher's count reads "1 deleted note" or "<n> deleted notes".
 - **Its menu.** While the note list shows Recently Deleted, the note order menu holds Back to Notes and, while it
   holds any note, a section line and Delete All…, destructive. `SwitchNotebook` and `NewNote` go back to the notes.
-- **Restoring** puts the note back among the notebook's notes where the note order places it, with its id, its
-  blocks and its saved heights as they were, keeping the loaded blocks one run beside the block on screen, then goes
-  back to the notes and goes to the note as `GoToNote` does; its row glides in. Its undo steps do not come back.
-- **Deleting permanently** asks first, “Permanently Delete “<note preview>”?” or "Permanently Delete All?", with
-  "This cannot be undone.", Cancel and a destructive Delete Permanently or Delete All, and removes the note's row,
-  blocks and heights at the next save, which is at once. None of these is an undo step, as the spec assumed and
-  `docs/design/storage.md` keeps.
+- **Restoring** puts the note back among the notebook's notes where the note order places it, with its id, its blocks
+  and its saved heights as they were, keeping the loaded blocks one run beside the block on screen, then goes back to
+  the notes and goes to the note as `GoToNote` does; its row glides in. The undo step that deleted it goes, since there
+  is nothing left for it to undo (`UndoSteps::forget_note_deletion`), and every other step stays, those of the note's
+  text among them.
+- **Deleting permanently** asks first, “Permanently Delete “<note preview>”?” or "Permanently Delete All?", with "This
+  cannot be undone.", Cancel and a destructive Delete Permanently or Delete All, and removes the note's row, blocks and
+  heights at the next save, which is at once. The undo steps that need the note go, its deletion among them, with each
+  that meets a step let go of, as for a blank note that vanishes (`UndoSteps::forget_note`); every other stays. Neither
+  restoring nor deleting permanently is an undo step.
 
 
 ### Moving, copying and duplicating
@@ -379,10 +409,11 @@ that `docs/design/storage.md` gives it ("Moving, copying and duplicating a note"
 
 - **The row's menu** on a row of the notebook's notes holds Move to Notebook and Copy to Notebook, each a submenu
   of every other notebook by name, then Duplicate and Delete. With one notebook the two submenus are missing.
-- **Moving** takes the note out of the notebook as deleting does, with its undo steps, and the person stays in this
+- **Moving** takes the note out of the notebook as deleting does, with the undo steps that need it and no others
+  (`UndoSteps::forget_note`), and the person stays in this
   notebook: when the selection is in the note, the caret goes to the start of the note that took its place. The
   note keeps its id, its blocks and its created, modified and written times, and stands in the other notebook where
-  the note order places it. A notebook's only note is moved after New Note has made a blank note for the caret;
+  the note order places it. A notebook whose only note is moved gets a blank note for the caret;
   its only note that is blank stays, as it does when it is deleted.
 - **Copying** leaves the note and the person where they are and makes a note like it in the other notebook, with
   new ids for the note and each block. The app saves what is unsaved, reads the whole note, waiting for storage,
@@ -566,10 +597,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
   notebook goes to the notes sidebar at once, with no spring, unless the info sidebar is open, which stays. A
   change of the app area's width puts the strip at its resting place for the new width at once.
 - **The edges.** The notebook view fades into the paper over the bottom safe area and 10 more at the bottom, and at
-  the top under Phase 1's fade below the covered top, which the Swift app made 8 deep (`docs/not-yet.md`). The notes
-  sidebar draws its own hairline, under its list, 9 in from its right edge, fading in downwards over 48, starting 40
-  below the top safe area, sizes kept in `notebook-notes-sidebar`'s theme; the info sidebar's runs the whole height of its left edge (`Root/iOS/PhoneContentView.swift`, read for
-  #140: an earlier draft of this line gave the notes sidebar's hairline to the info sidebar).
+  the top under Phase 1's fade below the covered top, which the Swift app made 8 deep (`docs/not-yet.md`). Neither
+  sidebar draws a line at its edge.
 - **No resize, no chrome fading and no buttons** in this arrangement.
 
 ### The notes sidebar on the strip
@@ -579,9 +608,9 @@ covered top and bottom of the app area and K how far up an on-screen keyboard re
 control of the notes sidebar takes a finger's sizes, and so do its menus. `NotesSidebarOnStrip` in
 `notebook-notes-sidebar` places them:
 
-- **The note list** runs the sidebar's whole height and its width less a gutter of 9 on its trailing side, where
-  the hairline is, with its rows 12 in from each side. Its first row starts T + 86 down and its last ends B + 96 + K
-  up, and its rows scroll under the title and the foot.
+- **The note list** fills the sidebar, with its rows 12 in from each side, so the marked row's fill is as far from the
+  right of the screen as from the left. A gutter of 9 on its trailing side went with the line it was kept for (#686).
+  Its first row starts T + 86 down and its last ends B + 96 + K up, and its rows scroll under the title and the foot.
 - **The title** is the notebook switcher (`NotebookSwitcher::place_as_title`): the notebook's name, 32 on 38 bold,
   starting 24 in and T + 16 down, a chevron 15 across 4 after it, and the count, 13 on 16 in the secondary ink, 1
   below it. A name too long is cut so that the chevron ends before the note order button starts. It is described as
@@ -589,10 +618,10 @@ control of the notes sidebar takes a finger's sizes, and so do its menus. `Notes
   scrolls s from its start, all of it shrinks from its top left corner, at T + 2, to `max(0.62, 1 - s / 220)` of its
   size, the count fades out between 30 and 90, and paper comes in behind the band over the first 24, solid for 0.55
   of its depth and fading out to 26 below it.
-- **The note order button** is 44 square, its trailing edge 12 in from the gutter, at T + 2 + 33 × scale − 22, so it
+- **The note order button** is 44 square, its trailing edge 12 in from the sidebar's, at T + 2 + 33 × scale − 22, so it
   rises with the shrinking title. The Swift app's Settings button stood before it (`docs/not-yet.md`).
-- **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the gutter,
-  12 apart, their foot B + 14 above the sidebar's, or K + 12 while the keyboard shows. New Note is the header's
+- **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the trailing
+  edge, 12 apart, their foot B + 14 above the sidebar's, or K + 12 while the keyboard shows. New Note is the header's
   button, placed there; a header button on the strip takes its size from where it is placed.
 
 Scrolling up and down in the info sidebar is under "The info sidebar follows the notebook view" below.
@@ -611,7 +640,7 @@ least size and growing it", "What no scroller takes reaches the app", and the ro
 | A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum (#139) | none: no trackpad | sent on to the app, by the nesting rule it already plays, for a wheel and for the fingers alike |
 | `HostRequest::SetMenuBar` | ignored (`docs/not-yet.md`) | the menus after the application menu (#139) | ignored | kept for a script |
 | A finger's pan across the axis of the scroller under it, with no parent to take it | no fingers yet (`docs/not-yet.md`) | none | the scroller's pan does not begin, so the touch goes on as `PointerEvent`s | as iOS |
-| `AppArea::window_buttons` | `None` | the rectangle of the three window buttons; `None` in full screen | `None` | under `macos desktop`, the macOS host's for a window with the standard title bar, 9 9, 60 by 14; otherwise `None` |
+| `AppArea::window_buttons` | `None` | the rectangle of the three window buttons; `None` in full screen | `None` | under `macos desktop`, the macOS host's for its window with an empty toolbar, 19 19, 60 by 14; otherwise `None` |
 | `PointerShape::ResizeSideways` | winit's `EwResize` | `NSCursor`'s left and right resize cursor | ignored | recorded |
 
 - **Why the swipe is not a host event of its own.** With one rule in the contract, that scrolling input no
@@ -673,11 +702,11 @@ the model's `Type`, so it never hides the chrome.
 Named actions join the action table in `notebook-editor`, so keys, controls, the Mac's menu bar (#139) and scripts
 name them. Keys are given as on the Mac and, after the stroke, as on Linux.
 
-**The menu bar** (#139, `docs/design/host-contract.md`, "The menu bar") holds, after the application menu, File with
-New Note (⌘N, `"new note"`) and View with Show Notes List or Hide Notes List (⌘1) and Show Note Info or Hide Note
-Info (⌘2), naming `ToggleSidebar`. An item reads Hide while its sidebar is open and shown in full, which is when
-the action closes it, as in the Swift app, and Show otherwise; the app sends the menu bar again when a label
-changes. The spec's "Show or Hide Notes List" is this pair of labels.
+**The menu bar** (#139, `docs/design/host-contract.md`, "The menu bar") holds, after the application menu, File with New
+Note (⌘N, `"new note"`), Edit (#700) and View with Show Notes List or Hide Notes List (⌘1) and Show Note Info or Hide
+Note Info (⌘2), naming `ToggleSidebar`. An item reads Hide while its sidebar is open and shown in full, which is when
+the action closes it, as in the Swift app, and Show otherwise; the app sends the menu bar again when a label changes.
+The spec's "Show or Hide Notes List" is this pair of labels.
 
 | Action | Name | Keys | What applying it does |
 |---|---|---|---|
@@ -702,28 +731,28 @@ Actions without a name carry what a control or a gesture made:
 | `GoToNote(NoteId)` | A press on a note list row, Return on the row the keyboard is on | Reads the note's first screen first, when the loaded blocks do not hold its start (`ReadFirst::NoteStart`). A caret at the start of its first block, the toolbar hidden; asks `JumpToNoteView`. Under `Strip` it closes the notes sidebar, and for a blank note asks `RaiseKeyboard`. |
 | `OpenSearchHit(SearchHitPlace)` | A press on a row while searching, Return on it | Reads around the block first when it is not loaded (`ReadFirst::AroundBlock`). Selects the found word, hides the toolbar and asks `ShowSearchHit`, which puts the block's top a third of the way down the viewport and marks the match (#137, "Opening a search hit"). Under `Strip` it closes the notes sidebar. |
 | `Search(String)` | The search field, as its text changes | Sets the search text, and goes back to `Notes` |
-| `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | Each an edit with no undo step. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` or `NewNote` ("Deleting and Recently Deleted"). |
+| `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | `DeleteNote` is an undo step, and the others are edits with none. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` ("Deleting and Recently Deleted"). |
 | `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. As built (#134), these are not actions of the interface model, as #130's are not: the row's menu asks `NoteListAsk::Move`, `Copy` or `Duplicate` of the app, which makes the change on `OpenLibrary` (`move_note`, `copy_note`) and saves at once ("Moving, copying and duplicating"). |
 | `SetWrittenDay { note, day }` | The calendar's Set, and Clear Written Date, with no day | An edit with no undo step that changes no block and keeps the note's modified time |
 
-- **Every change to notebooks and notes is an edit** (ADR 0003), planned inside `apply` and given back as
-  `ContentChange::EditWithoutUndo`, as adding a note is today. None is an undo step, which confirms the spec's
-  assumption: Recently Deleted is how a deleted note comes back. The edits' own shapes are `notebook-editing`'s, in
-  the tickets that build them.
+- **Every change to notebooks and notes is an edit** (ADR 0003), planned inside `apply` and given back as a
+  `ContentChange` with no undo step, apart from adding a note (#692) and deleting one (#693), which are undo steps. The
+  edits' own shapes are `notebook-editing`'s, in the tickets that build them.
 - **A dialog that asks first is the control's**, opened by the row or the menu and private to it; the action is
   sent only when the person confirms.
 - **The actions that go to a note end an open composition first**, as every named action does.
 
 ## When chrome fades
 
-Chrome fades only under the `Beside` arrangement. It has four regions, each drawn at one of three levels.
+Chrome fades only under the `Beside` arrangement. It has five regions, each drawn at one of three levels.
 
 | Region | What it holds |
 |---|---|
-| The notes sidebar | The sidebar, its header and its hairline |
-| The info sidebar | The sidebar and its hairline |
+| The notes sidebar | The sidebar and its header |
+| The info sidebar | The sidebar |
 | The notes sidebar's button | |
 | The info sidebar's button | |
+| The window chrome | The group the platform draws over the app area, such as the Mac's three, with the window's edge |
 
 | Level | Opacity | Takes the pointer's presses |
 |---|---|---|
@@ -732,8 +761,14 @@ Chrome fades only under the `Beside` arrangement. It has four regions, each draw
 | Full | 1 | yes |
 
 A region goes from the level it is drawn at to its new one over 400 ms, easing in and out, from the opacity it is
-drawn at when the level changes again part way. The Mac's own window buttons follow the same rule in the Swift
-app; #138 builds that or leaves it a row in `docs/not-yet.md`.
+drawn at when the level changes again part way. It starts at the event that changed its level, however long the app
+was at rest before.
+
+The window's own buttons follow the rules of the sidebars' buttons (#689), and are under the pointer anywhere in the
+rectangle the host reports for the group. The platform draws them, so the app asks the host for their opacity at each
+frame of a fade, with `SetWindowChromeOpacity`, and the host gives the window's edge the same. Where the host reports no
+such buttons the region is full: in full screen the Mac shows its buttons only at the screen's top under the pointer.
+Going into full screen it is full at once, and coming out it fades to its level.
 
 `ChromeShowing` in the model holds three things: `hidden`, `resting`, and the set of sidebars shown in full. A
 region's level is the first of these that holds:
@@ -818,10 +853,9 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
 - **What it holds**: the kit's `views_by_key` of the headers, by a key hashed from the note's id, inside a view cut to
   the part of the sidebar that shows below the pin top. Each header holds its two date lines, each a view drawing its
   label and its date and sending the dates' action on a press, and its Note Actions button, which draws the kit's
-  header button, filled while the pointer is over it, and sends the note actions' action with the header's note. The
+  header button, filled only while a press holds it, and sends the note actions' action with the header's note. The
   whole fades with the info sidebar's chrome through its group numbers, as a group of its own over the panel and the
-  sidebars' buttons rather than inside the panel's faded drawing. The button is filled only while the pointer is over
-  it, so not while its menu or calendar, which the pointer moved onto, is open.
+  sidebars' buttons rather than inside the panel's faded drawing.
 - **What stays the shell's.** The shell keeps the same headers, worked out by the same function, as `InfoSidebar`: it
   opens the Note Actions menu and calendar of a pressed header's note from the button's place, and closes them once the
   header goes. Since #565 the views describe the headers, a group with its note's place in the notebook holding a button

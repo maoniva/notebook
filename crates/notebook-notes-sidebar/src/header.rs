@@ -105,6 +105,12 @@ impl NotesSidebarHeader {
         }
     }
 
+    /// Draws its buttons in `theme` from now on, laid out as before: a theme of another appearance, with the same
+    /// sizes.
+    pub const fn set_theme(&mut self, theme: Theme) {
+        self.theme = theme;
+    }
+
     /// Puts it in the notes sidebar where `place` says.
     pub fn place(&mut self, place: NotesSidebarHeaderPlace) {
         self.new_note_circle = None;
@@ -239,7 +245,7 @@ impl NotesSidebarHeader {
             note_order_menu_open,
             search_field,
             opacity,
-            strip_backing: None,
+            strip_paper: None,
         }
     }
 }

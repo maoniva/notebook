@@ -13,6 +13,14 @@ impl ScriptRun {
                 self.last_outcome = Some(outcome);
                 Ok(())
             }
+            SidebarStep::EnterFullScreen => {
+                self.last_outcome = Some(self.host.enter_full_screen()?);
+                Ok(())
+            }
+            SidebarStep::LeaveFullScreen => {
+                self.last_outcome = Some(self.host.leave_full_screen()?);
+                Ok(())
+            }
             SidebarStep::WidestAppArea(widest) => self.host.set_widest_area(*widest),
             SidebarStep::ExpectSidebar {
                 sidebar,
@@ -51,18 +59,25 @@ impl ScriptRun {
             }
             SidebarStep::ExpectLeastWindowSize(expected) => self.check_least_window_size(*expected),
             SidebarStep::ExpectChromeOpacities(expected) => self.check_chrome_opacities(expected),
-            SidebarStep::ExpectWindowGrowths(expected) => {
-                let asked = std::mem::take(&mut self.window_growths);
-                if growths_words(&asked) == growths_words(expected) {
-                    return Ok(());
-                }
-                Err(format!(
-                    "expected the window growths {}, but the app asked for {}",
-                    growths_words(expected),
-                    growths_words(&asked)
-                ))
+            SidebarStep::ExpectWindowChromeOpacities(expected) => {
+                self.check_window_chrome_opacities(expected)
             }
+            SidebarStep::ExpectWindowGrowths(expected) => self.check_window_growths(expected),
         }
+    }
+
+    fn check_window_chrome_opacities(&mut self, expected: &[f32]) -> Result<(), String> {
+        let asked = std::mem::take(&mut self.window_chrome_opacities);
+        check_asked("window chrome opacities", expected, &asked, |opacity| {
+            hundredths(*opacity)
+        })
+    }
+
+    fn check_window_growths(&mut self, expected: &[(f32, f32)]) -> Result<(), String> {
+        let asked = std::mem::take(&mut self.window_growths);
+        check_asked("window growths", expected, &asked, |(left, right)| {
+            format!("{} left {} right", hundredths(*left), hundredths(*right))
+        })
     }
 
     fn check_sidebar(
@@ -138,15 +153,26 @@ impl ScriptRun {
     }
 }
 
-fn growths_words(growths: &[(f32, f32)]) -> String {
-    if growths.is_empty() {
-        return "none".to_owned();
+fn check_asked<T>(
+    name: &str,
+    expected: &[T],
+    asked: &[T],
+    word: impl Fn(&T) -> String,
+) -> Result<(), String> {
+    let words = |list: &[T]| {
+        if list.is_empty() {
+            "none".to_owned()
+        } else {
+            list.iter().map(&word).collect::<Vec<_>>().join(", ")
+        }
+    };
+    let (expected, asked) = (words(expected), words(asked));
+    if asked == expected {
+        return Ok(());
     }
-    growths
-        .iter()
-        .map(|(left, right)| format!("{} left {} right", hundredths(*left), hundredths(*right)))
-        .collect::<Vec<_>>()
-        .join(", ")
+    Err(format!(
+        "expected the {name} {expected}, but the app asked for {asked}"
+    ))
 }
 
 fn opacities_words(opacities: &[(ChromeRegion, f32)]) -> String {

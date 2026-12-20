@@ -16,7 +16,7 @@ finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
 expect strip offset 400
-expect list row 1 at 12 86, 367 by 64
+expect list row 1 at 12 86, 376 by 64
 
 finger pans 300 pixels left at 300 118
 wait 1000 ms

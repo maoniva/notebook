@@ -44,21 +44,14 @@ WINDOW_TITLE = "Notebook"
 TASK_RUN = os.path.join(REPOSITORY_ROOT, "tools", "task-run-linux.sh")
 PLAIN_KEYBOARD_ENGINE = "xkb:us::eng"
 PINYIN_ENGINE = "libpinyin"
-KINDS = ["body", "large heading", "small heading", "bullet", "numbered", "checkbox"]
+KINDS = ["body", "large heading", "small heading", "bullet", "numbered", "checkbox", "dash"]
 FORMATS = [(1, "bold"), (2, "italic"), (4, "underline"), (8, "strikethrough"), (16, "highlight")]
 SETTLE_TIMEOUT = 6.0
 SCREEN_STILL_FOR = 1.0
 POLL_INTERVAL = 0.1
 PAPER_SAMPLE = 5
-INK_DISTANCE = 8
-FADED_HAIRLINE_DISTANCE = 2
 DARK_DISTANCE = 100
 GLYPH_INSIDE = 2
-TOOLBAR_SEARCH_HEIGHT = 120
-BAR_EDGE_DISTANCE = 16
-# Bold's middle from the toolbar's left edge with a mouse (docs/design/toolbar.md): the padding of 5, the list
-# control, outdent and indent of 26 with gaps of 2, two dividers of 7 with a gap of 2 after each, and half of bold.
-BOLD_MIDDLE_FROM_TOOLBAR_LEFT = 5 + 3 * 28 + 2 * 9 + 13
 INPUT_METHOD_LINE = re.compile(
     r'^input method (enabled|updated): surrounding text (".*"), cursor (\d+), anchor (\d+), '
     r"caret area (-?[\d.]+) (-?[\d.]+), ([\d.]+) by ([\d.]+)$"
@@ -562,43 +555,6 @@ def read_saved_text_size(library):
         connection.close()
 
 
-def bold_control_place(image, caret):
-    # The toolbar sits above the line the selection's press was on, with paper between them: its rows are the first
-    # run of rows above the caret's line that hold anything but paper. Its left edge is the first pixel along its
-    # middle row as dark as its hairline, past the fainter shadow, and bold is a fixed way along from it. A sidebar's
-    # hairline runs the window's whole height, so the columns with ink at the window's top row are left out of both,
-    # and so are the columns left of the hairline nearest the caret, where the note list's rows lie. That hairline may
-    # be faded with its sidebar, so it is found by a smaller difference.
-    paper = image.getpixel((PAPER_SAMPLE, PAPER_SAMPLE))
-    hairlines = [
-        x
-        for x in range(int(caret.x))
-        if colour_distance(image.getpixel((x, PAPER_SAMPLE)), paper) > FADED_HAIRLINE_DISTANCE
-    ]
-    left_of_toolbar = max(hairlines, default=-1)
-    columns = [
-        x
-        for x in range(left_of_toolbar + 1, image.width)
-        if colour_distance(image.getpixel((x, PAPER_SAMPLE)), paper) <= INK_DISTANCE
-    ]
-    rows_with_ink = [
-        y
-        for y in range(int(caret.y) - 1, max(int(caret.y) - TOOLBAR_SEARCH_HEIGHT, 0), -1)
-        if any(colour_distance(image.getpixel((x, y)), paper) > INK_DISTANCE for x in columns)
-    ]
-    if not rows_with_ink:
-        raise CheckFailed("no toolbar was found above the caret's line")
-    bottom = rows_with_ink[0]
-    top = bottom
-    while top - 1 in rows_with_ink:
-        top -= 1
-    middle = (top + bottom) // 2
-    for x in columns:
-        if colour_distance(image.getpixel((x, middle)), paper) > BAR_EDGE_DISTANCE:
-            return (x + BOLD_MIDDLE_FROM_TOOLBAR_LEFT, middle)
-    raise CheckFailed("the toolbar has no edge")
-
-
 def list_marker_place(image, caret):
     # A list item's marker is the dark mark nearest to the left of its text, on the caret's line.
     paper = image.getpixel((PAPER_SAMPLE, PAPER_SAMPLE))
@@ -642,7 +598,7 @@ WRITTEN_DAY = 20758
 WRITTEN_DAY_LABEL = "1 November 2026"
 EDITED_ORDER = 2
 LIST_LINES = ["Bread", "Milk", "Eggs"]
-PASTED_TEXT = "Groceries\n- Bread\n\t- Whole wheat\n[x] Milk"
+PASTED_TEXT = "Groceries\n* Bread\n\t* Whole wheat\n[x] Milk"
 APP_CLIPBOARD_FORMAT = "com.maoniva.notebook.fragment"
 PINYIN_KEYS = ["n", "i", "h", "a", "o"]
 WHEEL_CLICKS = 5
@@ -732,7 +688,7 @@ def selected(session, places):
 
 
 def formatted(session, places):
-    session.click(bold_control_place(session.screen(), session.caret()))
+    session.press_control("Button", "Bold")
     session.expect(
         "the toolbar's bold control makes the word bold",
         [
@@ -799,7 +755,7 @@ def copied_out(session, places):
     session.keys("ctrl+a", "ctrl+c")
     session.expect(
         "xclip reads the note as plain text",
-        "Lunch with Sam on March 14 at noon.\n- Milk\n- Eggs\n- Bread",
+        "Lunch with Sam on March 14 at noon.\n• Milk\n• Eggs\n• Bread",
         session.clipboard,
     )
     session.expect(

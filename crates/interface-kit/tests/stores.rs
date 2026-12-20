@@ -300,15 +300,15 @@ fn a_store_goes_with_its_component_and_a_new_one_starts_from_its_model() {
     let mut app = started();
     press(&mut app, 10, 10.0, 10.0);
     app.draw_frame(frame_at(16));
-    assert_eq!(live_values(), 81);
+    assert_eq!(live_values(), 69);
 
     app.handle_event(at(20, HostEventKind::WindowFocus(false)));
     app.draw_frame(frame_at(32));
-    assert_eq!(live_values(), 22);
+    assert_eq!(live_values(), 19);
     app.handle_event(at(40, HostEventKind::WindowFocus(true)));
     app.draw_frame(frame_at(48));
 
-    assert_eq!(live_values(), 81);
+    assert_eq!(live_values(), 69);
     press(&mut app, 50, 10.0, 30.0);
     app.draw_frame(frame_at(64));
     assert_eq!(app.actions_applied(), ["form: Done", "app: FormDone(0)"]);

@@ -34,7 +34,7 @@ pub struct Model {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Values {
-    shade_outside: Reactive<u8>,
+    pub shade_outside: Reactive<u8>,
     pub shade_inside: Reactive<u8>,
     height_above: Reactive<f32>,
     goal: Reactive<Goal>,
@@ -171,10 +171,9 @@ pub fn beside(values: &Values, branch: View<Change>) -> View<Change> {
     .timed()
 }
 
-pub fn started(
-    root: fn(&Values) -> View<Change>,
-    scrolling: Scrolling,
-) -> KitApp<Model, Values, Change> {
+pub type BranchesApp = KitApp<Model, Values, Change>;
+
+pub fn started(root: fn(&Values) -> View<Change>, scrolling: Scrolling) -> BranchesApp {
     started_with(root, |host_state| {
         host_state.abilities.scrolling = scrolling;
     })

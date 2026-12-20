@@ -7,7 +7,7 @@ use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     FoundNote, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow,
     NoteRowMenu, NoteRowPress, NotesSidebarDialog, NotesSidebarHeader, NotesSidebarHeaderPlace,
-    NotesSidebarMenu, NotesSidebarOnStrip, SearchFieldPlace, strip_trailing_gutter,
+    NotesSidebarMenu, NotesSidebarOnStrip, SearchFieldPlace,
 };
 use notebook_store::NoteSummary;
 use reactive_values::{Reactive, Readable};
@@ -250,7 +250,7 @@ impl NotebookShell {
         let swipes = sources.primary_pointer == host_contract::PointerKind::Finger;
         let found_gone = self.search_found().map_or_else(Vec::new, |(_, gone)| gone);
         note_list
-            .look(paper, swipes, over_list, found_gone)
+            .look(swipes, over_list, found_gone)
             .with_row_menu(sources.row_menu)
             .with_menu(sources.notes_sidebar_menu)
             .with_dialog(sources.notes_sidebar_dialog)
@@ -369,7 +369,6 @@ impl NotebookShell {
             covered_top: area.covered.top,
             covered_bottom: area.covered.bottom,
             keyboard: geometry::pixels_from_f64(rising.value(time)),
-            trailing_gutter: strip_trailing_gutter(),
         })
     }
 

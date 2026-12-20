@@ -90,6 +90,7 @@ impl NotebookShell {
         let moved_on_screen = viewport_place != self.input_viewport_place;
         self.input_viewport_place = viewport_place;
         if !self.text_input_started {
+            self.text_input_owed_a_change = false;
             return;
         }
         let shown = self
@@ -98,16 +99,22 @@ impl NotebookShell {
             .map(NotebookView::blocks_in_viewport)
             .unwrap_or_default();
         let stretch = self.stretch_over_screen_and_selection(&shown);
-        let text_moved = stretch != self.input_stretch && self.model.composition().is_none();
+        let composing = self.model.composition().is_some();
+        let text_moved = stretch != self.input_stretch && !composing;
         if text_moved {
             self.input_stretch = stretch;
         }
-        if text_moved || moved_on_screen {
+        let tells_owed_change = self.text_input_owed_a_change && !composing;
+        if tells_owed_change {
+            self.text_input_owed_a_change = false;
+        }
+        let text_changed = text_moved || tells_owed_change;
+        if text_changed || moved_on_screen {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(
                     InputChanges {
-                        text: text_moved,
-                        selection: text_moved,
+                        text: text_changed,
+                        selection: text_changed,
                         geometry: true,
                     },
                 )));
@@ -168,6 +175,16 @@ impl NotebookShell {
             };
             (block.id(), text)
         }))
+    }
+
+    pub(super) fn blocks_kept_loaded(&self) -> Vec<BlockId> {
+        let mut kept = self.model.composing_and_selected_blocks();
+        if self.model.composition().is_some()
+            && let Some(stretch) = self.input_stretch
+        {
+            kept.extend([stretch.first, stretch.last]);
+        }
+        kept
     }
 
     pub(super) fn keep_input_stretch_after_typing(&mut self) {
@@ -328,6 +345,14 @@ impl TextInputDocument for NotebookShell {
 
     fn writing_direction(&self, _offset: InputOffset) -> WritingDirection {
         WritingDirection::LeftToRight
+    }
+
+    fn has_step_to_undo(&self) -> bool {
+        self.model.composition().is_some() || self.library.has_step_to_undo()
+    }
+
+    fn has_step_to_redo(&self) -> bool {
+        self.model.composition().is_none() && self.library.has_step_to_redo()
     }
 
     fn replace_range(&mut self, range: InputRange, text: &str) {

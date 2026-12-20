@@ -1,0 +1,59 @@
+# Paste and Match Style puts in the clipboard's plain text with the formats at the caret, one block for each line, and
+# starts no list: a line that reads as a list item in another app, and a list marker typed whole, stay text. Its keys
+# are Option+Shift+Cmd+V on the Mac and Ctrl+Shift+V on Linux.
+note
+  body "Buy milk" bold 0 to 8
+  large heading "Plans"
+  body ""
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+# The text takes the bold at the caret, and what was formatted in the clipboard's own format is not read.
+refresh
+press keys for move to notebook start
+press keys for move to line end
+clipboard holds plain text " now\n- one\n1. two" beside "com.maoniva.notebook.fragment" holding "never read"
+press keys for paste and match style
+expect handled
+clipboard answers
+refresh
+expect note 1 blocks body "Buy milk now" bold 0 to 12, body "- one" bold 0 to 5, body "1. two" bold 0 to 6, large heading "Plans", body ""
+expect caret at note 1 block 3 offset 6
+
+# It is one undo step.
+press keys for undo
+expect note 1 blocks body "Buy milk" bold 0 to 8, large heading "Plans", body ""
+
+# One line goes into the block at the caret, whatever its kind.
+press keys for move down
+press keys for move to line end
+clipboard holds plain text " - A"
+press keys for paste and match style
+clipboard answers
+expect note 1 blocks body "Buy milk" bold 0 to 8, large heading "Plans - A", body ""
+
+# A list marker alone at the start of a body block stays text, where typing it starts a list.
+press keys for move to notebook end
+clipboard holds plain text "- "
+press keys for paste and match style
+clipboard answers
+expect note 1 blocks body "Buy milk" bold 0 to 8, large heading "Plans - A", body "- "
+expect caret at note 1 block 3 offset 2
+
+# The format a key set at the caret is the one the text takes.
+press keys for bold
+clipboard holds plain text "one"
+press keys for paste and match style
+clipboard answers
+refresh
+expect note 1 blocks body "Buy milk" bold 0 to 8, large heading "Plans - A", body "- one" bold 2 to 5
+
+# Over a selection it takes the formats the text typed there would take.
+press keys for move to notebook start
+press keys for extend selection word right
+clipboard holds plain text "Get"
+press keys for paste and match style
+clipboard answers
+refresh
+expect note 1 blocks body "Get milk" bold 0 to 8, large heading "Plans - A", body "- one" bold 2 to 5

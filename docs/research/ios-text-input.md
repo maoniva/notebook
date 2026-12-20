@@ -34,8 +34,22 @@ gestures, is new.
 Every scenario was run again on 20 November 2026, after the fixes of tickets #55 and #86, which brought `shift-left`
 in s7 and the last two steps of s8 into agreement; the other counts did not change.
 
-Undo in s4 went through the app's own undo command, as the platform's undo manager is not wired (`docs/not-yet.md`).
+Undo in s4 went through the app's own undo command, as the platform's undo manager was not wired then (#695 did it).
 Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, including undoing an autocorrection.
+That was the rule of the time: the owner has since replaced what ends an undo step (#690,
+`undo-steps-in-uitextview.md`), so the app's steps are now shorter than `UITextView`'s.
+
+The platform's own undo, s27, ran on 20 December 2026 in the iOS 26.5 simulator, three times in a row, all as expected.
+It has no reference run. The runs came before composing text counted as a step to undo, which s27 does not try. Its
+checks:
+
+- both words are typed: `alpha beta `
+- one Command-Z takes back one step: `alpha `
+- Shift-Command-Z makes it again: `alpha beta `
+- a shake's Undo takes back the last step: `alpha `
+- Command-Z takes back the first step: nothing is left
+
+A shake with nothing to undo asked nothing.
 
 ## Every difference from `UITextView`
 
@@ -199,6 +213,28 @@ and over them, and 24 in one, when no view of the platform's was placed.
   The name is now cut to end before the button
   (`long-notebook-name-on-the-strip-stops-before-the-note-order-button`); s24 to s26 ran again at `32afc962`, which
   holds the fix, as expected.
+
+## After the polish spec's undo steps and typed lists, 20 December 2026
+
+#701 ran the scenarios that touch what the polish spec (#684) changed, at `7c106b2a` of `phase-polish`, with a bundle
+made from `notebook-ios-scenarios`, each on the library its header names. s28, a list marker typed on the on-screen
+keyboard, is new with it.
+
+| Scenario | Result |
+|---|---|
+| s1 | 5 of 9 the same; difference 1, as before |
+| s2, s3, s5, s6 and s8 | all the same |
+| s4 | 4 of 10 the same: the steps after an autocorrection differ, as the owner's rule asks (#690) |
+| s7 | 14 of 16 the same; difference 2, as before |
+| s11, s16, s17, s24, s26 and s27 | as expected |
+| s28 | as expected |
+
+- **s4 differs from `UITextView` on purpose now.** After "teh " became "the ", `UITextView` takes the whole word away in
+  one Undo. The app takes back the space, then the correction, so that "teh" is there again, then the word.
+- **s28** types "- " and "1. " at the start of a paragraph. It checks that each marker leaves the text,
+  that letters typed next go in the paragraph, and that Undo gives the marker and its space back. It reads no block's
+  kind and no letter's case: that the paragraph is a list item, and that the keyboard goes on with a capital and its
+  suggestions, was seen in its pictures, `dash.png` and `numbered.png`.
 
 ## Versions
 

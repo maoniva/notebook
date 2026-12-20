@@ -9,7 +9,7 @@ refresh
 expect layer groups covering 20 20 352 by 258
 move pointer to 52 34
 refresh
-expect drawn again ease button
+expect no frame
 click at 52 34
 expect handled
 refresh

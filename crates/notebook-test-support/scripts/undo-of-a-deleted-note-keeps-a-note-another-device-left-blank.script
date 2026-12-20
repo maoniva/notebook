@@ -1,0 +1,51 @@
+# On A the caret is in "Milk" when the note "Plan" is deleted from the note list, and B then deletes every block of the
+# caret's note but a blank one. Undo on A brings "Plan" back and puts the caret in the note it was in, which stays although it is blank.
+
+devices A B
+note
+  body "Plan"
+note
+  body "Milk"
+  body "Eggs"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: wait 800 ms
+on A: refresh
+sync all
+on A: press keys for move to notebook end
+on A: refresh
+on A: right click list row "Plan"
+on A: click menu item "Delete"
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+sync all
+on B: refresh
+on B: press keys for move to notebook start
+on B: press keys for extend selection down
+on B: press keys for extend selection to line end
+on B: press keys for delete backward
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note count 1
+on A: expect note 1 blocks body ""
+
+on A: press keys for undo
+on A: refresh
+on A: expect note count 2
+on A: expect note 1 blocks body "Plan"
+on A: expect note 2 blocks body ""
+on A: type "x"
+on A: expect note 2 blocks body "x"
+
+# The chrome finishes fading, so that the script ends with both devices at rest.
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

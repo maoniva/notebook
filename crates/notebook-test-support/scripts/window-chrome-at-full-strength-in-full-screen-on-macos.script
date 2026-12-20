@@ -1,0 +1,52 @@
+# In full screen the Mac's window buttons are gone from the app area, and where the platform shows them, as at the
+# screen's top under the pointer, they are at full strength whatever the sidebar buttons do. The app asks for that at
+# once, also part way through a fade, and fades them back to the sidebar buttons' level once the window is out. The
+# sidebar buttons go back to the corners, 12 from the top and the side.
+library small
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect window chrome opacities 0.3
+expect no bare paper at 101 26
+
+type "a"
+wait 200 ms
+refresh
+expect window chrome opacities 0.15
+window enters full screen
+refresh
+expect window chrome opacities 1
+expect no bare paper at 26 25
+expect bare paper at 101 26
+expect opacity of notes sidebar button 0.15
+wait 400 ms
+refresh
+expect opacity of notes sidebar button 0
+
+type "b"
+wait 400 ms
+refresh
+move pointer to 600 400
+wait 400 ms
+refresh
+move scroller notebook by 48 dragging
+wait 400 ms
+refresh
+expect window chrome opacities none
+move pointer to 26 25
+wait 400 ms
+refresh
+expect opacity of notes sidebar button 1
+expect window chrome opacities none
+
+window leaves full screen
+move pointer to 600 400
+wait 200 ms
+refresh
+wait 200 ms
+refresh
+expect window chrome opacities 0.65, 0.3
+expect opacity of notes sidebar button 0.3

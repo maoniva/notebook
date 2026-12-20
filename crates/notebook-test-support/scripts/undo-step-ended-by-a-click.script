@@ -1,0 +1,28 @@
+# A click ends the undo step, even one that leaves the caret where the typing left it, so Undo takes back only what was
+# typed after it.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type " and"
+click at 700 300
+expect handled
+expect caret at note 1 block 1 offset 8
+type " jam"
+expect note 1 blocks body "Milk and jam"
+
+press keys for undo
+expect note 1 blocks body "Milk and"
+expect caret at note 1 block 1 offset 8
+press keys for undo
+expect note 1 blocks body "Milk"
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

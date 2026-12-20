@@ -29,13 +29,13 @@ pub struct Theme {
     /// [`ControlSizes::row_shadow_drop`] below the row, blurred by [`ControlSizes::row_shadow_blur_deviation`], and
     /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
     pub row_shadow: Colour,
-    /// The fill of a control the mouse is over: like the others, the ink mixed into the paper, opaque, so that a
-    /// label is drawn over one fill. In the dark appearance this fill, the on fill, the held fill and the field fill
-    /// are fixed values, close to such a mix.
-    pub hovered_fill: Colour,
-    /// The fill of a control that is shown on: fixed in the dark, as the hovered fill is.
+    /// The fill of a menu's item under the mouse or the keys: like the fills of a control, the ink mixed into the
+    /// paper, opaque, so that a label is drawn over one fill. In the dark appearance this fill, the on fill, the held
+    /// fill and the field fill are fixed values, close to such a mix.
+    pub menu_highlight_fill: Colour,
+    /// The fill of a control that is shown on: fixed in the dark, as the menu highlight fill is.
     pub on_fill: Colour,
-    /// The fill of a control held down by the pointer: fixed in the dark, as the hovered fill is.
+    /// The fill of a control held down by the pointer: fixed in the dark, as the menu highlight fill is.
     pub held_fill: Colour,
     /// The line between two groups of controls.
     pub divider: Colour,
@@ -55,8 +55,8 @@ pub struct Theme {
     pub panel_spring: SpringTimes,
     /// How a value let go with a speed slows down to rest, as a fling on a platform's scroller does.
     pub coast: CoastTimes,
-    /// The hairline along a sidebar's inner edge.
-    pub pane_border: Colour,
+    /// The fill of a list's marked row: about halfway between the paper and the menu highlight fill, opaque.
+    pub marked_row_fill: Colour,
     /// Words a person reads beside the main ones: a list row's second line.
     pub secondary_ink: Colour,
     /// How long a list takes to scroll a row into view, in milliseconds, easing out as a cubic.
@@ -74,8 +74,8 @@ pub struct Theme {
     pub type_to_find_millis: u16,
     /// The word on a destructive button.
     pub on_destructive: Colour,
-    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque, fixed in the dark as the hovered
-    /// fill is.
+    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque, fixed in the dark as the menu
+    /// highlight fill is.
     pub field_fill: Colour,
     /// The fill behind selected text in a text field.
     pub text_selection: Colour,
@@ -135,20 +135,19 @@ pub struct ControlSizes {
     pub bar_edge_room: u16,
     /// How wide the place that drags a sidebar's inner edge is, centred on the edge.
     pub sidebar_edge_handle_width: u16,
-    /// How thick the hairline along a sidebar's inner edge is.
-    pub sidebar_hairline_width: u16,
     /// How wide the button that opens a sidebar is.
     pub sidebar_button_width: u16,
     /// How tall the button that opens a sidebar is.
     pub sidebar_button_height: u16,
-    /// How far in from the top of the area and from its side the button that opens a sidebar sits.
+    /// How far in from the top of the area and from its side the button that opens a sidebar sits, where the platform
+    /// draws no window buttons over the area.
     pub sidebar_button_inset: u16,
     /// The room between the window's own buttons and the button that opens the left sidebar, where the platform
     /// draws its buttons over the area.
     pub sidebar_button_gap: u16,
     /// The width and height of the picture on the button that opens a sidebar.
     pub sidebar_button_picture_size: u16,
-    /// The radius of the corners of the fill of the button that opens a sidebar, under the pointer.
+    /// The radius of the corners of the fill of the button that opens a sidebar, while a press holds it.
     pub sidebar_button_corner_radius: u16,
     /// The room kept clear above and below the label of the kit's button view.
     pub view_button_padding_vertical: u16,
@@ -168,7 +167,7 @@ pub struct ControlSizes {
     pub list_line_top: u16,
     /// The room between a row's first line and its second.
     pub list_line_gap: u16,
-    /// The radius of the corners of the border around a list's marked row.
+    /// The radius of the continuous corners of a list's marked row.
     pub list_marked_corner_radius: u16,
     /// The width and height of a list row's action that always shows.
     pub list_action_size: u16,
@@ -351,7 +350,7 @@ impl Theme {
             blue: 0,
             alpha: 33,
         },
-        hovered_fill: Colour::opaque(241, 240, 237),
+        menu_highlight_fill: Colour::opaque(241, 240, 237),
         on_fill: Colour::opaque(229, 228, 225),
         held_fill: Colour::opaque(223, 222, 219),
         divider: with_alpha(LIGHT_INK, 38),
@@ -368,12 +367,7 @@ impl Theme {
         coast: CoastTimes {
             time_constant_millis: 325,
         },
-        pane_border: Colour {
-            red: 0,
-            green: 0,
-            blue: 0,
-            alpha: 18,
-        },
+        marked_row_fill: Colour::opaque(248, 247, 245),
         secondary_ink: with_alpha(LIGHT_INK, 128),
         list_reveal_millis: 180,
         row_return_spring: SpringTimes {
@@ -416,7 +410,7 @@ impl Theme {
             blue: 0,
             alpha: 91,
         },
-        hovered_fill: Colour::opaque(43, 41, 38),
+        menu_highlight_fill: Colour::opaque(43, 41, 38),
         on_fill: Colour::opaque(55, 54, 50),
         held_fill: Colour::opaque(61, 60, 56),
         divider: with_alpha(DARK_INK, 38),
@@ -426,12 +420,7 @@ impl Theme {
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),
         label_highlight: Colour::opaque(94, 80, 24),
-        pane_border: Colour {
-            red: 255,
-            green: 255,
-            blue: 255,
-            alpha: 61,
-        },
+        marked_row_fill: Colour::opaque(22, 21, 19),
         secondary_ink: with_alpha(DARK_INK, 128),
         panel_fill: Colour::opaque(28, 27, 24),
         destructive: Colour::opaque(255, 105, 97),

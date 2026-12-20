@@ -412,10 +412,12 @@ screen:
    `notebook-drawing` from the models and the view without changing them, and the host presents one frame.
 7. Later, on the storage thread, `notebook-store` writes the unsaved blocks.
 
-Undo is an action too, and applies an inverse patch at step 4. Sync will arrive at step 4 too: the sync engine
-hands `notebook-app` a remote change through the sync contract, `notebook-library` saves any unsaved edit it would
-meet, has storage write it, and applies what was written as a patch that is not an undo step
-(`docs/design/sync.md`, "Applying a slice"). A move of the selection it causes is an action.
+Undo is an action too, and applies an inverse patch at step 4. Undo and Redo of a note's deletion apply no patch: they
+bring the note back from Recently Deleted, or move it there again, with its blocks as they are
+(`OpenLibrary::undo_note_deletion`, `redo_note_deletion`). Sync arrives at step 4 too: the sync engine hands
+`notebook-app` a remote change through the sync contract, `notebook-library` saves any unsaved edit it would meet, has
+storage write it, and applies what was written as a patch that is not an undo step (`docs/design/sync.md`, "Applying a
+slice"). A move of the selection it causes is an action.
 
 One edit is still planned outside an action: an empty library's first note, which `notebook-app` plans and applies
 itself (`docs/not-yet.md`, "The interface model").
@@ -454,7 +456,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `KeptFrame`'s `Clone` in `shell/kept_frame.rs`, and `toolbar_width`'s widening to `pub(super)` in
     `shell/toolbar.rs`; `interface-kit`'s `view_tree/kit_app/warming_up.rs` (`KitApp::warm_up_display_list`), which
     draws the kit's views for it, and `view_tree/still_views.rs` with `view_tree/node/still_looks.rs` (`StillViews`), which
-    draw a bar hovered, held or scrolled with no events, `KitScroller::name`, `NodeScroller::is_named`,
+    draw a bar held or scrolled with no events, `KitScroller::name`, `NodeScroller::is_named`,
     `NodeLayering::declare_none` and `with_frame_time`; `notebook-toolbar`'s `still_toolbar_bar` and
     `Toolbar::control_names`; `notebook-test-support`'s forwarder in `watched_app.rs`; and `TestHost::warm_up` in
     `host-test`.
@@ -585,6 +587,7 @@ before the change, and the app treats it as another app's: any folder whose name
 | Job | Choice | Seen only by |
 |---|---|---|
 | Text layout | parley | `text-layout` |
+| Where a character ends in typed text, for the undo steps | icu_segmenter, the segmenter parley finds the same characters with, so that one typed and one Backspace deletes are alike. It is asked for at version 2.3, as parley's engine asks, so that cargo builds one for both; a parley that moves to another version takes this one with it. | `notebook-editing` |
 | Renderer | Skia through skia-safe, pinned to one version with Ganesh: its processor target for tests, and Ganesh on Metal and Vulkan for the apps. skia-bindings, pinned to the same version, is named beside it only to give Ganesh a persistent cache, which skia-safe leaves unwrapped (rust-skia/rust-skia#1400), so that compiled pipelines can be kept between launches when a host is asked to (`docs/design/drawing-on-linux.md`). Its prebuilt files are fetched once by the setup scripts and read from a folder outside the checkout (ADR 0020, `tools/skia-binaries.sh`). | `drawing-skia` |
 | Renderer in the apps | On Linux, Skia's Ganesh on Vulkan, onto a swapchain of our own on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0020, `docs/design/drawing-on-linux.md`). On macOS and iOS, Skia's Ganesh on Metal, with glyphs by Core Text, presented inside the scroll view's commit by `host-apple` (ADR 0010, ADR 0020, `docs/design/host-contract.md`). | `drawing-skia` |
 | Vulkan on Linux, for Skia's swapchain of our own | ash, the plain Vulkan binding, with the window's handles read through raw-window-handle | `drawing-skia` |

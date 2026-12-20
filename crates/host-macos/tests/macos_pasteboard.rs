@@ -41,3 +41,21 @@ fn plain_text_goes_onto_the_pasteboard_as_apple_s_plain_text_beside_the_app_s_ow
         ]
     );
 }
+
+#[test]
+fn a_pasteboard_says_whether_it_holds_any_of_some_formats() {
+    let mut pasteboard = Pasteboard::named("com.example.app.host-tests.holding");
+    pasteboard
+        .write(&ClipboardContent {
+            representations: vec![ClipboardRepresentation::plain_text("Bread and butter")],
+        })
+        .expect("the pasteboard takes it");
+
+    let own_format = "com.example.app.fragment".to_owned();
+    let plain_text = "text/plain;charset=utf-8".to_owned();
+    assert_eq!(
+        pasteboard.holds(&[own_format.clone(), plain_text]),
+        Ok(true)
+    );
+    assert_eq!(pasteboard.holds(&[own_format]), Ok(false));
+}

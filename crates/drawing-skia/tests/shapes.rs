@@ -51,6 +51,32 @@ fn a_stroked_path_inks_along_its_line_with_round_ends_and_leaves_the_rest_clear(
 }
 
 #[test]
+fn a_filled_path_inks_all_it_encloses_closing_its_last_side_and_leaves_the_rest_clear() {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillPath {
+        path: Path::new(vec![
+            PathStep::MoveTo(Point::new(10.0, 10.0)),
+            PathStep::LineTo(Point::new(40.0, 10.0)),
+            PathStep::CubicTo(
+                Point::new(50.0, 10.0),
+                Point::new(50.0, 30.0),
+                Point::new(40.0, 30.0),
+            ),
+            PathStep::LineTo(Point::new(10.0, 30.0)),
+        ]),
+        colour: BLUE,
+    });
+    let image = drawn(&display_list, 60, 40);
+    assert_eq!(pixel(&image, 10, 20), [0, 0, 200, 255]);
+    assert_eq!(pixel(&image, 25, 20), [0, 0, 200, 255]);
+    assert_eq!(pixel(&image, 46, 20), [0, 0, 200, 255]);
+    assert_eq!(pixel(&image, 9, 20), CLEAR);
+    assert_eq!(pixel(&image, 48, 20), CLEAR);
+    assert_eq!(pixel(&image, 46, 10), CLEAR);
+    assert_eq!(pixel(&image, 25, 30), CLEAR);
+}
+
+#[test]
 fn a_clip_draws_its_items_only_inside_its_rounded_rectangle() {
     let mut clipped = DisplayList::new();
     clipped.push(DisplayItem::FillRect {

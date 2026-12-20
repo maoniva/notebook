@@ -32,7 +32,7 @@ pub enum ToEngine {
     Background,
     /// The app is closing, or syncs nothing on this host; the engine sends nothing after it.
     Close,
-    /// A save was answered, so the change queue may hold more.
+    /// A save was written, so the change queue may hold more.
     Saved,
     /// The app took in the remote change of that number: storage refused the items `refused` and wrote the rest.
     ChangeApplied {

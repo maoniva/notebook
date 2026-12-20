@@ -51,7 +51,6 @@ impl NewNoteControlValues {
         shown_when(shown, "new note control", self.bar, |bar| {
             bar.view(AppNews::NewNoteControlPressed)
         })
-        .hovered_as_it_shows()
         .named("new note control when shown")
         .style(WHOLE_AREA)
     }

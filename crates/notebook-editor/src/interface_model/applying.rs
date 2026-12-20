@@ -1,7 +1,7 @@
 use notebook_editing::{
-    Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, apply_patch, plan_edit,
+    Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, UndoOrRedo, apply_patch, plan_edit,
 };
-use notebook_model::{BlockId, NoteBlock, NoteId, Selection, TextPosition};
+use notebook_model::{Block, BlockId, ListNumbering, NoteBlock, NoteId, Selection, TextPosition};
 
 use super::TextInputChange;
 use super::{Applied, Ask, ContentChange, LoadedNotebook, NoteBlockCount, ReadFirst, StepPatch};
@@ -14,13 +14,8 @@ pub struct Applying<'n, N> {
     changes: Vec<ContentChange>,
     asks: Vec<Ask>,
     edited_blocks: Option<Vec<NoteBlock>>,
-}
-
-/// Whether an action undoes the latest undo step or redoes the one undone last.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UndoOrRedo {
-    Undo,
-    Redo,
+    next_edit_starts_a_step: bool,
+    next_edit_undoes_to: Option<Selection>,
 }
 
 impl<'n, N: LoadedNotebook> Applying<'n, N> {
@@ -30,6 +25,8 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
             changes: Vec::new(),
             asks: Vec::new(),
             edited_blocks: None,
+            next_edit_starts_a_step: false,
+            next_edit_undoes_to: None,
         }
     }
 
@@ -87,9 +84,25 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
             .map_or(run, |blocks| LoadedRun { blocks, ..run })
     }
 
+    /// The list numbering in force before the first loaded block.
+    pub fn list_numbering_before_run(&self) -> ListNumbering {
+        self.notebook.list_numbering_before_run()
+    }
+
     /// The changes made so far.
     pub fn changes(&self) -> &[ContentChange] {
         &self.changes
+    }
+
+    /// The block as the last edit recorded as an undo step so far put it, or `None` when that edit did not put it.
+    pub fn block_last_put(&self, block: BlockId) -> Option<&Block> {
+        let planned = self.changes.iter().rev().find_map(|change| match change {
+            ContentChange::Edit { planned, .. } => Some(planned),
+            _ => None,
+        })?;
+        let mut put = planned.patch.put.iter();
+        put.find(|note_block| note_block.block.id() == block)
+            .map(|note_block| &note_block.block)
     }
 
     pub fn caret_blocks(&self) -> Vec<CaretBlock<'_>> {
@@ -123,17 +136,21 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         plan_edit(edit, self.run(), selection).ok()
     }
 
-    /// Records the planned edit, as an undo step joined as `joining` allows, or as no undo step when it is `None`,
-    /// and gives back the selection after it.
-    pub fn make_edit(&mut self, planned: PlannedEdit, joining: Option<StepJoining>) -> Selection {
+    fn make_edit(&mut self, mut planned: PlannedEdit, joining: StepJoining) -> Selection {
+        if planned.changes_nothing() {
+            return planned.patch.selection;
+        }
+        if let Some(before) = self.next_edit_undoes_to.take() {
+            planned.inverse.selection = before;
+        }
         if let Some(blocks) = self.edited_blocks.as_mut() {
             apply_patch(blocks, &planned.patch);
         }
         let selection = planned.patch.selection;
-        self.changes.push(match joining {
-            Some(joining) => ContentChange::Edit { planned, joining },
-            None => ContentChange::EditWithoutUndo(planned),
-        });
+        if std::mem::take(&mut self.next_edit_starts_a_step) {
+            self.changes.push(ContentChange::EndUndoStep);
+        }
+        self.changes.push(ContentChange::Edit { planned, joining });
         selection
     }
 
@@ -146,7 +163,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         joining: StepJoining,
     ) -> Option<Selection> {
         let planned = self.plan(edit, selection)?;
-        Some(self.make_edit(planned, Some(joining)))
+        Some(self.make_edit(planned, joining))
     }
 
     /// Plans `edit` and records it as `edit` does, asking first for the rest of the notes `selection` is in when
@@ -159,13 +176,53 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     ) -> Result<Option<Selection>, ReadFirst> {
         self.copy_blocks_once_edited();
         match plan_edit(edit, self.run(), selection) {
-            Ok(planned) => Ok(Some(self.make_edit(planned, Some(joining)))),
+            Ok(planned) => Ok(Some(self.make_edit(planned, joining))),
             Err(Refusal::NeighbourNotLoaded) => {
                 self.read(ReadFirst::RestOfNotes(selection))?;
                 Ok(None)
             }
             Err(_) => Ok(None),
         }
+    }
+
+    /// Ends the open undo step before the next edit, if the action makes one.
+    pub const fn start_undo_step_with_next_edit(&mut self) {
+        self.next_edit_starts_a_step = true;
+    }
+
+    /// Makes `edits`, and has the undo of the first of them that changes something put `selection` back, in place of
+    /// the one it is planned over.
+    pub fn undoing_first_edit_to<T>(
+        &mut self,
+        selection: Option<Selection>,
+        edits: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        self.next_edit_undoes_to = selection;
+        let made = edits(self);
+        self.next_edit_undoes_to = None;
+        made
+    }
+
+    /// Makes `edit`, and joins its undo step to the one before it when it `finishes_deletion` and made an edit that
+    /// changes something.
+    pub fn finishing_deletion<T>(
+        &mut self,
+        finishes_deletion: bool,
+        edit: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let edits_before = self.edits_made();
+        let made = edit(self);
+        if finishes_deletion && self.edits_made() > edits_before {
+            self.change(ContentChange::JoinLatestUndoSteps);
+        }
+        made
+    }
+
+    fn edits_made(&self) -> usize {
+        self.changes
+            .iter()
+            .filter(|change| matches!(change, ContentChange::Edit { .. }))
+            .count()
     }
 
     pub fn change(&mut self, change: ContentChange) {
@@ -189,15 +246,14 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         if self.edited_blocks.is_some() {
             return;
         }
-        let patches: Vec<_> =
-            self.changes
-                .iter()
-                .filter_map(|change| match change {
-                    ContentChange::Edit { planned, .. }
-                    | ContentChange::EditWithoutUndo(planned) => Some(&planned.patch),
-                    _ => None,
-                })
-                .collect();
+        let patches: Vec<_> = self
+            .changes
+            .iter()
+            .filter_map(|change| match change {
+                ContentChange::Edit { planned, .. } => Some(&planned.patch),
+                _ => None,
+            })
+            .collect();
         if patches.is_empty() {
             return;
         }

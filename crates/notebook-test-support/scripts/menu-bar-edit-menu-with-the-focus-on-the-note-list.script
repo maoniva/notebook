@@ -1,0 +1,64 @@
+# With the keyboard's focus on the note list, the menu bar's Edit menu has no text to act on, though the notebook view
+# keeps its selection: its items are disabled, as their keys are ignored there, but for Find, which acts wherever the
+# focus is, and Undo and Redo, whose keys and items both take back the latest step, such as the deletion of a note, and
+# make it again. The focus back on the notebook view enables the others again.
+note
+  body "Eggs"
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+type "Milk "
+choose menu bar item "Select All"
+clipboard holds plain text "plain"
+refresh
+expect menu bar items enabled "Undo", "Cut", "Copy", "Copy as Markdown", "Paste", "Paste and Match Style", "Select All", "Find"
+
+choose menu bar item "Find"
+refresh
+press key tab
+refresh
+expect list "Note List" is focused
+expect menu bar items disabled "Redo", "Cut", "Copy", "Copy as Markdown", "Paste", "Paste and Match Style", "Select All"
+expect menu bar items enabled "Undo", "Find", "New Note", "Hide Notes List", "Show Note Info"
+press key command "x"
+expect ignored
+press key command "v"
+expect ignored
+expect note 1 blocks body "EggsMilk "
+press key command "z"
+expect handled
+refresh
+expect note 1 blocks body "Eggs"
+expect menu bar items disabled "Undo"
+expect menu bar items enabled "Redo"
+choose menu bar item "Redo"
+expect handled
+refresh
+expect note 1 blocks body "EggsMilk "
+expect list "Note List" is focused
+expect clipboard plain text "plain"
+
+choose menu bar item "Find"
+expect handled
+refresh
+expect text field "Search" is focused
+press key escape
+refresh
+press key escape
+refresh
+expect menu bar items enabled "Undo", "Paste", "Select All"
+choose menu bar item "Select All"
+refresh
+expect menu bar items enabled "Cut", "Copy"
+choose menu bar item "Cut"
+clipboard answers
+refresh
+expect note 1 blocks body ""
+
+wait 600 ms
+refresh

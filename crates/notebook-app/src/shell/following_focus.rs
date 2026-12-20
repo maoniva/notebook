@@ -20,8 +20,16 @@ impl NotebookShell {
         key.key == Key::Named(NamedKey::Tab) && key.modifiers.contains(ModifierKey::Control)
     }
 
-    pub(super) const fn key_names_action_here(&self, action: NamedAction) -> bool {
-        self.model.notebook_view_focused() || action.applies_wherever_the_focus_is()
+    pub(super) fn key_names_action_here(&self, action: NamedAction) -> bool {
+        self.model.notebook_view_focused() || self.applies_off_the_notebook_view(action)
+    }
+
+    pub(super) fn applies_off_the_notebook_view(&self, action: NamedAction) -> bool {
+        if self.search_field_has_focus() || self.dialog_shows() {
+            action.applies_wherever_the_focus_is()
+        } else {
+            action.applies_while_another_control_has_the_focus()
+        }
     }
 
     pub(super) fn focus_follows_pointer(&mut self, pointer: &PointerEvent) {

@@ -79,10 +79,12 @@ pub struct ScriptRun {
     clipboard: ScriptClipboard,
     text_input_requests: Vec<String>,
     window_growths: Vec<(f32, f32)>,
+    window_chrome_opacities: Vec<f32>,
     fingers_at: Option<Point>,
     sync: Option<DeviceSync>,
     scripted_sync: Option<ScriptedSync>,
     menu_bar: Vec<host_contract::MenuBarMenu>,
+    menu_bar_asked_for: bool,
     counting_instructions: bool,
     frame_drawn_unnoted: bool,
 }
@@ -160,10 +162,12 @@ impl ScriptRun {
             clipboard: ScriptClipboard::default(),
             text_input_requests: Vec::new(),
             window_growths: Vec::new(),
+            window_chrome_opacities: Vec::new(),
             fingers_at: None,
             sync,
             scripted_sync,
             menu_bar: Vec::new(),
+            menu_bar_asked_for: false,
             counting_instructions: scene.counting_start == CountingStart::Launch,
             frame_drawn_unnoted: false,
         };
@@ -202,15 +206,20 @@ impl ScriptRun {
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
         self.note_text_input_requests(&requests);
-        if let Some(menus) = requests.iter().rev().find_map(|request| match request {
-            HostRequest::SetMenuBar(menus) => Some(menus),
-            _ => None,
-        }) {
-            self.menu_bar.clone_from(menus);
+        for request in &requests {
+            if let HostRequest::SetMenuBar(menus) = request {
+                self.menu_bar.clone_from(menus);
+                self.menu_bar_asked_for = true;
+            }
         }
         self.window_growths
             .extend(requests.iter().filter_map(|request| match request {
                 HostRequest::GrowWindow { left, right, .. } => Some((*left, *right)),
+                _ => None,
+            }));
+        self.window_chrome_opacities
+            .extend(requests.iter().filter_map(|request| match request {
+                HostRequest::SetWindowChromeOpacity(opacity) => Some(*opacity),
                 _ => None,
             }));
         self.requests.extend(requests);
@@ -285,6 +294,11 @@ impl ScriptRun {
         let outcome = self.host.send_key(pressed);
         self.host.send_key(released);
         Ok(outcome)
+    }
+
+    /// Whether the app handled the last input it was sent.
+    pub fn handled_last_input(&self) -> bool {
+        self.last_outcome == Some(EventOutcome::Handled)
     }
 
     /// Ends the run of a script that failed, leaving its library on disk, and gives the library file's path.

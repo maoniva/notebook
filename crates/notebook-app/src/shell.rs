@@ -68,6 +68,7 @@ mod syncing;
 mod text_input;
 mod text_size;
 mod toolbar;
+mod undoing;
 mod view;
 mod view_up_to_date;
 mod window_place;
@@ -87,7 +88,7 @@ pub use notebook_view_events::is_taken_by_the_app;
 use notebook_view_scrolling::NotebookViewScrolling;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
-pub use sidebar_strip::{STRIP_SHARES, StripBottomFade, strip_backing};
+pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
 pub use strip_list_fades::StripListFades;
@@ -148,9 +149,11 @@ pub struct NotebookShell {
     sidebars_at_first_launch: notebook_editor::OpenSidebars,
     keyboard_room: u32,
     input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
+    text_input_owed_a_change: bool,
     wakes: Wakes,
     close_deadline: Option<HostTime>,
     clipboard: ClipboardRequests,
+    menu_bar: menu_bar::ShownMenuBar,
     service_ids: ServiceIds,
     requests: Vec<HostRequest>,
     sync: syncing::AppSync,
@@ -219,9 +222,11 @@ impl NotebookShell {
             sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,
             keyboard_room: 0,
             input_viewport_place: None,
+            text_input_owed_a_change: false,
             wakes: Wakes::default(),
             close_deadline: None,
             clipboard: ClipboardRequests::default(),
+            menu_bar: menu_bar::ShownMenuBar::default(),
             service_ids: ServiceIds::default(),
             requests: Vec::new(),
             sync: syncing::AppSync::default(),
@@ -320,6 +325,7 @@ impl NotebookShell {
             self.lay_out_anew(viewport_anchor);
             self.note_text_column_laid_out(state);
         }
+        self.follow_appearance(before, state);
         self.follow_keyboard(before, state);
         self.requests.push(HostRequest::Frame);
     }

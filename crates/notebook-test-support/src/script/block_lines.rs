@@ -11,6 +11,7 @@ pub const KINDS: &[(&str, Kind)] = &[
     ("large heading", Kind::LargeHeading),
     ("small heading", Kind::SmallHeading),
     ("bullet", Kind::Bullet),
+    ("dash", Kind::Dash),
     ("numbered", Kind::Numbered),
     ("checkbox checked", Kind::Checkbox { checked: true }),
     ("checkbox unchecked", Kind::Checkbox { checked: false }),

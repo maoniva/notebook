@@ -36,6 +36,31 @@ impl NamedAction {
         )
     }
 
+    /// Whether a key or the menu bar may name the action while a control that is neither the notebook view nor a text
+    /// field has the keyboard's focus, such as the note list: what acts wherever the focus is, and undo and redo, so
+    /// that a note deleted from the note list comes back from where it was deleted.
+    #[must_use]
+    pub const fn applies_while_another_control_has_the_focus(self) -> bool {
+        self.applies_wherever_the_focus_is() || matches!(self, Self::Undo | Self::Redo)
+    }
+
+    /// Whether the action edits, copies or selects in whatever has the keyboard's focus, the notebook view or a text
+    /// field, as undo, redo, cutting, the copies, the pastes and selecting all do.
+    #[must_use]
+    pub const fn edits_what_has_the_focus(self) -> bool {
+        matches!(
+            self,
+            Self::Undo
+                | Self::Redo
+                | Self::Cut
+                | Self::Copy
+                | Self::CopyAsMarkdown
+                | Self::Paste
+                | Self::PasteAndMatchStyle
+                | Self::SelectAll
+        )
+    }
+
     /// Whether the action acts on the selection, so that the blocks the selection is in are read back first when they
     /// were let go of. Moving to the notebook's ends, new note, undo, redo, the text size, cancel and showing the edit
     /// menu do not.
@@ -59,13 +84,15 @@ impl NamedAction {
         )
     }
 
-    /// Whether applying the action leaves the typing format as it was: formatting, showing the edit menu, and the
-    /// actions of the sidebars, which do not touch the text.
+    /// Whether applying the action leaves the typing format as it was: formatting, showing the edit menu, the actions
+    /// of the sidebars, which do not touch the text, and the paste that takes the typing format once the clipboard
+    /// answers.
     #[must_use]
     pub const fn keeps_typing_format(self) -> bool {
         matches!(
             self,
             Self::ToggleFormat(_)
+                | Self::PasteAndMatchStyle
                 | Self::ShowEditMenu
                 | Self::ToggleSidebar(_)
                 | Self::ToggleRelativeDates

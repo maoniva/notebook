@@ -1081,6 +1081,22 @@ Every interaction of the instruction counts fell with it but the launch, by 1.7 
 this ticket merged, are from before it. What else was found and left: about an eighth of a press's instructions are
 its event's own layout of the page, which the frame lays out again at its own time.
 
+### With the polish spec built
+
+Measured on 20 December 2026 for #701 on the branch of the polish spec (#684), at `7c106b2a` with changes to tests,
+docs and the form of the code alone, on the Linux machine, one run of each command. Every budget held.
+
+| What | Measured | Budget |
+|---|---|---|
+| The work for one keystroke, 95 in 100 within | 2.75 ms | 3 ms |
+| A key press to its frame, 99 in 100 within | 16.12 ms | 20 ms |
+| Scrolling fast, frames over 16.7 ms in 100, in the written, created and edited order | 3.55, 3.62 and 3.22 | 5 |
+| Scrolling fast, the app's part of a frame at the longest | 20.7 ms | 24 ms |
+| Scrolling fast, drift and paper in place of blocks | none | none |
+| A sidebar's slide and fade, the app's part of a frame, 99 in 100 within | 0.86 ms | 2 ms |
+
+A second run of typing gave 2.58 and 16.17 ms. The Mac's own budgets were not measured, as its screen was locked.
+
 ## Instruction counts on the test host
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind
@@ -1608,6 +1624,32 @@ ran: 23 as expected, s25 and s26 among them, and s10 only after one run that end
 s21 differed as they did for #344 (`docs/research/ios-text-input.md`). On 11 December, at `32afc962`, which adds
 #678's fix of a long notebook name on the strip, `drive` passed 192 and failed none, with 383 not run, and s24, s25
 and s26 passed again.
+
+### The Mac window's own buttons and edge fading
+
+Measured on 20 December 2026 for #689 on macOS 26.6.2 with a throwaway program running the app in release on an empty
+library, on the agent display, a key and a mouse move sent inside the program. Each fade changed the buttons, the rim in
+the window's shadow and the line along the top once a frame. "Without" is the same program leaving all three alone.
+
+| Fade | Frames | Longest gap between two frames | Median gap | One change, mean and worst |
+|---|---|---|---|---|
+| The pointer leaves the group, 1 to 0.3 | 32 | 13.7 ms | 13.3 ms | 0.90 and 1.84 ms |
+| The same, without | 32 | 13.6 ms | 13.3 ms | |
+| Typing, all the chrome to 0 | 29 | 14.1 ms | 13.3 ms | 0.82 and 1.78 ms |
+| The same, without | 31 | 18.1 ms | 13.2 ms | |
+
+A second run with it gave 15.2 and 17.8 ms for the longest gaps and 4.84 ms for the worst change. The edge's brightness
+on the sides in dark was 46, 14 and 0 at opacities of 1, 0.3 and 0, and the line along the top 88, 28 and 0. Not seen:
+whether the edge flickers to a person's eye.
+
+The budget of a sidebar's fade is `SIDEBARS`, 99 in 100 frames within 2 ms, which counts the app's part alone on the
+test host on Linux. No budget covers a fade on the Mac. In the first run the app's part held those 2 ms there too: a
+median of 0.38 ms and 99 in 100 within 1.58 ms over the 184 frames the run drew. In 92 more the app's picture had not
+changed, so nothing was drawn, but the window's chrome could still change, which is why the changes outnumber the frames
+drawn. The host's change of the window comes on top
+and is in no budget: 217 of 221 changes in that run took under 2 ms and 208 of 221 in the second, so 96 in 100 of the
+two together, which would miss a budget of 99 in 100 within 2 ms. The edge fades all the same, because the gaps between
+frames in the table were no longer with the changes than without, but for 0.1 ms in the first fade.
 
 ## In the iOS simulator
 

@@ -11,8 +11,8 @@ use crate::view_tree::node::{HostStateSeen, Layouts, Mounting, Node, ParentPlace
 use crate::view_tree::style::{Length, Style};
 use crate::view_tree::view::{View, column};
 
-/// Views mounted apart from the app's, which take no events: they draw as the app's would, hovered, held or scrolled as
-/// they are asked to be, for a host to warm its renderer up with.
+/// Views mounted apart from the app's, which take no events: they draw as the app's would, held or scrolled as they
+/// are asked to be, for a host to warm its renderer up with.
 ///
 /// They send no action, ask the host for nothing and declare no layers, and dropping them drops every value they made.
 pub struct StillViews<A> {
@@ -63,12 +63,6 @@ impl<A: Clone + 'static> StillViews<A> {
         };
         views.lay_out();
         views
-    }
-
-    /// Shows the first view named `name` with the pointer over it, and says whether there is one.
-    #[must_use]
-    pub fn show_hovered(&self, name: &str) -> bool {
-        self.tree.show_hovered(name)
     }
 
     /// Shows the first view named `name` with a press held on it, and says whether there is one and it

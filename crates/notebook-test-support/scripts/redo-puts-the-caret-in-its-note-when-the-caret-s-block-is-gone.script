@@ -1,0 +1,62 @@
+# Redo puts the caret in the note it changes when the block the caret was left in went with a blank note since, and
+# wherever the caret was before Redo.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+  body "Jam"
+  body "Honey"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row 3
+press keys for move to line end
+press keys for extend selection down
+press keys for extend selection to line end
+press keys for delete backward
+expect caret at note 3 block 1 offset 5
+expect note 3 blocks body "Bread", body "Honey"
+wait 600 ms
+press keys for move up
+press keys for move to line start
+press keys for move right
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line start
+expect selection from note 2 block 1 offset 1 to note 3 block 2 offset 0
+press keys for delete backward
+press key backspace
+expect note 2 blocks body ""
+expect note 3 blocks body "Honey"
+press keys for move down
+expect note count 2
+expect note 2 blocks body "Honey"
+wait 600 ms
+
+press keys for undo
+refresh
+expect note 2 blocks body "Jam", body "Honey"
+expect caret at note 2 block 1 offset 3
+click list row 1
+expect caret at note 1 block 1 offset 0
+press keys for redo
+refresh
+expect note 2 blocks body "Honey"
+expect caret at note 2 block 1 offset 0
+press keys for undo
+refresh
+expect note 2 blocks body "Jam", body "Honey"
+press keys for redo
+refresh
+expect caret at note 2 block 1 offset 0
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 800 ms
+refresh

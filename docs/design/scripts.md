@@ -19,19 +19,17 @@ ticket extends this one format with the steps and expectations it needs. The run
 - Each run makes a new library file under `/var/tmp/notebook-rust/worktrees/<worktree>/scripts/`, so scripts never
   share a library. A run that passes removes it; one that fails keeps it and says where.
 - The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
-- The same scripts run against the real program through the script driver, `notebook-script-driver`, which drives a
-  real window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers
-  a driven window. `livetree task drive` runs every script on
-  Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
-  abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
-  such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, nor a
-  script whose scene asks for `reduced motion`, since a real window's platform decides those itself, nor one whose
-  scene says `test host only`. A script on a
-  page of the kit's controls and a script of several devices run only on the test host too; `run_script_on` says
-  which of the two passed a script over, and `drive` reports a script of several devices with its own reason. `drive`
-  fails when more scripts are not run than the numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`), and
-  `precheck` counts them without running any when a script changes. Each
-  script's saved frames, frame log and report go to
+- The same scripts run against the real program through the script driver, `notebook-script-driver`, which drives a real
+  window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers a
+  driven window. `livetree task drive` runs every script on Linux under a virtual screen, and `livetree task drive --
+  <name> ...` runs the ones named. A script whose host abilities are another platform's is not run there, and nor is a
+  script with a step only the test host can take, such as `appearance changes to dark`, `window grows never`, `window
+  enters full screen` or `platform starts dragging the selection`, nor a script whose scene asks for `reduced motion`,
+  since a real window's platform decides those itself, nor one whose scene says `test host only`. A script on a page of
+  the kit's controls and a script of several devices run only on the test host too; `run_script_on` says which of the
+  two passed a script over, and `drive` reports a script of several devices with its own reason. `drive` fails when more
+  scripts are not run than the numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`), and `precheck` counts them
+  without running any when a script changes. Each script's saved frames, frame log and report go to
   `/var/tmp/notebook-rust/worktrees/<worktree>/driven/<time>-<process>/<name>/`, a folder of its own for each run of
   `drive`.
 
@@ -67,7 +65,7 @@ host starts the app there, at host time zero:
 | `library empty` | Open a new library file that holds no notebook, as on a first launch |
 | `note`, then block lines | Open a library written in the script instead (below) |
 | `notebook "<name>"` | Start a notebook of a library written in the script: the `note` lines after it are its notes (below) |
-| `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. `macos desktop` reports the band of 32 the title bar covers at the top and the window's own buttons where the macOS host reports them for a window with the standard title bar, at 9 9, 60 by 14, so the sidebars' buttons sit level with them, the notes sidebar's at 77 3 (`docs/design/sidebars.md`, "The buttons"); `linux desktop` and `ios` report no window buttons. |
+| `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. `macos desktop` reports the band of 66 the title bar covers at the top and the window's own buttons where the macOS host reports them for its window with an empty toolbar, at 19 19, 60 by 14, so the sidebars' buttons sit level with them, the notes sidebar's at 87 13 (`docs/design/sidebars.md`, "The buttons"); `linux desktop` and `ios` report no window buttons. |
 | `reduced motion` | The host's preferences ask for less motion (`Preferences::reduce_motion`) from the launch, as the platform's accessibility setting does; without it they do not. Only the test host can set it: the script driver passes over a script with this line, since a real window's platform reports its own setting. |
 | `test host only` | Only the test host runs the script, and the script driver passes it over and says so: for a script that takes too long on a real window, such as `scroll-large-library-to-start`, whose 7,941 frames took 200 s of `drive` on the software driver. A script beside it runs a part of the same on the real program, such as `scroll-large-library-part-way`, so `drive` still covers the behaviour. |
 | `instructions counted from launch` | A script of `instruction-counts` (below) counts from the launch: making the app and opening its host, and every step after but the expectations. Other runs take the line as no line. |
@@ -98,15 +96,15 @@ note
   body "***"
 ```
 
-A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `numbered`, `checkbox checked` or
+A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `dash`, `numbered`, `checkbox checked` or
 `checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes, then its spans, if any, in
 order. A span is its formats (`bold`, `italic`, `underline`, `strikethrough` and `highlight`, as many as it carries),
-then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 0 to 4 bold italic 9 to 14`. The
-notes are created an hour apart, in the order written, from 2026-01-01 00:00:00 in UTC, and every id and order key
-is fixed, so a written library is the same on every run. A note is modified when it was created, and has no written
-day, unless its line says otherwise: `note written <yyyy-mm-dd>` gives it that written day, and
-`note modified at <yyyy-mm-dd> <hh:mm:ss>` that modified time, in UTC, and both may follow `note` in that order, as
-in `note written 2025-12-20 modified at 2026-01-05 09:00:00`.
+then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 0 to 4 bold italic 9 to 14`. The notes
+are created an hour apart, in the order written, from 2026-01-01 00:00:00 in UTC, and every id and order key is fixed,
+so a written library is the same on every run. A note is modified when it was created, and has no written day, unless
+its line says otherwise: `note written <yyyy-mm-dd>` gives it that written day, and `note modified at <yyyy-mm-dd>
+<hh:mm:ss>` that modified time, in UTC, and both may follow `note` in that order, as in `note written 2025-12-20
+modified at 2026-01-05 09:00:00`.
 
 The notes belong to one notebook named "Notebook written in a script" unless the script names notebooks: each
 `notebook "<name>"` line starts a notebook, and the notes after it, up to the next, are its own. Notes before the
@@ -224,7 +222,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, the text in quotes and its spans. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
 | `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
 | `expect note <n> holds <count> blocks` | The note numbered `n` holds that many blocks |
-| `expect clipboard plain text "<text>"` | The plain text the clipboard holds, written beside the app's own format; a line break is written `\n` and a tab `\t` |
+| `expect clipboard plain text "<text>"` | The plain text the clipboard holds, beside the app's own format or, from Copy as Markdown, alone; a line break is written `\n` and a tab `\t` |
 | `expect unanswered clipboard requests <n>` | How many requests the app made of the clipboard that are not answered yet |
 | `expect note count <n>` | The notebook holds `n` notes. Notes are named again after every step too, so once an edit removes a note, the notes after it take the numbers before. |
 | `expect scroller <name> at <offset> of <extent>` | Where the host's scroller named `name` is now, with the extent the app last gave it |
@@ -259,6 +257,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect control for <action> ink at <x> <y>, <w> by <h> device pixels` | The last frame, drawn as a screen of its scale shows it, put the ink of the control that names the action in that rectangle of device pixels, counted from the app area's top left corner: the device pixels inside the circle of the control's fill that differ by more than 16 in a channel from the colour most of that circle is. It holds where a label or picture sits in its control at each scale; the control should be drawn with no fill, or with one fill across the circle |
 | `expect device pixels at <x> <y> <r> <g> <b>, <r> <g> <b>, ...` | The last frame, drawn as a screen of its scale shows it, gave the device pixels from that one rightwards, counted from the app area's top left corner, these colours, each as red, green and blue from 0 to 255: it shows how lines a fraction of a pixel apart fall on a screen's pixels |
 | `expect hit kind at <x> <y> <kind>` | What the app says lies under the point when a host asks before letting one of the platform's gestures begin: `text`, `control` or `background` |
+| `expect bare paper at <x> <y>` | The app says only paper lies under the point when a host asks whether a press there may move the window, beside the text and on a sidebar's own surface too; `expect no bare paper at <x> <y>` where it says more does |
 | `expect text input requests <request>, ...` | The text input requests the app made since the last such expectation, in order, each `start`, `stop`, `end composing`, `raise keyboard`, or `changed` and what changed, `text`, `selection` and `geometry` joined by `and`, as in `changed text and selection`; `expect text input requests none` when it made none |
 | `expect notebook height <n>` | The notebook height now, in whole pixels |
 | `expect window opens <w> by <h>`, `... at <x> <y>`, `... maximised` | What the app answered when the host last asked where to open the window, at launch or `launch again`, written as in `window placed`; `expect window opens where the host chooses` when it answered none |
@@ -367,17 +366,18 @@ these, written in `expect drawn in` as shown:
 | A rounded rectangle | `rounded rect <colour> <x> <y> <w> by <h> radius <r>` | The rectangle, corners and all |
 | A rounded rectangle's shadow | `shadow <colour> <x> <y> <w> by <h> radius <r> drop <d> blur <b>` | The rectangle that casts it |
 | A stroke | `stroke <colour> <x> <y> <w> by <h> width <w>` | The box of its path's points, control points included, widened by half the pen |
+| A filled path | `filled path <colour> <x> <y> <w> by <h>` | The box of its path's points, control points included |
 | A glyph run | `text <colour> <x> <y> <w> by <h> "<font's full name>" <axis> <value> ... size <s> baseline <b>` | Its ink: the boxes of its glyphs' outlines |
 
 A colour is written by its name in the notebook's theme or the kit's, for the appearance the host has now (`paper`,
 `ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `row edge`, `row fill`, `row shadow`,
-`hovered fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `focus ring`, `disabled ink`,
-`label highlight`, `pane border`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field fill`,
-`text selection`, `scrim`, `panel shadow`; a failure writes the first of these that has the colour), and as
-`#rrggbbaa` otherwise, as a faded item's is. A glyph run's font is its full name from the font's `name` table, such
-as `"Inter Italic"`, followed by each variation axis the run sets, by its tag, at its value in the axis's units to a
-tenth, as in `"Inter Regular" opsz 14 wght 700`; none when the run leaves every axis at its default. Its baseline is
-the first glyph's, and its size is in pixels per em. Numbers are pixels, written and compared to a hundredth.
+`menu highlight fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `focus ring`, `disabled
+ink`, `label highlight`, `marked row fill`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field
+fill`, `text selection`, `scrim`, `panel shadow`; a failure writes the first of these that has the colour), and as
+`#rrggbbaa` otherwise, as a faded item's is. A glyph run's font is its full name from the font's `name` table, such as
+`"Inter Italic"`, followed by each variation axis the run sets, by its tag, at its value in the axis's units to a tenth,
+as in `"Inter Regular" opsz 14 wght 700`; none when the run leaves every axis at its default. Its baseline is the first
+glyph's, and its size is in pixels per em. Numbers are pixels, written and compared to a hundredth.
 
 A stored image does not stand alone. A script that compares a frame with one also says in `expect drawn in` lines,
 or another literal expectation, what the image is there to show, such as the divider of a section break, the font an
@@ -391,6 +391,7 @@ drawing every image again leaves each behaviour checked.
 | Step | Meaning |
 |---|---|
 | `window grows on either side`, `window grows on the right only`, `window grows never` | The host reports from now on that it can widen its window on either side, only on the right, as on Wayland, or not at all, as while maximised: a `StateChanged` with `window_growth` changed. Only the test host can. |
+| `window enters full screen`, `window leaves full screen` | The window of `host macos desktop` goes into full screen, where its title bar covers nothing, its own buttons are gone from the app area and it cannot grow, or comes out and has them again: a `StateChanged`. The app area keeps its size, which `app area` changes. Only the test host can. |
 | `widest app area <w>` | From now on the test host widens its app area for a growth the app asks for only up to `w` pixels, as a screen's width bounds a window's. Only the test host can. |
 
 | Expectation | What it checks |
@@ -401,17 +402,20 @@ drawing every image again leaves each behaviour checked.
 | `expect strip offset <x>` | With a finger, how far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook view fills the screen, to a hundredth: the width with the notes sidebar open, 0 with neither and -0.6 of the width with the info sidebar open. It fails where the sidebars lie beside the notebook view. |
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
+| `expect window chrome opacities <o>, ...` | The opacities of the window's own buttons and edge the app asked the host for since the last such expectation (`SetWindowChromeOpacity`), in order, each from 0 to 1 to a hundredth; `expect window chrome opacities none` when there were none. The host draws both, so no frame shows them. |
 | `expect opacity of <region> <o>, ...` | How opaque each chrome region named is drawn now, from 0 to 1 to a hundredth: `notes sidebar`, `info sidebar`, `notes sidebar button` or `info sidebar button` (`docs/design/sidebars.md`, "When chrome fades"). A closed sidebar reads the level it would show at. It fails on a host whose pointer is a finger, which has no sidebars yet. |
 
 ### The menu bar
 
 | Step | Meaning |
 |---|---|
-| `choose menu bar item "<label>"` | The person chooses the item of the menu bar that reads `label`, by the pointer or its key: a `MenuBarItemChosen` with the action the app gave the item. Only the test host can (`docs/not-yet.md`). |
+| `choose menu bar item "<label>"` | The person chooses the item of the menu bar that reads `label`, by the pointer or its key: a `MenuBarItemChosen` with the action the app gave the item. It fails while the item is disabled. Only the test host can (`docs/not-yet.md`). |
 
 | Expectation | What it checks |
 |---|---|
-| `expect menu bar menu "<title>" holds "<label>" key <k> for "<action>", ...` | The menu of that title in the menu bar the app last asked for (`SetMenuBar`), with every item in order: what it reads, its key with the command modifier, or `none`, and the name of the action it sends |
+| `expect menu bar items enabled "<label>", ...`, `expect menu bar items disabled "<label>", ...` | Whether the person could choose each item now, where an item that turns on the clipboard is looked up in what the script's clipboard holds |
+| `expect menu bar asked for`, `expect menu bar not asked for` | Whether the app asked for a menu bar (`SetMenuBar`) since the last such expectation, or since the start |
+| `expect menu bar menu "<title>" holds "<label>" key <k> for "<action>", ...` | The menu of that title in the menu bar the app last asked for (`SetMenuBar`), with every item in order: what it reads, its key with the command modifier, or `none`, and the name of the action it sends. `alt`, `shift` or both stand before a key held with them. After the action, `disabled` is an item that cannot be chosen, and `while clipboard holds "<format>" or "<format>"` one that can while the clipboard holds one of those formats. `separator` in place of an item is a separator |
 
 The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as
 `button "Show Notes Sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is
@@ -500,7 +504,9 @@ window does not start with focus, for three reasons:
 
 A script whose scene names `sync engine scripted` takes `sync engine sends status <status>`: the engine sends the
 app that `Status`, `up to date`, `syncing`, `offline`, `unavailable`, `some unreadable` or `newer format`, and wakes it
-as an engine's thread does. The app keeps it as its newest status, which `expect sync status` reads.
+as an engine's thread does. The app keeps it as its newest status, which `expect sync status` reads. It also takes
+`expect saves told to the sync engine <n>`: how many saves the app told the engine of since the last such expectation,
+each of which asks the engine to push at once.
 
 A script whose scene names `devices` takes these steps, and every other step through `on`. Each device's sync engine
 is stepped by the runner with no thread: a round runs only at a `sync` step, and takes no host time. Its clock stays
@@ -512,6 +518,7 @@ oldest.
 | `on <name>: <step>` | The step, taken on that device, such as `on A: type "Milk"` or `on B: expect note 1 blocks body "Milk"` |
 | `sync <name>` | One round on that device: it first joins, when it is on no library yet or was asked to read the key store again, signing in to the oldest library whose key its key store holds, joining it, or starting one; it pulls every page and takes each remote change in, as the engine sends them, then pushes what its change queue holds, until it rests |
 | `sync <name> and crash before its bases are stored` | The same until the server has saved the device's push, when the device crashes before it stores the bases: its app and engine end without saving, and it is launched again on its library file at the same wall clock time, with an engine that knows nothing of the round |
+| `sync <name> losing its push reply` | The same, the reply to the device's first push of the round lost after the server has saved it |
 | `sync <name> with each request taking <n> ms` | The same, each request the device sends moving its clock on by that many milliseconds, as a slow connection would |
 | `expect sync statuses told in the last round <status>, <status>` | Each status the device's engine told its app in its last round, in order, by the names `sync engine sends status` takes, such as `syncing, up to date`; `none` when it told none |
 | `sync all` | A round on each device in the scene's order, again and again until a turn in which no device took in a remote change or pushed a record; it fails after 4 turns |
@@ -665,14 +672,61 @@ runner, the script driver, `graphics-card-pixels` and the end-to-end check all t
 
 ## Generated undo runs
 
-`GeneratedUndoRun` makes a script from a seed and runs it (`tests/generated_undo_runs.rs`, a fixed list of seeds,
-part of `livetree task test`): a library written in the script of six notes of nine blocks, in an app area 360 high
-so that scrolling lets blocks go, then typing, splits, joins, moves, indents, formats, deletions across notes,
-scrolls and saves, then Undo until nothing is left and Redo until nothing is left. The app is run once without the
-edits and once with them first, so that what each note holds and when it was created are written in the script as
-literals: after undoing everything they are the library's at the start, after redoing everything those the edits
-made, and the note list, read once the app is launched again, the one the edits left. A failure prints the script,
-which is kept in `scripts/` once the fault it shows is fixed.
+`GeneratedUndoRun` acts out, from a seed, what reaches a notebook while a person writes in it
+(`tests/generated_undo_runs.rs`, a fixed list of seeds, part of `livetree task test`). It runs two devices, "A" and "B",
+that sync through the in-memory server, and takes every step as a line of a script.
+
+**The library.** In two seeds of three it has three notes of nine blocks in an app area 2,400 high, where every block
+stays loaded, so what the notebook holds is read after every step. In the third it has six notes in an app area 360
+high, so that scrolling lets blocks go and Undo reads them back, and what the notebook holds is read from the library
+file, once the app has saved, around each Undo and Redo.
+
+**What is done on A**, each a number of times that its weight sets (`generated_undo_run/schedule.rs`):
+
+- typing words and letters, words for longer than the ten seconds after which a step ends at the next word, Return,
+  Backspace and deleting a word;
+- pauses of 100, 499, 500, 800, 1,500 and 3,000 ms, on both sides of the 500 ms that end a step;
+- moving the caret, selecting, clicks, taps, scrolls, and presses of rows of the note list;
+- moving, indenting and formatting blocks, and deletions across blocks and notes;
+- New Note, and deleting a note from the note list;
+- letters typed with pauses between them and then all deleted, after which Undo must bring back all but the last;
+- a block added to a note and everything before it deleted, on A or, synced, on B, so that the step that added the
+  note's only block must go, and Undo leaves the note that block;
+- a word the platform replaces, and a composition that commits or ends;
+- Undo and Redo, up to four at a time, and an Undo followed by something that changes nothing, such as a character
+  typed and deleted, after which Redo must still make the step again;
+- A's own push coming back to it after its reply was lost;
+- in half the seeds, a change made on B and synced: typing in a note, deleting blocks, a new note, or a deleted one.
+
+**What is checked:**
+
+- Each Undo and Redo the app takes changes what the notebook holds: the text, kind, indent or formats of a block, or
+  which blocks there are and in what order. A change of the order alone counts, as when two blocks that read the same
+  swap places, and so does a new blank note in place of another. A step that only moves the caret or the selection
+  fails. One the app does not take changes nothing, and comes only with nothing left to undo or redo.
+- In the libraries that stay loaded, each leads to a state the notebook was in before, with what was selected in it
+  then, and an Undo takes back no more than one step.
+- At the end, undoing everything gives the library as it was at the start, and redoing everything leads back through
+  the same states to the end. Both are done twice, and select the same both times.
+- The caret is in a loaded block after each Undo and Redo, and at the end it takes typing, once with everything redone
+  and once with everything undone. The library file holds what was typed each time, and the app shows it when it is
+  launched again after the second.
+
+In the third of the seeds whose library is not loaded whole, the second check is left out (`docs/not-yet.md`). What the
+notebook holds can be read there only from the library file, after the 800 ms that bring a save, and that wait would end
+the undo step under way, so the runs do not see the states between their steps. The other checks are all made there,
+but any blank note that goes when the caret leaves it ends those that need every step, since the runs cannot see that
+no older step went with it.
+
+Where the rules let go of undo steps, the checks that need every step are left out for the rest of the run: after a
+change from B, after the caret leaves a blank note that takes older steps with it, and after Undo brings a deleted
+note back in place of the notebook's only blank one, which then stays (`docs/not-yet.md`). What each Undo
+and Redo selects is not checked once a blank note went, since its caret cannot come back; the end still checks that
+undoing and redoing everything twice selects the same both times. A blank note is compared by its
+blocks and not its id, since the app makes a new one each time the last note goes.
+
+**A failure** prints its seed, what is wrong and the steps of the shortest run that still fails, found by leaving out
+what was done a part at a time. Those steps are a script, which is kept in `scripts/`, reduced, once the fault is fixed.
 
 ## Extending the format
 

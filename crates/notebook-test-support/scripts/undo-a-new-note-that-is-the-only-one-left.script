@@ -1,0 +1,42 @@
+# Undoing New Note when the note it made is the only one left leaves the blank note the app gives an empty notebook.
+# Redo brings the made note back and the caret leaves the blank one, which vanishes.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for new note
+type "x"
+refresh
+click list row 1
+press keys for extend selection to line end
+press keys for delete backward
+expect note 1 blocks body ""
+wait 400 ms
+refresh
+click list row "x"
+expect note count 1
+expect note 1 blocks body "x"
+
+press keys for undo
+expect note 1 blocks body ""
+press keys for undo
+expect handled
+expect note count 1
+expect note 1 blocks body ""
+press keys for redo
+expect note count 1
+press keys for redo
+expect note count 1
+expect note 1 blocks body "x"
+type "y"
+expect note 1 blocks body "xy"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

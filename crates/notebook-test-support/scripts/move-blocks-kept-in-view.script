@@ -11,11 +11,11 @@ note
   body "Seven"
   body "Eight"
 host macos desktop
-app area 480 by 328
+app area 480 by 362
 launched at 2026-11-19 09:00:00
 
 refresh
-expect scroller moves notebook 344 of 672 for jump
+expect scroller moves notebook 310 of 672 for jump
 expect caret at note 1 block 8 offset 5
 press keys for move blocks up
 expect handled
@@ -28,5 +28,5 @@ press keys for move blocks up
 expect caret at note 1 block 3 offset 5
 expect note 1 blocks body "One", body "Two", body "Eight", body "Three", body "Four", body "Five", body "Six", body "Seven"
 refresh
-expect scroller moves notebook 236 of 672 for animate
-expect viewport offset 236
+expect scroller moves notebook 202 of 672 for animate
+expect viewport offset 202

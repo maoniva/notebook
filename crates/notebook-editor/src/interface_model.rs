@@ -1,7 +1,7 @@
 use host_contract::{ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
 use notebook_model::{
-    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
+    Block, BlockId, Formats, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
     TextOffset, TextPosition,
 };
 
@@ -28,13 +28,15 @@ mod platform_selection_drag;
 mod read_first;
 mod search;
 mod sidebars;
+mod typed_list_markers;
 mod typing;
+mod undo_step_ends;
 mod window_focus;
 mod written_day;
 
 use applying::Applying;
-pub use ask::{Ask, TextInputChange};
-pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
+pub use ask::{Ask, PasteStyle, Pasted, TextInputChange};
+pub use chrome::{ChromeLevel, ChromeRegion, ChromeRegionSight, ChromeShowing};
 pub use composing::Composition;
 pub use fields::InterfaceFields;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
@@ -49,8 +51,7 @@ pub use window_focus::WindowFocus;
 /// It holds the selection with its caret goal, the typing format, an input method's composing text, whether the
 /// toolbar shows, the list item a list drag lifted, the text size, whether the window has the keyboard's focus,
 /// which sidebars are open, how the info sidebar's dates read, how the chrome shows and what the note list is
-/// searched for.
-/// It changes only when an action is applied, through [`InterfaceModel::apply`].
+/// searched for. It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
     selection: Option<SelectionWithCaretGoal>,
@@ -102,8 +103,8 @@ pub enum Action {
     /// An action from the action table, named by a control, the new note control or the pull. Cut, copy and paste
     /// hide the toolbar first, as a press on the toolbar's control for one does its action and then hides it.
     Named(NamedAction),
-    /// An action from the action table, named by a key or a text command. It is applied as [`Action::Named`] is,
-    /// and one that moves the caret hides the toolbar first, whether or not the caret can move.
+    /// An action from the action table, named by a key, a text command or the menu bar. It is applied as
+    /// [`Action::Named`] is, and one that moves the caret hides the toolbar first, whether or not the caret can move.
     NamedByKey(NamedAction),
     /// Puts the caret at the text position once the notebook view opens with no selection, or at the start of that
     /// position's note when the note is blank, revealing it when it moved there. At a blank note that no sidebar
@@ -144,7 +145,7 @@ pub enum Action {
     },
     /// Lets go of the list item a list drag lifted, which goes back where it was.
     PutBackListItem,
-    /// The platform's text input sets the selection.
+    /// The platform's text input sets the selection, as a tap on the iPhone does, ending the undo step if it moves.
     SelectFromPlatform(Selection),
     /// The platform's text input replaces `over` with `text`, ending any composition, and puts the caret after it.
     Type {
@@ -168,8 +169,8 @@ pub enum Action {
     EndComposing,
     /// The app ends the composition, keeping its text, before a change of its own, and tells the platform.
     FinishComposing,
-    /// The clipboard's reply to a paste holds a fragment, to put in place of the selection.
-    PasteArrived(Fragment),
+    /// The clipboard's reply to a paste holds this, to put in place of the selection.
+    PasteArrived(Pasted),
     /// The clipboard says the content of a cut of `Selection` is written, so the selection can be deleted.
     CutWritten(Selection),
     /// The platform would show its own edit menu, as when the person selects text or taps the caret where it
@@ -272,10 +273,8 @@ pub enum ContentChange {
         /// How it joins the open undo step.
         joining: StepJoining,
     },
-    /// Apply the planned edit without recording an undo step, as adding a note does.
-    EditWithoutUndo(PlannedEdit),
     /// Apply the planned edit, which removes a blank note for good, without recording an undo step, and let go of
-    /// the undo steps that change the note.
+    /// the undo steps that can no longer be made.
     RemoveBlankNote(PlannedEdit),
     /// End the open undo step.
     EndUndoStep,
@@ -379,12 +378,13 @@ impl InterfaceModel {
         self.window_focused
     }
 
-    /// The blocks to keep loaded when the person scrolls far from them: the composing block, whose text is not in the
-    /// library until the composition ends, and the ends of a selection that holds characters. A caret's block is let
-    /// go of like any other, so that the loaded blocks do not stretch from a caret to wherever the viewport goes; the
-    /// app reads its note back when it next acts on the caret.
+    /// The blocks of the composition and the selection to keep loaded when the person scrolls far from them: the
+    /// composing block, whose text is not in the library until the composition ends, and the ends of a selection that
+    /// holds characters. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
+    /// caret to wherever the viewport goes; the app reads its note back when it next acts on the caret. While a
+    /// composition is open, the app keeps the ends of its input text loaded too.
     #[must_use]
-    pub fn blocks_kept_loaded(&self) -> Vec<BlockId> {
+    pub fn composing_and_selected_blocks(&self) -> Vec<BlockId> {
         let selection_ends = self
             .selection()
             .filter(|selection| !selection.is_caret())
@@ -433,6 +433,7 @@ impl InterfaceModel {
     ) -> Result<Applied, ReadFirst> {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
+        let composes = matches!(action, Action::Compose { .. });
         changed.hide_chrome_for_typing(&action);
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
@@ -459,7 +460,7 @@ impl InterfaceModel {
             }
             Action::EndComposing => changed.end_composition(&mut applying)?,
             Action::FinishComposing => changed.finish_composition(&mut applying)?,
-            Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
+            Action::PasteArrived(pasted) => changed.put_pasted(pasted, &mut applying)?,
             Action::CutWritten(cut) => changed.delete_cut(cut, &mut applying)?,
             Action::EditMenuWanted { after_tap_in_place } => {
                 changed.edit_menu_wanted(after_tap_in_place)
@@ -479,6 +480,9 @@ impl InterfaceModel {
             | Action::KeepSidebarInFull(_)
             | Action::SettleSidebars(_) => changed.apply_chrome_action(&action),
         };
+        if !composes {
+            changed.end_undo_step_as_the_caret_moves(self.selection(), &mut applying);
+        }
         changed.remove_blank_note_left(self.selection(), &mut applying);
         *self = changed;
         Ok(applying.finish(taken))

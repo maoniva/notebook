@@ -1,5 +1,5 @@
 use host_contract::InputRange;
-use notebook_model::{BlockId, NoteId};
+use notebook_model::{BlockId, NoteId, TextOffset, TextPosition};
 use notebook_store::NotePart;
 
 use super::NotebookShell;
@@ -19,6 +19,17 @@ impl SelectionHeadNote {
     }
 }
 
+pub(super) fn within_text(position: TextPosition, text: &str) -> TextPosition {
+    let mut byte = position.text_offset.get().min(text.len());
+    while !text.is_char_boundary(byte) {
+        byte -= 1;
+    }
+    TextPosition {
+        text_offset: TextOffset::new(text, byte).unwrap_or(TextOffset::START),
+        ..position
+    }
+}
+
 impl NotebookShell {
     pub(super) fn remember_selection_head_note(&mut self) {
         let Some(head) = self.model.selection().map(|selection| selection.head.block) else {
@@ -30,6 +41,13 @@ impl NotebookShell {
                 note: note_block.note,
             });
         }
+    }
+
+    pub(super) fn note_of_block(&self, block: BlockId) -> Option<NoteId> {
+        let loaded = self.library.loaded_note_block(block);
+        loaded
+            .map(|note_block| note_block.note)
+            .or_else(|| self.selection_head_note?.note_of(block))
     }
 
     pub(super) fn read_selection_back(&mut self) -> bool {

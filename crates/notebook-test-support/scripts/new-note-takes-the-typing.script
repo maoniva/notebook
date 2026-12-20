@@ -1,7 +1,8 @@
 # A new note takes what is typed next, however it was made: the caret goes to its empty block, a selection held
-# before is gone, and the toolbar that selection showed is hidden. Making a note is not an undo step of its own
-# (docs/design/interface-model.md): undo takes back what was typed in it and leaves the empty note with the caret
-# in it, where the typing started, as undo puts back the selection from before any step; redo types it again.
+# before is gone, and the toolbar that selection showed is hidden. Making a note is an undo step of its own
+# (docs/design/interface-model.md): the first undo takes back what was typed in it and leaves the empty note with the
+# caret in it, and the next takes the note away and puts back the selection from before it; redo makes the note again
+# and then types in it again.
 
 note
   body "The oldest note."
@@ -34,7 +35,10 @@ press keys for undo
 expect note 3 blocks body ""
 expect caret at note 3 block 1 offset 0
 press keys for undo
-expect ignored
+expect handled
+expect note count 2
+expect selection from note 2 block 1 offset 0 to note 2 block 2 offset 5
+press keys for redo
 expect note count 3
 expect caret at note 3 block 1 offset 0
 press keys for redo
@@ -46,6 +50,7 @@ expect note 3 blocks body "Jam"
 refresh
 
 # The new note control at the end makes a note the same way, and the click on it is not a click on the paper.
+press keys for move to notebook end
 move pointer to 400 575
 refresh
 wait 150 ms

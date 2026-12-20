@@ -1,10 +1,10 @@
 # A toolbar control acts only when the press that holds it is released over it. Moved off while held, it is drawn
 # as it was and the release does nothing; a press between controls does nothing either. Neither press moves the
-# selection. The mouse over a control draws it hovered.
+# selection. The mouse over a control draws nothing.
 #
 # The toolbar's place is as in `toolbar-bold`: bold covers 348 227 26 by 26 and italic 376 227 26 by 26, so 361, 233
-# and 389, 233 lie on them, and 277, 233 is on the divider between the list control and outdent. A hovered control
-# is drawn on a round of the hovered fill and a held one on a round of the held fill; one drawn as it was has neither.
+# and 389, 233 lie on them, and 277, 233 is on the divider between the list control and outdent. A held control
+# is drawn on a round of the held fill; one under the mouse or drawn as it was has no fill.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -20,8 +20,8 @@ expect frame like toolbar-shown-before-a-press
 
 move pointer to 389 233
 refresh
-expect drawn in 376 227 26 by 26 rounded rect hovered fill 376 227 26 by 26 radius 13, text ink 387.59 234.81 2.99 by 10.19 "Inter Italic" opsz 14 wght 500 size 14 baseline 245
-expect frame like toolbar-italic-hovered
+expect drawn in 376 227 26 by 26 fill paper 0 0 800 by 600, shadow row shadow 241 222 326 by 36 radius 18 drop 6 blur 16, rounded rect row fill 241 222 326 by 36 radius 18, stroke row edge 241 222 326 by 36 width 1, text ink 387.59 234.81 2.99 by 10.19 "Inter Italic" opsz 14 wght 500 size 14 baseline 245 and no others
+expect frame like toolbar-shown-before-a-press
 
 press control for bold
 expect handled

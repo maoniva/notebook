@@ -215,9 +215,10 @@ the three in a large notebook because its index visits the notes' rows in no ord
 
 #### Deleted notes
 
-A note in Recently Deleted is its row with `deleted` set to the time it was moved there, and its blocks as they
-were. Restoring it sets `deleted` back to null. Nothing else changes either way: not a block, not `modified`, not a
-saved height. A deleted note stays until a person restores it or deletes it for good; nothing removes it by its age.
+A note in Recently Deleted is its row with `deleted` set to the time it was moved there, and its blocks as they were.
+Restoring it sets `deleted` back to null. Nothing else changes either way: not a block, not `modified`, not a saved
+height. Undo of the deletion is that same save, and Redo a deletion again (#693). A deleted note stays until a person
+restores it or deletes it for good; nothing removes it by its age.
 
 - **A column, not a table of deleted notes.** A restored note must come back with its id, its blocks and their
   ids, so that sync sees one record whose deleted state changed (`docs/design/sync.md`, "A note's deleted state"),
@@ -294,7 +295,7 @@ CREATE TABLE blocks (
     id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
     note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
     order_key BLOB NOT NULL CHECK (length(order_key) > 0 AND substr(order_key, -1) <> x'00'),
-    kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 5),
+    kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 6),
     checkbox_checked INTEGER NOT NULL DEFAULT 0 CHECK (checkbox_checked IN (0, 1) AND (checkbox_checked = 0 OR kind = 5)),
     indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
     text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),
@@ -690,6 +691,7 @@ next number.
 | bullet | 3 |
 | numbered | 4 |
 | checkbox | 5 |
+| dash | 6 |
 
 A number is one byte in the row where a name would be up to thirteen, and a typing mistake in a name cannot slip
 past the `CHECK`. A numbered item's number is not stored: it comes from its place in the list (`GLOSSARY.md`).
@@ -1144,11 +1146,11 @@ ORDER BY order_key DESC LIMIT :page;
 ```
 
 Every indent starts open. Going back, a block at indent `i` closes every indent deeper than `i`; at `i` itself, a
-numbered item adds one to the count while `i` is open, a bullet or checkbox list item leaves it, and any other block
-closes it. The walk stops as soon as every indent is closed, or at the note's start, and the next page starts at
-the last order key of the one before. A body block or a heading at indent 0 closes them all, so in most notes the
-walk reads a handful of rows; it reads back to the list's start only through a list, and only as far as the start
-of the outermost list the read's first block is in.
+numbered item adds one to the count while `i` is open, a bullet, dash or checkbox list item leaves it, and any other
+block closes it. The walk stops as soon as every indent is closed, or at the note's start, and the next page starts at
+the last order key of the one before. A body block or a heading at indent 0 closes them all, so in most notes the walk
+reads a handful of rows; it reads back to the list's start only through a list, and only as far as the start of the
+outermost list the read's first block is in.
 
 Each page is one seek in `blocks_in_order` and reads the rows it returns. The first page is small because most walks
 stop within it, and a page costs the rows it returns whether or not the walk needs them all; pages of 256 rows from
@@ -1369,17 +1371,24 @@ reply in when it comes, and waits only where it cannot act until it has the answ
   blocks as they are, and before a read of more whose edge block is unsaved, such as a new note's, so that storage
   reads from a block it holds; its answer is taken in with the read's. Without it, a remote change that brought a
   note before a new note at the start of the loaded blocks led to a read from that note's block, which storage
-  answered as not in the library, and the open library stopped (#161).
+  answered as not in the library, and the open library stopped (#161). A read past blocks whose removal is unsaved
+  goes on from the last of them while storage holds it. Once a save that removes it is sent, the read goes from the
+  edge block again, so it waits for no answer: storage makes the save first, or refuses it and gives the removed
+  blocks again, which are left out as before (#694). Letting go of blocks at that end, or reading others in place of
+  the loaded ones, forgets where storage had got to, so blocks that Undo put back meanwhile are read again.
 - **At close.** At `CloseRequested` it saves and waits, and sends `Close` once the save is answered.
 - **Where a key or an edit needs a block before it can act**: a key that moves the caret past the last loaded block
-  at either end reads one screen of blocks there and waits for it; the keys for the start and the end of the notebook
-  and Select All read the note they go to and wait for it, and so does Undo or Redo of a step whose note is not
-  loaded, and the new note action reading the newest note. A wait takes in every reply that comes before the one
-  waited for, in the order they were sent, and lays out every block they brought, since the key acts on them.
+  at either end reads one screen of blocks there and waits for it, and reads on while every block that came is removed
+  and not saved; the keys for the start and the end of the notebook and Select All read the note they go to and wait
+  for it, and so does Undo or Redo of a step whose note is not loaded, and the new note action reading the newest
+  note. A wait takes in every reply that comes before the one waited for, in the order they were sent, and lays out
+  every block they brought, since the key acts on them.
 - **For a remote change**, where the interface thread takes one in from the sync engine: it waits for
   `ApplyRemoteChange`, and first for the save of any unsaved edit the change meets, so that no save is sent between
   writing the change and taking it into the open library ("Writing a remote change"; `docs/design/sync.md`,
-  "Applying a slice").
+  "Applying a slice"). Where the change removes every loaded block, it then reads the first screen of the note shown,
+  or of the first note when that one is gone, and waits for it, since there is no block left to draw or to hold the
+  caret. No scroll brings this on, so no frame of one waits.
 
 Everything else is taken in without waiting: a reply is taken in when it has come, at the next `WokenByThread`, frame,
 scroll or other event, whichever is first. A wait of the list above takes in the replies before it too.
@@ -1400,6 +1409,9 @@ note heights put them, and the viewport offset moves by the whole scroll all the
    again in the same frame, and the two would take turns for ever. That happens where the margins between two notes'
    blocks, 200 + 1 + 200 pixels, are taller than a viewport or two, as in an iPhone held sideways with the keyboard
    up (`short-viewport-keeps-the-block-across-the-margins`).
+   While a composition is open, the first and last blocks of the input text stay loaded, and so do those between them.
+   The input text stays as it is until the composition ends, so without them the platform's next change to the
+   composition would find no text and be lost (#694).
 4. **Reads are sent ahead.** The app keeps the scroll speed: the scrolled distance between this frame and the oldest
    frame of the last 100 ms, over the host time between them, and 0 when no host time passed between them, as at
    rest or in a script that does not move the clock. In the direction the viewport moves, it wants laid out blocks
@@ -1448,7 +1460,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1575,6 +1587,14 @@ The search index is `from_version_11.sql`: ticket #136 built it with search, as 
 `block_search` and its three triggers, written as `schema.sql` writes them, then FTS5's `'rebuild'`, which fills
 the index from every block the file holds. Its saved file of version 11 is searched once upgraded, and finds what
 its blocks hold, as is every older saved file.
+
+The kind dash is `from_version_14.sql` (#696), as library file version 15. The kinds a block may hold are in a `CHECK`
+of `blocks`, which SQLite cannot change in place, so the step makes `blocks` again as Phase 2's step makes `notes`: it
+copies the rows out, drops the table, makes it with the new `CHECK`, copies the rows back with their `block_row`, and
+only then makes the index and all 18 triggers on `blocks` again, so that the copying counts, queues, indexes and forgets
+nothing. The search index and the saved anchors name a block by its `block_row`, so both still hold. Its saved file of
+version 14 holds a block of every kind but body, with indents, a checked checkbox, a span, saved heights and an anchor,
+and its test compares every row.
 
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:

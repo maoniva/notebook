@@ -6,6 +6,8 @@ use host_contract::{
 
 use super::{ScrollerChange, ScrollerHost};
 
+mod undo_and_redo;
+
 #[derive(Debug, Default)]
 pub(super) struct TextInputFollowing {
     requests: Vec<TextInputRequest>,
@@ -114,6 +116,11 @@ impl<A: App> ScrollerHost<A> {
     /// What lies under a point of the app area, as the app last drew it.
     pub fn hit_kind(&self, point: Point) -> HitKind {
         self.app.hit_kind(point)
+    }
+
+    /// Whether only paper lies under `point`, so that a press there may move the window.
+    pub fn is_bare_paper(&self, point: Point) -> bool {
+        self.app.is_bare_paper(point)
     }
 
     /// How far from its start the app has the scroll view of the scroller the text input scrolls with, as

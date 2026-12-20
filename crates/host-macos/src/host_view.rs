@@ -15,7 +15,6 @@ use super::application::stop_application;
 use super::host_input::KeysToApp;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, window_growth_of};
 use super::macos_abilities;
-use super::menu_bar::action_of;
 use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
@@ -27,6 +26,8 @@ use host_shared::{FirstUse, FrameLog, WarmUp};
 
 mod following;
 mod input;
+mod menu_bar_items;
+mod mouse;
 mod placing;
 mod warming_up;
 
@@ -101,6 +102,11 @@ define_class!(
             true
         }
 
+        #[unsafe(method(mouseDownCanMoveWindow))]
+        fn mouse_down_can_move_window(&self) -> bool {
+            false
+        }
+
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
             self.press_key(event);
@@ -113,22 +119,22 @@ define_class!(
 
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
-            self.send_mouse(event, PointerPhase::Down, Some(PointerButton::Primary));
+            self.press_mouse(event);
         }
 
         #[unsafe(method(mouseDragged:))]
         fn mouse_dragged(&self, event: &NSEvent) {
-            self.send_mouse(event, PointerPhase::Move, None);
+            self.drag_mouse(event);
         }
 
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
-            self.send_mouse(event, PointerPhase::Up, Some(PointerButton::Primary));
+            self.release_mouse(event);
         }
 
         #[unsafe(method(rightMouseDown:))]
         fn right_mouse_down(&self, event: &NSEvent) {
-            self.send_mouse(event, PointerPhase::Down, Some(PointerButton::Secondary));
+            self.press_secondary_button(event);
         }
 
         #[unsafe(method(rightMouseUp:))]
@@ -168,9 +174,12 @@ define_class!(
 
         #[unsafe(method(menuBarItemChosen:))]
         fn menu_bar_item_chosen(&self, item: &NSMenuItem) {
-            if let Some(action) = action_of(item) {
-                self.with_host(|host, now| host.choose_menu_bar_item(action, now));
-            }
+            self.choose_menu_bar_item(item);
+        }
+
+        #[unsafe(method(validateMenuItem:))]
+        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+            self.menu_bar_item_is_enabled(item)
         }
     }
 
@@ -302,13 +311,6 @@ impl HostContentView {
         content_view
     }
 
-    /// Writes the moment the window is made to the frame log, if there is one.
-    pub fn note_window_opened(&self) {
-        if let Some(frame_log) = self.ivars().running.borrow().timing.frame_log.as_ref() {
-            frame_log.window_opened();
-        }
-    }
-
     /// Tells the app the person asked to close the window, and closes it if the app agrees.
     pub fn request_close(&self) {
         self.with_host(ScrollerHost::request_close);
@@ -385,14 +387,6 @@ impl HostContentView {
         self.follow_app();
         if wants_close {
             self.end_program();
-        }
-    }
-
-    fn note_happening(&self, happening: &str, details: &str) {
-        if let Ok(running) = self.ivars().running.try_borrow()
-            && let Some(frame_log) = running.timing.frame_log.as_ref()
-        {
-            frame_log.happening(happening, details);
         }
     }
 

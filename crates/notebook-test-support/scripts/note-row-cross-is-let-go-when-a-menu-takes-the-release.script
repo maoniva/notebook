@@ -1,0 +1,32 @@
+# A right click while a press holds a note row's cross opens the row's menu, which takes both releases. The press is let
+# go of all the same: once the menu is closed, the mouse back over the cross draws it with no fill.
+note
+  body "Monday"
+note
+  body "Tuesday"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+move pointer to 60 108
+refresh
+expect button "Delete Note" at 214 99, 18 by 18
+press at 223 108
+refresh
+expect drawn in 214 99 18 by 18 rounded rect held fill 214 99 18 by 18 radius 9
+right click at 223 108
+refresh
+release at 223 108
+press key escape
+wait 400 ms
+refresh
+move pointer to 600 400
+refresh
+move pointer to 60 108
+refresh
+move pointer to 223 108
+refresh
+expect drawn in 214 99 18 by 18 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 220.42 105.42 5.16 by 5.16 width 0.66 and no others
+expect note count 2

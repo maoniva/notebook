@@ -1,5 +1,5 @@
 use notebook_editing::{LoadedRun, Patch};
-use notebook_model::{BlockId, NoteId};
+use notebook_model::{BlockId, ListNumbering, NoteId, Selection};
 
 use super::ReadFirst;
 use crate::caret_movement::CaretBlock;
@@ -8,6 +8,8 @@ use crate::caret_movement::CaretBlock;
 pub trait LoadedNotebook {
     /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
     fn run(&self) -> LoadedRun<'_>;
+    /// The list numbering in force before the first block of [`Self::run`], counted from the blocks above it.
+    fn list_numbering_before_run(&self) -> ListNumbering;
     /// The loaded blocks that are laid out, as moving the caret sees them.
     fn caret_blocks(&self) -> Vec<CaretBlock<'_>>;
     /// The notebook's notes in order, each with its block count.
@@ -42,4 +44,7 @@ pub enum StepPatch<'a> {
     NotLoaded,
     /// The patch, ready to apply.
     Ready(&'a Patch),
+    /// The step is the deletion of a note, which changes no block: Undo brings the note back and Redo deletes it
+    /// again, with this selection afterwards.
+    NoteDeletion(Selection),
 }

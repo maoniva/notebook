@@ -1,6 +1,7 @@
 use geometry::Size;
 use host_apple::WindowChange;
 use host_contract::{App, EventOutcome, WindowPlace};
+use host_macos::parts::set_window_chrome_opacity;
 
 use super::DrivenWindow;
 
@@ -31,16 +32,17 @@ impl<A: App> DrivenWindow<A> {
         let _ = self.host.report_window_place(place, self.time);
     }
 
-    pub(super) fn grow_as_the_app_asked(&mut self) {
-        let widened_by: f32 = self
-            .host
-            .take_window_changes()
-            .into_iter()
-            .map(|change| match change {
-                WindowChange::Grow { left, right, .. } => left + right,
-                WindowChange::LeastSize(_) => 0.0,
-            })
-            .sum();
+    pub(super) fn change_window_as_the_app_asked(&mut self) {
+        let mut widened_by = 0.0;
+        for change in self.host.take_window_changes() {
+            match change {
+                WindowChange::Grow { left, right, .. } => widened_by += left + right,
+                WindowChange::ChromeOpacity(opacity) => {
+                    set_window_chrome_opacity(&self.window, opacity);
+                }
+                WindowChange::LeastSize(_) => {}
+            }
+        }
         if widened_by <= 0.0 {
             return;
         }

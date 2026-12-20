@@ -1,0 +1,83 @@
+# The menu bar's Edit menu holds its items with their keys, each disabled while its action can do nothing: Undo and
+# Redo with no step, Cut and the copies with no selection. The host looks at the clipboard itself for the pastes, so
+# one another app fills enables them with no word to the app.
+note
+  body "Eggs"
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+press key end
+refresh
+expect menu bar menu "Edit" holds "Undo" key z for "undo" disabled, "Redo" key shift z for "redo" disabled, separator, "Cut" key x for "cut" disabled, "Copy" key c for "copy" disabled, "Copy as Markdown" key alt c for "copy as markdown" disabled, "Paste" key v for "paste" while clipboard holds "com.maoniva.notebook.fragment" or "text/plain;charset=utf-8", "Paste and Match Style" key alt shift v for "paste and match style" while clipboard holds "text/plain;charset=utf-8", "Select All" key a for "select all", separator, "Find" key f for "search"
+expect menu bar items disabled "Undo", "Redo", "Cut", "Copy", "Copy as Markdown", "Paste", "Paste and Match Style"
+expect menu bar items enabled "Select All", "Find"
+
+# Another app fills the clipboard, of which the app hears nothing: both pastes are enabled, and the key pastes.
+clipboard holds plain text " and milk"
+expect menu bar items enabled "Paste", "Paste and Match Style"
+press key command "v"
+clipboard answers
+refresh
+expect note 1 blocks body "Eggs and milk"
+expect menu bar items enabled "Undo"
+expect menu bar items disabled "Redo", "Cut", "Copy", "Copy as Markdown"
+
+# Each item does what its key does.
+choose menu bar item "Undo"
+expect handled
+expect note 1 blocks body "Eggs"
+expect menu bar items enabled "Redo"
+expect menu bar items disabled "Undo"
+choose menu bar item "Redo"
+expect note 1 blocks body "Eggs and milk"
+expect menu bar items disabled "Redo"
+
+choose menu bar item "Select All"
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 13
+expect menu bar items enabled "Cut", "Copy", "Copy as Markdown"
+press key command "b"
+choose menu bar item "Copy as Markdown"
+clipboard answers
+expect clipboard plain text "**Eggs and milk**"
+choose menu bar item "Copy"
+clipboard answers
+expect clipboard plain text "Eggs and milk"
+choose menu bar item "Cut"
+clipboard answers
+refresh
+expect note 1 blocks body ""
+expect menu bar items disabled "Cut", "Copy", "Copy as Markdown"
+
+choose menu bar item "Paste"
+clipboard answers
+refresh
+expect note 1 blocks body "Eggs and milk" bold 0 to 13
+choose menu bar item "Select All"
+press key command "b"
+press key right
+clipboard holds plain text ", tea\n- one"
+choose menu bar item "Paste and Match Style"
+clipboard answers
+refresh
+expect note 1 blocks body "Eggs and milk, tea", body "- one"
+
+# Typing asks for the menu bar only as what it holds changes: the first character typed fades the sidebars, which View's
+# items then read Show for, and the rest change nothing.
+type " t"
+expect menu bar asked for
+type "w"
+press key left
+refresh
+expect menu bar not asked for
+
+choose menu bar item "Find"
+expect handled
+refresh
+expect text field "Search" is focused
+wait 600 ms
+refresh

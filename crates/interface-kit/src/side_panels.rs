@@ -1,20 +1,18 @@
-use drawing::Colour;
 use geometry::{Point, Rect, Vector};
 use host_contract::{HostRequest, HostTime, ScrollEvent};
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
+use crate::Theme;
 use crate::view_tree::{GroupNumbers, LayerKind, Length, Placing, Style, View, column};
 
 mod buttons;
 mod column;
 mod edge_drag;
-mod panel_drawing;
 mod places;
 mod state;
 mod swipe;
 
 pub use buttons::SidebarButtonDrawing;
-pub use panel_drawing::SidebarPanelDrawing;
 pub use places::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsRoom, SidePanelsSizes, SidePanelsStart,
     SidePanelsSwipe, SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths,
@@ -76,6 +74,11 @@ impl SidePanelsPlace {
     /// that room; any other change of width places the middle part afresh.
     pub fn lay_out(self, room: SidePanelsRoom, time: HostTime) {
         self.change(|state| state.lay_out(room, time));
+    }
+
+    /// Draws the panels' buttons in `theme` from now on, as when the platform's appearance changes.
+    pub fn set_theme(self, theme: Theme) {
+        self.change(|state| state.theme = theme);
     }
 
     /// Follows which sidebars are open: each that changed heads for its goal on the spring, or goes there at once
@@ -153,8 +156,8 @@ impl SidePanelsPlace {
     }
 
     /// Where the button of `side` lies: at the top of the area, inset from its edge, and, where the platform draws the
-    /// window's own buttons over the area, level with them, the left one beside them. It does not move with the
-    /// sidebar.
+    /// window's own buttons over the area, level with them, the left one beside them and the right one as far from the
+    /// right edge as they are from the left. It does not move with the sidebar.
     #[must_use]
     pub fn button_place(self, side: SidebarSide) -> Rect {
         self.state.with(|state| state.button_place(side))
@@ -164,12 +167,6 @@ impl SidePanelsPlace {
     #[must_use]
     pub fn button_drawing(self, side: SidebarSide) -> SidebarButtonDrawing {
         self.state.with(|state| state.button_drawing(side))
-    }
-
-    /// The panel of `side` as its view draws it in its own place, filled with `fill`.
-    #[must_use]
-    pub fn panel_drawing(self, side: SidebarSide, fill: Colour) -> SidebarPanelDrawing {
-        self.state.with(|state| state.panel_drawing(side, fill))
     }
 
     fn change<R>(self, change: impl FnOnce(&mut PanelsState) -> R) -> R {

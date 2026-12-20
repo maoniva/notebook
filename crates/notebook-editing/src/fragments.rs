@@ -1,14 +1,17 @@
 use std::collections::HashMap;
 
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, FragmentError, NoteBlock,
-    OrderKey, Selection, Span, TextPosition,
+    Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, FragmentError, ListNumbering,
+    NoteBlock, OrderKey, Selection, Span, TextPosition,
 };
 
 use crate::across::{Across, plan_replace_across};
 use crate::applying::apply_patch;
 use crate::edit::{FragmentPut, LoadedRun, Patch, PlannedEdit, Refusal};
+use crate::markdown::{MarkdownBlock, markdown_of};
+use crate::markdown_text::markdown_text;
 use crate::note_blocks::{NoteBlocks, rebuilt};
+use crate::plain_text::plain_text_of;
 use crate::plan::caret_in;
 use crate::spans::{spans_after, spans_before, spans_joined};
 
@@ -22,6 +25,85 @@ use crate::spans::{spans_after, spans_before, spans_joined};
 /// Returns [`Refusal::NothingSelected`] for a caret, [`Refusal::BlockNotLoaded`] when an end of the selection is not
 /// in a loaded block, and [`Refusal::OffTheText`] when an end is not on its block's text.
 pub fn lift_fragment(run: LoadedRun<'_>, selection: Selection) -> Result<Fragment, Refusal> {
+    lift_from_place(run, selection).map(|(_, fragment)| fragment)
+}
+
+/// The fragment `selection` covers in the loaded blocks of `run`, as [`lift_fragment`] gives it, and the plain text
+/// written beside it for other apps.
+///
+/// The plain text of part of one block is its text alone, so copying part of a block gives just that text. More blocks
+/// are one line for each block, with a line break between each two: a tab for each step of the block's indent, then for
+/// a list item its head, `• ` for a bullet, `- ` for a dash, its number and `. ` for a numbered item, and `[ ] ` or
+/// `[x] ` for a checkbox list item, unchecked or checked, then its text. Headings and body text have no head, and
+/// formats are not written.
+///
+/// A numbered item's number is the one drawn beside it, counted on from `numbering_before_run`, the list numbering in
+/// force before the first block of `run`.
+///
+/// # Errors
+///
+/// Returns what [`lift_fragment`] does for the same selection.
+pub fn lift_fragment_with_plain_text(
+    run: LoadedRun<'_>,
+    selection: Selection,
+    numbering_before_run: ListNumbering,
+) -> Result<(Fragment, String), Refusal> {
+    let (first_place, fragment) = lift_from_place(run, selection)?;
+    let list_numbers = numbering_before_run
+        .numbers_of(run.blocks)
+        .skip(first_place);
+    let plain_text = plain_text_of(&fragment, list_numbers);
+    Ok((fragment, plain_text))
+}
+
+/// What `selection` covers in the loaded blocks of `run`, written as Markdown.
+///
+/// A large heading starts with `#` and a small one with `##`. A bullet and a dash start with `-`, a numbered item with
+/// its number and `.`, and a checkbox list item with `- [ ]` or `- [x]`. A section break is `***`, and `---` stands
+/// between two notes. List items follow each other line by line, and a blank line stands before and after every other
+/// block, and before an empty list item right under its parent block, which would otherwise underline that block's
+/// text as a heading. A block right under an empty list item follows it with no blank line, which would put it outside
+/// the list. A block under a list item starts where that item's text does, which is what nests it. Spaces at a block's
+/// ends and blank body blocks, which Markdown does not read, are left out, and so is a note with nothing else
+/// selected.
+///
+/// Bold is `**`, italic `*`, strikethrough `~~`, highlight `==` and underline `<u>`. A format leaves out the spaces at
+/// its ends, and formats that overlap are closed and opened again so that each lies inside the other. Where a Markdown
+/// reader would not read a mark, as in the middle of a word beside punctuation, the format is written with the tag
+/// `<b>`, `<i>`, `<s>` or `<mark>` instead. Characters of the text that Markdown would read as marks have a `\` before
+/// them.
+///
+/// Part of one block is its text and formats alone, without what its kind starts with. A numbered item's number is the
+/// one drawn beside it, as in [`lift_fragment_with_plain_text`].
+///
+/// # Errors
+///
+/// Returns what [`lift_fragment`] does for the same selection.
+pub fn lift_markdown(
+    run: LoadedRun<'_>,
+    selection: Selection,
+    numbering_before_run: ListNumbering,
+) -> Result<String, Refusal> {
+    let (first_place, fragment) = lift_from_place(run, selection)?;
+    if let [only] = fragment.blocks()
+        && only.text() != run.blocks[first_place].block.text()
+    {
+        return Ok(markdown_text(only));
+    }
+    let list_numbers = numbering_before_run.numbers_of(run.blocks);
+    let lifted = run.blocks.iter().zip(list_numbers).skip(first_place);
+    Ok(markdown_of(fragment.blocks().iter().zip(lifted).map(
+        |(block, (note_block, list_number))| MarkdownBlock {
+            note: note_block.note,
+            list_number,
+            block,
+            is_section_break: note_block.block.is_section_break()
+                && block.text() == note_block.block.text(),
+        },
+    )))
+}
+
+fn lift_from_place(run: LoadedRun<'_>, selection: Selection) -> Result<(usize, Fragment), Refusal> {
     if selection.is_caret() {
         return Err(Refusal::NothingSelected);
     }
@@ -46,7 +128,9 @@ pub fn lift_fragment(run: LoadedRun<'_>, selection: Selection) -> Result<Fragmen
             part_of(block, from, to)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Fragment::new(lifted).map_err(|FragmentError::NoBlocks| Refusal::NothingSelected)
+    Fragment::new(lifted)
+        .map(|fragment| (start.0, fragment))
+        .map_err(|FragmentError::NoBlocks| Refusal::NothingSelected)
 }
 
 /// The ends of `selection` in notebook order: the one that comes first in the loaded blocks of `run`, then the
