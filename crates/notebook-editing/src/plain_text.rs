@@ -2,10 +2,9 @@ use notebook_model::{Block, Fragment, FragmentBlock, Indent, Kind};
 
 const TAB: char = '\t';
 
-const LIST_HEADS_WRITTEN: [(Kind, &str); 5] = [
+const UNNUMBERED_HEADS_WRITTEN: [(Kind, &str); 4] = [
     (Kind::Bullet, "• "),
     (Kind::Dash, "- "),
-    (Kind::Numbered, "1. "),
     (Kind::Checkbox { checked: false }, "[ ] "),
     (Kind::Checkbox { checked: true }, "[x] "),
 ];
@@ -38,32 +37,35 @@ pub fn kind_of_typed_list_marker(typed: &str) -> Option<Kind> {
         .find_map(|(marker, kind)| (*marker == typed).then_some(*kind))
 }
 
-/// The plain text written beside a fragment for other apps.
-///
-/// A fragment of one block is its text alone, so copying part of a block gives just that text. A fragment of more
-/// blocks is one line for each block, with a line break between each two: a tab for each step of the block's
-/// indent, then for a list item its head, `• ` for a bullet, `- ` for a dash, `1. ` for a numbered item, and `[ ] ` or
-/// `[x] ` for a checkbox list item, unchecked or checked, then its text. Headings and body text have no head, and
-/// formats are not written.
-#[must_use]
-pub fn fragment_plain_text(fragment: &Fragment) -> String {
+pub fn plain_text_of(
+    fragment: &Fragment,
+    list_numbers: impl Iterator<Item = Option<u32>>,
+) -> String {
     match fragment.blocks() {
         [block] => block.text().to_owned(),
         blocks => blocks
             .iter()
-            .map(plain_text_line)
+            .zip(list_numbers)
+            .map(|(block, list_number)| plain_text_line(block, list_number))
             .collect::<Vec<_>>()
             .join("\n"),
     }
 }
 
-fn plain_text_line(block: &FragmentBlock) -> String {
+fn plain_text_line(block: &FragmentBlock, list_number: Option<u32>) -> String {
     let tabs = TAB.to_string().repeat(usize::from(block.indent().get()));
-    let head = LIST_HEADS_WRITTEN
-        .iter()
-        .find(|(kind, _)| *kind == block.kind())
-        .map_or("", |(_, head)| *head);
+    let head = list_number.map_or_else(
+        || unnumbered_head(block.kind()).to_owned(),
+        |list_number| format!("{list_number}. "),
+    );
     format!("{tabs}{head}{}", block.text())
+}
+
+fn unnumbered_head(kind: Kind) -> &'static str {
+    UNNUMBERED_HEADS_WRITTEN
+        .iter()
+        .find(|(written_kind, _)| *written_kind == kind)
+        .map_or("", |(_, head)| *head)
 }
 
 /// The fragment that plain text from another app pastes as, or `None` for empty text.

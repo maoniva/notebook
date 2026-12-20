@@ -1,6 +1,6 @@
 # Copy writes plain text beside the app's own format, for other apps: one line for each block, a tab for each indent,
-# and the heads "• ", "- ", "1. ", "[ ] " and "[x] " for bullet, dash, numbered and checkbox list items. Headings and
-# body text have no head, and formats do not cross.
+# and the heads "• ", "- ", the number drawn and ". ", "[ ] " and "[x] " for bullet, dash, numbered and checkbox
+# list items. Headings and body text have no head, and formats do not cross.
 
 note
   large heading "Plans"
@@ -22,7 +22,7 @@ refresh
 press keys for select all
 press keys for copy
 clipboard answers
-expect clipboard plain text "Plans\n• Bread\n\t• Whole wheat\n- Butter\n1. Call Sam\n\t1. About Friday\n1. Book a table\n[ ] Eggs\n[x] Milk\nLater\nDone."
+expect clipboard plain text "Plans\n• Bread\n\t• Whole wheat\n- Butter\n1. Call Sam\n\t1. About Friday\n2. Book a table\n[ ] Eggs\n[x] Milk\nLater\nDone."
 
 # Part of one block copies as its text alone, with no head. A selection across blocks heads every block it touches,
 # the first included.

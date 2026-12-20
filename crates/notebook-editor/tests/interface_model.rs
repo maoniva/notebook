@@ -7,8 +7,8 @@ use notebook_editor::{
     TextSizeChange, TextSizeSteps, ToolbarShowing, WindowFocus,
 };
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
-    TextOffset, TextPosition, Time,
+    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, ListNumbering, NoteBlock, NoteId,
+    OrderKey, Selection, TextOffset, TextPosition, Time,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
@@ -145,6 +145,10 @@ impl LoadedNotebook for FixedNotebook {
             reaches_start: self.reaches_start,
             reaches_end: self.reaches_end,
         }
+    }
+
+    fn list_numbering_before_run(&self) -> ListNumbering {
+        ListNumbering::default()
     }
 
     fn caret_blocks(&self) -> Vec<CaretBlock<'_>> {

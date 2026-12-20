@@ -32,6 +32,15 @@ impl DerefMut for LoadedBlocks {
 }
 
 impl OpenLibrary {
+    /// The number of each loaded block in its list, or `None` for a block that is not a numbered item.
+    #[must_use]
+    pub fn loaded_list_numbers(&self) -> Vec<Option<u32>> {
+        self.list_numbering_before_loaded
+            .clone()
+            .numbers_of(&self.loaded_blocks)
+            .collect()
+    }
+
     /// The loaded blocks, next to each other in notebook order.
     #[must_use]
     pub fn loaded_blocks(&self) -> &[NoteBlock] {
