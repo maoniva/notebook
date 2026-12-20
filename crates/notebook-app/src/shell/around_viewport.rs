@@ -187,7 +187,7 @@ impl NotebookShell {
             .iter()
             .map(|note_block| note_block.block.id())
             .collect();
-        let kept = self.model.blocks_kept_loaded();
+        let kept = self.blocks_kept_loaded();
         let dropped_above = self.library.unload(Direction::Backward, drop_above, &kept);
         let dropped_below = self.library.unload(Direction::Forward, drop_below, &kept);
         let far_blocks = blocks[..dropped_above]

@@ -1,0 +1,95 @@
+# Composing after scrolling far from a caret whose block is still unsaved puts the text in, though the view goes back to
+# the caret. The input text covers the blocks from the screen to the caret and stays as it is while the composition is
+# open, so the blocks it starts at stay loaded too. Before, the frame after the first composed letter let go of them, the
+# input text read as empty, and the rest of the composition and what it committed were lost.
+
+note
+  body "Note 1, block 1."
+  body "Note 1, block 2."
+  body "Note 1, block 3."
+  body "Note 1, block 4."
+  body "Note 1, block 5."
+  body "Note 1, block 6."
+  body "Note 1, block 7."
+  body "Note 1, block 8."
+  body "Note 1, block 9."
+note
+  body "Note 2, block 1."
+  body "Note 2, block 2."
+  body "Note 2, block 3."
+  body "Note 2, block 4."
+  body "Note 2, block 5."
+  body "Note 2, block 6."
+  body "Note 2, block 7."
+  body "Note 2, block 8."
+  body "Note 2, block 9."
+note
+  body "Note 3, block 1."
+  body "Note 3, block 2."
+  body "Note 3, block 3."
+  body "Note 3, block 4."
+  body "Note 3, block 5."
+  body "Note 3, block 6."
+  body "Note 3, block 7."
+  body "Note 3, block 8."
+  body "Note 3, block 9."
+note
+  body "Note 4, block 1."
+  body "Note 4, block 2."
+  body "Note 4, block 3."
+  body "Note 4, block 4."
+  body "Note 4, block 5."
+  body "Note 4, block 6."
+  body "Note 4, block 7."
+  body "Note 4, block 8."
+  body "Note 4, block 9."
+note
+  body "Note 5, block 1."
+  body "Note 5, block 2."
+  body "Note 5, block 3."
+  body "Note 5, block 4."
+  body "Note 5, block 5."
+  body "Note 5, block 6."
+  body "Note 5, block 7."
+  body "Note 5, block 8."
+  body "Note 5, block 9."
+note
+  body "Note 6, block 1."
+  body "Note 6, block 2."
+  body "Note 6, block 3."
+  body "Note 6, block 4."
+  body "Note 6, block 5."
+  body "Note 6, block 6."
+  body "Note 6, block 7."
+  body "Note 6, block 8."
+  body "Note 6, block 9."
+host linux desktop
+app area 1200 by 360
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+expect caret at note 6 block 9 offset 16
+type " new"
+refresh
+repeat 4 times, scroll 10 lines up, refresh
+input method composes "n"
+refresh
+input method composes "ni"
+refresh
+expect caret at note 6 block 9 offset 22
+input method commits "né"
+refresh
+expect no composing range
+expect note 6 blocks body "Note 6, block 1.", body "Note 6, block 2.", body "Note 6, block 3.", body "Note 6, block 4.", body "Note 6, block 5.", body "Note 6, block 6.", body "Note 6, block 7.", body "Note 6, block 8.", body "Note 6, block 9. newné"
+expect caret at note 6 block 9 offset 23
+
+press keys for undo
+expect note 6 blocks body "Note 6, block 1.", body "Note 6, block 2.", body "Note 6, block 3.", body "Note 6, block 4.", body "Note 6, block 5.", body "Note 6, block 6.", body "Note 6, block 7.", body "Note 6, block 8.", body "Note 6, block 9. new"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+refresh
+wait 400 ms
+refresh
