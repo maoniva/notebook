@@ -928,6 +928,8 @@ HostEventKind::MenuBarItemChosen { action: String }
 - **`key`** is the key that chooses the item with the platform's command modifier held, `n` for ⌘N, and with Shift or
   Alt (Option on the Mac) where it says so. On the Mac the menu bar takes the key before the window does, so the app
   hears the choice and not the key, and acts once; the action is the same.
+  The macOS host gives `AppKit` a key held with Shift as its capital letter: with the small letter and Shift in the
+  mask, ⇧⌘Z and ⌥⇧⌘V went past the menu to the window (seen on the Mac, 20 December 2026).
 - **`enabled`** (#700) greys an item whose action can do nothing. The app knows its own steps and selection, and sends
   the menus again when an item turns from `Always` to `Never` or back. It does not know the clipboard, which another app
   can fill without Notebook hearing of it: an item that pastes names the formats it reads (`WhileClipboardHolds`), and

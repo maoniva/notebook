@@ -111,9 +111,17 @@ fn items_of(menu: &NSMenu) -> Vec<Retained<NSMenuItem>> {
 
 fn show_label_and_key(shown: &NSMenuItem, item: &MenuBarItem) {
     shown.setTitle(&NSString::from_str(&item.label));
-    let character = item.key.map(|key| key.character.to_string());
+    let character = item.key.map(character_matched);
     shown.setKeyEquivalent(&NSString::from_str(&character.unwrap_or_default()));
     shown.setKeyEquivalentModifierMask(item.key.map_or(NSEventModifierFlags::Command, held_with));
+}
+
+fn character_matched(key: MenuBarKey) -> String {
+    if key.shift {
+        key.character.to_uppercase().to_string()
+    } else {
+        key.character.to_string()
+    }
 }
 
 fn held_with(key: MenuBarKey) -> NSEventModifierFlags {
