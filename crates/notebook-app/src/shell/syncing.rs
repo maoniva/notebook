@@ -2,8 +2,8 @@ use host_contract::{
     HostRequest, HostTime, Lifecycle, RequestId, Secrets, ServiceResult, ThreadWaker,
 };
 use notebook_editor::Action;
-use notebook_model::{Selection, TextOffset, TextPosition};
-use notebook_store::{RemoteChange, ReplyWake};
+use notebook_model::{NoteId, Selection, TextOffset, TextPosition};
+use notebook_store::{NotePart, RemoteChange, ReplyWake};
 use notebook_sync_contract::{
     EngineWake, KeyStoreRequest, RemoteChangeNumber, SyncEngine, SyncStatus, ToApp, ToEngine,
 };
@@ -129,6 +129,7 @@ impl NotebookShell {
         let time = self.last_event_time;
         let view = self.view_to_save();
         let kept = self.block_kept_on_screen();
+        let note_shown = kept.and_then(|block| self.note_of_block(block));
         let taken = self
             .library
             .write_remote_change(remote_change, view, self.wall_time(time));
@@ -140,6 +141,7 @@ impl NotebookShell {
             changed_notes: &taken.changed_notes,
         };
         self.lay_out_change(&laid_out, |library, _| library.apply_remote(&taken, kept));
+        self.read_note_where_none_is_loaded(note_shown);
         self.bring_view_up_to_date();
         self.keep_selection_within_its_blocks(time);
         self.requests.push(HostRequest::Frame);
@@ -148,6 +150,17 @@ impl NotebookShell {
             refused: taken.refused,
         });
         self.leave_a_notebook_that_is_gone(time);
+    }
+
+    fn read_note_where_none_is_loaded(&mut self, note_shown: Option<NoteId>) {
+        if !self.library.loaded_blocks().is_empty() {
+            return;
+        }
+        let notes = self.notes();
+        let still_held = notes.iter().find(|note| Some(note.id) == note_shown);
+        if let Some(note) = still_held.or_else(|| notes.first()).map(|note| note.id) {
+            self.take_in_note(note, NotePart::First(self.blocks_per_screen()));
+        }
     }
 
     fn keep_selection_within_its_blocks(&mut self, time: HostTime) {
