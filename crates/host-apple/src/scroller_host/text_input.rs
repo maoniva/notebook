@@ -6,6 +6,8 @@ use host_contract::{
 
 use super::{ScrollerChange, ScrollerHost};
 
+mod undo_and_redo;
+
 #[derive(Debug, Default)]
 pub(super) struct TextInputFollowing {
     requests: Vec<TextInputRequest>,

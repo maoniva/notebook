@@ -13,7 +13,6 @@ use host_shared::{ThreadWakes, offer_thread_working_time_to_time_limit};
 
 mod platform_requests;
 mod text_input;
-mod undo_and_redo;
 
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;

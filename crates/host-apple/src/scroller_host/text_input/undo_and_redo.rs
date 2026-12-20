@@ -1,11 +1,10 @@
 use host_contract::{App, EventOutcome, HostTime, TextCommand, TextInputDocument};
 
-use super::ScrollerHost;
+use crate::ScrollerHost;
 
-/// What the platform's undo manager asks and calls. The app keeps the only history: each answer is the app's text
-/// input document's at that moment, and each call is one command to the app.
 impl<A: App> ScrollerHost<A> {
-    /// Whether what has the keyboard's focus has a step to undo.
+    /// Whether what has the keyboard's focus has a step to undo, as the app's text input document says now: what the
+    /// platform's undo manager answers, so that the app keeps the only history.
     pub fn can_undo(&mut self, now: HostTime) -> bool {
         self.document_says(now, |document| document.has_step_to_undo())
     }

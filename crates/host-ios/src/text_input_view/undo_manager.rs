@@ -7,8 +7,6 @@ use objc2_foundation::{NSObject, NSObjectProtocol, NSUndoManager};
 use super::TextInputView;
 
 define_class!(
-    /// The undo manager UIKit finds at the text input view, for shaking, the three finger gestures and an iPad
-    /// keyboard's undo keys. It holds no history of its own: it asks the app for each answer and sends it each call.
     #[unsafe(super(NSUndoManager, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "HostAppUndoManager"]
@@ -29,11 +27,13 @@ define_class!(
 
         #[unsafe(method(undo))]
         fn undo(&self) {
+            self.note_call("undo");
             self.ask(ScrollerHost::undo);
         }
 
         #[unsafe(method(redo))]
         fn redo(&self) {
+            self.note_call("redo");
             self.ask(ScrollerHost::redo);
         }
     }
@@ -48,6 +48,16 @@ impl AppUndoManager {
         let manager: Retained<Self> = unsafe { msg_send![super(this), init] };
         manager.disableUndoRegistration();
         manager
+    }
+
+    fn note_call(&self, call: &str) {
+        if let Some(scroll_view) = self
+            .ivars()
+            .load()
+            .and_then(|view| view.ivars().scroll_view.load())
+        {
+            scroll_view.note_happening("undo manager called", call);
+        }
     }
 
     fn ask<R>(
