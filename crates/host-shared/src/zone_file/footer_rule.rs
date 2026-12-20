@@ -6,6 +6,8 @@ const SECONDS_IN_A_DAY: i64 = 86_400;
 const SECONDS_IN_AN_HOUR: i32 = 3_600;
 const CHANGE_TIME_UNSAID: i32 = 2 * SECONDS_IN_AN_HOUR;
 const LONGEST_RULE_HOURS: i32 = 167;
+const DAYS_IN_A_COMMON_YEAR: u16 = 365;
+const FIRST_DAY_AFTER_THE_LEAP_DAY: u16 = 60;
 const WEEKDAY_OF_NEW_YEAR_1970: i64 = 4;
 
 #[derive(Clone, Copy, Debug)]
@@ -47,8 +49,11 @@ impl FooterRule {
         let Some(summer) = self.summer else {
             return Vec::new();
         };
-        let first_year = year_of_day(after.div_euclid(SECONDS_IN_A_DAY));
-        let last_year = year_of_day((before - 1).div_euclid(SECONDS_IN_A_DAY));
+        if after >= before {
+            return Vec::new();
+        }
+        let first_year = year_of_day(after.div_euclid(SECONDS_IN_A_DAY)) - 1;
+        let last_year = year_of_day((before - 1).div_euclid(SECONDS_IN_A_DAY)) + 1;
         let mut changes: Vec<TimeZoneOffsetChange> = (first_year..=last_year)
             .flat_map(|year| self.changes_in(summer, year))
             .filter(|change| change.at_unix_seconds > after && change.at_unix_seconds < before)
@@ -57,19 +62,18 @@ impl FooterRule {
         changes
     }
 
-    pub(super) fn offset_seconds_at(self, time: i64) -> i32 {
+    pub(super) fn offset_seconds_at_1970(self) -> i32 {
         let Some(summer) = self.summer else {
             return self.standard_offset_seconds;
         };
-        let year = year_of_day(time.div_euclid(SECONDS_IN_A_DAY));
-        let mut changes: Vec<TimeZoneOffsetChange> = (year - 1..=year)
+        let mut changes: Vec<TimeZoneOffsetChange> = (1968..=1970)
             .flat_map(|year| self.changes_in(summer, year))
             .collect();
         changes.sort_by_key(|change| change.at_unix_seconds);
         changes
             .iter()
             .rev()
-            .find(|change| change.at_unix_seconds <= time)
+            .find(|change| change.at_unix_seconds <= 0)
             .map_or(self.standard_offset_seconds, |change| change.offset_seconds)
     }
 
@@ -113,7 +117,7 @@ impl RuleDay {
                 day
             }
             Self::DayLeavingOutLeapDay(day) => {
-                let past_leap_day = leap && day >= 60;
+                let past_leap_day = leap && day >= FIRST_DAY_AFTER_THE_LEAP_DAY;
                 day_from_civil(year, 1, 1) + i64::from(day) - 1 + i64::from(past_leap_day)
             }
             Self::DayFromZero(day) => day_from_civil(year, 1, 1) + i64::from(day),
@@ -129,7 +133,7 @@ struct RuleReader<'text> {
 impl RuleReader<'_> {
     fn rule(&mut self) -> Option<FooterRule> {
         self.name()?;
-        let standard_offset_seconds = east_of_utc(self.seconds_west_of_utc()?);
+        let standard_offset_seconds = self.offset_east_of_utc()?;
         if self.peek().is_none() {
             return Some(FooterRule {
                 standard_offset_seconds,
@@ -139,7 +143,7 @@ impl RuleReader<'_> {
         self.name()?;
         let offset_seconds = match self.peek() {
             Some(b',') => standard_offset_seconds + SECONDS_IN_AN_HOUR,
-            _ => east_of_utc(self.seconds_west_of_utc()?),
+            _ => self.offset_east_of_utc()?,
         };
         self.expect(b',')?;
         let (starts, starts_at_local_seconds) = self.day_and_time()?;
@@ -186,8 +190,14 @@ impl RuleReader<'_> {
         std::str::from_utf8(digits).ok()?.parse().ok()
     }
 
-    fn seconds_west_of_utc(&mut self) -> Option<i32> {
-        self.time()
+    fn offset_east_of_utc(&mut self) -> Option<i32> {
+        self.time().map(|seconds_west_of_utc| -seconds_west_of_utc)
+    }
+
+    fn day_number(&mut self, days: std::ops::RangeInclusive<u16>) -> Option<u16> {
+        u16::try_from(self.number()?)
+            .ok()
+            .filter(|day| days.contains(day))
     }
 
     fn time(&mut self) -> Option<i32> {
@@ -227,15 +237,9 @@ impl RuleReader<'_> {
             }
             b'J' => {
                 self.place += 1;
-                let day = u16::try_from(self.number()?).ok()?;
-                (1..=365)
-                    .contains(&day)
-                    .then_some(RuleDay::DayLeavingOutLeapDay(day))?
+                RuleDay::DayLeavingOutLeapDay(self.day_number(1..=DAYS_IN_A_COMMON_YEAR)?)
             }
-            _ => {
-                let day = u16::try_from(self.number()?).ok()?;
-                (day <= 365).then_some(RuleDay::DayFromZero(day))?
-            }
+            _ => RuleDay::DayFromZero(self.day_number(0..=DAYS_IN_A_COMMON_YEAR)?),
         };
         let time = if self.expect(b'/').is_some() {
             self.time()?
@@ -244,10 +248,6 @@ impl RuleReader<'_> {
         };
         Some((day, time))
     }
-}
-
-const fn east_of_utc(seconds_west_of_utc: i32) -> i32 {
-    -seconds_west_of_utc
 }
 
 const fn is_leap_year(year: i64) -> bool {
@@ -274,7 +274,12 @@ fn day_from_civil(year: i64, month: u8, day: u8) -> i64 {
 }
 
 fn year_of_day(day: i64) -> i64 {
-    let mut year = 1970 + day.div_euclid(366);
+    let mut year = 1970
+        + if day < 0 {
+            day.div_euclid(365)
+        } else {
+            day / 366
+        };
     while day_from_civil(year + 1, 1, 1) <= day {
         year += 1;
     }

@@ -18,15 +18,15 @@ fn offsets_of(file_name: &str) -> TimeZoneOffsets {
     time_zone_offsets_from_zone_file(&zone_file_bytes(file_name)).expect("the zone file reads")
 }
 
-fn version_2_zone_file_with_an_empty_version_1_block(
-    first_offset: i32,
-    changes: &[(i64, i32)],
+fn made_zone_file(
+    first_offset: Option<i32>,
+    changes: &[TimeZoneOffsetChange],
     footer: &str,
 ) -> Vec<u8> {
-    let mut offsets = vec![first_offset];
-    for (_, offset) in changes {
-        if !offsets.contains(offset) {
-            offsets.push(*offset);
+    let mut offsets: Vec<i32> = first_offset.into_iter().collect();
+    for listed in changes {
+        if !offsets.contains(&listed.offset_seconds) {
+            offsets.push(listed.offset_seconds);
         }
     }
     let header = |changes: usize, time_types: usize| {
@@ -39,13 +39,13 @@ fn version_2_zone_file_with_an_empty_version_1_block(
     };
     let mut bytes = header(0, 0);
     bytes.extend(header(changes.len(), offsets.len()));
-    for (at, _) in changes {
-        bytes.extend(at.to_be_bytes());
+    for listed in changes {
+        bytes.extend(listed.at_unix_seconds.to_be_bytes());
     }
-    for (_, offset) in changes {
+    for listed in changes {
         let time_type = offsets
             .iter()
-            .position(|kept| kept == offset)
+            .position(|kept| *kept == listed.offset_seconds)
             .expect("kept");
         bytes.push(u8::try_from(time_type).expect("few offsets"));
     }
@@ -139,9 +139,9 @@ fn utc_is_the_zone_with_no_offset() {
 
 #[test]
 fn a_file_whose_listed_changes_stop_before_1970_takes_the_offset_at_1970_from_its_footer_rule() {
-    let file = version_2_zone_file_with_an_empty_version_1_block(
-        EASTERN_STANDARD,
-        &[(-622_839_600, EASTERN_SUMMER)],
+    let file = made_zone_file(
+        Some(EASTERN_STANDARD),
+        &[change(-622_839_600, EASTERN_SUMMER)],
         "EST5EDT,M3.2.0,M11.1.0",
     );
 
@@ -154,9 +154,9 @@ fn a_file_whose_listed_changes_stop_before_1970_takes_the_offset_at_1970_from_it
 
 #[test]
 fn a_southern_rule_in_summer_time_on_new_year_1970_starts_on_summer_time() {
-    let file = version_2_zone_file_with_an_empty_version_1_block(
-        SYDNEY_STANDARD,
-        &[(-1_000_000_000, SYDNEY_STANDARD)],
+    let file = made_zone_file(
+        Some(SYDNEY_STANDARD),
+        &[change(-1_000_000_000, SYDNEY_STANDARD)],
         "AEST-10AEDT,M10.1.0,M4.1.0/3",
     );
 
@@ -167,28 +167,28 @@ fn a_southern_rule_in_summer_time_on_new_year_1970_starts_on_summer_time() {
 }
 
 #[test]
-fn a_file_listing_only_the_first_time_there_is_reads_at_once() {
-    for first_time in [-(1_i64 << 59), i64::MIN] {
-        let file = version_2_zone_file_with_an_empty_version_1_block(
-            EASTERN_STANDARD,
-            &[(first_time, EASTERN_STANDARD)],
+fn a_footer_rule_carries_on_from_1970_whatever_time_the_listed_change_is_at() {
+    for (listed_time, changes_carried_on) in [(-(1_i64 << 59), 260), (i64::MIN, 260), (i64::MAX, 0)]
+    {
+        let file = made_zone_file(
+            Some(EASTERN_STANDARD),
+            &[change(listed_time, EASTERN_STANDARD)],
             "EST5EDT,M3.2.0,M11.1.0",
         );
 
         let offsets = time_zone_offsets_from_zone_file(&file).expect("the zone file reads");
 
-        assert_eq!(offsets.first_offset_seconds, EASTERN_STANDARD);
-        assert_eq!(offsets.changes.len(), 260);
+        assert_eq!(
+            offsets.first_offset_seconds, EASTERN_STANDARD,
+            "{listed_time}"
+        );
+        assert_eq!(offsets.changes.len(), changes_carried_on, "{listed_time}");
     }
 }
 
 #[test]
 fn a_footer_rule_kept_in_summer_time_all_year_changes_nothing() {
-    let file = version_2_zone_file_with_an_empty_version_1_block(
-        EASTERN_SUMMER,
-        &[],
-        "XXX3EDT4,0/0,J365/23",
-    );
+    let file = made_zone_file(Some(EASTERN_SUMMER), &[], "XXX3EDT4,0/0,J365/23");
 
     let offsets = time_zone_offsets_from_zone_file(&file).expect("the zone file reads");
 
@@ -197,18 +197,59 @@ fn a_footer_rule_kept_in_summer_time_all_year_changes_nothing() {
 }
 
 #[test]
-fn a_footer_rule_reads_bracketed_names_and_days_counted_either_way() {
-    let istanbul = version_2_zone_file_with_an_empty_version_1_block(0, &[], "<+03>-3");
-    let counted = version_2_zone_file_with_an_empty_version_1_block(0, &[], "AAA0BBB,J60/0,300/0");
+fn a_footer_rule_reads_a_name_in_angle_brackets() {
+    let file = made_zone_file(Some(0), &[], "<+03>-3");
 
-    let istanbul = time_zone_offsets_from_zone_file(&istanbul).expect("the zone file reads");
-    let counted = time_zone_offsets_from_zone_file(&counted).expect("the zone file reads");
+    let offsets = time_zone_offsets_from_zone_file(&file).expect("the zone file reads");
 
-    assert_eq!(istanbul.first_offset_seconds, 10_800);
+    assert_eq!(offsets.first_offset_seconds, 10_800);
+}
+
+#[test]
+fn a_footer_rule_reads_days_with_and_without_the_leap_day() {
+    let file = made_zone_file(Some(0), &[], "AAA0BBB,J60/0,300/0");
+
+    let offsets = time_zone_offsets_from_zone_file(&file).expect("the zone file reads");
+
     assert_eq!(
-        counted.changes[..2],
+        offsets.changes[..2],
         [change(5_097_600, 3_600), change(25_916_400, 0)]
     );
+}
+
+#[test]
+fn a_footer_rule_whose_changes_cross_a_new_year_keeps_them() {
+    let late = made_zone_file(Some(0), &[], "AAA0BBB,J365/30,J100");
+    let early = made_zone_file(Some(0), &[], "AAA0BBB,J1/-30,J200");
+    let long = made_zone_file(Some(0), &[], "AAA0BBB,J365/167,J364/167");
+
+    let late = time_zone_offsets_from_zone_file(&late).expect("the zone file reads");
+    let early = time_zone_offsets_from_zone_file(&early).expect("the zone file reads");
+    let long = time_zone_offsets_from_zone_file(&long).expect("the zone file reads");
+
+    assert_eq!(
+        late.changes[..2],
+        [change(21_600, 3_600), change(8_557_200, 0)]
+    );
+    assert_eq!(early.changes.last(), Some(&change(4_102_336_800, 3_600)));
+    assert_eq!(long.first_offset_seconds, 3_600);
+}
+
+#[test]
+fn of_two_listed_changes_at_one_time_the_later_holds() {
+    let file = made_zone_file(
+        Some(0),
+        &[
+            change(1_000, 3_600),
+            change(2_000, 7_200),
+            change(2_000, 3_600),
+        ],
+        "",
+    );
+
+    let offsets = time_zone_offsets_from_zone_file(&file).expect("the zone file reads");
+
+    assert_eq!(offsets.changes[..], [change(1_000, 3_600)]);
 }
 
 #[test]
@@ -225,11 +266,7 @@ fn a_footer_rule_with_hours_or_days_out_of_range_does_not_read() {
         "EST5EDT,M13.1.0,M11.1.0",
     ] {
         assert_eq!(
-            time_zone_offsets_from_zone_file(&version_2_zone_file_with_an_empty_version_1_block(
-                0,
-                &[],
-                footer
-            )),
+            time_zone_offsets_from_zone_file(&made_zone_file(Some(0), &[], footer)),
             Err(ZoneFileProblem::FooterRuleDoesNotRead),
             "{footer}"
         );
@@ -260,12 +297,22 @@ fn a_zone_file_cut_short_does_not_read() {
 
 #[test]
 fn a_change_to_an_offset_the_file_does_not_hold_does_not_read() {
-    let mut file = version_2_zone_file_with_an_empty_version_1_block(0, &[(1_000, 3_600)], "");
-    let time_type_place = 44 + 44 + 8;
-    file[time_type_place] = 7;
+    let mut file = made_zone_file(Some(0), &[change(1_000, 3_600)], "");
+    file[96] = 7;
 
     assert_eq!(
         time_zone_offsets_from_zone_file(&file),
         Err(ZoneFileProblem::NoSuchOffset)
     );
+}
+
+#[test]
+fn a_file_that_names_no_offset_does_not_read_whatever_its_footer() {
+    for footer in ["", "AAA-3"] {
+        assert_eq!(
+            time_zone_offsets_from_zone_file(&made_zone_file(None, &[], footer)),
+            Err(ZoneFileProblem::NoSuchOffset),
+            "{footer}"
+        );
+    }
 }
