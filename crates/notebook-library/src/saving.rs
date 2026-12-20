@@ -12,6 +12,7 @@ use notebook_store::{
 use crate::open_library::OpenNotebook;
 
 mod changes;
+mod removals;
 
 use changes::Changes;
 
@@ -268,11 +269,6 @@ impl Saving {
 
     pub fn holds(&self, block: BlockId) -> bool {
         self.change_of(block).is_some()
-    }
-
-    /// Whether the last change to `block` that is unsaved, or sent and not answered yet, removes it.
-    pub fn removes(&self, block: BlockId) -> bool {
-        self.change_of(block).is_some_and(Option::is_none)
     }
 
     fn change_of(&self, block: BlockId) -> Option<&Option<NoteBlock>> {

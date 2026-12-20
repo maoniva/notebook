@@ -26,7 +26,9 @@ impl OpenLibrary {
         let brings_blocks = awaited.brings_blocks();
         match (awaited, reply.answer) {
             (AwaitedAnswer::Saved, answer) => {
-                self.forget_stored_past_removed();
+                if answer.is_ok() {
+                    self.forget_stored_past_removed();
+                }
                 self.saving.take_in_answer(reply.request_number, &answer);
             }
             (AwaitedAnswer::RemoteChange, answer) => self.take_in_remote_written(answer),
@@ -126,7 +128,15 @@ impl OpenLibrary {
         });
     }
 
-    pub(crate) fn read_from(&self, direction: Direction, edge: BlockId) -> BlockId {
+    pub(crate) fn next_read_from(&self, direction: Direction) -> Option<BlockId> {
+        let edge = match direction {
+            Direction::Forward => self.loaded_blocks.last().filter(|_| !self.reaches_end),
+            Direction::Backward => self.loaded_blocks.first().filter(|_| !self.reaches_start),
+        }?;
+        Some(self.read_from(direction, edge.block.id()))
+    }
+
+    fn read_from(&self, direction: Direction, edge: BlockId) -> BlockId {
         let past = match direction {
             Direction::Forward => self.stored_past_end,
             Direction::Backward => self.stored_past_start,
@@ -135,7 +145,7 @@ impl OpenLibrary {
             .map_or(edge, |past| past.stored)
     }
 
-    pub(crate) fn forget_stored_past_removed(&mut self) {
+    fn forget_stored_past_removed(&mut self) {
         for past in [&mut self.stored_past_start, &mut self.stored_past_end] {
             past.take_if(|past| self.saving.removes(past.stored));
         }

@@ -188,22 +188,20 @@ impl OpenLibrary {
     /// yet, such as a new note's, is saved first, so that storage reads from a block it holds. With any other
     /// change unsaved it saves nothing, so a caller that took a note out or put one back saves before it asks.
     pub fn read_more(&mut self, direction: Direction, count: u32) {
-        let reading_there = self.is_reading_more(direction);
-        let edge = match direction {
-            Direction::Forward => self.loaded_blocks.last().filter(|_| !self.reaches_end),
-            Direction::Backward => self.loaded_blocks.first().filter(|_| !self.reaches_start),
-        };
-        let Some(edge) = edge.map(|note_block| note_block.block.id()) else {
+        if let Some(from) = self.next_read_from(direction)
+            && self.saving.has_sent_removal(from)
+        {
+            self.wait_for_replies();
+        }
+        let Some(from) = self.next_read_from(direction) else {
             return;
         };
-        if reading_there || count == 0 {
+        if self.is_reading_more(direction) || count == 0 {
             return;
         }
-        if self.saving.holds(self.read_from(direction, edge)) {
+        if self.saving.holds(from) && !self.saving.removes(from) {
             self.send_unsaved_save();
-            self.forget_stored_past_removed();
         }
-        let from = self.read_from(direction, edge);
         let request = BlocksRequest {
             from,
             direction,
