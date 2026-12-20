@@ -175,7 +175,11 @@ fn empty_calendar(now: notebook_model::Time) -> CalendarShown {
         written: None,
     };
     CalendarShown {
-        content: crate::note_actions::written_date_calendar(dates, now),
+        content: crate::note_actions::written_date_calendar(
+            dates,
+            now,
+            &notebook_model::TimeZone::UTC,
+        ),
         from: geometry::Rect::new(
             geometry::Point::new(0.0, 0.0),
             geometry::Size::new(0.0, 0.0),

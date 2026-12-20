@@ -1,6 +1,6 @@
 use notebook_editor::DatesRead;
 use notebook_info_sidebar::date_words;
-use notebook_model::Time;
+use notebook_model::{Time, TimeZone};
 
 const NOW: Time = Time::from_unix_millis(1_795_338_000_000);
 
@@ -27,7 +27,14 @@ fn a_relative_date_says_how_long_ago_in_its_largest_whole_unit() {
         -30,
     ]
     .into_iter()
-    .map(|seconds| date_words(before_now(seconds), NOW, DatesRead::Relative))
+    .map(|seconds| {
+        date_words(
+            before_now(seconds),
+            NOW,
+            &TimeZone::UTC,
+            DatesRead::Relative,
+        )
+    })
     .collect();
     assert_eq!(
         words,
@@ -59,7 +66,7 @@ fn a_full_date_leaves_out_the_year_of_now() {
         Time::from_unix_millis(1_709_164_800_000),
     ]
     .into_iter()
-    .map(|date| date_words(date, NOW, DatesRead::Full))
+    .map(|date| date_words(date, NOW, &TimeZone::UTC, DatesRead::Full))
     .collect();
     assert_eq!(
         words,

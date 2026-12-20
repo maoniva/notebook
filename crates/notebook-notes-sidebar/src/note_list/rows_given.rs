@@ -1,16 +1,17 @@
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
-use notebook_model::{NoteOrder, NoteSummary, Time};
+use notebook_model::{NoteOrder, NoteSummary, Time, TimeZone};
 
 use super::NoteList;
 use super::note_row::{NoteRow, ROWS_REVISIONS, note_list_row, row_width_in};
 use crate::note_list_rows::NoteListRows;
-use crate::row_date::{day_of, row_date_in_order};
+use crate::row_date::row_date_in_order;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 struct RowsLook {
     note_order: NoteOrder,
+    time_zone: TimeZone,
     day: i64,
     width: f32,
     deleted: bool,
@@ -49,30 +50,33 @@ impl NoteList {
         rows: NoteListRows<'_>,
         note_order: NoteOrder,
         now: Time,
+        time_zone: &TimeZone,
     ) {
         let look = RowsLook {
             note_order,
-            day: day_of(now),
+            time_zone: time_zone.clone(),
+            day: time_zone.day_of(now),
             width: self.region_and_rooms().map_or(0.0, |(region, _)| {
                 row_width_in(region.size.width, &self.theme)
             }),
             deleted: rows.are_deleted(),
         };
-        let changed =
-            if self.rows_given.look == Some(look) && self.rows_given.are_of_the_notes_of(rows) {
-                self.work_out_rows_of_changed_notes(rows, look, now)
-            } else {
-                self.work_out_every_row(rows, look, now)
-            };
+        let changed = if self.rows_given.look.as_ref() == Some(&look)
+            && self.rows_given.are_of_the_notes_of(rows)
+        {
+            self.work_out_rows_of_changed_notes(rows, &look, now)
+        } else {
+            self.work_out_every_row(rows, &look, now)
+        };
         self.rows_given.look = Some(look);
         if changed {
             self.rows_revision = ROWS_REVISIONS.fetch_add(1, Ordering::Relaxed);
         }
     }
 
-    fn row_of(&mut self, note: &NoteSummary, look: RowsLook, now: Time) -> NoteRow {
+    fn row_of(&mut self, note: &NoteSummary, look: &RowsLook, now: Time) -> NoteRow {
         self.rows_given.worked_out += 1;
-        let second_line = row_date_in_order(note, look.note_order, now);
+        let second_line = row_date_in_order(note, look.note_order, now, &look.time_zone);
         NoteRow::new(
             note_list_row(note.id, note.preview.as_deref(), second_line, look.deleted),
             look.width,
@@ -83,7 +87,7 @@ impl NoteList {
     fn work_out_rows_of_changed_notes(
         &mut self,
         rows: NoteListRows<'_>,
-        look: RowsLook,
+        look: &RowsLook,
         now: Time,
     ) -> bool {
         let mut any_new = false;
@@ -107,7 +111,7 @@ impl NoteList {
         any_new
     }
 
-    fn work_out_every_row(&mut self, rows: NoteListRows<'_>, look: RowsLook, now: Time) -> bool {
+    fn work_out_every_row(&mut self, rows: NoteListRows<'_>, look: &RowsLook, now: Time) -> bool {
         let before = std::mem::take(&mut self.rows);
         let keys_before: Vec<u64> = before.iter().map(|row| row.row.key).collect();
         let mut kept: HashMap<u64, NoteRow> =

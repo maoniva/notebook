@@ -4,7 +4,7 @@ use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
 use interface_kit::{ListRooms, RowGlide, RowReveal, Theme};
 use notebook_editor::Action;
-use notebook_model::{NoteId, NoteOrder, NotebookId, Time};
+use notebook_model::{NoteId, NoteOrder, NotebookId, Time, TimeZone};
 use std::sync::atomic::Ordering;
 
 use text_layout::Fonts;
@@ -253,14 +253,15 @@ impl NoteList {
         })
     }
 
-    /// Gives the list its rows, one for each of `rows`, with the dates of `note_order` as they read at `now`, and lays
-    /// out what an empty list says. A row of the notebook's notes has an action that deletes its note, shown under the
-    /// mouse; a row of Recently Deleted has Restore and Delete Permanently. While it is searched it keeps no rows: its
-    /// views draw the notes found from the search's worker value.
+    /// Gives the list its rows, one for each of `rows`, with the dates of `note_order` as they read at `now` in
+    /// `time_zone`, and lays out what an empty list says. A row of the notebook's notes has an action that deletes
+    /// its note, shown under the mouse; a row of Recently Deleted has Restore and Delete Permanently. While it is
+    /// searched it keeps no rows: its views draw the notes found from the search's worker value.
     pub fn give_rows(
         &mut self,
         (rows, note_order): (NoteListRows<'_>, NoteOrder),
         now: Time,
+        time_zone: &TimeZone,
         fonts: &mut Fonts,
     ) {
         if self.shows_deleted != rows.are_deleted() {
@@ -281,7 +282,7 @@ impl NoteList {
             self.lay_out_words(fonts);
             return;
         }
-        self.work_out_rows(rows, note_order, now);
+        self.work_out_rows(rows, note_order, now, time_zone);
         self.lay_out_words(fonts);
     }
 

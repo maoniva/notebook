@@ -157,6 +157,7 @@ impl NotebookShell {
             from,
             by_key,
             now: self.wall_time(self.last_event_time),
+            time_zone: self.time_zone.clone(),
         };
         let overlay = match opened {
             OpenedActions::Menu => NoteActionsOverlay::menu(opening, dates),

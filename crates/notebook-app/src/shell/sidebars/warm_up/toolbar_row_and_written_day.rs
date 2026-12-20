@@ -106,6 +106,7 @@ impl NotebookShell {
             from,
             by_key: true,
             now: self.wall_time(time),
+            time_zone: self.time_zone.clone(),
         };
         let dates = NoteDates {
             created: header.created,

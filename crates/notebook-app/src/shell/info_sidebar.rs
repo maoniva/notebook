@@ -101,6 +101,7 @@ impl NotebookShell {
             shown: place.shown,
             pin_top: PIN_TOP_WITH_A_MOUSE,
             now: self.wall_time(time),
+            time_zone: self.time_zone.clone(),
             dates_read: self.model.dates_read(),
             theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
             opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
@@ -127,15 +128,31 @@ impl NotebookShell {
     /// field with the look last placed for a frame and what is open over a note's Note Actions button, cloning neither.
     #[must_use]
     pub fn info_sidebar_look_is(&self, look: &InfoSidebarLook) -> bool {
+        let InfoSidebarLook {
+            content,
+            shown,
+            pin_top,
+            now,
+            time_zone,
+            dates_read,
+            theme,
+            opacity,
+            strip_paper,
+            note_actions,
+            note_count,
+        } = look;
         let placed = &self.sidebars.info_sidebar_look;
-        look.note_actions == self.sidebars.note_actions
-            && InfoSidebarLook {
-                note_actions: None,
-                ..*look
-            } == InfoSidebarLook {
-                note_actions: None,
-                ..*placed
-            }
+        *note_actions == self.sidebars.note_actions
+            && *content == placed.content
+            && *shown == placed.shown
+            && *pin_top == placed.pin_top
+            && *now == placed.now
+            && *time_zone == placed.time_zone
+            && *dates_read == placed.dates_read
+            && *theme == placed.theme
+            && *opacity == placed.opacity
+            && *strip_paper == placed.strip_paper
+            && *note_count == placed.note_count
     }
 
     pub(super) fn info_sidebar_shows(&self) -> bool {
