@@ -68,11 +68,6 @@ CREATE TABLE saved_viewport_anchors (
     CHECK ((height_above_in_note IS NULL) = (environment_row IS NULL))
 ) STRICT;
 
-CREATE TABLE saved_text_size (
-    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
-    text_size INTEGER NOT NULL CHECK (text_size > 0)
-) STRICT;
-
 CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
     UPDATE notes SET block_count = block_count + 1, text_bytes = text_bytes + length(CAST(NEW.text AS BLOB)),
         large_heading_count = large_heading_count + (NEW.kind = 1),
@@ -219,7 +214,7 @@ CREATE TRIGGER block_search_after_block_changed AFTER UPDATE OF text ON blocks W
 END;
 
 CREATE TABLE unsynced_changes (
-    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 2),
+    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 3),
     id BLOB NOT NULL CHECK (length(id) = 16),
     change_number INTEGER NOT NULL,
     PRIMARY KEY (content_kind, id)
@@ -304,3 +299,44 @@ CREATE TABLE file_parts (
     name TEXT PRIMARY KEY,
     version INTEGER NOT NULL
 ) STRICT;
+
+CREATE TABLE synced_settings (
+    notebook_row INTEGER REFERENCES notebooks (notebook_row) ON DELETE CASCADE,
+    setting TEXT NOT NULL CHECK (length(setting) BETWEEN 1 AND 64),
+    platform TEXT NOT NULL CHECK (length(platform) <= 16),
+    value ANY CHECK (typeof(value) IN ('null', 'integer', 'text')),
+    changed INTEGER NOT NULL
+) STRICT;
+
+CREATE UNIQUE INDEX synced_settings_by_holder ON synced_settings (ifnull(notebook_row, 0), setting, platform);
+
+CREATE TABLE device_settings (
+    notebook_row INTEGER REFERENCES notebooks (notebook_row) ON DELETE CASCADE,
+    setting TEXT NOT NULL CHECK (length(setting) BETWEEN 1 AND 64),
+    value ANY NOT NULL CHECK (typeof(value) IN ('integer', 'text'))
+) STRICT;
+
+CREATE UNIQUE INDEX device_settings_by_holder ON device_settings (ifnull(notebook_row, 0), setting);
+
+CREATE TABLE settings_kept_on_device (
+    setting TEXT PRIMARY KEY
+) STRICT, WITHOUT ROWID;
+
+CREATE TRIGGER synced_setting_change_queued_on_insert AFTER INSERT ON synced_settings BEGIN
+    INSERT INTO unsynced_changes (content_kind, id, change_number)
+        VALUES (iif(NEW.notebook_row IS NULL, 3, 0),
+            ifnull((SELECT id FROM notebooks WHERE notebook_row = NEW.notebook_row), zeroblob(16)),
+            (SELECT next_change_number FROM unsynced_change_numbers))
+        ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number;
+    UPDATE unsynced_change_numbers SET next_change_number = next_change_number + 1;
+END;
+
+CREATE TRIGGER synced_setting_change_queued_on_update AFTER UPDATE OF value, changed ON synced_settings
+    WHEN OLD.value IS NOT NEW.value OR OLD.changed IS NOT NEW.changed BEGIN
+    INSERT INTO unsynced_changes (content_kind, id, change_number)
+        VALUES (iif(NEW.notebook_row IS NULL, 3, 0),
+            ifnull((SELECT id FROM notebooks WHERE notebook_row = NEW.notebook_row), zeroblob(16)),
+            (SELECT next_change_number FROM unsynced_change_numbers))
+        ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number;
+    UPDATE unsynced_change_numbers SET next_change_number = next_change_number + 1;
+END;

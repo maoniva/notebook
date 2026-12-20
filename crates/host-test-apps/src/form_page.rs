@@ -1,6 +1,7 @@
 use interface_kit::{
-    Alignment, Length, Role, Style, TextFieldEvents, TextFieldLook, TextFieldShape, View, button,
-    form, form_group, form_row, form_row_across, shown_when, text_field,
+    Alignment, ChoiceSegment, Length, Role, Style, TextFieldEvents, TextFieldLook, TextFieldShape,
+    TextLook, View, button, choice, column, form, form_group, form_row, form_row_across,
+    shown_when, text, text_field,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -51,10 +52,41 @@ fn nickname_row(field_width: f32) -> View<ControlsAction> {
     )
 }
 
-/// The form page: the kit's form of two groups. "Profile" holds a row "Name" with a text field, a row "More" with a
+const SIZE_WORDS: [&str; 3] = ["Small", "Medium", "Large"];
+
+fn size_choice(size_chosen: Reactive<usize>) -> View<ControlsAction> {
+    form_row(
+        "Size",
+        choice(
+            "size choice",
+            "Size",
+            size_chosen,
+            vec![
+                size_segment("small segment", 0),
+                size_segment("medium segment", 1),
+                size_segment("large segment", 2),
+            ],
+        ),
+    )
+}
+
+const fn size_segment(name: &'static str, index: usize) -> ChoiceSegment<ControlsAction> {
+    ChoiceSegment {
+        name,
+        words: SIZE_WORDS[index],
+        action: ControlsAction::SizeChosen(index),
+    }
+}
+
+/// The form page: the kit's form of three groups. "Profile" holds a row "Name" with a text field, a row "More" with a
 /// button that shows or hides the row "Nickname", with a text field, below it. "Layout" holds a row "Wide" with a
 /// button 300 wide, which goes below its label in a narrow room, and a button "Across" across the whole width.
-pub fn form_page(nickname_shown: Reactive<bool>) -> View<ControlsAction> {
+/// "Choice" holds a row "Size" with a choice of "Small", "Medium" and "Large". Below the form, words read back the size
+/// chosen, as "Chosen Medium".
+pub fn form_page(
+    nickname_shown: Reactive<bool>,
+    size_chosen: Reactive<usize>,
+) -> View<ControlsAction> {
     let more_words = derived("more button words", move || {
         if nickname_shown.get() {
             "Hide Nickname".to_owned()
@@ -62,7 +94,16 @@ pub fn form_page(nickname_shown: Reactive<bool>) -> View<ControlsAction> {
             "Show Nickname".to_owned()
         }
     });
-    form((
+    let chosen_words = derived("chosen size words", move || {
+        format!(
+            "Chosen {}",
+            SIZE_WORDS.get(size_chosen.get()).unwrap_or(&"Nothing")
+        )
+    });
+    let read_back = text(TextLook::WORDS, chosen_words)
+        .named("chosen size words")
+        .describe(Role::Text, chosen_words);
+    let groups = form((
         form_group(
             "Profile",
             (
@@ -98,5 +139,7 @@ pub fn form_page(nickname_shown: Reactive<bool>) -> View<ControlsAction> {
                 ),
             ),
         ),
-    ))
+        form_group("Choice", (size_choice(size_chosen),)),
+    ));
+    column((groups, read_back))
 }

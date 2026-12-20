@@ -23,9 +23,9 @@ mod requests;
 mod rows;
 mod save;
 mod search;
+mod settings;
 mod sidebars;
 mod storage;
-mod text_size;
 mod walk;
 mod window_place;
 

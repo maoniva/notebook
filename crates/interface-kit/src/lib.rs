@@ -34,6 +34,7 @@ mod bar_views;
 mod calendar;
 mod calendar_panel;
 mod centring;
+mod choice;
 mod continuous_corner;
 mod describing;
 mod dialog;
@@ -69,6 +70,7 @@ pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
 pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
 pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
+pub use choice::{ChoiceSegment, choice};
 pub use continuous_corner::continuous_corner_path;
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,

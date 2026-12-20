@@ -21,8 +21,8 @@ use crate::remote_change::{make_remote_blocks_table, write_remote_change};
 use crate::requests::{StorageAnswer, StorageRequest};
 use crate::save::write_save;
 use crate::search::search;
+use crate::settings::read_settings;
 use crate::sidebars::read_sidebars;
-use crate::text_size::read_text_size;
 use crate::window_place::read_window_place;
 
 const IDLE_AFTER: Duration = Duration::from_millis(50);
@@ -343,9 +343,7 @@ fn answer<D: Database>(
             *library = None;
             Ok(StorageAnswer::Closed)
         }
-        StorageRequest::ReadTextSize => {
-            Ok(StorageAnswer::TextSize(read_text_size(open(library)?)?))
-        }
+        StorageRequest::ReadSettings => Ok(StorageAnswer::Settings(read_settings(open(library)?)?)),
         StorageRequest::ReadSidebars => Ok(StorageAnswer::Sidebars(read_sidebars(open(library)?)?)),
         StorageRequest::ReadChoices => Ok(StorageAnswer::Choices(read_choices(open(library)?)?)),
         StorageRequest::ReadAtLaunch(launch) => {

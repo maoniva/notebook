@@ -280,6 +280,29 @@ fn a_call_of_the_kits_later_set_up_in_a_scope_fails() {
 }
 
 #[test]
+fn a_call_of_the_kits_key_function_that_reads_other_values_fails() {
+    let outcome = check_screen_file(
+        "handle_escapes_kit_on_key",
+        "pub fn set_up(view: View<u8>) -> View<u8> {\n    \
+         view.on_key_for_kit(|_| None)\n}\n",
+    );
+
+    assert_eq!(
+        outcome.output,
+        [
+            AT,
+            "2 calls `on_key_for_kit`, which only the kit calls",
+            RULE_WORDS,
+            "handle-escapes: 1 failure\n",
+            NOT_CHECKED,
+            ALLOW_HINT,
+        ]
+        .concat()
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
 fn a_call_of_the_kits_own_constructors_or_its_untracked_read_fails() {
     let outcome = check_screen_file(
         "handle_escapes_kit_constructors",

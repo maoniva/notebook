@@ -1,4 +1,7 @@
-use notebook_model::{Block, NoteBlock, NotebookId, OrderKey, Time};
+use notebook_model::{
+    Block, DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, NoteBlock, NotebookId,
+    OrderKey, SettingValue, SettingWrites, SettingsHolder, Time,
+};
 use notebook_store::{
     ChangeNumber, Content, ContentId, MeasuredEnvironment, NoteHeight, NotebookToPut,
     PartTransaction, QueuedChange, Save, StorageAnswer, StorageRequest, StoreError, StoredContent,
@@ -140,7 +143,18 @@ fn what_a_device_keeps_for_itself_queues_nothing() {
                 distance_below_viewport_top: 4,
                 height_above_in_note: Some(30),
             }),
-            text_size: Some(19),
+            settings: SettingWrites {
+                device: vec![DeviceSettingWrite::Put(DeviceSettingRow {
+                    holder: SettingsHolder::Library,
+                    setting: "text_size".to_owned(),
+                    value: SettingValue::Number(19),
+                })],
+                kept_on_device: vec![KeptOnDeviceWrite {
+                    setting: "text_size".to_owned(),
+                    kept: true,
+                }],
+                ..SettingWrites::default()
+            },
             ..Save::default()
         },
     );

@@ -103,7 +103,7 @@ fn a_part_of_a_newer_number_than_the_programs_refuses_the_file() {
         "the library file holds the part trying at version 2, newer than version 1, the newest this app reads"
     );
     assert_eq!(
-        asker.ask(StorageRequest::ReadTextSize),
+        asker.ask(StorageRequest::ReadSettings),
         Err(StoreError::NotOpen)
     );
     asker.close();

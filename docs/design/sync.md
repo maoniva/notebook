@@ -387,7 +387,7 @@ table.
 
 ```sql
 CREATE TABLE unsynced_changes (
-    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 2),
+    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 3),
     id BLOB NOT NULL CHECK (length(id) = 16),
     change_number INTEGER NOT NULL,
     PRIMARY KEY (content_kind, id)

@@ -58,6 +58,7 @@ pub struct QueuedChange {
 const NOTEBOOK_KIND: i64 = 0;
 const NOTE_KIND: i64 = 1;
 const BLOCK_KIND: i64 = 2;
+const LIBRARY_SETTINGS_KIND: i64 = 3;
 
 pub fn kind_and_id(content: ContentId) -> (i64, Value) {
     match content {
@@ -336,17 +337,18 @@ pub fn read_notebook_notes(
 }
 
 /// Up to `count` rows of the change queue whose number is after `after`, oldest first, each with what it names as
-/// stored now.
+/// stored now. The library's settings, content kind 3, are passed over, since nothing sends them yet.
 pub fn read_change_queue(
     database: &mut impl Database,
     after: ChangeNumber,
     count: u32,
 ) -> Result<Vec<QueuedChange>, StoreError> {
     let rows = database.run(
-        "SELECT content_kind, id, change_number FROM unsynced_changes WHERE change_number > :after \
-         ORDER BY change_number LIMIT :count",
+        "SELECT content_kind, id, change_number FROM unsynced_changes \
+         WHERE change_number > :after AND content_kind <> :library_settings_kind ORDER BY change_number LIMIT :count",
         &[
             (":after", Value::Integer(after.0)),
+            (":library_settings_kind", Value::Integer(LIBRARY_SETTINGS_KIND)),
             (":count", number_value(count)),
         ],
     )?;
