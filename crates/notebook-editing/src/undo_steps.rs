@@ -233,8 +233,8 @@ fn cut_redo(undone: &mut Vec<UndoStep>, touched: impl Fn(&UndoStep) -> bool) -> 
 ///
 /// A step whose edits cancel out is dropped, and the steps that could be redone before it are back. So are the two
 /// steps of a single character typed or composed and then deleted, a letter with its accents or an emoji of several
-/// code points among them, unless dropping a later step, Undo or Redo made the character's step the latest again.
-/// Longer text typed in one edit and then deleted stays two steps, since Undo brings the text back. Of letters typed as
+/// code points among them, unless cancelling a later step, Undo or Redo made the character's step the latest again.
+/// Longer text typed in one step and then deleted stays two steps, since Undo brings the text back. Of letters typed as
 /// steps of their own and then deleted, Undo brings back all but the last. A Return taken back and a character deleted
 /// and then typed again stay two steps.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -252,7 +252,7 @@ impl UndoSteps {
     /// Records a planned edit that was applied at `time`, joining it to the open undo step or starting a new one, and
     /// drops the steps that could be redone. When the edit cancels the open step out, or deletes the one character
     /// the latest step typed, it records nothing: the latest step goes, and the steps that could be redone before it
-    /// are back. A step that dropping a later one, Undo or Redo made the latest again is not dropped for its
+    /// are back. A step that cancelling a later one, Undo or Redo made the latest again is not dropped for its
     /// character.
     pub fn record(&mut self, planned: PlannedEdit, joining: StepJoining, time: Time) {
         let undone_before = std::mem::take(&mut self.undone);
@@ -302,13 +302,12 @@ impl UndoSteps {
         let Some(latest) = self.done.back() else {
             return false;
         };
-        let earlier = &latest.step;
         let deletes_the_character_typed = joining == StepJoining::Deleting
             && !latest.made_latest_again
-            && !earlier.adds_or_removes_notes()
-            && earlier.puts_in_one_character();
+            && !latest.step.adds_or_removes_notes()
+            && latest.step.puts_in_one_character();
         if !(joins_open_step || deletes_the_character_typed)
-            || !earlier.joined(step).changes_nothing()
+            || !latest.step.joined(step).changes_nothing()
         {
             return false;
         }
@@ -320,7 +319,6 @@ impl UndoSteps {
     }
 
     fn mark_step_made_latest_again(&mut self) {
-        self.undone_before_latest.clear();
         if let Some(latest) = self.done.back_mut() {
             latest.made_latest_again = true;
         }
@@ -373,13 +371,15 @@ impl UndoSteps {
         if let Some(done) = self.done.pop_back() {
             self.undone.push(done.step);
         }
+        self.undone_before_latest.clear();
         self.mark_step_made_latest_again();
     }
 
     /// Lets go of the steps that could no longer be undone or redone once `note` is removed with no undo step, as a
     /// blank note is when it is left. A step that changes that note alone goes, and the others are still whole,
     /// since it changed no block of theirs. A step that changes it and other notes goes with every step before it,
-    /// since those were recorded on blocks that step changed.
+    /// since those were recorded on blocks that step changed. The steps to redo that would come back if the latest step
+    /// were cancelled go too.
     pub fn forget_note(&mut self, note: NoteId) {
         self.undone_before_latest.clear();
         let reaches_others = |step: &UndoStep| {
@@ -444,8 +444,11 @@ impl UndoSteps {
     pub fn redone(&mut self) {
         self.end_step();
         if let Some(step) = self.undone.pop() {
-            self.done.push_back(DoneStep::recorded(step));
+            self.done.push_back(DoneStep {
+                step,
+                made_latest_again: true,
+            });
         }
-        self.mark_step_made_latest_again();
+        self.undone_before_latest.clear();
     }
 }

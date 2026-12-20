@@ -520,3 +520,32 @@ fn a_character_typed_and_deleted_leaves_no_step_though_a_remote_change_cut_an_ol
 
     assert_eq!(steps.step_to_undo(), None);
 }
+
+#[test]
+fn a_character_typed_and_deleted_leaves_no_step_though_a_later_step_was_forgotten_with_its_note() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "a"), StepJoining::Typing, at(0));
+    let mut in_another_note = changed(2, "", "b");
+    in_another_note.patch.put[0].note = note(2);
+    in_another_note.inverse.put[0].note = note(2);
+    steps.record(in_another_note, StepJoining::Alone, at(0));
+    steps.forget_note(note(2));
+    steps.record(changed(1, "a", ""), StepJoining::Deleting, at(600));
+
+    assert_eq!(steps.step_to_undo(), None);
+}
+
+#[test]
+fn a_character_whose_step_two_joined_steps_that_cancel_out_exposed_can_be_undone_once_deleted() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "a"), StepJoining::Typing, at(0));
+    steps.record(changed(1, "a", "b"), StepJoining::Alone, at(0));
+    steps.record(changed(1, "b", "a"), StepJoining::Alone, at(0));
+    steps.join_latest_two();
+    steps.record(changed(1, "a", ""), StepJoining::Deleting, at(600));
+
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [[(id(1), String::new())], [(id(1), "a".to_owned())]]
+    );
+}
