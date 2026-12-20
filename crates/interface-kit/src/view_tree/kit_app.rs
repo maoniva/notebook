@@ -45,7 +45,7 @@ mod leaf_hover;
 mod overlay_events;
 mod overlay_views;
 
-use overlay_views::views_at;
+use overlay_views::{open_overlay_of_views, views_at};
 mod panes_fingers;
 mod readers;
 mod routing;
@@ -144,6 +144,7 @@ pub struct KitApp<M, V, A> {
     leaf_hold: Option<LeafHold<A>>,
     hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
     overlay_of_views_mounted: bool,
+    overlay_focus_shown: overlay_views::OverlayFocusShown,
     held_press: Option<held_presses::HeldPress>,
     release_press: Option<held_presses::ReleasePress<A>>,
     text_input_taker: Option<leaf_events::TextInputTaker>,
@@ -222,6 +223,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             leaf_hold: None,
             hovered_leaf: None,
             overlay_of_views_mounted: false,
+            overlay_focus_shown: overlay_views::OverlayFocusShown::default(),
             held_press: None,
             release_press: None,
             text_input_taker: None,
@@ -257,7 +259,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             }
             return false;
         }
-        let stops = self.views_descriptions();
+        let stops = self.focus_stops();
         self.focus.keep_among(&DescribedControls::of(&stops));
         self.focus.handle_key(key, &stops)
     }
@@ -271,10 +273,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn route_key_to_views(&mut self, key: &KeyEvent) -> bool {
-        match self
-            .tree
-            .offer_key(self.focus.focused(), key, &mut self.requests)
-        {
+        let focused = self.focus.focused();
+        let in_overlay = open_overlay_of_views(&self.tree, self.overlay_of_views_mounted)
+            .map_or(KeyTaken::NotHere, |overlay| {
+                overlay.offer_key(focused, key, &mut self.requests)
+            });
+        let taken = match in_overlay {
+            KeyTaken::NotHere | KeyTaken::Ignored => {
+                self.tree.offer_key(focused, key, &mut self.requests)
+            }
+            taken => taken,
+        };
+        match taken {
             KeyTaken::ByFocused => {
                 self.focus.key_used();
                 true
@@ -309,6 +319,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .map_or(Theme::LIGHT, Theme::for_host);
         self.tree
             .show_focus(self.focus.focused(), self.focus.ring_shows(), &ring_theme);
+        self.show_focus_in_overlay_of_views(&ring_theme);
     }
 
     fn lay_out(&mut self, area: Size, scale: f32) {
@@ -348,10 +359,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         self.tree.read_layout(&mut self.layouts, place);
         self.overlay_of_views_mounted = false;
+        let mut overlay_of_views_layout = None;
         for overlay in self.tree.overlays_mut() {
             overlay.lay_out_overlay(&mut self.layouts, area, place);
-            self.overlay_of_views_mounted |= !overlay.is_one_leaf();
+            if !overlay.is_one_leaf() {
+                self.overlay_of_views_mounted = true;
+                overlay_of_views_layout = overlay.mounted_layout();
+            }
         }
+        self.overlay_focus_shown
+            .follow_mounted_layout(overlay_of_views_layout);
     }
 
     fn untimed_handle_event(&mut self, event: &HostEvent) -> EventOutcome {
@@ -369,6 +386,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.requests
                 .set_plays_haptics(state.abilities.haptics == Haptics::Played);
             self.tree.follow_host(state);
+            self.overlay_focus_shown.forget_shown();
             self.want_frame();
         }
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {

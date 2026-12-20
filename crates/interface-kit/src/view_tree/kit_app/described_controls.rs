@@ -4,8 +4,15 @@ use crate::describing::{ControlDescriptions, ControlId, DescribedControls};
 use crate::view_tree::kit_app::KitApp;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn views_descriptions(&self) -> ControlDescriptions {
-        let descriptions = self.describe_tree_and_overlays();
+    pub(super) fn focus_stops(&self) -> ControlDescriptions {
+        let descriptions = self.open_overlay_of_views().map_or_else(
+            || self.describe_tree_and_overlays(),
+            |overlay| {
+                let mut descriptions = ControlDescriptions::default();
+                overlay.describe(None, self.keyboard_and_window_focus(), &mut descriptions);
+                descriptions
+            },
+        );
         if cfg!(debug_assertions) {
             let ids: Vec<ControlId> = (descriptions.as_slice().iter())
                 .map(|description| description.id)

@@ -11,7 +11,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    const fn keyboard_and_window_focus(&self) -> KeyboardAndWindowFocus {
+    pub(super) const fn keyboard_and_window_focus(&self) -> KeyboardAndWindowFocus {
         KeyboardAndWindowFocus {
             control: self.focus.focused(),
             window_focused: self.window_focused,
