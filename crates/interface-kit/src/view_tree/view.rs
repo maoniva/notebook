@@ -3,7 +3,9 @@ use std::rc::Rc;
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect};
 use host_contract::{HitKind, HostTime, KeyEvent, PointerEvent};
-use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
+use reactive_values::{
+    Derived, Reactive, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope,
+};
 
 use crate::describing::{ControlId, ControlStates, Role};
 use crate::theme::Theme;
@@ -135,6 +137,7 @@ pub struct View<A> {
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
     pub(crate) visit_timing: VisitTiming,
+    pub(crate) placed_into: Option<Reactive<Rect>>,
 }
 
 impl<A> std::fmt::Debug for View<A> {
@@ -187,7 +190,14 @@ impl<A> View<A> {
             described_place: DescribedPlace::IN_TREE,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
+            placed_into: None,
         }
+    }
+
+    #[must_use]
+    pub(crate) const fn placed_into(mut self, place: Reactive<Rect>) -> Self {
+        self.placed_into = Some(place);
+        self
     }
 
     /// The view named `name`, which a script and a failing check name it by, in place of its builder's name.

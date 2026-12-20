@@ -16,7 +16,7 @@ use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
 use crate::controls_page::ControlsPage;
 use crate::dialog_page::{Asking, DialogPageValues, dialog_page};
 use crate::field_page::{field_page, finish_words_for};
-use crate::form_page::form_page;
+use crate::form_page::{FormPageModel, FormPageValues, form_page};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
 mod applying_overlay_pages;
@@ -69,6 +69,8 @@ pub enum ControlsAction {
     ToggleNickname,
     /// The form page's choice "Size" chose its segment of this index.
     SizeChosen(usize),
+    /// The form page's menu row "Colour" chose its value of this index.
+    ColourChosen(usize),
     /// A menu of the menu page opens.
     MenuOpened(OpenMenu),
     /// An item of the menu page's menu was chosen.
@@ -123,8 +125,7 @@ struct ControlsModel {
     calendar_open: Option<bool>,
     bar: BarPageModel,
     overlay: OverlayPageModel,
-    nickname_shown: bool,
-    size_chosen: usize,
+    form: FormPageModel,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -145,8 +146,7 @@ struct ControlsValues {
     calendar: CalendarPageValues,
     bar: BarPageValues,
     overlay: OverlayPageValues,
-    nickname_shown: Reactive<bool>,
-    size_chosen: Reactive<usize>,
+    form: FormPageValues,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -184,8 +184,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         },
         bar: BarPageValues::new(model.bar),
         overlay: OverlayPageValues::new(model.overlay),
-        nickname_shown: Reactive::new("nickname shown", model.nickname_shown),
-        size_chosen: Reactive::new("size chosen", model.size_chosen),
+        form: FormPageValues::new(model.form),
     }
 }
 
@@ -222,10 +221,7 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.overlay.stamp(model.overlay);
             values.marked_row.set(model.marked_row);
         }
-        ControlsPage::Form => {
-            values.nickname_shown.set(model.nickname_shown);
-            values.size_chosen.set(model.size_chosen);
-        }
+        ControlsPage::Form => values.form.stamp(model.form),
     }
 }
 
@@ -260,8 +256,9 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         }
         ControlsAction::Animation(action) => model.animation = model.animation.apply(action),
         ControlsAction::ToggleForm => model.form_open = !model.form_open,
-        ControlsAction::ToggleNickname => model.nickname_shown = !model.nickname_shown,
-        ControlsAction::SizeChosen(index) => model.size_chosen = index,
+        ControlsAction::ToggleNickname => model.form.nickname_shown = !model.form.nickname_shown,
+        ControlsAction::SizeChosen(index) => model.form.size_chosen = index,
+        ControlsAction::ColourChosen(index) => model.form.colour_chosen = index,
         ControlsAction::FormDone { name, step } => {
             model.form_done_words = format!("Done {name} at step {step}");
         }
@@ -298,7 +295,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Calendar => calendar_page(values.calendar),
         ControlsPage::Bar => bar_page(values.bar),
         ControlsPage::Overlay => overlay_page(values.overlay, values.rows, values.marked_row),
-        ControlsPage::Form => form_page(values.nickname_shown, values.size_chosen),
+        ControlsPage::Form => form_page(values.form),
     }
 }
 
@@ -340,8 +337,7 @@ impl ControlsApp {
                     calendar_open: None,
                     bar: BarPageModel::default(),
                     overlay: OverlayPageModel::default(),
-                    nickname_shown: false,
-                    size_chosen: 1,
+                    form: FormPageModel::default(),
                 },
                 make_values,
                 stamp_values,
