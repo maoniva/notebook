@@ -1073,6 +1073,8 @@ code units with the platforms' way of placing inserted and marked text, and the 
   keyboard's undo keys find it through the first responder, so they act only while the keyboard's focus is in the
   text, and do nothing in a text field. ⌘Z and ⇧⌘Z on a hardware keyboard do not go through it: the app takes the
   key press first, and a press it takes is not passed on to UIKit, so one press undoes once.
+  `tools/ios-scenarios/s27-platform-undo.sh` shows the shake and the keys in the simulator. `idb` makes one touch at
+  a time, so the three finger gestures were not made there, and an iPad's keys were not tried.
 - **The iOS abilities.** `UITextInteraction` stays, so `draws_caret`, `draws_selection` and
   `handles_selection_gestures` are all `true` on iOS and stay three abilities: a platform could draw the caret and
   leave the gestures to the app.
