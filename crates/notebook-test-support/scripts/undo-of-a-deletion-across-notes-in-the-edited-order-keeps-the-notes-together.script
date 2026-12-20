@@ -1,0 +1,46 @@
+# In the Edited order, Undo of a deletion across notes puts the note it removed back beside the note the rest of the
+# text stayed in, at the notebook's end, since both are edited by the Undo, and a save leaves them there.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Jam"
+note
+  body "Tea"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+window gains focus
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Edited"
+refresh
+click list row "Milk"
+refresh
+press keys for move to line start
+press keys for move right
+press keys for extend selection down
+press keys for extend selection to line end
+press keys for delete backward
+wait 800 ms
+refresh
+expect note count 3
+expect note 2 blocks body "Tea"
+expect note 3 blocks body "M"
+
+press keys for undo
+expect handled
+refresh
+expect note 2 blocks body "Tea"
+expect note 3 blocks body "Milk"
+expect note 4 blocks body "Jam"
+wait 800 ms
+refresh
+expect note 2 blocks body "Tea"
+expect note 3 blocks body "Milk"
+expect note 4 blocks body "Jam"

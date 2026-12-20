@@ -150,6 +150,7 @@ impl UndoSteps {
             patch: planned.patch,
             inverse: planned.inverse,
             note_before: None,
+            note_after: None,
             note_deletion: None,
         };
         let notes = step.notes();
@@ -310,6 +311,16 @@ impl UndoSteps {
         }
     }
 
+    /// Keeps `note` as the note `block` is in for the latest undo step, when that step's selection after it has its
+    /// head in `block`.
+    pub fn keep_note_after(&mut self, block: BlockId, note: NoteId) {
+        if let Some(latest) = self.done.back_mut()
+            && latest.step.patch.selection.head.block == block
+        {
+            latest.step.note_after = Some(note);
+        }
+    }
+
     /// Lets go of the steps that could no longer be undone or redone once `note` is out of reach of them, as a note
     /// moved to another notebook or deleted permanently is: each step that changes it, and each older one, or later one
     /// to redo, that meets a step let go of, since it was recorded on what that step changed: both change the same
@@ -361,6 +372,7 @@ impl UndoSteps {
             patch: removal.inverse.clone(),
             inverse: removal.patch.clone(),
             note_before: went_to,
+            note_after: Some(note),
             note_deletion: None,
         };
         for waiting in [&mut self.undone, &mut self.undone_before_latest] {

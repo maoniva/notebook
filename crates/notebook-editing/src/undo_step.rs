@@ -65,6 +65,10 @@ pub struct UndoStep {
     /// [`UndoSteps::keep_note_before`](crate::UndoSteps::keep_note_before) was told it, so that its blocks
     /// can be read once they are no longer loaded.
     pub note_before: Option<NoteId>,
+    /// The note the head of the selection after its last edit was in, when
+    /// [`UndoSteps::keep_note_after`](crate::UndoSteps::keep_note_after) was told it, so that Redo has a note to put
+    /// the caret in once that block is not loaded or is gone.
+    pub note_after: Option<NoteId>,
     /// The note the step moves to Recently Deleted, whose patches change no block: undoing it takes the note out again.
     pub note_deletion: Option<NoteDeletion>,
 }
@@ -76,6 +80,7 @@ impl UndoStep {
             patch: Patch::unchanged(after.selection),
             inverse: Patch::unchanged(before.selection),
             note_before: before.head_note,
+            note_after: after.head_note,
             note_deletion: Some(deletion),
         }
     }
@@ -168,18 +173,6 @@ impl UndoStep {
         })
     }
 
-    /// The note the head of the selection after the step is in, when the step tells it.
-    #[must_use]
-    pub fn note_after(&self) -> Option<NoteId> {
-        if let Some(deletion) = self.note_deletion {
-            return deletion.selections.after.head_note;
-        }
-        let head = self.patch.selection.head.block;
-        let stays = head == self.inverse.selection.head.block;
-        let put = self.patch.put_of(head).map(|put| put.note);
-        put.or_else(|| self.note_before.filter(|_| stays))
-    }
-
     /// Whether the step adds, removes or deletes a whole note, either way.
     #[must_use]
     pub fn adds_or_removes_notes(&self) -> bool {
@@ -216,6 +209,7 @@ impl UndoStep {
             patch,
             inverse,
             note_before: self.note_before,
+            note_after: later.note_after,
             note_deletion: None,
         }
     }
