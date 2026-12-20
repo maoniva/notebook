@@ -6,7 +6,7 @@
 applying-a-remote-change | 3022569 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 closing-the-info-sidebar | 13214584 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 closing-the-notes-sidebar | 13232143 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-formatting-a-selection | 546084 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+formatting-a-selection | 566257 | the first bold starts an undo step, so the menu bar is made and sent again with Undo enabled (#700), counted on the Linux machine
 going-to-a-note | 16709920 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
 opening-the-info-sidebar | 14849260 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine

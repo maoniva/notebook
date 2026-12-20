@@ -1,0 +1,47 @@
+# While the search field has the keyboard's focus, the menu bar's Edit menu acts on it as its keys do: Cut, Copy, Paste
+# and Select All. It keeps no undo steps, and holds plain text, which Copy as Markdown and Paste and Match Style are
+# not for, so those are disabled.
+note
+  body "Eggs"
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+type "Milk "
+expect menu bar items enabled "Undo"
+choose menu bar item "Find"
+refresh
+expect text field "Search" is focused
+type "egg"
+refresh
+clipboard holds plain text "plain"
+expect menu bar items disabled "Undo", "Redo", "Cut", "Copy", "Copy as Markdown", "Paste and Match Style"
+expect menu bar items enabled "Paste", "Select All", "Find"
+
+choose menu bar item "Select All"
+expect handled
+expect field selection 0 to 3
+expect menu bar items enabled "Cut", "Copy"
+expect menu bar items disabled "Copy as Markdown"
+choose menu bar item "Copy"
+clipboard answers
+expect clipboard plain text "egg"
+expect text field "Search" reads "egg"
+choose menu bar item "Cut"
+clipboard answers
+refresh
+expect text field "Search" reads ""
+expect menu bar items disabled "Cut", "Copy"
+choose menu bar item "Paste"
+clipboard answers
+refresh
+expect text field "Search" reads "egg"
+expect text field "Search" is focused
+expect note 1 blocks body "EggsMilk "
+
+wait 600 ms
+refresh

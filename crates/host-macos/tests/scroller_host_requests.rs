@@ -7,8 +7,8 @@ use std::rc::Rc;
 use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
     Appearance, ClipboardContent, ClipboardRepresentation, HostEventKind, HostRequest, HostTime,
-    PointerShape, Preferences, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
-    ServiceResult, WindowPlace,
+    MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu, PointerShape, Preferences,
+    RequestId, ScreenPosition, ServiceFailure, ServiceRequest, ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
 use host_shared::{PlatformClipboard, PlatformHaptics};
@@ -277,4 +277,100 @@ fn the_formats_the_app_checks_the_clipboard_for_are_handed_over_once_for_the_pla
         ])
     );
     assert_eq!(host.take_pasted_formats(), None);
+}
+
+#[derive(Clone, Debug, Default)]
+struct SharedWithOtherApps(Rc<RefCell<HeldText>>);
+
+impl PlatformClipboard for SharedWithOtherApps {
+    fn write(&mut self, content: &ClipboardContent) -> Result<(), ServiceFailure> {
+        self.0.borrow_mut().write(content)
+    }
+
+    fn read(&mut self, formats: &[String]) -> Result<ClipboardContent, ServiceFailure> {
+        self.0.borrow_mut().read(formats)
+    }
+}
+
+fn item_for(action: &str, enabled: MenuBarItemEnabled) -> MenuBarEntry {
+    MenuBarEntry::Item(MenuBarItem {
+        label: action.to_owned(),
+        key: None,
+        action: action.to_owned(),
+        enabled,
+    })
+}
+
+fn menu_bar_with_an_edit_menu() -> Vec<MenuBarMenu> {
+    vec![MenuBarMenu {
+        title: "Edit".to_owned(),
+        entries: vec![
+            item_for("undo", MenuBarItemEnabled::Never),
+            MenuBarEntry::Separator,
+            item_for(
+                "paste",
+                MenuBarItemEnabled::WhileClipboardHolds(vec![
+                    "text/plain;charset=utf-8".to_owned(),
+                ]),
+            ),
+            item_for("find", MenuBarItemEnabled::Always),
+        ],
+    }]
+}
+
+fn host_with_an_edit_menu_in_the_menu_bar() -> ScrollerHost<RecordingApp> {
+    asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![HostRequest::SetMenuBar(menu_bar_with_an_edit_menu())],
+        _ => Vec::new(),
+    })
+}
+
+#[test]
+fn a_paste_s_item_is_enabled_once_another_app_fills_an_empty_clipboard_with_no_word_to_the_app() {
+    let mut host = host_with_an_edit_menu_in_the_menu_bar();
+    let mut another_app = SharedWithOtherApps::default();
+    host.use_clipboard(Box::new(another_app.clone()));
+    let enabled = |host: &mut ScrollerHost<RecordingApp>| {
+        ["undo", "paste", "find", "named by no item"]
+            .map(|action| host.menu_bar_item_is_enabled(action))
+    };
+
+    let while_empty = enabled(&mut host);
+    another_app
+        .write(&ClipboardContent {
+            representations: vec![ClipboardRepresentation::plain_text("two words")],
+        })
+        .expect("the clipboard takes it");
+    let once_filled = enabled(&mut host);
+
+    assert_eq!(while_empty, [false, false, true, false]);
+    assert_eq!(once_filled, [false, true, true, false]);
+    assert_eq!(host.app().event_kinds().len(), 1);
+}
+
+#[test]
+fn the_menu_bar_is_handed_over_once_for_each_time_the_app_sets_it() {
+    let mut host = host_with_an_edit_menu_in_the_menu_bar();
+
+    let titles_and_labels = host.take_menu_bar().map(|menus| {
+        menus
+            .iter()
+            .map(|menu| {
+                let labels: Vec<String> = menu.items().map(|item| item.label.clone()).collect();
+                (menu.title.clone(), labels.join(", "))
+            })
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(
+        titles_and_labels,
+        Some(vec![("Edit".to_owned(), "undo, paste, find".to_owned())])
+    );
+    assert_eq!(host.take_menu_bar(), None);
+}
+
+#[test]
+fn a_paste_s_item_stays_enabled_on_a_host_with_no_clipboard() {
+    let mut host = host_with_an_edit_menu_in_the_menu_bar();
+
+    assert!(host.menu_bar_item_is_enabled("paste"));
 }

@@ -1,7 +1,7 @@
 use host_contract::{ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
 use notebook_model::{
-    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
+    Block, BlockId, Formats, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
     TextOffset, TextPosition,
 };
 
@@ -35,7 +35,7 @@ mod window_focus;
 mod written_day;
 
 use applying::Applying;
-pub use ask::{Ask, TextInputChange};
+pub use ask::{Ask, PasteStyle, Pasted, TextInputChange};
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeRegionSight, ChromeShowing};
 pub use composing::Composition;
 pub use fields::InterfaceFields;
@@ -103,8 +103,8 @@ pub enum Action {
     /// An action from the action table, named by a control, the new note control or the pull. Cut, copy and paste
     /// hide the toolbar first, as a press on the toolbar's control for one does its action and then hides it.
     Named(NamedAction),
-    /// An action from the action table, named by a key or a text command. It is applied as [`Action::Named`] is,
-    /// and one that moves the caret hides the toolbar first, whether or not the caret can move.
+    /// An action from the action table, named by a key, a text command or the menu bar. It is applied as
+    /// [`Action::Named`] is, and one that moves the caret hides the toolbar first, whether or not the caret can move.
     NamedByKey(NamedAction),
     /// Puts the caret at the text position once the notebook view opens with no selection, or at the start of that
     /// position's note when the note is blank, revealing it when it moved there. At a blank note that no sidebar
@@ -169,8 +169,8 @@ pub enum Action {
     EndComposing,
     /// The app ends the composition, keeping its text, before a change of its own, and tells the platform.
     FinishComposing,
-    /// The clipboard's reply to a paste holds a fragment, to put in place of the selection.
-    PasteArrived(Fragment),
+    /// The clipboard's reply to a paste holds this, to put in place of the selection.
+    PasteArrived(Pasted),
     /// The clipboard says the content of a cut of `Selection` is written, so the selection can be deleted.
     CutWritten(Selection),
     /// The platform would show its own edit menu, as when the person selects text or taps the caret where it
@@ -459,7 +459,7 @@ impl InterfaceModel {
             }
             Action::EndComposing => changed.end_composition(&mut applying)?,
             Action::FinishComposing => changed.finish_composition(&mut applying)?,
-            Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
+            Action::PasteArrived(pasted) => changed.put_pasted(pasted, &mut applying)?,
             Action::CutWritten(cut) => changed.delete_cut(cut, &mut applying)?,
             Action::EditMenuWanted { after_tap_in_place } => {
                 changed.edit_menu_wanted(after_tap_in_place)

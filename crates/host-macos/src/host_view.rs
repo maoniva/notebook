@@ -15,7 +15,6 @@ use super::application::stop_application;
 use super::host_input::KeysToApp;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, window_growth_of};
 use super::macos_abilities;
-use super::menu_bar::action_of;
 use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
@@ -27,6 +26,7 @@ use host_shared::{FirstUse, FrameLog, WarmUp};
 
 mod following;
 mod input;
+mod menu_bar_items;
 mod mouse;
 mod placing;
 mod warming_up;
@@ -174,9 +174,12 @@ define_class!(
 
         #[unsafe(method(menuBarItemChosen:))]
         fn menu_bar_item_chosen(&self, item: &NSMenuItem) {
-            if let Some(action) = action_of(item) {
-                self.with_host(|host, now| host.choose_menu_bar_item(action, now));
-            }
+            self.choose_menu_bar_item(item);
+        }
+
+        #[unsafe(method(validateMenuItem:))]
+        fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
+            self.menu_bar_item_is_enabled(item)
         }
     }
 
@@ -306,13 +309,6 @@ impl HostContentView {
             .warm_up_step
             .set(Some(content_view.warm_up_step_wake()));
         content_view
-    }
-
-    /// Writes the moment the window is made to the frame log, if there is one.
-    pub fn note_window_opened(&self) {
-        if let Some(frame_log) = self.ivars().running.borrow().timing.frame_log.as_ref() {
-            frame_log.window_opened();
-        }
     }
 
     /// Tells the app the person asked to close the window, and closes it if the app agrees.

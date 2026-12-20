@@ -7,7 +7,7 @@ use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
 use super::applying::{Applying, UndoOrRedo};
 use super::{
-    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, StepPatch,
+    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, PasteStyle, ReadFirst, StepPatch,
     TextInputChange, ToolbarShowing, TypingFormat,
 };
 use crate::actions::{CaretMovement, NamedAction, NotebookEnd, TextSizeChange};
@@ -51,7 +51,10 @@ impl InterfaceModel {
             NamedAction::Delete(movement) => self.delete(movement, applying),
             NamedAction::Cut | NamedAction::Copy => Ok(self.copy(action, applying)),
             NamedAction::CopyAsMarkdown => Ok(self.copy_as_markdown(applying)),
-            NamedAction::Paste => Ok(self.ask_to_paste(applying)),
+            NamedAction::Paste => Ok(self.ask_to_paste(PasteStyle::Copied, applying)),
+            NamedAction::PasteAndMatchStyle => {
+                Ok(self.ask_to_paste(PasteStyle::AtTheCaret, applying))
+            }
             NamedAction::Undo => self.step_through_undo(UndoOrRedo::Undo, applying),
             NamedAction::Redo => self.step_through_undo(UndoOrRedo::Redo, applying),
             NamedAction::ToggleFormat(format) => Ok(self.toggle_format(format, applying)),
@@ -107,7 +110,10 @@ impl InterfaceModel {
     ) -> Result<bool, ReadFirst> {
         if matches!(
             action,
-            NamedAction::Cut | NamedAction::Copy | NamedAction::Paste
+            NamedAction::Cut
+                | NamedAction::Copy
+                | NamedAction::Paste
+                | NamedAction::PasteAndMatchStyle
         ) {
             self.toolbar = ToolbarShowing::Hidden;
         }
@@ -313,11 +319,15 @@ impl InterfaceModel {
         true
     }
 
-    fn ask_to_paste(&self, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
+    fn ask_to_paste(
+        &self,
+        style: PasteStyle,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
         if self.selection.is_none() {
             return false;
         }
-        applying.ask(Ask::ReadClipboard);
+        applying.ask(Ask::ReadClipboard(style));
         true
     }
 

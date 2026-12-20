@@ -379,7 +379,7 @@ impl NotebookShell {
                 }
             }
             Ask::WriteClipboard { content, cut } => self.write_clipboard(content, cut),
-            Ask::ReadClipboard => self.read_clipboard(),
+            Ask::ReadClipboard(style) => self.read_clipboard(style),
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
             Ask::EndPlatformComposing => self.end_platform_composing(),
             Ask::RaiseKeyboard => self.raise_keyboard(),

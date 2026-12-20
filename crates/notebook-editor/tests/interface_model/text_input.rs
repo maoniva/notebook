@@ -1,8 +1,8 @@
 use host_contract::{ComposingClause, InputOffset, InputRange};
 use notebook_editing::fragment_from_plain_text;
 use notebook_editor::{
-    Action, Applied, Ask, InterfaceModel, NamedAction, ReadFirst, TextInputChange, TextRange,
-    ToolbarShowing,
+    Action, Applied, Ask, InterfaceModel, NamedAction, Pasted, ReadFirst, TextInputChange,
+    TextRange, ToolbarShowing,
 };
 use notebook_model::{Affinity, Formats, Selection, TextOffset, TextPosition};
 
@@ -386,7 +386,11 @@ fn a_paste_arriving_puts_its_fragment_over_the_selection_as_an_undo_step_of_its_
     });
     let fragment = fragment_from_plain_text("xy").expect("a fragment");
 
-    let applied = applied(&mut model, Action::PasteArrived(fragment), &mut notebook);
+    let applied = applied(
+        &mut model,
+        Action::PasteArrived(Pasted::Fragment(fragment)),
+        &mut notebook,
+    );
 
     assert_eq!(described(&applied.changes), ["Alone edit putting \"axyc\""]);
     assert_eq!(

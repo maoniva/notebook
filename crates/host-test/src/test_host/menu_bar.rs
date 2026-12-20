@@ -15,7 +15,7 @@ impl<A: App> TestHost<A> {
         let action = self
             .menu_bar
             .iter()
-            .flat_map(|menu| &menu.items)
+            .flat_map(MenuBarMenu::items)
             .find(|item| item.label == label)?
             .action
             .clone();
