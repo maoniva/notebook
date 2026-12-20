@@ -46,6 +46,7 @@ mod header_button;
 mod keyboard_focus;
 mod kit_scroller;
 mod menu;
+mod menu_row;
 mod nearest_control;
 mod one_line;
 mod outline;
@@ -90,6 +91,7 @@ pub use kit_scroller::{
     FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
 };
 pub use menu::{MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuShown, menu};
+pub use menu_row::{MenuRowValue, menu_row};
 pub use one_line::cut_to_width;
 pub use outline::rounded_path;
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};

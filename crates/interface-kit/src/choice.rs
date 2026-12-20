@@ -92,7 +92,7 @@ fn next_chosen(key: &KeyEvent, chosen: usize) -> Option<usize> {
     }
 }
 
-const fn theme_at_choice_sizes(theme: &Theme) -> Theme {
+pub const fn theme_at_choice_sizes(theme: &Theme) -> Theme {
     let mut at_choice_sizes = *theme;
     let sizes = &mut at_choice_sizes.sizes;
     sizes.control_size = theme.sizes.choice_height;

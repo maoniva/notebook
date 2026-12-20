@@ -82,6 +82,15 @@ impl<A> View<A> {
         self
     }
 
+    #[must_use]
+    pub(crate) fn on_press_sent(mut self, sent: Sent<A>) -> Self {
+        self.press = Some(ViewPressParts {
+            action: sent,
+            sends_when: PressSends::OnDown,
+        });
+        self
+    }
+
     /// The view sending `action` when a press on it is let go over it, unless a view over it takes the press first. It
     /// is held while the press stays over it; a press let go elsewhere, or cancelled, sends nothing.
     #[must_use]

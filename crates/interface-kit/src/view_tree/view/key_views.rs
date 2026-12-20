@@ -34,4 +34,13 @@ impl<A: 'static> View<A> {
         }));
         self
     }
+
+    #[must_use]
+    pub(crate) fn on_keys_sent(mut self, keys: fn(&KeyEvent) -> bool, sent: Sent<A>) -> Self
+    where
+        A: Clone,
+    {
+        self.on_key = Some(Rc::new(move |key| keys(key).then(|| sent.clone())));
+        self
+    }
 }

@@ -198,6 +198,11 @@ impl<A: Clone + 'static> Node<A> {
             self.size.set(size);
         }
         self.rect = Rect::new(sum(parent.origin, location), size);
+        if let Some(placed_into) = self.placed_into
+            && placed_into.get_untracked_for_kit() != self.rect
+        {
+            placed_into.set(self.rect);
+        }
         self.last_walk.shown_area = parent.shown;
         let in_layer = sum(parent.in_layer, location);
         self.drawn_place = sum(

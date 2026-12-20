@@ -1,0 +1,29 @@
+# The form page's menu row "Colour", a choice of six values, shows the value chosen at the trailing side of its row
+# and is described as a menu button labelled by the row's label, with its value. A press opens the kit's menu as an
+# overlay of the row, here above it, since there is no room below, and inside the room; its check mark is on the value
+# chosen, and the row is expanded while it shows. A press on an item chooses it, the menu closes, and the words below
+# the form read back the value chosen.
+controls form
+host linux desktop
+app area 600 by 400
+
+refresh
+expect menu button "Colour" reads "Green"
+expect menu button "Colour" is plain
+expect menu button "Colour" at 526 298, 58 by 28
+expect text "Colour Green" is plain
+
+click menu button "Colour"
+expect handled
+refresh
+expect menu button "Colour" is expanded
+expect menu "Colour" in menu button "Colour" at 412 128, 180 by 166
+expect menu "Colour" holds menu item "Red", menu item "Orange", menu item "Yellow", menu item "Green" on, menu item "Blue", menu item "Purple"
+
+click menu item "Blue"
+expect handled
+refresh
+expect no menu "Colour"
+expect menu button "Colour" reads "Blue"
+expect menu button "Colour" is plain
+expect text "Colour Blue" is plain
