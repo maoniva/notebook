@@ -1,5 +1,5 @@
 use notebook_editing::{
-    Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, apply_patch, plan_edit,
+    Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, UndoOrRedo, apply_patch, plan_edit,
 };
 use notebook_model::{Block, BlockId, ListNumbering, NoteBlock, NoteId, Selection, TextPosition};
 
@@ -16,13 +16,6 @@ pub struct Applying<'n, N> {
     edited_blocks: Option<Vec<NoteBlock>>,
     next_edit_starts_a_step: bool,
     next_edit_undoes_to: Option<Selection>,
-}
-
-/// Whether an action undoes the latest undo step or redoes the one undone last.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UndoOrRedo {
-    Undo,
-    Redo,
 }
 
 impl<'n, N: LoadedNotebook> Applying<'n, N> {

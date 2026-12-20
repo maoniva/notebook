@@ -1,8 +1,28 @@
 use icu_segmenter::GraphemeClusterSegmenter;
-use notebook_model::{BlockId, NoteId, OrderKey};
+use notebook_model::{BlockId, NoteId};
 
 use crate::Patch;
 use crate::edit::changes_nothing;
+
+/// Whether a step is undone, or made again once it was undone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UndoOrRedo {
+    /// The latest undo step is undone.
+    Undo,
+    /// The step undone last is made again.
+    Redo,
+}
+
+impl UndoOrRedo {
+    /// Redo for Undo, and Undo for Redo.
+    #[must_use]
+    pub const fn reversed(self) -> Self {
+        match self {
+            Self::Undo => Self::Redo,
+            Self::Redo => Self::Undo,
+        }
+    }
+}
 
 /// What one Undo reverses: one edit, or a burst of typing joined into one.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,6 +38,15 @@ pub struct UndoStep {
 }
 
 impl UndoStep {
+    /// The patch that undoes the step, or the one that makes it again.
+    #[must_use]
+    pub const fn patch_to(&self, undo_or_redo: UndoOrRedo) -> &Patch {
+        match undo_or_redo {
+            UndoOrRedo::Undo => &self.inverse,
+            UndoOrRedo::Redo => &self.patch,
+        }
+    }
+
     /// The notes the step changes, in the order its patches name them.
     #[must_use]
     pub fn notes(&self) -> Vec<NoteId> {
@@ -83,11 +112,6 @@ impl UndoStep {
             let put = patch.put.iter().map(|put| put.block.id());
             put.chain(patch.remove.iter().copied())
         })
-    }
-
-    pub(crate) fn places(&self) -> impl Iterator<Item = (NoteId, OrderKey)> {
-        let put = self.patch.put.iter().chain(&self.inverse.put);
-        put.map(|put| (put.note, put.block.order_key().clone()))
     }
 
     /// The note the head of the selection after the step is in, when the step tells it.

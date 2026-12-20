@@ -1,18 +1,12 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use notebook_editing::{NotePlace, Patch, PlannedEdit, PutNote, StepJoining, UndoStep};
+use notebook_editing::{NotePlace, Patch, PlannedEdit, PutNote, StepJoining, UndoOrRedo, UndoStep};
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 use notebook_store::{Direction, NotePart};
 
 use crate::OpenLibrary;
 
 const BLOCKS_READ_TO_REACH_A_NOTE_S_END: u32 = 20;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Way {
-    Undo,
-    Redo,
-}
 
 impl OpenLibrary {
     /// Applies a planned edit's patch made at `time`, as [`OpenLibrary::apply`] does, and records the edit as an undo
@@ -43,8 +37,10 @@ impl OpenLibrary {
         let went_to = self
             .loaded_note_block(planned.patch.selection.head.block)
             .map(|note_block| note_block.note);
+        let note_block_counts = self.note_block_counts();
         for &note in &planned.patch.remove_notes {
-            self.undo_steps.leave_blank_note(note, planned, went_to);
+            self.undo_steps
+                .leave_blank_note(note, planned, went_to, &note_block_counts);
         }
     }
 
@@ -65,38 +61,38 @@ impl OpenLibrary {
     /// the notes it puts back go.
     #[must_use]
     pub fn patch_to_undo(&self) -> Option<&Patch> {
-        self.patch_for(Way::Undo)
+        self.patch_for(UndoOrRedo::Undo)
     }
 
     /// The patch Redo applies: the latest step undone, with the selection after it. `None` when there is none, or
     /// when the blocks it changes are not loaded. [`OpenLibrary::redo`] works out where the notes it puts back go.
     #[must_use]
     pub fn patch_to_redo(&self) -> Option<&Patch> {
-        self.patch_for(Way::Redo)
+        self.patch_for(UndoOrRedo::Redo)
     }
 
     /// Whether there is an undo step to undo, loaded or not.
     #[must_use]
     pub fn has_step_to_undo(&self) -> bool {
-        self.step_for(Way::Undo).is_some()
+        self.step_for(UndoOrRedo::Undo).is_some()
     }
 
     /// Whether there is an undone step to redo, loaded or not.
     #[must_use]
     pub fn has_step_to_redo(&self) -> bool {
-        self.step_for(Way::Redo).is_some()
+        self.step_for(UndoOrRedo::Redo).is_some()
     }
 
     /// The note the selection Undo puts back is in, when it is known.
     #[must_use]
     pub fn note_selected_by_undo(&self) -> Option<NoteId> {
-        self.step_for(Way::Undo)?.note_before
+        self.step_for(UndoOrRedo::Undo)?.note_before
     }
 
     /// The note the selection Redo puts back is in, when it is known.
     #[must_use]
     pub fn note_selected_by_redo(&self) -> Option<NoteId> {
-        self.step_for(Way::Redo)?.note_after()
+        self.step_for(UndoOrRedo::Redo)?.note_after()
     }
 
     /// Asks for the whole of the first note in notebook order the step to undo changes, in place of the loaded
@@ -105,24 +101,24 @@ impl OpenLibrary {
     /// those blocks are taken in, [`OpenLibrary::read_on_to_undo`] reads the rest of a step that changes several
     /// notes, and the block after the place.
     pub fn read_to_undo(&mut self) -> bool {
-        self.read_for(Way::Undo)
+        self.read_for(UndoOrRedo::Undo)
     }
 
     /// Asks for the whole of the first note the step to redo changes, as [`OpenLibrary::read_to_undo`] does.
     pub fn read_to_redo(&mut self) -> bool {
-        self.read_for(Way::Redo)
+        self.read_for(UndoOrRedo::Redo)
     }
 
     /// Asks for more blocks after the loaded ones while the step to undo changes notes that are not all loaded, and
     /// says whether it asked. Asked again after each read is taken in, it reads on until the step can be undone or
     /// the loaded blocks reach the end of the notebook.
     pub fn read_on_to_undo(&mut self) -> bool {
-        self.read_on_for(Way::Undo)
+        self.read_on_for(UndoOrRedo::Undo)
     }
 
     /// Asks for more blocks for the step to redo, as [`OpenLibrary::read_on_to_undo`] does.
     pub fn read_on_to_redo(&mut self) -> bool {
-        self.read_on_for(Way::Redo)
+        self.read_on_for(UndoOrRedo::Redo)
     }
 
     /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, and keeps the step for Redo. Does
@@ -144,19 +140,17 @@ impl OpenLibrary {
         }
     }
 
-    fn step_for(&self, way: Way) -> Option<&UndoStep> {
-        match way {
-            Way::Undo => self.undo_steps.step_to_undo(),
-            Way::Redo => self.undo_steps.step_to_redo(),
+    fn step_for(&self, undo_or_redo: UndoOrRedo) -> Option<&UndoStep> {
+        match undo_or_redo {
+            UndoOrRedo::Undo => self.undo_steps.step_to_undo(),
+            UndoOrRedo::Redo => self.undo_steps.step_to_redo(),
         }
     }
 
-    fn patch_for(&self, way: Way) -> Option<&Patch> {
-        let step = self.step_for(way)?;
-        let (applied, present) = match way {
-            Way::Undo => (&step.inverse, &step.patch),
-            Way::Redo => (&step.patch, &step.inverse),
-        };
+    fn patch_for(&self, undo_or_redo: UndoOrRedo) -> Option<&Patch> {
+        let step = self.step_for(undo_or_redo)?;
+        let applied = step.patch_to(undo_or_redo);
+        let present = step.patch_to(undo_or_redo.reversed());
         let loaded = self.loaded_blocks();
         let loaded_ids: HashSet<BlockId> = loaded
             .iter()
@@ -186,6 +180,13 @@ impl OpenLibrary {
                 .iter()
                 .all(|put| self.lands_among_loaded(put, applied));
         ready.then_some(applied)
+    }
+
+    pub(crate) fn note_block_counts(&self) -> HashMap<NoteId, u64> {
+        (self.notebook().into_iter())
+            .flat_map(|notebook| &notebook.notes)
+            .map(|summary| (summary.id, summary.block_count))
+            .collect()
     }
 
     fn notes_held(&self) -> usize {
@@ -301,25 +302,25 @@ impl OpenLibrary {
             })
     }
 
-    fn read_for(&mut self, way: Way) -> bool {
-        if self.patch_for(way).is_some() {
+    fn read_for(&mut self, undo_or_redo: UndoOrRedo) -> bool {
+        if self.patch_for(undo_or_redo).is_some() {
             return false;
         }
-        let Some((note, part)) = self.first_read_for(way) else {
+        let Some((note, part)) = self.first_read_for(undo_or_redo) else {
             return false;
         };
         self.load_note(note, part);
         true
     }
 
-    fn read_on_for(&mut self, way: Way) -> bool {
-        if self.patch_for(way).is_some()
+    fn read_on_for(&mut self, undo_or_redo: UndoOrRedo) -> bool {
+        if self.patch_for(undo_or_redo).is_some()
             || self.reaches_end()
             || self.is_reading_more(Direction::Forward)
         {
             return false;
         }
-        let (Some(step), Some(notebook)) = (self.step_for(way), self.notebook()) else {
+        let (Some(step), Some(notebook)) = (self.step_for(undo_or_redo), self.notebook()) else {
             return false;
         };
         let notes = step.notes();
@@ -338,13 +339,10 @@ impl OpenLibrary {
         true
     }
 
-    fn first_read_for(&self, way: Way) -> Option<(NoteId, NotePart)> {
+    fn first_read_for(&self, undo_or_redo: UndoOrRedo) -> Option<(NoteId, NotePart)> {
         const PAST_A_NOTE: NotePart = NotePart::Last(BLOCKS_READ_TO_REACH_A_NOTE_S_END);
-        let step = self.step_for(way)?;
-        let applied = match way {
-            Way::Undo => &step.inverse,
-            Way::Redo => &step.patch,
-        };
+        let step = self.step_for(undo_or_redo)?;
+        let applied = step.patch_to(undo_or_redo);
         let changed = step.notes();
         let notes = &self.notebook()?.notes;
         let Some(first) = notes

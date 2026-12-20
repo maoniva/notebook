@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt;
 
 use notebook_model::{
-    BlockId, Formats, Fragment, Indent, Kind, NoteBlock, NoteId, Selection, TextOffset,
+    BlockId, Formats, Fragment, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection, TextOffset,
     TextPosition,
 };
 
@@ -279,6 +279,10 @@ impl Patch {
 
     pub(crate) fn put_of(&self, block: BlockId) -> Option<&NoteBlock> {
         self.put.iter().find(|put| put.block.id() == block)
+    }
+
+    pub(crate) fn block_places(&self) -> impl Iterator<Item = (NoteId, OrderKey)> {
+        (self.put.iter()).map(|put| (put.note, put.block.order_key().clone()))
     }
 
     /// A patch that changes no block and leaves the selection at `selection`.

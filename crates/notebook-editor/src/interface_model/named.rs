@@ -1,11 +1,11 @@
 use host_contract::{ClipboardContent, ClipboardRepresentation};
 use notebook_editing::{
-    FRAGMENT_FORMAT, LoadedRun, StepJoining, fragment_bytes, lift_fragment_with_plain_text,
-    lift_markdown,
+    FRAGMENT_FORMAT, LoadedRun, StepJoining, UndoOrRedo, fragment_bytes,
+    lift_fragment_with_plain_text, lift_markdown,
 };
 use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
-use super::applying::{Applying, UndoOrRedo};
+use super::applying::Applying;
 use super::{
     Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, PasteStyle, ReadFirst, StepPatch,
     TextInputChange, ToolbarShowing, TypingFormat,
