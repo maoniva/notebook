@@ -164,7 +164,7 @@ fn releasing_a_press_at_a_caret_shows_nothing_and_is_not_taken() {
 }
 
 #[test]
-fn a_drag_moves_the_selection_and_asks_nothing() {
+fn a_drag_moves_the_selection_ends_the_undo_step_and_asks_nothing() {
     let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
     let mut model = model_with(caret(1, "ab cd", 0));
 
@@ -177,6 +177,7 @@ fn a_drag_moves_the_selection_and_asks_nothing() {
         applied,
         Ok(Applied {
             taken: true,
+            changes: vec![ContentChange::EndUndoStep],
             ..Applied::default()
         })
     );

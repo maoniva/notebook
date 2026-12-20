@@ -1,0 +1,35 @@
+# A word the iPhone corrects is an undo step of its own: one Undo gives back the word as it was typed, and a second the
+# typing before it. What is typed after the correction is a step apart from it.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+type " adn"
+input method replaces 5 to 8 with "and"
+expect note 1 blocks body "Milk and"
+press keys for undo
+expect note 1 blocks body "Milk adn"
+press keys for undo
+expect note 1 blocks body "Milk"
+expect caret at note 1 block 1 offset 4
+
+type " adn"
+input method replaces 5 to 8 with "and"
+type " jam"
+expect note 1 blocks body "Milk and jam"
+press keys for undo
+expect note 1 blocks body "Milk and"
+press keys for undo
+expect note 1 blocks body "Milk adn"
+press keys for undo
+expect note 1 blocks body "Milk"
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

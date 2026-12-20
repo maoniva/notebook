@@ -14,6 +14,7 @@ pub struct Applying<'n, N> {
     changes: Vec<ContentChange>,
     asks: Vec<Ask>,
     edited_blocks: Option<Vec<NoteBlock>>,
+    next_edit_starts_a_step: bool,
 }
 
 /// Whether an action undoes the latest undo step or redoes the one undone last.
@@ -30,6 +31,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
             changes: Vec::new(),
             asks: Vec::new(),
             edited_blocks: None,
+            next_edit_starts_a_step: false,
         }
     }
 
@@ -130,6 +132,9 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
             apply_patch(blocks, &planned.patch);
         }
         let selection = planned.patch.selection;
+        if std::mem::take(&mut self.next_edit_starts_a_step) {
+            self.changes.push(ContentChange::EndUndoStep);
+        }
         self.changes.push(match joining {
             Some(joining) => ContentChange::Edit { planned, joining },
             None => ContentChange::EditWithoutUndo(planned),
@@ -166,6 +171,11 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
             }
             Err(_) => Ok(None),
         }
+    }
+
+    /// Ends the open undo step before the next edit, if the action makes one.
+    pub const fn start_undo_step_with_next_edit(&mut self) {
+        self.next_edit_starts_a_step = true;
     }
 
     pub fn change(&mut self, change: ContentChange) {

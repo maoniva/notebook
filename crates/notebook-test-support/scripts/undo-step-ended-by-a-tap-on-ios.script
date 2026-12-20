@@ -1,0 +1,37 @@
+# A tap on the iPhone reaches the app as a selection the platform sets. It ends the undo step when it moves the caret
+# from where the typing left it, and the platform only repeating the caret's place ends nothing.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+type " and"
+platform selects 8 to 8
+type " jam"
+platform selects 4 to 4
+type "y"
+platform selects 13 to 13
+platform selects 5 to 5
+type "!"
+expect note 1 blocks body "Milky! and jam"
+
+press keys for undo
+expect note 1 blocks body "Milky and jam"
+expect caret at note 1 block 1 offset 5
+press keys for undo
+expect note 1 blocks body "Milk and jam"
+expect caret at note 1 block 1 offset 4
+press keys for undo
+expect note 1 blocks body "Milk"
+expect caret at note 1 block 1 offset 4
+press keys for undo
+expect ignored
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

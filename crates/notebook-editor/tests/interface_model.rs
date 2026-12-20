@@ -255,7 +255,7 @@ fn moving_right_moves_the_caret_and_asks_to_reveal_it_and_tell_text_input() {
         applied,
         Ok(Applied {
             taken: true,
-            changes: Vec::new(),
+            changes: vec![ContentChange::EndUndoStep],
             asks: vec![
                 Ask::Reveal(at(2, "cd", 0)),
                 Ask::TellTextInput(TextInputChange::Selection)
@@ -314,7 +314,7 @@ fn an_action_on_a_selection_that_was_let_go_of_reads_it_back_first() {
 }
 
 #[test]
-fn deleting_backward_is_a_typing_edit_that_tells_text_input_of_the_text() {
+fn deleting_backward_is_a_deleting_edit_that_tells_text_input_of_the_text() {
     let mut notebook = FixedNotebook::of(&[(1, "abc")]);
     let mut model = model_with(caret(1, "abc", 3));
 
@@ -325,7 +325,10 @@ fn deleting_backward_is_a_typing_edit_that_tells_text_input_of_the_text() {
     )
     .expect("every block is loaded");
 
-    assert_eq!(described(&applied.changes), ["Typing edit putting \"ab\""]);
+    assert_eq!(
+        described(&applied.changes),
+        ["Deleting edit putting \"ab\""]
+    );
     assert_eq!(
         applied.asks,
         [
@@ -337,7 +340,8 @@ fn deleting_backward_is_a_typing_edit_that_tells_text_input_of_the_text() {
 }
 
 #[test]
-fn splitting_over_a_selection_deletes_it_and_plans_the_split_on_the_blocks_the_deletion_leaves() {
+fn splitting_over_a_selection_starts_an_undo_step_that_deletes_it_and_splits_what_the_deletion_leaves()
+ {
     let mut notebook = FixedNotebook::of(&[(1, "abcd")]);
     let mut model = model_with(Selection {
         anchor: at(1, "abcd", 1),
@@ -350,6 +354,7 @@ fn splitting_over_a_selection_deletes_it_and_plans_the_split_on_the_blocks_the_d
     assert_eq!(
         described(&applied.changes),
         [
+            "EndUndoStep",
             "Typing edit putting \"ad\"",
             "Typing edit putting \"a\" \"d\""
         ]
@@ -469,7 +474,7 @@ fn moving_to_the_note_start_goes_to_its_first_block_and_on_to_the_note_before_on
         applied,
         Ok(Applied {
             taken: true,
-            changes: Vec::new(),
+            changes: vec![ContentChange::EndUndoStep],
             asks: vec![
                 Ask::Reveal(at(2, "cd", 0)),
                 Ask::TellTextInput(TextInputChange::Selection)
@@ -611,7 +616,7 @@ fn new_note_goes_to_the_newest_note_when_it_is_blank() {
     let applied =
         apply(&mut model, NamedAction::NewNote, &mut notebook).expect("the end is loaded");
 
-    assert_eq!(applied.changes, []);
+    assert_eq!(applied.changes, [ContentChange::EndUndoStep]);
     assert_eq!(model.selection(), Some(caret(2, " ", 0)));
 }
 

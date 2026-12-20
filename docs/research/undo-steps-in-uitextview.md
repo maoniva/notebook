@@ -25,7 +25,11 @@ No scenario presses (taps) in the text between two edits, pauses longer than a f
 text view. The prototype's own core ended a step on every change of a collapsed selection; that is the one dump
 where it differed from `UITextView` (`cmd-undo` in s7).
 
-## The rule Phase 1 takes
+## The rule Phase 1 took, since replaced
+
+The owner replaced this rule on 19 December 2026 (spec #684, ticket #690). What ends an undo step now is under "Undo
+step" in `GLOSSARY.md`: among others a moved caret, a pause of half a second, Return, and a change between typing and
+deleting. The evidence above stands, and the app no longer follows `UITextView` here. The rule was:
 
 - Typing, Return, Backspace and Delete join the open undo step, whatever moves the caret between them (the arrow
   keys and the other keys that move it, or a selection the platform sets) and however long they pause. (s7, s4.)

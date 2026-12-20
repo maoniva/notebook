@@ -1,6 +1,6 @@
 use notebook_editing::apply_patch;
 use notebook_editing::{LoadedRun, Refusal, StepJoining, UndoSteps, plan_edit};
-use notebook_model::{Kind, NoteBlock};
+use notebook_model::{Kind, NoteBlock, Time};
 use proptest::prelude::*;
 
 use crate::patches::{
@@ -59,7 +59,7 @@ proptest! {
                 ids_after.sort();
                 prop_assert_eq!(ids_after, ids_sorted);
                 prop_assert_eq!(planned.patch.selection, selection);
-                steps.record(planned, StepJoining::Alone);
+                steps.record(planned, StepJoining::Alone, Time::from_unix_millis(0));
             }
         }
         while let Some(step) = steps.step_to_undo() {
