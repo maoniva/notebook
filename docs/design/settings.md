@@ -782,16 +782,18 @@ always quoted, here and in every expectation, and a cleared value is the bare wo
 there, `on <device>: setting ...`, and writes only that device's file; in a scene of one device it has no prefix.
 #195 adds the device prefix of these scene lines to `docs/design/scripts.md` and the runner, and #196's scripts use
 it. The devices start synced as `devices` says, each having pulled the library; only then are each device's setting
-lines stored, every device's after that set-up sync, and their rows are left queued,
-unpushed, until the script's first `sync`. So neither device has seen the other's row when they merge, no row is given
-a time after a row it never replaced, and the later `changed at` wins whichever device syncs first. With `devices
-... apart`, which syncs nothing before launch, the rows are likewise stored before launch and left queued.
+lines stored, every device's after that set-up sync, and their rows are left queued, unpushed, until the script's
+first `sync`. So neither device has seen the other's row when they merge, no row is given a time after a row it never
+replaced, and the later `changed at` wins whichever device syncs first. With `devices ... apart`, which syncs nothing
+before launch, the rows are likewise stored before launch and left queued.
+
+The three `setting` rows below take the device prefix after `devices` and none otherwise.
 
 | Line or step | Meaning |
 |---|---|
 | `host of <name> <host>`, `app area of <name> <w> by <h>` | Scene lines after `devices`: that device reports another host, or has another app area, than the scene's |
 | `time zone <zone>` | The test host's time zone, a scene line and a step; in a scene of several devices, every device's |
-| `[on <device>:] setting <name> <value> [changed at <time>]` | A scene line, with the device prefix after `devices` and none otherwise: the library's value, a number or text in quotes, or `cleared`; a synced value at the time given, with or without milliseconds, the launch time when none is, or a device value for a setting on this device alone |
+| `[on <device>:] setting <name> <value> [changed at <time>]` | A scene line: the library's value, a number or text in quotes, or `cleared`; a synced value at the time given, with or without milliseconds, the launch time when none is, or a device value for a setting on this device alone |
 | `[on <device>:] setting <name> of notebook "<notebook>" <value> [changed at <time>]` | A scene line: a notebook's synced value, or `cleared`, at a time with or without milliseconds |
 | `[on <device>:] setting <name> kept on this device` | A scene line: the flag, by `SettingChange::KeepOnThisDevice`, over the values the lines before it stored |
 | `expect setting <name> <value>` | The value in effect in the current notebook |
