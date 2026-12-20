@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
+use icu_segmenter::GraphemeClusterSegmenter;
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 
 use crate::edit::changes_nothing;
@@ -106,11 +107,14 @@ impl UndoStep {
     }
 
     fn types_one_character(&self) -> bool {
-        let characters = |patch: &Patch| -> usize {
-            let texts = patch.put.iter().map(|put| put.block.text());
-            texts.map(|text| text.chars().count()).sum()
+        let ([typed], [before]) = (self.patch.put.as_slice(), self.inverse.put.as_slice()) else {
+            return false;
         };
-        characters(&self.patch) == characters(&self.inverse) + 1
+        let text = typed.block.text();
+        let end = self.patch.selection.head.text_offset.get();
+        (text.len().checked_sub(before.block.text().len()))
+            .and_then(|inserted| text.get(end.checked_sub(inserted)?..end))
+            .is_some_and(is_one_character)
     }
 
     fn adds_or_removes_notes(&self) -> bool {
@@ -172,7 +176,7 @@ struct LatestStep {
 /// A block a change from another device wrote.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WrittenBlock<'a> {
-    /// The change put the block, as it is here.
+    /// The change put the block, which now holds this.
     Put(&'a NoteBlock),
     /// The change removed the block.
     Removed(BlockId),
@@ -194,6 +198,11 @@ impl WrittenBlock<'_> {
     }
 }
 
+fn is_one_character(text: &str) -> bool {
+    let boundaries = GraphemeClusterSegmenter::new().segment_str(text);
+    boundaries.filter(|&boundary| boundary > 0).count() == 1
+}
+
 fn cut_redo(undone: &mut Vec<UndoStep>, touched: impl Fn(&UndoStep) -> bool) -> bool {
     let soonest = undone.iter().rposition(touched);
     if let Some(soonest) = soonest {
@@ -212,8 +221,9 @@ fn cut_redo(undone: &mut Vec<UndoStep>, touched: impl Fn(&UndoStep) -> bool) -> 
 /// [`UndoSteps::KEPT`] steps.
 ///
 /// A step whose edits cancel out is dropped, and the steps that could be redone before it are back. So are the two
-/// steps of a single character typed and then deleted. Longer text typed and then deleted stays two steps, since
-/// Undo brings the text back, and so does a character deleted and then typed again.
+/// steps of a single character typed and then deleted, a letter with its accents or an emoji of several code points
+/// among them. Longer text typed and then deleted stays two steps, since Undo brings the text back, and so do a
+/// Return taken back and a character deleted and then typed again.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UndoSteps {
     done: VecDeque<UndoStep>,
@@ -304,7 +314,7 @@ impl UndoSteps {
     /// Joins the latest undo step to the one before it, as one step that ends, for an action that makes two edits,
     /// such as a composition over a selection across blocks, which deletes the selection and then puts its text in.
     /// Two steps of which one adds or removes notes stay two, as typing does not join such a step either. Two steps
-    /// that cancel each other out are both dropped.
+    /// that cancel each other out are both dropped, and the steps that could be redone before them stay dropped.
     pub fn join_latest_two(&mut self) {
         self.end_step();
         let mut latest = self.done.iter().rev().take(2);
@@ -372,12 +382,14 @@ impl UndoSteps {
         }
     }
 
-    /// Cuts the history where a change from another device wrote the blocks `written` and took away `notes`, since a step that
-    /// names one of them was planned against what the change replaced: the newest step to undo that names one goes,
-    /// with every older step, and the step to redo that names one goes, with every step that would be redone after
-    /// it. Steps newer than the cut name none of them, so they stay whole. A block written exactly as it is here
-    /// cuts nothing: as the newest step done that names it left it, or as the next step to redo that names it expects
-    /// it when no step done does.
+    /// Cuts the history where a change from another device wrote the blocks `written` and took away `notes`, since a
+    /// step that names one of them was planned against what the change replaced: the newest step to undo that names
+    /// one goes, with every older step, and the step to redo that names one goes, with every step that would be
+    /// redone after it. Steps newer than the cut name none of them, so they stay whole. The steps to redo that come
+    /// back if the latest step is cancelled are cut as the steps to redo are, which alone does not end the open step.
+    ///
+    /// A block written exactly as it is here cuts nothing: as the newest step done that names it left it, or, when no
+    /// step done does, as the next step to redo that names it expects it, one that would come back among them.
     pub fn cut_at_remote_change(&mut self, written: &[WrittenBlock<'_>], notes: &[NoteId]) {
         let changed: Vec<BlockId> = (written.iter())
             .filter(|written| !self.holds_already(written))

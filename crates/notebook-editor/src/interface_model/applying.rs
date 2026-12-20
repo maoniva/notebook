@@ -196,8 +196,8 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         self.next_edit_starts_a_step = true;
     }
 
-    /// Makes `edits`, and has the undo of the first of them put `selection` back, in place of the one it is planned
-    /// over.
+    /// Makes `edits`, and has the undo of the first of them that changes something put `selection` back, in place of
+    /// the one it is planned over.
     pub fn undoing_first_edit_to<T>(
         &mut self,
         selection: Option<Selection>,
@@ -209,21 +209,22 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         made
     }
 
-    /// Makes `edit`, and joins its undo step to the one before it when it `finishes_deletion` and recorded a step.
+    /// Makes `edit`, and joins its undo step to the one before it when it `finishes_deletion` and made an edit that
+    /// changes something.
     pub fn finishing_deletion<T>(
         &mut self,
         finishes_deletion: bool,
         edit: impl FnOnce(&mut Self) -> T,
     ) -> T {
-        let steps_before = self.steps_recorded();
+        let edits_before = self.edits_made();
         let made = edit(self);
-        if finishes_deletion && self.steps_recorded() > steps_before {
+        if finishes_deletion && self.edits_made() > edits_before {
             self.change(ContentChange::JoinLatestUndoSteps);
         }
         made
     }
 
-    fn steps_recorded(&self) -> usize {
+    fn edits_made(&self) -> usize {
         self.changes
             .iter()
             .filter(|change| matches!(change, ContentChange::Edit { .. }))

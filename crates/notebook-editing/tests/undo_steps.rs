@@ -415,3 +415,17 @@ fn two_steps_joined_that_cancel_each_other_out_are_both_dropped() {
 
     assert_eq!(steps_to_undo(&mut steps), [[(id(1), "a".to_owned())]]);
 }
+
+#[test]
+fn one_character_of_several_code_points_typed_and_deleted_leaves_no_step() {
+    for character in ["👍🏽", "🇫🇷", "e\u{301}"] {
+        let mut steps = UndoSteps::default();
+        steps.record(changed(2, "a", "b"), StepJoining::Alone, at(0));
+        steps.undone();
+        steps.record(changed(1, "", character), StepJoining::Typing, at(0));
+        steps.record(changed(1, character, ""), StepJoining::Deleting, at(0));
+
+        assert_eq!(steps.step_to_undo(), None, "{character}");
+        assert!(steps.step_to_redo().is_some(), "{character}");
+    }
+}

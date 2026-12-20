@@ -303,8 +303,10 @@ an undo step, `apply` removes the note it left when that note is blank and wholl
 An edit that leaves every block as it is, as replacing a word with itself does, is no `ContentChange`: it records no
 undo step and keeps Redo, and the selection still goes where the edit puts it. The undo steps drop a step whose edits
 cancel out, and the two steps of a single character typed and then deleted, and bring back the Redo there was before
-(`UndoSteps::record`). Longer text typed and then deleted stays two steps, so that Undo can bring it back, and so does
-a character deleted and then typed again, where each Undo changes something (#691).
+(`UndoSteps::record`). A character is what one Backspace deletes, such as a letter with its accents or an emoji of
+several code points. Longer text typed and then deleted stays two steps, so that Undo can bring it back, and so do a
+Return taken back with Backspace and a character deleted and then typed again, where each Undo changes something
+(#691).
 
 After every action but `Compose` that moved the selection and made no change to the content, `apply` makes an
 `EndUndoStep`, since a caret moved by anything but the typing ends the undo step (#690). A platform that only repeats
@@ -349,11 +351,11 @@ space before its word goes whole into the new step. Text with a line break makes
 A range that is neither the selection nor, for a deletion, beside the caret is a replacement the platform makes in
 text already typed, such as a corrected word: an undo step of its own, with `EndUndoStep` before and after it. An edit
 that is refused ends no step. Undoing the edit, or a composition over text already typed, puts back the selection from
-before the platform asked, not `over`. With a composition open: when `over` covers it, the composition is let go of and the
-text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` after when the composition finishes a
-deletion and the text changed something; when `over` lies beside it in its block, the text goes in and the composition opens again over the same
-text; otherwise the composition ends first. It asks `Reveal` of the head and hides the toolbar. The platform made the
-change, so it asks no `TellTextInput`.
+before the platform asked, not `over`. With a composition open: when `over` covers it, the composition is let go of
+and the text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` after when the composition
+finishes a deletion and the text changed something; when `over` lies beside it in its block, the text goes in and the
+composition opens again over the same text; otherwise the composition ends first. It asks `Reveal` of the head and
+hides the toolbar. The platform made the change, so it asks no `TellTextInput`.
 
 **`Compose { over, text, selection_in_text, clauses }`** opens or changes the composition. Line breaks are taken out
 of the text. Empty text over a range deletes the range; empty text with a composition open puts the caret at the
