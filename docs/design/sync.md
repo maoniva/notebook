@@ -1102,10 +1102,17 @@ same change, or this device's own push came back after its reply was lost. What 
 newest step done that names it, or from the next step to redo when none does, so the block need not be loaded. The
 whole block is compared: its note, order key, kind, indent, text and formats.
 
+A step left by the cut goes too when making it would leave a note with no block, as when the other device removed the
+blocks beside the one the step added. Each step that would be made after it and meets it goes with it, as when a note
+goes ("Blank notes" in `docs/design/sidebars.md`), and every other step stays. This goes by how many blocks each note
+holds once the change is applied.
+
 An edit after an Undo leaves nothing to redo, but the steps that could be redone before it come back if its step is
 cancelled, as when it typed a character that is then deleted ("Every action" in `docs/design/interface-model.md`). While they wait they are read and cut in the same
 way: a block none of the other steps names is compared with what the soonest of them expects, and a change that
-touches one drops it and every one after it.
+touches one drops it and every one after it. One that would leave a note with no block is let go of as above, by how
+many blocks each note would hold with the latest step cancelled. When the latest step itself is cut or let go of,
+they all go, since it can no longer be cancelled.
 
 The cut is the library's, made by `OpenLibrary::apply_remote` through `UndoSteps::cut_at_remote_change`, so it knows
 nothing of the engine and happens whatever sent the change. A cut that drops a step to undo or to redo also ends the
@@ -1113,11 +1120,13 @@ open undo step, so typing after it starts a new one; one that drops only waiting
 `undo-cut-by-a-remote-change`, `redo-cut-by-a-remote-change` and `undo-steps-of-other-blocks-outlive-a-remote-change`
 show it with a scripted sync engine, and `undo-and-redo-outlive-a-push-coming-back` and
 `undo-and-redo-outlive-the-same-change-from-another-device` show with two devices what cuts nothing and what cuts.
+`undo-leaves-a-block-after-another-device-removed-the-others` and its twin for Redo show a note keeping its only block.
 
 **Why cut instead of rebase.** An undo step's inverse patch was planned against the blocks as they were. After another
 device changed one of them, applying it would write over that change. Rebasing each step through the merge would keep
 more history, but its rules would be a second merge to get right, for a case that needs two people at once on one
-block. Steps that name only untouched blocks stay valid, since a patch names blocks by id (ADR 0003).
+block. Steps newer than the cut name only untouched blocks and stay valid, since a patch names blocks by
+id (ADR 0003), unless making one would leave a note with no block, or it meets one let go of for that.
 
 ## Joining
 

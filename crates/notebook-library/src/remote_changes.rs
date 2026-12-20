@@ -182,9 +182,8 @@ impl OpenLibrary {
     /// blocks, where the loaded blocks reach. A loaded block the change puts is always replaced or removed: replaced
     /// where it is when it keeps its note and its order key, and removed when its new place is not one the loaded
     /// blocks reach, so no loaded block holds what storage no longer holds. Nothing it applies is unsaved, and it is no undo step: it cuts the undo
-    /// history at the steps that name a block it changed or a note the open notebook lost, as
-    /// [`UndoSteps::cut_at_remote_change`] does.
-    ///
+    /// history at the steps that name a block it changed or a note the open notebook lost, and lets go of the steps that
+    /// would leave a note with no block, as [`UndoSteps::cut_at_remote_change`] does.
     ///
     /// A note the change brings into the open notebook breaks the loaded blocks where its own are not loaded, so the
     /// loaded blocks then keep only the run in the note order beside `kept`, as for a note restored on this device.
@@ -204,9 +203,14 @@ impl OpenLibrary {
             })
             .collect();
         let notes_taken_or_brought = [taken.remove_notes.as_slice(), &taken.put_notes].concat();
-        self.undo_steps
-            .cut_at_remote_change(&written_blocks, &notes_taken_or_brought);
-        let Some(notes) = self.follow_remote_notes(written) else {
+        let notes = self.follow_remote_notes(written);
+        let note_block_counts = self.note_block_counts();
+        self.undo_steps.cut_at_remote_change(
+            &written_blocks,
+            &notes_taken_or_brought,
+            &note_block_counts,
+        );
+        let Some(notes) = notes else {
             return;
         };
         self.apply_remote_blocks(taken, &notes);
