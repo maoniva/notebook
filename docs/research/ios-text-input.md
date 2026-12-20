@@ -34,7 +34,7 @@ gestures, is new.
 Every scenario was run again on 20 November 2026, after the fixes of tickets #55 and #86, which brought `shift-left`
 in s7 and the last two steps of s8 into agreement; the other counts did not change.
 
-Undo in s4 went through the app's own undo command, as the platform's undo manager is not wired (`docs/not-yet.md`).
+Undo in s4 went through the app's own undo command, as the platform's undo manager was not wired then (#695 did it).
 Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, including undoing an autocorrection.
 That was the rule of the time: the owner has since replaced what ends an undo step (#690,
 `undo-steps-in-uitextview.md`), so the app's steps are now shorter than `UITextView`'s.

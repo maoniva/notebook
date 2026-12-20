@@ -151,10 +151,7 @@ fn the_platform_s_undo_manager_asks_the_document_and_sends_one_command_for_each_
     app.has_step_to_redo = true;
     let mut host = hosting(app);
 
-    assert_eq!(
-        (host.can_undo(LATER), host.can_redo(LATER)),
-        (true, true)
-    );
+    assert_eq!((host.can_undo(LATER), host.can_redo(LATER)), (true, true));
     host.undo(LATER);
     host.redo(LATER);
 
@@ -171,10 +168,7 @@ fn the_platform_s_undo_manager_asks_the_document_and_sends_one_command_for_each_
 fn the_platform_s_undo_manager_sends_nothing_where_the_document_has_no_step() {
     let mut host = hosting(DocumentApp::holding("ab", (2, 2)));
 
-    assert_eq!(
-        (host.can_undo(LATER), host.can_redo(LATER)),
-        (false, false)
-    );
+    assert_eq!((host.can_undo(LATER), host.can_redo(LATER)), (false, false));
     assert_eq!(
         (host.undo(LATER), host.redo(LATER)),
         (EventOutcome::Ignored, EventOutcome::Ignored)

@@ -14,7 +14,7 @@ bash "$here/drive.sh" "$out" app select:0 shake shot:nothing-to-undo \
   "hw:alpha " sleep:1 "hw:beta " sleep:1 dump:typed \
   chord:cmd+z sleep:1 dump:command-z \
   chord:shift+cmd+z sleep:1 dump:shift-command-z \
-  shake shot:asked label:Undo sleep:1.5 shot:shaken dump:shaken \
+  shake shot:asked button:Undo sleep:1.5 shot:shaken dump:shaken \
   chord:cmd+z sleep:1 dump:all-undone >/dev/null
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import json, os, sys

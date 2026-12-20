@@ -50,7 +50,10 @@ impl AppUndoManager {
         manager
     }
 
-    fn ask<R>(&self, call: impl FnOnce(&mut ScrollerHost<Box<dyn App>>, HostTime) -> R) -> Option<R> {
+    fn ask<R>(
+        &self,
+        call: impl FnOnce(&mut ScrollerHost<Box<dyn App>>, HostTime) -> R,
+    ) -> Option<R> {
         let view = self.ivars().load()?;
         view.ivars().scroll_view.load()?.with_host(call)
     }
