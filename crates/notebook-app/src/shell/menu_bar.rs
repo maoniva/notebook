@@ -45,13 +45,19 @@ enum MenuBarEditMenuActsOn {
 }
 
 impl NotebookShell {
-    /// Takes in the selection of the text field that has the keyboard's focus, or `None` while none has, for the
-    /// menu bar asked of the host next.
-    pub const fn follow_text_field_for_menu_bar(
+    /// Takes in what `focused_field_selection` gives, the selection of the text field that has the keyboard's focus, or
+    /// `None` while none has, for the menu bar asked of the host next. It is not asked while the notebook view has the
+    /// focus and no dialog shows, since finding the field walks the views and this runs after every event.
+    pub fn follow_text_field_for_menu_bar(
         &mut self,
-        field_selection: Option<InputSelection>,
+        focused_field_selection: impl FnOnce() -> Option<InputSelection>,
     ) {
-        self.menu_bar.field_selection = field_selection;
+        self.menu_bar.field_selection =
+            if self.model.notebook_view_focused() && !self.dialog_shows() {
+                None
+            } else {
+                focused_field_selection()
+            };
     }
 
     pub(super) fn ask_for_menu_bar(&mut self) {
@@ -80,20 +86,20 @@ impl NotebookShell {
     }
 
     /// The key to take in place of `event`, when it chose an item of the menu bar's Edit menu while a dialog is open
-    /// or, as `field_has_focus` says, a text field has the keyboard's focus, so that the item does there what its key
+    /// or, as `field_has_focus` says when asked, a text field has the keyboard's focus, so that the item does there what its key
     /// does.
     #[must_use]
     pub fn key_in_place_of_menu_bar_choice(
         &self,
         event: &HostEvent,
-        field_has_focus: bool,
+        field_has_focus: impl FnOnce() -> bool,
     ) -> Option<HostEvent> {
         let row = chosen_menu_bar_row(&event.kind)?;
         let dialog_shows = self.dialog_shows();
         let acts_as_its_key = if row.action == NamedAction::StartSearch {
             dialog_shows
         } else {
-            row.action.edits_what_has_the_focus() && (dialog_shows || field_has_focus)
+            row.action.edits_what_has_the_focus() && (dialog_shows || field_has_focus())
         };
         if !acts_as_its_key {
             return None;

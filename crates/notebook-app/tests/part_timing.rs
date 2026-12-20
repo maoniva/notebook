@@ -91,20 +91,27 @@ fn menu_bar_is_made_in(parts: &[TimedPart]) -> bool {
 }
 
 #[test]
-fn the_menu_bar_is_made_as_a_sidebar_opens_and_not_as_a_key_is_typed() {
+fn the_menu_bar_is_made_as_a_key_starts_an_undo_step_and_as_a_sidebar_opens_and_not_as_a_key_joins_the_step()
+ {
     let (mut host, _library_folder) = open_small_library(WINDOW_SHOWING_THE_LAST_TWO_BLOCKS);
     host.refresh();
     set_part_timing_clock(part_timing_clock_counting_reads);
     let _parts_of_the_start = take_timed_parts();
 
     type_key(&mut host, "n", Modifiers::NONE);
-    let made_as_a_key_is_typed = menu_bar_is_made_in(&take_timed_parts());
+    let made_as_a_key_starts_a_step = menu_bar_is_made_in(&take_timed_parts());
+    type_key(&mut host, "o", Modifiers::NONE);
+    let made_as_a_key_joins_the_step = menu_bar_is_made_in(&take_timed_parts());
     type_key(&mut host, "1", Modifiers::NONE.with(ModifierKey::Control));
     let made_as_a_sidebar_opens = menu_bar_is_made_in(&take_timed_parts());
 
     assert_eq!(
-        (made_as_a_key_is_typed, made_as_a_sidebar_opens),
-        (false, true)
+        (
+            made_as_a_key_starts_a_step,
+            made_as_a_key_joins_the_step,
+            made_as_a_sidebar_opens
+        ),
+        (true, false, true)
     );
 }
 
@@ -176,8 +183,9 @@ fn typing_a_letter_over_the_selection_times_its_three_steps_apart_between_the_ke
             part(FIRST_STEP_OF_TYPING_OVER_A_RANGE, None, 1),
             part("wait_for_storage", None, 1),
             part("apply_typed_text", None, 1),
-            part("drain_requests", None, 3),
+            part("drain_requests", None, 5),
             part("written_text_input", Some("drain_requests"), 1),
+            part("make_menu_bar", Some("drain_requests"), 1),
         ]
     );
 }
