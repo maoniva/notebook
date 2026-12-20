@@ -418,7 +418,7 @@ fn two_steps_joined_that_cancel_each_other_out_are_both_dropped() {
 
 #[test]
 fn one_character_of_several_code_points_typed_and_deleted_leaves_no_step() {
-    for character in ["👍🏽", "🇫🇷", "e\u{301}"] {
+    for character in ["👍🏽", "🇫🇷", "e\u{301}", "👩‍👩‍👧"] {
         let mut steps = UndoSteps::default();
         steps.record(changed(2, "a", "b"), StepJoining::Alone, at(0));
         steps.undone();
@@ -428,4 +428,25 @@ fn one_character_of_several_code_points_typed_and_deleted_leaves_no_step() {
         assert_eq!(steps.step_to_undo(), None, "{character}");
         assert!(steps.step_to_redo().is_some(), "{character}");
     }
+}
+
+#[test]
+fn a_character_composed_and_then_deleted_leaves_no_step() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "é"), StepJoining::Alone, at(0));
+    steps.record(changed(1, "é", ""), StepJoining::Deleting, at(0));
+
+    assert_eq!(steps.step_to_undo(), None);
+}
+
+#[test]
+fn what_a_replacement_put_before_the_text_it_kept_can_be_undone_once_deleted() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "à", "l'à"), StepJoining::Typing, at(0));
+    steps.record(changed(1, "l'à", "à"), StepJoining::Deleting, at(0));
+
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [[(id(1), "à".to_owned())], [(id(1), "l'à".to_owned())]]
+    );
 }

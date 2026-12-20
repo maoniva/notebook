@@ -1,7 +1,7 @@
-# A letter typed and deleted changes nothing, so it leaves no undo step, and the next Undo undoes the edit before it.
-# A Redo there was before the letter still works, and so it is with a character of several code points, such as an
-# emoji with a skin tone or a letter with a combining accent. Several letters typed one by one and deleted stay two steps, so
-# that Undo can bring them back.
+# A character typed and deleted changes nothing, so it leaves no undo step, and the next Undo undoes the edit before
+# it. A Redo there was before the character still works. So it is with a character of several code points, such as an
+# emoji with a skin tone or a letter with a combining accent, and with one an input method composed. Several letters
+# typed one by one and deleted stay two steps, so that Undo can bring them back.
 
 note
   body "Milk"
@@ -30,6 +30,11 @@ press keys for undo
 input method commits "👍🏽"
 press keys for delete backward
 input method commits "é"
+press keys for delete backward
+input method composes "´"
+input method composes "é"
+click at 700 300
+expect note 1 blocks body "Milké"
 press keys for delete backward
 expect note 1 blocks body "Milk"
 press keys for redo

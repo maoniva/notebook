@@ -305,9 +305,11 @@ an undo step, `apply` removes the note it left when that note is blank and wholl
 
 An edit that leaves every block as it is, as replacing a word with itself does, is no `ContentChange`: it records no
 undo step and keeps Redo, and the selection still goes where the edit puts it. The undo steps drop a step whose edits
-cancel out, and the two steps of a single character typed and then deleted, and bring back the Redo there was before
-(`UndoSteps::record`). A character is what one Backspace deletes, such as a letter with its accents or an emoji of
-several code points. Longer text typed and then deleted stays two steps, so that Undo can bring it back, and so do a
+cancel out, and the two steps of a single character typed or composed and then deleted, and bring back the Redo there
+was before (`UndoSteps::record`). A character is a grapheme cluster, such as a letter with its accents or an emoji of
+several code points. `notebook-editing` finds it in the text itself, since it knows no layout; Backspace deletes what
+the layout draws as one cluster (`character_before` in `text-layout`), which is the same unless fonts split one, and
+then both steps stay. Longer text typed and then deleted stays two steps, so that Undo can bring it back, and so do a
 Return taken back with Backspace and a character deleted and then typed again, where each Undo changes something
 (#691).
 

@@ -1100,8 +1100,8 @@ same change, or this device's own push came back after its reply was lost. What 
 newest step done that names it, or from the next step to redo when none does, so the block need not be loaded. The
 whole block is compared: its note, order key, kind, indent, text and formats.
 
-A character typed after an Undo leaves nothing to redo, but the steps that could be redone before it come back if it
-is deleted ("Every action" in `docs/design/interface-model.md`). While they wait they are read and cut in the same
+An edit after an Undo leaves nothing to redo, but the steps that could be redone before it come back if its step is
+cancelled, as when it typed a character that is then deleted ("Every action" in `docs/design/interface-model.md`). While they wait they are read and cut in the same
 way: a block none of the other steps names is compared with what the soonest of them expects, and a change that
 touches one drops it and every one after it.
 
