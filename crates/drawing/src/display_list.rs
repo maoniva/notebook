@@ -156,6 +156,14 @@ pub enum DisplayItem {
         /// The colour it draws in.
         colour: Colour,
     },
+    /// All that a path encloses, filled with one colour. A piece of the path that ends away from its start is closed by
+    /// a straight line.
+    FillPath {
+        /// The outline of what is filled.
+        path: Path,
+        /// The colour it is filled with.
+        colour: Colour,
+    },
     /// Items drawn only inside a rectangle whose corners are rounded to quarter circles.
     Clip {
         /// Where the rectangle is, corners and all.
@@ -216,6 +224,10 @@ impl DisplayItem {
             } => Self::StrokePath {
                 path: path.moved_by(by),
                 width,
+                colour,
+            },
+            Self::FillPath { path, colour } => Self::FillPath {
+                path: path.moved_by(by),
                 colour,
             },
             Self::Clip {
