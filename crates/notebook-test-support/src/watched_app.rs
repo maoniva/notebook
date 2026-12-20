@@ -90,6 +90,10 @@ impl<W: FrameWatch> App for WatchedApp<W> {
         self.running().hit_kind(point)
     }
 
+    fn is_bare_paper(&self, point: Point) -> bool {
+        self.running().is_bare_paper(point)
+    }
+
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.running_mut().drain_requests(requests);
     }

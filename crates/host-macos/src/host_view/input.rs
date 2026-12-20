@@ -1,20 +1,18 @@
 use std::time::Instant;
 
-use host_contract::{PointerButton, PointerPhase};
+use objc2::DefinedClass;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
-use objc2::{DefinedClass, Message};
-use objc2_app_kit::{NSEvent, NSWindowStyleMask};
+use objc2_app_kit::NSEvent;
 use objc2_foundation::{NSArray, NSAttributedString, NSPoint, NSRange, NSRect};
 
 use super::HostContentView;
 use crate::host_input::{self, KeyRoute, Typing};
-use crate::key_presses::{PlatformKey, modifiers_of_flags};
+use crate::key_presses::PlatformKey;
 use crate::text_input_client::{
-    app_point_from_screen, app_point_from_window, attributed_text, clauses_of, first_rect,
-    ns_range, screen_rect, text_of, utf16_range,
+    app_point_from_screen, attributed_text, clauses_of, first_rect, ns_range, screen_rect, text_of,
+    utf16_range,
 };
-use crate::window_moving::WindowMovingPress;
 use host_apple::{MarkedText, Utf16Document, Utf16Range};
 
 impl HostContentView {
@@ -59,63 +57,6 @@ impl HostContentView {
                 host_input::release_key(host, &mut running.keys, key, now);
             }
         });
-    }
-
-    pub(super) fn press_mouse(&self, event: &NSEvent) {
-        let position = app_point_from_window(self, event.locationInWindow());
-        let in_full_screen = self
-            .window()
-            .is_some_and(|window| window.styleMask().contains(NSWindowStyleMask::FullScreen));
-        let held = self
-            .with_host(|host, _| host.hit_kind(position))
-            .filter(|_| !in_full_screen)
-            .and_then(|under| WindowMovingPress::held_at(position, under))
-            .map(|press| (press, event.retain()));
-        let goes_to_app = held.is_none();
-        self.ivars().following.borrow_mut().window_moving_press = held;
-        if goes_to_app {
-            self.send_mouse(event, PointerPhase::Down, Some(PointerButton::Primary));
-        }
-    }
-
-    pub(super) fn drag_mouse(&self, event: &NSEvent) {
-        let held = self.ivars().following.borrow().window_moving_press.clone();
-        let Some((press, pressed)) = held else {
-            self.send_mouse(event, PointerPhase::Move, None);
-            return;
-        };
-        let position = app_point_from_window(self, event.locationInWindow());
-        if press.moves_window_at(position) {
-            self.ivars().following.borrow_mut().window_moving_press = None;
-            if let Some(window) = self.window() {
-                window.performWindowDragWithEvent(&pressed);
-            }
-        }
-    }
-
-    pub(super) fn release_mouse(&self, event: &NSEvent) {
-        let held = self
-            .ivars()
-            .following
-            .borrow_mut()
-            .window_moving_press
-            .take();
-        if let Some((_, pressed)) = held {
-            self.send_mouse(&pressed, PointerPhase::Down, Some(PointerButton::Primary));
-        }
-        self.send_mouse(event, PointerPhase::Up, Some(PointerButton::Primary));
-    }
-
-    pub(super) fn send_mouse(
-        &self,
-        event: &NSEvent,
-        phase: PointerPhase,
-        button: Option<PointerButton>,
-    ) {
-        let position = app_point_from_window(self, event.locationInWindow());
-        let modifiers = modifiers_of_flags(event.modifierFlags().bits());
-        let mouse = host_input::mouse_event(phase, button, position, modifiers);
-        let _ = self.with_host(|host, now| host.send_pointer(mouse, now));
     }
 
     pub(super) fn insert_text(&self, string: &AnyObject, replacement_range: NSRange) {

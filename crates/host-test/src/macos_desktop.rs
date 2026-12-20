@@ -13,8 +13,8 @@ const MACOS_WINDOW_BUTTONS: Rect = Rect::new(Point::new(19.0, 19.0), Size::new(6
 /// What the macOS host reports for a window whose inside is `size`.
 ///
 /// It is at a scale of 1, with its title bar covering a band 66 pixels tall at the top and the window's own buttons
-/// where the host reports them for its window with an empty toolbar in the unified style, in its light appearance and with the
-/// fallback preferences it reports.
+/// where the host reports them for its window with an empty toolbar in the unified style, in its light appearance and
+/// with the fallback preferences it reports.
 ///
 /// The host owns its scroller, so the app is sent where the scroller is instead of scrolling input.
 #[must_use]

@@ -94,12 +94,12 @@ define_class!(
 
         #[unsafe(method(windowDidExitFullScreen:))]
         fn window_did_exit_full_screen(&self, _notification: &NSNotification) {
-            self.show_empty_toolbar_again();
+            self.show_empty_window_toolbar_again();
         }
 
         #[unsafe(method(windowDidFailToEnterFullScreen:))]
         fn window_did_fail_to_enter_full_screen(&self, _window: &NSWindow) {
-            self.show_empty_toolbar_again();
+            self.show_empty_window_toolbar_again();
         }
 
         #[unsafe(method(windowDidMove:))]
@@ -181,7 +181,7 @@ pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained
     window.setTitle(&NSString::from_str(title));
     window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
     window.setTitlebarAppearsTransparent(true);
-    show_empty_toolbar(&window, mtm);
+    show_empty_window_toolbar(&window, mtm);
     window.center();
     if let Some(region) = std::env::var(WINDOW_REGION_VARIABLE)
         .ok()
@@ -192,7 +192,7 @@ pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained
     window
 }
 
-fn show_empty_toolbar(window: &NSWindow, mtm: MainThreadMarker) {
+fn show_empty_window_toolbar(window: &NSWindow, mtm: MainThreadMarker) {
     let toolbar = NSToolbar::new(mtm);
     toolbar.setAllowsUserCustomization(false);
     window.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
@@ -322,9 +322,9 @@ impl AppDelegate {
         let _ = self.ivars().content_view.set(content_view);
     }
 
-    fn show_empty_toolbar_again(&self) {
+    fn show_empty_window_toolbar_again(&self) {
         if let Some(window) = self.ivars().window.get() {
-            show_empty_toolbar(window, self.mtm());
+            show_empty_window_toolbar(window, self.mtm());
         }
     }
 

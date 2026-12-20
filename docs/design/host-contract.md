@@ -928,7 +928,8 @@ HostEventKind::MenuBarItemChosen { action: String }
 ## What lies under a point
 
 ```
-App::hit_kind(&self, point: Point) -> HitKind    // Text, Control, Toolbar or Background
+App::hit_kind(&self, point: Point) -> HitKind       // Text, Control, Toolbar or Background
+App::is_bare_paper(&self, point: Point) -> bool     // by default, whether hit_kind answers Background
 ```
 
 A host whose platform runs its own gestures over the text (`handles_selection_gestures`, iOS's
@@ -945,6 +946,13 @@ over the new note control and over a list marker, which a finger holds for 400 m
 item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
 the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
 first holds a list item puts the item back, as a `Cancel` of the first does.
+
+A host whose title bar lies over the app area, the macOS one, asks `is_bare_paper` whether a drag from a point may move
+the window. It is a question of its own since `hit_kind` says more of some bare points: the paper beside the text is
+`Text`, as a tap there places the caret, and an open sidebar is `Control` all over, as it keeps the pointer from the
+notebook view under it. The paper beside the text column, a sidebar's own surface and what a dialog dims around its
+panel are bare. Text between the column's sides, the buttons, rows and fields on a sidebar, a sidebar's edge and the
+toolbar are not.
 
 ## Host abilities
 
@@ -1225,10 +1233,19 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
 - **Moving the window.** AppKit moves a window dragged by any view in the title bar's height whose
   `mouseDownCanMoveWindow` is true, which with the taller title bar would take every drag in the top 66 points from
   the text. The host's views answer false, and the host starts the window's move itself, with
-  `performWindowDragWithEvent:`, for a drag of 3 points or more from a press in the top 32 points where `hit_kind`
-  answers `Background`. That press is held back from the app until the mouse is let go, and reaches it then, unless
-  the window moved. Every press and drag on text or a control reaches the app, and so does every one lower than 32
-  points. In full screen the app gets them all.
+  `performWindowDragWithEvent:`, for a drag of 3 points or more from a press in the top 32 points where the app's
+  `is_bare_paper` is true (under "What lies under a point"). The 32 is the host's own number: it is as high as the
+  title bar is without a toolbar, which AppKit took drags in before, and which it reports nowhere once the window has
+  one. Every press and drag on text or a control reaches the app, and so does every one lower than 32 points. In full
+  screen the app gets them all.
+  - A press that may move the window is held back from the app until the mouse is let go, and reaches it then, unless
+    the window moved. When it did, neither the press, nor the rest of the drag, nor the release reaches the app.
+  - An inactive window's first press moves it too, as a title bar's does: the host's views answer `acceptsFirstMouse:`
+    true where the press would be held, and false anywhere else, so a first press on text only activates the window. A
+    first press that is held and moves nothing only activates the window as well.
+  - A double-click there reaches the app as two presses and two releases, and the host zooms or minimises nothing. On
+    macOS 26.6 the window did the same before it had a toolbar, for a double-click sent inside the program at text in
+    the top 32 points. One on bare paper, with a real mouse, has not been tried (#701).
 - **The scroll view.** The window's content view holds a view the frames are drawn into, a layer the host owns, and
   over it a transparent `NSScrollView` that takes the person's scrolling. This is the notebook's scroller; with named
   scrollers each scroller is such a scroll view, with its bar and its elasticity on its own axis, and a child hands
@@ -1328,6 +1345,7 @@ pub trait App {
     fn draw_frame(&mut self, request: FrameRequest) -> Frame;
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
     fn hit_kind(&self, point: Point) -> HitKind;
+    fn is_bare_paper(&self, point: Point) -> bool { .. }
     fn window_place_at_open(&mut self) -> Option<WindowPlace> { None }
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {}
     fn warm_up_display_list(&mut self, number: usize) -> Option<DisplayList> { None }

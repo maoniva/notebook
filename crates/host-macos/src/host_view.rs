@@ -27,6 +27,7 @@ use host_shared::{FirstUse, FrameLog, WarmUp};
 
 mod following;
 mod input;
+mod mouse;
 mod placing;
 mod warming_up;
 

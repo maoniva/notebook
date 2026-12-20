@@ -267,6 +267,22 @@ impl NotebookShell {
         }
     }
 
+    pub(crate) fn notebook_view_is_bare_at(&self, point: Point) -> bool {
+        match self.kind_of_hit_on_notebook_view(point) {
+            HitKind::Background => true,
+            HitKind::Text => !self.text_column_spans(point.x),
+            HitKind::Control | HitKind::Toolbar => false,
+        }
+    }
+
+    fn text_column_spans(&self, x: f32) -> bool {
+        self.host_state.is_some_and(|state| {
+            let picture = self.picture(state);
+            let left = geometry::pixels_from_whole(picture.text_left);
+            (left..left + f32::from(picture.text_width)).contains(&x)
+        })
+    }
+
     pub(super) fn primary_pointer(&self) -> PointerKind {
         self.host_state
             .map_or(PointerKind::Mouse, |state| state.abilities.primary_pointer)

@@ -99,6 +99,7 @@ pub struct View<A> {
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) hit_kind_throughout: Option<HitKind>,
+    pub(crate) bare_paper: bool,
     pub(crate) out_of_reach: Option<Derived<bool>>,
     pub(crate) paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
@@ -153,6 +154,7 @@ impl<A> View<A> {
             description: None,
             hit_kind: None,
             hit_kind_throughout: None,
+            bare_paper: false,
             out_of_reach: None,
             paste_control_look: None,
             shown_when: None,
@@ -306,6 +308,14 @@ impl<A> View<A> {
     #[must_use]
     pub const fn hit_kind_throughout(mut self, kind: HitKind) -> Self {
         self.hit_kind_throughout = Some(kind);
+        self
+    }
+
+    /// Tells the host that only paper lies where no view inside it says otherwise, though the view keeps the pointer
+    /// there, such as a sidebar's own surface.
+    #[must_use]
+    pub const fn bare_paper(mut self) -> Self {
+        self.bare_paper = true;
         self
     }
 }

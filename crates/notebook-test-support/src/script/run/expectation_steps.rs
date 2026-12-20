@@ -51,7 +51,9 @@ const fn toolbar_step_is_expectation(step: &ToolbarStep) -> bool {
 
 const fn touch_step_is_expectation(step: &TouchStep) -> bool {
     match step {
-        TouchStep::ExpectHitKind(..) | TouchStep::ExpectTextInputRequests(_) => true,
+        TouchStep::ExpectHitKind(..)
+        | TouchStep::ExpectBarePaper(..)
+        | TouchStep::ExpectTextInputRequests(_) => true,
         TouchStep::Finger { .. } | TouchStep::Tap(_) | TouchStep::Pan { .. } => false,
     }
 }

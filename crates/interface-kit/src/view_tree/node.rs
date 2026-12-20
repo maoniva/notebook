@@ -27,6 +27,7 @@ mod described_controls;
 mod drag_handles;
 mod focus_and_keys;
 mod following;
+mod hit_kinds;
 mod hovering;
 mod kept_branches;
 mod keyed_views;
@@ -99,6 +100,7 @@ pub struct Node<A> {
     described_place: DescribedPlace,
     hit_kind: Option<HitKind>,
     hit_kind_throughout: Option<HitKind>,
+    bare_paper: bool,
     reach: NodeReach,
     paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     shown_when: Option<ShownWhen<A>>,
@@ -295,6 +297,7 @@ impl<A: Clone + 'static> Node<A> {
             described_place: view.described_place,
             hit_kind: view.hit_kind,
             hit_kind_throughout: view.hit_kind_throughout,
+            bare_paper: view.bare_paper,
             reach: NodeReach::new(view.out_of_reach),
             paste_control_look: view.paste_control_look,
             shown_when: view.shown_when,
@@ -352,24 +355,6 @@ impl<A: Clone + 'static> Node<A> {
         {
             mounted.gather_drawn_again(drawn_again);
         }
-    }
-
-    /// What the topmost view under `point` that gives a hit kind says lies there.
-    pub fn hit_kind_at(&self, point: Point) -> Option<HitKind> {
-        if self.is_hidden() || !self.rect.contains(point) {
-            return None;
-        }
-        self.children
-            .iter()
-            .rev()
-            .find_map(|child| child.hit_kind_at(point))
-            .or_else(|| {
-                self.leaf
-                    .as_ref()
-                    .and_then(|leaf| leaf.hit_kind(self.in_own_coordinates(point)))
-            })
-            .or(self.hit_kind)
-            .map(|kind| self.hit_kind_throughout.unwrap_or(kind))
     }
 
     /// The name a script and a failing check give the view.

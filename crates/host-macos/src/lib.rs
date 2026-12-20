@@ -73,7 +73,7 @@ pub use text_commands::{standard_selector, text_command_for_selector};
 #[cfg(target_os = "macos")]
 pub use trackpad_haptics::TrackpadHaptics;
 pub use window_growing::WindowGrowing;
-pub use window_moving::WindowMovingPress;
+pub use window_moving::{DragGoes, PressGoes, PressPlace, ReleaseGoes, WindowMoving};
 pub use window_placing::{AppKitWindowFrame, frame_top_left, window_place};
 #[cfg(target_os = "macos")]
 pub use window_watcher::{WindowWatcher, watch_windows};
