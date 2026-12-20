@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{KeyConventions, PointerKind};
 use interface_kit::Theme;
-use notebook_model::{Id, NoteId, NoteOrder, NoteSummary, Time};
+use notebook_model::{Id, NoteId, NoteOrder, NoteSummary, Time, TimeZone};
 use notebook_notes_sidebar::{NoteList, NoteListBands, NoteListPlace, NoteListRows};
 use text_layout::Fonts;
 
@@ -61,10 +61,21 @@ impl PlacedNoteList {
     }
 
     fn give(&mut self, notes: &[NoteSummary], note_order: NoteOrder, now: Time) -> u64 {
+        self.give_in_zone(notes, note_order, now, &TimeZone::UTC)
+    }
+
+    fn give_in_zone(
+        &mut self,
+        notes: &[NoteSummary],
+        note_order: NoteOrder,
+        now: Time,
+        time_zone: &TimeZone,
+    ) -> u64 {
         let before = self.note_list.rows_worked_out();
         self.note_list.give_rows(
             (NoteListRows::Notes(notes), note_order),
             now,
+            time_zone,
             &mut self.fonts,
         );
         self.note_list.rows_worked_out() - before
@@ -177,5 +188,28 @@ fn a_note_changed_after_the_notes_moved_works_out_its_own_row_alone() {
     assert_eq!(
         placed.words(),
         [("Eggplant", "12:00 PM"), ("Milk", "12:00 PM")]
+    );
+}
+
+#[test]
+fn every_row_is_worked_out_again_in_a_new_time_zone() {
+    let mut placed = PlacedNoteList::with_three_notes();
+    let nine_hours_east = TimeZone::new(9 * 3_600, Vec::new());
+
+    let worked_out = placed.give_in_zone(
+        &three_notes(),
+        NoteOrder::Created,
+        NOON_22_NOVEMBER_2026,
+        &nine_hours_east,
+    );
+
+    assert_eq!(worked_out, 3);
+    assert_eq!(
+        placed.words(),
+        [
+            ("Milk", "9:00 PM"),
+            ("Bread", "9:00 PM"),
+            ("Eggs", "9:00 PM")
+        ]
     );
 }

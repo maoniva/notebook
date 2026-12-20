@@ -25,6 +25,7 @@ use crate::environment::TextColumn;
 /// leave it, as last laid out, with the menu bar that shows or hides them, as last asked of the host.
 #[derive(Clone, Debug, Default)]
 pub struct ShownSidebars {
+    pub(super) time_zone: notebook_model::TimeZone,
     pub(super) side_panels_place: Option<SidePanelsPlace>,
     pub(super) side_panels_started: bool,
     pub(super) strip_place: Option<interface_kit::PanesPlace>,
