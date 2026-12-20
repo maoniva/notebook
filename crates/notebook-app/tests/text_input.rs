@@ -1,6 +1,6 @@
 use host_contract::{
-    HostRequest, InputChanges, InputOffset, ModifierKey, Modifiers, TextCommand, TextDirection,
-    TextInputRequest, TextUnit,
+    HostRequest, InputChanges, InputOffset, InputRange, ModifierKey, Modifiers, TextCommand,
+    TextDirection, TextInputRequest, TextUnit,
 };
 use host_test::TestHost;
 use notebook_app::NotebookApp;
@@ -135,5 +135,49 @@ fn the_search_field_s_document_has_no_step_to_undo_while_the_notebook_has_one() 
     assert_eq!(
         (in_the_notebook_view, steps_to_undo_and_redo(&mut host)),
         ((true, false), (false, false))
+    );
+}
+
+fn compose_ni(host: &mut TestHost<NotebookApp>) {
+    let caret_after = InputRange {
+        start: InputOffset(2),
+        end: InputOffset(2),
+    };
+    host.compose("ni", caret_after, Vec::new());
+}
+
+#[test]
+fn composing_text_is_a_step_to_undo_before_anything_else_is_typed() {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    host.refresh();
+    let text_at_launch = host.text_input().map(|document| document.text());
+
+    compose_ni(&mut host);
+    let while_composing = steps_to_undo_and_redo(&mut host);
+    host.send_text_command(TextCommand::Undo);
+
+    assert_eq!(while_composing, (true, false));
+    assert_eq!(
+        host.text_input().map(|document| document.text()),
+        text_at_launch
+    );
+}
+
+#[test]
+fn composing_text_leaves_no_step_to_redo() {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    host.refresh();
+    type_key(&mut host, "a", Modifiers::NONE);
+    host.send_text_command(TextCommand::Undo);
+
+    compose_ni(&mut host);
+    let while_composing = steps_to_undo_and_redo(&mut host);
+    let text_while_composing = host.text_input().map(|document| document.text());
+    host.send_text_command(TextCommand::Redo);
+
+    assert_eq!(while_composing, (true, false));
+    assert_eq!(
+        host.text_input().map(|document| document.text()),
+        text_while_composing
     );
 }

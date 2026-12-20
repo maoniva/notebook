@@ -46,7 +46,7 @@ pub trait TextInputDocument {
 
     /// Whether what has the focus has a step that [`TextCommand::Undo`](crate::TextCommand::Undo) would reverse, for a
     /// platform whose own undo asks first. Something that keeps no undo steps has none, whatever the rest of the app
-    /// has.
+    /// has. Composing text counts as a step to undo, and leaves none to redo.
     fn has_step_to_undo(&self) -> bool;
 
     /// Whether what has the focus has a step that [`TextCommand::Redo`](crate::TextCommand::Redo) would make again,

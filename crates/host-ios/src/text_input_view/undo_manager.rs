@@ -5,6 +5,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_foundation::{NSObject, NSObjectProtocol, NSUndoManager};
 
 use super::TextInputView;
+use crate::scroll_view::HostScrollView;
 
 define_class!(
     #[unsafe(super(NSUndoManager, NSObject))]
@@ -17,24 +18,24 @@ define_class!(
     impl AppUndoManager {
         #[unsafe(method(canUndo))]
         fn can_undo(&self) -> bool {
-            self.ask(ScrollerHost::can_undo).unwrap_or(false)
+            self.with_host(ScrollerHost::can_undo).unwrap_or(false)
         }
 
         #[unsafe(method(canRedo))]
         fn can_redo(&self) -> bool {
-            self.ask(ScrollerHost::can_redo).unwrap_or(false)
+            self.with_host(ScrollerHost::can_redo).unwrap_or(false)
         }
 
         #[unsafe(method(undo))]
         fn undo(&self) {
             self.note_call("undo");
-            self.ask(ScrollerHost::undo);
+            self.with_host(ScrollerHost::undo);
         }
 
         #[unsafe(method(redo))]
         fn redo(&self) {
             self.note_call("redo");
-            self.ask(ScrollerHost::redo);
+            self.with_host(ScrollerHost::redo);
         }
     }
 
@@ -50,22 +51,21 @@ impl AppUndoManager {
         manager
     }
 
+    fn scroll_view(&self) -> Option<Retained<HostScrollView>> {
+        self.ivars().load()?.ivars().scroll_view.load()
+    }
+
     fn note_call(&self, call: &str) {
-        if let Some(scroll_view) = self
-            .ivars()
-            .load()
-            .and_then(|view| view.ivars().scroll_view.load())
-        {
+        if let Some(scroll_view) = self.scroll_view() {
             scroll_view.note_happening("undo manager called", call);
         }
     }
 
-    fn ask<R>(
+    fn with_host<R>(
         &self,
         call: impl FnOnce(&mut ScrollerHost<Box<dyn App>>, HostTime) -> R,
     ) -> Option<R> {
-        let view = self.ivars().load()?;
-        view.ivars().scroll_view.load()?.with_host(call)
+        self.scroll_view()?.with_host(call)
     }
 }
 

@@ -39,6 +39,17 @@ Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, i
 That was the rule of the time: the owner has since replaced what ends an undo step (#690,
 `undo-steps-in-uitextview.md`), so the app's steps are now shorter than `UITextView`'s.
 
+The platform's own undo, s27, ran on 20 December 2026 in the iOS 26.5 simulator, three times in a row, all as
+expected. It has no reference run. Its checks:
+
+- both words are typed: `alpha beta `
+- one Command-Z takes back one step: `alpha `
+- Shift-Command-Z makes it again: `alpha beta `
+- a shake's Undo takes back the last step: `alpha `
+- Command-Z takes back the first step: nothing is left
+
+A shake with nothing to undo asked nothing.
+
 ## Every difference from `UITextView`
 
 1. **Backspace over a family emoji and over flags (s1: `family`, `flags`, `emoji-tail` and `final`, which follow

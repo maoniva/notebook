@@ -695,7 +695,7 @@ Queries take `&self`; changes take `&mut self`. `unit` is a `TextUnit`: `Charact
 | `offset_at_point(point) -> InputOffset` | The offset nearest a point. A point above or below the input text gives its start or end. |
 | `unit_boundary(offset, unit, direction) -> Option<InputOffset>` | The nearest boundary of a unit strictly after (`Forward`) or before (`Backward`) the offset, or `None` at the input text's end. Because it is strict, walking by it always moves, which the prototype found UIKit's line walk depends on. |
 | `writing_direction(offset) -> WritingDirection` | `LeftToRight` or `RightToLeft` at an offset. Always `LeftToRight` until right-to-left text exists (`docs/not-yet.md`). |
-| `has_step_to_undo() -> bool`, `has_step_to_redo() -> bool` | Whether `TextCommand::Undo` or `Redo` would do something for what has the focus, for a platform whose own undo asks before it offers one. The notebook view answers from the app's undo steps, and a text field, which keeps none, answers no. |
+| `has_step_to_undo() -> bool`, `has_step_to_redo() -> bool` | Whether `TextCommand::Undo` or `Redo` would do something for what has the focus, for a platform whose own undo asks before it offers one. The notebook view answers from the app's undo steps, where composing text is a step to undo and leaves none to redo, and a text field, which keeps none, answers no. |
 | `replace_range(range, text)` | Replaces a range with text, ends any composition, and puts the caret after the new text |
 | `set_composing(Composition { range, text, selection_in_text, clauses })` | Replaces a range with composing text, which becomes the composing range. `range` is the composing range if there is one, otherwise the selection, unless the platform names another. `selection_in_text` is the selection within the composing text, relative to its start. `clauses` are `ComposingClause { range, active }`, relative to its start, and may be empty. Empty text removes the composition, and doing so when there is none does nothing. |
 | `end_composing()` | Keeps the composing text as ordinary text, and there is no composition any more |
@@ -1084,7 +1084,8 @@ code units with the platforms' way of placing inserted and marked text, and the 
   text, and do nothing in a text field. ⌘Z and ⇧⌘Z on a hardware keyboard do not go through it: the app takes the
   key press first, and a press it takes is not passed on to UIKit, so one press undoes once.
   `tools/ios-scenarios/s27-platform-undo.sh` shows the shake and the keys in the simulator. `idb` makes one touch at
-  a time, so the three finger gestures were not made there, and an iPad's keys were not tried.
+  a time, so these are for the owner to try (#701): a three finger swipe left undoes and right redoes, a three finger
+  tap's bar offers both, and an iPad keyboard's undo and redo keys work and light up once there is a step.
 - **The iOS abilities.** `UITextInteraction` stays, so `draws_caret`, `draws_selection` and
   `handles_selection_gestures` are all `true` on iOS and stay three abilities: a platform could draw the caret and
   leave the gestures to the app.

@@ -338,11 +338,11 @@ impl TextInputDocument for NotebookShell {
     }
 
     fn has_step_to_undo(&self) -> bool {
-        self.library.has_step_to_undo()
+        self.model.composition().is_some() || self.library.has_step_to_undo()
     }
 
     fn has_step_to_redo(&self) -> bool {
-        self.library.has_step_to_redo()
+        self.model.composition().is_none() && self.library.has_step_to_redo()
     }
 
     fn replace_range(&mut self, range: InputRange, text: &str) {
