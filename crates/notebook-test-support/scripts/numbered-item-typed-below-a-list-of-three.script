@@ -1,0 +1,21 @@
+# A numbered item's number comes from its place, so "1. " typed below a numbered list of three makes its item 4.
+
+note
+  numbered "Eggs"
+  numbered "Milk"
+  numbered "Bread"
+  body ""
+host linux desktop, macos desktop, ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect list numbers 1 2 3
+type "1. Jam"
+expect note 1 blocks numbered "Eggs", numbered "Milk", numbered "Bread", numbered "Jam"
+refresh
+expect list numbers 1 2 3 4
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

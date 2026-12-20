@@ -56,6 +56,6 @@ pub use fragments::{
     lift_fragment, lift_fragment_with_plain_text, lift_markdown, selection_in_order,
 };
 pub use list_items::{LiftedListItem, lift_list_item};
-pub use plain_text::fragment_from_plain_text;
+pub use plain_text::{fragment_from_plain_text, kind_of_typed_list_marker};
 pub use plan::{block_with_text_replaced, plan_edit};
 pub use undo_steps::{StepJoining, UndoStep, UndoSteps};

@@ -570,3 +570,30 @@ fn a_platform_selection_ends_the_undo_step_only_when_it_moves_the_caret() {
     assert_eq!(repeated.changes, []);
     assert_eq!(described(&moved.changes), ["EndUndoStep"]);
 }
+
+#[test]
+fn a_list_marker_typed_starts_a_list_in_one_undo_step_and_tells_the_text_input_after_the_typing() {
+    let mut notebook = FixedNotebook::of(&[(1, "-")]);
+    let mut model = model_with(caret(1, "-", 1));
+
+    let started = applied(
+        &mut model,
+        typed(at(1, "-", 1), at(1, "-", 1), " "),
+        &mut notebook,
+    );
+
+    assert_eq!(
+        described(&started.changes),
+        [
+            "Typing edit putting \"- \"",
+            "Alone edit putting \"- \"",
+            "Alone edit putting \"\"",
+            "JoinLatestUndoSteps"
+        ]
+    );
+    assert!(
+        started
+            .asks
+            .ends_with(&[Ask::Reveal(at(1, "", 0)), Ask::TellTextInputAfterTyping])
+    );
+}
