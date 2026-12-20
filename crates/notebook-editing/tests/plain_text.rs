@@ -1,4 +1,6 @@
-use notebook_editing::{fragment_from_plain_text, selection_plain_text};
+use notebook_editing::{
+    LoadedRun, Refusal, fragment_from_plain_text, lift_fragment_with_plain_text,
+};
 use notebook_model::{Indent, Kind, ListNumbering, Selection};
 
 use crate::support::{BODY, at, blocks, whole_run, written};
@@ -62,6 +64,15 @@ fn nul_characters_are_dropped_and_text_of_nothing_else_pastes_nothing() {
     assert_eq!(fragment_from_plain_text("\0"), None);
 }
 
+fn plain_text(
+    run: LoadedRun<'_>,
+    selection: Selection,
+    numbering_before_run: ListNumbering,
+) -> Result<String, Refusal> {
+    lift_fragment_with_plain_text(run, selection, numbering_before_run)
+        .map(|(_, plain_text)| plain_text)
+}
+
 #[test]
 fn a_selection_s_plain_text_is_a_line_for_each_block_with_its_indent_and_head() {
     let loaded = blocks(&[
@@ -74,7 +85,7 @@ fn a_selection_s_plain_text_is_a_line_for_each_block_with_its_indent_and_head() 
     };
 
     assert_eq!(
-        selection_plain_text(whole_run(&loaded), selection, ListNumbering::default()),
+        plain_text(whole_run(&loaded), selection, ListNumbering::default()),
         Ok("Plan\n\t[x] é".to_owned())
     );
 }
@@ -97,7 +108,7 @@ fn numbered_items_go_on_from_the_numbering_before_the_run_whichever_end_the_sele
     };
 
     assert_eq!(
-        selection_plain_text(whole_run(loaded), selection, numbering_before_run),
+        plain_text(whole_run(loaded), selection, numbering_before_run),
         Ok("3. Dress\n4. Eat\nLeave".to_owned())
     );
 }

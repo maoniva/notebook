@@ -1,7 +1,4 @@
-use notebook_model::{Block, Fragment, FragmentBlock, Indent, Kind, ListNumbering, Selection};
-
-use crate::edit::{LoadedRun, Refusal};
-use crate::fragments::{lift_fragment, selection_in_order};
+use notebook_model::{Block, Fragment, FragmentBlock, Indent, Kind};
 
 const TAB: char = '\t';
 
@@ -20,46 +17,19 @@ const LIST_HEADS_READ: [(&str, Kind); 5] = [
     ("[x] ", Kind::Checkbox { checked: true }),
 ];
 
-/// The plain text written beside the fragment `selection` covers in the loaded blocks of `run`, for other apps.
-///
-/// Part of one block is its text alone, so copying part of a block gives just that text. More blocks are one line for
-/// each block, with a line break between each two: a tab for each step of the block's indent, then for a list item its
-/// head, `• ` for a bullet, `- ` for a dash, its number and `. ` for a numbered item, and `[ ] ` or `[x] ` for a
-/// checkbox list item, unchecked or checked, then its text. Headings and body text have no head, and formats are not
-/// written.
-///
-/// A numbered item's number is the one drawn beside it, counted on from `numbering_before_run`, the list numbering in
-/// force before the first block of `run`.
-///
-/// # Errors
-///
-/// Returns what [`lift_fragment`] does for the same selection.
-pub fn selection_plain_text(
-    run: LoadedRun<'_>,
-    selection: Selection,
-    mut numbering_before_run: ListNumbering,
-) -> Result<String, Refusal> {
-    let fragment = lift_fragment(run, selection)?;
-    if let [block] = fragment.blocks() {
-        return Ok(block.text().to_owned());
+pub fn plain_text_of(
+    fragment: &Fragment,
+    list_numbers: impl Iterator<Item = Option<u32>>,
+) -> String {
+    match fragment.blocks() {
+        [block] => block.text().to_owned(),
+        blocks => blocks
+            .iter()
+            .zip(list_numbers)
+            .map(|(block, list_number)| plain_text_line(block, list_number))
+            .collect::<Vec<_>>()
+            .join("\n"),
     }
-    let (start, _) = selection_in_order(run, selection)?;
-    let list_numbers = run
-        .blocks
-        .iter()
-        .map(|note_block| {
-            let list_number = numbering_before_run.number(note_block.note, &note_block.block);
-            (note_block.block.id(), list_number)
-        })
-        .skip_while(|(block, _)| *block != start.block)
-        .map(|(_, list_number)| list_number);
-    Ok(fragment
-        .blocks()
-        .iter()
-        .zip(list_numbers)
-        .map(|(block, list_number)| plain_text_line(block, list_number))
-        .collect::<Vec<_>>()
-        .join("\n"))
 }
 
 fn plain_text_line(block: &FragmentBlock, list_number: Option<u32>) -> String {
@@ -74,7 +44,7 @@ fn plain_text_line(block: &FragmentBlock, list_number: Option<u32>) -> String {
 fn unnumbered_head(kind: Kind) -> &'static str {
     UNNUMBERED_HEADS_WRITTEN
         .iter()
-        .find(|(headed, _)| *headed == kind)
+        .find(|(written_kind, _)| *written_kind == kind)
         .map_or("", |(_, head)| *head)
 }
 

@@ -1,4 +1,4 @@
-use crate::{Block, Indent, Kind, NoteId};
+use crate::{Block, Indent, Kind, NoteBlock, NoteId};
 
 const INDENT_COUNT: usize = Indent::DEEPEST as usize + 1;
 
@@ -37,6 +37,14 @@ impl ListNumbering {
                 None
             }
         }
+    }
+
+    /// The number of each of `blocks`, the next blocks in notebook order, or `None` for a block that is not a
+    /// numbered item.
+    pub fn numbers_of(mut self, blocks: &[NoteBlock]) -> impl Iterator<Item = Option<u32>> {
+        blocks
+            .iter()
+            .map(move |note_block| self.number(note_block.note, &note_block.block))
     }
 }
 

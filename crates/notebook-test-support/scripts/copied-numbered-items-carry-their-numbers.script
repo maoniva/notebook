@@ -71,3 +71,18 @@ press keys for copy
 clipboard answers
 expect clipboard plain text "Jam"
 refresh
+
+# Cut writes the numbers as they were before it: whole items 3 to 5.
+press keys for move to notebook start
+press keys for move down
+press keys for move down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 3 offset 0 to note 1 block 7 offset 5
+press keys for cut
+clipboard answers
+expect clipboard plain text "3. Dress\n4. Eat\n\t1. Toast\n\t2. Jam\n5. Leave"
+refresh
