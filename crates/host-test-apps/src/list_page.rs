@@ -265,14 +265,14 @@ fn draw_page(context: &DrawContext, display_list: &mut DisplayList) {
     });
 }
 
-/// The list page: a list labelled "Rows" down the app area's left side, with the keyboard's focus, whose press or
-/// Return on a row marks and reveals it, and whose rows' actions, swipe and menu write into the row's second line.
-pub fn list_page(
+/// A list labelled "Rows" of `rows`, the row `marked` names marked, whose press on a row sends
+/// [`ControlsAction::RowPressed`] and secondary press [`ControlsAction::RowMenuWanted`], and whose rows show a Remove
+/// action while hovered.
+pub fn rows_list(
     rows: Derived<Vec<ListPageRow>>,
     marked: Reactive<Option<u64>>,
-    revealed: Reactive<Option<RowReveal>>,
 ) -> View<ControlsAction> {
-    column((list(
+    list(
         "rows",
         rows,
         ListRows {
@@ -289,23 +289,33 @@ pub fn list_page(
             sizes: interface_kit::ControlSizes::MOUSE,
         },
     )
-    .style(Style {
-        width: Length::Fixed(LIST_PAGE_WIDTH),
-        height: Length::Fill,
-        ..Style::COLUMN
-    })
     .describe(Role::List, "Rows")
-    .row_swipe(
-        RowSwipe {
-            label: "Swipe",
-            picture: CROSS,
-            action: |key| ControlsAction::RowActionPressed(key, ListPageRowAction::Swipe),
-        },
-        true,
-    )
-    .focused_at_start()
     .marked_row(marked)
-    .revealed_row(revealed),))
+}
+
+/// The list page: a list labelled "Rows" down the app area's left side, with the keyboard's focus, whose press or
+/// Return on a row marks and reveals it, and whose rows' actions, swipe and menu write into the row's second line.
+pub fn list_page(
+    rows: Derived<Vec<ListPageRow>>,
+    marked: Reactive<Option<u64>>,
+    revealed: Reactive<Option<RowReveal>>,
+) -> View<ControlsAction> {
+    column((rows_list(rows, marked)
+        .style(Style {
+            width: Length::Fixed(LIST_PAGE_WIDTH),
+            height: Length::Fill,
+            ..Style::COLUMN
+        })
+        .row_swipe(
+            RowSwipe {
+                label: "Swipe",
+                picture: CROSS,
+                action: |key| ControlsAction::RowActionPressed(key, ListPageRowAction::Swipe),
+            },
+            true,
+        )
+        .focused_at_start()
+        .revealed_row(revealed),))
     .named("list page")
     .draw(draw_page)
 }

@@ -83,6 +83,16 @@ pub enum ControlsPage {
     /// "Wide" with a button "Wide", [`crate::FORM_WIDE_VIEW_WIDTH`] by 28, which goes below its label in a narrow
     /// room, and a button "Across", 28 tall, across the whole width.
     Form,
+    /// A button labelled "Open Overlay" at [`crate::OPEN_OVERLAY_BUTTON`], named `open overlay button`, whose press
+    /// opens an overlay of several views: a panel at [`crate::OVERLAY_PANEL`] holding the buttons "First" and
+    /// "Second", 80 by 28, named `first button` and `second button`, each filled with the held fill while pressed, a
+    /// scroll view named `overlay lines` 100 tall holding [`crate::OVERLAY_LINES`] lines "Line 1" and on, each
+    /// [`crate::OVERLAY_LINE_HEIGHT`] tall, and a button "Close", named `close button`, which shuts the overlay. Lines
+    /// of words below the Open Overlay button say "Pressed" and the overlay's button pressed last, or "Nothing",
+    /// "Over" and the overlay's button the mouse is over, or "Nothing", and "Scrolled" and how far the scroll view has
+    /// scrolled. Under where the overlay's panel lies, at the same place and 260 tall, is a list labelled "Rows" of the
+    /// list page's rows.
+    Overlay,
 }
 
 impl ControlsPage {
@@ -101,6 +111,7 @@ impl ControlsPage {
             "store" => Some(Self::Store),
             "bar" => Some(Self::Bar),
             "form" => Some(Self::Form),
+            "overlay" => Some(Self::Overlay),
             _ => None,
         }
     }

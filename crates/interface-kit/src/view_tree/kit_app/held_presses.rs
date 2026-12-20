@@ -74,8 +74,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         };
         let over = press.view.as_ref().is_some_and(|view| {
-            self.tree
-                .press_of_path_is_over(view.path, pointer.position, pointer.kind)
+            self.press_of_path_is_over(view.path, pointer.position, pointer.kind)
                 .unwrap_or(false)
         });
         match pointer.phase {
@@ -112,10 +111,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn let_go_of_release_press_on_a_view_that_lets_go(&mut self) {
-        if let Some(press) = &mut self.release_press
-            && let Some(view) = &press.view
-            && self.tree.view_of_path_lets_go(view.path)
-        {
+        let lets_go = (self.release_press.as_ref())
+            .and_then(|press| press.view.as_ref())
+            .is_some_and(|view| self.view_of_path_lets_go(view.path));
+        if lets_go && let Some(press) = &mut self.release_press {
             press.show_held(false);
             press.view = None;
         }

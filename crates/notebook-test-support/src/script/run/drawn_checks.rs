@@ -6,12 +6,12 @@ use host_contract::Frame;
 use notebook_drawing::Typography;
 
 use crate::drawn_items::{drawn_items, placed_glyph_runs};
-use crate::script::controls_run::{
-    check_actions_applied, check_layer_groups_covering, said_drawn_again,
-};
 use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::carets_of;
 use crate::script::drawn_in_steps::themes;
+use crate::script::frame_checks::{
+    check_actions_applied, check_layer_groups_covering, said_drawn_again,
+};
 
 impl ScriptRun {
     pub(super) fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
