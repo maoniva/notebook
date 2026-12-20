@@ -274,7 +274,7 @@ the viewport names a text position or a note, not an offset.
 `Action` is widened. Today's `Action`, the one with names, becomes `NamedAction`, unchanged and still `Copy`: the
 action table, keys, text commands, toolbar controls, the new note control and scripts name a `NamedAction`.
 `Action` is `Named(NamedAction)`, `NamedByKey(NamedAction)` or one of the actions without a name, which carry data
-that input made. A key or a text command gives `NamedByKey`, which applies the named action as `Named` does and,
+that input made. A key, a text command or a choice from the menu bar gives `NamedByKey`, which applies the named action as `Named` does and,
 when the action moves the caret (`NamedAction::moves_caret`), hides the toolbar first, whether or not the caret can
 move. A control, the new note control and the pull give `Named`, which leaves the toolbar as the action does, so
 the toolbar's own Select All keeps it shown.
@@ -387,6 +387,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 |---|---|
 | A key | `NamedByKey` of the named action `action_for_key` finds under the host's key conventions, or nothing, and the key goes on to the platform |
 | A text command | `NamedByKey` of the named action `action_for_text_command` finds, or nothing |
+| A choice of a menu bar item | `NamedByKey` of the named action the item names, or nothing where that action's key is ignored; while a dialog is open or a text field has the focus, an item of the menu bar's Edit menu is taken as its key instead |
 | `replace_range(range, text)` | `Type { over, text }`, with the range turned into text positions through `InputText` |
 | `set_composing(composition)` | `Compose`, its range turned the same way |
 | `end_composing()` | `EndComposing` |

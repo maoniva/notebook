@@ -224,7 +224,7 @@ impl MenuBarEditMenuActsOn {
                 _ => MenuBarItemEnabled::Never,
             },
             Self::DialogWithNoFieldFocused => MenuBarItemEnabled::Never,
-            Self::AnotherControlFocused => always_if(action == NamedAction::StartSearch),
+            Self::AnotherControlFocused => always_if(action.applies_wherever_the_focus_is()),
         }
     }
 }

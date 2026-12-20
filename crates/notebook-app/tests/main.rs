@@ -10,6 +10,7 @@ mod drift_log;
 mod launch_time;
 mod library_file;
 mod loading;
+mod menu_bar;
 #[cfg(feature = "part-timing")]
 mod part_timing;
 mod program_words;

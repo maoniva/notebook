@@ -36,3 +36,18 @@ refresh
 wait 240 ms
 refresh
 expect no toolbar
+
+# New Note in the File menu hides it too, as its key does.
+wait 600 ms
+refresh
+click at 398 279
+click at 398 279
+refresh
+expect toolbar at 241 222 326 by 36
+choose menu bar item "New Note"
+expect handled
+refresh
+wait 240 ms
+refresh
+expect note count 2
+expect no toolbar

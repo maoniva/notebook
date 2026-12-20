@@ -318,12 +318,16 @@ fn menu_bar_with_an_edit_menu() -> Vec<MenuBarMenu> {
     }]
 }
 
-#[test]
-fn a_paste_s_item_is_enabled_once_another_app_fills_an_empty_clipboard_with_no_word_to_the_app() {
-    let mut host = asking(|kind| match kind {
+fn host_with_an_edit_menu_in_the_menu_bar() -> ScrollerHost<RecordingApp> {
+    asking(|kind| match kind {
         HostEventKind::Started(_) => vec![HostRequest::SetMenuBar(menu_bar_with_an_edit_menu())],
         _ => Vec::new(),
-    });
+    })
+}
+
+#[test]
+fn a_paste_s_item_is_enabled_once_another_app_fills_an_empty_clipboard_with_no_word_to_the_app() {
+    let mut host = host_with_an_edit_menu_in_the_menu_bar();
     let mut another_app = SharedWithOtherApps::default();
     host.use_clipboard(Box::new(another_app.clone()));
     let enabled = |host: &mut ScrollerHost<RecordingApp>| {
@@ -346,10 +350,7 @@ fn a_paste_s_item_is_enabled_once_another_app_fills_an_empty_clipboard_with_no_w
 
 #[test]
 fn the_menu_bar_is_handed_over_once_for_each_time_the_app_sets_it() {
-    let mut host = asking(|kind| match kind {
-        HostEventKind::Started(_) => vec![HostRequest::SetMenuBar(menu_bar_with_an_edit_menu())],
-        _ => Vec::new(),
-    });
+    let mut host = host_with_an_edit_menu_in_the_menu_bar();
 
     let titles_and_labels = host.take_menu_bar().map(|menus| {
         menus
@@ -368,11 +369,8 @@ fn the_menu_bar_is_handed_over_once_for_each_time_the_app_sets_it() {
 }
 
 #[test]
-fn a_paste_s_item_stays_enabled_on_a_host_whose_clipboard_cannot_be_asked() {
-    let mut host = asking(|kind| match kind {
-        HostEventKind::Started(_) => vec![HostRequest::SetMenuBar(menu_bar_with_an_edit_menu())],
-        _ => Vec::new(),
-    });
+fn a_paste_s_item_stays_enabled_on_a_host_with_no_clipboard() {
+    let mut host = host_with_an_edit_menu_in_the_menu_bar();
 
     assert!(host.menu_bar_item_is_enabled("paste"));
 }
