@@ -163,8 +163,12 @@ impl<A: App> TestHost<A> {
 
     /// Sends a new state, as when the window is resized or an ability changes.
     pub fn set_state(&mut self, state: HostState) -> EventOutcome {
-        self.state = state.clone();
-        self.deliver(HostEventKind::StateChanged(state))
+        self.state = state;
+        self.deliver_state()
+    }
+
+    fn deliver_state(&mut self) -> EventOutcome {
+        self.deliver(HostEventKind::StateChanged(self.state.clone()))
     }
 
     /// The least size of the window's inside the app last asked for, or `None` before it asked for one.

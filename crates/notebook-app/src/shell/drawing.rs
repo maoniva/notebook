@@ -266,9 +266,9 @@ impl NotebookShell {
         })
     }
 
-    pub(super) const fn started_state(&self) -> &Rc<HostState> {
+    pub(super) fn started_state(&self) -> Rc<HostState> {
         self.host_state
-            .as_ref()
+            .clone()
             .expect("a host draws a frame only after it has started the app")
     }
 }

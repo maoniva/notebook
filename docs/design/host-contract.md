@@ -119,8 +119,8 @@ reports 17 whatever the Dynamic Type setting, which is a row too.
 
 - **`Clone`, not `Copy`.** The time zone holds a list, so `Preferences`, and `HostState` with it, are `Clone` and
   not `Copy`. The list is shared, so a clone does not copy it; a host keeps its state and lends it, cloning it
-  only into the event that sends it, and the app and the kit each keep the state they last saw in an `Rc` that they
-  lend. The macOS and iOS hosts build their preferences anew on each layout pass, so each builds a UTC list there.
+  only into the event that sends it, the app's shell and the kit each keep the state they last saw in an `Rc` that
+  they lend, and the app's reactive host value holds a copy it takes on each change of state. The macOS and iOS hosts build their preferences anew on each layout pass, so each builds a UTC list there.
 - **Why a preference and not a `cfg`.** The phone and the desktop open at different text sizes, as the old app did
   (17 on the iPhone, 13 on the Mac), and ADR 0006 sends such a difference through the host. The size is a setting of
   the platform's, which Dynamic Type lets the person change on iOS, so it is a preference rather than an ability,

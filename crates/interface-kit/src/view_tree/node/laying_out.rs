@@ -48,6 +48,7 @@ impl HostStateSeen {
         self.state().map(|state| state.area)
     }
 
+    /// The state, shared, for a caller to hold.
     pub fn kept_state(&self) -> Option<Rc<HostState>> {
         self.state.clone()
     }
