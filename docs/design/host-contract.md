@@ -944,8 +944,8 @@ HostEventKind::MenuBarItemChosen { action: String }
   `has_step_to_redo` of the text input document, so the menu and the iPhone's undo gestures agree. A field has no use
   for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps and holds plain text; a dialog with
   no field focused has none for any of the items, and Find is disabled under any dialog. With the focus on another
-  control, such as the note list, only Find is enabled: the keys of the other items are ignored there, and the notebook
-  view behind is left as it is.
+  control, such as the note list, Find is enabled, and so are Undo and Redo while there is a step, so that a note deleted
+  from the note list comes back from there (#693). The keys of the other items are ignored there.
 - **No reply.** A host with no menu bar ignores the request, and the app's keys reach the same actions there.
 
 | | Linux desktop | macOS | iOS | Test host |

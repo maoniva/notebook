@@ -405,9 +405,9 @@ takes the shell's focus requests (#570). It takes the platform's editing events 
 to the services the shell drains through `reply_to_drained` (#574); a reply whose draining leaf is gone, as when the
 notebook view moves between the root and the strip's pane, goes on to the app's `other_events`, which take it for the
 shell. The menu bar's choices go to the app's `other_events` and not to the leaf, which gets none while a kit text field
-has the focus. New Note, showing or hiding each sidebar and Find act whatever the focus; the other items of the menu
-bar's Edit menu act on the notebook view only while it has the focus, and are ignored with the focus on another control,
-such as the note list, as their keys are. The leaf takes the notebook view's keys and text commands as the leaf inside
+has the focus. New Note, showing or hiding each sidebar and Find act whatever the focus, and Undo and Redo unless a text
+field has it or a dialog is open (#693); the other items of the menu bar's Edit menu act on the notebook view only while
+it has the focus, and are ignored with the focus on another control, such as the note list, as their keys are. The leaf takes the notebook view's keys and text commands as the leaf inside
 the focused view (#575), so a text command with the focus on another control, such as the note list, no longer acts on
 the notebook view. A key for an action that applies wherever the focus is, such as New Note's, that no view took goes
 with the focus off the notebook view to the app's `other_events` too, so it acts with the focus on a sidebar or the
@@ -888,8 +888,9 @@ either.
 | Down, Up | A `MenuButton` | Opens its menu with the first item highlighted |
 
 A key the focused control and the focus do not take goes on to the app's actions that apply wherever the focus is,
-which `NamedAction::applies_wherever_the_focus_is` names: new note, the sidebars and the text size. It never moves the notebook view's caret while another
-control has the focus.
+which `NamedAction::applies_wherever_the_focus_is` names: new note, the sidebars and the text size. Undo and redo go there
+too, unless a text field has the focus or a dialog is open (#693). No other key moves the notebook view's caret while
+another control has the focus.
 
 **The pointer and the focus.**
 

@@ -31,6 +31,7 @@ impl OpenLibrary {
         self.undo_steps = UndoSteps::default();
         self.removed_notes.clear();
         self.deleted_notes = None;
+        self.notes_deleted_by_steps.clear();
         self.block_at_place = None;
         self.notebook.is_some()
     }

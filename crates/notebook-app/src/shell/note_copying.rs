@@ -6,8 +6,8 @@ use super::NotebookShell;
 
 impl NotebookShell {
     pub(super) fn move_note(&mut self, note: NoteId, to: NotebookId, time: HostTime) {
-        self.take_note_out(note, time, |library, wall_time| {
-            library.move_note(note, to, wall_time)
+        self.take_note_out(note, time, |shell, wall_time| {
+            shell.library.move_note(note, to, wall_time)
         });
     }
 

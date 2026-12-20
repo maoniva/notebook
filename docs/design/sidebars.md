@@ -343,8 +343,9 @@ Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create
   does a step whose Undo would leave a note with no block, as when a step let go of removed the note's other blocks.
   Every other step stays. So Undo after a blank note vanishes goes on to the latest step that can still be made.
 - **Redo stays.** When text was undone in the note, one Redo brings the note back with the text of the first step
-  undone there. A note made and left with nothing typed in it leaves no step, and what could be redone before it was
-  made can be redone again.
+  undone there. A deletion of the note that Redo would make after that step stays too, and one that Redo would make
+  first goes, since the note is no longer there to delete. A note made and left with nothing typed in it leaves no step,
+  and what could be redone before it was made can be redone again.
 - **Scrolled away.** The Swift app also removed a blank note that held the caret once it was scrolled wholly out of
   view for 150 ms while the text had no keyboard focus. That is not built yet (`docs/not-yet.md`).
 
@@ -361,12 +362,22 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   `notebook-notes-sidebar`: “Delete “<note preview>”?”, "You can restore it from Recently Deleted.", Cancel and a
   destructive Delete, with the focus on Cancel. A blank note is deleted at once, without asking, and for good, as a
   blank note left behind is (above): there is nothing in it to restore.
-- **What deleting does.** The note leaves the notebook's notes, the loaded blocks and the notebook view at once,
-  with its undo steps (`UndoSteps::forget_note`), and the app saves at once, so the note leaves the file's reads
+- **What deleting does.** The note leaves the notebook's notes, the loaded blocks and the notebook view at once, and the
+  app saves at once, so the note leaves the file's reads
   before any later read is sent. When the selection is in the note, the caret goes first to the start of the next
   note, or the note before it when it is the last, as `GoToNote` goes. A notebook's only note that holds text is
-  deleted after New Note has made a blank note for the caret, so the notebook is never left with no note; its only
+  deleted and the notebook gets a blank note for the caret, as an empty one does, with no undo step for it; its only
   note that is blank stays, as it does when it is left.
+- **Deleting a note is an undo step** of its own (#693), wherever it was deleted from. Undo takes the note out of
+  Recently Deleted, back to where the note order places it, with its id, its blocks, its dates and the selection from
+  before, and Redo deletes it again. The undo steps of the note's text stay, since its blocks come back as they were, so
+  a second Undo goes on to them. The open library keeps the note's summary for Undo (`OpenLibrary::undo_note_deletion`).
+  The note list goes on showing what it showed. Undo works with the keyboard's focus on the note list too
+  ("Undo and Redo off the notebook view" in `docs/design/interface-model.md`). The blank note a notebook got in place of
+  its only note vanishes when Undo brings that note back, and Redo gives it another. Deleting a blank note is no step,
+  and its undo steps go as those of one left blank do, since there is nothing in it to bring back. Deleting a
+  note when there is no selection before or after it is no step either; no way to reach that is known
+  (`docs/not-yet.md`).
 - **Recently Deleted is a mode of the note list**, the interface model's `NoteListShows`, entered from the note order
   menu's Recently Deleted, below its note orders and a section line. Entering it saves what is unsaved and reads the
   notebook's deleted notes, waiting for storage (`OpenLibrary::read_deleted_notes`); the open library keeps that list
@@ -379,11 +390,13 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   holds any note, a section line and Delete All…, destructive. `SwitchNotebook` and `NewNote` go back to the notes.
 - **Restoring** puts the note back among the notebook's notes where the note order places it, with its id, its
   blocks and its saved heights as they were, keeping the loaded blocks one run beside the block on screen, then goes
-  back to the notes and goes to the note as `GoToNote` does; its row glides in. Its undo steps do not come back.
+  back to the notes and goes to the note as `GoToNote` does; its row glides in. The undo step that deleted it goes, since there is nothing left for it to undo
+  (`UndoSteps::forget_note_deletion`), and every other step stays, those of the note's text among them.
 - **Deleting permanently** asks first, “Permanently Delete “<note preview>”?” or "Permanently Delete All?", with
   "This cannot be undone.", Cancel and a destructive Delete Permanently or Delete All, and removes the note's row,
-  blocks and heights at the next save, which is at once. None of these is an undo step, as the spec assumed and
-  `docs/design/storage.md` keeps.
+  blocks and heights at the next save, which is at once. The undo steps that need the note go, its deletion among them,
+  with each that meets a step let go of, as for a blank note that vanishes (`UndoSteps::forget_note`); every other stays.
+  Neither restoring nor deleting permanently is an undo step.
 
 
 ### Moving, copying and duplicating
@@ -393,10 +406,11 @@ that `docs/design/storage.md` gives it ("Moving, copying and duplicating a note"
 
 - **The row's menu** on a row of the notebook's notes holds Move to Notebook and Copy to Notebook, each a submenu
   of every other notebook by name, then Duplicate and Delete. With one notebook the two submenus are missing.
-- **Moving** takes the note out of the notebook as deleting does, with its undo steps, and the person stays in this
+- **Moving** takes the note out of the notebook as deleting does, with the undo steps that need it and no others
+  (`UndoSteps::forget_note`), and the person stays in this
   notebook: when the selection is in the note, the caret goes to the start of the note that took its place. The
   note keeps its id, its blocks and its created, modified and written times, and stands in the other notebook where
-  the note order places it. A notebook's only note is moved after New Note has made a blank note for the caret;
+  the note order places it. A notebook whose only note is moved gets a blank note for the caret;
   its only note that is blank stays, as it does when it is deleted.
 - **Copying** leaves the note and the person where they are and makes a note like it in the other notebook, with
   new ids for the note and each block. The app saves what is unsaved, reads the whole note, waiting for storage,
@@ -714,13 +728,12 @@ Actions without a name carry what a control or a gesture made:
 | `GoToNote(NoteId)` | A press on a note list row, Return on the row the keyboard is on | Reads the note's first screen first, when the loaded blocks do not hold its start (`ReadFirst::NoteStart`). A caret at the start of its first block, the toolbar hidden; asks `JumpToNoteView`. Under `Strip` it closes the notes sidebar, and for a blank note asks `RaiseKeyboard`. |
 | `OpenSearchHit(SearchHitPlace)` | A press on a row while searching, Return on it | Reads around the block first when it is not loaded (`ReadFirst::AroundBlock`). Selects the found word, hides the toolbar and asks `ShowSearchHit`, which puts the block's top a third of the way down the viewport and marks the match (#137, "Opening a search hit"). Under `Strip` it closes the notes sidebar. |
 | `Search(String)` | The search field, as its text changes | Sets the search text, and goes back to `Notes` |
-| `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | Each an edit with no undo step. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` or `NewNote` ("Deleting and Recently Deleted"). |
+| `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | `DeleteNote` is an undo step, and the others are edits with none. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` ("Deleting and Recently Deleted"). |
 | `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. As built (#134), these are not actions of the interface model, as #130's are not: the row's menu asks `NoteListAsk::Move`, `Copy` or `Duplicate` of the app, which makes the change on `OpenLibrary` (`move_note`, `copy_note`) and saves at once ("Moving, copying and duplicating"). |
 | `SetWrittenDay { note, day }` | The calendar's Set, and Clear Written Date, with no day | An edit with no undo step that changes no block and keeps the note's modified time |
 
 - **Every change to notebooks and notes is an edit** (ADR 0003), planned inside `apply` and given back as
-  a `ContentChange` with no undo step, apart from adding a note, which is an undo step (#692). None of the others is an undo step, which confirms the spec's
-  assumption: Recently Deleted is how a deleted note comes back. The edits' own shapes are `notebook-editing`'s, in
+  a `ContentChange` with no undo step, apart from adding a note (#692) and deleting one (#693), which are undo steps. The edits' own shapes are `notebook-editing`'s, in
   the tickets that build them.
 - **A dialog that asks first is the control's**, opened by the row or the menu and private to it; the action is
   sent only when the person confirms.

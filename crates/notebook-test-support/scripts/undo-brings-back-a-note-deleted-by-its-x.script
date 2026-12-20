@@ -1,0 +1,73 @@
+# Undo after a note is deleted by the × of its row brings it back from Recently Deleted to its place, with its blocks and
+# the selection that was in it. Redo deletes it again, and Undo brings it
+# back once more.
+
+note
+  body "Eggs"
+note
+  small heading "Plan the launch"
+  body "Book the hall"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1600 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row "Plan the launch"
+press keys for move down
+press keys for extend selection to line end
+expect selection from note 2 block 2 offset 0 to note 2 block 2 offset 13
+refresh
+move pointer to list row "Plan the launch"
+refresh
+click button "Delete Note" in list row "Plan the launch"
+refresh
+click button "Delete"
+refresh
+expect note count 2
+expect caret at note 2 block 1 offset 0
+wait 300 ms
+refresh
+
+press keys for undo
+expect handled
+refresh
+expect note count 3
+expect note 2 blocks small heading "Plan the launch", body "Book the hall"
+expect selection from note 2 block 2 offset 0 to note 2 block 2 offset 13
+expect library notebooks "Notebook written in a script" with 3 notes
+refresh
+expect list "Note List" holds list row "Eggs", list row "Plan the launch" marked, list row "Milk"
+wait 300 ms
+refresh
+press keys for redo
+expect handled
+refresh
+expect note count 2
+expect note 1 blocks body "Eggs"
+expect note 2 blocks body "Milk"
+expect caret at note 2 block 1 offset 0
+expect library notebooks "Notebook written in a script" with 2 notes
+refresh
+expect list "Note List" counts 2 rows
+press keys for undo
+refresh
+expect note count 3
+refresh
+
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" counts 0 rows
+
+launch again
+refresh
+expect note count 3
+expect note 2 blocks small heading "Plan the launch", body "Book the hall"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

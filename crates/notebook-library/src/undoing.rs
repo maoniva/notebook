@@ -56,7 +56,8 @@ impl OpenLibrary {
         self.undo_steps.end_step();
     }
 
-    /// The patch Undo applies: the inverse of the latest undo step, with the selection from before it. `None` when
+    /// The patch Undo applies: the inverse of the latest undo step, with the selection from before it. That of
+    /// a note's deletion changes no block, and [`OpenLibrary::undo_note_deletion`] makes it. `None` when
     /// there is no step to undo, or when the blocks it changes are not loaded. [`OpenLibrary::undo`] works out where
     /// the notes it puts back go.
     #[must_use]
@@ -64,8 +65,9 @@ impl OpenLibrary {
         self.patch_for(UndoOrRedo::Undo)
     }
 
-    /// The patch Redo applies: the latest step undone, with the selection after it. `None` when there is none, or
-    /// when the blocks it changes are not loaded. [`OpenLibrary::redo`] works out where the notes it puts back go.
+    /// The patch Redo applies: the latest step undone, with the selection after it. That of a note's deletion changes
+    /// no block, and [`OpenLibrary::redo_note_deletion`] makes it. `None` when there is none, or when the blocks it
+    /// changes are not loaded. [`OpenLibrary::redo`] works out where the notes it puts back go.
     #[must_use]
     pub fn patch_to_redo(&self) -> Option<&Patch> {
         self.patch_for(UndoOrRedo::Redo)
@@ -122,8 +124,9 @@ impl OpenLibrary {
     }
 
     /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, and keeps the step for Redo. Does
-    /// nothing when that is `None`. A note it puts back goes where the note order places it, unless the step put it
-    /// beside another note it changes.
+    /// nothing when that is `None`. A step that deletes a note is undone by [`OpenLibrary::undo_note_deletion`] and not
+    /// by this, which changes no note for it. A note it puts back goes where the note order places it, unless the step
+    /// put it beside another note it changes.
     pub fn undo(&mut self, time: Time) {
         if let Some(patch) = self.patch_to_undo().map(|patch| self.placed(patch)) {
             self.apply(&patch, time);
@@ -132,7 +135,8 @@ impl OpenLibrary {
     }
 
     /// Applies [`OpenLibrary::patch_to_redo`] at `time`, as an edit made then, and keeps the step for Undo. Does
-    /// nothing when that is `None`. Notes it puts back go where [`OpenLibrary::undo`] says.
+    /// nothing when that is `None`. A step that deletes a note is made again by [`OpenLibrary::redo_note_deletion`].
+    /// Notes it puts back go where [`OpenLibrary::undo`] says.
     pub fn redo(&mut self, time: Time) {
         if let Some(patch) = self.patch_to_redo().map(|patch| self.placed(patch)) {
             self.apply(&patch, time);
@@ -140,7 +144,7 @@ impl OpenLibrary {
         }
     }
 
-    fn step_for(&self, undo_or_redo: UndoOrRedo) -> Option<&UndoStep> {
+    pub(crate) fn step_for(&self, undo_or_redo: UndoOrRedo) -> Option<&UndoStep> {
         match undo_or_redo {
             UndoOrRedo::Undo => self.undo_steps.step_to_undo(),
             UndoOrRedo::Redo => self.undo_steps.step_to_redo(),
@@ -185,6 +189,7 @@ impl OpenLibrary {
     pub(crate) fn note_block_counts(&self) -> HashMap<NoteId, u64> {
         (self.notebook().into_iter())
             .flat_map(|notebook| &notebook.notes)
+            .chain(&self.notes_deleted_by_steps)
             .map(|summary| (summary.id, summary.block_count))
             .collect()
     }

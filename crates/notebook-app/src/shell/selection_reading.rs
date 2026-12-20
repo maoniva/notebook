@@ -43,7 +43,7 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn note_of_selection_head(&self, block: BlockId) -> Option<NoteId> {
+    pub(super) fn note_of_block(&self, block: BlockId) -> Option<NoteId> {
         let loaded = self.library.loaded_note_block(block);
         loaded
             .map(|note_block| note_block.note)

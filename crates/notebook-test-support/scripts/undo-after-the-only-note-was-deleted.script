@@ -1,0 +1,51 @@
+# Deleting a notebook's only note is one step, though the notebook gets a blank note in its place. Undo brings the note
+# back and the blank one, left again, vanishes. Redo deletes the note and gives the notebook a blank one once more.
+
+note
+  body "Only note"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Only note"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+expect note count 1
+expect note 1 blocks body ""
+type "x"
+press keys for undo
+refresh
+expect note 1 blocks body ""
+
+press keys for undo
+expect handled
+refresh
+expect note count 1
+expect note 1 blocks body "Only note"
+expect caret at note 1 block 1 offset 9
+refresh
+expect list "Note List" holds list row "Only note" marked
+press keys for redo
+refresh
+expect note count 1
+expect note 1 blocks body ""
+expect caret at note 1 block 1 offset 0
+type "y"
+expect note 1 blocks body "y"
+press keys for undo
+press keys for undo
+refresh
+expect note count 1
+expect note 1 blocks body "Only note"
+press keys for undo
+expect ignored
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

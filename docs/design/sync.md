@@ -1092,12 +1092,22 @@ its `sync_records` row with it.
 Changes from other devices are never undo steps. When one touches a block that an undo step names, the history is
 cut at the newest step that names that block: it and every older step are dropped. The same goes for redo: the redo
 step that names the block, and every one after it, are dropped. A step that makes or removes a note is touched too by
-any block put in that note, so Undo of New Note never removes a block another device put there, and by the note coming
-back into the notebook, so Redo never makes a note that is there (#692).
+any block put in that note, so Undo of New Note never removes a block another device put there (#692). The step that
+moved a note to Recently Deleted is not, since it leaves the note's blocks as they are.
+
+A change that takes a note away, or brings one into the notebook, cuts nothing by itself (#693). It lets go of the steps
+that can no longer be made and no others, by the rule of "Blank notes" in `docs/design/sidebars.md`:
+
+- **A note another device deletes, moves out or deletes permanently** takes each step that names it, with each that
+  meets a step let go of. A note deleted here and then deleted permanently elsewhere does too, its deletion among them.
+- **A note deleted here that another device restores** takes only the step that deleted it. The steps of its text stay,
+  but for those that name a block the other device changed, which cut as above.
+- **Any other note that comes** takes each step that names it, so Redo never makes a note that is there.
+
+An undone deletion syncs as a restore does, since it saves the same change.
 
 A remote change touches each block storage wrote of it, put or removed, that differs from what the undo steps left
-there, and each note it takes out of the open notebook, whose blocks go with it; an item storage refused touches
-nothing. A block written exactly as it is here cuts nothing, since every step still fits it: another device made the
+there, but for a block removed with a note that went; an item storage refused touches nothing. A block written exactly as it is here cuts nothing, since every step still fits it: another device made the
 same change, or this device's own push came back after its reply was lost. What the block is here is read from the
 newest step done that names it, or from the next step to redo when none does, so the block need not be loaded. The
 whole block is compared: its note, order key, kind, indent, text and formats.
@@ -1121,6 +1131,8 @@ open undo step, so typing after it starts a new one; one that drops only waiting
 show it with a scripted sync engine, and `undo-and-redo-outlive-a-push-coming-back` and
 `undo-and-redo-outlive-the-same-change-from-another-device` show with two devices what cuts nothing and what cuts.
 `undo-leaves-a-block-after-another-device-removed-the-others` and its twin for Redo show a note keeping its only block.
+`undo-after-another-device-restored-the-deleted-note`, `undo-after-another-device-deleted-the-deleted-note-for-good` and
+`undo-after-another-device-deleted-a-note` show what a note that comes or goes lets go of.
 
 **Why cut instead of rebase.** An undo step's inverse patch was planned against the blocks as they were. After another
 device changed one of them, applying it would write over that change. Rebasing each step through the merge would keep
@@ -1240,7 +1252,7 @@ change, and the sidebars and `notebook-editor` see nothing of sync.
 | To the engine | When |
 |---|---|
 | `Foreground`, `Background`, `Close` | The lifecycle |
-| `Saved` | A save was answered, so the change queue may hold more |
+| `Saved` | A save was written, one sent before a read of blocks included, so the change queue may hold more |
 | `ChangeApplied { change, refused }` | Step 4 of "Applying a slice" is done for the remote change of that number |
 | `KeyStoreAnswered(KeyStoreAnswer)` | The host answered a key store request the engine asked for |
 

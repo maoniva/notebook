@@ -10,7 +10,13 @@ pub fn move_note_summaries(
 ) {
     for removed in &patch.remove_notes {
         if let Some(place) = notes.iter().position(|summary| summary.id == *removed) {
-            removed_notes.push(notes.remove(place));
+            removed_notes.push(NoteSummary {
+                block_count: 0,
+                text_bytes: 0,
+                large_heading_count: 0,
+                small_heading_count: 0,
+                ..notes.remove(place)
+            });
         }
     }
     for put_note in &patch.put_notes {

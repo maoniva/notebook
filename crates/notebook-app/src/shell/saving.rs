@@ -73,12 +73,17 @@ impl NotebookShell {
 
     pub(super) fn save(&mut self, time: HostTime) {
         let view = self.view_to_save();
-        if self.library.save(view, self.wall_time(time)) {
+        self.library.save(view, self.wall_time(time));
+        self.follow_written_save();
+        self.ask_for_the_save_wake();
+        self.follow_moved_notes();
+    }
+
+    pub(super) fn follow_written_save(&mut self) {
+        if self.library.take_save_written() {
             self.tell_engine(notebook_sync_contract::ToEngine::Saved);
             self.search_again();
         }
-        self.ask_for_the_save_wake();
-        self.follow_moved_notes();
     }
 
     pub(super) fn save_on_leaving(&mut self, time: HostTime) {

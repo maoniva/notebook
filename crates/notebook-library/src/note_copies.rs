@@ -19,7 +19,7 @@ pub struct NoteCopy {
 impl OpenLibrary {
     /// Moves `note` out of the open notebook into the notebook `to` at `time`, with its blocks, its created, modified
     /// and written times and its saved heights as they are. It leaves the notes and the loaded blocks, and the undo
-    /// steps that change it go. It is unsaved until a save is answered. Says whether the note was in the notebook.
+    /// steps that can no longer be made go, as [`notebook_editing::UndoSteps::forget_note`] lets them go. It is unsaved until a save is answered. Says whether the note was in the notebook.
     pub fn move_note(&mut self, note: NoteId, to: NotebookId, time: Time) -> bool {
         let Some(summary) = self.take_note_out(note) else {
             return false;
@@ -27,6 +27,7 @@ impl OpenLibrary {
         self.saving
             .keep_note_put_outside(note_to_put(&summary, to), time);
         self.count_note_in(to);
+        self.forget_note(note);
         true
     }
 

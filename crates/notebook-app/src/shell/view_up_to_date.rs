@@ -25,6 +25,7 @@ impl NotebookShell {
             self.library.wait_for_replies();
         }
         let brought_blocks = self.library.take_in_ready_replies();
+        self.follow_written_save();
         self.give_empty_library_its_first_note();
         let Some(state) = self.host_state else {
             return brought_blocks;

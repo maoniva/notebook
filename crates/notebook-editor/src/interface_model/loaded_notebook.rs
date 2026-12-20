@@ -1,5 +1,5 @@
 use notebook_editing::{LoadedRun, Patch};
-use notebook_model::{BlockId, ListNumbering, NoteId};
+use notebook_model::{BlockId, ListNumbering, NoteId, Selection};
 
 use super::ReadFirst;
 use crate::caret_movement::CaretBlock;
@@ -44,4 +44,7 @@ pub enum StepPatch<'a> {
     NotLoaded,
     /// The patch, ready to apply.
     Ready(&'a Patch),
+    /// The step is the deletion of a note, which changes no block: Undo brings the note back and Redo deletes it
+    /// again, with this selection afterwards.
+    NoteDeletion(Selection),
 }

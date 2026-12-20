@@ -129,6 +129,8 @@ pub enum StepPatch<'a> {
     NoStep,
     NotLoaded,
     Ready(&'a Patch),
+    /// The step is the deletion of a note, which changes no block (#693).
+    NoteDeletion(Selection),
 }
 
 pub struct Applied {
@@ -150,9 +152,9 @@ pub enum ContentChange {
     EndUndoStep,
     /// Join the latest undo step to the one before it.
     JoinLatestUndoSteps,
-    /// Apply the patch that `step_to_undo` gave.
+    /// Apply the patch that `step_to_undo` gave, or bring back the note whose deletion it named.
     Undo,
-    /// Apply the patch that `step_to_redo` gave.
+    /// Apply the patch that `step_to_redo` gave, or delete the note it named again.
     Redo,
 }
 
@@ -320,13 +322,26 @@ After every action but `Compose` that moved the selection and made no change to 
 `EndUndoStep`, since a caret moved by anything but the typing ends the undo step (#690). A platform that only repeats
 the caret's place moves nothing, so it ends nothing.
 
+**A note's deletion is an undo step** of its own (#693; `docs/design/sidebars.md`, "Deleting and Recently Deleted").
+It changes no block, so the library keeps it without a patch: `StepPatch::NoteDeletion` gives the selection from
+before the deletion for Undo, and from after it for Redo. A blank note that Undo of a deletion leaves vanishes as one left
+by a press does, since it is the one a notebook got in place of its only note. The app carries it out on `OpenLibrary`
+(`undo_note_deletion`, `redo_note_deletion`) and saves at once, as deleting and restoring do.
+
+**Undo and Redo off the notebook view.** Their keys and the menu bar's items act wherever the keyboard's focus is but in a
+text field or a dialog (`NamedAction::applies_while_another_control_has_the_focus`), so a note deleted from the note
+list comes back from there. The focus stays where it was.
+
 **Where Undo leaves the caret.** Undo and Redo put back the step's selection, whose note the app reads when it is not
 loaded: an undo step keeps the note its selection was in before it (`UndoStep::note_before`), and tells the one it is in
-after it (`UndoStep::note_after`). When the block is gone,
-as with a blank note that was left or a note another device removed, the app (`shell/undoing.rs`) puts the caret at the
-start of the block's note, or leaves the selection where it was before the Undo, or puts the caret beside the note the
-step removed, or at the start of the first note when it removed none, in that order, so that the caret is always in a
-note that is there (#692).
+after it (`UndoStep::note_after`). The step of a note's deletion keeps the notes of both ends of its selections
+(`SelectionsOfDeletion`), and the app reads the blocks between them, so that a selection across notes comes back
+whole when its anchor was loaded at the deletion (`docs/not-yet.md`). When the block is gone, as with a blank note that was left or a note another device removed, the app
+(`shell/undoing.rs`) puts the caret at the start of the block's note, or at the start of the note that Undo of a
+deletion brings back, or leaves the selection where it was before the Undo, or puts the caret beside the note the step
+removed, or at the start of the first note when it removed none, in that order, so that the caret is always in a note
+that is there (#692). The note brought back comes before the selection from before the Undo because that
+selection can be in the blank note the notebook got meanwhile, which vanishes with the Undo (#693).
 
 Every named action but the moves of the notebook's ends, new note, undo, redo, text size and cancel first reads
 `Selection` when the selection's blocks were let go of, as `acts_on_selection` says today.

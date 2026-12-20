@@ -25,13 +25,17 @@ pub struct ScriptedSync {
 struct LinkQueues {
     to_app: VecDeque<ToApp>,
     wake: Option<EngineWake>,
+    saves_told: usize,
 }
 
 #[derive(Debug)]
 struct ScriptedLink(Arc<Mutex<LinkQueues>>);
 
 impl SyncEngineLink for ScriptedLink {
-    fn send(&self, _message: ToEngine) -> Result<(), SyncEngineEnded> {
+    fn send(&self, message: ToEngine) -> Result<(), SyncEngineEnded> {
+        if matches!(message, ToEngine::Saved) {
+            lock(&self.0).saves_told += 1;
+        }
         Ok(())
     }
 
@@ -99,6 +103,11 @@ impl ScriptedSync {
         if let Some(wake) = wake {
             wake.wake();
         }
+    }
+
+    /// How many saves the app told the engine of since this was last asked.
+    pub fn take_saves_told(&self) -> usize {
+        std::mem::take(&mut lock(&self.link).saves_told)
     }
 
     fn read_stored(&self, content: ContentId) -> Result<StoredContent, String> {

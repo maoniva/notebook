@@ -119,6 +119,7 @@ const fn sync_step_is_expectation(step: &SyncStep) -> bool {
         SyncStep::ExpectSyncStatus(_)
         | SyncStep::ExpectRoundStatuses(_)
         | SyncStep::ExpectLibraryWrites(_)
+        | SyncStep::ExpectSavesTold(_)
         | SyncStep::ExpectServerLibraries(_)
         | SyncStep::ExpectLibraryKeys(_)
         | SyncStep::ExpectEveryDeviceOnTheOldestLibrary

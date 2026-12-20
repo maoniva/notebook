@@ -121,6 +121,7 @@ pub struct OpenLibrary {
     pub(crate) stored_past_end: Option<StoredPast>,
     pub(crate) removed_notes: Vec<NoteSummary>,
     pub(crate) deleted_notes: Option<Vec<notebook_store::DeletedNote>>,
+    pub(crate) notes_deleted_by_steps: Vec<NoteSummary>,
     pub(crate) whole_note: Option<Vec<NoteBlock>>,
     pub(crate) block_at_place: Option<BlockId>,
     pub(crate) found_no_notebook: bool,
@@ -152,6 +153,7 @@ impl OpenLibrary {
             stored_past_end: None,
             removed_notes: Vec::new(),
             deleted_notes: None,
+            notes_deleted_by_steps: Vec::new(),
             whole_note: None,
             block_at_place: None,
             found_no_notebook: false,
@@ -183,7 +185,8 @@ impl OpenLibrary {
 
     /// Asks for up to `count` more blocks at one end of the loaded blocks. Does nothing when that end is the
     /// notebook's, when a read at that end is awaited, or when no block is loaded. An end block that is not saved
-    /// yet, such as a new note's, is saved first, so that storage reads from a block it holds.
+    /// yet, such as a new note's, is saved first, so that storage reads from a block it holds. With any other
+    /// change unsaved it saves nothing, so a caller that took a note out or put one back saves before it asks.
     pub fn read_more(&mut self, direction: Direction, count: u32) {
         let reading_there = self.is_reading_more(direction);
         let edge = match direction {
