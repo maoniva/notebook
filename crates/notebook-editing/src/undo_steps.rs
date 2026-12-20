@@ -186,7 +186,7 @@ impl WrittenBlock<'_> {
         }
     }
 
-    fn id(&self) -> BlockId {
+    const fn id(&self) -> BlockId {
         match self {
             Self::Put(put) => put.block.id(),
             Self::Removed(block) => *block,
