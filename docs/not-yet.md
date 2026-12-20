@@ -246,6 +246,12 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A selection put back whole by Undo of an edit when the blocks of its anchor are not loaded, whether it lies across several notes, as after New Note from far above the notebook's end, or within one note whose anchor block is not loaded, as in the generated undo run of seed 3884 at length 40. The caret goes to the selection's head, since the step keeps the note of the head alone. The step of a deleted note keeps both, when the anchor was loaded at the deletion, and puts its selection back whole. | `notebook-app` (`shell/undoing.rs`) |
 | In the modified order, notes one Undo modifies together kept in the order they stood in. Their modified times are then equal, so the next save puts them in the order of their ids. | `notebook-library` (`put_notes_in_order`) |
 
+## Settings
+
+| Missing | Where it plugs in |
+|---|---|
+| One reader of a date pattern. `notebook-settings` reads a stored `note_date_format` by the ten codes and the quoting rule of the settings note's "Dates" on its own, to read it into range; the date functions #705 and #707 put in `notebook-model` would then be a second reader, and the settings crate should call theirs. | `notebook-settings` (`date_pattern.rs`), `notebook-model` |
+
 ## The sidebars
 
 | Missing | Where it plugs in |

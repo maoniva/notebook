@@ -1635,6 +1635,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "notebook-settings"
+version = "0.0.0"
+dependencies = [
+ "notebook-model",
+]
+
+[[package]]
 name = "notebook-store"
 version = "0.0.0"
 dependencies = [
