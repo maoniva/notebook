@@ -181,7 +181,8 @@ caret moving by anything but the typing itself, a pause of half a second, or ten
 ends at the start of the next word. A replacement the platform makes, such as a corrected word, is an undo step of
 its own. So are starting a list by typing its list marker, making a note and deleting one, but not the removal of a
 blank note that was left. An edit that changes nothing is no undo step, and a character typed and then deleted leaves
-none. Undoing a step also restores the selection from before it.
+none; of several letters typed as steps of their own and then deleted, only the last leaves none. Undoing a step also
+restores the selection from before it.
 _Avoid_: History entry, undo group
 _Not in code_: history entry, undo group
 

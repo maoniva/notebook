@@ -1,3 +1,4 @@
+use std::borrow::Borrow;
 use std::collections::HashSet;
 
 use notebook_model::{BlockId, NoteId, OrderKey};
@@ -35,16 +36,16 @@ impl WhatStepsChanged {
 /// whether the next to make was one. A step that changes the note goes, and so does each one after it that meets a
 /// step let go of: both change the same block, put a block at the same place in a note, or one adds or removes a note
 /// the other changes. A step that meets none is whole, whatever else it changes, and stays.
-pub fn let_go_of_steps_on(note: NoteId, steps: &mut Vec<UndoStep>) -> bool {
+pub fn let_go_of_steps_on<Step: Borrow<UndoStep>>(note: NoteId, steps: &mut Vec<Step>) -> bool {
     let mut let_go = WhatStepsChanged {
         notes_added_or_removed: HashSet::from([note]),
         ..WhatStepsChanged::default()
     };
-    let next_goes = steps.last().is_some_and(|next| let_go.meets(next));
-    let mut kept: Vec<UndoStep> = Vec::with_capacity(steps.len());
+    let next_goes = steps.last().is_some_and(|next| let_go.meets(next.borrow()));
+    let mut kept: Vec<Step> = Vec::with_capacity(steps.len());
     for step in steps.drain(..).rev() {
-        if let_go.meets(&step) {
-            let_go.add(&step);
+        if let_go.meets(step.borrow()) {
+            let_go.add(step.borrow());
         } else {
             kept.push(step);
         }
