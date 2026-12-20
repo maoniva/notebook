@@ -65,6 +65,7 @@ for step in "$@"; do
   case "$verb" in
     select) flush; bash "$scenario" notify select "$argument"; sleep 0.6 ;;
     undo | redo) flush; bash "$scenario" notify "$verb"; sleep 0.6 ;;
+    shake) flush; xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p com.apple.UIKit.SimulatorShake; sleep 1 ;;
     sleep) flush; sleep "$argument" ;;
     at)
       flush

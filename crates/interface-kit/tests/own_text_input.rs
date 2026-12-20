@@ -56,6 +56,14 @@ impl TextInputDocument for OneWord {
         WritingDirection::LeftToRight
     }
 
+    fn has_step_to_undo(&self) -> bool {
+        false
+    }
+
+    fn has_step_to_redo(&self) -> bool {
+        false
+    }
+
     fn replace_range(&mut self, _: InputRange, text: &str) {
         self.written.push_str(text);
     }
