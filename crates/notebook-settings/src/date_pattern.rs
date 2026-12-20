@@ -3,7 +3,7 @@ const CODES: [&str; 10] = [
 ];
 const LONGEST_PATTERN_BYTES: usize = 64;
 
-pub(crate) fn date_pattern_reads(pattern: &str) -> bool {
+pub fn date_pattern_reads(pattern: &str) -> bool {
     if pattern.is_empty() || pattern.len() > LONGEST_PATTERN_BYTES {
         return false;
     }
@@ -33,7 +33,7 @@ pub(crate) fn date_pattern_reads(pattern: &str) -> bool {
     true
 }
 
-fn quoted_words_end(characters: &[char], start: usize) -> Option<usize> {
+const fn quoted_words_end(characters: &[char], start: usize) -> Option<usize> {
     let mut index = start;
     while index < characters.len() {
         if characters[index] == '\'' {

@@ -228,7 +228,7 @@ impl Settings {
         }
     }
 
-    fn synced_platform(&self, setting: &Setting) -> &'static str {
+    const fn synced_platform(&self, setting: &Setting) -> &'static str {
         match setting.reach() {
             Reach::EachPlatform => self.device_facts.settings_platform.stored_name(),
             Reach::EveryDevice | Reach::ThisDevice => "",

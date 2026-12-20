@@ -3,7 +3,7 @@ use notebook_model::SettingValue;
 use crate::date_pattern::date_pattern_reads;
 use crate::declared::{Setting, SettingDefault, SettingRange};
 
-pub(crate) fn default_value(setting: &Setting, body_text_size: u16) -> SettingValue {
+fn default_value(setting: &Setting, body_text_size: u16) -> SettingValue {
     match setting.default {
         SettingDefault::Number(number) => SettingValue::Number(number),
         SettingDefault::Text(text) => SettingValue::Text(text.to_owned()),
@@ -11,7 +11,7 @@ pub(crate) fn default_value(setting: &Setting, body_text_size: u16) -> SettingVa
     }
 }
 
-pub(crate) fn read_into_range(
+pub fn read_into_range(
     setting: &Setting,
     stored: Option<&SettingValue>,
     body_text_size: u16,

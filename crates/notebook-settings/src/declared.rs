@@ -10,7 +10,7 @@ pub enum Reach {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum SettingRange {
+pub enum SettingRange {
     Named(&'static [&'static str]),
     Between { lowest: i64, highest: i64 },
     Offered(&'static [i64]),
@@ -18,7 +18,7 @@ pub(crate) enum SettingRange {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum SettingDefault {
+pub enum SettingDefault {
     Number(i64),
     Text(&'static str),
     BodyTextSize,

@@ -5,7 +5,7 @@ use notebook_settings::{
 
 use crate::support::{device, notebook, notebook_holder, number, settings_of, synced, time};
 
-fn keep_text_width(kept: bool) -> SettingChange {
+const fn keep_text_width(kept: bool) -> SettingChange {
     SettingChange::KeepOnThisDevice {
         setting: &TEXT_WIDTH,
         kept,

@@ -1,12 +1,12 @@
 use notebook_model::SettingValue;
 use notebook_settings::{
-    APPEARANCE_MODE, DeviceSettingWrite, FONT, FONT_WEIGHT, SettingChange, SettingWrites,
+    APPEARANCE_MODE, DeviceSettingWrite, FONT, FONT_WEIGHT, SettingChange, SettingWrites, Settings,
     SettingsHolder, TEXT_SIZE, TEXT_WIDTH,
 };
 
-use crate::support::{device, notebook_holder, number, settings_of, synced, text, time};
+use crate::support::{device, notebook, notebook_holder, number, settings_of, synced, text, time};
 
-fn set_text_width(holder: SettingsHolder, width: i64, settled: bool) -> SettingChange {
+const fn set_text_width(holder: SettingsHolder, width: i64, settled: bool) -> SettingChange {
     SettingChange::Set {
         holder,
         setting: &TEXT_WIDTH,
@@ -186,7 +186,7 @@ fn a_settled_change_equal_to_the_stored_value_writes_nothing_and_puts_it_back() 
         time(300),
     );
     assert_eq!(writes, SettingWrites::default());
-    assert_eq!(settings.library_value(&TEXT_WIDTH), number(600));
+    assert_eq!(settings.library_value(&TEXT_WIDTH), Some(number(600)));
 }
 
 #[test]
@@ -259,9 +259,8 @@ fn a_notebooks_value_of_a_setting_it_may_not_hold_is_never_written() {
     assert_eq!(writes, SettingWrites::default());
 }
 
-#[test]
-fn reset_appearance_clears_the_librarys_values_under_no_platform_this_platform_and_the_device() {
-    let mut settings = settings_of(
+fn settings_before_reset() -> Settings {
+    settings_of(
         vec![
             synced(SettingsHolder::Library, "text_width", "", number(700), 100),
             synced(SettingsHolder::Library, "font", "", None, 100),
@@ -302,7 +301,12 @@ fn reset_appearance_clears_the_librarys_values_under_no_platform_this_platform_a
             device(notebook_holder(1), "text_size", SettingValue::Number(22)),
         ],
         &["line_height"],
-    );
+    )
+}
+
+#[test]
+fn reset_appearance_clears_the_librarys_values_under_no_platform_this_platform_and_the_device() {
+    let mut settings = settings_before_reset();
     let writes = settings.change(SettingChange::ResetAppearance, time(2000));
     assert_eq!(
         writes,
@@ -324,8 +328,17 @@ fn reset_appearance_clears_the_librarys_values_under_no_platform_this_platform_a
             kept_on_device: vec![],
         }
     );
-    let in_effect = settings.in_effect(crate::support::notebook(1));
+}
+
+#[test]
+fn reset_appearance_leaves_a_notebooks_values_and_the_flags() {
+    let mut settings = settings_before_reset();
+    settings.change(SettingChange::ResetAppearance, time(2000));
+    let in_effect = settings.in_effect(notebook(1));
     assert_eq!(in_effect.text_width, 900);
     assert_eq!(in_effect.text_size, 22);
     assert_eq!(in_effect.line_height, 15294);
+    let in_other_notebook = settings.in_effect(notebook(2));
+    assert_eq!(in_other_notebook.text_width, 544);
+    assert_eq!(in_other_notebook.font_weight, 400);
 }

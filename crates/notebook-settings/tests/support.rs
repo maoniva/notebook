@@ -9,23 +9,23 @@ pub const MAC: SettingsDeviceFacts = SettingsDeviceFacts {
     body_text_size: 13,
 };
 
-pub fn notebook(byte: u8) -> NotebookId {
+pub const fn notebook(byte: u8) -> NotebookId {
     NotebookId::new(Id::from_bytes([byte; 16]))
 }
 
-pub fn notebook_holder(byte: u8) -> SettingsHolder {
+pub const fn notebook_holder(byte: u8) -> SettingsHolder {
     SettingsHolder::Notebook(notebook(byte))
 }
 
-pub fn number(value: i64) -> Option<SettingValue> {
-    Some(SettingValue::Number(value))
+pub const fn number(value: i64) -> SettingValue {
+    SettingValue::Number(value)
 }
 
-pub fn text(value: &str) -> Option<SettingValue> {
-    Some(SettingValue::Text(value.to_owned()))
+pub fn text(value: &str) -> SettingValue {
+    SettingValue::Text(value.to_owned())
 }
 
-pub fn time(millis: i64) -> Time {
+pub const fn time(millis: i64) -> Time {
     Time::from_unix_millis(millis)
 }
 
@@ -33,7 +33,7 @@ pub fn synced(
     holder: SettingsHolder,
     name: &str,
     platform: &str,
-    value: Option<SettingValue>,
+    value: impl Into<Option<SettingValue>>,
     changed: i64,
 ) -> SyncedSettingRow {
     SyncedSettingRow {
@@ -41,7 +41,7 @@ pub fn synced(
         entry: SyncedEntry {
             name: name.to_owned(),
             platform: platform.to_owned(),
-            value,
+            value: value.into(),
             changed: time(changed),
         },
     }

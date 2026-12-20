@@ -247,7 +247,7 @@ fn the_library_value_is_the_librarys_own_and_none_when_it_holds_none() {
         vec![],
         &[],
     );
-    assert_eq!(settings.library_value(&FONT), text("system"));
+    assert_eq!(settings.library_value(&FONT), Some(text("system")));
     assert_eq!(settings.library_value(&notebook_settings::TEXT_WIDTH), None);
 }
 
