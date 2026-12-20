@@ -9,7 +9,7 @@ use host_contract::{
 use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
 use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting};
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, Time, TimeZone};
+use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
 use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
@@ -107,7 +107,6 @@ pub struct NotebookShell {
     fonts: Fonts,
     layout_fingerprint: [u8; 8],
     wall_clock: saving::WallClock,
-    time_zone: TimeZone,
     new_ids: NewIds,
     last_event_time: HostTime,
     host_state: Option<HostState>,
@@ -179,7 +178,6 @@ impl NotebookShell {
             fonts,
             layout_fingerprint,
             wall_clock: saving::WallClock::running_from(launch_time),
-            time_zone: TimeZone::UTC,
             new_ids: NewIds::new(random_seed),
             last_event_time: HostTime::default(),
             host_state: None,

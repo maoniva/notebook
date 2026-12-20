@@ -155,7 +155,7 @@ impl NotebookShell {
         note_list.give_rows(
             (rows, self.model.note_order()),
             now,
-            &self.time_zone,
+            &self.sidebars.time_zone,
             &mut self.fonts,
         );
         note_list.follow_note_read(note_read, rows)

@@ -101,7 +101,7 @@ impl NotebookShell {
             shown: place.shown,
             pin_top: PIN_TOP_WITH_A_MOUSE,
             now: self.wall_time(time),
-            time_zone: self.time_zone.clone(),
+            time_zone: self.sidebars.time_zone.clone(),
             dates_read: self.model.dates_read(),
             theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
             opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
@@ -145,7 +145,7 @@ impl NotebookShell {
         *note_actions == self.sidebars.note_actions
             && *content == placed.content
             && *shown == placed.shown
-            && *pin_top == placed.pin_top
+            && pin_top.total_cmp(&placed.pin_top).is_eq()
             && *now == placed.now
             && *time_zone == placed.time_zone
             && *dates_read == placed.dates_read

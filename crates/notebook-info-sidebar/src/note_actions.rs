@@ -41,8 +41,10 @@ pub struct NoteDates {
     pub written: Option<i32>,
 }
 
-/// Where a note's actions menu or calendar opens from: which note's, below which control, by a key or the pointer,
-/// and the wall clock's time when it opened and the time zone, which its dates are read against.
+/// Where a note's actions menu or calendar opens from, and when and where it opens.
+///
+/// It says which note's, below which control, by a key or the pointer, and the wall clock's time when it opened and
+/// the time zone, which its dates are read against.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoteActionsOpening {
     /// The note.
@@ -108,7 +110,7 @@ pub struct NoteActionsOverlay {
 impl NoteActionsOverlay {
     /// The actions menu of the note `opening` names, listing `dates`, in words worked out at its now.
     #[must_use]
-    pub fn menu(opening: NoteActionsOpening, dates: NoteDates) -> Self {
+    pub fn menu(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
         let zone = &opening.time_zone;
         let written_words = dates.written.map_or_else(
             || "None".to_owned(),
@@ -155,7 +157,7 @@ impl NoteActionsOverlay {
     /// The calendar of the note `opening` names, beside its button, at its written day or the day it was created,
     /// with today the day of its now, counted in its time zone.
     #[must_use]
-    pub fn calendar(opening: NoteActionsOpening, dates: NoteDates) -> Self {
+    pub fn calendar(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
         Self {
             note: opening.note,
             shows: NoteActionsShows::Calendar(Box::new(CalendarShown {
@@ -169,7 +171,7 @@ impl NoteActionsOverlay {
     /// The calendar of the note `opening` names in a dialog titled "Written Date", with Cancel and Set, as a finger
     /// shows it.
     #[must_use]
-    pub fn written_date_dialog(opening: NoteActionsOpening, dates: NoteDates) -> Self {
+    pub fn written_date_dialog(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
         let content = DialogContent {
             id: WRITTEN_DATE_DIALOG,
             title: WRITTEN_DATE_LABEL.to_owned(),

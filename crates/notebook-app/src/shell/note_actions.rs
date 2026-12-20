@@ -157,15 +157,15 @@ impl NotebookShell {
             from,
             by_key,
             now: self.wall_time(self.last_event_time),
-            time_zone: self.time_zone.clone(),
+            time_zone: self.sidebars.time_zone.clone(),
         };
         let overlay = match opened {
-            OpenedActions::Menu => NoteActionsOverlay::menu(opening, dates),
+            OpenedActions::Menu => NoteActionsOverlay::menu(&opening, dates),
             OpenedActions::Calendar if state.abilities.primary_pointer == PointerKind::Finger => {
                 self.end_composition_and_stop_text_input();
-                NoteActionsOverlay::written_date_dialog(opening, dates)
+                NoteActionsOverlay::written_date_dialog(&opening, dates)
             }
-            OpenedActions::Calendar => NoteActionsOverlay::calendar(opening, dates),
+            OpenedActions::Calendar => NoteActionsOverlay::calendar(&opening, dates),
         };
         self.sidebars.note_actions = Some(overlay);
         self.sidebars.note_actions_asks = None;

@@ -31,7 +31,7 @@ impl NotebookShell {
             from: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
             by_key: false,
             now,
-            time_zone: self.time_zone.clone(),
+            time_zone: self.sidebars.time_zone.clone(),
         };
         let dates = NoteDates {
             created: note.created,
@@ -39,7 +39,7 @@ impl NotebookShell {
             written: note.written,
         };
         if let NoteActionsShows::Dialog(content) =
-            NoteActionsOverlay::written_date_dialog(opening, dates).shows
+            NoteActionsOverlay::written_date_dialog(&opening, dates).shows
         {
             self.sidebars.warm_up_dialog = Some(content);
         }
