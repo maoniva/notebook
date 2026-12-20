@@ -1,5 +1,5 @@
 # A burst of typing is one undo step. A pause of 499 ms joins it and one of 500 ms ends it, and so do Return, and a
-# change from typing to deleting or back. A run of Backspaces is one step too. Typing after Return joins Return's
+# change from typing to deleting or back. A run of deletions by a character and by a word is one step too. Typing after Return joins Return's
 # step. Typing in another note starts an undo step of its own.
 
 note
@@ -57,5 +57,16 @@ expect note 1 blocks body "Eggss"
 expect note 2 blocks body "Milk"
 press keys for undo
 expect note 1 blocks body "Eggs"
+
+press keys for move to notebook end
+type " and jam"
+press keys for delete backward
+press keys for delete word backward
+press keys for delete backward
+expect note 2 blocks body "Milk and"
+press keys for undo
+expect note 2 blocks body "Milk and jam"
+press keys for undo
+expect note 2 blocks body "Milk"
 refresh
 expect frame

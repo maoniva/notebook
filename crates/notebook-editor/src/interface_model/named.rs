@@ -210,7 +210,7 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return Ok(false);
         };
-        applying.change(ContentChange::EndUndoStep);
+        applying.start_undo_step_with_next_edit();
         if !selection.is_caret() {
             self.type_over_selection(selection, "", StepJoining::Typing, applying)?;
         }

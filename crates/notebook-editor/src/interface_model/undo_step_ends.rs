@@ -1,5 +1,5 @@
 use notebook_editing::{LoadedRun, StepJoining};
-use notebook_model::{Block, Selection};
+use notebook_model::Selection;
 
 use super::applying::Applying;
 use super::{ContentChange, InterfaceModel, LoadedNotebook, TextRange};
@@ -18,12 +18,17 @@ impl InterfaceModel {
     }
 }
 
-pub(super) fn typed_at(selection: Selection, range: TextRange, text: &str) -> bool {
+pub(super) fn replaces_text_already_typed(
+    selection: Selection,
+    range: TextRange,
+    text: &str,
+) -> bool {
     let (anchor, head) = (selection.anchor, selection.head);
     let replaces_selection = (range.start.is_at(anchor) && range.end.is_at(head))
         || (range.start.is_at(head) && range.end.is_at(anchor));
     let beside_caret = selection.is_caret() && (range.start.is_at(head) || range.end.is_at(head));
-    replaces_selection || (text.is_empty() && beside_caret)
+    let deletes_beside_caret = text.is_empty() && beside_caret;
+    !replaces_selection && !deletes_beside_caret
 }
 
 pub(super) fn typed_joining(range: TextRange, text: &str, run: LoadedRun<'_>) -> StepJoining {
@@ -47,7 +52,7 @@ pub(super) fn typed_joining(range: TextRange, text: &str, run: LoadedRun<'_>) ->
         after_space = is_space;
         starts_here
     });
-    if starts_a_word && !text.contains(Block::LINE_BREAKS) {
+    if starts_a_word {
         StepJoining::TypingNewWord
     } else {
         StepJoining::Typing

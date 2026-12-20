@@ -94,9 +94,9 @@ fn typing_over_a_selection_with_a_line_break_replaces_it_splits_and_types_on_in_
         described(&applied.changes),
         [
             "EndUndoStep",
-            "Typing edit putting \"axd\"",
+            "TypingNewWord edit putting \"axd\"",
             "Typing edit putting \"ax\" \"d\"",
-            "Typing edit putting \"yd\"",
+            "TypingNewWord edit putting \"yd\"",
             "EndUndoStep"
         ]
     );
@@ -169,7 +169,7 @@ fn a_join_that_the_note_s_first_block_refuses_leaves_the_selection_as_it_was() {
         &mut notebook,
     );
 
-    assert_eq!(described(&applied.changes), ["EndUndoStep"]);
+    assert_eq!(applied.changes, []);
     assert_eq!(applied.asks, []);
     assert_eq!(model.selection(), Some(caret(2, "cd", 1)));
 }

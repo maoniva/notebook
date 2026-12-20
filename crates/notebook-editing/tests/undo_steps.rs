@@ -265,3 +265,12 @@ fn a_switch_between_typing_and_deleting_ends_the_step_each_way() {
 
     assert_eq!(before_steps, ["abc", "a", ""]);
 }
+
+#[test]
+fn deleting_for_more_than_ten_seconds_stays_one_step() {
+    let edits: Vec<_> = (0..40)
+        .map(|deleted| ("a", StepJoining::Deleting, deleted * 400))
+        .collect();
+
+    assert_eq!(texts_before_each_step(&edits), [""]);
+}

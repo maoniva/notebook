@@ -27,6 +27,13 @@ impl Time {
         let millis = i64::try_from(duration.as_millis()).unwrap_or(i64::MAX);
         Self(self.0.saturating_add(millis))
     }
+
+    /// How long after `earlier` this time is, or zero when it is before it.
+    #[must_use]
+    pub fn since(self, earlier: Self) -> std::time::Duration {
+        let millis = self.0.saturating_sub(earlier.0);
+        std::time::Duration::from_millis(u64::try_from(millis).unwrap_or(0))
+    }
 }
 
 /// An id made on the device: 16 bytes laid out as a UUID of version 7.

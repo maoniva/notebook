@@ -1,23 +1,26 @@
 use std::collections::VecDeque;
+use std::time::Duration;
 
 use notebook_model::{BlockId, NoteId, Time};
 
 use crate::{Patch, PlannedEdit};
 
-const PAUSE_THAT_ENDS_A_STEP_MILLIS: i64 = 500;
+const PAUSE_THAT_ENDS_A_STEP: Duration = Duration::from_millis(500);
 
-const TYPING_THAT_ENDS_AT_THE_NEXT_WORD_MILLIS: i64 = 10_000;
+const TYPING_THAT_ENDS_AT_THE_NEXT_WORD: Duration = Duration::from_secs(10);
 
 /// How an edit is recorded among the undo steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepJoining {
-    /// The edit puts typed text in, and joins the open undo step when that step is typing in the same note.
+    /// The edit puts typed text in, splits the block for a line break, or deletes the selection that Return types
+    /// over. It joins the open undo step when that step is typing in the same note.
     Typing,
     /// The edit puts typed text in that holds the first letter of a word. It joins as [`StepJoining::Typing`] does,
     /// until ten seconds after the step began.
     TypingNewWord,
-    /// The edit deletes by a character or a word, or deletes the selection as Backspace does, and joins the open
-    /// undo step when that step is deleting in the same note.
+    /// The edit deletes by a character or a word, or deletes a range with nothing typed in its place, as Backspace
+    /// over a selection, the platform and a composition over several blocks do. It joins the open undo step when
+    /// that step is deleting in the same note, however long ago that step began.
     Deleting,
     /// The edit is an undo step of its own, and ends the open one.
     Alone,
@@ -48,18 +51,12 @@ struct OpenStep {
 }
 
 impl OpenStep {
-    fn takes(&self, later: &Self, joining: StepJoining) -> bool {
-        let since = |earlier: Time| {
-            later
-                .last_edit
-                .unix_millis()
-                .saturating_sub(earlier.unix_millis())
-        };
+    fn is_joined_by(&self, joining: StepJoining, note: NoteId, time: Time) -> bool {
         let ends_at_the_word = joining == StepJoining::TypingNewWord
-            && since(self.began) >= TYPING_THAT_ENDS_AT_THE_NEXT_WORD_MILLIS;
-        self.note == later.note
-            && self.burst == later.burst
-            && since(self.last_edit) < PAUSE_THAT_ENDS_A_STEP_MILLIS
+            && time.since(self.began) >= TYPING_THAT_ENDS_AT_THE_NEXT_WORD;
+        self.note == note
+            && joining.burst() == Some(self.burst)
+            && time.since(self.last_edit) < PAUSE_THAT_ENDS_A_STEP
             && !ends_at_the_word
     }
 }
@@ -174,8 +171,8 @@ impl UndoSteps {
     /// How many undo steps are kept: an older one is let go of when a new one would pass this.
     pub const KEPT: usize = 500;
 
-    /// Records a planned edit that was applied at `time`, joining it to the open undo step or starting a new one, and drops the
-    /// steps that could be redone.
+    /// Records a planned edit that was applied at `time`, joining it to the open undo step or starting a new one, and
+    /// drops the steps that could be redone.
     pub fn record(&mut self, planned: PlannedEdit, joining: StepJoining, time: Time) {
         self.undone.clear();
         let step = UndoStep {
@@ -183,24 +180,16 @@ impl UndoSteps {
             inverse: planned.inverse,
         };
         let notes = step.notes();
-        let mut open_step = match (joining.burst(), notes.as_slice()) {
-            (Some(burst), [note]) if !step.adds_or_removes_notes() => Some(OpenStep {
-                note: *note,
-                burst,
-                began: time,
-                last_edit: time,
-            }),
+        let burst_in_note = match (joining.burst(), notes.as_slice()) {
+            (Some(burst), [note]) if !step.adds_or_removes_notes() => Some((burst, *note)),
             _ => None,
         };
-        let joined_to = self
-            .open_step
-            .filter(|open| open_step.is_some_and(|later| open.takes(&later, joining)));
-        if let (Some(open), Some(later)) = (joined_to, open_step.as_mut()) {
-            later.began = open.began;
-        }
-        let joins = joined_to.is_some();
+        let joined_to = self.open_step.filter(|open| {
+            burst_in_note.is_some_and(|(_, note)| open.is_joined_by(joining, note, time))
+        });
+        let joins_open_step = joined_to.is_some();
         match self.done.pop_back() {
-            Some(open) if joins => self.done.push_back(open.joined(&step)),
+            Some(open) if joins_open_step => self.done.push_back(open.joined(&step)),
             Some(earlier) => {
                 self.done.push_back(earlier);
                 self.done.push_back(step);
@@ -210,7 +199,12 @@ impl UndoSteps {
         if self.done.len() > Self::KEPT {
             self.done.pop_front();
         }
-        self.open_step = open_step;
+        self.open_step = burst_in_note.map(|(burst, note)| OpenStep {
+            note,
+            burst,
+            began: joined_to.map_or(time, |open| open.began),
+            last_edit: time,
+        });
     }
 
     /// Joins the latest undo step to the one before it, as one step that ends, for an action that makes two edits,

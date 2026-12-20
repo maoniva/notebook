@@ -101,3 +101,12 @@ fn an_id_text_in_upper_case_of_the_wrong_length_or_with_a_hyphen_out_of_place_is
         assert_eq!(text.parse::<Id>(), Err(IdTextError), "{text:?}");
     }
 }
+
+#[test]
+fn the_time_since_an_earlier_time_is_to_the_millisecond_and_zero_since_a_later_one() {
+    let earlier = Time::from_unix_millis(1000);
+    let later = Time::from_unix_millis(1499);
+
+    assert_eq!(later.since(earlier), std::time::Duration::from_millis(499));
+    assert_eq!(earlier.since(later), std::time::Duration::ZERO);
+}

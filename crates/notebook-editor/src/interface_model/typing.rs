@@ -3,7 +3,7 @@ use notebook_model::{Block, Formats, Fragment, NoteBlock, Selection, TextPositio
 
 use super::TextInputChange;
 use super::applying::Applying;
-use super::undo_step_ends::{typed_at, typed_joining};
+use super::undo_step_ends::{replaces_text_already_typed, typed_joining};
 use super::{ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange, ToolbarShowing};
 use crate::typing::{TypedPiece, typed_pieces};
 
@@ -79,9 +79,10 @@ impl InterfaceModel {
         applying.read_beside_text_positions(&[range.start, range.end])?;
         let before = self.selection();
         let joining = typed_joining(range, text, applying.run());
-        let own_step = before.is_some_and(|before| !typed_at(before, range, text));
+        let own_step =
+            before.is_some_and(|before| replaces_text_already_typed(before, range, text));
         if own_step || text.contains(Block::LINE_BREAKS) {
-            applying.change(ContentChange::EndUndoStep);
+            applying.start_undo_step_with_next_edit();
         }
         self.select_from_to(range);
         let joined = is_one_line_break(applying.run(), range);
@@ -106,7 +107,7 @@ impl InterfaceModel {
             pieces.push(TypedPiece::Text(String::new()));
         }
         let typed = self.type_pieces(&pieces, joining, applying)?;
-        if own_step {
+        if own_step && (joined || typed) {
             applying.change(ContentChange::EndUndoStep);
         }
         if let Some(selection) = self.selection() {

@@ -333,15 +333,18 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 
 **`Type { over, text }`** replaces `over` with `text`. With no composition open, it selects `over` first, the way
 `select_from_to` does today; a range that is exactly one line break between two blocks is an edit of
-`JoinBlock`, and otherwise each piece of `typed_pieces` is an edit, a line break splitting the block. Those edits are
-`Deleting` when `text` is empty, `TypingNewWord` when it holds the first letter of a word, and otherwise `Typing`. Text
-with a line break makes `EndUndoStep` first, as Return does. A range that is neither the selection nor, for a
-deletion, beside the caret is a replacement the platform makes in text already typed, such as a corrected word: an
-undo step of its own, with `EndUndoStep` before and after it. With a composition open: when `over` covers it,
-the composition is let go of and the text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps`
-after when the composition finishes a deletion; when `over` lies beside it in its block, the text goes in and the composition opens again over the same text; otherwise the
-composition ends first. It asks `Reveal` of the head and hides the toolbar. The platform made the change, so it asks
-no `TellTextInput`.
+`JoinBlock`, and otherwise each piece of `typed_pieces` is an edit, a line break splitting the block in a `Typing` one. The others are
+`Deleting` when `text` is empty, `TypingNewWord` when it holds the first letter of a word, and otherwise `Typing`. A
+word starts at any character that is not white space, a quotation mark too, after white space or at the block's start,
+so text with no spaces never reaches the end a step has after ten seconds, and text that comes in one piece with the
+space before its word goes whole into the new step. Text with a line break makes `EndUndoStep` first, as Return does.
+A range that is neither the selection nor, for a deletion, beside the caret is a replacement the platform makes in
+text already typed, such as a corrected word: an undo step of its own, with `EndUndoStep` before and after it. An edit
+that is refused ends no step. With a composition open: when `over` covers it, the composition is let go of and the
+text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` after when the composition finishes a
+deletion; when `over` lies beside it in its block, the text goes in and the composition opens again over the same
+text; otherwise the composition ends first. It asks `Reveal` of the head and hides the toolbar. The platform made the
+change, so it asks no `TellTextInput`.
 
 **`Compose { over, text, selection_in_text, clauses }`** opens or changes the composition. Line breaks are taken out
 of the text. Empty text over a range deletes the range; empty text with a composition open puts the caret at the
