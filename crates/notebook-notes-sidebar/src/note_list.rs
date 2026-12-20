@@ -55,8 +55,9 @@ pub struct NoteListPlace {
 pub enum NoteListBands {
     /// Beside the notebook view: the header and the search field above the list, the notebook switcher below it.
     Beside,
-    /// On a phone's strip, as the Swift app laid it out: the list fills the sidebar, and its rows scroll under the notebook's title at the top and the search
-    /// field and New Note at the foot, which keep the room given clear above its first row and below its last.
+    /// On a phone's strip: the list fills the sidebar, and its rows scroll under the notebook's title at the top and
+    /// the search field and New Note at the foot, which keep the room given clear above its first row and below its
+    /// last.
     Strip {
         /// The room above the first row, from the sidebar's top.
         above: f32,

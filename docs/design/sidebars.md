@@ -61,6 +61,8 @@ impl SidePanelsPlace {
     pub fn start(self, start: &SidePanelsStart, time: HostTime);
     /// The room, sent again whenever any of it changes.
     pub fn lay_out(self, room: SidePanelsRoom, time: HostTime);
+    /// Draws the panels' buttons in `theme` from now on, as when the platform's appearance changes.
+    pub fn set_theme(self, theme: Theme);
     /// Follows the interface model: a change starts the spring toward it, and asks the host for room.
     pub fn set_open(self, open: OpenSidebars, time: HostTime);
     pub fn advance(self, time: HostTime);
@@ -81,6 +83,10 @@ pub struct SidebarPlace { pub shown: Rect, pub content: Rect, pub progress: f32 
 /// `settled_open` is what a swipe left open as it ended, which the shell applies as an action.
 pub struct SidePanelsSwipe { pub taken: bool, pub settled_open: Option<OpenSidebars> }
 ```
+
+The notes sidebar, its notebook switcher and the sidebars' buttons follow a change of the platform's appearance: the
+shell gives each the new theme as it learns of the change (#686). A menu or dialog open at that moment keeps the theme
+it opened with (`docs/not-yet.md`).
 
 **As built.** #126 made the desktop's arrangement a control of the kit, which #606 moved into the side panels view's
 `SidePanelsPlace`. #140 made the strip, which shares no state with it, and #336 and #605 made it the kit's panes

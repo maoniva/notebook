@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
@@ -81,21 +81,14 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
     let headers = derived("info sidebar headers", move || {
         look.with(|look| notes.with(|notes| headers_in_clip(notes, look)))
     });
-    let strip_backing = derived("info sidebar strip backing", move || {
+    let strip_paper = derived("info sidebar strip paper", move || {
         look.with(|look| look.strip_paper)
     });
     column((
         column(())
-            .named("info sidebar strip backing")
+            .named("info sidebar strip paper")
             .style(WHOLE_AREA)
-            .draw_from(strip_backing, |paper, context, display_list| {
-                if let Some(paper) = paper {
-                    display_list.push(DisplayItem::FillRect {
-                        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-                        colour: *paper,
-                    });
-                }
-            }),
+            .fill_from(strip_paper, |paper, _| *paper),
         column((views_by_key(
             "note header",
             headers,

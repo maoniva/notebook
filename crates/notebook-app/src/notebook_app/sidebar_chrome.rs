@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
@@ -49,14 +49,7 @@ impl FadedChrome<Colour> {
         self.faded(
             column(Vec::new())
                 .named(name)
-                .draw_from(self.drawn, |drawn, context, display_list| {
-                    if let Some(fill) = drawn {
-                        display_list.push(DisplayItem::FillRect {
-                            rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-                            colour: *fill,
-                        });
-                    }
-                })
+                .fill_from(self.drawn, |fill, _| *fill)
                 .style(WHOLE_AREA),
         )
     }

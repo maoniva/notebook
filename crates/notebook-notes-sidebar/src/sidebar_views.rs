@@ -33,7 +33,8 @@ const WHOLE_AREA: Style = Style {
 
 /// How the notes sidebar shows, as its views draw it, in its own coordinates.
 ///
-/// It holds its header's buttons, its search field, how much of it shows while the chrome fades, and the paper it is filled with on a phone's strip.
+/// It holds its header's buttons, its search field, how much of it shows while the chrome fades, and the paper it is
+/// filled with on a phone's strip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NotesSidebarLook {
     /// The note order button, while it is placed.
@@ -120,7 +121,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
     let look = props.look;
     let switcher = props.switcher;
     column(vec![
-        strip_backing(look),
+        strip_paper(look),
         note_list(props.note_list),
         column(())
             .named("notebook switcher drawing")
@@ -289,21 +290,14 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
     });
 }
 
-fn strip_backing<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
-    let paper = derived("notes sidebar strip backing", move || {
+fn strip_paper<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
+    let paper = derived("notes sidebar strip paper", move || {
         look.with(|look| look.strip_paper)
     });
     column(())
-        .named("notes sidebar strip backing")
+        .named("notes sidebar strip paper")
         .style(WHOLE_AREA)
-        .draw_from(paper, |paper, context, display_list| {
-            if let Some(paper) = paper {
-                display_list.push(DisplayItem::FillRect {
-                    rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-                    colour: *paper,
-                });
-            }
-        })
+        .fill_from(paper, |paper, _| *paper)
 }
 
 fn new_note_circle<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {

@@ -20,7 +20,8 @@ pub struct DrawnItem {
     /// Its colour, with the opacity of every fade around it multiplied into its alpha.
     pub colour: Colour,
     /// The rectangle it covers, cut to the clips around it: a fill's or a rounded rectangle's own rectangle, the
-    /// rectangle that casts a shadow, a stroke's points widened by half its pen, a filled path's points, and a glyph run's ink.
+    /// rectangle that casts a shadow, a stroke's points widened by half its pen, a filled path's points, and a glyph
+    /// run's ink.
     pub bounds: Rect,
 }
 

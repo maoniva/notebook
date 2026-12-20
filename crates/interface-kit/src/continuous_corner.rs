@@ -14,7 +14,7 @@ pub fn continuous_corner_path(rect: Rect, radius: f32) -> Path {
     let (left, top) = (rect.origin.x, rect.origin.y);
     let (right, bottom) = (left + rect.size.width, top + rect.size.height);
     let limit = rect.size.width.min(rect.size.height) / 2.0 / REACH_ALONG_AN_EDGE;
-    let radius = radius.min(limit);
+    let radius = radius.min(limit).max(0.0);
     let (leftwards, rightwards) = (Vector::new(-radius, 0.0), Vector::new(radius, 0.0));
     let (upwards, downwards) = (Vector::new(0.0, -radius), Vector::new(0.0, radius));
     let clockwise_from_the_top_right = [

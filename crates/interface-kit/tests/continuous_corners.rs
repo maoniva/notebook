@@ -73,3 +73,22 @@ fn a_shape_too_small_for_its_corners_has_them_meet_at_the_middle_of_its_shorter_
         ]
     );
 }
+
+#[test]
+fn a_corner_radius_below_zero_gives_square_corners() {
+    let path = continuous_corner_path(Rect::new(Point::new(0.0, 0.0), Size::new(60.0, 20.0)), -5.0);
+    let steps = written(&path);
+    assert_eq!(
+        steps[..8],
+        [
+            "move 0 0",
+            "line 60 0",
+            "curve 60 0, 60 0, 60 0",
+            "line 60 0",
+            "curve 60 0, 60 0, 60 0",
+            "curve 60 0, 60 0, 60 0",
+            "line 60 20",
+            "curve 60 20, 60 20, 60 20",
+        ]
+    );
+}
