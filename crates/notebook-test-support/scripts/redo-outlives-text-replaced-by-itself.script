@@ -1,0 +1,41 @@
+# Replacing text with the same text is no edit, whether the platform replaces it, it is typed over or an input method
+# composes it: it records no undo step and keeps Redo. The caret still goes after the replacement.
+
+note
+  body "Milk and jam"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type "s"
+press keys for undo
+expect note 1 blocks body "Milk and jam"
+expect caret at note 1 block 1 offset 12
+
+input method replaces 0 to 4 with "Milk"
+expect caret at note 1 block 1 offset 4
+platform selects 5 to 8
+type "and"
+expect caret at note 1 block 1 offset 8
+platform selects 9 to 12
+input method composes "jam"
+input method commits "jam"
+expect caret at note 1 block 1 offset 12
+platform selects 5 to 8
+input method composes "and"
+click at 700 300
+expect note 1 blocks body "Milk and jam"
+
+press keys for undo
+expect ignored
+press keys for redo
+expect handled
+expect note 1 blocks body "Milk and jams"
+expect caret at note 1 block 1 offset 13
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -15,6 +15,7 @@ pub struct Applying<'n, N> {
     asks: Vec<Ask>,
     edited_blocks: Option<Vec<NoteBlock>>,
     next_edit_starts_a_step: bool,
+    next_edit_undoes_to: Option<Selection>,
 }
 
 /// Whether an action undoes the latest undo step or redoes the one undone last.
@@ -32,6 +33,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
             asks: Vec::new(),
             edited_blocks: None,
             next_edit_starts_a_step: false,
+            next_edit_undoes_to: None,
         }
     }
 
@@ -126,8 +128,19 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     }
 
     /// Records the planned edit, as an undo step joined as `joining` allows, or as no undo step when it is `None`,
-    /// and gives back the selection after it.
-    pub fn make_edit(&mut self, planned: PlannedEdit, joining: Option<StepJoining>) -> Selection {
+    /// and gives back the selection after it. An edit that changes nothing is not recorded, so it keeps Redo and
+    /// leaves no undo step.
+    pub fn make_edit(
+        &mut self,
+        mut planned: PlannedEdit,
+        joining: Option<StepJoining>,
+    ) -> Selection {
+        if planned.changes_nothing() {
+            return planned.patch.selection;
+        }
+        if let Some(before) = self.next_edit_undoes_to.take() {
+            planned.inverse.selection = before;
+        }
         if let Some(blocks) = self.edited_blocks.as_mut() {
             apply_patch(blocks, &planned.patch);
         }
@@ -176,6 +189,19 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     /// Ends the open undo step before the next edit, if the action makes one.
     pub const fn start_undo_step_with_next_edit(&mut self) {
         self.next_edit_starts_a_step = true;
+    }
+
+    /// Has the undo of the action's next edit put `selection` back, in place of the one the edit is planned over.
+    pub const fn undo_next_edit_to(&mut self, selection: Option<Selection>) {
+        self.next_edit_undoes_to = selection;
+    }
+
+    /// How many edits the action has recorded so far.
+    pub fn edits_made(&self) -> usize {
+        self.changes
+            .iter()
+            .filter(|change| matches!(change, ContentChange::Edit { .. }))
+            .count()
     }
 
     pub fn change(&mut self, change: ContentChange) {

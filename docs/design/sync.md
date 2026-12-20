@@ -1093,12 +1093,17 @@ Changes from other devices are never undo steps. When one touches a block that a
 cut at the newest step that names that block: it and every older step are dropped. The same goes for redo: the redo
 step that names the block, and every one after it, are dropped.
 
-A remote change touches each block storage wrote of it, put or removed, and each note it takes out of the open
-notebook, whose blocks go with it; an item storage refused touches nothing. The cut is the library's, made by
+A remote change touches each block storage wrote of it, put or removed, that differs from what the undo steps left
+there, and each note it takes out of the open notebook, whose blocks go with it; an item storage refused touches
+nothing. A block written exactly as it is here cuts nothing, since every step still fits it: another device made the
+same change, or this device's own push came back after its reply was lost. What the block is here is read from the
+newest step done that names it, or from the next step to redo, so the block need not be loaded. The whole block is
+compared: its note, order key, kind, indent, text and formats. The cut is the library's, made by
 `OpenLibrary::apply_remote` through `UndoSteps::cut_at_remote_change`, so it knows nothing of the engine and happens
 whatever sent the change. A cut also ends the open undo step, so typing after it starts a new one. The scripts
 `undo-cut-by-a-remote-change`, `redo-cut-by-a-remote-change` and `undo-steps-of-other-blocks-outlive-a-remote-change`
-show it with a scripted sync engine.
+show it with a scripted sync engine, and `undo-and-redo-outlive-a-push-coming-back` and
+`undo-and-redo-outlive-the-same-change-from-another-device` show with two devices what cuts nothing and what cuts.
 
 **Why cut instead of rebase.** An undo step's inverse patch was planned against the blocks as they were. After another
 device changed one of them, applying it would write over that change. Rebasing each step through the merge would keep

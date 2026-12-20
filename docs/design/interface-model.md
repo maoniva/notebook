@@ -298,6 +298,12 @@ After every action, named or not, that moved the selection from one note into an
 an undo step, `apply` removes the note it left when that note is blank and wholly loaded, with a
 `ContentChange::RemoveBlankNote` after the action's own changes (#135, `docs/design/sidebars.md`, "Blank notes").
 
+An edit that leaves every block as it is, as replacing a word with itself does, is no `ContentChange`: it records no
+undo step and keeps Redo, and the selection still goes where the edit puts it. The undo steps drop a step whose edits
+cancel out, and the two steps of a letter typed and then deleted, or of a word put in by one edit and then deleted,
+and bring back the Redo there was before (`UndoSteps::record`). Longer text typed and then deleted stays two steps,
+so that Undo can bring it back (#691).
+
 After every action but `Compose` that moved the selection and made no change to the content, `apply` makes an
 `EndUndoStep`, since a caret moved by anything but the typing ends the undo step (#690). A platform that only repeats
 the caret's place moves nothing, so it ends nothing.
@@ -340,7 +346,8 @@ so text with no spaces never reaches the end a step has after ten seconds, and t
 space before its word goes whole into the new step. Text with a line break makes `EndUndoStep` first, as Return does.
 A range that is neither the selection nor, for a deletion, beside the caret is a replacement the platform makes in
 text already typed, such as a corrected word: an undo step of its own, with `EndUndoStep` before and after it. An edit
-that is refused ends no step. With a composition open: when `over` covers it, the composition is let go of and the
+that is refused ends no step. Undoing the edit, or a composition over text already typed, puts back the selection from
+before the platform asked, not `over`. With a composition open: when `over` covers it, the composition is let go of and the
 text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` after when the composition finishes a
 deletion; when `over` lies beside it in its block, the text goes in and the composition opens again over the same
 text; otherwise the composition ends first. It asks `Reveal` of the head and hides the toolbar. The platform made the

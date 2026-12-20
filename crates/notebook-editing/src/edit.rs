@@ -273,6 +273,18 @@ pub struct Patch {
 }
 
 impl Patch {
+    pub(crate) fn puts_back_the_same_as(&self, inverse: &Self) -> bool {
+        [self, inverse].iter().all(|patch| {
+            patch.remove.is_empty() && patch.put_notes.is_empty() && patch.remove_notes.is_empty()
+        }) && self.put.len() == inverse.put.len()
+            && self.put.iter().all(|put| inverse.put.contains(put))
+    }
+
+    pub(crate) fn leaves(&self, block: BlockId) -> Option<Option<&NoteBlock>> {
+        let put = self.put.iter().find(|put| put.block.id() == block);
+        (put.is_some() || self.remove.contains(&block)).then_some(put)
+    }
+
     /// A patch that changes no block and leaves the selection at `selection`.
     #[must_use]
     pub const fn unchanged(selection: Selection) -> Self {
@@ -315,6 +327,15 @@ pub struct PlannedEdit {
     pub patch: Patch,
     /// The patch that reverses it.
     pub inverse: Patch,
+}
+
+impl PlannedEdit {
+    /// Whether the edit leaves every block and note exactly as it is, as replacing text with the same text in the
+    /// same formats does. The selection may still move.
+    #[must_use]
+    pub fn changes_nothing(&self) -> bool {
+        self.patch.puts_back_the_same_as(&self.inverse)
+    }
 }
 
 /// Why an edit cannot be planned on the loaded blocks.

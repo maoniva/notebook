@@ -55,7 +55,9 @@ impl InterfaceModel {
                     .let_go_of_composition()
                     .is_some_and(|composition| composition.finishes_deletion);
                 applying.change(ContentChange::EndUndoStep);
-                if self.replace_range(over, text, applying)? && finishes_deletion {
+                let edits_before = applying.edits_made();
+                self.replace_range(over, text, applying)?;
+                if finishes_deletion && applying.edits_made() > edits_before {
                     applying.change(ContentChange::JoinLatestUndoSteps);
                 }
                 applying.change(ContentChange::EndUndoStep);
@@ -85,6 +87,7 @@ impl InterfaceModel {
             applying.start_undo_step_with_next_edit();
         }
         self.select_from_to(range);
+        applying.undo_next_edit_to(before);
         let joined = is_one_line_break(applying.run(), range);
         if joined {
             let join = Edit::JoinBlock {
@@ -95,6 +98,7 @@ impl InterfaceModel {
                 None => None,
             };
             let Some(after) = after else {
+                applying.undo_next_edit_to(None);
                 if let Some(before) = before {
                     self.set_selection(before);
                 }
@@ -107,6 +111,7 @@ impl InterfaceModel {
             pieces.push(TypedPiece::Text(String::new()));
         }
         let typed = self.type_pieces(&pieces, joining, applying)?;
+        applying.undo_next_edit_to(None);
         if own_step && (joined || typed) {
             applying.change(ContentChange::EndUndoStep);
         }

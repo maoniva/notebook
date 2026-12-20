@@ -1,0 +1,46 @@
+# A letter typed and deleted changes nothing, so it leaves no undo step, and the next Undo undoes the edit before it.
+# A Redo there was before the letter still works. Several letters typed one by one and deleted stay two steps, so
+# that Undo can bring them back.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type " and"
+wait 500 ms
+type "s"
+press keys for delete backward
+click at 700 300
+expect note 1 blocks body "Milk and"
+press keys for undo
+expect note 1 blocks body "Milk"
+
+type "s"
+wait 2000 ms
+press keys for delete backward
+expect note 1 blocks body "Milk"
+press keys for redo
+expect handled
+expect note 1 blocks body "Milk and"
+press keys for undo
+press keys for undo
+expect ignored
+
+type "a"
+type "b"
+press keys for delete backward
+press keys for delete backward
+expect note 1 blocks body "Milk"
+press keys for undo
+expect note 1 blocks body "Milkab"
+press keys for undo
+expect note 1 blocks body "Milk"
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

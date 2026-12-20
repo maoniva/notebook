@@ -178,8 +178,9 @@ What one Undo reverses: one edit, or a burst of typing joined into one. Typed te
 does deleting by a character or a word, until something ends it: a switch between typing and deleting, Return, the
 caret moving by anything but the typing itself, a pause of half a second, or ten seconds of typing, where the step
 ends at the start of the next word. A replacement the platform makes, such as a corrected word, is an undo step of
-its own. So are making a note and deleting one, but not the removal of a blank note that was left. Undoing a step
-also restores the selection from before it.
+its own. So are making a note and deleting one, but not the removal of a blank note that was left. An
+edit that changes nothing is no undo step, and a letter typed and then deleted leaves none. Undoing a step also
+restores the selection from before it.
 _Avoid_: History entry, undo group
 _Not in code_: history entry, undo group
 

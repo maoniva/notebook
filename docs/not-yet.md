@@ -23,6 +23,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Input methods on X11 beyond plain composing: surrounding text, the selection, deleting around the caret, the caret's size, the content type and resetting a composition, which winit's XIM drops (`docs/research/linux-text-input.md`). | `host-linux`, talking to IBus beside winit |
 | Stating the cause of a change on Wayland (`set_text_change_cause`), which winit never sends. | `host-linux` |
 | One undo step for a word a Linux input method corrects by deleting around the caret and then committing. The deletion and the commit are a step each, and typing right after the commit joins it. | `notebook-editor` (`undo_step_ends`), `host-linux` (`delete_surrounding`) |
+| Replacing text that runs over several blocks with the same text taken for no edit. The blocks after the first are made anew, with ids of their own, so it records an undo step and drops Redo. | `notebook-editor` (`replace_range`) |
 | Dictation placeholders on iOS (`insertTextPlaceholderWithSize:`). | `host-contract`, as a document call; `host-ios` |
 | Sentence boundaries. `UnitBoundaries::boundary` takes `TextUnit::Sentence` as a block. | `text-layout`, `notebook-editor` |
 | Right-to-left text, and Chinese, Japanese, Indic and Thai layout and line breaks. | `text-layout` |
