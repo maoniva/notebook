@@ -25,7 +25,6 @@ use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
 
-mod app_document;
 mod covered_top_value;
 mod host_values;
 mod new_note_control_view;
