@@ -30,6 +30,14 @@ pub trait App {
     /// What lies under a point of the app area.
     fn hit_kind(&self, point: Point) -> HitKind;
 
+    /// Whether only paper lies under a point of the app area, beside the text or on a sidebar's own surface too, so
+    /// that a host whose title bar lies over the app area may move the window by a press there. [`App::hit_kind`] says
+    /// more of such a point, as a tap beside the text places the caret. By default it is bare where that answers
+    /// [`HitKind::Background`].
+    fn is_bare_paper(&self, point: Point) -> bool {
+        self.hit_kind(point) == HitKind::Background
+    }
+
     /// Moves every request the app queued since the last drain onto the end of `requests`, oldest first.
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
 
@@ -74,6 +82,10 @@ impl<T: App + ?Sized> App for Box<T> {
 
     fn hit_kind(&self, point: Point) -> HitKind {
         (**self).hit_kind(point)
+    }
+
+    fn is_bare_paper(&self, point: Point) -> bool {
+        (**self).is_bare_paper(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

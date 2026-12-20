@@ -227,6 +227,12 @@ impl Leaf<AppNews> for NotebookViewLeaf {
         Some(shell.kind_of_hit_on_notebook_view(in_area))
     }
 
+    fn is_bare_paper(&self, point: Point) -> Option<bool> {
+        let shell = self.shell.borrow();
+        let in_area = point.moved_by(shell.notebook_view_place());
+        Some(shell.notebook_view_is_bare_at(in_area))
+    }
+
     fn holds_own_text_input(&self) -> bool {
         self.shell.borrow().notebook_view_holds_text_input()
     }
