@@ -572,14 +572,9 @@ fn a_platform_selection_ends_the_undo_step_only_when_it_moves_the_caret() {
 }
 
 #[test]
-fn a_list_marker_typed_in_a_chosen_format_goes_and_the_list_item_s_text_takes_the_format() {
+fn a_list_marker_typed_starts_a_list_in_one_undo_step_and_tells_the_text_input_after_the_typing() {
     let mut notebook = FixedNotebook::of(&[(1, "-")]);
     let mut model = model_with(caret(1, "-", 1));
-    applied(
-        &mut model,
-        Action::Named(NamedAction::ToggleFormat(Formats::BOLD)),
-        &mut notebook,
-    );
 
     let started = applied(
         &mut model,
@@ -596,10 +591,9 @@ fn a_list_marker_typed_in_a_chosen_format_goes_and_the_list_item_s_text_takes_th
             "JoinLatestUndoSteps"
         ]
     );
-    assert_eq!(model.selection(), Some(caret(1, "", 0)));
-    assert_eq!(started.asks.last(), Some(&Ask::TellTextInputAfterTyping));
-    assert_eq!(
-        typed_formats(&model, caret(1, "", 0), &notebook),
-        Formats::BOLD
+    assert!(
+        started
+            .asks
+            .ends_with(&[Ask::Reveal(at(1, "", 0)), Ask::TellTextInputAfterTyping])
     );
 }

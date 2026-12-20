@@ -89,8 +89,8 @@ impl NotebookShell {
             .map(|view| (view.viewport_offset(), shift));
         let moved_on_screen = viewport_place != self.input_viewport_place;
         self.input_viewport_place = viewport_place;
-        let changed_after_typing = std::mem::take(&mut self.text_changed_after_typing);
         if !self.text_input_started {
+            self.text_input_owed_a_change = false;
             return;
         }
         let shown = self
@@ -99,11 +99,16 @@ impl NotebookShell {
             .map(NotebookView::blocks_in_viewport)
             .unwrap_or_default();
         let stretch = self.stretch_over_screen_and_selection(&shown);
-        let text_moved = stretch != self.input_stretch && self.model.composition().is_none();
+        let composing = self.model.composition().is_some();
+        let text_moved = stretch != self.input_stretch && !composing;
         if text_moved {
             self.input_stretch = stretch;
         }
-        let text_changed = text_moved || changed_after_typing;
+        let tells_owed_change = self.text_input_owed_a_change && !composing;
+        if tells_owed_change {
+            self.text_input_owed_a_change = false;
+        }
+        let text_changed = text_moved || tells_owed_change;
         if text_changed || moved_on_screen {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(

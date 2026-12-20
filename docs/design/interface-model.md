@@ -349,12 +349,13 @@ deletion; when `over` lies beside it in its block, the text goes in and the comp
 text; otherwise the composition ends first. It asks `Reveal` of the head and hides the toolbar. The platform made the
 change, so it asks no `TellTextInput`.
 
-With no composition open, text that ends with a space and leaves exactly a list marker and that space between a body
-block's start and the caret starts a list (#697): `SetKind`, to the kind `kind_of_typed_list_marker` gives, and a
+With no composition open, a space, or a whole list marker with its space, that leaves exactly the marker and the space
+between a body block's start and the caret starts a list: `SetKind`, to the kind `kind_of_typed_list_marker` gives, and a
 `ReplaceText` that takes the marker out follow as `Alone` edits joined with `JoinLatestUndoSteps`, so one Undo gives
-the marker and its space back as body text. Text with a line break starts none. The app made this change and not the
-platform, so it asks `TellTextInputAfterTyping`, which the shell carries out with the next frame, once the platform's
-call has returned.
+the marker and its space back as body text. Any other text starts none, such as the `. ` a platform puts in for two
+spaces. It asks `Reveal` of the caret again. The app made this change and not the platform, so it asks
+`TellTextInputAfterTyping`, which the shell carries out with the next frame that finds no composition open, once the
+platform's call has returned.
 
 **`Compose { over, text, selection_in_text, clauses }`** opens or changes the composition. Line breaks are taken out
 of the text. Empty text over a range deletes the range; empty text with a composition open puts the caret at the

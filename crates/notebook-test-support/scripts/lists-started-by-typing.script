@@ -52,6 +52,14 @@ press keys for move right
 type "* "
 expect note 1 blocks checkbox checked "Eggs", dash indent 2 "Jam", bullet "Milk and bread" bold 0 to 4
 expect caret at note 1 block 3 offset 0
+
+# A format chosen before the marker is typed is the list item's text's.
+press keys for move to line end
+press keys for split block
+press keys for delete backward
+press keys for bold
+type "- Jam"
+expect note 1 blocks checkbox checked "Eggs", dash indent 2 "Jam", bullet "Milk and bread" bold 0 to 4, dash "Jam" bold 0 to 3
 refresh
 expect frame
 

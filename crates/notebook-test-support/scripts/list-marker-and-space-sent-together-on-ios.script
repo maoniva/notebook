@@ -28,6 +28,28 @@ expect note 1 blocks dash "Milk"
 expect caret at note 1 block 1 offset 0
 press keys for undo
 expect note 1 blocks body "- Milk"
+press keys for undo
+press keys for undo
+expect note 1 blocks body "Milk"
+
+# What is typed before the next frame goes in the list item.
+input method commits "- "
+input method commits "J"
+expect note 1 blocks dash "JMilk"
+expect caret at note 1 block 1 offset 1
+
+# A marker sent whole in a list item or a heading stays text, and so does another number.
+platform selects 0 to 0
+input method commits "* "
+expect note 1 blocks dash "* JMilk"
+press keys for large heading
+platform selects 0 to 0
+input method commits "1. "
+expect note 1 blocks large heading "1. * JMilk"
+press keys for body
+platform selects 0 to 0
+input method commits "2. "
+expect note 1 blocks body "2. 1. * JMilk"
 refresh
 expect frame
 

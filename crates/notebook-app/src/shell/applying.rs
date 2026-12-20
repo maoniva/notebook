@@ -407,7 +407,7 @@ impl NotebookShell {
                 self.report_own_change(change == TextInputChange::TextAndSelection);
             }
             Ask::TellTextInputAfterTyping => {
-                self.text_changed_after_typing = true;
+                self.text_input_owed_a_change = true;
                 self.requests.push(HostRequest::Frame);
             }
         }

@@ -94,7 +94,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         &self.changes
     }
 
-    /// The block as the last edit made so far put it, or `None` when that edit did not put it.
+    /// The block as the last edit recorded as an undo step so far put it, or `None` when that edit did not put it.
     pub fn block_last_put(&self, block: BlockId) -> Option<&Block> {
         let planned = self.changes.iter().rev().find_map(|change| match change {
             ContentChange::Edit { planned, .. } => Some(planned),

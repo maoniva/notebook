@@ -10,7 +10,8 @@ impl InterfaceModel {
         typed: &str,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<(), ReadFirst> {
-        if !typed.ends_with(' ') || typed.contains(Block::LINE_BREAKS) {
+        let types_the_space = typed == " " || kind_of_typed_list_marker(typed).is_some();
+        if !types_the_space {
             return Ok(());
         }
         let Some(after_marker) = self.selection() else {
@@ -37,16 +38,22 @@ impl InterfaceModel {
             text: String::new(),
             formats: Formats::NONE,
         };
-        for edit in [set_kind, take_marker_out] {
-            let Some(after) =
-                applying.edit_reading_notes(&edit, after_marker, StepJoining::Alone)?
-            else {
-                return Ok(());
-            };
-            self.set_selection(after);
+        if (applying.edit_reading_notes(&set_kind, after_marker, StepJoining::Alone)?).is_none() {
+            return Ok(());
         }
+        let marker_out =
+            applying.edit_reading_notes(&take_marker_out, after_marker, StepJoining::Alone)?;
+        debug_assert!(
+            marker_out.is_some(),
+            "a block whose kind was just set takes a deletion of its own text"
+        );
+        let Some(after) = marker_out else {
+            return Ok(());
+        };
+        self.set_selection(after);
         applying.change(ContentChange::JoinLatestUndoSteps);
         self.keep_typing_format_at(after_marker);
+        applying.ask(Ask::Reveal(after.head));
         applying.ask(Ask::TellTextInputAfterTyping);
         Ok(())
     }
