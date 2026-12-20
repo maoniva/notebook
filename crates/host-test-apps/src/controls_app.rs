@@ -67,6 +67,8 @@ pub enum ControlsAction {
     ToggleForm,
     /// The form page's row "Nickname" shows, or hides.
     ToggleNickname,
+    /// The form page's choice "Size" chose its segment of this index.
+    SizeChosen(usize),
     /// A menu of the menu page opens.
     MenuOpened(OpenMenu),
     /// An item of the menu page's menu was chosen.
@@ -122,6 +124,7 @@ struct ControlsModel {
     bar: BarPageModel,
     overlay: OverlayPageModel,
     nickname_shown: bool,
+    size_chosen: usize,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -143,6 +146,7 @@ struct ControlsValues {
     bar: BarPageValues,
     overlay: OverlayPageValues,
     nickname_shown: Reactive<bool>,
+    size_chosen: Reactive<usize>,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -181,6 +185,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         bar: BarPageValues::new(model.bar),
         overlay: OverlayPageValues::new(model.overlay),
         nickname_shown: Reactive::new("nickname shown", model.nickname_shown),
+        size_chosen: Reactive::new("size chosen", model.size_chosen),
     }
 }
 
@@ -217,7 +222,10 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.overlay.stamp(model.overlay);
             values.marked_row.set(model.marked_row);
         }
-        ControlsPage::Form => values.nickname_shown.set(model.nickname_shown),
+        ControlsPage::Form => {
+            values.nickname_shown.set(model.nickname_shown);
+            values.size_chosen.set(model.size_chosen);
+        }
     }
 }
 
@@ -253,6 +261,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         ControlsAction::Animation(action) => model.animation = model.animation.apply(action),
         ControlsAction::ToggleForm => model.form_open = !model.form_open,
         ControlsAction::ToggleNickname => model.nickname_shown = !model.nickname_shown,
+        ControlsAction::SizeChosen(index) => model.size_chosen = index,
         ControlsAction::FormDone { name, step } => {
             model.form_done_words = format!("Done {name} at step {step}");
         }
@@ -289,7 +298,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Calendar => calendar_page(values.calendar),
         ControlsPage::Bar => bar_page(values.bar),
         ControlsPage::Overlay => overlay_page(values.overlay, values.rows, values.marked_row),
-        ControlsPage::Form => form_page(values.nickname_shown),
+        ControlsPage::Form => form_page(values.nickname_shown, values.size_chosen),
     }
 }
 
@@ -332,6 +341,7 @@ impl ControlsApp {
                     bar: BarPageModel::default(),
                     overlay: OverlayPageModel::default(),
                     nickname_shown: false,
+                    size_chosen: 1,
                 },
                 make_values,
                 stamp_values,

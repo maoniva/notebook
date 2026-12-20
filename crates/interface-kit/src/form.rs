@@ -75,7 +75,7 @@ impl<A> Leaf<A> for ThemeFollower {
     }
 }
 
-fn host_theme<A>(name: &'static str) -> (Reactive<Theme>, View<A>) {
+pub fn host_theme<A>(name: &'static str) -> (Reactive<Theme>, View<A>) {
     let theme = Reactive::new_for_kit(name, Theme::LIGHT);
     (theme, host_theme_follower(theme))
 }

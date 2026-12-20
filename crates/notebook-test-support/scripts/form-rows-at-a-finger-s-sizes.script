@@ -1,4 +1,5 @@
-# With a finger the kit's form's rows are 48 tall with 20 at each side, and their labels in the finger's type.
+# With a finger the kit's form's rows are 48 tall with 20 at each side, and their labels in the finger's type; a choice's
+# segments are 84 wide and 36 tall.
 controls form
 host ios
 app area 600 by 800
@@ -9,3 +10,5 @@ expect text field "Name" at 380 50, 200 by 36
 expect text "More" in group "Profile" at 20 105, 43 by 22
 expect button "Wide" at 280 194, 300 by 28
 expect button "Across" at 20 242, 560 by 28
+expect segment "Small" at 328 330, 84 by 36
+expect segment "Large" at 496 330, 84 by 36
