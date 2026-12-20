@@ -1,9 +1,10 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::time::Duration;
 
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 
 use crate::PlannedEdit;
+use crate::steps_let_go::let_go_of_steps_on;
 use crate::undo_step::UndoStep;
 
 const PAUSE_THAT_ENDS_A_STEP: Duration = Duration::from_millis(500);
@@ -93,26 +94,6 @@ fn cut_redo(undone: &mut Vec<UndoStep>, touched: impl Fn(&UndoStep) -> bool) -> 
         undone.drain(..=soonest);
     }
     soonest.is_some()
-}
-
-fn which_steps_outlive(note: NoteId, steps: &[&UndoStep]) -> Vec<bool> {
-    let mut notes_gone = vec![note];
-    let mut blocks_let_go: HashSet<BlockId> = HashSet::new();
-    let mut outlive: Vec<bool> = steps
-        .iter()
-        .rev()
-        .map(|step| {
-            let is_whole = !step.notes().iter().any(|note| notes_gone.contains(note))
-                && !step.blocks().any(|block| blocks_let_go.contains(&block));
-            if !is_whole {
-                blocks_let_go.extend(step.blocks());
-                notes_gone.extend(step.notes_that_come_or_go());
-            }
-            is_whole
-        })
-        .collect();
-    outlive.reverse();
-    outlive
 }
 
 /// The undo steps of an open notebook, the latest last, and the steps undone that Redo can make again.
@@ -267,14 +248,13 @@ impl UndoSteps {
 
     /// Lets go of the steps that could no longer be undone or redone once `note` leaves the notebook with no undo
     /// step, as a note deleted from the note list does: each step that changes it, and each older one, or later one
-    /// to redo, that changes a block such a step changed, or a note it added or removed, since it was recorded on what
-    /// that step changed. Every other step is still whole, and stays.
+    /// to redo, that changes the same block as such a step, puts a block at the same place in a note, or changes a note
+    /// that one of the two adds or removes, since it was recorded on what that step changed. Every other step is
+    /// still whole, and stays.
     pub fn forget_note(&mut self, note: NoteId) {
         self.undone_before_latest.clear();
         self.let_go_of_done_on(note);
-        let undone: Vec<&UndoStep> = self.undone.iter().collect();
-        let mut outlives = which_steps_outlive(note, &undone).into_iter();
-        self.undone.retain(|_| outlives.next() == Some(true));
+        let_go_of_steps_on(note, &mut self.undone);
     }
 
     /// Lets go of the steps that could no longer be undone once `note`, which is blank, is removed by `removal` with
@@ -315,11 +295,9 @@ impl UndoSteps {
     }
 
     fn let_go_of_done_on(&mut self, note: NoteId) -> bool {
-        let done: Vec<&UndoStep> = self.done.iter().collect();
-        let outlive = which_steps_outlive(note, &done);
-        let lets_go_of_latest = outlive.last() == Some(&false);
-        let mut outlives = outlive.into_iter();
-        self.done.retain(|_| outlives.next() == Some(true));
+        let mut done = Vec::from(std::mem::take(&mut self.done));
+        let lets_go_of_latest = let_go_of_steps_on(note, &mut done);
+        self.done = done.into();
         if lets_go_of_latest {
             self.end_step();
         }
@@ -345,7 +323,7 @@ impl UndoSteps {
             changed.iter().any(|written| {
                 step.names_block(written.id())
                     || (written.put()).is_some_and(|put| {
-                        step.notes_that_come_or_go().any(|note| note == put.note)
+                        step.notes_added_or_removed().any(|note| note == put.note)
                     })
             }) || step.notes().iter().any(|note| notes.contains(note))
         };

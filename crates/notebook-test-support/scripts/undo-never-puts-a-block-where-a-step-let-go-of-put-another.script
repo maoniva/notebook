@@ -1,0 +1,52 @@
+# A block pasted by a step that is let go of, as the other note the step changed vanished, stands where an older step
+# had a block. That older step goes too, so Undo puts no second block at that place, which storage would refuse to
+# save, and what is typed afterwards is saved.
+
+note
+  body "Eggs"
+note
+  body "Tea"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row 1
+press keys for move to line end
+press keys for split block
+press keys for delete backward
+expect note 1 blocks body "Eggs"
+press keys for extend selection down
+press keys for extend selection to line start
+press keys for extend selection right
+expect selection from note 1 block 1 offset 4 to note 2 block 1 offset 1
+clipboard holds plain text "x\ny"
+press keys for paste
+clipboard answers
+expect note 1 blocks body "Eggsx", body "y"
+expect note 2 blocks body "ea"
+refresh
+wait 400 ms
+refresh
+click list row 2
+press keys for extend selection to line end
+press keys for delete backward
+click list row 1
+expect note count 1
+
+press keys for undo
+expect ignored
+expect note 1 blocks body "Eggsx", body "y"
+type "More "
+expect note 1 blocks body "More Eggsx", body "y"
+wait 1000 ms
+expect saves saved
+
+launch again
+refresh
+expect note 1 blocks body "More Eggsx", body "y"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

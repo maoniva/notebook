@@ -60,15 +60,16 @@ impl OpenLibrary {
         self.undo_steps.end_step();
     }
 
-    /// The patch Undo applies, but for the places of the notes it puts back, which [`OpenLibrary::undo`] works out: the inverse of the latest undo step, with the selection from before it. `None` when
-    /// there is no step to undo, or when the blocks it changes are not loaded.
+    /// The patch Undo applies: the inverse of the latest undo step, with the selection from before it. `None` when
+    /// there is no step to undo, or when the blocks it changes are not loaded. [`OpenLibrary::undo`] works out where
+    /// the notes it puts back go.
     #[must_use]
     pub fn patch_to_undo(&self) -> Option<&Patch> {
         self.patch_for(Way::Undo)
     }
 
-    /// The patch Redo applies, but for the places of the notes it puts back, which [`OpenLibrary::redo`] works out: the latest step undone, with the selection after it. `None` when there is none, or
-    /// when the blocks it changes are not loaded.
+    /// The patch Redo applies: the latest step undone, with the selection after it. `None` when there is none, or
+    /// when the blocks it changes are not loaded. [`OpenLibrary::redo`] works out where the notes it puts back go.
     #[must_use]
     pub fn patch_to_redo(&self) -> Option<&Patch> {
         self.patch_for(Way::Redo)
@@ -124,9 +125,9 @@ impl OpenLibrary {
         self.read_on_for(Way::Redo)
     }
 
-    /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, with each note it puts back beside no
-    /// other note it changes put where the note order places it, and keeps the step for Redo. Does
-    /// nothing when that is `None`.
+    /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, and keeps the step for Redo. Does
+    /// nothing when that is `None`. A note it puts back goes where the note order places it, unless the step put it
+    /// beside another note it changes.
     pub fn undo(&mut self, time: Time) {
         if let Some(patch) = self.patch_to_undo().map(|patch| self.placed(patch)) {
             self.apply(&patch, time);
@@ -134,9 +135,8 @@ impl OpenLibrary {
         }
     }
 
-    /// Applies [`OpenLibrary::patch_to_redo`] at `time`, as an edit made then, with each note it puts back beside no
-    /// other note it changes put where the note order places it, and keeps the step for Undo. Does
-    /// nothing when that is `None`.
+    /// Applies [`OpenLibrary::patch_to_redo`] at `time`, as an edit made then, and keeps the step for Undo. Does
+    /// nothing when that is `None`. Notes it puts back go where [`OpenLibrary::undo`] says.
     pub fn redo(&mut self, time: Time) {
         if let Some(patch) = self.patch_to_redo().map(|patch| self.placed(patch)) {
             self.apply(&patch, time);

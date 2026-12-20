@@ -1,5 +1,5 @@
 use icu_segmenter::GraphemeClusterSegmenter;
-use notebook_model::{BlockId, NoteId};
+use notebook_model::{BlockId, NoteId, OrderKey};
 
 use crate::Patch;
 use crate::edit::changes_nothing;
@@ -12,7 +12,8 @@ pub struct UndoStep {
     /// The patch that reverses it, with the selection from before its first edit.
     pub inverse: Patch,
     /// The note the head of the selection from before its first edit was in, when
-    /// [`UndoSteps::keep_note_before`](crate::UndoSteps::keep_note_before) was told it, so that its blocks can be read once they are no longer loaded.
+    /// [`UndoSteps::keep_note_before`](crate::UndoSteps::keep_note_before) was told it, so that its blocks
+    /// can be read once they are no longer loaded.
     pub note_before: Option<NoteId>,
 }
 
@@ -43,7 +44,7 @@ impl UndoStep {
     /// Whether the step puts or removes `block`, either way.
     #[must_use]
     pub fn names_block(&self, block: BlockId) -> bool {
-        self.patch.names_block(block) || self.inverse.names_block(block)
+        self.blocks().any(|named| named == block)
     }
 
     pub(crate) fn changes_nothing(&self) -> bool {
@@ -70,7 +71,7 @@ impl UndoStep {
             .any(|put_note| put_note.note == note)
     }
 
-    pub(crate) fn notes_that_come_or_go(&self) -> impl Iterator<Item = NoteId> {
+    pub(crate) fn notes_added_or_removed(&self) -> impl Iterator<Item = NoteId> {
         [&self.patch, &self.inverse].into_iter().flat_map(|patch| {
             let put = patch.put_notes.iter().map(|put_note| put_note.note);
             put.chain(patch.remove_notes.iter().copied())
@@ -82,6 +83,11 @@ impl UndoStep {
             let put = patch.put.iter().map(|put| put.block.id());
             put.chain(patch.remove.iter().copied())
         })
+    }
+
+    pub(crate) fn places(&self) -> impl Iterator<Item = (NoteId, OrderKey)> {
+        let put = self.patch.put.iter().chain(&self.inverse.put);
+        put.map(|put| (put.note, put.block.order_key().clone()))
     }
 
     /// The note the head of the selection after the step is in, when the step tells it.
@@ -96,9 +102,7 @@ impl UndoStep {
     /// Whether the step adds or removes a whole note, either way.
     #[must_use]
     pub fn adds_or_removes_notes(&self) -> bool {
-        [&self.patch, &self.inverse]
-            .iter()
-            .any(|patch| !patch.put_notes.is_empty() || !patch.remove_notes.is_empty())
+        self.notes_added_or_removed().next().is_some()
     }
 
     pub(crate) fn joined(&self, later: &Self) -> Self {

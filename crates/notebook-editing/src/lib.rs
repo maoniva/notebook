@@ -42,6 +42,7 @@ mod note_blocks;
 mod plain_text;
 mod plan;
 mod spans;
+mod steps_let_go;
 mod undo_step;
 mod undo_steps;
 mod written_text;

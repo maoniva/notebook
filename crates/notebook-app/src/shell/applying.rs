@@ -309,19 +309,8 @@ impl NotebookShell {
             }
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
-            ContentChange::Undo => {
-                let patch = self.library.patch_to_undo().cloned();
-                let note = self.library.note_selected_by_undo();
-                let candidates =
-                    self.caret_candidates(patch.as_ref(), note, before.model.selection());
-                self.apply_step(patch, candidates, OpenLibrary::undo, time);
-            }
-            ContentChange::Redo => {
-                let patch = self.library.patch_to_redo().cloned();
-                let note = self.library.note_selected_by_redo();
-                let candidates =
-                    self.caret_candidates(patch.as_ref(), note, before.model.selection());
-                self.apply_step(patch, candidates, OpenLibrary::redo, time);
+            ContentChange::Undo | ContentChange::Redo => {
+                self.undo_or_redo(&change, before.model.selection(), time);
             }
             ContentChange::SetWrittenDay { note, day } => {
                 let time = self.last_event_time;

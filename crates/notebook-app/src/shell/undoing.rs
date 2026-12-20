@@ -1,8 +1,8 @@
 use host_contract::HostTime;
 use notebook_editing::Patch;
-use notebook_editor::Action;
+use notebook_editor::{Action, ContentChange};
 use notebook_library::OpenLibrary;
-use notebook_model::{NoteId, Selection, TextPosition, Time};
+use notebook_model::{NoteId, Selection, TextPosition};
 use notebook_store::NotePart;
 
 use super::NotebookShell;
@@ -14,18 +14,17 @@ struct SelectionInNote {
     note: Option<NoteId>,
 }
 
-/// Where the caret may go after Undo or Redo, besides the place the step puts it, once that place is gone.
 #[derive(Clone, Copy, Debug)]
-pub struct CaretCandidates {
+struct CaretCandidates {
     note_of_step: Option<NoteId>,
     selection_before: Option<SelectionInNote>,
     removed_note_place: Option<usize>,
 }
 
 impl NotebookShell {
-    pub(super) fn caret_candidates(
+    fn caret_candidates(
         &self,
-        patch: Option<&Patch>,
+        patch: &Patch,
         note_of_step: Option<NoteId>,
         selection_before: Option<Selection>,
     ) -> CaretCandidates {
@@ -37,22 +36,36 @@ impl NotebookShell {
                 note: self.note_of_selection_head(selection.head.block),
             }),
             removed_note_place: notes
-                .zip(patch.and_then(|patch| patch.remove_notes.first()))
+                .zip(patch.remove_notes.first())
                 .and_then(|(notes, removed)| notes.iter().position(|held| held.id == *removed)),
         }
     }
 
-    pub(super) fn apply_step(
+    pub(super) fn undo_or_redo(
         &mut self,
-        patch: Option<Patch>,
-        candidates: CaretCandidates,
-        apply: impl FnOnce(&mut OpenLibrary, Time),
+        change: &ContentChange,
+        selection_before: Option<Selection>,
         time: HostTime,
     ) {
-        if let Some(patch) = patch {
-            self.apply_with_layout(&patch, apply);
-            self.keep_selection_in_notes_held(candidates, time);
-        }
+        let undoes = matches!(change, ContentChange::Undo);
+        let (patch, note_of_step) = if undoes {
+            let note = self.library.note_selected_by_undo();
+            (self.library.patch_to_undo().cloned(), note)
+        } else {
+            let note = self.library.note_selected_by_redo();
+            (self.library.patch_to_redo().cloned(), note)
+        };
+        let Some(patch) = patch else {
+            return;
+        };
+        let candidates = self.caret_candidates(&patch, note_of_step, selection_before);
+        let apply = if undoes {
+            OpenLibrary::undo
+        } else {
+            OpenLibrary::redo
+        };
+        self.apply_with_layout(&patch, apply);
+        self.keep_selection_in_notes_held(candidates, time);
     }
 
     fn keep_selection_in_notes_held(&mut self, candidates: CaretCandidates, time: HostTime) {

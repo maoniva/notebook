@@ -1,0 +1,45 @@
+# A step that changed a blank note that vanished and another block of a new note is let go of, and the step that made
+# the new note goes with it, so Undo never removes the note with text in it that no step can bring back.
+
+note
+  body "Tea"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for new note
+press keys for split block
+type "Milk"
+expect note 2 blocks body "", body "Milk"
+refresh
+wait 400 ms
+refresh
+click list row 1
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line end
+press keys for bold
+expect note 2 blocks body "", body "Milk" bold 0 to 4
+refresh
+click list row 1
+press keys for extend selection to line end
+press keys for delete backward
+expect note 1 blocks body ""
+refresh
+wait 400 ms
+refresh
+click list row 2
+expect note count 1
+expect note 1 blocks body "", body "Milk" bold 0 to 4
+
+press keys for undo
+expect ignored
+expect note count 1
+expect note 1 blocks body "", body "Milk" bold 0 to 4
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
