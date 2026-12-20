@@ -333,7 +333,7 @@ impl NotebookApp {
         self.kit.actions_applied()
     }
 
-    /// The text size blocks are laid out in, in whole pixels.
+    /// The text size blocks are laid out in, in whole pixels: the one in effect in the current notebook.
     ///
     /// A frame shows text as glyphs, so this is how a script sees which size the person chose.
     #[must_use]
@@ -341,9 +341,9 @@ impl NotebookApp {
         self.shell().text_size()
     }
 
-    /// The same app, opening at the text size of the steps nearest `default_text_size` when the library holds none
-    /// and going back to it with the key for the default text size, in place of the size the platform sets body
-    /// text at (`Preferences::body_text_size`).
+    /// The same app, reading `default_text_size` as the platform's size of body text, which a library and a notebook
+    /// with no text size of their own lay out at and the key for the default text size goes back to, in place of the
+    /// one the host reports (`Preferences::body_text_size`).
     ///
     /// A script is written at the text size its literals were worked out at, so this is how it keeps them whatever
     /// the platform's size.

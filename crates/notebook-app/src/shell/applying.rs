@@ -10,6 +10,7 @@ use notebook_editor::{
 };
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, ListNumbering, NoteId, Selection, Time};
+use notebook_settings::Settings;
 use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
@@ -69,6 +70,10 @@ impl LoadedNotebook for AppNotebook<'_> {
 
     fn reads_made(&self) -> &[ReadFirst] {
         self.reads_made
+    }
+
+    fn settings(&self) -> Option<&Settings> {
+        self.library.settings()
     }
 
     fn new_block_id(&mut self) -> BlockId {
@@ -134,7 +139,8 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         let before = Watched {
-            place_to_keep: matches!(action.named(), Some(NamedAction::ChangeTextSize(_)))
+            place_to_keep: action
+                .may_change_settings()
                 .then(|| self.place_to_keep())
                 .flatten(),
             action,
@@ -280,6 +286,7 @@ impl NotebookShell {
         for change in applied.changes {
             self.make_change(change, before, time);
         }
+        self.change_settings(applied.setting_changes, before.place_to_keep, time);
         self.follow_composition(before.model.composition(), &put);
         self.follow_model(before, time);
         if before.action.comes_from_text_input() {
@@ -339,9 +346,6 @@ impl NotebookShell {
 
     fn follow_model(&mut self, before: &Watched, time: HostTime) {
         let action = &before.action;
-        if self.model.text_size() != before.model.text_size() {
-            self.follow_text_size(before.place_to_keep, time);
-        }
         let toolbar = self.model.toolbar();
         let toolbar_before = before.model.toolbar();
         if toolbar == ToolbarShowing::Shown

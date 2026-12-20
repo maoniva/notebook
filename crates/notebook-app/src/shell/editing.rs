@@ -78,7 +78,7 @@ impl NotebookShell {
         self.ask_for_the_save_wake();
         if let Some(state) = self.host_state {
             self.lay_out_loaded_blocks(
-                self.text_layout_environment(state, self.model.text_size()),
+                self.text_layout_environment(state, self.text_size.in_effect),
                 LayingOut::EveryLoadedBlock,
             );
         }

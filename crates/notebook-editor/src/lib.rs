@@ -84,6 +84,5 @@ pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
 pub use new_note_pull::{NewNotePull, PullChange};
 pub use pointer_selecting::{PointerSelecting, SelectingPress, TextUnitsAt};
 pub use text_commands::action_for_text_command;
-pub use text_size::TextSizeSteps;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 pub use unit_boundaries::UnitBoundaries;

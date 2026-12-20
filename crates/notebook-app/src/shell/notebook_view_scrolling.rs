@@ -246,7 +246,7 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_scroll_line_length(&self) -> f32 {
-        f32::from(body_line_height(self.model.text_size())) * f32::from(SCROLL_LINE_IN_TEXT_LINES)
+        f32::from(body_line_height(self.text_size.in_effect)) * f32::from(SCROLL_LINE_IN_TEXT_LINES)
     }
 
     pub(super) fn advance_notebook_view_scrolling(&mut self, time: HostTime) {

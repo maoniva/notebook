@@ -10,8 +10,7 @@ use super::{
     Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, PasteStyle, ReadFirst, StepPatch,
     TextInputChange, ToolbarShowing, TypingFormat,
 };
-use crate::actions::{CaretMovement, NamedAction, NotebookEnd, TextSizeChange};
-use crate::caret_movement::SelectionWithCaretGoal;
+use crate::actions::{CaretMovement, NamedAction, NotebookEnd};
 use crate::formatting::format_toggled;
 use crate::kinds::{indent_edit, kind_edit, move_edit};
 use crate::typing::deletion;
@@ -68,7 +67,7 @@ impl InterfaceModel {
             NamedAction::Cancel => Ok(self
                 .cancel_with_sidebars()
                 .unwrap_or_else(|| self.hide_toolbar_on_cancel())),
-            NamedAction::ChangeTextSize(change) => Ok(self.change_text_size(change)),
+            NamedAction::ChangeTextSize(change) => Ok(self.change_text_size(change, applying)),
             NamedAction::ShowEditMenu => {
                 self.toolbar = ToolbarShowing::Hidden;
                 applying.ask(Ask::ShowEditMenu);
@@ -411,17 +410,6 @@ impl InterfaceModel {
             applying.show_selection(after, TextInputChange::TextAndSelection);
         }
         Ok(true)
-    }
-
-    fn change_text_size(&mut self, change: TextSizeChange) -> bool {
-        let text_size = self.text_size_steps.stepped(self.text_size, change);
-        if text_size != self.text_size {
-            self.text_size = text_size;
-            self.selection = self
-                .selection
-                .map(|selection| SelectionWithCaretGoal::new(selection.selection()));
-        }
-        true
     }
 }
 

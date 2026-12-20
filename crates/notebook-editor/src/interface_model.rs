@@ -1,15 +1,16 @@
 use host_contract::{ComposingClause, InputRange, PointerButton};
-use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
+use notebook_editing::LoadedRun;
 use notebook_model::{
     Block, BlockId, Formats, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
-    TextOffset, TextPosition,
+    SettingValue, TextOffset, TextPosition,
 };
+use notebook_settings::{Setting, SettingsHolder};
 
 use crate::actions::{NamedAction, Sidebar};
 use crate::caret_movement::SelectionWithCaretGoal;
-use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
 
+mod applied;
 mod applying;
 mod ask;
 mod blank_notes;
@@ -27,6 +28,7 @@ mod notebooks;
 mod platform_selection_drag;
 mod read_first;
 mod search;
+mod setting_changes;
 mod sidebars;
 mod typed_list_markers;
 mod typing;
@@ -34,6 +36,7 @@ mod undo_step_ends;
 mod window_focus;
 mod written_day;
 
+pub use applied::{Applied, ContentChange};
 use applying::Applying;
 pub use ask::{Ask, PasteStyle, Pasted, TextInputChange};
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeRegionSight, ChromeShowing};
@@ -61,8 +64,6 @@ pub struct InterfaceModel {
     dragged_list_item: Option<BlockId>,
     platform_selection_drag: Option<PlatformSelectionDrag>,
     keyboard_caret_float: bool,
-    text_size: u16,
-    text_size_steps: TextSizeSteps,
     window_focused: bool,
     open_sidebars: OpenSidebars,
     current_notebook: Option<NotebookId>,
@@ -220,6 +221,32 @@ pub enum Action {
         /// The written day, as days since the Unix epoch, or `None` to clear it.
         day: Option<i32>,
     },
+    /// Sets a holder's value of a setting, as a row of the settings pane does. A change not settled, such as each move
+    /// of a slider's drag, is read at once and saved only by the settled one that ends it. No change is an undo step.
+    SetSetting {
+        /// What the value belongs to: the library, or a notebook.
+        holder: SettingsHolder,
+        /// The setting.
+        setting: &'static Setting,
+        /// The value.
+        value: SettingValue,
+        /// Whether the change is saved.
+        settled: bool,
+    },
+    /// Clears a holder's value of a setting, so that the next step of the lookup gives it.
+    ClearSetting {
+        /// What the value belonged to.
+        holder: SettingsHolder,
+        /// The setting.
+        setting: &'static Setting,
+    },
+    /// Keeps a setting on this device from now on, or lifts that, so that it no longer travels to other devices.
+    KeepSettingOnThisDevice {
+        /// The setting.
+        setting: &'static Setting,
+        /// Whether it is kept on this device.
+        kept: bool,
+    },
 }
 
 impl Action {
@@ -252,58 +279,23 @@ pub struct NamedActionReads {
     pub beside_selection: Option<Selection>,
 }
 
-/// What applying an action gives back.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct Applied {
-    /// Whether the action applies here at all, so that a key that named it is not passed on.
-    pub taken: bool,
-    /// The changes to the content, in order.
-    pub changes: Vec<ContentChange>,
-    /// What to ask of the host and of the notebook view, in order.
-    pub asks: Vec<Ask>,
-}
-
-/// A change to the content an applied action makes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ContentChange {
-    /// Apply the planned edit and record it as an undo step, joined to the open one as `joining` allows.
-    Edit {
-        /// The edit.
-        planned: PlannedEdit,
-        /// How it joins the open undo step.
-        joining: StepJoining,
-    },
-    /// Apply the planned edit, which removes a blank note for good, without recording an undo step, and let go of
-    /// the undo steps that can no longer be made.
-    RemoveBlankNote(PlannedEdit),
-    /// End the open undo step.
-    EndUndoStep,
-    /// Join the latest undo step to the one before it.
-    JoinLatestUndoSteps,
-    /// Apply the patch that [`LoadedNotebook::step_to_undo`] gave.
-    Undo,
-    /// Apply the patch that [`LoadedNotebook::step_to_redo`] gave.
-    Redo,
-    /// Set or clear the note's written day, with no undo step, changing no block and keeping its modified time.
-    SetWrittenDay {
-        /// The note.
-        note: NoteId,
-        /// The written day, as days since the Unix epoch, or `None` to clear it.
-        day: Option<i32>,
-    },
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum HeadMove {
     MakesCaret,
     KeepsAnchor,
 }
 
+impl Default for InterfaceModel {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl InterfaceModel {
-    /// A model at `text_size`, with no selection, no typing format, no composition, the toolbar hidden, the window without the
+    /// A model with no selection, no typing format, no composition, the toolbar hidden, the window without the
     /// keyboard's focus, the sidebars open at a first launch and dates read in full.
     #[must_use]
-    pub const fn new(text_size: u16, text_size_steps: TextSizeSteps) -> Self {
+    pub const fn new() -> Self {
         Self {
             selection: None,
             typing_format: None,
@@ -312,8 +304,6 @@ impl InterfaceModel {
             dragged_list_item: None,
             platform_selection_drag: None,
             keyboard_caret_float: false,
-            text_size,
-            text_size_steps,
             window_focused: false,
             open_sidebars: OpenSidebars::AT_FIRST_LAUNCH,
             current_notebook: None,
@@ -364,12 +354,6 @@ impl InterfaceModel {
     #[must_use]
     pub const fn dragged_list_item(&self) -> Option<BlockId> {
         self.dragged_list_item
-    }
-
-    /// The text size, in whole pixels.
-    #[must_use]
-    pub const fn text_size(&self) -> u16 {
-        self.text_size
     }
 
     /// Whether the window has the keyboard's focus.
@@ -475,6 +459,11 @@ impl InterfaceModel {
             Action::Search(text) => changed.search(text),
             Action::OpenSearchHit(found) => changed.open_search_hit(found, &mut applying)?,
             Action::SetWrittenDay { note, day } => written_day::set(note, day, &mut applying),
+            setting @ (Action::SetSetting { .. }
+            | Action::ClearSetting { .. }
+            | Action::KeepSettingOnThisDevice { .. }) => {
+                setting_changes::give(setting, &mut applying)
+            }
             Action::ShowChrome
             | Action::RestChrome
             | Action::KeepSidebarInFull(_)

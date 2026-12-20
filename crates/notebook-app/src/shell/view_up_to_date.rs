@@ -31,11 +31,14 @@ impl NotebookShell {
             return brought_blocks;
         };
         let laying_out = if self.view.is_none() {
+            if self.text_size_of_notebook_shown_differs() {
+                self.layouts.clear();
+            }
             LayingOut::EveryLoadedBlock
         } else {
             laying_out
         };
-        let environment = self.text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state, self.text_size.in_effect);
         if self.far_read_has_come() {
             match (laying_out, self.layout_amount_left_in_frame) {
                 (LayingOut::EveryLoadedBlock, _) => {

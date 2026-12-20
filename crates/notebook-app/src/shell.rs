@@ -6,7 +6,7 @@ use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerShape,
     ScrollerMove, ThreadWaker, WindowPlace,
 };
-use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
+use notebook_drawing::BlockLayout;
 use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
@@ -93,7 +93,6 @@ use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
 pub use strip_list_fades::StripListFades;
 use text_input::InputStretch;
-use text_size::text_size_steps;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
@@ -111,7 +110,7 @@ pub struct NotebookShell {
     last_event_time: HostTime,
     host_state: Option<HostState>,
     model: InterfaceModel,
-    chosen_default_text_size: Option<u16>,
+    text_size: text_size::ShellTextSize,
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
@@ -181,8 +180,8 @@ impl NotebookShell {
             new_ids: NewIds::new(random_seed),
             last_event_time: HostTime::default(),
             host_state: None,
-            model: InterfaceModel::new(DEFAULT_TEXT_SIZE, text_size_steps(DEFAULT_TEXT_SIZE)),
-            chosen_default_text_size: None,
+            model: InterfaceModel::new(),
+            text_size: text_size::ShellTextSize::default(),
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
@@ -288,13 +287,11 @@ impl NotebookShell {
     fn start(&mut self, state: HostState) {
         self.host_state = Some(state);
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
-        let default_text_size = self.default_text_size_on(state);
-        let text_size = self.text_size_at_start(default_text_size);
-        self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
+        self.hold_settings_at_start(state);
         self.open_sidebars(state, HostTime::default());
         self.take_dates_read_at_open();
         self.take_note_order_at_open();
-        let environment = self.text_layout_environment(state, text_size);
+        let environment = self.text_layout_environment(state, self.text_size.in_effect);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
         self.open_new_note_control(state);

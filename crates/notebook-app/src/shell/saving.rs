@@ -126,7 +126,7 @@ impl NotebookShell {
         let state = self.host_state?;
         let view = self.view.as_ref()?;
         let environment =
-            self.storage_environment(self.text_layout_environment(state, self.model.text_size()));
+            self.storage_environment(self.text_layout_environment(state, self.text_size.in_effect));
         let note_heights = view
             .notes()
             .iter()

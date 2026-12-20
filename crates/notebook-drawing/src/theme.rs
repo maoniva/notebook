@@ -87,10 +87,7 @@ pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
 /// How much wider than the found word's text, on each side, the fill behind it is drawn, in whole pixels.
 pub const FOUND_WORD_OVERHANG: u16 = 1;
 
-/// The text sizes a person can choose among, in whole pixels, smallest first.
-pub const TEXT_SIZES: [u16; 11] = [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
-
-/// The text size the app opens at when the person never chose one, in whole pixels.
+/// The text size the app lays out at before it holds the settings, in whole pixels.
 pub const DEFAULT_TEXT_SIZE: u16 = 13;
 
 /// The widest a block's text is laid out, in pixels, however wide the window.

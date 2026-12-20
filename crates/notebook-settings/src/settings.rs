@@ -104,6 +104,24 @@ impl Settings {
     /// its range.
     #[must_use]
     pub fn in_effect(&self, notebook: NotebookId) -> SettingsInEffect {
+        self.in_effect_in(Some(notebook))
+    }
+
+    /// Every setting in effect where no notebook is open yet: the library's value, else the default, read into its
+    /// range.
+    #[must_use]
+    pub fn in_effect_in_library(&self) -> SettingsInEffect {
+        self.in_effect_in(None)
+    }
+
+    /// Whether `holder` holds a value of `setting` of its own, stored or as a change not settled holds it, which the
+    /// lookup reads before the next step's.
+    #[must_use]
+    pub fn holds_value(&self, holder: SettingsHolder, setting: &Setting) -> bool {
+        may_hold(holder, setting) && self.holder_value(holder, setting).is_some()
+    }
+
+    fn in_effect_in(&self, notebook: Option<NotebookId>) -> SettingsInEffect {
         let value = |setting: &Setting| self.value_in_effect(notebook, setting);
         let number = |setting: &Setting| match value(setting) {
             SettingValue::Number(number) => number,
@@ -190,8 +208,9 @@ impl Settings {
         self.synced.insert(holder, entries);
     }
 
-    fn value_in_effect(&self, notebook: NotebookId, setting: &Setting) -> SettingValue {
-        let notebook_value = self.holder_value(SettingsHolder::Notebook(notebook), setting);
+    fn value_in_effect(&self, notebook: Option<NotebookId>, setting: &Setting) -> SettingValue {
+        let notebook_value = notebook
+            .and_then(|notebook| self.holder_value(SettingsHolder::Notebook(notebook), setting));
         let found = notebook_value
             .filter(|_| setting.notebook_may_hold())
             .or_else(|| self.holder_value(SettingsHolder::Library, setting));

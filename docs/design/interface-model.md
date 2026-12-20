@@ -13,8 +13,9 @@ into actions, applies the actions, and carries out what they give back. The fact
 
 `InterfaceModel`, in `notebook-editor`, holds what the app holds about what the person is doing that is not
 content. Its fields are private to the module that applies actions; it has readers for each, and
-`InterfaceModel::apply` is its only method that takes it mutably. It is made when the host starts the app, from the
-text size the library file holds; making it is not a change.
+`InterfaceModel::apply` is its only method that takes it mutably. It is made with `new` when the app is made; making
+it is not a change. The text size is not in it: it is a setting the open library holds (`docs/design/settings.md`,
+"How a change flows"), which `apply` reads through `LoadedNotebook::settings`.
 
 | Field | Type | What it holds | Today |
 |---|---|---|---|
@@ -25,7 +26,6 @@ text size the library file holds; making it is not a change.
 | The dragged list item | `Option<BlockId>` | The list item lifted by a list drag, from its lift to its drop or until it is put back. | part of `list_drag` |
 | The platform's selection drag | `Option<PlatformSelectionDrag>` | From the start of a finger's drag of the selection by a gesture of the platform's until it ends: whether the toolbar showed as it started, and whether the platform wanted its edit menu during it. | new (#87) |
 | The keyboard's caret float | `bool` | From the keyboard beginning to float the caret, as the person holds its space bar and drags, until the finger lifts. | new (#87) |
-| The text size | `u16` | The text size, in whole pixels. | `text_size` |
 | Window focus | `bool` | Whether the window has the keyboard's focus. `false` until the host says so. | part of `caret_blink` |
 
 Phase 2 adds the open sidebars and their arrangement, the current notebook, the note order, the search text, what the
@@ -224,8 +224,8 @@ What a caller must know beyond the types:
 - **It asks for no frame.** The shell asks for one whenever an action changed the model, made a change or asked
   anything.
 
-The shell compares a few fields before and after, and follows them, so that no ask repeats what the model shows: a
-new text size is laid out anew, keeping the caret's block or the viewport anchor where it is, and saved; the toolbar
+The shell compares a few fields before and after, and follows them, so that no ask repeats what the model shows: the
+toolbar
 shown on a finger's host has the clipboard checked for Paste; the toolbar hidden has its control forget its place;
 a changed selection or an edit restarts the caret's blink, and the first selection starts text input; a changed
 composition lays its block out again as shown.
@@ -247,8 +247,8 @@ fn apply_action_after(&mut self, action: Action, mut reads_made: Vec<ReadFirst>,
 }
 ```
 
-`Watched` keeps the action and the model from before it, which the shell compares with the model afterwards, and
-the viewport anchor to keep for a change of the text size. `apply_over_loaded_notebook` makes the app's adapter of
+`Watched` keeps the action and the model from before it, which the shell compares with the model afterwards, and,
+for an action that may change the settings, the viewport anchor to keep should the text size change. `apply_over_loaded_notebook` makes the app's adapter of
 `LoadedNotebook` and applies the action over it. `read_first` asks the library and waits for storage, as the handlers do today. `carry_out` makes each change through the
 open library (`apply_edit`, `remove_blank_note`, `end_undo_step`, `join_latest_undo_steps`, `undo`, `redo`,
 `set_written_day`), lays the changed
@@ -299,7 +299,7 @@ does, so the toolbar's own Select All keeps it shown.
 | `SetKind`, `ToggleListKind`, `ToggleChecked`, `Indent`, `Outdent`, `MoveBlocks` | "large heading", "bullet", "check or uncheck", "indent", "move blocks up" and so on | Reads `BlocksBeside`. An `Alone` edit of `kind_edit`, `indent_edit` or `move_edit`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Taken even when it makes no edit. |
 | `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `Alone` edit of `AddNote`, an undo step of its own (#692); a caret in its first block, and hides the toolbar; asks `JumpToNoteView`, `Reveal` of the caret, `TellTextInput` and `RaiseKeyboard`, so that typing goes into the note at once. The notes sidebar's New Note button names it too. |
 | `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
-| `ChangeTextSize(change)` | "larger text size" and so on | Steps the text size, and makes the selection's caret goal none; asks `TellTextInput`. |
+| `ChangeTextSize(change)` | "larger text size" and so on | Gives a `SettingChange` of `text_size`: of the current notebook's value when it holds one and of the library's otherwise, one pixel larger or smaller within 10 to 32, or cleared for the default; makes the selection's caret goal none. |
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today the menu's button sends `AppNews::EditMenuAsked`. |
 
 After every action, named or not, that moved the selection from one note into another with no edit but making a
@@ -523,10 +523,10 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 | The input stretch, where the viewport was when the platform last heard, whether text input started | The shell's text input document | What the platform has been told, which the document keeps in step with the model |
 | The note the selection head was in | The shell | A cache, for reading the selection back after its blocks are let go of |
 | Wakes, a paste or cut waiting on the clipboard, service ids, requests for the host | The shell | Pending work |
-| The host state, fonts, the launch time, the ids' seed, the default text sizes | The shell | What the app is given |
+| The host state, fonts, the launch time, the ids' seed, the platform's body text size a script chose | The shell | What the app is given |
 
-Saving is a separate matter from the model: the text size is saved when the model's changes, the viewport anchor
-from the notebook view, and the window's place from what the host reports.
+Saving is a separate matter from the model: a setting is saved when the open library's settings change, the viewport
+anchor from the notebook view, and the window's place from what the host reports.
 
 ## The model's reactive values
 
@@ -623,7 +623,7 @@ what it depends on:
   `Ask::EndPlatformComposing` come with composing.
 - **The text size.** The model is made with the text size and `TextSizeSteps`, the sizes and the default, since the
   theme's sizes live in `notebook-drawing`. `ChangeTextSize` asks nothing; the shell follows the new size, laying out
-  anew and telling text input then.
+  anew and telling text input then. Phase 4.1 (#783) took the text size out of the model; see "Settings" below.
 - **The toolbar with a mouse (#99).** `Press` holds the rules for a press: a primary press that leaves a caret hides
   the toolbar and one that selects characters leaves it as it was, and a secondary press puts a caret there and
   shows it. `PointerSelecting` gives `ShowToolbar` for a secondary press inside a selection that holds characters,
@@ -748,3 +748,20 @@ shell, each applying `ShowToolbar` or `HideToolbar` (`docs/not-yet.md`, "The int
 Typing through the text input document whose range cannot be turned into text positions applies `HideToolbar` too,
 as `Type` would have, since there is nothing to type over.
 
+## Settings
+
+Built in Phase 4.1 (#783), after `docs/design/settings.md`, "How a change flows".
+
+- **A setting changes only by an action.** `Action::SetSetting`, `ClearSetting` and `KeepSettingOnThisDevice` give the
+  `SettingChange` they name, and `ChangeTextSize` gives one of `text_size` (the table of named actions above). `apply`
+  gives them back in `Applied::setting_changes`, beside the content changes, and none is an undo step.
+- **The app makes them.** `notebook-app` makes each on the open library at the action's time, which saves a settled
+  one as an edit is saved, and reads the text size in effect in the current notebook (`Settings::in_effect`) again.
+  When it differs, the notebook view is laid out anew, keeping the caret's block or the viewport anchor in place, as
+  a change of the text size did before.
+- **The text size the app lays out at** is the shell's, the one in effect in the current notebook: taken when the
+  settings are held at start, again before the first layout once the read at launch names the notebook, and for the
+  notebook switched to before its read. A remote change of a setting will take the same path once sync carries
+  settings (#196).
+- **The host default.** The settings read the platform's size of body text, `SettingsDeviceFacts::body_text_size`,
+  from the host's preferences, or from the script's `default text size` line in its place.
