@@ -236,9 +236,6 @@ pub fn described(changes: &[ContentChange]) -> Vec<String> {
             ContentChange::Edit { planned, joining } => {
                 format!("{joining:?} edit putting {}", texts(&planned.patch))
             }
-            ContentChange::EditWithoutUndo(planned) => {
-                format!("edit without undo putting {}", texts(&planned.patch))
-            }
             other => format!("{other:?}"),
         })
         .collect()
@@ -589,17 +586,14 @@ fn going_on_to_a_note_before_that_is_not_loaded_in_full_reads_the_rest_of_it_fir
 }
 
 #[test]
-fn new_note_adds_a_note_after_ending_the_undo_step_and_goes_to_it() {
+fn new_note_adds_a_note_as_an_undo_step_of_its_own_and_goes_to_it() {
     let mut notebook = FixedNotebook::of(&[(1, "ab")]);
     let mut model = model_with(caret(1, "ab", 2));
 
     let applied =
         apply(&mut model, NamedAction::NewNote, &mut notebook).expect("the end is loaded");
 
-    assert_eq!(
-        described(&applied.changes),
-        ["EndUndoStep", "edit without undo putting \"\""]
-    );
+    assert_eq!(described(&applied.changes), ["Alone edit putting \"\""]);
     assert_eq!(
         applied.asks,
         [

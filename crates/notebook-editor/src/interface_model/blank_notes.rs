@@ -13,12 +13,12 @@ impl InterfaceModel {
         let (Some(before), Some(after)) = (before, self.selection()) else {
             return;
         };
-        if applying.changes().iter().any(|change| {
-            !matches!(
-                change,
-                ContentChange::EditWithoutUndo(_) | ContentChange::EndUndoStep
-            )
-        }) {
+        let only_makes_notes = applying.changes().iter().all(|change| match change {
+            ContentChange::EndUndoStep => true,
+            ContentChange::Edit { planned, .. } => !planned.patch.put_notes.is_empty(),
+            _ => false,
+        });
+        if !only_makes_notes {
             return;
         }
         applying.copy_blocks_once_edited();

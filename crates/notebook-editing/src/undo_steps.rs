@@ -1,11 +1,10 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use icu_segmenter::GraphemeClusterSegmenter;
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 
-use crate::edit::changes_nothing;
-use crate::{Patch, PlannedEdit};
+use crate::PlannedEdit;
+use crate::undo_step::UndoStep;
 
 const PAUSE_THAT_ENDS_A_STEP: Duration = Duration::from_millis(500);
 
@@ -63,112 +62,6 @@ impl OpenStep {
     }
 }
 
-/// What one Undo reverses: one edit, or a burst of typing joined into one.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UndoStep {
-    /// The patch that makes the step again, with the selection after its last edit.
-    pub patch: Patch,
-    /// The patch that reverses it, with the selection from before its first edit.
-    pub inverse: Patch,
-}
-
-impl UndoStep {
-    /// The notes the step changes, in the order its patches name them.
-    #[must_use]
-    pub fn notes(&self) -> Vec<NoteId> {
-        let mut notes: Vec<NoteId> = Vec::new();
-        let named = (self.patch.put.iter().chain(&self.inverse.put))
-            .map(|put| put.note)
-            .chain(
-                (self.patch.put_notes.iter().chain(&self.inverse.put_notes))
-                    .map(|put_note| put_note.note),
-            )
-            .chain(
-                (self.patch.remove_notes.iter())
-                    .chain(&self.inverse.remove_notes)
-                    .copied(),
-            );
-        for note in named {
-            if !notes.contains(&note) {
-                notes.push(note);
-            }
-        }
-        notes
-    }
-
-    /// Whether the step puts or removes `block`, either way.
-    #[must_use]
-    pub fn names_block(&self, block: BlockId) -> bool {
-        self.patch.names_block(block) || self.inverse.names_block(block)
-    }
-
-    fn changes_nothing(&self) -> bool {
-        changes_nothing(&self.patch, &self.inverse)
-    }
-
-    fn puts_in_one_character(&self) -> bool {
-        let ([after], [before]) = (self.patch.put.as_slice(), self.inverse.put.as_slice()) else {
-            return false;
-        };
-        let (after, before) = (after.block.text(), before.block.text());
-        let end = self.patch.selection.head.text_offset.get();
-        let grown = after.len().saturating_sub(before.len());
-        let start = end.saturating_sub(grown);
-        let kept = (after.get(..start), after.get(end..));
-        (before.get(..start), before.get(start..)) == kept
-            && after.get(start..end).is_some_and(is_one_character)
-    }
-
-    fn adds_or_removes_notes(&self) -> bool {
-        [&self.patch, &self.inverse]
-            .iter()
-            .any(|patch| !patch.put_notes.is_empty() || !patch.remove_notes.is_empty())
-    }
-
-    fn joined(&self, later: &Self) -> Self {
-        let mut patch = composed(&self.patch, &later.patch);
-        let mut inverse = composed(&later.inverse, &self.inverse);
-        let neither_before_nor_after: Vec<BlockId> = patch
-            .remove
-            .iter()
-            .copied()
-            .filter(|id| inverse.remove.contains(id))
-            .collect();
-        patch
-            .remove
-            .retain(|id| !neither_before_nor_after.contains(id));
-        inverse
-            .remove
-            .retain(|id| !neither_before_nor_after.contains(id));
-        Self { patch, inverse }
-    }
-}
-
-fn composed(earlier: &Patch, later: &Patch) -> Patch {
-    let later_puts = |id: BlockId| later.put.iter().any(|put| put.block.id() == id);
-    let mut put: Vec<_> = earlier
-        .put
-        .iter()
-        .filter(|put| !later_puts(put.block.id()) && !later.remove.contains(&put.block.id()))
-        .cloned()
-        .collect();
-    put.extend(later.put.iter().cloned());
-    let mut remove: Vec<BlockId> = earlier
-        .remove
-        .iter()
-        .copied()
-        .filter(|id| !later_puts(*id) && !later.remove.contains(id))
-        .collect();
-    remove.extend(later.remove.iter().copied());
-    Patch {
-        put_notes: Vec::new(),
-        put,
-        remove,
-        remove_notes: Vec::new(),
-        selection: later.selection,
-    }
-}
-
 /// A block a change from another device wrote.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WrittenBlock<'a> {
@@ -194,17 +87,32 @@ impl WrittenBlock<'_> {
     }
 }
 
-fn is_one_character(text: &str) -> bool {
-    let boundaries = GraphemeClusterSegmenter::new().segment_str(text);
-    boundaries.filter(|&boundary| boundary > 0).count() == 1
-}
-
 fn cut_redo(undone: &mut Vec<UndoStep>, touched: impl Fn(&UndoStep) -> bool) -> bool {
     let soonest = undone.iter().rposition(touched);
     if let Some(soonest) = soonest {
         undone.drain(..=soonest);
     }
     soonest.is_some()
+}
+
+fn steps_without_note(steps: &[&UndoStep], note: NoteId) -> Vec<bool> {
+    let mut changed_by_steps_let_go = vec![note];
+    let mut kept: Vec<bool> = steps
+        .iter()
+        .rev()
+        .map(|step| {
+            let notes = step.notes();
+            let is_whole = !notes
+                .iter()
+                .any(|note| changed_by_steps_let_go.contains(note));
+            if !is_whole {
+                changed_by_steps_let_go.extend(notes);
+            }
+            is_whole
+        })
+        .collect();
+    kept.reverse();
+    kept
 }
 
 /// The undo steps of an open notebook, the latest last, and the steps undone that Redo can make again.
@@ -241,6 +149,7 @@ impl UndoSteps {
         let step = UndoStep {
             patch: planned.patch,
             inverse: planned.inverse,
+            note_before: None,
         };
         let notes = step.notes();
         let burst_in_note = match (joining.burst(), notes.as_slice()) {
@@ -346,45 +255,97 @@ impl UndoSteps {
         }
     }
 
-    /// Lets go of the steps that could no longer be undone or redone once `note` is removed with no undo step, as a
-    /// blank note is when it is left. A step that changes that note alone goes, and the others are still whole,
-    /// since it changed no block of theirs. A step that changes it and other notes goes with every step before it,
-    /// since those were recorded on blocks that step changed.
-    pub fn forget_note(&mut self, note: NoteId) {
-        self.undone_before_latest.clear();
-        let reaches_others = |step: &UndoStep| {
-            let notes = step.notes();
-            notes.contains(&note) && notes.len() > 1
-        };
-        if let Some(latest) = self.done.iter().rposition(reaches_others) {
-            self.done.drain(..=latest);
-        }
-        self.done.retain(|step| !step.notes().contains(&note));
-        if self.undone.iter().any(reaches_others) {
-            self.undone.clear();
-        }
-        self.undone.retain(|step| !step.notes().contains(&note));
-        if self.open_step.is_some_and(|open| open.note == note) {
-            self.open_step = None;
+    /// Keeps `note` as the note `block` is in for the latest undo step, when that step's selection from before it has
+    /// its head in `block`.
+    pub fn keep_note_before(&mut self, block: BlockId, note: NoteId) {
+        if let Some(latest) = self.done.back_mut()
+            && latest.inverse.selection.head.block == block
+        {
+            latest.note_before.get_or_insert(note);
         }
     }
 
-    /// Cuts the history where a change from another device wrote the blocks `written` and took away `notes`, since a
+    /// Lets go of the steps that could no longer be undone or redone once `note` leaves the notebook with no undo
+    /// step, as a note deleted from the note list does: each step that changes it, and each older one, or later one
+    /// to redo, that changes another note such a step changed, since it was recorded on what that step changed.
+    /// Every other step is still whole, and stays.
+    pub fn forget_note(&mut self, note: NoteId) {
+        self.undone_before_latest.clear();
+        self.let_go_of_done_on(note);
+        let undone: Vec<&UndoStep> = self.undone.iter().collect();
+        let mut kept = steps_without_note(&undone, note).into_iter();
+        self.undone.retain(|_| kept.next().unwrap_or(true));
+    }
+
+    /// Lets go of the steps that could no longer be undone once `note`, which is blank, is removed by `removal` with
+    /// no undo step, as it is when the caret leaves it for `went_to`. The steps done go as
+    /// [`UndoSteps::forget_note`] lets them go.
+    ///
+    /// Every step to redo stays: the first that changes the note now also brings it back, so one Redo gives back the
+    /// note with the text that was undone. A note made by the latest step with nothing to redo in it leaves no step,
+    /// and the steps that could be redone before it was made are back.
+    pub fn leave_blank_note(
+        &mut self,
+        note: NoteId,
+        removal: &PlannedEdit,
+        went_to: Option<NoteId>,
+    ) {
+        let brings_back = UndoStep {
+            patch: removal.inverse.clone(),
+            inverse: removal.patch.clone(),
+            note_before: went_to,
+        };
+        for waiting in [&mut self.undone, &mut self.undone_before_latest] {
+            let soonest = waiting
+                .iter_mut()
+                .rev()
+                .find(|step| step.notes().contains(&note));
+            if let Some(soonest) = soonest {
+                *soonest = brings_back.joined(soonest);
+            }
+        }
+        let latest_made_it = self.done.back().is_some_and(|step| step.makes_note(note));
+        if !self.let_go_of_done_on(note) {
+            return;
+        }
+        let undone_before = std::mem::take(&mut self.undone_before_latest);
+        if latest_made_it && self.undone.is_empty() {
+            self.undone = undone_before;
+        }
+    }
+
+    fn let_go_of_done_on(&mut self, note: NoteId) -> bool {
+        let done: Vec<&UndoStep> = self.done.iter().collect();
+        let kept = steps_without_note(&done, note);
+        let lets_go_of_latest = kept.last() == Some(&false);
+        let mut kept = kept.into_iter();
+        self.done.retain(|_| kept.next().unwrap_or(true));
+        if lets_go_of_latest {
+            self.end_step();
+        }
+        lets_go_of_latest
+    }
+
+    /// Cuts the history where a change from another device wrote the blocks `written` and took away or brought in `notes`, since a
     /// step that names one of them was planned against what the change replaced: the newest step to undo that names
     /// one goes, with every older step, and the step to redo that names one goes, with every step that would be
     /// redone after it. Steps newer than the cut name none of them, so they stay whole. The steps to redo that come
     /// back if the latest step is cancelled are cut as the steps to redo are, which alone does not end the open step.
     ///
+    /// A step that makes or removes a note is touched by any block put in that note, since it would remove the note
+    /// with the block, or make a note that is there.
+    ///
     /// A block written exactly as it is here cuts nothing: as the newest step done that names it left it, or, when no
     /// step done does, as the next step to redo that names it expects it, one that would come back among them.
     pub fn cut_at_remote_change(&mut self, written: &[WrittenBlock<'_>], notes: &[NoteId]) {
-        let changed: Vec<BlockId> = (written.iter())
+        let changed: Vec<&WrittenBlock<'_>> = (written.iter())
             .filter(|written| !self.holds_already(written))
-            .map(WrittenBlock::id)
             .collect();
         let touched = |step: &UndoStep| {
-            changed.iter().any(|block| step.names_block(*block))
-                || step.notes().iter().any(|note| notes.contains(note))
+            changed.iter().any(|written| {
+                step.names_block(written.id())
+                    || (written.put()).is_some_and(|put| step.adds_or_removes_note(put.note))
+            }) || step.notes().iter().any(|note| notes.contains(note))
         };
         cut_redo(&mut self.undone_before_latest, touched);
         let redo_cut = cut_redo(&mut self.undone, touched);

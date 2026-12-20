@@ -1091,7 +1091,9 @@ its `sync_records` row with it.
 
 Changes from other devices are never undo steps. When one touches a block that an undo step names, the history is
 cut at the newest step that names that block: it and every older step are dropped. The same goes for redo: the redo
-step that names the block, and every one after it, are dropped.
+step that names the block, and every one after it, are dropped. A step that makes or removes a note is touched too by
+any block put in that note, so Undo of New Note never removes a block another device put there, and by the note coming
+back into the notebook, so Redo never makes a note that is there (#692).
 
 A remote change touches each block storage wrote of it, put or removed, that differs from what the undo steps left
 there, and each note it takes out of the open notebook, whose blocks go with it; an item storage refused touches

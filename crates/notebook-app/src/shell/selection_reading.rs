@@ -32,6 +32,13 @@ impl NotebookShell {
         }
     }
 
+    pub(super) fn note_of_selection_head(&self, block: BlockId) -> Option<NoteId> {
+        let loaded = self.library.loaded_note_block(block);
+        loaded
+            .map(|note_block| note_block.note)
+            .or_else(|| self.selection_head_note?.note_of(block))
+    }
+
     pub(super) fn read_selection_back(&mut self) -> bool {
         if self.selection_is_loaded() {
             return true;

@@ -262,7 +262,7 @@ impl NotebookShell {
             .changes
             .iter()
             .filter_map(|change| match change {
-                ContentChange::Edit { planned, .. } | ContentChange::EditWithoutUndo(planned) => {
+                ContentChange::Edit { planned, .. } => {
                     Some(planned.patch.put.iter().map(|put| put.block.id()))
                 }
                 _ => None,
@@ -273,7 +273,7 @@ impl NotebookShell {
         let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
-            self.make_change(change);
+            self.make_change(change, before, time);
         }
         self.follow_composition(before.model.composition(), &put);
         self.follow_model(before, time);
@@ -293,34 +293,40 @@ impl NotebookShell {
         }
     }
 
-    fn make_change(&mut self, change: ContentChange) {
+    fn make_change(&mut self, change: ContentChange, before: &Watched, time: HostTime) {
         match change {
             ContentChange::Edit { planned, joining } => {
                 let patch = planned.patch.clone();
+                let block_before = planned.inverse.selection.head.block;
+                let note_before = self.note_of_selection_head(block_before);
                 self.apply_with_layout(&patch, |library, time| {
                     library.apply_edit(planned, joining, time);
-                });
-            }
-            ContentChange::EditWithoutUndo(planned) => {
-                self.apply_with_layout(&planned.patch, |library, time| {
-                    library.apply(&planned.patch, time);
+                    if let Some(note) = note_before {
+                        library.keep_note_before_latest_step(block_before, note);
+                    }
                 });
             }
             ContentChange::RemoveBlankNote(planned) => {
                 self.apply_with_layout(&planned.patch, |library, time| {
-                    library.apply_removing_notes(&planned, time);
+                    library.remove_blank_note(&planned, time);
                 });
             }
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
             ContentChange::Undo => {
                 if let Some(patch) = self.library.patch_to_undo().cloned() {
+                    let note = self.library.note_before_step_to_undo();
+                    let left = self.place_left_by(&patch, note, before.model.selection());
                     self.apply_with_layout(&patch, OpenLibrary::undo);
+                    self.keep_selection_in_notes_left(left, time);
                 }
             }
             ContentChange::Redo => {
                 if let Some(patch) = self.library.patch_to_redo().cloned() {
+                    let note = self.library.note_before_step_to_redo();
+                    let left = self.place_left_by(&patch, note, before.model.selection());
                     self.apply_with_layout(&patch, OpenLibrary::redo);
+                    self.keep_selection_in_notes_left(left, time);
                 }
             }
             ContentChange::SetWrittenDay { note, day } => {

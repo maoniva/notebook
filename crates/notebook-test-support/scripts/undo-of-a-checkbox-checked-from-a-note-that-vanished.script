@@ -1,0 +1,42 @@
+# A checkbox clicked while the caret is in a new blank note leaves the caret there. Once that note is left and gone,
+# Undo and Redo of the checkbox leave the caret where the person is, where it takes typing.
+
+note
+  checkbox unchecked "Eggs"
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for new note
+expect caret at note 3 block 1 offset 0
+refresh
+wait 400 ms
+refresh
+scroll 100 lines up
+refresh
+expect viewport offset 0
+click at 140 270
+expect note 1 blocks checkbox checked "Eggs"
+expect caret at note 3 block 1 offset 0
+press keys for move up
+expect note count 2
+expect caret at note 2 block 1 offset 0
+
+press keys for undo
+expect handled
+expect note 1 blocks checkbox unchecked "Eggs"
+expect caret at note 2 block 1 offset 0
+type "A"
+expect note 2 blocks body "AMilk"
+press keys for undo
+expect note 2 blocks body "Milk"
+press keys for redo
+press keys for undo
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

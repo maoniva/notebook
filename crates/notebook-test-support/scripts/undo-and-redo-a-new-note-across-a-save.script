@@ -1,0 +1,40 @@
+# A note made and typed in is undone and redone just the same when it was saved between: the library file loses the
+# note with the undo and holds it again with the redo, as a relaunch shows.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-22 09:00:00
+
+refresh
+press keys for new note
+type "Eggs"
+wait 1000 ms
+expect saves saved
+expect library notebooks "Notebook written in a script" with 2 notes
+press keys for undo
+press keys for undo
+expect note count 1
+expect caret at note 1 block 1 offset 4
+wait 1000 ms
+expect saves saved
+expect library notebooks "Notebook written in a script" with 1 note
+press keys for redo
+press keys for redo
+expect note count 2
+expect note 2 blocks body "Eggs"
+wait 1000 ms
+expect saves saved
+expect library notebooks "Notebook written in a script" with 2 notes
+
+launch again
+refresh
+expect note count 2
+expect note 1 blocks body "Milk"
+expect note 2 blocks body "Eggs"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

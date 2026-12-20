@@ -143,10 +143,8 @@ pub struct Applied {
 pub enum ContentChange {
     /// Apply the planned edit and record it as an undo step, joined to the open one as `joining` allows.
     Edit { planned: PlannedEdit, joining: StepJoining },
-    /// Apply the planned edit without recording an undo step, as adding a note does today.
-    EditWithoutUndo(PlannedEdit),
     /// Apply the planned edit, which removes a blank note the selection left, without recording an undo step, and
-    /// let go of the undo steps that change the note (#135, `docs/design/sidebars.md`, "Blank notes").
+    /// let go of the undo steps that can no longer be made (#135, #692, `docs/design/sidebars.md`, "Blank notes").
     RemoveBlankNote(PlannedEdit),
     /// End the open undo step.
     EndUndoStep,
@@ -292,16 +290,16 @@ the toolbar's own Select All keeps it shown.
 | `Cut`, `Copy` | "cut", "copy" | Lifts the selection's fragment, with its plain text beside it, whose numbered items count on from `list_numbering_before_run`, and asks `WriteClipboard`, with `cut` holding the selection for Cut. Changes nothing until the clipboard answers. Carrying the ask out tells the toolbar's control that the clipboard holds a paste. |
 | `CopyAsMarkdown` | "copy as markdown" | Asks `WriteClipboard` of the selection as Markdown, in plain text alone, numbered as Copy's plain text is. Does nothing when that Markdown is empty, as of spaces or of blank body blocks alone. Its keys are Option+Cmd+C, and Ctrl+Alt+C on Linux. What it writes is in `docs/design/toolbar.md`, "Copy as Markdown". |
 | `Paste` | "paste" | Asks `ReadClipboard`. |
-| `Undo`, `Redo` | "undo", "redo" | Reads `UndoStep` or `RedoStep` while the step is `NotLoaded`. `ContentChange::Undo` or `Redo`; the selection becomes the patch's; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
+| `Undo`, `Redo` | "undo", "redo" | Reads `UndoStep` or `RedoStep` while the step is `NotLoaded`. `ContentChange::Undo` or `Redo`; the selection becomes the patch's, or the nearest place left when its block is gone ("Where Undo leaves the caret"); asks `Reveal`, `TellTextInput(TextAndSelection)`. |
 | `ToggleFormat(format)` | "bold" and so on | At a caret, sets the typing format. Over characters, an `Alone` edit of `format_toggled`; asks `Reveal`, `TellTextInput(TextAndSelection)`. The toolbar stays. |
 | `SetKind`, `ToggleListKind`, `ToggleChecked`, `Indent`, `Outdent`, `MoveBlocks` | "large heading", "bullet", "check or uncheck", "indent", "move blocks up" and so on | Reads `BlocksBeside`. An `Alone` edit of `kind_edit`, `indent_edit` or `move_edit`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Taken even when it makes no edit. |
-| `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `EndUndoStep` and an `EditWithoutUndo` of `AddNote`; a caret in its first block, and hides the toolbar; asks `JumpToNoteView`, `Reveal` of the caret, `TellTextInput` and `RaiseKeyboard`, so that typing goes into the note at once. The notes sidebar's New Note button names it too. |
+| `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `Alone` edit of `AddNote`, an undo step of its own (#692); a caret in its first block, and hides the toolbar; asks `JumpToNoteView`, `Reveal` of the caret, `TellTextInput` and `RaiseKeyboard`, so that typing goes into the note at once. The notes sidebar's New Note button names it too. |
 | `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
 | `ChangeTextSize(change)` | "larger text size" and so on | Steps the text size, and makes the selection's caret goal none; asks `TellTextInput`. |
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today the menu's button sends `AppNews::EditMenuAsked`. |
 
-After every action, named or not, that moved the selection from one note into another without an edit that keeps
-an undo step, `apply` removes the note it left when that note is blank and wholly loaded, with a
+After every action, named or not, that moved the selection from one note into another with no edit but making a
+note, `apply` removes the note it left when that note is blank and wholly loaded, with a
 `ContentChange::RemoveBlankNote` after the action's own changes (#135, `docs/design/sidebars.md`, "Blank notes").
 
 An edit that leaves every block as it is, as replacing a word with itself does, is no `ContentChange`: it records no
@@ -317,6 +315,12 @@ Return taken back with Backspace and a character deleted and then typed again, w
 After every action but `Compose` that moved the selection and made no change to the content, `apply` makes an
 `EndUndoStep`, since a caret moved by anything but the typing ends the undo step (#690). A platform that only repeats
 the caret's place moves nothing, so it ends nothing.
+
+**Where Undo leaves the caret.** Undo and Redo put back the step's selection, whose note the app reads when it is not
+loaded: an undo step keeps the note its selection was in before it (`UndoStep::note_before`). When the block is gone,
+as with a blank note that was left or a note another device removed, the app (`shell/undoing.rs`) puts the caret at the
+start of the block's note, or leaves the selection where it was before the Undo, or puts the caret beside the note the
+step removed, in that order, so that the caret is always in a note that is there (#692).
 
 Every named action but the moves of the notebook's ends, new note, undo, redo, text size and cancel first reads
 `Selection` when the selection's blocks were let go of, as `acts_on_selection` says today.
@@ -466,7 +470,7 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 | `kinds.rs:30` | Before a checkbox click's edit | `ToggleCheckedAt`'s `Alone` edit, which ends the open step itself |
 | `selecting.rs:36` | A press | `Press`: `EndUndoStep` |
 | `list_dragging.rs:234` | Before a list drop's edit | `DropListItem`'s `Alone` edit |
-| `new_note.rs:119` | Before adding a note, which records no step | `NewNote`: `EndUndoStep`, then `EditWithoutUndo` |
+| `new_note.rs:119` | Before adding a note, which recorded no step then | `NewNote`: an `Alone` edit, which ends the open step (#692) |
 | `text_input.rs:278` | Before text replaces the whole composition | `Type` over the composition: `EndUndoStep` first |
 | `text_input.rs:282` | After it | `Type` over the composition: `EndUndoStep` last |
 | `text_input/composing.rs:140` | Before composing over a range across blocks deletes it | `Compose` across blocks: `EndUndoStep` first |

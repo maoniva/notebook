@@ -1,0 +1,41 @@
+# Making a note is an undo step: after a note is made and typed in, the first Undo takes back the text and the second
+# the note, with the caret back where it was before. Two Redos bring back the note and then its text.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-22 09:00:00
+
+refresh
+press keys for move left
+expect caret at note 1 block 1 offset 3
+press keys for new note
+type "Eggs"
+expect note 2 blocks body "Eggs"
+
+press keys for undo
+expect handled
+expect note count 2
+expect note 2 blocks body ""
+press keys for undo
+expect handled
+expect note count 1
+expect caret at note 1 block 1 offset 3
+refresh
+
+press keys for redo
+expect handled
+expect note count 2
+expect note 2 blocks body ""
+expect caret at note 2 block 1 offset 0
+press keys for redo
+expect note 2 blocks body "Eggs"
+expect caret at note 2 block 1 offset 4
+type " and ham"
+expect note 2 blocks body "Eggs and ham"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

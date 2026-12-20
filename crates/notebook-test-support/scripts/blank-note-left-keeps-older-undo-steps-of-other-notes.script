@@ -1,0 +1,40 @@
+# A deletion across two notes joins them in one, which is then emptied and left, so it vanishes. The deletion can no
+# longer be undone, as one of its notes is gone, but an older edit in a third note still can.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Tea"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row 1
+press keys for move to note end
+type " and ham"
+expect note 1 blocks body "Eggs and ham"
+click list row 2
+press keys for extend selection down
+press keys for extend selection to line end
+press keys for delete backward
+expect note count 2
+expect note 2 blocks body ""
+refresh
+
+click list row 1
+expect note count 1
+press keys for undo
+expect handled
+expect note count 1
+expect note 1 blocks body "Eggs"
+press keys for redo
+expect note 1 blocks body "Eggs and ham"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

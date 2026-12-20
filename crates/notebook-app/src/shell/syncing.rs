@@ -169,15 +169,7 @@ impl NotebookShell {
                     ..position
                 });
             };
-            let text = loaded.block.text();
-            let mut byte = position.text_offset.get().min(text.len());
-            while !text.is_char_boundary(byte) {
-                byte -= 1;
-            }
-            TextPosition {
-                text_offset: TextOffset::new(text, byte).unwrap_or(TextOffset::START),
-                ..position
-            }
+            within_text(position, loaded.block.text())
         };
         let kept = Selection {
             anchor: within(selection.anchor),
@@ -197,5 +189,16 @@ impl NotebookShell {
         if let Some(first) = notebooks.first() {
             self.apply_action(Action::SwitchNotebook(first.id), time);
         }
+    }
+}
+
+pub(super) fn within_text(position: TextPosition, text: &str) -> TextPosition {
+    let mut byte = position.text_offset.get().min(text.len());
+    while !text.is_char_boundary(byte) {
+        byte -= 1;
+    }
+    TextPosition {
+        text_offset: TextOffset::new(text, byte).unwrap_or(TextOffset::START),
+        ..position
     }
 }

@@ -327,16 +327,18 @@ Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create
 - **New Note goes to a blank note the notebook already ends with** in place of making another, which the
   interface model's `NewNote` already did in Phase 1. The New Note button and the keys are one path.
 - **A blank note vanishes when the person leaves it.** After any action that moves the selection out of a note
-  into another without an edit that keeps an undo step, such as a press, a key that moves the caret, `GoToNote` or
+  into another with no edit but making a note, such as a press, a key that moves the caret, `GoToNote` or
   `NewNote` from a blank note that is not the last, the interface model looks at the note it left. When that note's
   blocks are all loaded and hold nothing but whitespace, it gives back `ContentChange::RemoveBlankNote` with an edit
   that removes the note. The note goes for good: from the note list, the notebook view and, at the next save, the
   library file, never through Recently Deleted (`docs/design/storage.md`, "Deleted notes"), and with no undo step.
 - **A notebook's only note stays** while blank, since the selection has no other note to go to.
-- **The undo steps go with it.** A step that changed that note alone is let go of, since it changed no other
-  note's blocks; a step that changed it and other notes is let go of with every step before it
-  (`UndoSteps::forget_note`). So Undo after a blank note vanishes goes on to the latest step in another note, and
-  never waits for a note that is gone.
+- **The undo steps that need it go with it** (`UndoSteps::leave_blank_note`, #692), the step that made it among them.
+  A step that changed it and other notes goes too, with each older step that changed one of those notes, and every
+  other step stays. So Undo after a blank note vanishes goes on to the latest step that can still be made.
+- **Redo stays.** When text was undone in the note, one Redo brings the note back with the text of the first step
+  undone there. A note made and left with nothing typed in it leaves no step, and what could be redone before it was
+  made can be redone again.
 - **Scrolled away.** The Swift app also removed a blank note that held the caret once it was scrolled wholly out of
   view for 150 ms while the text had no keyboard focus. That is not built yet (`docs/not-yet.md`).
 
@@ -711,7 +713,7 @@ Actions without a name carry what a control or a gesture made:
 | `SetWrittenDay { note, day }` | The calendar's Set, and Clear Written Date, with no day | An edit with no undo step that changes no block and keeps the note's modified time |
 
 - **Every change to notebooks and notes is an edit** (ADR 0003), planned inside `apply` and given back as
-  `ContentChange::EditWithoutUndo`, as adding a note is today. None is an undo step, which confirms the spec's
+  a `ContentChange` with no undo step, apart from adding a note, which is an undo step (#692). None of the others is an undo step, which confirms the spec's
   assumption: Recently Deleted is how a deleted note comes back. The edits' own shapes are `notebook-editing`'s, in
   the tickets that build them.
 - **A dialog that asks first is the control's**, opened by the row or the menu and private to it; the action is

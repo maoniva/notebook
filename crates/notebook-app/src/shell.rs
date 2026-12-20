@@ -68,6 +68,7 @@ mod syncing;
 mod text_input;
 mod text_size;
 mod toolbar;
+mod undoing;
 mod view;
 mod view_up_to_date;
 mod window_place;

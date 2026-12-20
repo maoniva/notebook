@@ -42,6 +42,7 @@ mod note_blocks;
 mod plain_text;
 mod plan;
 mod spans;
+mod undo_step;
 mod undo_steps;
 mod written_text;
 
@@ -59,4 +60,5 @@ pub use fragments::{
 pub use list_items::{LiftedListItem, lift_list_item};
 pub use plain_text::{fragment_from_plain_text, kind_of_typed_list_marker};
 pub use plan::{block_with_text_replaced, plan_edit};
-pub use undo_steps::{StepJoining, UndoStep, UndoSteps, WrittenBlock};
+pub use undo_step::UndoStep;
+pub use undo_steps::{StepJoining, UndoSteps, WrittenBlock};
