@@ -4,7 +4,7 @@ use crate::script::caught;
 use crate::script::generated_run::{shortest_failing, start_devices};
 use crate::sync_harness::HarnessServer;
 use acting::Acting;
-use schedule::{Entry, Place, Schedule};
+use schedule::{Entry, LibraryShape, Schedule};
 
 mod acting;
 mod history;
@@ -22,9 +22,9 @@ const BLOCK_LINES: [&str; 9] = [
     "body \"Last words {n}\"",
 ];
 
-fn scene_text(place: Place) -> String {
+fn scene_text(library_shape: LibraryShape) -> String {
     let mut text = String::from("devices A B\n");
-    for note in 1..=place.notes {
+    for note in 1..=library_shape.notes {
         text.push_str("note\n");
         for line in BLOCK_LINES {
             text.push_str("  ");
@@ -32,7 +32,7 @@ fn scene_text(place: Place) -> String {
             text.push('\n');
         }
     }
-    let height = place.app_area_height;
+    let height = library_shape.app_area_height;
     format!(
         "{text}host linux desktop\napp area 1200 by {height}\nlaunched at 2026-11-19 09:00:00\nsidebars at first launch of the app\n"
     )
@@ -90,14 +90,17 @@ impl GeneratedUndoRun {
     /// Returns the seed, what is wrong and the steps of the shortest failing run.
     pub fn run(&self) -> Result<(), GeneratedUndoRunFailure> {
         let schedule = Schedule::of_seed(self.seed, self.length);
-        let place = schedule.place;
-        let Err(failed) = self.run_entries(place, &schedule.entries) else {
+        let library_shape = schedule.library_shape;
+        let Err(failed) = self.run_entries(library_shape, &schedule.entries) else {
             return Ok(());
         };
         let shortest = shortest_failing(&schedule.entries, |entries| {
-            self.run_entries(place, entries).is_err()
+            self.run_entries(library_shape, entries).is_err()
         });
-        let failed = self.run_entries(place, &shortest).err().unwrap_or(failed);
+        let failed = self
+            .run_entries(library_shape, &shortest)
+            .err()
+            .unwrap_or(failed);
         Err(GeneratedUndoRunFailure {
             seed: self.seed,
             entries: shortest.len(),
@@ -106,13 +109,13 @@ impl GeneratedUndoRun {
         })
     }
 
-    fn run_entries(&self, place: Place, entries: &[Entry]) -> Result<(), Failed> {
-        let scene = scene_text(place);
+    fn run_entries(&self, library_shape: LibraryShape, entries: &[Entry]) -> Result<(), Failed> {
+        let scene = scene_text(library_shape);
         let first_line = scene.lines().count() + 1;
         let mut acting = None;
         let taken = caught(|| {
             let run = start_devices(&scene, HarnessServer::default())?;
-            let acting = acting.insert(Acting::new(run, first_line, place));
+            let acting = acting.insert(Acting::new(run, first_line, library_shape));
             acting.begin()?;
             for entry in entries {
                 acting.act_out(*entry)?;

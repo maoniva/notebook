@@ -1,10 +1,9 @@
 use interface_kit::{DescribesControls as _, Role};
 
 use crate::script::generated_undo_run::acting::{
-    Acting, DEVICE, Effect, KEYS_THAT_SELECT_ALL_BEFORE_THE_BLOCK, Press, WAIT_FOR_A_SAVE_MS,
+    Acting, DEVICE_WITH_UNDO, Effect, KEYS_THAT_SELECT_ALL_BEFORE_THE_BLOCK, OTHER_DEVICE, Pointer,
+    Press, WAIT_FOR_A_SAVE_MS,
 };
-
-const OTHER_DEVICE: usize = 1;
 
 const MOST_NOTES: usize = 9;
 
@@ -21,26 +20,31 @@ impl Acting {
         if self.notes.len() >= MOST_NOTES {
             return Ok(());
         }
+        let notes_before = self.notes.clone();
         self.act(Effect::EditsAlone, "press keys for new note")?;
+        if notes_before.iter().any(|note| !self.notes.contains(note)) {
+            self.history.blank_note_went();
+            self.history.was_cut();
+        }
         self.text_lost_the_focus = false;
         Ok(())
     }
 
     pub(super) fn open_note(&mut self, choice: usize) -> Result<(), String> {
-        let Some((row, _)) = one_of(&self.rows_in_sight(DEVICE), choice) else {
+        let Some((row, _)) = one_of(&self.rows_in_sight(DEVICE_WITH_UNDO), choice) else {
             return Ok(());
         };
         self.step_ends();
         self.act(Effect::Moves, &format!("click list row {row}"))?;
-        self.point("click", choice)
+        self.point(Pointer::Click, choice)
     }
 
     pub(super) fn delete_note(&mut self, choice: usize) -> Result<(), String> {
-        let Some((row, blank)) = one_of(&self.rows_in_sight(DEVICE), choice) else {
+        let Some((row, blank)) = one_of(&self.rows_in_sight(DEVICE_WITH_UNDO), choice) else {
             return Ok(());
         };
         self.input(&format!("right click list row {row}"))?;
-        if !self.describes(DEVICE, Role::MenuItem, "Delete") {
+        if !self.describes(DEVICE_WITH_UNDO, Role::MenuItem, "Delete") {
             return self.close_menu();
         }
         self.text_lost_the_focus = true;
@@ -51,7 +55,7 @@ impl Acting {
             Effect::EditsAlone
         };
         self.act(effect, "click menu item \"Delete\"")?;
-        if self.describes(DEVICE, Role::Button, "Delete") {
+        if self.describes(DEVICE_WITH_UNDO, Role::Button, "Delete") {
             self.act(effect, "click button \"Delete\"")?;
         }
         Ok(())
@@ -72,23 +76,24 @@ impl Acting {
         let Some((row, _)) = one_of(&self.rows_in_sight(OTHER_DEVICE), choice) else {
             return Ok(());
         };
-        self.input_on_other_device(&format!("click list row {row}"))?;
+        self.input_on(OTHER_DEVICE, &format!("click list row {row}"))?;
         match choice / MOST_NOTES % 4 {
             0 => {
-                self.input_on_other_device("press keys for move to note end")?;
-                self.input_on_other_device("type \" from B\"")?;
+                self.input_on(OTHER_DEVICE, "press keys for move to note end")?;
+                self.input_on(OTHER_DEVICE, "type \" from B\"")?;
             }
             1 => {
                 let lines = 1 + choice / 40 % 12;
-                self.input_on_other_device("press keys for move to note start")?;
-                self.input_on_other_device(&format!(
-                    "repeat {lines} times, press keys for extend selection down"
-                ))?;
-                self.input_on_other_device("press keys for delete backward")?;
+                self.input_on(OTHER_DEVICE, "press keys for move to note start")?;
+                self.input_on(
+                    OTHER_DEVICE,
+                    &format!("repeat {lines} times, press keys for extend selection down"),
+                )?;
+                self.input_on(OTHER_DEVICE, "press keys for delete backward")?;
             }
             2 if notes < MOST_NOTES => {
-                self.input_on_other_device("press keys for new note")?;
-                self.input_on_other_device("type \"Made on B\"")?;
+                self.input_on(OTHER_DEVICE, "press keys for new note")?;
+                self.input_on(OTHER_DEVICE, "type \"Made on B\"")?;
             }
             _ => self.delete_note_on_other_device(row)?,
         }
@@ -104,17 +109,17 @@ impl Acting {
         self.wait(WAIT_FOR_A_SAVE_MS)?;
         self.take("sync all")?;
         self.take("on B: refresh")?;
-        self.input_on_other_device("press keys for move to notebook end")?;
+        self.input_on(OTHER_DEVICE, "press keys for move to notebook end")?;
         for keys in KEYS_THAT_SELECT_ALL_BEFORE_THE_BLOCK {
-            self.input_on_other_device(keys)?;
+            self.input_on(OTHER_DEVICE, keys)?;
         }
-        self.input_on_other_device("press keys for delete backward")?;
+        self.input_on(OTHER_DEVICE, "press keys for delete backward")?;
         self.take_in_other_device_s_change()?;
         self.press(Press::Undo).map(|_| ())
     }
 
     fn take_in_other_device_s_change(&mut self) -> Result<(), String> {
-        self.input_on_other_device("wait 800 ms")?;
+        self.input_on(OTHER_DEVICE, &format!("wait {WAIT_FOR_A_SAVE_MS} ms"))?;
         self.take("sync all")?;
         self.history.was_cut();
         self.act(Effect::Moves, "refresh")?;
@@ -127,21 +132,16 @@ impl Acting {
         if !(self.rows_in_sight(OTHER_DEVICE).iter()).any(|(shown, _)| *shown == row) {
             return Ok(());
         }
-        self.input_on_other_device(&format!("right click list row {row}"))?;
+        self.input_on(OTHER_DEVICE, &format!("right click list row {row}"))?;
         for (role, step) in [
             (Role::MenuItem, "click menu item \"Delete\""),
             (Role::Button, "click button \"Delete\""),
         ] {
             if self.describes(OTHER_DEVICE, role, "Delete") {
-                self.input_on_other_device(step)?;
+                self.input_on(OTHER_DEVICE, step)?;
             }
         }
-        self.input_on_other_device("press key escape")
-    }
-
-    pub(super) fn input_on_other_device(&mut self, step: &str) -> Result<(), String> {
-        self.take(&format!("on B: {step}"))?;
-        self.take("on B: refresh")
+        self.input_on(OTHER_DEVICE, "press key escape")
     }
 
     pub(super) fn close_menu(&mut self) -> Result<(), String> {

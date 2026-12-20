@@ -702,14 +702,21 @@ file, once the app has saved, around each Undo and Redo.
 
 **What is checked:**
 
-- Each Undo and Redo the app takes changes what the notebook holds. One it does not take changes nothing, and comes
-  only with nothing left to undo or redo.
-- Each leads to a state the notebook was in before, with what was selected in it then, and an Undo takes back no more
-  than one step.
+- Each Undo and Redo the app takes changes what the notebook holds: the text, kind, indent or formats of a block, or
+  which blocks there are and in what order. A change of the order alone counts, as when two blocks that read the same
+  swap places, and so does a new blank note in place of another. A step that only moves the caret or the selection
+  fails. One the app does not take changes nothing, and comes only with nothing left to undo or redo.
+- In the libraries that stay loaded, each leads to a state the notebook was in before, with what was selected in it
+  then, and an Undo takes back no more than one step.
 - At the end, undoing everything gives the library as it was at the start, and redoing everything leads back through
   the same states to the end. Both are done twice, and select the same both times.
-- The caret is in a loaded block after each Undo and Redo, and at the end it takes typing, which the library file holds
-  and the app shows when it is launched again.
+- The caret is in a loaded block after each Undo and Redo, and at the end it takes typing, once with everything redone
+  and once with everything undone. The library file holds what was typed, and the app shows it when it is launched
+  again.
+
+In the third of the seeds whose library is not loaded whole, the second check is left out (`docs/not-yet.md`). What the
+notebook holds can be read there only from the library file, after the 800 ms that bring a save, and that wait would end
+the undo step under way, so the runs do not see the states between their steps. The other checks are all made there.
 
 Where the rules let go of undo steps, the checks that need every step are left out for the rest of the run: after a
 change from B, after the caret leaves a blank note that takes older steps with it, and after Undo brings a deleted

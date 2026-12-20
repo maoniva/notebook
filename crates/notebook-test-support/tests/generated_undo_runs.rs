@@ -28,7 +28,7 @@ fn a_failing_run_prints_its_seed_and_the_shortest_steps_that_fail() {
 
     let printed = run.run().expect_err("the run fails").to_string();
 
-    let says = "the generated undo run of seed 4 fails, and its shortest failing run keeps 1 entries: on A: expected the notebook to hold 3 notes, but it holds 4\nits steps:\ndevices A B\n";
+    let says = "the generated undo run of seed 4 fails, and its shortest failing run keeps 1 entries: on A: expected the notebook to hold 3 notes, but it holds 2\nits steps:\ndevices A B\n";
     assert!(printed.starts_with(says), "{printed}");
     let (_, steps) = printed
         .split_once("sidebars at first launch of the app\n\n")
@@ -43,7 +43,9 @@ fn a_failing_run_prints_its_seed_and_the_shortest_steps_that_fail() {
             "on A: window gains focus",
             "on B: wait 300 ms",
             "on B: window gains focus",
-            "on A: press keys for new note",
+            "on A: repeat 31 times, press keys for move up",
+            "on A: repeat 16 times, press keys for extend selection down",
+            "on A: press keys for delete backward",
             "on A: press keys for undo",
             "on A: press keys for undo",
             "on A: press keys for redo",
@@ -54,6 +56,11 @@ fn a_failing_run_prints_its_seed_and_the_shortest_steps_that_fail() {
             "on A: press keys for redo",
             "on A: type \" \"",
             "on A: type \"t1.\"",
+            "on A: press keys for undo",
+            "on A: press keys for undo",
+            "on A: press keys for undo",
+            "on A: type \" \"",
+            "on A: type \"t2.\"",
             "on A: wait 800 ms",
             "on A: launch again",
             "on A: wait 400 ms",

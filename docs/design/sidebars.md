@@ -335,7 +335,9 @@ Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create
   (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note stays when the move out of
   it reads blocks in place of the loaded ones, since its own are no longer loaded once the caret has left
   (`docs/not-yet.md`). Removing it there means planning the removal before the read, when the caret has no place to
-  go to yet, and telling the undo steps after the read where it went.
+  go to yet, and telling the undo steps after the read where it went. A note also stays when the selection is back in
+  it by the time it would go, as when the same Undo puts the caret there again, since the caret would be left in a
+  note that is gone (#694).
 - **A notebook's only note stays** while blank, since the selection has no other note to go to.
 - **The undo steps that need it go with it** (`UndoSteps::leave_blank_note`, #692), the step that made it among them.
   A step that changed it and other notes goes too, with each older step that meets a step let go of: both changed

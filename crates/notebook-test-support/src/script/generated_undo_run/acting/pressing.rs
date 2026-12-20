@@ -1,6 +1,8 @@
-use crate::script::generated_undo_run::acting::{Acting, DEVICE, WAIT_FOR_A_SAVE_MS};
+use crate::script::generated_undo_run::acting::{
+    Acting, DEVICE_WITH_UNDO, OTHER_DEVICE, WAIT_FOR_A_SAVE_MS,
+};
 use crate::script::generated_undo_run::history::{Content, Seen, Selected};
-use crate::script::generated_undo_run::schedule::Place;
+use crate::script::generated_undo_run::schedule::LibraryShape;
 
 const MOST_PRESSES: usize = 600;
 
@@ -39,20 +41,17 @@ impl Acting {
     pub(super) fn press(&mut self, press: Press) -> Result<bool, String> {
         let failed = |why: String| format!("after {}, {why}", press.name());
         let before = self.seen()?;
-        let caret_place_before = self.caret_place();
         self.input(press.keys())?;
-        let taken = self.run.device_handled_input(DEVICE);
+        let taken = self.run.device_handled_input(DEVICE_WITH_UNDO);
         let after = self.seen()?;
         self.notes = self.app().notes().iter().map(|note| note.id).collect();
         if !taken {
             return self.check_nothing_was_left(press, &before.content, &after.content);
         }
-        let caret_moved = self.caret_place() != caret_place_before;
-        if before == after && !caret_moved && !after.content.is_one_blank_note() {
+        if before.content.holds_the_same_blocks(&after.content) {
             return Err(failed("the notebook holds what it held".to_owned()));
         }
-        self.burst = None;
-        self.typing_ms = 0;
+        self.step_ends();
         self.check_selection_is_held().map_err(failed)?;
         if before.content.is_one_blank_note() && after.content.holds_a_blank_note_among_others() {
             self.history.was_cut();
@@ -61,18 +60,12 @@ impl Acting {
         Ok(true)
     }
 
-    fn caret_place(&self) -> Option<usize> {
-        let caret = self.app().selection()?.head.block;
-        (self.app())
-            .with_loaded_run(|run| (run.blocks.iter()).position(|held| held.block.id() == caret))
-    }
-
     pub(super) fn follow_press(&mut self, press: Press, reached: Seen) -> Result<(), String> {
         self.redo_count = match press {
             Press::Undo => self.redo_count + 1,
             Press::Redo => self.redo_count.saturating_sub(1),
         };
-        if self.place != Place::WHOLLY_LOADED {
+        if self.library_shape != LibraryShape::WHOLLY_LOADED {
             return Ok(());
         }
         self.history.check_led_back_to(&reached)?;
@@ -165,49 +158,57 @@ impl Acting {
         self.step_ends();
         let end = self.press_until_none_is_left(Press::Undo)?;
         let redone = self.press_until_none_is_left(Press::Redo)?;
-        self.check_goes_back_through(&end, &redone, "Redo")?;
+        self.check_goes_back_through(&end, &redone, Press::Redo)?;
         let undone = self.press_until_none_is_left(Press::Undo)?;
-        self.check_goes_back_through(&redone, &undone, "Undo")?;
-        check_selects_the_same(&end, &undone[undone.len() - end.len()..], "Undo")?;
+        self.check_goes_back_through(&redone, &undone, Press::Undo)?;
+        check_selects_the_same(&end, &undone[undone.len() - end.len()..], Press::Undo)?;
         let redone_again = self.press_until_none_is_left(Press::Redo)?;
-        self.check_goes_back_through(&undone, &redone_again, "Redo")?;
-        check_selects_the_same(&redone, &redone_again, "Redo")?;
+        self.check_goes_back_through(&undone, &redone_again, Press::Redo)?;
+        check_selects_the_same(&redone, &redone_again, Press::Redo)?;
+        self.check_takes_typing()?;
+        self.step_ends();
+        self.press_until_none_is_left(Press::Undo)?;
+        self.check_takes_typing()?;
+        self.check_a_launch_changes_nothing()
+    }
+
+    fn check_takes_typing(&mut self) -> Result<(), String> {
         if self.give_text_the_focus()? {
             self.type_word()?;
         }
-        self.check_a_launch_changes_nothing()
+        Ok(())
     }
 
     pub(super) fn check_goes_back_through(
         &self,
         there: &[Seen],
         back: &[Seen],
-        way: &str,
+        press: Press,
     ) -> Result<(), String> {
+        let name = press.name();
         if back.len() < there.len() {
             let (there, back) = (there.len(), back.len());
             return Err(format!(
-                "{way} led through {back} states, and not back through all {there}"
+                "{name} led through {back} states, and not back through all {there}"
             ));
         }
         let alike = |expected: &Content, held: &Content| {
             expected == held
-                || (!self.history.is_whole()
-                    && expected.without_blank_notes() == held.without_blank_notes())
+                || (!self.history.is_whole() && expected.reads_the_same_without_blank_notes(held))
         };
         let differing = (0..)
             .zip(there.iter().rev().zip(back))
             .find(|(_, (expected, held))| !alike(&expected.content, &held.content));
-        differing.map_or(Ok(()), |(press, (expected, held))| {
+        differing.map_or(Ok(()), |(number, (expected, held))| {
             let difference = expected.content.difference_from(&held.content);
-            Err(format!("{way} {press} did not lead back: {difference}"))
+            Err(format!("{name} {number} did not lead back: {difference}"))
         })
     }
 
     pub(super) fn check_a_launch_changes_nothing(&mut self) -> Result<(), String> {
         let held = self.content()?;
         self.wait(WAIT_FOR_A_SAVE_MS)?;
-        let saved = Content::saved_by(self.app(), &self.run.device_rows(DEVICE)?)?;
+        let saved = Content::saved_by(self.app(), &self.run.device_rows(DEVICE_WITH_UNDO)?)?;
         if held != saved {
             let difference = held.difference_from(&saved);
             return Err(format!(
@@ -222,15 +223,16 @@ impl Acting {
             let difference = held.difference_from(&opened);
             return Err(format!("launched again, {difference}"));
         }
-        self.input_on_other_device("wait 400 ms")?;
+        self.input_on(OTHER_DEVICE, "wait 400 ms")?;
         self.run.finish()
     }
 }
 
-fn check_selects_the_same(first: &[Seen], again: &[Seen], way: &str) -> Result<(), String> {
+fn check_selects_the_same(first: &[Seen], again: &[Seen], press: Press) -> Result<(), String> {
     let is_head_of = |caret: Option<Selected>, selected: Option<Selected>| {
-        (caret.zip(selected))
-            .is_some_and(|((anchor, head), (_, other_head))| anchor == head && head == other_head)
+        (caret.zip(selected)).is_some_and(|(caret, selected)| {
+            caret.anchor == caret.head && caret.head == selected.head
+        })
     };
     let differing = (1..)
         .zip(first.iter().zip(again).skip(1))
@@ -240,10 +242,12 @@ fn check_selects_the_same(first: &[Seen], again: &[Seen], way: &str) -> Result<(
                 && !is_head_of(first.selected, again.selected)
                 && !is_head_of(again.selected, first.selected)
         });
-    differing.map_or(Ok(()), |(press, (first, again))| {
+    differing.map_or(Ok(()), |(number, (first, again))| {
         Err(format!(
-            "{way} {press} selected {:?} the first time and {:?} the second",
-            first.selected, again.selected
+            "{} {number} selected {:?} the first time and {:?} the second",
+            press.name(),
+            first.selected,
+            again.selected
         ))
     })
 }

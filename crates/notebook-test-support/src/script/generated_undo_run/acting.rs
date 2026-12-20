@@ -6,7 +6,7 @@ use crate::script::devices_run::DevicesRun;
 use crate::script::generated_undo_run::history::{
     Content, History, Seen, Selected, Timeline, selected_in,
 };
-use crate::script::generated_undo_run::schedule::{Doing, Entry, Place};
+use crate::script::generated_undo_run::schedule::{Doing, Entry, LibraryShape};
 use crate::script::steps::read_step;
 use crate::script::words::split_into_words;
 use pressing::Press;
@@ -15,7 +15,11 @@ mod notes;
 mod pressing;
 mod writing;
 
-const DEVICE: usize = 0;
+const DEVICE_NAMES: [&str; 2] = ["A", "B"];
+
+const DEVICE_WITH_UNDO: usize = 0;
+
+const OTHER_DEVICE: usize = 1;
 
 const PAUSE_THAT_ENDS_A_STEP_MS: u32 = 500;
 
@@ -43,12 +47,27 @@ enum Effect {
     Moves,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pointer {
+    Click,
+    Tap,
+}
+
+impl Pointer {
+    const fn step(self) -> &'static str {
+        match self {
+            Self::Click => "click",
+            Self::Tap => "tap",
+        }
+    }
+}
+
 /// A generated undo run under way: the two devices, the script lines taken so far, and the states seen.
 pub struct Acting {
     run: DevicesRun,
     pub lines: Vec<String>,
     first_line: usize,
-    place: Place,
+    library_shape: LibraryShape,
     history: History,
     timeline: Timeline,
     notes: Vec<NoteId>,
@@ -61,12 +80,12 @@ pub struct Acting {
 }
 
 impl Acting {
-    pub fn new(run: DevicesRun, first_line: usize, place: Place) -> Self {
+    pub fn new(run: DevicesRun, first_line: usize, library_shape: LibraryShape) -> Self {
         Self {
             run,
             lines: Vec::new(),
             first_line,
-            place,
+            library_shape,
             history: History::default(),
             timeline: Timeline::default(),
             notes: Vec::new(),
@@ -88,12 +107,17 @@ impl Acting {
     }
 
     fn input(&mut self, step: &str) -> Result<(), String> {
-        self.take(&format!("on A: {step}"))?;
-        self.take("on A: refresh")
+        self.input_on(DEVICE_WITH_UNDO, step)
+    }
+
+    fn input_on(&mut self, device: usize, step: &str) -> Result<(), String> {
+        let name = DEVICE_NAMES[device];
+        self.take(&format!("on {name}: {step}"))?;
+        self.take(&format!("on {name}: refresh"))
     }
 
     fn app(&self) -> &NotebookApp {
-        self.run.device_app(DEVICE)
+        self.run.device_app(DEVICE_WITH_UNDO)
     }
 
     fn describes(&self, device: usize, role: Role, label: &str) -> bool {
@@ -130,7 +154,7 @@ impl Acting {
             return Ok(loaded);
         }
         self.wait(WAIT_FOR_A_SAVE_MS)?;
-        Content::saved_by(self.app(), &self.run.device_rows(DEVICE)?)
+        Content::saved_by(self.app(), &self.run.device_rows(DEVICE_WITH_UNDO)?)
     }
 
     fn wait(&mut self, milliseconds: u32) -> Result<(), String> {
@@ -165,7 +189,7 @@ impl Acting {
         let notes: Vec<NoteId> = self.app().notes().iter().map(|note| note.id).collect();
         let note_went = self.notes.iter().any(|note| !notes.contains(note));
         self.notes = notes;
-        let content = if self.place == Place::WHOLLY_LOADED {
+        let content = if self.library_shape == LibraryShape::WHOLLY_LOADED {
             Some(self.content()?)
         } else {
             None
@@ -207,7 +231,7 @@ impl Acting {
 
     /// Opens the notebook on both devices, and keeps what it holds before anything is done.
     pub fn begin(&mut self) -> Result<(), String> {
-        for device in ["A", "B"] {
+        for device in DEVICE_NAMES {
             for step in [
                 "refresh",
                 "refresh",
@@ -244,19 +268,19 @@ impl Acting {
             Doing::OtherDeviceDeletesAllBeforeANewBlock => {
                 self.other_device_deletes_all_before_a_new_block()
             }
-            Doing::Click => self.point("click", choice),
-            Doing::Tap => self.point("tap", choice),
-            _ => self.act_on_text(entry.doing, choice),
+            Doing::Click => self.point(Pointer::Click, choice),
+            Doing::Tap => self.point(Pointer::Tap, choice),
+            Doing::InText(doing) => self.act_on_text(doing, choice),
         }
     }
 
-    fn point(&mut self, how: &str, choice: usize) -> Result<(), String> {
+    fn point(&mut self, pointer: Pointer, choice: usize) -> Result<(), String> {
         let (x, down) = (450 + 30 * (choice % 10), choice / 10);
-        let y = 40 + down % (self.place.app_area_height.min(1200) - 100);
-        if how == "click" {
+        let y = 40 + down % (self.library_shape.app_area_height.min(1200) - 100);
+        if pointer == Pointer::Click {
             self.step_ends();
         }
-        self.act(Effect::Moves, &format!("{how} at {x} {y}"))?;
+        self.act(Effect::Moves, &format!("{} at {x} {y}", pointer.step()))?;
         self.text_lost_the_focus = false;
         self.close_menu()
     }

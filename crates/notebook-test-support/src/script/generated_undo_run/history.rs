@@ -4,9 +4,21 @@ use notebook_model::{Block, BlockId, NoteId, TextPosition, Time};
 use crate::LibraryRows;
 use crate::script::block_lines::{BlockLine, SpanLine};
 
-/// What the notebook holds: each note in order.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Content(Vec<NoteHeld>);
+/// What the notebook holds: each note in order. Two are equal when their notes read the same, whichever blocks hold
+/// the text.
+#[derive(Clone, Debug)]
+pub struct Content {
+    notes: Vec<NoteHeld>,
+    block_order: Vec<BlockId>,
+}
+
+impl PartialEq for Content {
+    fn eq(&self, other: &Self) -> bool {
+        self.notes == other.notes
+    }
+}
+
+impl Eq for Content {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct NoteHeld {
@@ -27,14 +39,18 @@ impl NoteHeld {
 
 /// Where one end of a selection is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Place {
+pub enum SelectionEnd {
     InBlock(BlockId, usize),
     /// In a blank note, named by the number of its block alone, as for [`NoteHeld::made`].
     InBlankNote(usize),
 }
 
 /// Where a selection starts and ends.
-pub type Selected = (Place, Place);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Selected {
+    pub anchor: SelectionEnd,
+    pub head: SelectionEnd,
+}
 
 /// The notebook at one time: what it holds, and what is selected in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,7 +78,10 @@ impl Content {
                     let blocks = run.blocks_of(note.id).map(|held| &held.block);
                     NoteHeld::new(note.id, note.created, blocks)
                 });
-                Self(held.collect())
+                Self {
+                    notes: held.collect(),
+                    block_order: run.blocks.iter().map(|held| held.block.id()).collect(),
+                }
             })
         })
     }
@@ -76,42 +95,48 @@ impl Content {
                 "the app shows {shown} notes, but its library file holds {saved}"
             ));
         }
-        (app.notes().iter())
+        let mut block_order = Vec::new();
+        let notes = (app.notes().iter())
             .map(|shown| {
                 let (note, blocks) = (rows.notes.iter())
                     .find(|(note, _)| note.id == shown.id && note.deleted.is_none())
                     .ok_or("the app shows a note its library file does not hold")?;
+                block_order.extend(blocks.iter().map(Block::id));
                 Ok(NoteHeld::new(note.id, note.created, blocks.iter()))
             })
-            .collect::<Result<_, String>>()
-            .map(Self)
+            .collect::<Result<_, String>>()?;
+        Ok(Self { notes, block_order })
     }
 
-    /// This without its blank notes, which come and go with no undo step.
-    pub fn without_blank_notes(&self) -> Self {
-        Self(
-            (self.0.iter())
-                .filter(|note| note.made.is_some())
-                .cloned()
-                .collect(),
-        )
+    /// Whether this and `other` read the same but for their blank notes, which come and go with no undo step.
+    pub fn reads_the_same_without_blank_notes(&self, other: &Self) -> bool {
+        let written = |content: &Self| {
+            let notes = content.notes.iter().filter(|note| note.made.is_some());
+            notes.cloned().collect::<Vec<_>>()
+        };
+        written(self) == written(other)
+    }
+
+    /// Whether this and `other` read the same and hold the same blocks in the same order.
+    pub fn holds_the_same_blocks(&self, other: &Self) -> bool {
+        self == other && self.block_order == other.block_order
     }
 
     /// Whether the notebook holds one blank note and no other, as the app leaves it once its last note goes.
     pub const fn is_one_blank_note(&self) -> bool {
-        matches!(self.0.as_slice(), [note] if note.made.is_none())
+        matches!(self.notes.as_slice(), [note] if note.made.is_none())
     }
 
     /// Whether the notebook holds a blank note beside others, as Undo leaves one when it reads the note it brings back
     /// in place of the blank one (`docs/not-yet.md`, the blank note that vanishes when the caret leaves it).
     pub fn holds_a_blank_note_among_others(&self) -> bool {
-        self.0.len() > 1 && self.0.iter().any(|note| note.made.is_none())
+        self.notes.len() > 1 && self.notes.iter().any(|note| note.made.is_none())
     }
 
     /// What differs between this, which was expected, and `held`, in a few words.
     pub fn difference_from(&self, held: &Self) -> String {
-        if self.0.len() != held.0.len() {
-            let (expected, held) = (self.0.len(), held.0.len());
+        if self.notes.len() != held.notes.len() {
+            let (expected, held) = (self.notes.len(), held.notes.len());
             return format!("{expected} notes were expected, but there are {held}");
         }
         let said = |lines: &[BlockLine]| {
@@ -119,7 +144,7 @@ impl Content {
             words.join(", ")
         };
         let differing = (1..)
-            .zip(self.0.iter().zip(&held.0))
+            .zip(self.notes.iter().zip(&held.notes))
             .find(|(_, (expected, held))| expected != held);
         differing.map_or_else(
             || "nothing differs".to_owned(),
@@ -142,7 +167,7 @@ impl Content {
 /// What is selected in `app`.
 pub fn selected_in(app: &NotebookApp) -> Option<Selected> {
     let selection = app.selection()?;
-    let place = |position: TextPosition| {
+    let end = |position: TextPosition| {
         let (number, blank) = app.with_loaded_run(|run| {
             let held = |note| run.blocks_of(note).map(|held| &held.block);
             let note = run.note_of(position.block)?;
@@ -150,12 +175,15 @@ pub fn selected_in(app: &NotebookApp) -> Option<Selected> {
             Some((number, held(note).all(|block| block.text().is_empty())))
         })?;
         Some(if blank {
-            Place::InBlankNote(number)
+            SelectionEnd::InBlankNote(number)
         } else {
-            Place::InBlock(position.block, position.text_offset.get())
+            SelectionEnd::InBlock(position.block, position.text_offset.get())
         })
     };
-    Some((place(selection.anchor)?, place(selection.head)?))
+    Some(Selected {
+        anchor: end(selection.anchor)?,
+        head: end(selection.head)?,
+    })
 }
 
 /// Every state the notebook was seen in, which Undo and Redo lead back to while nothing cut the undo history.

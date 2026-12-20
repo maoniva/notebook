@@ -1,9 +1,10 @@
 use host_contract::{InputOffset, InputRange, TextInputDocument as _};
 
 use crate::script::generated_undo_run::acting::{
-    Acting, Burst, Effect, KEYS_THAT_SELECT_ALL_BEFORE_THE_BLOCK, PAUSE_THAT_ENDS_A_STEP_MS, Press,
+    Acting, Burst, Effect, KEYS_THAT_SELECT_ALL_BEFORE_THE_BLOCK, PAUSE_THAT_ENDS_A_STEP_MS,
+    Pointer, Press,
 };
-use crate::script::generated_undo_run::schedule::Doing;
+use crate::script::generated_undo_run::schedule::DoingInText;
 
 const TYPING_THAT_ENDS_AT_THE_NEXT_WORD_MS: u32 = 10_000;
 
@@ -27,27 +28,30 @@ const CARET_MOVES: [&str; 7] = [
 ];
 
 impl Acting {
-    pub(super) fn act_on_text(&mut self, doing: Doing, choice: usize) -> Result<(), String> {
+    pub(super) fn act_on_text(&mut self, doing: DoingInText, choice: usize) -> Result<(), String> {
         if !self.give_text_the_focus()? {
             return Ok(());
         }
-        if self.selects_across_notes() || (doing == Doing::CorrectWord && self.selects_text()) {
+        if self.selects_across_notes() || (doing == DoingInText::CorrectWord && self.selects_text())
+        {
             self.act(Effect::Moves, "press keys for move right")?;
         }
         match doing {
-            Doing::TypeWord => self.type_word(),
-            Doing::TypeWordsForTenSeconds => self.type_words_for_ten_seconds(),
-            Doing::TypeLetter => self.act(Effect::Edits(Burst::Typing), "type \"x\""),
-            Doing::Backspace => self.act(Effect::Edits(Burst::Deleting), "press key backspace"),
-            Doing::DeleteWord => self.act(
+            DoingInText::TypeWord => self.type_word(),
+            DoingInText::TypeWordsForTenSeconds => self.type_words_for_ten_seconds(),
+            DoingInText::TypeLetter => self.act(Effect::Edits(Burst::Typing), "type \"x\""),
+            DoingInText::Backspace => {
+                self.act(Effect::Edits(Burst::Deleting), "press key backspace")
+            }
+            DoingInText::DeleteWord => self.act(
                 Effect::Edits(Burst::Deleting),
                 "press keys for delete word backward",
             ),
-            Doing::Return => {
+            DoingInText::Return => {
                 self.step_ends();
                 self.act(Effect::Edits(Burst::Typing), "press key return")
             }
-            Doing::SelectMore => {
+            DoingInText::SelectMore => {
                 let way = if choice.is_multiple_of(2) {
                     "up"
                 } else {
@@ -58,17 +62,17 @@ impl Acting {
                     &format!("press keys for extend selection {way}"),
                 )
             }
-            Doing::ChangeBlocks => {
+            DoingInText::ChangeBlocks => {
                 let change = BLOCK_CHANGES[choice % BLOCK_CHANGES.len()];
                 self.act(Effect::EditsAlone, &format!("press keys for {change}"))
             }
-            Doing::DeleteAcrossBlocks => self.delete_across_blocks(choice),
-            Doing::CorrectWord => self.correct_word(choice),
-            Doing::ChangeNothingBeforeRedo => self.change_nothing_before_redo(choice),
-            Doing::DeleteLettersTypedWithPauses => self.delete_letters_typed_with_pauses(),
-            Doing::DeleteAllBeforeANewBlock => self.delete_all_before_a_new_block(),
-            Doing::Compose => self.compose(choice),
-            _ => {
+            DoingInText::DeleteAcrossBlocks => self.delete_across_blocks(choice),
+            DoingInText::CorrectWord => self.correct_word(choice),
+            DoingInText::ChangeNothingBeforeRedo => self.change_nothing_before_redo(choice),
+            DoingInText::DeleteLettersTypedWithPauses => self.delete_letters_typed_with_pauses(),
+            DoingInText::DeleteAllBeforeANewBlock => self.delete_all_before_a_new_block(),
+            DoingInText::Compose => self.compose(choice),
+            DoingInText::MoveCaret => {
                 let movement = CARET_MOVES[choice % CARET_MOVES.len()];
                 self.act(Effect::Moves, &format!("press keys for {movement}"))
             }
@@ -80,7 +84,7 @@ impl Acting {
             return Ok(false);
         }
         if self.text_lost_the_focus {
-            self.point("click", 0)?;
+            self.point(Pointer::Click, 0)?;
         }
         Ok(true)
     }
