@@ -22,8 +22,8 @@ Every length is in pixels of the app area, which do not depend on the screen's d
   Today it is the whole app area's width up to 592: the longest text width, 544, and a side margin of 24 twice
   (`notebook-drawing`'s `LONGEST_TEXT_WIDTH` and `SIDE_MARGIN`).
 - **Progress**: how far a sidebar is open, from 0, closed, to 1, open.
-- **Chrome**: the sidebars, with their headers, and the two buttons that open them. The toolbar is not chrome: its
-  own rules are in `docs/design/toolbar.md`.
+- **Chrome**: the sidebars, with their headers, the two buttons that open them, and the window chrome. The
+  toolbar is not chrome: its own rules are in `docs/design/toolbar.md`.
 - **Arrangement**: which of two ways the three parts are laid out, beside one another on the desktop or as the
   strip on a phone.
 
@@ -728,7 +728,7 @@ Chrome fades only under the `Beside` arrangement. It has five regions, each draw
 | The info sidebar | The sidebar |
 | The notes sidebar's button | |
 | The info sidebar's button | |
-| The window chrome: the window's own buttons | The group the platform draws over the app area, such as the Mac's three, with the window's edge |
+| The window chrome | The group the platform draws over the app area, such as the Mac's three, with the window's edge |
 
 | Level | Opacity | Takes the pointer's presses |
 |---|---|---|

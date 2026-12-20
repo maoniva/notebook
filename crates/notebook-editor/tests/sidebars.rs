@@ -1,5 +1,5 @@
 use notebook_editor::{
-    Action, Ask, BlockInNote, ChromeLevel, ChromeRegion, ChromeRegionShowing, DatesRead,
+    Action, Ask, BlockInNote, ChromeLevel, ChromeRegion, ChromeRegionSight, DatesRead,
     InterfaceModel, NamedAction, OpenSidebars, ReadFirst, SearchHitPlace, Sidebar,
     SidebarArrangement, ToolbarShowing,
 };
@@ -284,20 +284,17 @@ fn the_window_chrome_is_full_where_it_does_not_show_and_a_sidebar_s_button_follo
         .expect("resting the chrome reads nothing");
     let chrome = model.chrome();
     assert_eq!(
-        chrome.level(ChromeRegion::WindowChrome, ChromeRegionShowing::Unseen),
+        chrome.level(ChromeRegion::WindowChrome, ChromeRegionSight::Unseen),
         ChromeLevel::Full
     );
     assert_eq!(
-        chrome.level(
-            ChromeRegion::WindowChrome,
-            ChromeRegionShowing::UnderPointer
-        ),
+        chrome.level(ChromeRegion::WindowChrome, ChromeRegionSight::UnderPointer),
         ChromeLevel::Resting
     );
     assert_eq!(
         chrome.level(
             ChromeRegion::SidebarButton(Sidebar::Notes),
-            ChromeRegionShowing::Unseen
+            ChromeRegionSight::Unseen
         ),
         ChromeLevel::Resting
     );

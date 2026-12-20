@@ -344,7 +344,8 @@ impl AppDelegate {
 
     fn watch_voiceover(&self) {
         // SAFETY: the delegate answers `observeValueForKeyPath:ofObject:change:context:`, observes nothing else, and
-        // is kept by `run` until it has called `stop_watching_voiceover`, and the context is null.
+        // the context is null. `run` keeps it until it has called `stop_watching_voiceover`, or until the process ends
+        // where Quit ends it inside the event loop.
         unsafe {
             NSWorkspace::sharedWorkspace().addObserver_forKeyPath_options_context(
                 self,

@@ -1257,8 +1257,10 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   It looks for each private part every time before it uses it, and leaves that part of the edge as the system draws it
   when it is missing. The opacity is set again after the host takes the toolbar away or gives it back, and once the
   window is in full screen, since AppKit may lay the title bar out anew then. The edge fades rather than switching at
-  the fade's end, since a fade's frames came as steadily with it as without (`docs/speed-measurements.md`, "The Mac
-  window's own buttons and edge fading").
+  the fade's end, since the gaps between a fade's frames were no longer with it than without. The choice rests on that
+  and not on a budget: the budget of a sidebar's fade counts the app's part of a frame alone, which holds it, and the
+  host's change of the window on top would miss it (`docs/speed-measurements.md`, "The Mac window's own buttons and edge
+  fading").
 - **Moving the window.** AppKit moves a window dragged by any view in the title bar's height whose
   `mouseDownCanMoveWindow` is true, which with the taller title bar would take every drag in the top 66 points from
   the text. The host's views answer false, and the host starts the window's move itself, with
@@ -1520,9 +1522,9 @@ against the same promises a real host keeps:
   answers them; the key store's, from a `TestKeyStore` the test gives it, when the test asks it to answer them.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a
   unit boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a
-  service request id is never used twice, `Close` comes only after `CloseRequested`, and a change made through
-  the document is never reported back with `TextInputRequest::Changed`, and a `SetWindowChromeOpacity` lies from 0 to 1. A broken promise panics,
-  which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
+  service request id is never used twice, `Close` comes only after `CloseRequested`, a change made through the
+  document is never reported back with `TextInputRequest::Changed`, and a `SetWindowChromeOpacity` lies from 0 to 1.
+  A broken promise panics, which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
 - **Misuse by the test panics too:** answering a service twice, scrolling input to a host that owns its scroller, or
   input system changes while text input is stopped.
 

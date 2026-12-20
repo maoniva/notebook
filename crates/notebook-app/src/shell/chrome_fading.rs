@@ -1,7 +1,7 @@
 use geometry::{Point, Rect};
 use host_contract::{HostRequest, HostTime, PointerEvent, PointerKind, PointerPhase};
 use interface_kit::{Eased, SidebarSide};
-use notebook_editor::{Action, ChromeLevel, ChromeRegion, ChromeRegionShowing, Sidebar};
+use notebook_editor::{Action, ChromeLevel, ChromeRegion, ChromeRegionSight, Sidebar};
 
 use super::NotebookShell;
 use super::sidebars::side_of;
@@ -68,27 +68,27 @@ impl NotebookShell {
         let levels = CHROME_REGIONS.map(|region| {
             let rect = self.chrome_region_rect(region);
             let pointer_at = self.sidebars.chrome.pointer_at;
-            let showing = match rect.filter(|rect| rect.size.width > 0.0) {
-                None => ChromeRegionShowing::Unseen,
+            let sight = match rect.filter(|rect| rect.size.width > 0.0) {
+                None => ChromeRegionSight::Unseen,
                 Some(rect) if pointer_at.is_some_and(|point| rect.contains(point)) => {
-                    ChromeRegionShowing::UnderPointer
+                    ChromeRegionSight::UnderPointer
                 }
-                Some(_) => ChromeRegionShowing::Seen,
+                Some(_) => ChromeRegionSight::Seen,
             };
             (
-                opacity_at(chrome.level(region, showing)),
-                showing == ChromeRegionShowing::Unseen,
+                opacity_at(chrome.level(region, sight)),
+                sight == ChromeRegionSight::Unseen,
             )
         });
         let opacities = self.sidebars.chrome.opacities.get_or_insert_with(|| {
             levels.map(|(level, _)| Eased::still_easing(level, CHROME_FADE))
         });
         let mut changed = false;
-        for (opacity, (level, unseen)) in opacities.iter_mut().zip(levels) {
+        for (opacity, (level, taken_at_once)) in opacities.iter_mut().zip(levels) {
             if opacity.goal().total_cmp(&level).is_eq() {
                 continue;
             }
-            if unseen {
+            if taken_at_once {
                 *opacity = Eased::still_easing(level, CHROME_FADE);
             } else {
                 opacity.head_for(level, now);

@@ -1,5 +1,8 @@
 const RIM_DENSITY: &str = "RimDensity";
 
+/// How opaque the window's own buttons and its edge are until the app first asks, from 0 to 1.
+pub const WINDOW_CHROME_OPACITY_UNTIL_ASKED: f32 = 1.0;
+
 /// Which parts of the window's edge the host found, each a private part of `AppKit` that a version of macOS may lack.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WindowEdgeParts {
@@ -32,7 +35,7 @@ pub struct WindowChrome {
 impl Default for WindowChrome {
     fn default() -> Self {
         Self {
-            asked: 1.0,
+            asked: f64::from(WINDOW_CHROME_OPACITY_UNTIL_ASKED),
             voiceover_runs: false,
             rim_read_at: 1.0,
         }

@@ -320,10 +320,14 @@ show or hide each sidebar there, each naming an action. A menu the kit draws ins
 menu bar.
 _Avoid_: Main menu, app menu (for the whole bar), commands
 
+**Chrome**:
+The parts around the notebook view that fade while the person types, scrolls or moves the pointer away: the sidebars
+with their headers, the buttons that open them, and the window chrome. The toolbar is not part of it.
+_Avoid_: Interface, controls (for these parts)
+
 **Window chrome**:
 The window's own buttons, which the platform draws over the app area, and the window's bright edge, which fade together
-by the rules of the buttons that open the sidebars. The Mac has both. It is one of the parts of the chrome, with the
-sidebars and those buttons.
+by the rules of the buttons that open the sidebars. The Mac has both.
 _Avoid_: Traffic lights, title bar, window controls
 
 **New note control**:

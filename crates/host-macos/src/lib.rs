@@ -53,6 +53,7 @@ pub mod parts {
     pub use crate::host_window::set_window_chrome_opacity;
     pub use crate::scroll_view::{host_scroll_view, phase_of};
     pub use crate::text_input_client::first_rect;
+    pub use crate::window_chrome::WINDOW_CHROME_OPACITY_UNTIL_ASKED;
 }
 
 use std::path::PathBuf;

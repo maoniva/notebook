@@ -1628,10 +1628,12 @@ whether the edge flickers to a person's eye.
 
 The budget of a sidebar's fade is `SIDEBARS`, 99 in 100 frames within 2 ms, which counts the app's part alone on the
 test host on Linux. No budget covers a fade on the Mac. In the first run the app's part held those 2 ms there too: a
-median of 0.38 ms and 99 in 100 within 1.58 ms over the run's 184 frames. The host's change of the window comes on top
+median of 0.38 ms and 99 in 100 within 1.58 ms over the 184 frames the run drew. In 92 more the app's picture had not
+changed, so nothing was drawn, but the window's chrome could still change, which is why the changes outnumber the frames
+drawn. The host's change of the window comes on top
 and is in no budget: 217 of 221 changes in that run took under 2 ms and 208 of 221 in the second, so 96 in 100 of the
 two together, which would miss a budget of 99 in 100 within 2 ms. The edge fades all the same, because the gaps between
-frames were the same with the changes as without.
+frames in the table were no longer with the changes than without, but for 0.1 ms in the first fade.
 
 ## In the iOS simulator
 

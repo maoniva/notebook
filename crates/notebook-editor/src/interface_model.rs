@@ -36,7 +36,7 @@ mod written_day;
 
 use applying::Applying;
 pub use ask::{Ask, TextInputChange};
-pub use chrome::{ChromeLevel, ChromeRegion, ChromeRegionShowing, ChromeShowing};
+pub use chrome::{ChromeLevel, ChromeRegion, ChromeRegionSight, ChromeShowing};
 pub use composing::Composition;
 pub use fields::InterfaceFields;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};

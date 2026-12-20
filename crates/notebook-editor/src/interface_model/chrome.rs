@@ -24,7 +24,7 @@ pub enum ChromeRegion {
 
 /// Whether a chrome region shows in the app area, and whether the pointer is over it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ChromeRegionShowing {
+pub enum ChromeRegionSight {
     /// It does not show, as a closed sidebar, or the window chrome in full screen.
     Unseen,
     /// It shows, with the pointer elsewhere.
@@ -79,9 +79,9 @@ impl ChromeShowing {
     /// The level `region` is drawn at. The window chrome is full where the app area does not show it, since the
     /// platform then shows it only when the person reaches for it.
     #[must_use]
-    pub const fn level(self, region: ChromeRegion, showing: ChromeRegionShowing) -> ChromeLevel {
+    pub const fn level(self, region: ChromeRegion, sight: ChromeRegionSight) -> ChromeLevel {
         if matches!(region, ChromeRegion::WindowChrome)
-            && matches!(showing, ChromeRegionShowing::Unseen)
+            && matches!(sight, ChromeRegionSight::Unseen)
         {
             return ChromeLevel::Full;
         }
@@ -94,7 +94,7 @@ impl ChromeShowing {
             ChromeLevel::Hidden
         } else if self.resting {
             ChromeLevel::Resting
-        } else if matches!(showing, ChromeRegionShowing::UnderPointer) {
+        } else if matches!(sight, ChromeRegionSight::UnderPointer) {
             ChromeLevel::Full
         } else {
             ChromeLevel::Resting
