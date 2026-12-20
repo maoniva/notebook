@@ -89,9 +89,13 @@ has nothing to send, and comparing bytes needs no decoding.
 
 The rules for every payload:
 
-- **Byte 0 is the payload format, `0x01`.** A reader that finds a higher number holds the record as written in a
-  newer format ("Records that cannot be read"); one that finds `0x00` or a payload that breaks any rule below holds it
-  as unreadable.
+- **Byte 0 is the payload format**: `0x02` for a block whose kind is dash, and `0x01` for every other payload (#696).
+  The fields are laid out alike in both. A build from before the dash reads format 1 alone, so it passes over the dashes
+  and goes on with everything else; it drops them until #276 holds them (`docs/not-yet.md`), so both of a person's
+  devices are updated together. Each content has one format, so a dash in format 1, or anything but a dash in
+  format 2, is unreadable. The next change to a payload takes format 3.
+- **A reader that finds a higher number than it knows** holds the record as written in a newer format ("Records that
+  cannot be read"); one that finds `0x00` or a payload that breaks any rule below holds it as unreadable.
 - **Numbers are little-endian**, as the spans in storage are. Times are signed 64-bit whole milliseconds since the
   Unix epoch in UTC, as storage keeps them. A day is a signed 32-bit count of days since 1970-01-01.
 - **Ids are their 16 bytes.**
@@ -100,7 +104,7 @@ The rules for every payload:
 - **Nothing follows the last field.** A payload with bytes left over is unreadable.
 
 A payload is decoded into `notebook-model`'s values, so it must also pass every rule a model value checks, such as a
-kind from 0 to 5, an indent from 0 to 8, text with no NUL, and spans in their canonical form.
+kind from 0 to 6, an indent from 0 to 8, text with no NUL, and spans in their canonical form.
 
 **Notebook**:
 
@@ -134,7 +138,7 @@ written on 22 November 2026 (day 20,779) and not deleted, is 38 bytes:
 
 | Bytes | Field |
 |---|---|
-| 0 | format, `01` |
+| 0 | format, `01`, or `02` when the kind is dash |
 | 1–16 | note id |
 | 17 | kind, the numbers of `docs/design/storage.md` ("How a block is stored") |
 | 18 | flags: 1 checked |
@@ -149,6 +153,8 @@ written on 22 November 2026 (day 20,779) and not deleted, is 38 bytes:
 The block in note `0190a4b2-6c00-7000-8000-000000000002`, a body block at indent 0 with the order key `80` and the
 text `Hello world`, bold on `Hello`, is 51 bytes:
 `01 0190a4b26c0070008000000000000002 00 00 00 0100 80 0b000000 48656c6c6f20776f726c64 09000000 000000000500000001`.
+The same block as a dash differs in two bytes, the format and the kind:
+`02 0190a4b26c0070008000000000000002 06 00 00 0100 80 0b000000 48656c6c6f20776f726c64 09000000 000000000500000001`.
 
 - **Spans keep storage's bytes,** so a block's spans go from row to payload with no conversion, and the canonical form
   storage already demands makes the payload canonical too.

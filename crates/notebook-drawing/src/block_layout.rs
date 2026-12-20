@@ -12,6 +12,7 @@ use text_layout::{
 use crate::theme::{KindTypography, Theme, Typography};
 
 const BULLET: &str = "•";
+const DASH: &str = "–";
 
 #[derive(Clone, Debug, PartialEq)]
 enum Look {
@@ -21,6 +22,9 @@ enum Look {
         divider_thickness: u16,
     },
     Bullet {
+        marker: ParagraphLayout,
+    },
+    Dash {
         marker: ParagraphLayout,
     },
     Numbered {
@@ -138,12 +142,12 @@ impl BlockLayout {
         })
     }
 
-    /// The rectangle of a list item's list marker, from the block's top left corner: its bullet or number on its first
-    /// line, or its checkbox. It is `None` for a block that is not a list item.
+    /// The rectangle of a list item's list marker, from the block's top left corner: its bullet, dash or number on its
+    /// first line, or its checkbox. It is `None` for a block that is not a list item.
     #[must_use]
     pub fn list_marker_rect(&self) -> Option<Rect> {
         match &self.look {
-            Look::Bullet { marker } | Look::Numbered { marker, .. } => {
+            Look::Bullet { marker } | Look::Dash { marker } | Look::Numbered { marker, .. } => {
                 let right = f32::from(self.text_left) - f32::from(self.marker_gap);
                 Some(Rect::new(
                     Point::new(right - marker.width(), f32::from(self.text_top)),
@@ -257,11 +261,13 @@ impl BlockLayout {
         let marker_right = text_origin.x - f32::from(self.marker_gap);
         match &self.look {
             Look::Text | Look::SectionBreak { .. } => {}
-            Look::Bullet { marker } | Look::Numbered { marker, .. } => marker.draw(
-                Point::new(marker_right - marker.width(), text_origin.y),
-                theme.text_colours(false),
-                display_list,
-            ),
+            Look::Bullet { marker } | Look::Dash { marker } | Look::Numbered { marker, .. } => {
+                marker.draw(
+                    Point::new(marker_right - marker.width(), text_origin.y),
+                    theme.text_colours(false),
+                    display_list,
+                );
+            }
             Look::Checkbox { checked } => {
                 let box_right_top = Point::new(marker_right, text_origin.y);
                 for rect in self.checkbox(box_right_top, *checked) {
@@ -369,6 +375,9 @@ pub fn lay_out_block(
         Kind::Bullet => Look::Bullet {
             marker: marker(BULLET),
         },
+        Kind::Dash => Look::Dash {
+            marker: marker(DASH),
+        },
         Kind::Numbered => {
             let number = list_number.unwrap_or(1);
             Look::Numbered {
@@ -431,7 +440,9 @@ const fn kind_typography(typography: &Typography, kind: Kind) -> KindTypography 
     match kind {
         Kind::LargeHeading => typography.large_heading,
         Kind::SmallHeading => typography.small_heading,
-        Kind::Body | Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. } => typography.body,
+        Kind::Body | Kind::Bullet | Kind::Dash | Kind::Numbered | Kind::Checkbox { .. } => {
+            typography.body
+        }
     }
 }
 

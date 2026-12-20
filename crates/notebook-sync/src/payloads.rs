@@ -6,8 +6,14 @@ use notebook_model::{
 };
 use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut};
 
-/// The payload format this client writes and reads, in a payload's first byte.
-pub const PAYLOAD_FORMAT: u8 = 1;
+const FIRST_FORMAT: u8 = 1;
+const DASH_FORMAT: u8 = 2;
+
+/// The newest payload format this client writes and reads, in a payload's first byte.
+///
+/// A block that is a dash is written in it, and everything else in format 1, so that a build that knows only format 1
+/// still reads all but the dashes.
+pub const NEWEST_PAYLOAD_FORMAT: u8 = DASH_FORMAT;
 
 const WRITTEN_IS_SET: u8 = 1;
 const DELETED_IS_SET: u8 = 2;
@@ -27,7 +33,7 @@ impl fmt::Display for PayloadProblem {
         match self {
             Self::NewerFormat(format) => write!(
                 f,
-                "the payload is in format {format}, newer than format {PAYLOAD_FORMAT}"
+                "the payload is in format {format}, newer than format {NEWEST_PAYLOAD_FORMAT}"
             ),
             Self::Unreadable(reason) => write!(f, "the payload cannot be read: {reason}"),
         }
@@ -36,10 +42,17 @@ impl fmt::Display for PayloadProblem {
 
 impl std::error::Error for PayloadProblem {}
 
+fn format_of(content: &Content) -> u8 {
+    match content {
+        Content::Block(note_block) if note_block.block.kind() == Kind::Dash => DASH_FORMAT,
+        _ => FIRST_FORMAT,
+    }
+}
+
 /// The payload of `content`: its fields in a fixed order, so the same content gives the same bytes every time.
 #[must_use]
 pub fn payload(content: &Content) -> Vec<u8> {
-    let mut bytes = vec![PAYLOAD_FORMAT];
+    let mut bytes = vec![format_of(content)];
     match content {
         Content::Notebook(notebook) => {
             bytes.extend_from_slice(&notebook.created.unix_millis().to_le_bytes());
@@ -112,8 +125,9 @@ fn offset_bytes(offset: TextOffset) -> [u8; 4] {
 /// one that breaks any rule of the format or of the values it holds, or has bytes left over.
 pub fn content_from_payload(id: ContentId, payload: &[u8]) -> Result<Content, PayloadProblem> {
     let mut reader = Reader { rest: payload };
-    match reader.byte()? {
-        PAYLOAD_FORMAT => {}
+    let format = reader.byte()?;
+    match format {
+        FIRST_FORMAT..=NEWEST_PAYLOAD_FORMAT => {}
         0 => return Err(unreadable("format 0 is not a payload format")),
         newer => return Err(PayloadProblem::NewerFormat(newer)),
     }
@@ -122,11 +136,15 @@ pub fn content_from_payload(id: ContentId, payload: &[u8]) -> Result<Content, Pa
         ContentId::Note(note) => read_note(&mut reader, note)?,
         ContentId::Block(block) => read_block(&mut reader, block)?,
     };
-    if reader.rest.is_empty() {
-        Ok(content)
-    } else {
-        Err(unreadable("bytes follow the last field"))
+    if !reader.rest.is_empty() {
+        return Err(unreadable("bytes follow the last field"));
     }
+    if format_of(&content) != format {
+        return Err(unreadable(format!(
+            "format {format} is not the one its content is written in"
+        )));
+    }
+    Ok(content)
 }
 
 fn unreadable(reason: impl Into<String>) -> PayloadProblem {

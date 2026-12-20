@@ -31,7 +31,7 @@ impl ListNumbering {
                 *count += 1;
                 Some(*count)
             }
-            Kind::Bullet | Kind::Checkbox { .. } => None,
+            Kind::Bullet | Kind::Dash | Kind::Checkbox { .. } => None,
             Kind::Body | Kind::LargeHeading | Kind::SmallHeading => {
                 *count = 0;
                 None
@@ -44,7 +44,7 @@ impl ListNumbering {
 /// nearest first, as storage reads them without reading the blocks themselves.
 ///
 /// Every indent starts open. A block closes every deeper indent; at its own indent, a numbered item counts while that
-/// indent is open, a bullet or checkbox list item leaves it, and any other block closes it. Once every indent is
+/// indent is open, a bullet, dash or checkbox list item leaves it, and any other block closes it. Once every indent is
 /// closed, no block further up changes the numbering.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListNumberingAbove {
@@ -73,7 +73,7 @@ impl ListNumberingAbove {
         }
         match kind {
             Kind::Numbered => self.counts[indent] += 1,
-            Kind::Bullet | Kind::Checkbox { .. } => {}
+            Kind::Bullet | Kind::Dash | Kind::Checkbox { .. } => {}
             Kind::Body | Kind::LargeHeading | Kind::SmallHeading => self.open_indents = indent,
         }
     }

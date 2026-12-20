@@ -66,6 +66,9 @@ click button "List"
 expect note 1 blocks body "Shopping", bullet "Eggs and milk" bold italic underline strikethrough 0 to 4
 refresh
 click button "List"
+expect note 1 blocks body "Shopping", dash "Eggs and milk" bold italic underline strikethrough 0 to 4
+refresh
+click button "List"
 expect note 1 blocks body "Shopping", numbered "Eggs and milk" bold italic underline strikethrough 0 to 4
 refresh
 

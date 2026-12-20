@@ -1,5 +1,5 @@
 # Every control of the toolbar runs the action it names, exactly as the action's keys do, and the list control gives
-# bullet, numbered, checkbox and none in turn. With a mouse the toolbar holds the list control, outdent and indent,
+# bullet, dash, numbered, checkbox and none in turn. With a mouse the toolbar holds the list control, outdent and indent,
 # four formats, and the headings as one segmented control, in one row: 7 square controls of 26, 3 dividers of 7,
 # 10 gaps of 2, the 3 before the headings, 3 segments of 30 and 5 at each end make it 326 wide. Highlight has no
 # control for now (`docs/not-yet.md`), and its keys still highlight. It floats above the
@@ -59,6 +59,10 @@ refresh
 click control for list
 expect note 1 blocks body "Shopping", bullet "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
 refresh
+click control for list
+expect note 1 blocks body "Shopping", dash "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
+refresh
+expect toolbar controls list next numbered, outdent, indent, bold on, italic on, underline on, strikethrough on, large heading, small heading, body
 click control for list
 expect note 1 blocks body "Shopping", numbered "Eggs and milk" bold italic underline strikethrough highlight 0 to 4
 refresh

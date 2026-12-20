@@ -28,8 +28,22 @@ fn tabs_past_the_deepest_indent_stop_at_it_and_tabs_inside_a_line_stay_in_its_te
     assert_eq!(
         kinds_indents_and_texts("\t\t\t\t\t\t\t\t\t\t- Deep\nA\tB"),
         [
-            (Kind::Bullet, Indent::DEEPEST, "Deep".to_owned()),
+            (Kind::Dash, Indent::DEEPEST, "Deep".to_owned()),
             (Kind::Body, 0, "A\tB".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn a_hyphen_is_a_dash_s_head_and_an_asterisk_or_a_bullet_a_bullet_s() {
+    assert_eq!(
+        kinds_indents_and_texts("- Eggs\n* Milk\n• Jam\n– Tea\n•Tight"),
+        [
+            (Kind::Dash, 0, "Eggs".to_owned()),
+            (Kind::Bullet, 0, "Milk".to_owned()),
+            (Kind::Bullet, 0, "Jam".to_owned()),
+            (Kind::Body, 0, "– Tea".to_owned()),
+            (Kind::Body, 0, "•Tight".to_owned()),
         ]
     );
 }

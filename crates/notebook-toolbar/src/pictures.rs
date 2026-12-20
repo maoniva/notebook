@@ -20,6 +20,24 @@ pub const BULLET_LIST: Picture = Picture {
     ],
 };
 
+/// Three dashes, each before a line: what the list control shows when a press makes dashes.
+pub const DASH_LIST: Picture = Picture {
+    steps: &[
+        MoveTo(2.4, 6.0),
+        LineTo(5.2, 6.0),
+        MoveTo(2.4, 12.0),
+        LineTo(5.2, 12.0),
+        MoveTo(2.4, 18.0),
+        LineTo(5.2, 18.0),
+        MoveTo(LIST_LINE_START, 6.0),
+        LineTo(LINE_END, 6.0),
+        MoveTo(LIST_LINE_START, 12.0),
+        LineTo(LINE_END, 12.0),
+        MoveTo(LIST_LINE_START, 18.0),
+        LineTo(LINE_END, 18.0),
+    ],
+};
+
 /// A 1, a 2 and a 3, each before a line: what the list control shows when a press makes a numbered list.
 pub const NUMBERED_LIST: Picture = Picture {
     steps: &[
