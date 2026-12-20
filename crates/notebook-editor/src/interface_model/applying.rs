@@ -1,7 +1,7 @@
 use notebook_editing::{
     Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, apply_patch, plan_edit,
 };
-use notebook_model::{BlockId, NoteBlock, NoteId, Selection, TextPosition};
+use notebook_model::{BlockId, ListNumbering, NoteBlock, NoteId, Selection, TextPosition};
 
 use super::TextInputChange;
 use super::{Applied, Ask, ContentChange, LoadedNotebook, NoteBlockCount, ReadFirst, StepPatch};
@@ -87,6 +87,11 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         self.edited_blocks
             .as_deref()
             .map_or(run, |blocks| LoadedRun { blocks, ..run })
+    }
+
+    /// The list numbering in force before the first loaded block.
+    pub fn list_numbering_before_run(&self) -> ListNumbering {
+        self.notebook.list_numbering_before_run()
     }
 
     /// The changes made so far.

@@ -3,7 +3,6 @@ use notebook_store::PlaceRequest;
 use notebook_view::{EstimatedPlace, NotebookView};
 
 use super::NotebookShell;
-use crate::block_layouts::list_numbers;
 use crate::settings::SCREENS_KEPT_AROUND_VIEWPORT;
 
 impl NotebookShell {
@@ -47,7 +46,7 @@ impl NotebookShell {
         };
         let environment = self.text_layout_environment(state, self.model.text_size());
         let loaded = self.library.loaded_blocks();
-        let numbers = list_numbers(self.library.list_numbering_before_loaded(), loaded);
+        let numbers = self.library.loaded_list_numbers();
         let Some(place) = self.library.place_of(block) else {
             return 0;
         };
