@@ -1,7 +1,7 @@
-use notebook_editing::{Edit, LoadedRun};
+use notebook_editing::{Edit, LoadedRun, UndoOrRedo};
 use notebook_model::{NoteId, Selection};
 
-use super::applying::{Applying, UndoOrRedo};
+use super::applying::Applying;
 use super::{ContentChange, InterfaceModel, LoadedNotebook, StepPatch};
 
 impl InterfaceModel {

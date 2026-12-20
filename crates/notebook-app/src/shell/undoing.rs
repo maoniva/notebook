@@ -1,8 +1,8 @@
 use host_contract::HostTime;
-use notebook_editing::Patch;
-use notebook_editor::{Action, ContentChange};
+use notebook_editing::{Patch, UndoOrRedo};
+use notebook_editor::Action;
 use notebook_library::OpenLibrary;
-use notebook_model::{NoteId, Selection, TextPosition};
+use notebook_model::{NoteId, Selection, TextPosition, Time};
 use notebook_store::NotePart;
 
 use super::NotebookShell;
@@ -43,27 +43,27 @@ impl NotebookShell {
 
     pub(super) fn undo_or_redo(
         &mut self,
-        change: &ContentChange,
+        undo_or_redo: UndoOrRedo,
         selection_before: Option<Selection>,
         time: HostTime,
     ) {
-        let undoes = matches!(change, ContentChange::Undo);
-        let (patch, note_of_step) = if undoes {
-            let note = self.library.note_selected_by_undo();
-            (self.library.patch_to_undo().cloned(), note)
-        } else {
-            let note = self.library.note_selected_by_redo();
-            (self.library.patch_to_redo().cloned(), note)
+        let library = &self.library;
+        let (patch, note_of_step, apply): (_, _, fn(&mut OpenLibrary, Time)) = match undo_or_redo {
+            UndoOrRedo::Undo => (
+                library.patch_to_undo(),
+                library.note_selected_by_undo(),
+                OpenLibrary::undo,
+            ),
+            UndoOrRedo::Redo => (
+                library.patch_to_redo(),
+                library.note_selected_by_redo(),
+                OpenLibrary::redo,
+            ),
         };
-        let Some(patch) = patch else {
+        let Some(patch) = patch.cloned() else {
             return;
         };
         let candidates = self.caret_candidates(&patch, note_of_step, selection_before);
-        let apply = if undoes {
-            OpenLibrary::undo
-        } else {
-            OpenLibrary::redo
-        };
         self.apply_with_layout(&patch, apply);
         self.keep_selection_in_notes_held(candidates, time);
     }

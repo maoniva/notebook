@@ -328,15 +328,18 @@ Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create
   interface model's `NewNote` already did in Phase 1. The New Note button and the keys are one path.
 - **A blank note vanishes when the person leaves it.** After any action that moves the selection out of a note
   into another with no edit but making a note, such as a press, a key that moves the caret, `GoToNote` or
-  `NewNote` from a blank note that is not the last, or a Redo that brings a note back, the interface model looks at the note it left. When that note's
-  blocks are all loaded and hold nothing but whitespace, it gives back `ContentChange::RemoveBlankNote` with an edit
-  that removes the note. The note goes for good: from the note list, the notebook view and, at the next save, the
-  library file, never through Recently Deleted (`docs/design/storage.md`, "Deleted notes"), and with no undo step.
+  `NewNote` from a blank note that is not the last, or a Redo that brings a note back, the interface model looks at
+  the note it left. When that note's blocks are all loaded and hold nothing but whitespace, it gives back
+  `ContentChange::RemoveBlankNote` with an edit that removes the note. The note goes for good: from the note list,
+  the notebook view and, at the next save, the library file, never through Recently Deleted
+  (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note whose blocks the move itself let go of
+  stays (`docs/not-yet.md`).
 - **A notebook's only note stays** while blank, since the selection has no other note to go to.
 - **The undo steps that need it go with it** (`UndoSteps::leave_blank_note`, #692), the step that made it among them.
-  A step that changed it and other notes goes too, with each older step that meets it: both changed the same block
-  or put a block at the same place in a note, or one added or removed a note the other changed. Every other step
-  stays. So Undo after a blank note vanishes goes on to the latest step that can still be made.
+  A step that changed it and other notes goes too, with each older step that meets a step let go of: both changed
+  the same block, one puts a block where the other left one, or one added or removed a note the other changed. So
+  does a step whose Undo would leave a note with no block, as when a step let go of removed the note's other blocks.
+  Every other step stays. So Undo after a blank note vanishes goes on to the latest step that can still be made.
 - **Redo stays.** When text was undone in the note, one Redo brings the note back with the text of the first step
   undone there. A note made and left with nothing typed in it leaves no step, and what could be redone before it was
   made can be redone again.

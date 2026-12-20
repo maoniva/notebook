@@ -1,0 +1,59 @@
+# A deletion across two notes can no longer be undone once one of them is deleted with Delete Note. The step that added
+# the only block left in the other note goes with it, so Undo leaves the note that block, and what is typed afterwards
+# is saved.
+
+note
+  body "Tea"
+note
+  body "Eggs"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row 2
+press keys for move to line end
+press keys for split block
+type "Milk"
+expect note 2 blocks body "Eggs", body "Milk"
+refresh
+wait 400 ms
+refresh
+click list row 1
+press keys for move to line start
+press keys for move right
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line start
+press keys for delete backward
+expect note 1 blocks body "T"
+expect note 2 blocks body "Milk"
+refresh
+wait 400 ms
+refresh
+right click list row "T"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+expect note count 1
+expect note 1 blocks body "Milk"
+
+press keys for undo
+expect ignored
+expect note count 1
+expect note 1 blocks body "Milk"
+type "More "
+expect note 1 blocks body "More Milk"
+wait 1000 ms
+expect saves saved, saved
+
+launch again
+refresh
+expect note 1 blocks body "More Milk"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

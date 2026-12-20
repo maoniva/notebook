@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 
 use host_contract::{EventOutcome, HostRequest, HostTime, ScrollerMove, ServiceRequest};
 use notebook_drawing::BlockLayout;
-use notebook_editing::LoadedRun;
+use notebook_editing::{LoadedRun, UndoOrRedo};
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, ContentChange, InterfaceModel, LoadedNotebook, NamedAction,
     NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextInputChange, ToolbarShowing,
@@ -309,8 +309,11 @@ impl NotebookShell {
             }
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
-            ContentChange::Undo | ContentChange::Redo => {
-                self.undo_or_redo(&change, before.model.selection(), time);
+            ContentChange::Undo => {
+                self.undo_or_redo(UndoOrRedo::Undo, before.model.selection(), time);
+            }
+            ContentChange::Redo => {
+                self.undo_or_redo(UndoOrRedo::Redo, before.model.selection(), time);
             }
             ContentChange::SetWrittenDay { note, day } => {
                 let time = self.last_event_time;

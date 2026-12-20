@@ -1,5 +1,7 @@
+use std::collections::HashMap;
+
 use notebook_editing::{
-    Edit, PlannedEdit, StepJoining, UndoSteps, WrittenBlock, apply_patch, plan_edit,
+    Edit, Patch, PlannedEdit, StepJoining, UndoSteps, WrittenBlock, apply_patch, plan_edit,
 };
 use notebook_model::{BlockId, Formats, NoteBlock, Time};
 
@@ -457,7 +459,12 @@ fn left_blank(steps: &mut UndoSteps, left: u8, blocks_now: &[NoteBlock]) {
     let removal = Edit::RemoveNote { note: note(left) };
     let planned =
         plan_edit(&removal, whole_run(blocks_now), caret(1, "a", 0)).expect("a note removed");
-    steps.leave_blank_note(note(left), &planned, Some(note(1)));
+    steps.leave_blank_note(
+        note(left),
+        &planned,
+        Some(note(1)),
+        &HashMap::from([(note(1), 1)]),
+    );
 }
 
 fn made_note_2(steps: &mut UndoSteps, blocks_now: &mut Vec<NoteBlock>) {
@@ -577,11 +584,84 @@ fn a_character_redone_can_be_undone_once_deleted() {
     );
 }
 
+fn recorded_on(steps: &mut UndoSteps, put: &[NoteBlock], taken: &[NoteBlock]) {
+    let removed = |other: &[NoteBlock], blocks: &[NoteBlock]| {
+        let stays = |block: BlockId| other.iter().any(|put| put.block.id() == block);
+        let ids = blocks.iter().map(|taken| taken.block.id());
+        ids.filter(|&block| !stays(block)).collect()
+    };
+    let patch = |put: &[NoteBlock], taken: &[NoteBlock]| Patch {
+        put: put.to_vec(),
+        remove: removed(put, taken),
+        ..Patch::unchanged(caret(1, "", 0))
+    };
+    let planned = PlannedEdit {
+        patch: patch(put, taken),
+        inverse: patch(taken, put),
+    };
+    steps.record(planned, StepJoining::Alone, at(0));
+}
+
+#[test]
+fn a_step_to_redo_that_would_leave_a_note_with_no_block_is_forgotten_with_another_note() {
+    let mut steps = UndoSteps::default();
+    let eggs = blocks(&[written((1, 1, 0x10), BODY, "Eggs")]);
+    let milk_and_tea = blocks(&[
+        written((1, 2, 0x20), BODY, "Milk"),
+        written((2, 3, 0x10), BODY, "Tea"),
+    ]);
+    recorded_on(&mut steps, &milk_and_tea, &[]);
+    recorded_on(&mut steps, &[], &eggs);
+    steps.undone();
+    steps.undone();
+
+    steps.forget_note(note(2), &HashMap::from([(note(1), 1)]));
+
+    assert_eq!(steps.step_to_redo(), None);
+}
+
+#[test]
+fn a_step_that_takes_a_block_out_of_a_note_that_holds_another_is_kept_when_another_note_is_forgotten()
+ {
+    let mut steps = UndoSteps::default();
+    let milk = blocks(&[written((1, 2, 0x20), BODY, "Milk")]);
+    let eggs_and_tea = blocks(&[
+        written((1, 1, 0x10), BODY, "Eggs"),
+        written((2, 3, 0x10), BODY, "Tea"),
+    ]);
+    recorded_on(&mut steps, &milk, &[]);
+    recorded_on(&mut steps, &[], &eggs_and_tea);
+
+    steps.forget_note(note(2), &HashMap::from([(note(1), 2)]));
+
+    let kept = steps.step_to_undo().expect("the step that put Milk");
+    assert_eq!(texts(&kept.patch.put), [(id(2), "Milk")]);
+}
+
+#[test]
+fn a_step_that_puts_a_block_back_where_a_forgotten_step_freed_the_place_is_kept() {
+    let mut steps = UndoSteps::default();
+    let eggs = blocks(&[written((1, 1, 0x10), BODY, "Eggs")]);
+    let milk_from_another_device = blocks(&[written((1, 2, 0x10), BODY, "Milk")]);
+    let milk_and_tea = blocks(&[
+        written((1, 2, 0x10), BODY, "Milk"),
+        written((2, 3, 0x10), BODY, "Tea"),
+    ]);
+    recorded_on(&mut steps, &[], &eggs);
+    steps.cut_at_remote_change(&[WrittenBlock::Put(&milk_from_another_device[0])], &[]);
+    recorded_on(&mut steps, &[], &milk_and_tea);
+
+    steps.forget_note(note(2), &HashMap::from([(note(1), 1)]));
+
+    let kept = steps.step_to_undo().expect("the step that removed Eggs");
+    assert_eq!(texts(&kept.inverse.put), [(id(1), "Eggs")]);
+}
+
 #[test]
 fn a_character_typed_and_deleted_leaves_no_step_though_another_note_was_forgotten_between() {
     let mut steps = UndoSteps::default();
     steps.record(changed(1, "", "a"), StepJoining::Typing, at(0));
-    steps.forget_note(note(2));
+    steps.forget_note(note(2), &HashMap::from([(note(1), 1)]));
     steps.record(changed(1, "a", ""), StepJoining::Deleting, at(600));
 
     assert_eq!(steps.step_to_undo(), None);
@@ -606,7 +686,7 @@ fn a_character_typed_and_deleted_leaves_no_step_though_a_later_step_was_forgotte
     in_another_note.patch.put[0].note = note(2);
     in_another_note.inverse.put[0].note = note(2);
     steps.record(in_another_note, StepJoining::Alone, at(0));
-    steps.forget_note(note(2));
+    steps.forget_note(note(2), &HashMap::from([(note(1), 1)]));
     steps.record(changed(1, "a", ""), StepJoining::Deleting, at(600));
 
     assert_eq!(steps.step_to_undo(), None);

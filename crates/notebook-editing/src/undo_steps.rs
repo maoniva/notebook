@@ -1,12 +1,11 @@
-use std::borrow::Borrow;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 
 use crate::PlannedEdit;
-use crate::steps_let_go::let_go_of_steps_on;
-use crate::undo_step::UndoStep;
+use crate::steps_let_go::StepsLetGo;
+use crate::undo_step::{UndoOrRedo, UndoStep};
 
 const PAUSE_THAT_ENDS_A_STEP: Duration = Duration::from_millis(500);
 
@@ -101,12 +100,6 @@ impl DoneStep {
             step,
             made_latest_again: false,
         }
-    }
-}
-
-impl Borrow<UndoStep> for DoneStep {
-    fn borrow(&self) -> &UndoStep {
-        &self.step
     }
 }
 
@@ -284,13 +277,19 @@ impl UndoSteps {
 
     /// Lets go of the steps that could no longer be undone or redone once `note` leaves the notebook with no undo
     /// step, as a note deleted from the note list does: each step that changes it, and each older one, or later one
-    /// to redo, that changes the same block as such a step, puts a block at the same place in a note, or changes a note
-    /// that one of the two adds or removes, since it was recorded on what that step changed. Every other step is
-    /// still whole, and stays.
-    pub fn forget_note(&mut self, note: NoteId) {
+    /// to redo, that meets a step let go of, since it was recorded on what that step changed: both change the same
+    /// block, one puts a block where the other left one, or one changes a note the other adds or removes. A step that
+    /// would leave a note with no block goes too, since a step let go of removed the note's other blocks. Every other
+    /// step is still whole, and stays. `block_counts` says how many blocks each note still in the notebook holds.
+    pub fn forget_note(&mut self, note: NoteId, block_counts: &HashMap<NoteId, u64>) {
         self.undone_before_latest.clear();
-        self.let_go_of_done_on(note);
-        let_go_of_steps_on(note, &mut self.undone);
+        self.let_go_of_done_on(note, block_counts);
+        let mut let_go = StepsLetGo::once_gone(note, UndoOrRedo::Redo, block_counts);
+        let mut kept: Vec<UndoStep> = (self.undone.drain(..).rev())
+            .filter(|step| !let_go.takes(step))
+            .collect();
+        kept.reverse();
+        self.undone = kept;
     }
 
     /// Lets go of the steps that could no longer be undone once `note`, which is blank, is removed by `removal` with
@@ -305,6 +304,7 @@ impl UndoSteps {
         note: NoteId,
         removal: &PlannedEdit,
         went_to: Option<NoteId>,
+        block_counts: &HashMap<NoteId, u64>,
     ) {
         let brings_back = UndoStep {
             patch: removal.inverse.clone(),
@@ -324,7 +324,7 @@ impl UndoSteps {
             .done
             .back()
             .is_some_and(|done| done.step.makes_note(note));
-        if !self.let_go_of_done_on(note) {
+        if !self.let_go_of_done_on(note, block_counts) {
             return;
         }
         let undone_before = std::mem::take(&mut self.undone_before_latest);
@@ -333,10 +333,20 @@ impl UndoSteps {
         }
     }
 
-    fn let_go_of_done_on(&mut self, note: NoteId) -> bool {
-        let mut done = Vec::from(std::mem::take(&mut self.done));
-        let lets_go_of_latest = let_go_of_steps_on(note, &mut done);
-        self.done = done.into();
+    fn let_go_of_done_on(&mut self, note: NoteId, block_counts: &HashMap<NoteId, u64>) -> bool {
+        let mut let_go = StepsLetGo::once_gone(note, UndoOrRedo::Undo, block_counts);
+        let Some(latest) = self.done.pop_back() else {
+            return false;
+        };
+        let lets_go_of_latest = let_go.takes(&latest.step);
+        let mut kept = VecDeque::with_capacity(self.done.len() + 1);
+        kept.extend((!lets_go_of_latest).then_some(latest));
+        for done in self.done.drain(..).rev() {
+            if !let_go.takes(&done.step) {
+                kept.push_front(done);
+            }
+        }
+        self.done = kept;
         if lets_go_of_latest {
             self.end_step();
         }
