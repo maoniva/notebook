@@ -24,7 +24,7 @@ ticket extends this one format with the steps and expectations it needs. The run
   a driven window. `livetree task drive` runs every script on
   Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
   abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
-  such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, nor a
+  such as `appearance changes to dark`, `window grows never`, `window enters full screen` or `platform starts dragging the selection`, nor a
   script whose scene asks for `reduced motion`, since a real window's platform decides those itself, nor one whose
   scene says `test host only`. A script on a
   page of the kit's controls and a script of several devices run only on the test host too; `run_script_on` says
@@ -393,6 +393,7 @@ drawing every image again leaves each behaviour checked.
 | Step | Meaning |
 |---|---|
 | `window grows on either side`, `window grows on the right only`, `window grows never` | The host reports from now on that it can widen its window on either side, only on the right, as on Wayland, or not at all, as while maximised: a `StateChanged` with `window_growth` changed. Only the test host can. |
+| `window enters full screen`, `window leaves full screen` | The window of `host macos desktop` goes into full screen, where its title bar covers nothing, its own buttons are gone from the app area and it cannot grow, or comes out and has them again: a `StateChanged`. The app area keeps its size, which `app area` changes. Only the test host can. |
 | `widest app area <w>` | From now on the test host widens its app area for a growth the app asks for only up to `w` pixels, as a screen's width bounds a window's. Only the test host can. |
 
 | Expectation | What it checks |
@@ -403,6 +404,7 @@ drawing every image again leaves each behaviour checked.
 | `expect strip offset <x>` | With a finger, how far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook view fills the screen, to a hundredth: the width with the notes sidebar open, 0 with neither and -0.6 of the width with the info sidebar open. It fails where the sidebars lie beside the notebook view. |
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
+| `expect window chrome opacities <o>, ...` | The opacities of the window's own buttons and edge the app asked the host for since the last such expectation (`SetWindowChromeOpacity`), in order, each from 0 to 1 to a hundredth; `expect window chrome opacities none` when there were none. The host draws both, so no frame shows them. |
 | `expect opacity of <region> <o>, ...` | How opaque each chrome region named is drawn now, from 0 to 1 to a hundredth: `notes sidebar`, `info sidebar`, `notes sidebar button` or `info sidebar button` (`docs/design/sidebars.md`, "When chrome fades"). A closed sidebar reads the level it would show at. It fails on a host whose pointer is a finger, which has no sidebars yet. |
 
 ### The menu bar

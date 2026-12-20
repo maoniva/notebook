@@ -22,8 +22,8 @@ Every length is in pixels of the app area, which do not depend on the screen's d
   Today it is the whole app area's width up to 592: the longest text width, 544, and a side margin of 24 twice
   (`notebook-drawing`'s `LONGEST_TEXT_WIDTH` and `SIDE_MARGIN`).
 - **Progress**: how far a sidebar is open, from 0, closed, to 1, open.
-- **Chrome**: the sidebars, with their headers, and the two buttons that open them. The toolbar is not chrome: its
-  own rules are in `docs/design/toolbar.md`.
+- **Chrome**: the sidebars, with their headers, the two buttons that open them, and the window chrome. The
+  toolbar is not chrome: its own rules are in `docs/design/toolbar.md`.
 - **Arrangement**: which of two ways the three parts are laid out, beside one another on the desktop or as the
   strip on a phone.
 
@@ -720,7 +720,7 @@ Actions without a name carry what a control or a gesture made:
 
 ## When chrome fades
 
-Chrome fades only under the `Beside` arrangement. It has four regions, each drawn at one of three levels.
+Chrome fades only under the `Beside` arrangement. It has five regions, each drawn at one of three levels.
 
 | Region | What it holds |
 |---|---|
@@ -728,6 +728,7 @@ Chrome fades only under the `Beside` arrangement. It has four regions, each draw
 | The info sidebar | The sidebar |
 | The notes sidebar's button | |
 | The info sidebar's button | |
+| The window chrome | The group the platform draws over the app area, such as the Mac's three, with the window's edge |
 
 | Level | Opacity | Takes the pointer's presses |
 |---|---|---|
@@ -736,8 +737,14 @@ Chrome fades only under the `Beside` arrangement. It has four regions, each draw
 | Full | 1 | yes |
 
 A region goes from the level it is drawn at to its new one over 400 ms, easing in and out, from the opacity it is
-drawn at when the level changes again part way. The Mac's own window buttons follow the same rule in the Swift
-app; #138 builds that or leaves it a row in `docs/not-yet.md`.
+drawn at when the level changes again part way. It starts at the event that changed its level, however long the app
+was at rest before.
+
+The window's own buttons follow the rules of the sidebars' buttons (#689), and are under the pointer anywhere in the
+rectangle the host reports for the group. The platform draws them, so the app asks the host for their opacity at each
+frame of a fade, with `SetWindowChromeOpacity`, and the host gives the window's edge the same. Where the host reports no
+such buttons the region is full: in full screen the Mac shows its buttons only at the screen's top under the pointer.
+Going into full screen it is full at once, and coming out it fades to its level.
 
 `ChromeShowing` in the model holds three things: `hidden`, `resting`, and the set of sidebars shown in full. A
 region's level is the first of these that holds:

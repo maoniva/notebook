@@ -93,6 +93,10 @@ type " Edited."
 wait 800 ms
 expect saves refused
 
+# The chrome finishes fading to rest after the first scroll, since the clock stands still while the steps repeat.
+scroll 10 lines up
+wait 400 ms
+refresh
 repeat until no frame, scroll 10 lines up, refresh
 expect blocks loaded from note 1 block 1 to note 40 block 1
 

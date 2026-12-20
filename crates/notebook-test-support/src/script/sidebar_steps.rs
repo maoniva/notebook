@@ -11,6 +11,10 @@ use crate::script::words::Values;
 pub enum SidebarStep {
     /// The host reports that it can grow its window on these sides from now on.
     WindowGrowth(WindowGrowth),
+    /// The window goes into full screen.
+    EnterFullScreen,
+    /// The window comes out of full screen.
+    LeaveFullScreen,
     /// The widest the app area may grow to when the app asks.
     WidestAppArea(f32),
     /// Where a sidebar shows and how far it is open.
@@ -28,6 +32,8 @@ pub enum SidebarStep {
     ExpectLeastWindowSize(Size),
     /// The growths of the window the app asked for since the last such expectation, each its left and its right.
     ExpectWindowGrowths(Vec<(f32, f32)>),
+    /// The opacities of the window's own buttons and edge the app asked for since the last such expectation.
+    ExpectWindowChromeOpacities(Vec<f32>),
     /// How opaque each named chrome region is drawn now.
     ExpectChromeOpacities(Vec<(ChromeRegion, f32)>),
 }
@@ -58,6 +64,12 @@ pub const SIDEBAR_STEPS: &[(&str, ReadStep)] = &[
         let growth = values.one_of("on either side, on the right only or never", GROWTHS)?;
         Ok(Step::Sidebar(SidebarStep::WindowGrowth(growth)))
     }),
+    ("window enters full screen", |_| {
+        Ok(Step::Sidebar(SidebarStep::EnterFullScreen))
+    }),
+    ("window leaves full screen", |_| {
+        Ok(Step::Sidebar(SidebarStep::LeaveFullScreen))
+    }),
     ("widest app area", |values| {
         Ok(Step::Sidebar(SidebarStep::WidestAppArea(
             values.number("a width in pixels")?,
@@ -83,6 +95,10 @@ pub const SIDEBAR_STEPS: &[(&str, ReadStep)] = &[
         )))
     }),
     ("expect window growths", read_window_growths),
+    (
+        "expect window chrome opacities",
+        read_window_chrome_opacities,
+    ),
     ("expect opacity of", read_chrome_opacities),
 ];
 
@@ -100,6 +116,12 @@ fn read_chrome_opacities(values: &mut Values) -> Result<Step, String> {
         }
         values.exactly(",")?;
     }
+}
+
+fn read_window_chrome_opacities(values: &mut Values) -> Result<Step, String> {
+    values
+        .list_or_none(|values| values.number("an opacity from 0 to 1"))
+        .map(|opacities| Step::Sidebar(SidebarStep::ExpectWindowChromeOpacities(opacities)))
 }
 
 fn read_sidebar_shown(values: &mut Values, sidebar: Sidebar) -> Result<Step, String> {
@@ -121,22 +143,15 @@ fn rect(values: &mut Values) -> Result<Rect, String> {
 }
 
 fn read_window_growths(values: &mut Values) -> Result<Step, String> {
-    let mut growths = Vec::new();
-    if values.next_is("none") {
-        values.exactly("none")?;
-        return Ok(Step::Sidebar(SidebarStep::ExpectWindowGrowths(growths)));
-    }
-    loop {
-        let left = values.number("pixels on the left")?;
-        values.exactly("left")?;
-        let right = values.number("pixels on the right")?;
-        values.exactly("right")?;
-        growths.push((left, right));
-        if !values.next_is(",") {
-            return Ok(Step::Sidebar(SidebarStep::ExpectWindowGrowths(growths)));
-        }
-        values.exactly(",")?;
-    }
+    values
+        .list_or_none(|values| {
+            let left = values.number("pixels on the left")?;
+            values.exactly("left")?;
+            let right = values.number("pixels on the right")?;
+            values.exactly("right")?;
+            Ok((left, right))
+        })
+        .map(|growths| Step::Sidebar(SidebarStep::ExpectWindowGrowths(growths)))
 }
 
 /// A rectangle as a script writes it, to a hundredth of a pixel.

@@ -79,6 +79,7 @@ pub struct ScriptRun {
     clipboard: ScriptClipboard,
     text_input_requests: Vec<String>,
     window_growths: Vec<(f32, f32)>,
+    window_chrome_opacities: Vec<f32>,
     fingers_at: Option<Point>,
     sync: Option<DeviceSync>,
     scripted_sync: Option<ScriptedSync>,
@@ -160,6 +161,7 @@ impl ScriptRun {
             clipboard: ScriptClipboard::default(),
             text_input_requests: Vec::new(),
             window_growths: Vec::new(),
+            window_chrome_opacities: Vec::new(),
             fingers_at: None,
             sync,
             scripted_sync,
@@ -211,6 +213,11 @@ impl ScriptRun {
         self.window_growths
             .extend(requests.iter().filter_map(|request| match request {
                 HostRequest::GrowWindow { left, right, .. } => Some((*left, *right)),
+                _ => None,
+            }));
+        self.window_chrome_opacities
+            .extend(requests.iter().filter_map(|request| match request {
+                HostRequest::SetWindowChromeOpacity(opacity) => Some(*opacity),
                 _ => None,
             }));
         self.requests.extend(requests);

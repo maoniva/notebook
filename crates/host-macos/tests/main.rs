@@ -5,6 +5,7 @@ mod macos_keys;
 #[cfg(target_os = "macos")]
 mod macos_pasteboard;
 mod macos_scroll_passing;
+mod macos_window_chrome;
 mod macos_window_growing;
 mod macos_window_moving;
 mod scroller_host_requests;

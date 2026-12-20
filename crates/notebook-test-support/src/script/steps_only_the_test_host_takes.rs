@@ -10,8 +10,8 @@ impl Step {
     /// Whether only the test host can take the step, so that a script with it is not run on a driven window
     /// (`docs/design/driving-a-host.md`). The step is one of these:
     ///
-    /// - It tells the app what a real platform decides itself: the platform's appearance, how far the window can grow
-    ///   and the widest app area, a choice from the menu bar, and a selection the platform drags. A driven window
+    /// - It tells the app what a real platform decides itself: the platform's appearance, how far the window can grow,
+    ///   the widest app area, the window's going into full screen and out of it, a choice from the menu bar, and a selection the platform drags. A driven window
     ///   cannot make the platform decide these on a script's word.
     /// - It is a scripted sync engine's: a remote change or a status the engine sends. A driven window runs the
     ///   app's own engine.
@@ -24,7 +24,12 @@ impl Step {
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(InputStep::Appearance(_) | InputStep::MouseLeaveOrCancel(..))
-            | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
+            | Self::Sidebar(
+                SidebarStep::WindowGrowth(_)
+                | SidebarStep::WidestAppArea(_)
+                | SidebarStep::EnterFullScreen
+                | SidebarStep::LeaveFullScreen,
+            )
             | Self::MenuBar(MenuBarStep::Choose(_))
             | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. })
             | Self::Sync(SyncStep::RemoteChangePutsText { .. } | SyncStep::EngineSendsStatus(_)) => {

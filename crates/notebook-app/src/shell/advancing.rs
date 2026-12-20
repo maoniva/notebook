@@ -10,6 +10,7 @@ impl NotebookShell {
     pub(super) fn advance_to(&mut self, time: HostTime) {
         self.advance_sidebars(time);
         self.advance_chrome(time);
+        self.ask_for_window_chrome_opacity();
         self.advance_notebook_view_scrolling(time);
         self.scroll_while_selecting(time);
         part_timing::time_step(LOAD_AROUND_VIEWPORT, || self.load_around_viewport(time));

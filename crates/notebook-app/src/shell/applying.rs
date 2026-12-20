@@ -365,7 +365,7 @@ impl NotebookShell {
         self.follow_note_order(before.model.note_order(), time);
         self.follow_search_text(before.model.search_text());
         self.follow_note_list_shows(before.model.note_list_shows(), time);
-        self.follow_chrome();
+        self.advance_chrome(time);
         self.start_text_input();
     }
 
