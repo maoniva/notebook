@@ -107,13 +107,6 @@ impl Settings {
         self.in_effect_in(Some(notebook))
     }
 
-    /// Every setting in effect where no notebook is open yet: the library's value, else the default, read into its
-    /// range.
-    #[must_use]
-    pub fn in_effect_in_library(&self) -> SettingsInEffect {
-        self.in_effect_in(None)
-    }
-
     /// Whether `holder` holds a value of `setting` of its own, stored or as a change not settled holds it, which the
     /// lookup reads before the next step's.
     #[must_use]
@@ -121,7 +114,10 @@ impl Settings {
         may_hold(holder, setting) && self.holder_value(holder, setting).is_some()
     }
 
-    fn in_effect_in(&self, notebook: Option<NotebookId>) -> SettingsInEffect {
+    /// Every setting in effect in a notebook, as [`Settings::in_effect`] gives them, or where no notebook is open
+    /// yet: the library's value, else the default, read into its range.
+    #[must_use]
+    pub fn in_effect_in(&self, notebook: Option<NotebookId>) -> SettingsInEffect {
         let value = |setting: &Setting| self.value_in_effect(notebook, setting);
         let number = |setting: &Setting| match value(setting) {
             SettingValue::Number(number) => number,

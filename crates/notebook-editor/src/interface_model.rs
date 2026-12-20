@@ -462,7 +462,7 @@ impl InterfaceModel {
             setting @ (Action::SetSetting { .. }
             | Action::ClearSetting { .. }
             | Action::KeepSettingOnThisDevice { .. }) => {
-                setting_changes::give(setting, &mut applying)
+                setting_changes::give_setting_change(setting, &mut applying)
             }
             Action::ShowChrome
             | Action::RestChrome

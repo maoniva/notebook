@@ -31,7 +31,7 @@ impl NotebookShell {
             return brought_blocks;
         };
         let laying_out = if self.view.is_none() {
-            if self.text_size_of_notebook_shown_differs() {
+            if self.take_text_size_of_notebook_shown() {
                 self.layouts.clear();
             }
             LayingOut::EveryLoadedBlock

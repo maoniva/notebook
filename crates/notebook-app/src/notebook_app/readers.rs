@@ -341,15 +341,15 @@ impl NotebookApp {
         self.shell().text_size()
     }
 
-    /// The same app, reading `default_text_size` as the platform's size of body text, which a library and a notebook
+    /// The same app, reading `body_text_size` as the platform's size of body text, which a library and a notebook
     /// with no text size of their own lay out at and the key for the default text size goes back to, in place of the
     /// one the host reports (`Preferences::body_text_size`).
     ///
     /// A script is written at the text size its literals were worked out at, so this is how it keeps them whatever
     /// the platform's size.
     #[must_use]
-    pub fn with_default_text_size(self, default_text_size: u16) -> Self {
-        self.changed(|shell| shell.with_default_text_size(default_text_size))
+    pub fn with_default_text_size(self, body_text_size: u16) -> Self {
+        self.changed(|shell| shell.with_default_text_size(body_text_size))
     }
 
     /// How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out

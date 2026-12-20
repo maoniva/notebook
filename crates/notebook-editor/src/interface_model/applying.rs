@@ -47,11 +47,9 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         self.notebook.settings()
     }
 
-    /// Gives back a change to the settings, for the app to make; it is never an undo step. Taken, as every change of
-    /// a setting is.
-    pub fn change_setting(&mut self, change: SettingChange) -> bool {
+    /// Gives back a change to the settings, for the app to make; it is never an undo step.
+    pub fn change_setting(&mut self, change: SettingChange) {
         self.setting_changes.push(change);
-        true
     }
 
     /// Asks for `read` first, unless it was made.

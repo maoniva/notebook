@@ -621,9 +621,8 @@ what it depends on:
   not taken; the shell puts the dragged list item back. `ShowEditMenu` ends no composition, reads nothing and keeps
   the typing format, as the toolbar's more control did. `ContentChange::JoinLatestUndoSteps` and
   `Ask::EndPlatformComposing` come with composing.
-- **The text size.** The model is made with the text size and `TextSizeSteps`, the sizes and the default, since the
-  theme's sizes live in `notebook-drawing`. `ChangeTextSize` asks nothing; the shell follows the new size, laying out
-  anew and telling text input then. Phase 4.1 (#783) took the text size out of the model; see "Settings" below.
+- **The text size.** `ChangeTextSize` asks nothing; the shell follows a new size, laying out anew and telling text
+  input then. Since Phase 4.1 (#783) the size is a setting, not a field of the model ("Settings" below).
 - **The toolbar with a mouse (#99).** `Press` holds the rules for a press: a primary press that leaves a caret hides
   the toolbar and one that selects characters leaves it as it was, and a secondary press puts a caret there and
   shows it. `PointerSelecting` gives `ShowToolbar` for a secondary press inside a selection that holds characters,

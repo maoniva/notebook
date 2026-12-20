@@ -77,12 +77,7 @@ impl NotebookShell {
         let Some(settings) = self.library.settings() else {
             return self.text_size.in_effect;
         };
-        notebook
-            .map_or_else(
-                || settings.in_effect_in_library(),
-                |notebook| settings.in_effect(notebook),
-            )
-            .text_size
+        settings.in_effect_in(notebook).text_size
     }
 
     pub(super) fn change_settings(
@@ -107,7 +102,7 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn text_size_of_notebook_shown_differs(&mut self) -> bool {
+    pub(super) fn take_text_size_of_notebook_shown(&mut self) -> bool {
         let shown = self
             .model
             .current_notebook()

@@ -7,9 +7,10 @@
 //! loaded blocks.
 //!
 //! [`InterfaceModel`] is the interface model: the selection with its caret goal, the typing format, whether the
-//! toolbar shows, the text size, window focus and an input method's [`Composition`]. [`InterfaceModel::apply`] is
-//! the one way to change it: it applies an [`Action`] over a [`LoadedNotebook`], planning the edits the action makes,
-//! and gives back the changes to the content and what to ask of the host, or the blocks to read first.
+//! toolbar shows, window focus and an input method's [`Composition`]. [`InterfaceModel::apply`] is the one way to
+//! change it: it applies an [`Action`] over a [`LoadedNotebook`], planning the edits the action makes, and gives back
+//! the changes to the content, the changes to the settings, such as the text size the keys for it step, and what to
+//! ask of the host, or the blocks to read first.
 //!
 //! Typing has its meaning here too: [`InputText`] is the input text the platform's text input queries, the blocks
 //! joined by `"\n"`, and maps its offsets to text positions and back; [`typed_pieces`] turns replaced text into text

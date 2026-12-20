@@ -6,7 +6,12 @@ use super::{Action, InterfaceModel, LoadedNotebook};
 use crate::actions::TextSizeChange;
 use crate::caret_movement::SelectionWithCaretGoal;
 
-pub fn give(action: Action, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
+/// Gives back the change to the settings `action` names, as `SetSetting`, `ClearSetting` and
+/// `KeepSettingOnThisDevice` do, and says whether it named one.
+pub fn give_setting_change(
+    action: Action,
+    applying: &mut Applying<'_, impl LoadedNotebook>,
+) -> bool {
     let change = match action {
         Action::SetSetting {
             holder,
@@ -25,7 +30,8 @@ pub fn give(action: Action, applying: &mut Applying<'_, impl LoadedNotebook>) ->
         }
         _ => return false,
     };
-    applying.change_setting(change)
+    applying.change_setting(change);
+    true
 }
 
 impl InterfaceModel {
@@ -34,9 +40,6 @@ impl InterfaceModel {
         change: TextSizeChange,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> bool {
-        self.selection = self
-            .selection
-            .map(|selection| SelectionWithCaretGoal::new(selection.selection()));
         let Some(settings) = applying.settings() else {
             return true;
         };
@@ -44,31 +47,33 @@ impl InterfaceModel {
         let holder = notebook_holder
             .filter(|&holder| settings.holds_value(holder, &TEXT_SIZE))
             .unwrap_or(SettingsHolder::Library);
-        let in_effect = self.current_notebook.map_or_else(
-            || settings.in_effect_in_library(),
-            |notebook| settings.in_effect(notebook),
-        );
-        let text_size = i64::from(in_effect.text_size);
-        let stepped = match change {
-            TextSizeChange::Larger => text_size + 1,
-            TextSizeChange::Smaller => text_size - 1,
-            TextSizeChange::Default => {
-                return applying.change_setting(SettingChange::Clear {
-                    holder,
-                    setting: &TEXT_SIZE,
-                });
-            }
-        };
-        if TEXT_SIZE
-            .number_range()
-            .is_some_and(|range| range.contains(&stepped))
-        {
-            applying.change_setting(SettingChange::Set {
+        let range = TEXT_SIZE.number_range().unwrap_or(i64::MIN..=i64::MAX);
+        let text_size = i64::from(settings.in_effect_in(self.current_notebook).text_size)
+            .clamp(*range.start(), *range.end());
+        let setting_change = match change {
+            TextSizeChange::Larger => Some(text_size + 1),
+            TextSizeChange::Smaller => Some(text_size - 1),
+            TextSizeChange::Default => None,
+        }
+        .map_or(
+            Some(SettingChange::Clear {
                 holder,
                 setting: &TEXT_SIZE,
-                value: SettingValue::Number(stepped),
-                settled: true,
-            });
+            }),
+            |stepped| {
+                range.contains(&stepped).then_some(SettingChange::Set {
+                    holder,
+                    setting: &TEXT_SIZE,
+                    value: SettingValue::Number(stepped),
+                    settled: true,
+                })
+            },
+        );
+        if let Some(setting_change) = setting_change {
+            self.selection = self
+                .selection
+                .map(|selection| SelectionWithCaretGoal::new(selection.selection()));
+            applying.change_setting(setting_change);
         }
         true
     }

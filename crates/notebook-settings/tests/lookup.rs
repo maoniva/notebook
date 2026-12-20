@@ -338,7 +338,7 @@ fn where_no_notebook_is_open_the_librarys_value_is_in_effect() {
         )],
         &[],
     );
-    let in_effect = settings.in_effect_in_library();
+    let in_effect = settings.in_effect_in(None);
     assert_eq!(in_effect.text_size, 32);
     assert_eq!(in_effect.text_width, 544);
 }
