@@ -65,8 +65,12 @@ impl InterfaceModel {
                 return Ok(true);
             }
             self.end_composition(applying)?;
+            self.replace_range(over, text, applying)?;
+            return Ok(true);
         }
-        self.replace_range(over, text, applying)?;
+        if self.replace_range(over, text, applying)? {
+            self.start_list_at_typed_marker(text, applying)?;
+        }
         Ok(true)
     }
 
