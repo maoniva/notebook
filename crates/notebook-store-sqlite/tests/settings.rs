@@ -7,17 +7,12 @@ use notebook_model::{
 use notebook_store::{ChangeNumber, ContentId, Save, StorageAnswer, StorageRequest};
 use rusqlite::Connection;
 
-use crate::support::{Asker, CREATED, fixed_id, new_library, notebook_id, notebook_save};
+use crate::support::{
+    Asker, CREATED, fixed_id, new_library, notebook_id, notebook_save, read_settings,
+};
 
 const LIBRARY_SETTINGS_KIND: i64 = 3;
 const NOTEBOOK_KIND: i64 = 0;
-
-fn read_settings(asker: &mut Asker) -> StoredSettings {
-    match asker.ask(StorageRequest::ReadSettings) {
-        Ok(StorageAnswer::Settings(stored)) => stored,
-        other => panic!("reading the settings answers with them, not {other:?}"),
-    }
-}
 
 fn save_settings(asker: &mut Asker, settings: SettingWrites) {
     let save = Save {
@@ -63,7 +58,7 @@ fn synced_writes(rows: Vec<SyncedSettingRow>) -> SettingWrites {
     }
 }
 
-fn queue_rows_by_kind_id_and_number(path: &Path) -> Vec<(i64, Vec<u8>, i64)> {
+pub fn queue_rows_by_kind_id_and_number(path: &Path) -> Vec<(i64, Vec<u8>, i64)> {
     let connection = Connection::open(path).expect("the file opens");
     let mut statement = connection
         .prepare(
@@ -414,4 +409,22 @@ fn reading_the_change_queue_passes_over_the_librarys_settings() {
         .map(|change| (change.id, change.change_number.0))
         .collect::<Vec<_>>();
     assert_eq!(read, [(ContentId::Notebook(notebook_id()), 1)]);
+}
+
+#[test]
+fn a_notebooks_synced_value_changed_again_queues_its_notebook_again() {
+    let (path, mut asker) = library_with_a_notebook();
+    let notebook = SettingsHolder::Notebook(notebook_id());
+    save_settings(
+        &mut asker,
+        synced_writes(vec![synced(notebook, "font", "", None, 1)]),
+    );
+    save_settings(
+        &mut asker,
+        synced_writes(vec![synced(notebook, "font", "", Some(2), 2)]),
+    );
+    assert_eq!(
+        queue_rows_by_kind_id_and_number(&path),
+        [(NOTEBOOK_KIND, notebook_bytes(notebook_id()), 3)]
+    );
 }

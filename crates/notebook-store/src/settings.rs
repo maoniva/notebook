@@ -7,8 +7,8 @@ use crate::database::{Database, Row, Value};
 use crate::error::StoreError;
 use crate::rows::{bad_row, id_value, optional_id, text, time, time_value};
 
-/// Every row of the three tables of settings, a notebook named by its id, each table in the order of its holder,
-/// the library first, then of its name and platform.
+/// Every row of the three tables of settings, a notebook named by its id, each table with the library's rows first,
+/// then each notebook's in the order the file made the notebooks, each holder's by name and then platform.
 pub fn read_settings(database: &mut impl Database) -> Result<StoredSettings, StoreError> {
     let synced = database
         .run(
@@ -85,8 +85,6 @@ pub fn write_settings(
     Ok(())
 }
 
-const HOLDER_ROW: &str = "(SELECT notebook_row FROM notebooks WHERE id = :notebook)";
-
 fn holder_source(holder: SettingsHolder) -> (&'static str, Vec<(&'static str, Value)>) {
     match holder {
         SettingsHolder::Library => ("SELECT NULL AS notebook_row", vec![]),
@@ -102,7 +100,10 @@ fn put_synced(database: &mut impl Database, row: &SyncedSettingRow) -> Result<()
     values.extend([
         (":setting", Value::Text(row.entry.setting.clone())),
         (":platform", Value::Text(row.entry.platform.clone())),
-        (":value", optional_value(row.entry.value.as_ref())),
+        (
+            ":value",
+            stored_optional_setting_value(row.entry.value.as_ref()),
+        ),
         (":changed", time_value(row.entry.changed)),
     ]);
     database.run(
@@ -122,7 +123,7 @@ fn put_device(database: &mut impl Database, row: &DeviceSettingRow) -> Result<()
     let (source, mut values) = holder_source(row.holder);
     values.extend([
         (":setting", Value::Text(row.setting.clone())),
-        (":value", value(&row.value)),
+        (":value", stored_setting_value(&row.value)),
     ]);
     database.run(
         &format!(
@@ -141,17 +142,16 @@ fn remove_device(
     holder: SettingsHolder,
     setting: &str,
 ) -> Result<(), StoreError> {
-    let setting = (":setting", Value::Text(setting.to_owned()));
-    match holder {
-        SettingsHolder::Library => database.run(
-            "DELETE FROM device_settings WHERE notebook_row IS NULL AND setting = :setting",
-            &[setting],
-        )?,
-        SettingsHolder::Notebook(notebook) => database.run(
-            &format!("DELETE FROM device_settings WHERE notebook_row = {HOLDER_ROW} AND setting = :setting"),
-            &[(":notebook", id_value(notebook.id())), setting],
-        )?,
-    };
+    let (source, mut values) = holder_source(holder);
+    values.push((":setting", Value::Text(setting.to_owned())));
+    database.run(
+        &format!(
+            "DELETE FROM device_settings WHERE setting = :setting \
+             AND EXISTS (SELECT 1 FROM ({source}) AS holder \
+                 WHERE holder.notebook_row IS device_settings.notebook_row)"
+        ),
+        &values,
+    )?;
     Ok(())
 }
 
@@ -190,13 +190,13 @@ fn optional_setting_value(row: &Row, column: usize) -> Result<Option<SettingValu
     }
 }
 
-fn value(setting_value: &SettingValue) -> Value {
+fn stored_setting_value(setting_value: &SettingValue) -> Value {
     match setting_value {
         SettingValue::Number(number) => Value::Integer(*number),
         SettingValue::Text(text) => Value::Text(text.clone()),
     }
 }
 
-fn optional_value(setting_value: Option<&SettingValue>) -> Value {
-    setting_value.map_or(Value::Null, value)
+fn stored_optional_setting_value(setting_value: Option<&SettingValue>) -> Value {
+    setting_value.map_or(Value::Null, stored_setting_value)
 }

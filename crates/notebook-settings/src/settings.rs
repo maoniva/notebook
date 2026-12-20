@@ -17,7 +17,7 @@ use crate::in_effect::{
     APPEARANCE_MODE_CHOICES, FONT_CHOICES, NOTE_DATE_SHOWN_CHOICES, SettingsInEffect, choice_named,
 };
 use crate::reading::read_into_range;
-use crate::rows::SettingsDeviceFacts;
+use crate::settings_platform::SettingsDeviceFacts;
 
 const LEAST_STEP_AFTER_REPLACED: Duration = Duration::from_millis(1);
 
@@ -49,8 +49,9 @@ pub enum SettingChange {
     /// Keeps a setting on this device, copying into a device value of each holder that may hold the setting, as
     /// stored so that a value from a newer build survives, its stored synced value that the lookup reads for this
     /// device: the one under no platform, or under this device's settings platform for a setting of the reach each
-    /// platform. A holder with no such value loses any device value it had. Lifting the flag removes the setting's device values. A change not settled
-    /// stays held and read first. A setting of the reach this device is never kept.
+    /// platform. A holder with no such value loses any device value it had. Lifting the flag removes the setting's
+    /// device values. A change not settled stays held and read first. A setting of the reach this device is never
+    /// kept.
     KeepOnThisDevice {
         /// The setting.
         setting: &'static Setting,

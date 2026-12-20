@@ -19,7 +19,11 @@ fn library_text_size(stored: &StoredSettings) -> Option<u32> {
             return None;
         };
         (row.holder == SettingsHolder::Library && row.setting == TEXT_SIZE.name())
-            .then(|| u32::try_from(text_size).ok())
+            .then(|| {
+                u32::try_from(text_size)
+                    .ok()
+                    .filter(|text_size| *text_size > 0)
+            })
             .flatten()
     })
 }

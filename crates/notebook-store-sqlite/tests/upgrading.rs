@@ -2,7 +2,7 @@ use std::path::Path;
 
 use notebook_model::{
     Block, DeviceSettingRow, Kind, NoteOrder, SettingValue, SettingWrites, SettingsHolder,
-    SyncedEntry, SyncedSettingRow, Time,
+    StoredSettings, SyncedEntry, SyncedSettingRow, Time,
 };
 use notebook_store::{
     ChangeNumber, ContentId, NotePart, NoteRequest, Save, SearchRequest, StorageAnswer,
@@ -14,9 +14,10 @@ use crate::library_file::{
     NOTEBOOK_RUST_APPLICATION_ID, header_numbers, open, schema_text, sqlite_file,
 };
 use crate::saved_heights::saved_heights;
+use crate::settings::queue_rows_by_kind_id_and_number;
 use crate::support::{
     Asker, ScratchLibrary, block_id, new_library, note_blocks, note_id, notebook_id,
-    notebook_to_put,
+    notebook_to_put, read_settings,
 };
 
 const VERSION_4: &[u8] = include_bytes!("library-files/version-4.sqlite");
@@ -406,16 +407,6 @@ fn a_library_upgraded_from_version_14_takes_a_dash_and_queues_only_its_block() {
     assert_eq!(block_rows(&path)[3].kind, 6);
 }
 
-fn library_text_size(asker: &mut Asker) -> Vec<DeviceSettingRow> {
-    match asker.ask(StorageRequest::ReadSettings) {
-        Ok(StorageAnswer::Settings(stored)) => {
-            assert_eq!((stored.synced, stored.kept_on_device), (vec![], vec![]));
-            stored.device
-        }
-        other => panic!("reading the settings answers with them, not {other:?}"),
-    }
-}
-
 #[test]
 fn the_upgrade_from_version_15_keeps_a_saved_text_size_as_the_librarys_device_value() {
     let path = library_from(VERSION_15);
@@ -425,12 +416,15 @@ fn the_upgrade_from_version_15_keeps_a_saved_text_size_as_the_librarys_device_va
         .expect("a text size is saved");
     let mut asker = Asker::open(&path);
     assert_eq!(
-        library_text_size(&mut asker),
-        [DeviceSettingRow {
-            holder: SettingsHolder::Library,
-            setting: "text_size".to_owned(),
-            value: SettingValue::Number(19),
-        }]
+        read_settings(&mut asker),
+        StoredSettings {
+            device: vec![DeviceSettingRow {
+                holder: SettingsHolder::Library,
+                setting: "text_size".to_owned(),
+                value: SettingValue::Number(19),
+            }],
+            ..StoredSettings::default()
+        }
     );
     assert_eq!(
         note_texts(&mut asker, 1),
@@ -442,7 +436,7 @@ fn the_upgrade_from_version_15_keeps_a_saved_text_size_as_the_librarys_device_va
 fn the_upgrade_from_version_15_without_a_saved_text_size_holds_no_settings() {
     let path = library_from(VERSION_15);
     let mut asker = Asker::open(&path);
-    assert_eq!(library_text_size(&mut asker), []);
+    assert_eq!(read_settings(&mut asker), StoredSettings::default());
     assert_eq!(
         note_texts(&mut asker, 0),
         ["note 0 block 0", "note 0 block 1", "note 0 block 2"]
@@ -450,15 +444,10 @@ fn the_upgrade_from_version_15_without_a_saved_text_size_holds_no_settings() {
 }
 
 fn queued_kinds_and_numbers(path: &Path) -> Vec<(i64, i64)> {
-    let connection = Connection::open(path).expect("the file opens");
-    let mut statement = connection
-        .prepare("SELECT content_kind, change_number FROM unsynced_changes ORDER BY change_number")
-        .expect("prepared");
-    statement
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-        .expect("read")
-        .collect::<Result<_, _>>()
-        .expect("rows")
+    queue_rows_by_kind_id_and_number(path)
+        .into_iter()
+        .map(|(kind, _, number)| (kind, number))
+        .collect()
 }
 
 #[test]

@@ -9,8 +9,8 @@ mod date_pattern;
 mod declared;
 mod in_effect;
 mod reading;
-mod rows;
 mod settings;
+mod settings_platform;
 
 pub use declared::{
     APPEARANCE_MODE, APPEARANCE_SETTINGS, BLOCK_SPACING, FIRST_LINE_INDENT, FONT, FONT_WEIGHT,
@@ -23,5 +23,5 @@ pub use notebook_model::{
     DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder,
     StoredSettings, SyncedSettingRow,
 };
-pub use rows::{SettingsDeviceFacts, SettingsPlatform};
 pub use settings::{SettingChange, Settings};
+pub use settings_platform::{SettingsDeviceFacts, SettingsPlatform};
