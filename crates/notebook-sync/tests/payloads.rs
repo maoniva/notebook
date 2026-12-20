@@ -196,11 +196,67 @@ fn a_block_payload_that_breaks_a_rule_is_unreadable() {
 fn a_payload_of_a_newer_format_is_told_apart() {
     let (block, _) = hello_block();
     let mut bytes = hex(BLOCK_PAYLOAD);
-    bytes[0] = 2;
+    bytes[0] = 3;
     assert_eq!(
         content_from_payload(block, &bytes),
-        Err(PayloadProblem::NewerFormat(2))
+        Err(PayloadProblem::NewerFormat(3))
     );
+}
+
+fn hello_block_of(kind: Kind) -> (ContentId, Content) {
+    let (id, Content::Block(note_block)) = hello_block() else {
+        unreachable!()
+    };
+    let mut parts = note_block.block.into_parts();
+    parts.kind = kind;
+    let block = Block::new(parts).expect("a block");
+    (
+        id,
+        Content::Block(NoteBlock {
+            note: note_block.note,
+            block,
+        }),
+    )
+}
+
+#[test]
+fn a_dash_is_written_in_format_2_and_a_block_of_every_other_kind_in_format_1() {
+    let payload_of = |format: &str, kind: &str, checked: &str| {
+        hex(&format!(
+            "{format} 0190a4b26c0070008000000000000002 {kind} {checked} 00 0100 80 0b000000 \
+             48656c6c6f20776f726c64 09000000 000000000500000001"
+        ))
+    };
+    for (kind, bytes) in [
+        (Kind::Body, payload_of("01", "00", "00")),
+        (Kind::LargeHeading, payload_of("01", "01", "00")),
+        (Kind::SmallHeading, payload_of("01", "02", "00")),
+        (Kind::Bullet, payload_of("01", "03", "00")),
+        (Kind::Numbered, payload_of("01", "04", "00")),
+        (
+            Kind::Checkbox { checked: false },
+            payload_of("01", "05", "00"),
+        ),
+        (
+            Kind::Checkbox { checked: true },
+            payload_of("01", "05", "01"),
+        ),
+        (Kind::Dash, payload_of("02", "06", "00")),
+    ] {
+        let (id, block) = hello_block_of(kind);
+        assert_eq!(payload(&block), bytes, "{kind:?}");
+        assert_eq!(content_from_payload(id, &bytes), Ok(block), "{kind:?}");
+    }
+}
+
+#[test]
+fn format_2_holds_a_dash_and_nothing_else() {
+    let (block, _) = hello_block();
+    let (note, _) = written_note();
+    let (notebook, _) = journal();
+    assert!(unreadable(block, &with_byte(BLOCK_PAYLOAD, 0, 2)));
+    assert!(unreadable(note, &with_byte(NOTE_PAYLOAD, 0, 2)));
+    assert!(unreadable(notebook, &with_byte(JOURNAL_PAYLOAD, 0, 2)));
 }
 
 #[test]
@@ -238,6 +294,7 @@ fn some_kind() -> impl Strategy<Value = Kind> {
         Just(Kind::LargeHeading),
         Just(Kind::SmallHeading),
         Just(Kind::Bullet),
+        Just(Kind::Dash),
         Just(Kind::Numbered),
         any::<bool>().prop_map(|checked| Kind::Checkbox { checked }),
     ]

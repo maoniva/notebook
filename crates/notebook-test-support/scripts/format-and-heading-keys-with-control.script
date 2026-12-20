@@ -1,8 +1,8 @@
 # Under the Control key convention, as on Linux, the formatting and heading keys are the literal keys pressed here,
 # so a wrong binding fails this script: Ctrl+B, Ctrl+I and Ctrl+U for bold, italic and underline, Shift+Ctrl+X and
 # Shift+Ctrl+H for strikethrough and highlight, Shift+Ctrl+1, 2 and 0 for the large heading, the small heading and
-# body, and Shift+Ctrl+8, 9 and L for a bullet, a numbered item and a checkbox. Shift+Ctrl+1 is pressed as the `!` a
-# US layout types for it. The keys that select are pressed by their actions; `format-and-heading-keys-with-command`
+# body, and Shift+Ctrl+8, 7, 9 and L for a bullet, a dash, a numbered item and a checkbox. Shift+Ctrl+1 is pressed as
+# the `!` a US layout types for it. The keys that select are pressed by their actions; `format-and-heading-keys-with-command`
 # is the same under the Command key convention.
 
 note
@@ -54,6 +54,9 @@ expect note 1 blocks body "Lunch with Sam on March 14 at noon." strikethrough 0 
 press key shift control "8"
 expect handled
 expect note 1 blocks bullet "Lunch with Sam on March 14 at noon." strikethrough 0 to 5 underline 6 to 10 italic 11 to 14 highlight 15 to 23 bold 30 to 34
+press key shift control "7"
+expect handled
+expect note 1 blocks dash "Lunch with Sam on March 14 at noon." strikethrough 0 to 5 underline 6 to 10 italic 11 to 14 highlight 15 to 23 bold 30 to 34
 press key shift control "9"
 expect handled
 expect note 1 blocks numbered "Lunch with Sam on March 14 at noon." strikethrough 0 to 5 underline 6 to 10 italic 11 to 14 highlight 15 to 23 bold 30 to 34

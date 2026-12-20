@@ -1,0 +1,26 @@
+# A dash is dragged by its list marker as a bullet is, its child block with it, and one Undo puts it back. The note is
+# four items of 26 + 8 pixels, laid out as in `drag-list-item`.
+
+note
+  dash "Apples"
+  dash "Bread"
+  dash indent 1 "Rye"
+  dash "Cheese"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 225 259 293 327
+move pointer to 144 272
+expect pointer shape grab
+press at 144 272
+move pointer to 144 340
+expect pointer shape grabbing
+refresh
+expect lifted item drawn at 128 327
+release at 144 340
+expect note 1 blocks dash "Apples", dash "Cheese", dash "Bread", dash indent 1 "Rye"
+press keys for undo
+expect note 1 blocks dash "Apples", dash "Bread", dash indent 1 "Rye", dash "Cheese"
+repeat until no frame, wait 100 ms, refresh

@@ -248,7 +248,7 @@ fn plan_join(
 const fn kind_after_split(kind: Kind) -> Kind {
     match kind {
         Kind::Checkbox { .. } => Kind::Checkbox { checked: false },
-        Kind::Bullet | Kind::Numbered => kind,
+        Kind::Bullet | Kind::Dash | Kind::Numbered => kind,
         Kind::Body | Kind::LargeHeading | Kind::SmallHeading => Kind::Body,
     }
 }

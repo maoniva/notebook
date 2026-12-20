@@ -103,6 +103,6 @@ fn draws_no_glyphs(app: &NotebookApp, block: BlockId) -> bool {
         return false;
     };
     let block = &note_block.block;
-    let marked = matches!(block.kind(), Kind::Bullet | Kind::Numbered);
+    let marked = matches!(block.kind(), Kind::Bullet | Kind::Dash | Kind::Numbered);
     block.is_section_break() || (block.text().is_empty() && !marked)
 }

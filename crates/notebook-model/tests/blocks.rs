@@ -211,9 +211,9 @@ fn a_body_block_whose_whole_text_is_one_of_the_four_marks_is_a_section_break() {
     let others =
         ["**", "****", " ***", "*** ", "..", "·", ""].map(|text| section_break(Kind::Body, text));
     assert_eq!(others, [false; 7]);
-    let other_kinds =
-        [Kind::LargeHeading, Kind::Bullet, Kind::Numbered].map(|kind| section_break(kind, "***"));
-    assert_eq!(other_kinds, [false; 3]);
+    let other_kinds = [Kind::LargeHeading, Kind::Bullet, Kind::Dash, Kind::Numbered]
+        .map(|kind| section_break(kind, "***"));
+    assert_eq!(other_kinds, [false; 4]);
 }
 
 #[test]
@@ -226,12 +226,13 @@ fn a_kind_has_one_pair_of_stored_numbers_and_refuses_any_other() {
         ((4, 0), Kind::Numbered),
         ((5, 0), Kind::Checkbox { checked: false }),
         ((5, 1), Kind::Checkbox { checked: true }),
+        ((6, 0), Kind::Dash),
     ];
     for ((kind, checked), expected) in pairs {
         assert_eq!(Kind::from_stored_numbers(kind, checked), Some(expected));
         assert_eq!(expected.stored_numbers(), (kind, checked));
     }
-    for (kind, checked) in [(6, 0), (0, 1), (5, 2)] {
+    for (kind, checked) in [(7, 0), (0, 1), (5, 2), (6, 1)] {
         assert_eq!(Kind::from_stored_numbers(kind, checked), None);
     }
 }

@@ -235,11 +235,13 @@ fn indent_after(numbers: &mut SeededNumbers, kind: Kind, previous_indent: Option
         return 0;
     };
     match kind {
-        Kind::Bullet | Kind::Numbered | Kind::Checkbox { .. } => match numbers.number_from(1, 10) {
-            1..=4 => (previous_indent + 1).min(Indent::DEEPEST),
-            5..=7 => previous_indent,
-            _ => previous_indent.saturating_sub(1),
-        },
+        Kind::Bullet | Kind::Dash | Kind::Numbered | Kind::Checkbox { .. } => {
+            match numbers.number_from(1, 10) {
+                1..=4 => (previous_indent + 1).min(Indent::DEEPEST),
+                5..=7 => previous_indent,
+                _ => previous_indent.saturating_sub(1),
+            }
+        }
         Kind::Body if numbers.chance(1, 3) => previous_indent,
         Kind::Body | Kind::LargeHeading | Kind::SmallHeading => 0,
     }

@@ -1,6 +1,7 @@
-# The newest note of the small generated library holds every kind and every format: headings, body text, a section
-# break, bullets, numbered items, checkbox list items checked and unchecked, at several indents, and bold, italic,
-# underline, strikethrough and highlight. The library opens at it, and the app area is tall enough to show it whole.
+# The newest note of the small generated library holds every kind but the dash, and every format: headings, body text,
+# a section break, bullets, numbered items, checkbox list items checked and unchecked, at several indents, and bold,
+# italic, underline, strikethrough and highlight. The library opens at it, and the app area is tall enough to show it
+# whole.
 
 library small
 host linux desktop
