@@ -347,6 +347,36 @@ fn the_hit_kind_is_the_topmost_view_s_under_the_point_and_the_background_outside
     assert_eq!(app.hit_kind(Point::new(150.0, 150.0)), HitKind::Background);
 }
 
+fn sidebar_with_a_button(_: &Values) -> View<Action> {
+    column((column((button("Inner")
+        .style(BUTTON_STYLE)
+        .on_press(Action::PressedInner),))
+    .hit_kind(HitKind::Control)
+    .bare_paper()
+    .style(sized(100.0, 200.0)),))
+}
+
+#[test]
+fn a_view_s_own_surface_marked_bare_paper_is_bare_though_it_is_a_control_and_a_button_on_it_is_not()
+{
+    let mut app = started_app(sidebar_with_a_button, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    assert!(!app.is_bare_paper(Point::new(10.0, 10.0)));
+    assert!(app.is_bare_paper(Point::new(50.0, 150.0)));
+    assert_eq!(app.hit_kind(Point::new(50.0, 150.0)), HitKind::Control);
+    assert!(app.is_bare_paper(Point::new(150.0, 150.0)));
+}
+
+#[test]
+fn a_view_that_takes_presses_is_no_bare_paper() {
+    let mut app = started_app(pressed_inside, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    assert!(!app.is_bare_paper(Point::new(30.0, 30.0)));
+    assert!(!app.is_bare_paper(Point::new(150.0, 150.0)));
+}
+
 fn overlapped(values: &Values) -> View<Action> {
     column((
         column(())

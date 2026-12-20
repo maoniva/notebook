@@ -6,8 +6,8 @@
 # Each note view is at least as tall as the viewport, so the second note starts at 601, and the viewport opens
 # there, at the end of the notebook. The body block wraps after offset 65.
 #
-# This is `arrow-keys-by-line` on macOS, whose title bar covers a band 32 pixels tall at the top of the app area: a
-# caret revealed at the viewport's top shows below the band, so the viewport offsets after such a move are 32 less.
+# This is `arrow-keys-by-line` on macOS, whose title bar covers a band 66 pixels tall at the top of the app area: a
+# caret revealed at the viewport's top shows below the band, so the viewport offsets after such a move are 66 less.
 
 note
   large heading "Groceries"
@@ -27,22 +27,22 @@ expect caret at note 2 block 1 offset 13
 press keys for move up
 expect handled
 expect caret at note 1 block 3 offset 11
-expect viewport offset 305
+expect viewport offset 271
 refresh
-expect block tops 277 337 867
+expect block tops 219 277 337 867
 
 press keys for move up
 expect caret at note 1 block 2 offset 78
-expect viewport offset 271
+expect viewport offset 237
 press keys for move up
 expect caret at note 1 block 2 offset 13
-expect viewport offset 245
+expect viewport offset 211
 press keys for move up
 expect caret at note 1 block 1 offset 8
-expect viewport offset 205
+expect viewport offset 171
 press keys for move up
 expect caret at note 1 block 1 offset 0
-expect viewport offset 205
+expect viewport offset 171
 press keys for move down
 expect caret at note 1 block 2 offset 13
 
@@ -63,4 +63,4 @@ expect caret at note 1 block 2 offset 109
 press keys for move up
 expect caret at note 1 block 2 offset 65
 refresh
-expect caret drawn at 651 32
+expect caret drawn at 651 66

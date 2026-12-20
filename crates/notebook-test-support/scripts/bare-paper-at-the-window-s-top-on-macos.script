@@ -1,0 +1,29 @@
+# The macOS window has no title bar to drag, so its host moves the window by a drag from bare paper in the top 32 points
+# and asks the app where that is. Text scrolled under the title bar is not bare, the paper on either side of it is,
+# though a press there places the caret as one on the text does: the window is 1200 wide and the text in its middle 544,
+# from 328 to 872, with the notes sidebar's 250 beside it. An open sidebar's own surface is bare too, and its buttons,
+# its edge and the sidebars' own buttons are not.
+library small
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+launch again with the viewport anchor saved at note 2 block 2, 5 pixels below the viewport top
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect hit kind at 500 15 text
+expect no bare paper at 329 15
+expect no bare paper at 871 15
+expect hit kind at 900 15 text
+expect bare paper at 327 15
+expect bare paper at 873 15
+expect bare paper at 1100 15
+
+expect hit kind at 150 15 control
+expect bare paper at 150 15
+expect no bare paper at 101 26
+expect no bare paper at 196 26
+expect no bare paper at 228 26
+expect no bare paper at 250 15
+expect no bare paper at 1167 26

@@ -316,6 +316,12 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
         })
     }
 
+    fn is_bare_paper(&self, point: Point) -> Option<bool> {
+        let opened = self.opened.borrow();
+        let dialog = opened.as_ref().filter(|dialog| dialog.is_open())?;
+        Some(!dialog.panel_contains(point))
+    }
+
     fn text_input_content_type(&self) -> Option<InputContentType> {
         self.opened
             .borrow()

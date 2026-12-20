@@ -156,8 +156,8 @@ impl SidePanelsPlace {
     }
 
     /// Where the button of `side` lies: at the top of the area, inset from its edge, and, where the platform draws the
-    /// window's own buttons over the area, level with them, the left one beside them. It does not move with the
-    /// sidebar.
+    /// window's own buttons over the area, level with them, the left one beside them and the right one as far from the
+    /// right edge as they are from the left. It does not move with the sidebar.
     #[must_use]
     pub fn button_place(self, side: SidebarSide) -> Rect {
         self.state.with(|state| state.button_place(side))

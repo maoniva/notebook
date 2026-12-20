@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use host_contract::{PointerButton, PointerPhase};
 use objc2::DefinedClass;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
@@ -9,10 +8,10 @@ use objc2_foundation::{NSArray, NSAttributedString, NSPoint, NSRange, NSRect};
 
 use super::HostContentView;
 use crate::host_input::{self, KeyRoute, Typing};
-use crate::key_presses::{PlatformKey, modifiers_of_flags};
+use crate::key_presses::PlatformKey;
 use crate::text_input_client::{
-    app_point_from_screen, app_point_from_window, attributed_text, clauses_of, first_rect,
-    ns_range, screen_rect, text_of, utf16_range,
+    app_point_from_screen, attributed_text, clauses_of, first_rect, ns_range, screen_rect, text_of,
+    utf16_range,
 };
 use host_apple::{MarkedText, Utf16Document, Utf16Range};
 
@@ -58,18 +57,6 @@ impl HostContentView {
                 host_input::release_key(host, &mut running.keys, key, now);
             }
         });
-    }
-
-    pub(super) fn send_mouse(
-        &self,
-        event: &NSEvent,
-        phase: PointerPhase,
-        button: Option<PointerButton>,
-    ) {
-        let position = app_point_from_window(self, event.locationInWindow());
-        let modifiers = modifiers_of_flags(event.modifierFlags().bits());
-        let mouse = host_input::mouse_event(phase, button, position, modifiers);
-        let _ = self.with_host(|host, now| host.send_pointer(mouse, now));
     }
 
     pub(super) fn insert_text(&self, string: &AnyObject, replacement_range: NSRange) {

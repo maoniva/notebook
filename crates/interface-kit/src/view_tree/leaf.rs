@@ -183,6 +183,13 @@ pub trait Leaf<A>: 'static {
         None
     }
 
+    /// Whether only paper lies under `point`, in its own coordinates, for the host to move the window by; `None` leaves
+    /// the answer to the view. By default it follows [`Leaf::hit_kind`]: bare where that is [`HitKind::Background`],
+    /// not where it is another kind, and `None` where it is.
+    fn is_bare_paper(&self, point: Point) -> Option<bool> {
+        self.hit_kind(point).map(|kind| kind == HitKind::Background)
+    }
+
     /// What it types, for a leaf that holds a text input document: the kit starts the host's text input with it
     /// while the leaf has the keyboard's focus.
     fn text_input_content_type(&self) -> Option<InputContentType> {

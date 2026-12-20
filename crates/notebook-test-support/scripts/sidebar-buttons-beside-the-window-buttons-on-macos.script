@@ -1,8 +1,9 @@
-# On the Mac the window's own buttons sit over the app area, at 9 9, 60 by 14, as the macOS host reports them for a
-# window with the standard title bar. The sidebars' buttons, 28 by 26, sit level with them, centred on their height,
-# at 9 + (14 - 26) / 2 = 3 from the top: the notes sidebar's 8 to the right of them, at 9 + 60 + 8 = 77, and the info
-# sidebar's 12 from the right edge, at 1200 - 12 - 28 = 1160. They stay there while the sidebars open and close, and
-# a click there toggles the sidebar.
+# On the Mac the window's own buttons sit over the app area, at 19 19, 60 by 14, as the macOS host reports them for its
+# window with an empty toolbar in the unified style. The sidebars' buttons, 28 by 26, sit level with them, centred on
+# their height, at 19 + (14 - 26) / 2 = 13 from the top: the notes sidebar's 8 to the right of them, at
+# 19 + 60 + 8 = 87, and the info sidebar's as far from the right edge as the close button is from the left, at
+# 1200 - 19 - 28 = 1153. The notes sidebar's header buttons are level with them, New Note ending 8 in from the
+# sidebar's edge. They stay there while the sidebars open and close, and a click there toggles the sidebar.
 library small
 host macos desktop
 app area 1200 by 800
@@ -11,24 +12,26 @@ sidebars at first launch of the app
 
 refresh
 expect notes sidebar shown 0 0 250 by 800 progress 1
-expect button "Show Notes Sidebar" at 77 3, 28 by 26
+expect button "Show Notes Sidebar" at 87 13, 28 by 26
 expect button "Show Notes Sidebar" is on
-expect button "Show Info Sidebar" at 1160 3, 28 by 26
+expect button "Show Info Sidebar" at 1153 13, 28 by 26
 expect button "Show Info Sidebar" is plain
+expect button "New Note" at 214 13, 28 by 26
+expect menu button "Note Order" at 182 13, 28 by 26
 
-click at 91 16
+click at 101 26
 expect handled
 wait 1000 ms
 refresh
 expect notes sidebar shown 0 0 0 by 800 progress 0
-expect button "Show Notes Sidebar" at 77 3, 28 by 26
+expect button "Show Notes Sidebar" at 87 13, 28 by 26
 expect button "Show Notes Sidebar" is plain
 
-click at 1174 16
+click at 1167 26
 expect handled
 wait 1000 ms
 refresh
 expect info sidebar shown 970 0 230 by 800 progress 1
-expect button "Show Info Sidebar" at 1160 3, 28 by 26
+expect button "Show Info Sidebar" at 1153 13, 28 by 26
 expect button "Show Info Sidebar" is on
-expect button "Show Notes Sidebar" at 77 3, 28 by 26
+expect button "Show Notes Sidebar" at 87 13, 28 by 26

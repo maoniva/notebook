@@ -39,6 +39,7 @@ mod focus_at_start;
 mod following;
 mod frame_parts;
 mod held_presses;
+mod hit_kinds;
 mod hovering;
 mod leaf_events;
 mod leaf_hover;
@@ -462,11 +463,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        self.tree
-            .topmost_open_overlay()
-            .and_then(|overlay| overlay.hit_kind_at(point))
-            .or_else(|| self.tree.hit_kind_at(point))
-            .unwrap_or(HitKind::Background)
+        self.topmost_hit_kind(point)
+    }
+
+    fn is_bare_paper(&self, point: Point) -> bool {
+        self.topmost_bare_paper(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

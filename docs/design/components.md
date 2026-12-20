@@ -541,6 +541,9 @@ app area's size.
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
   default.
+- `App::is_bare_paper` is answered the same way (#688). A view is bare where its hit kind is the background, and not
+  where it has another kind or takes presses. `bare_paper()` makes a view's own surface bare whatever its hit kind, as a
+  sidebar's is, and a leaf may answer for itself (`is_bare_paper`), as the notebook view and a dialog do.
 - As built (#328): `KitApp` holds one `KeyboardFocus`, whose main control is the root view, by its name with part 0, and
   whose stops are the views' and leaves' descriptions in tree order. Tab from a main control that
   is not described moves as from any control but the text area, and Tab with no stop to move to is not

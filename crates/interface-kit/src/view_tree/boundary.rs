@@ -93,6 +93,10 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
         self.inner.hit_kind(point)
     }
 
+    fn is_bare_paper(&self, point: Point) -> Option<bool> {
+        self.inner.is_bare_paper(point)
+    }
+
     fn text_input_content_type(&self) -> Option<InputContentType> {
         self.inner.text_input_content_type()
     }
@@ -255,8 +259,7 @@ impl<B: 'static> View<B> {
                 .on_secondary_press
                 .map(|on_press| secondary_press_across(on_press, map)),
             description: self.description,
-            hit_kind: self.hit_kind,
-            hit_kind_throughout: self.hit_kind_throughout,
+            hit: self.hit,
             out_of_reach: self.out_of_reach,
             paste_control_look: self.paste_control_look,
             shown_when: self
