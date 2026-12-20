@@ -218,14 +218,15 @@ fn cut_redo(undone: &mut Vec<UndoStep>, touched: impl Fn(&UndoStep) -> bool) -> 
 ///
 /// A step whose edits cancel out is dropped, and the steps that could be redone before it are back. So are the two
 /// steps of a single character typed or composed and then deleted, a letter with its accents or an emoji of several
-/// code points among them. Longer text typed and then deleted stays two steps, since Undo brings the text back, and so do a
-/// Return taken back and a character deleted and then typed again.
+/// code points among them, when no step was cancelled, undone or redone in between. Longer text typed and then
+/// deleted, in one edit or letter by letter, can be brought back by Undo, but for a last letter dropped so. A Return
+/// taken back and a character deleted and then typed again stay two steps.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UndoSteps {
     done: VecDeque<UndoStep>,
     undone: Vec<UndoStep>,
     open_step: Option<OpenStep>,
-    undone_before_latest: Vec<UndoStep>,
+    undone_before_step_recorded_last: Option<Vec<UndoStep>>,
 }
 
 impl UndoSteps {
@@ -234,8 +235,8 @@ impl UndoSteps {
 
     /// Records a planned edit that was applied at `time`, joining it to the open undo step or starting a new one, and
     /// drops the steps that could be redone. When the edit cancels the open step out, or deletes the one character
-    /// the latest step typed, it records nothing: the latest step goes, and the steps that could be redone before it
-    /// are back.
+    /// the step recorded last typed, it records nothing: the latest step goes, and the steps that could be redone
+    /// before it are back.
     pub fn record(&mut self, planned: PlannedEdit, joining: StepJoining, time: Time) {
         let undone_before = std::mem::take(&mut self.undone);
         let step = UndoStep {
@@ -261,7 +262,7 @@ impl UndoSteps {
             earlier => {
                 self.done.extend(earlier);
                 self.done.push_back(step);
-                self.undone_before_latest = undone_before;
+                self.undone_before_step_recorded_last = Some(undone_before);
             }
         }
         if self.done.len() > Self::KEPT {
@@ -285,6 +286,7 @@ impl UndoSteps {
             return false;
         };
         let deletes_the_character_typed = joining == StepJoining::Deleting
+            && self.undone_before_step_recorded_last.is_some()
             && !earlier.adds_or_removes_notes()
             && earlier.puts_in_one_character();
         if !(joins_open_step || deletes_the_character_typed)
@@ -294,7 +296,7 @@ impl UndoSteps {
         }
         self.done.pop_back();
         self.end_step();
-        self.undone = std::mem::take(&mut self.undone_before_latest);
+        self.undone = (self.undone_before_step_recorded_last.take()).unwrap_or_default();
         true
     }
 
@@ -311,7 +313,7 @@ impl UndoSteps {
         if later.adds_or_removes_notes() || earlier.adds_or_removes_notes() {
             return;
         }
-        self.undone_before_latest.clear();
+        self.undone_before_step_recorded_last = None;
         if let (Some(later), Some(earlier)) = (self.done.pop_back(), self.done.pop_back()) {
             let joined = earlier.joined(&later);
             if !joined.changes_nothing() {
@@ -340,7 +342,7 @@ impl UndoSteps {
     /// Records that the step to undo was undone, so Redo can make it again.
     pub fn undone(&mut self) {
         self.end_step();
-        self.undone_before_latest.clear();
+        self.undone_before_step_recorded_last = None;
         if let Some(step) = self.done.pop_back() {
             self.undone.push(step);
         }
@@ -351,7 +353,7 @@ impl UndoSteps {
     /// since it changed no block of theirs. A step that changes it and other notes goes with every step before it,
     /// since those were recorded on blocks that step changed.
     pub fn forget_note(&mut self, note: NoteId) {
-        self.undone_before_latest.clear();
+        self.undone_before_step_recorded_last = None;
         let reaches_others = |step: &UndoStep| {
             let notes = step.notes();
             notes.contains(&note) && notes.len() > 1
@@ -386,7 +388,9 @@ impl UndoSteps {
             changed.iter().any(|block| step.names_block(*block))
                 || step.notes().iter().any(|note| notes.contains(note))
         };
-        cut_redo(&mut self.undone_before_latest, touched);
+        if let Some(undone_before) = self.undone_before_step_recorded_last.as_mut() {
+            cut_redo(undone_before, touched);
+        }
         let redo_cut = cut_redo(&mut self.undone, touched);
         let newest_done = self.done.iter().rposition(touched);
         if let Some(newest) = newest_done {
@@ -396,14 +400,16 @@ impl UndoSteps {
             self.end_step();
         }
         if self.done.is_empty() {
-            self.undone_before_latest.clear();
+            self.undone_before_step_recorded_last = None;
         }
     }
 
     fn holds_already(&self, written: &WrittenBlock<'_>) -> bool {
         let done = self.done.iter().rev().map(|step| &step.patch);
         let undone = self.undone.iter().rev().map(|step| &step.inverse);
-        let undone_before = (self.undone_before_latest.iter().rev()).map(|step| &step.inverse);
+        let undone_before = (self.undone_before_step_recorded_last.iter().flatten())
+            .rev()
+            .map(|step| &step.inverse);
         done.chain(undone)
             .chain(undone_before)
             .find(|patch| patch.names_block(written.id()))
@@ -413,7 +419,7 @@ impl UndoSteps {
     /// Records that the step to redo was made again, so Undo can reverse it.
     pub fn redone(&mut self) {
         self.end_step();
-        self.undone_before_latest.clear();
+        self.undone_before_step_recorded_last = None;
         if let Some(step) = self.undone.pop() {
             self.done.push_back(step);
         }

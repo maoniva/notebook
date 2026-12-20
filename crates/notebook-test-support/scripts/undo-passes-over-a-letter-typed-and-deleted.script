@@ -1,7 +1,8 @@
 # A character typed and deleted changes nothing, so it leaves no undo step, and the next Undo undoes the edit before
 # it. A Redo there was before the character still works. So it is with a character of several code points, such as an
 # emoji with a skin tone or a letter with a combining accent, and with one an input method composed. Several letters
-# typed one by one and deleted stay two steps, so that Undo can bring them back.
+# typed one by one and deleted stay two steps, so that Undo can bring them back, and with a pause after each letter
+# Undo brings back all but the last.
 
 note
   body "Milk"
@@ -51,6 +52,27 @@ press keys for delete backward
 expect note 1 blocks body "Milk"
 press keys for undo
 expect note 1 blocks body "Milkab"
+press keys for undo
+expect note 1 blocks body "Milk"
+
+type " and"
+wait 600 ms
+type "a"
+wait 600 ms
+type "b"
+wait 600 ms
+type "c"
+wait 600 ms
+press keys for delete backward
+press keys for delete backward
+press keys for delete backward
+expect note 1 blocks body "Milk and"
+press keys for undo
+expect note 1 blocks body "Milk andab"
+press keys for undo
+expect note 1 blocks body "Milk anda"
+press keys for undo
+expect note 1 blocks body "Milk and"
 press keys for undo
 expect note 1 blocks body "Milk"
 refresh

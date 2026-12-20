@@ -450,3 +450,52 @@ fn what_a_replacement_put_before_the_text_it_kept_can_be_undone_once_deleted() {
         [[(id(1), "à".to_owned())], [(id(1), "l'à".to_owned())]]
     );
 }
+
+#[test]
+fn letters_typed_with_pauses_and_then_deleted_can_be_undone_but_for_the_last() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "a"), StepJoining::Typing, at(0));
+    steps.record(changed(1, "a", "ab"), StepJoining::Typing, at(600));
+    steps.record(changed(1, "ab", "abc"), StepJoining::Typing, at(1200));
+    steps.record(changed(1, "abc", "ab"), StepJoining::Deleting, at(1800));
+    steps.record(changed(1, "ab", "a"), StepJoining::Deleting, at(2400));
+    steps.record(changed(1, "a", ""), StepJoining::Deleting, at(3000));
+
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [
+            [(id(1), String::new())],
+            [(id(1), "a".to_owned())],
+            [(id(1), "ab".to_owned())],
+            [(id(1), "a".to_owned())],
+        ]
+    );
+}
+
+#[test]
+fn a_character_whose_step_an_undo_exposed_can_be_undone_once_deleted() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "a"), StepJoining::Typing, at(0));
+    steps.record(changed(1, "a", "ab"), StepJoining::Typing, at(600));
+    steps.undone();
+    steps.record(changed(1, "a", ""), StepJoining::Deleting, at(1200));
+
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [[(id(1), String::new())], [(id(1), "a".to_owned())]]
+    );
+}
+
+#[test]
+fn a_character_redone_can_be_undone_once_deleted() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "a"), StepJoining::Typing, at(0));
+    steps.undone();
+    steps.redone();
+    steps.record(changed(1, "a", ""), StepJoining::Deleting, at(600));
+
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [[(id(1), String::new())], [(id(1), "a".to_owned())]]
+    );
+}
