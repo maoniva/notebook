@@ -251,6 +251,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | One reader of a date pattern. `notebook-settings` reads a stored `note_date_format` by the ten codes and the quoting rule of the settings note's "Dates" on its own, to read it into range; the date functions #705 and #707 put in `notebook-model` would then be a second reader, and the settings crate should call theirs. | `notebook-settings` (`date_pattern.rs`), `notebook-model` |
+| Sending the library's settings. A synced value of the library queues content kind 3, and reading the change queue passes over it, so its row waits there until sync sends it. | `notebook-store` (`read_change_queue`), `notebook-sync`, with #196 |
 
 ## The sidebars
 

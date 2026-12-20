@@ -13,8 +13,10 @@ use crate::open_library::OpenNotebook;
 
 mod changes;
 mod removals;
+mod text_size_setting;
 
 use changes::Changes;
+use text_size_setting::text_size_writes;
 
 /// How long after the last edit unsaved blocks are saved.
 pub const SAVE_DELAY: Duration = Duration::from_millis(800);
@@ -210,10 +212,6 @@ impl Saving {
         self.last_edit = Some(time);
     }
 
-    pub const fn take_in_saved_text_size(&mut self, text_size: Option<u32>) {
-        self.saved_text_size = text_size;
-    }
-
     pub const fn note_text_size(&mut self, text_size: u32, time: Time) {
         self.unsaved_text_size = Some((text_size, time));
     }
@@ -339,7 +337,7 @@ impl Saving {
             note_heights: note_heights.clone(),
             viewport_anchor,
             window_place,
-            text_size,
+            settings: text_size.map(text_size_writes).unwrap_or_default(),
             sidebars,
             choices,
             ..content_to_put(&changes, notebook)

@@ -33,7 +33,7 @@ case "$step" in
     cp "$SCENARIO_LIBRARY" "$documents/scenario.sqlite"
     # The scenarios' offsets were worked out at a text size of 13, and on iOS the app opens at 17 when the library
     # holds no text size of the person's, so the copy holds 13.
-    sqlite3 "$documents/scenario.sqlite" "INSERT OR REPLACE INTO saved_text_size (only_row, text_size) VALUES (1, 13)"
+    sqlite3 "$documents/scenario.sqlite" "DELETE FROM device_settings WHERE notebook_row IS NULL AND setting = 'text_size'; INSERT INTO device_settings (notebook_row, setting, value) VALUES (NULL, 'text_size', 13)"
     environment=(SIMCTL_CHILD_NOTEBOOK_SCENARIO=1)
     [ "$mode" = ref ] && environment+=("SIMCTL_CHILD_NOTEBOOK_TEXT_VIEW_REFERENCE=$documents/note.txt")
     [ "$mode" = ref ] && [ -n "${SCENARIO_REFERENCE_ABOVE_KEYBOARD:-}" ] &&

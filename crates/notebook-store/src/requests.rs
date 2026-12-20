@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use notebook_model::{BlockId, ListNumbering, NoteId, NoteOrder, NotebookId, Time};
+use notebook_model::{
+    BlockId, ListNumbering, NoteId, NoteOrder, NotebookId, SettingWrites, StoredSettings, Time,
+};
 
 use crate::remote_change::{RemoteChange, RemoteChangeWritten};
 
@@ -285,8 +287,8 @@ pub struct Save {
     pub viewport_anchor: Option<ViewportAnchorToSave>,
     /// The window's place, when it changed.
     pub window_place: Option<SavedWindowPlace>,
-    /// The text size the person chose on this device, in whole pixels, when it changed.
-    pub text_size: Option<u32>,
+    /// The rows of the settings' tables that the settled changes since the last save wrote.
+    pub settings: SettingWrites,
     /// The sidebars, when they changed.
     pub sidebars: Option<SavedSidebars>,
     /// What the person chose in the sidebars, when it changed.
@@ -315,8 +317,8 @@ pub enum StorageRequest {
     OpenToRead(PathBuf),
     /// Read the window's place on this device.
     ReadWindowPlace,
-    /// Read the text size the person chose on this device.
-    ReadTextSize,
+    /// Read every row of the settings' tables.
+    ReadSettings,
     /// Read the sidebars as this device last had them.
     ReadSidebars,
     /// Read what the person chose in the sidebars on this device.
@@ -348,8 +350,8 @@ pub enum StorageAnswer {
     Opened,
     /// The window's place, or `None` when none is saved.
     WindowPlace(Option<SavedWindowPlace>),
-    /// The text size the person chose on this device, in whole pixels. `None` when they never changed it.
-    TextSize(Option<u32>),
+    /// Every row of the settings' tables, a notebook named by its id.
+    Settings(StoredSettings),
     /// The sidebars as this device last had them.
     Sidebars(SavedSidebars),
     /// What the person chose in the sidebars on this device, or `None` when they never changed any of it.

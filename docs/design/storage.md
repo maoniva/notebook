@@ -419,26 +419,23 @@ the note is laid out.
 `environment_row` has no `ON DELETE` action on purpose: dropping an environment first clears these two columns in
 the same transaction, and forgetting to would fail loudly instead of leaving half a pair.
 
-### `saved_text_size`
+### The settings' tables
 
-```sql
-CREATE TABLE saved_text_size (
-    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
-    text_size INTEGER NOT NULL CHECK (text_size > 0)
-) STRICT;
-```
+`synced_settings`, `device_settings` and `settings_kept_on_device` hold the settings' values (#185, library file
+version 16). Their SQL, its triggers and why each column is there are in `docs/design/settings.md`, "Tables"; this
+note says how storage reads and writes them.
 
-The text size a person chose on this device (`GLOSSARY.md`). Like the viewport anchor it is the person's own state
-on one device, not content, so it is in a table of its own that sync will leave alone. A library file is one
-device's copy of the library, so the table holds at most one row, and none until the person first changes the size.
-
-| Column | Why |
-|---|---|
-| `only_row` | Makes a second row impossible, so reading the size needs no rule for choosing between two. |
-| `text_size` | The size of body text, in whole pixels. Which sizes a person can choose is the app's rule, not storage's: a size the app no longer offers is still read back, and the app takes the nearest one it offers. |
-
-The size is not a column of `layout_environments`: that table holds every environment a note height was measured
-in, and the size the person chose is one value that holds whether or not anything was measured in it.
+- **One read.** `StorageRequest::ReadSettings` answers every row of the three tables as `StoredSettings`, a notebook
+  named by its id, each table in the order of its holder, the library first, then of its name and platform.
+- **A save writes them.** `Save::settings` carries the rows the settled changes since the last save wrote, as
+  `SettingWrites`, and the save writes them in its transaction (step 7 of "Writing a save").
+- **A notebook the file does not hold** has no value written: its row number is selected from `notebooks`, so a
+  value of a notebook removed meanwhile is dropped, never written as the library's.
+- **The text size** the person chose on this device is the library's device value `text_size`, a row of
+  `device_settings` with a null holder, which replaced `saved_text_size` (version 4 to 15). None means the person
+  never changed the size.
+- **The row types** (`StoredSettings`, `SettingWrites` and their rows) are in `notebook-model`, since
+  `notebook-settings` and `notebook-store` are both at layer 1 and neither depends on the other.
 
 ### `saved_window_places`
 
@@ -1238,8 +1235,10 @@ The steps run in this order, each for its reason:
    have been resized since launch, and heights laid out in the new width are as true as any. Adding it may drop the
    environment used longest ago, with its heights.
 6. **Save the viewport anchor**, with `INSERT OR REPLACE`. Last, for the same reason.
-7. **Save the text size**, with `INSERT OR REPLACE INTO saved_text_size (only_row, text_size) VALUES (1, :text_size)`.
-   It refers to nothing, so its place is free; it goes last with the other state of the person's own.
+7. **Write the settings' rows**, a synced value with `ON CONFLICT (ifnull(notebook_row, 0), setting, platform) DO
+   UPDATE`, a device value with `ON CONFLICT (ifnull(notebook_row, 0), setting) DO UPDATE` or a `DELETE`, and a
+   setting kept on this device with an insert or a `DELETE`. Before the notebooks are removed in step 11, which takes
+   a removed notebook's values with it.
 8. **Save the window's place**, with `INSERT OR REPLACE` into row 1. It touches no other table, so its place
    in the order does not matter.
 9. **Save the choices**, with `INSERT OR REPLACE` into row 1, turning the current notebook's id into its row number
@@ -1344,12 +1343,12 @@ Only one connection writes, so a `TRUNCATE` checkpoint never waits for a reader.
 `notebook-store-sqlite` shows the log emptied once the thread is idle, and, with the thread held by part work while
 40 saves of about 1 MiB queue behind it, the log growing past the idle limit and never far past 16 MiB.
 
-## Reading the text size
+## Reading the settings
 
 The launch read lays out in a text layout environment, and the text size is part of it, so the app needs the saved
-size before it can ask for the launch read. It asks for it right after opening the file, without waiting:
-`SELECT text_size FROM saved_text_size`, one row or none. None means the person never changed the size, and the
-app uses its default.
+size before it can ask for the launch read. It asks for the settings right after opening the file, without waiting:
+`ReadSettings`, every row of the three tables of settings, tens of rows. The library's device value `text_size` is the
+size; none means the person never changed it, and the app uses its default.
 
 ### When the app waits
 
@@ -1357,7 +1356,7 @@ Nothing waits on the storage thread except by choice (ADR 0008, ADR 0012). The s
 the host whenever it sends a reply (`docs/design/host-contract.md`, "Wakes from another thread"), so the app takes a
 reply in when it comes, and waits only where it cannot act until it has the answer:
 
-- **`notebook-app` sends without waiting** when it is made (opening the file, reading the text size and reading the
+- **`notebook-app` sends without waiting** when it is made (opening the file, reading the settings and reading the
   window's place).
 - **At launch.** It waits for the window's place when the host asks where to open the window, which is before the
   host makes it, and for the text size when the host starts it and reports the app area's size; it then sends the
@@ -1460,7 +1459,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). `16` added the settings' tables, moved the saved text size into `device_settings` and dropped `saved_text_size`, and let the change queue hold content kind 3 ("The settings' tables"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1621,7 +1620,7 @@ with nothing queued.
 
 ```sql
 CREATE TABLE unsynced_changes (
-    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 2),
+    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 3),
     id BLOB NOT NULL CHECK (length(id) = 16),
     change_number INTEGER NOT NULL,
     PRIMARY KEY (content_kind, id)
@@ -1638,8 +1637,8 @@ INSERT INTO unsynced_change_numbers (only_row) VALUES (1);
 
 | Column | Why |
 |---|---|
-| `content_kind` | 0 a notebook, 1 a note, 2 a block, fixed forever |
-| `id` | The notebook's, note's or block's id |
+| `content_kind` | 0 a notebook, 1 a note, 2 a block, 3 the library's settings (version 16), fixed forever |
+| `id` | The notebook's, note's or block's id, or 16 zero bytes for the library's settings, since the library has one |
 | `change_number` | The number of its latest change; the counter in `unsynced_change_numbers` never goes back, so a number is never given twice |
 | `unsynced_changes_in_order` | The queue is read oldest first, a page after a number, and a page would otherwise sort the whole queue: after joining it holds every notebook, note and block. Its numbers are unique, so the index is too, and a second row with one number would be a fault |
 
@@ -1671,8 +1670,13 @@ END;
 - **Every write path queues**, a save's puts and removals, a block that a save moves by removing its row and putting
   it again, and the rows that `ON DELETE CASCADE` removes with a note or a notebook, whose `DELETE` triggers SQLite
   runs too ("Triggers").
-- **What a device keeps for itself queues nothing**: saved heights, layout environments, viewport anchors, the text
-  size, the window's place, the sidebars and the choices.
+- **What a device keeps for itself queues nothing**: saved heights, layout environments, viewport anchors, the device
+  values of the settings and which settings are kept on this device, the window's place, the sidebars and the
+  choices.
+- **A synced value of a setting queues its holder**, by `synced_setting_change_queued_on_insert` and `..._on_update`
+  (version 16, `docs/design/settings.md`, "Tables"): a library value queues the library's settings, content kind 3,
+  and a notebook's value queues its notebook. Until sync sends the library's settings (#196), reading the queue passes
+  over content kind 3, and its row waits there.
 - **The search index queues nothing.** `block_search` is derived from `blocks` and is never synced. Its triggers
   write only to its own tables and the queue's only to theirs, so neither fires the other, and a block whose text
   changes queues the block once. Rebuilding it, or the counts, leaves the queue as it was (`rebuilding.rs`).
@@ -1862,7 +1866,7 @@ whether adding it later would mean making these tables again.
 | 12. Deleting is soft first; deleting for good is a separate step an edit elsewhere can undo | Carried: `deleted`, and removing the row. Neither changes `modified` | Bringing back a note deleted for good is sync's ("Deleting"); it puts rows back under their ids, which a save does |
 | 13. Records written once, for captures | Not carried | Transcription's tables, beside these |
 | 14. Photos behind an interface of their own | Not carried | Transcription's, and not in the library file |
-| 15. Settings and secrets as named records | Not carried, on purpose | The owner decided that what a device keeps stays on the device: `saved_choices`, `saved_sidebars`, `saved_text_size`, `saved_window_places` and `saved_viewport_anchors` are tables sync leaves alone. A setting that should sync later gets a table of its own then |
+| 15. Settings and secrets as named records | Not carried, on purpose | The owner decided that what a device keeps stays on the device: `saved_choices`, `saved_sidebars`, `saved_window_places`, `saved_viewport_anchors` and, since version 16, `device_settings` are tables sync leaves alone. The settings that sync have `synced_settings` ("The settings' tables") |
 | 16. Worked out values can be rebuilt; what syncs can be made again from records | Carried: "Rebuilding" covers every such value, the preview and the search index among them | |
 | 17. The provider's types stay out of the engine | Not storage's | Nothing here names a server; a record's name is made from the id |
 

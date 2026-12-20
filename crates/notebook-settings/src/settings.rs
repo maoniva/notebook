@@ -1,7 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use notebook_model::{NotebookId, SettingValue, SyncedEntry, SyncedSettings, Time};
+use notebook_model::{
+    DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, NotebookId, SettingValue,
+    SettingWrites, SettingsHolder, StoredSettings, SyncedEntry, SyncedSettingRow, SyncedSettings,
+    Time,
+};
 
 use crate::declared::{
     APPEARANCE_MODE, BLOCK_SPACING, FIRST_LINE_INDENT, FONT, FONT_WEIGHT, LINE_HEIGHT,
@@ -13,10 +17,7 @@ use crate::in_effect::{
     APPEARANCE_MODE_CHOICES, FONT_CHOICES, NOTE_DATE_SHOWN_CHOICES, SettingsInEffect, choice_named,
 };
 use crate::reading::read_into_range;
-use crate::rows::{
-    DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsDeviceFacts,
-    SettingsHolder, StoredSettings, SyncedSettingRow,
-};
+use crate::rows::SettingsDeviceFacts;
 
 const LEAST_STEP_AFTER_REPLACED: Duration = Duration::from_millis(1);
 
@@ -45,10 +46,10 @@ pub enum SettingChange {
     /// Clears the library's value of every setting of the Appearance panel: the synced ones under no platform and
     /// under this device's settings platform, and the device ones. A notebook's values and the flags stay.
     ResetAppearance,
-    /// Keeps a setting on this device, copying into a device value, as stored so that a value from a newer build
-    /// survives, each holder's stored synced value that the lookup reads for this device: the one under no platform,
-    /// or under this device's settings platform for a setting of the reach each platform. A holder with no such value
-    /// loses any device value it had. Lifting the flag removes the setting's device values. A change not settled
+    /// Keeps a setting on this device, copying into a device value of each holder that may hold the setting, as
+    /// stored so that a value from a newer build survives, its stored synced value that the lookup reads for this
+    /// device: the one under no platform, or under this device's settings platform for a setting of the reach each
+    /// platform. A holder with no such value loses any device value it had. Lifting the flag removes the setting's device values. A change not settled
     /// stays held and read first. A setting of the reach this device is never kept.
     KeepOnThisDevice {
         /// The setting.

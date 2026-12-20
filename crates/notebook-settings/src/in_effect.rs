@@ -71,17 +71,19 @@ pub struct SettingsInEffect {
     pub note_date_space_below: u8,
 }
 
-/// The first choice of each table is its setting's default.
+/// The appearance mode's choices by their stored names, the first its default.
 pub const APPEARANCE_MODE_CHOICES: [(&str, AppearanceMode); 3] = [
     ("system", AppearanceMode::System),
     ("light", AppearanceMode::Light),
     ("dark", AppearanceMode::Dark),
 ];
+/// The font's choices by their stored names, the first its default.
 pub const FONT_CHOICES: [(&str, Font); 3] = [
     ("inter", Font::Inter),
     ("system", Font::System),
     ("eb_garamond", Font::EbGaramond),
 ];
+/// The choices of which note date is shown, by their stored names, the first its default.
 pub const NOTE_DATE_SHOWN_CHOICES: [(&str, NoteDateShown); 3] = [
     ("none", NoteDateShown::None),
     ("written", NoteDateShown::Written),
