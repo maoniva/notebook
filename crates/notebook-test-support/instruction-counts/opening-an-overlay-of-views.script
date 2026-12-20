@@ -1,0 +1,12 @@
+# A press on the overlay page's Open Overlay button, with the frame that shows the overlay of several views it opens.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+move pointer to 80 34
+refresh
+count instructions from here
+click at 80 34
+refresh
+expect frame

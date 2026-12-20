@@ -48,7 +48,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         if down
             && pointer.button == Some(PointerButton::Secondary)
-            && let Some(action) = self.tree.menu_at(pointer.position)
+            && let Some(action) = self.views_at(pointer.position).menu_at(pointer.position)
         {
             self.requests.send(action);
             return true;
@@ -67,12 +67,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         self.end_leaf_hold_for_press(pointer, point, time);
         self.focus.pointer_pressed();
-        if let Some(control) = self.tree.focus_taker_at(point) {
+        if !self.overlay_of_views_holds(point)
+            && let Some(control) = self.tree.focus_taker_at(point)
+        {
             self.focus.move_to(control, FocusCause::Pointer);
             self.follow_text_input();
         }
         if self.dragging.is_none()
-            && let Some(drag) = self.tree.drag_at(point)
+            && let Some(drag) = self.tree_drag_at(point)
         {
             self.dragging = Some(Dragging::start(drag, pointer.pointer, point, time));
             return true;
@@ -80,7 +82,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if self.press_leaf_at(pointer, point, time) {
             return true;
         }
-        if pointer.button == Some(PointerButton::Primary) && self.hold_row(pointer, point, time) {
+        if pointer.button == Some(PointerButton::Primary)
+            && !self.overlay_of_views_holds(point)
+            && self.hold_row(pointer, point, time)
+        {
             return true;
         }
         self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer)
@@ -93,13 +98,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     ) {
         let pressing =
             self.release_press_held_by(pointer.pointer) && pointer.phase != PointerPhase::Up;
-        self.tree.show_views_of_hovered_row(
+        self.show_views_of_hovered_row(
             point.filter(|_| pointer.kind != PointerKind::Finger && !pressing),
         );
     }
 
     fn press_leaf_at(&mut self, pointer: &PointerEvent, point: Point, time: HostTime) -> bool {
-        let Some((leaf, place)) = self.tree.leaf_at(point) else {
+        let Some((leaf, place)) = self.views_at(point).leaf_at(point) else {
             return false;
         };
         self.leaf_hold = Some(LeafHold {
@@ -119,7 +124,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         }
         let Some((leaf, place)) = self
-            .tree
+            .views_at(pointer.position)
             .leaf_pressed_secondarily_at(pointer.position)
             .filter(|(leaf, _)| leaf.takes_pointer())
         else {
@@ -143,12 +148,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     fn mouse_press_taken_at(&self, pointer: &PointerEvent) -> bool {
         pointer.kind == PointerKind::Mouse
             && self
-                .tree
+                .views_at(pointer.position)
                 .takes_pointer_at_but_for_pointer_leaves(pointer.position)
     }
 
     fn press_view_at(&mut self, pointer: &PointerEvent, point: Point) -> bool {
-        let Some(press) = self.tree.press_at(point, pointer.kind) else {
+        let Some(press) = self.views_at(point).press_at(point, pointer.kind) else {
             return false;
         };
         let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
@@ -227,9 +232,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn press_reaches_leaf(&self, leaf: &Rc<dyn Leaf<A>>, point: Point) -> bool {
-        (self.dragging.is_some() || self.tree.drag_at(point).is_none())
+        (self.dragging.is_some() || self.tree_drag_at(point).is_none())
             && self
-                .tree
+                .views_at(point)
                 .leaf_at(point)
                 .is_some_and(|(pressed, _)| is_same_leaf(&pressed, leaf))
     }

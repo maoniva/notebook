@@ -1,7 +1,10 @@
-use host_contract::{EventOutcome, HostEvent, HostEventKind, PointerEvent, PointerPhase};
+use host_contract::{
+    EventOutcome, HostEvent, HostEventKind, PointerEvent, PointerPhase, RequestId, ServiceResult,
+};
 
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::event_kinds::is_scroll;
+use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 
 /// The Cancel of `pointer`'s touch, sent to whatever it began.
 pub const fn cancelled(pointer: &PointerEvent) -> PointerEvent {
@@ -38,7 +41,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         self.send_any_pointer(event);
         self.offer_finger_down_to_panes(event);
-        let taken_by_scroller = self.tree.offer_to_scrollers(event);
+        let taken_by_scroller = self.offer_to_scrollers(event);
         if taken_by_scroller && let HostEventKind::Pointer(pointer) = &event.kind {
             self.let_go_of_release_press_held_by(pointer.pointer);
         }
@@ -75,5 +78,33 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             }
             _ => {}
         }
+    }
+
+    fn take_reply_of_a_leaf(&mut self, event: &HostEvent) -> bool {
+        let HostEventKind::ServiceReply { id, result } = &event.kind else {
+            return false;
+        };
+        if !KitRequests::<A>::is_kit_request(*id) {
+            return self.take_drained_reply(*id, result);
+        }
+        if let Some((leaf, place)) = self.requests.take_asker(*id) {
+            leaf.reply(
+                *id,
+                result,
+                &mut LeafContext::new(&mut self.requests, &leaf, place),
+            );
+        }
+        true
+    }
+
+    fn take_drained_reply(&mut self, id: RequestId, result: &ServiceResult) -> bool {
+        let Some((leaf, place)) = self.requests.take_drainer(id) else {
+            return false;
+        };
+        leaf.reply_to_drained(
+            id,
+            result,
+            &mut LeafContext::new(&mut self.requests, &leaf, place),
+        ) == EventOutcome::Handled
     }
 }
