@@ -51,7 +51,8 @@ impl OpenLibrary {
                 self.saving.take_in_window_place(place);
             }
             (AwaitedAnswer::Settings, StorageAnswer::Settings(stored)) => {
-                self.saving.take_in_saved_text_size(&stored);
+                self.saving.take_in_saved_settings(&stored);
+                self.stored_settings = Some(stored);
             }
             (AwaitedAnswer::Sidebars, StorageAnswer::Sidebars(sidebars)) => {
                 self.saving.take_in_sidebars(sidebars);

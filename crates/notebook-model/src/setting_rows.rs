@@ -74,3 +74,11 @@ pub struct SettingWrites {
     /// Writes to `settings_kept_on_device`.
     pub kept_on_device: Vec<KeptOnDeviceWrite>,
 }
+
+impl SettingWrites {
+    /// Whether nothing is written.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.synced.is_empty() && self.device.is_empty() && self.kept_on_device.is_empty()
+    }
+}

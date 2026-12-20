@@ -74,7 +74,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.follow_text_input();
         }
         if self.dragging.is_none()
-            && let Some(drag) = self.tree_drag_at(point)
+            && let Some(drag) = self.drag_at(point)
         {
             self.dragging = Some(Dragging::start(drag, pointer.pointer, point, time));
             return true;
@@ -232,7 +232,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn press_reaches_leaf(&self, leaf: &Rc<dyn Leaf<A>>, point: Point) -> bool {
-        (self.dragging.is_some() || self.tree_drag_at(point).is_none())
+        (self.dragging.is_some() || self.drag_at(point).is_none())
             && self
                 .views_at(point)
                 .leaf_at(point)

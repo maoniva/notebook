@@ -1,6 +1,7 @@
 use geometry::Point;
 use host_contract::{HostEvent, HostEventKind, PointerKind, PointerPhase};
 
+use crate::animation::Animated;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::node::{Node, reaches_every_scroll_view};
 use crate::view_tree::view::Drag;
@@ -99,11 +100,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         first.offer_to_scrollers(event) || then.offer_to_scrollers(event)
     }
 
-    pub(super) fn tree_drag_at(&self, point: Point) -> Option<&Drag<A>> {
-        if self.overlay_of_views_holds(point) {
-            return None;
-        }
-        self.tree.drag_at(point)
+    pub(super) fn drag_at(&self, point: Point) -> Option<&Drag<A>> {
+        self.views_at(point).drag_at(point)
+    }
+
+    pub(super) fn views_hold_drag_of(&self, value: Animated) -> bool {
+        self.tree.holds_drag_of(value)
+            || self
+                .open_overlay_of_views()
+                .is_some_and(|overlay| overlay.holds_drag_of(value))
     }
 
     pub(super) fn show_views_of_hovered_row(&self, point: Option<Point>) {
