@@ -534,6 +534,10 @@ with only its flexbox, and lays out with its own rounding off: the kit rounds ea
 device pixels at the frame, once, and offsets each group from its parent's rounded place. The root is laid out at the
 app area's size.
 
+Wrapping came with the form (#753): `Style::wraps` lets a child that does not fit after the ones before it start a new
+line, the style's gap away, as Taffy's `flex_wrap`. The line is chosen by each child's own length before it grows or
+shrinks, and a child alone on a line that is still too long shrinks as its `shrink` allows.
+
 ## Events and the focus
 
 - A pointer is routed by hit testing down the tree, the topmost view that takes it first; a scroll likewise. A key goes
@@ -1461,6 +1465,36 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
 
 A wheel or a trackpad over the scrim still scrolls the notebook on a host that owns its scrollers
 (`docs/open-questions/0004-scrolling-behind-a-dialog.md`).
+
+## The form
+
+A form lays out titled groups of rows (`docs/design/settings.md`, "What the interface kit gains"). As built (#753) it is
+four functions on the kit's views, in `form.rs`:
+
+- `form(groups)`, the groups one below another, as wide as it is given.
+- `form_group(title, rows)`, its title in the secondary ink and the words' type, `form_side_room` below the group's top
+  and at each side and `form_title_gap` above the first row, then its rows. It is described as a `Group` labelled by
+  its title, and named by it.
+- `form_row(label, view)`, a row that wraps: the label, described as `Text` and named by its words, on a line
+  `form_row_height` tall in the label's type, with `form_side_room` at each side and the view at the trailing side,
+  centred on the line. A view that does not fit beside its label goes below it at the leading side, `form_label_gap`
+  below the label's line, by the style's wrapping.
+- `form_row_across(view)`, one view as wide as the row between the side rooms, centred on a line as tall as a row.
+
+The sizes are the theme's `form_row_height`, 36 / 48, `form_side_room`, 16 / 20, `form_label_gap`, 8, and
+`form_title_gap`, 4, mouse / finger. Views that are not leaves cannot read the host, so each group and row holds a leaf
+with no size, laid out at its corner, that follows the host's theme and hands it through a reactive value to the
+group's or row's styles and to the words of its title or label. Those words share their layout, measure and drawing
+with the kit's `text` view (`view_tree/leaf.rs`), at a look read from the theme.
+
+A row that shows only while a property is true is a `shown_when` that sets up a `form_row`: hidden, it takes no room
+and is not described. The form keeps no focus of its own: its rows' views are views of the tree, so they take events,
+and Tab visits each in turn, as anywhere else. The titles and labels name views, so the scripts' controls stay apart;
+two rows labelled alike in one app would share a control's id.
+
+The `ControlsApp` page `form` shows it, and the scripts `form-wraps-a-wide-view-below-its-label`,
+`form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. The choice, a
+menu row and a marked field come with the tickets after it.
 
 ## The calendar
 

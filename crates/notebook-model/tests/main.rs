@@ -1,6 +1,7 @@
 //! Tests of `notebook-model` through its public interface.
 
 mod blocks;
+mod dates;
 mod fragments;
 mod ids;
 mod list_numbering;

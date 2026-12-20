@@ -4,11 +4,8 @@ use interface_kit::{
     DialogButton, DialogButtonKind, DialogContent, MenuContent, MenuFrom, MenuItem, MenuShown,
     Weekday,
 };
-use notebook_model::{NoteId, Time};
+use notebook_model::{NoteId, Time, TimeZone, date_with_year_words, written_day_with_year_words};
 
-use crate::dates::{date_with_year_words, written_day_words};
-
-const MILLIS_IN_A_DAY: i64 = 86_400_000;
 const NOTE_ACTIONS_MENU: ControlId = ControlId::new("note actions menu", 0);
 const WRITTEN_DATE_CALENDAR: ControlId = ControlId::new("written date calendar", 0);
 const WRITTEN_DATE_DIALOG: ControlId = ControlId::new("written date dialog", 0);
@@ -44,9 +41,11 @@ pub struct NoteDates {
     pub written: Option<i32>,
 }
 
-/// Where a note's actions menu or calendar opens from: which note's, below which control, by a key or the pointer,
-/// and the wall clock's time when it opened, which its dates are read against.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Where a note's actions menu or calendar opens from, and when and where it opens.
+///
+/// It says which note's, below which control, by a key or the pointer, and the wall clock's time when it opened and
+/// the time zone, which its dates are read against.
+#[derive(Clone, Debug, PartialEq)]
 pub struct NoteActionsOpening {
     /// The note.
     pub note: NoteId,
@@ -56,6 +55,8 @@ pub struct NoteActionsOpening {
     pub by_key: bool,
     /// The wall clock's time when it opened.
     pub now: Time,
+    /// The time zone its dates are written and its days counted in.
+    pub time_zone: TimeZone,
 }
 
 /// An item of a note's actions menu.
@@ -109,12 +110,11 @@ pub struct NoteActionsOverlay {
 impl NoteActionsOverlay {
     /// The actions menu of the note `opening` names, listing `dates`, in words worked out at its now.
     #[must_use]
-    pub fn menu(opening: NoteActionsOpening, dates: NoteDates) -> Self {
-        let now = opening.now;
-        let written_words = dates.written.map_or_else(
-            || "None".to_owned(),
-            |day| written_day_words(day, now, true),
-        );
+    pub fn menu(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
+        let zone = &opening.time_zone;
+        let written_words = dates
+            .written
+            .map_or_else(|| "None".to_owned(), written_day_with_year_words);
         let mut items = vec![MenuItem::item(
             NoteActionsItem::SetWrittenDate,
             "Set Written Date",
@@ -128,9 +128,9 @@ impl NoteActionsOverlay {
         items.push(MenuItem::item(NoteActionsItem::DeleteNote, "Delete Note").destructive());
         items.push(MenuItem::Section);
         for (label, words) in [
-            ("Created", date_with_year_words(dates.created)),
+            ("Created", date_with_year_words(dates.created, zone)),
             ("Written", written_words),
-            ("Edited", date_with_year_words(dates.modified)),
+            ("Edited", date_with_year_words(dates.modified, zone)),
         ] {
             items.push(
                 MenuItem::item(NoteActionsItem::Date, label)
@@ -154,13 +154,13 @@ impl NoteActionsOverlay {
     }
 
     /// The calendar of the note `opening` names, beside its button, at its written day or the day it was created,
-    /// with today the day of its now, counted in UTC (`docs/not-yet.md`).
+    /// with today the day of its now, counted in its time zone.
     #[must_use]
-    pub fn calendar(opening: NoteActionsOpening, dates: NoteDates) -> Self {
+    pub fn calendar(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
         Self {
             note: opening.note,
             shows: NoteActionsShows::Calendar(Box::new(CalendarShown {
-                content: written_date_calendar(dates, opening.now),
+                content: written_date_calendar(dates, opening.now, &opening.time_zone),
                 from: opening.from,
                 by_key: opening.by_key,
             })),
@@ -170,12 +170,16 @@ impl NoteActionsOverlay {
     /// The calendar of the note `opening` names in a dialog titled "Written Date", with Cancel and Set, as a finger
     /// shows it.
     #[must_use]
-    pub fn written_date_dialog(opening: NoteActionsOpening, dates: NoteDates) -> Self {
+    pub fn written_date_dialog(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
         let content = DialogContent {
             id: WRITTEN_DATE_DIALOG,
             title: WRITTEN_DATE_LABEL.to_owned(),
             message: None,
-            body: DialogBody::Calendar(Box::new(written_date_calendar(dates, opening.now))),
+            body: DialogBody::Calendar(Box::new(written_date_calendar(
+                dates,
+                opening.now,
+                &opening.time_zone,
+            ))),
             buttons: vec![
                 DialogButton {
                     key: WRITTEN_DATE_CANCEL,
@@ -203,20 +207,16 @@ pub const WRITTEN_DATE_SET: u32 = 1;
 
 /// The calendar of a note's written day, titled "Written Date".
 ///
-/// It opens at the written day or the day the note was created, with today the day of `now`, counted in UTC, in
-/// English with weeks from Sunday (`docs/not-yet.md`).
+/// It opens at the written day or the day the note was created, with today the day of `now`, both counted in `zone`,
+/// in English with weeks from Sunday (`docs/not-yet.md`).
 #[must_use]
-pub fn written_date_calendar(dates: NoteDates, now: Time) -> CalendarContent {
-    let chosen = dates.written.unwrap_or_else(|| day_of(dates.created));
+pub fn written_date_calendar(dates: NoteDates, now: Time, zone: &TimeZone) -> CalendarContent {
+    let chosen = dates.written.unwrap_or_else(|| zone.day_of(dates.created));
     CalendarContent {
         id: WRITTEN_DATE_CALENDAR,
         label: WRITTEN_DATE_LABEL.to_owned(),
         chosen: CalendarDay::from_days_since_epoch(chosen),
-        today: CalendarDay::from_days_since_epoch(day_of(now)),
+        today: CalendarDay::from_days_since_epoch(zone.day_of(now)),
         words: CALENDAR_WORDS,
     }
-}
-
-fn day_of(time: Time) -> i32 {
-    i32::try_from(time.unix_millis().div_euclid(MILLIS_IN_A_DAY)).unwrap_or(0)
 }

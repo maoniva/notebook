@@ -297,6 +297,14 @@ pub struct ControlSizes {
     pub calendar_weekday: ParagraphStyle,
     /// The type of a calendar's days.
     pub calendar_day: ParagraphStyle,
+    /// The height of a row of a form, or of the line that holds its label when its view goes below it.
+    pub form_row_height: u16,
+    /// The room at each side of a form's rows and of its groups' titles, and above a group's title.
+    pub form_side_room: u16,
+    /// The least room between a form row's label and its view, and between the label and the view below it.
+    pub form_label_gap: u16,
+    /// The room between a form group's title and its first row.
+    pub form_title_gap: u16,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {

@@ -2,9 +2,9 @@ use drawing::Colour;
 use geometry::{Point, Rect, Size};
 use interface_kit::Theme;
 use notebook_editor::DatesRead;
-use notebook_model::{NoteId, Time};
+use notebook_model::{NoteId, Time, TimeZone, written_day_words};
 
-use crate::dates::{date_words, written_day_words};
+use crate::dates::date_words;
 use crate::header_places::{HeaderRoom, NoteTextOnScreen, place_headers};
 use crate::note_actions::NoteActionsOverlay;
 use crate::theme::{
@@ -46,6 +46,8 @@ pub struct InfoSidebarLook {
     pub pin_top: f32,
     /// The wall clock's time now, which relative dates count from.
     pub now: Time,
+    /// The time zone the dates are written in.
+    pub time_zone: TimeZone,
     /// How the dates read.
     pub dates_read: DatesRead,
     /// The theme it is drawn in.
@@ -68,6 +70,7 @@ impl InfoSidebarLook {
         shown: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
         pin_top: 0.0,
         now: Time::from_unix_millis(0),
+        time_zone: TimeZone::UTC,
         dates_read: DatesRead::Full,
         theme: Theme::LIGHT,
         opacity: u8::MAX,
@@ -164,11 +167,11 @@ pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownH
             let first_line = note.written.map_or_else(
                 || HeaderLine {
                     label: CREATED,
-                    date: date_words(note.created, look.now, look.dates_read),
+                    date: date_words(note.created, look.now, &look.time_zone, look.dates_read),
                 },
                 |day| HeaderLine {
                     label: WRITTEN,
-                    date: written_day_words(day, look.now, false),
+                    date: written_day_words(day, look.now, &look.time_zone),
                 },
             );
             Some(ShownHeader {
@@ -182,7 +185,7 @@ pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownH
                     first_line,
                     HeaderLine {
                         label: EDITED,
-                        date: date_words(note.modified, look.now, look.dates_read),
+                        date: date_words(note.modified, look.now, &look.time_zone, look.dates_read),
                     },
                 ],
             })

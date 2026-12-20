@@ -1,0 +1,29 @@
+# The kit's form lays out titled groups of rows. Under a mouse a row is 36 tall, its label at the leading side and
+# its view at the trailing side, with 16 at each side, and a group's title stands above its rows, 16 below the group's
+# top and 4 above its first row. A view that does not fit beside its label goes below it, and comes back beside it when
+# the room grows again. A row across the whole width holds its view between the side rooms.
+controls form
+host linux desktop
+app area 600 by 400
+
+refresh
+expect group "Profile" at 0 0, 600 by 110
+expect text "Name" in group "Profile" at 16 47, 40 by 18
+expect text field "Name" at 384 42, 200 by 28
+expect text "More" in group "Profile" at 16 83, 35 by 18
+expect group "Layout" at 0 110, 600 by 110
+expect text "Wide" in group "Layout" at 16 157, 35 by 18
+expect button "Wide" at 284 152, 300 by 28
+expect button "Across" at 16 188, 568 by 28
+
+app area 340 by 400
+refresh
+expect text field "Name" at 124 42, 200 by 28
+expect text "Wide" in group "Layout" at 16 157, 35 by 18
+expect button "Wide" at 16 192, 300 by 28
+expect group "Layout" at 0 110, 340 by 146
+expect button "Across" at 16 224, 308 by 28
+
+app area 600 by 400
+refresh
+expect button "Wide" at 284 152, 300 by 28

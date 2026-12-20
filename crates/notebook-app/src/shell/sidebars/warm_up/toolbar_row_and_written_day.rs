@@ -106,13 +106,14 @@ impl NotebookShell {
             from,
             by_key: true,
             now: self.wall_time(time),
+            time_zone: self.sidebars.time_zone.clone(),
         };
         let dates = NoteDates {
             created: header.created,
             modified: header.modified,
             written: header.written,
         };
-        self.sidebars.note_actions = Some(NoteActionsOverlay::calendar(opening, dates));
+        self.sidebars.note_actions = Some(NoteActionsOverlay::calendar(&opening, dates));
     }
 
     fn header_with_note_actions(&self) -> Option<(HeaderNote, Rect)> {
