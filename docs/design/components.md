@@ -349,7 +349,8 @@ the Edit menu chosen while a dialog is open or a text field has the focus, which
 leaf").
 The rule follows the text input because each of these events is about the text the host edits, and the menu bar's
 choices, such as Bold or Paste, act on it too; it skips the overlays so that a menu bar's choice, a selection drag and
-the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. A leaf of the tree that puts a
+the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. An item of the menu bar's Edit
+menu does not, as the app hands the kit its key in its place. A leaf of the tree that puts a
 service on the requests it drains (`drain_requests`), with an id of its own below the kit's, takes the reply through
 `reply_to_drained`; the kit keeps which leaf drained each service until the reply comes or the leaf is gone, and a reply
 the leaf ignores, or whose leaf is gone, goes on to `other_events`. A leaf that neither is lent
@@ -403,8 +404,10 @@ in the app area (#342). The leaf follows the views (`follows_views`): it tells t
 takes the shell's focus requests (#570). It takes the platform's editing events through `platform_event` and the replies
 to the services the shell drains through `reply_to_drained` (#574); a reply whose draining leaf is gone, as when the
 notebook view moves between the root and the strip's pane, goes on to the app's `other_events`, which take it for the
-shell. The menu bar's choices, New Note and showing or hiding each sidebar, act whatever the focus, and the leaf gets
-none while a kit text field has it, so they go to the app's `other_events` and not to the leaf. It takes the notebook
+shell. The menu bar's choices go to the app's `other_events` and not to the leaf, which gets none while a kit text field has
+the focus. New Note, showing or hiding each sidebar and Find act whatever the focus; the other items of the menu bar's
+Edit menu act on the notebook view only while it has the focus, and are ignored with the focus on another control, such
+as the note list, as their keys are. It takes the notebook
 view's keys and text commands as the leaf inside the focused view (#575), so a text command with the focus on another
 control, such as the note list, no longer acts on the notebook view. A key for an action that applies wherever the focus
 is, such as New Note's, that no view took goes with the focus off the notebook view to the app's `other_events` too, so

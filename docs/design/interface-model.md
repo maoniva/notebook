@@ -167,8 +167,8 @@ pub enum Ask {
     JumpToNoteView(NoteId),
     /// Write the content to the clipboard, and for a cut, delete the selection once it is written.
     WriteClipboard { content: ClipboardContent, cut: Option<Selection> },
-    /// Read the clipboard, to paste what it holds.
-    ReadClipboard,
+    /// Read the clipboard, to paste what it holds: as it was copied, or its words in the formats at the caret.
+    ReadClipboard(PasteStyle),
     /// Show the platform's edit menu.
     ShowEditMenu,
     /// Tell the platform the composition ended, when the app ended it.

@@ -316,9 +316,9 @@ the person asks for it from the toolbar. The Edit menu of the Mac's menu bar is 
 _Avoid_: Callout, context menu (for this menu)
 
 **Menu bar**:
-The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note, the Edit
-menu's items and the items that show or hide each sidebar there, each naming an action. A menu the kit draws inside the window is a menu, not the
-menu bar.
+The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note, the items of the menu
+bar's Edit menu and the items that show or hide each sidebar there, each naming an action. A menu the kit draws inside
+the window is a menu, not the menu bar.
 _Avoid_: Main menu, app menu (for the whole bar), commands
 
 **New note control**:

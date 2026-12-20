@@ -41,7 +41,11 @@ impl NotebookShell {
         self.remember_selection_head_note();
     }
 
-    fn run_action_named_by_input(&mut self, action: NamedAction, time: HostTime) -> EventOutcome {
+    pub(super) fn run_action_named_by_input(
+        &mut self,
+        action: NamedAction,
+        time: HostTime,
+    ) -> EventOutcome {
         self.run_named_action(action, Action::NamedByKey(action), time)
     }
 

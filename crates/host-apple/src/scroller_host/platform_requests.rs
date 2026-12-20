@@ -134,7 +134,7 @@ impl<A: App> ScrollerHost<A> {
             item.enabled.is_enabled_now(|formats| {
                 clipboard
                     .as_mut()
-                    .is_some_and(|clipboard| clipboard.holds(formats).unwrap_or(true))
+                    .is_none_or(|clipboard| clipboard.holds(formats).unwrap_or(true))
             })
         })
     }

@@ -1,6 +1,6 @@
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, InputSelection, MenuBarEntry, MenuBarItem,
-    MenuBarItemEnabled, MenuBarKey, MenuBarMenu, ModifierKey, PLAIN_TEXT_FORMAT, TextInputDocument,
+    MenuBarItemEnabled, MenuBarKey, MenuBarMenu, ModifierKey, TextInputDocument,
 };
 use notebook_editor::{ACTIONS, ActionRow, ChordKey, NamedAction, PasteStyle, Sidebar};
 
@@ -19,7 +19,7 @@ pub struct ShownMenuBar {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct WhatTheMenuBarShows {
     hides: SidebarsTheMenuBarHides,
-    edit_menu_acts_on: EditMenuActsOn,
+    menu_bar_edit_menu_acts_on: MenuBarEditMenuActsOn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,7 +29,7 @@ struct SidebarsTheMenuBarHides {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum EditMenuActsOn {
+enum MenuBarEditMenuActsOn {
     NotebookView {
         has_caret_or_selection: bool,
         has_characters_selected: bool,
@@ -41,6 +41,7 @@ enum EditMenuActsOn {
         in_dialog: bool,
     },
     DialogWithNoFieldFocused,
+    AnotherControlFocused,
 }
 
 impl NotebookShell {
@@ -57,19 +58,25 @@ impl NotebookShell {
         if self.host_state.is_none() {
             return;
         }
-        let state = WhatTheMenuBarShows {
+        let shows = WhatTheMenuBarShows {
             hides: self.sidebars_the_menu_bar_hides(),
-            edit_menu_acts_on: self.edit_menu_acts_on(),
+            menu_bar_edit_menu_acts_on: self.menu_bar_edit_menu_acts_on(),
         };
-        if self.menu_bar.made_from != Some(state) {
-            self.menu_bar.made_from = Some(state);
-            let menus = part_timing::time_part(MAKE_MENU_BAR, || menu_bar_menus(state));
+        if self.menu_bar.made_from != Some(shows) {
+            self.menu_bar.made_from = Some(shows);
+            let menus = part_timing::time_part(MAKE_MENU_BAR, || menu_bar_menus(shows));
             self.requests.push(HostRequest::SetMenuBar(menus));
         }
     }
 
     pub(super) fn take_menu_bar_choice(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        chosen_menu_bar_action(&event.kind).map(|action| self.run_action(action, event.time))
+        chosen_menu_bar_action(&event.kind).map(|action| {
+            if self.key_names_action_here(action) {
+                self.run_action_named_by_input(action, event.time)
+            } else {
+                EventOutcome::Ignored
+            }
+        })
     }
 
     /// The key to take in place of `event`, when it chose an item of the menu bar's Edit menu while a dialog is open
@@ -86,7 +93,7 @@ impl NotebookShell {
         let acts_as_its_key = if row.action == NamedAction::StartSearch {
             dialog_shows
         } else {
-            edits_what_has_the_focus(row.action) && (dialog_shows || field_has_focus)
+            row.action.edits_what_has_the_focus() && (dialog_shows || field_has_focus)
         };
         if !acts_as_its_key {
             return None;
@@ -108,19 +115,22 @@ impl NotebookShell {
         }
     }
 
-    fn edit_menu_acts_on(&self) -> EditMenuActsOn {
+    fn menu_bar_edit_menu_acts_on(&self) -> MenuBarEditMenuActsOn {
         let in_dialog = self.dialog_shows();
         if let Some(selection) = self.menu_bar.field_selection {
-            return EditMenuActsOn::TextField {
+            return MenuBarEditMenuActsOn::TextField {
                 has_characters_selected: selection.anchor != selection.head,
                 in_dialog,
             };
         }
         if in_dialog {
-            return EditMenuActsOn::DialogWithNoFieldFocused;
+            return MenuBarEditMenuActsOn::DialogWithNoFieldFocused;
+        }
+        if !self.model.notebook_view_focused() {
+            return MenuBarEditMenuActsOn::AnotherControlFocused;
         }
         let selection = self.model.selection();
-        EditMenuActsOn::NotebookView {
+        MenuBarEditMenuActsOn::NotebookView {
             has_caret_or_selection: selection.is_some(),
             has_characters_selected: selection.is_some_and(|selection| !selection.is_caret()),
             has_step_to_undo: TextInputDocument::has_step_to_undo(self),
@@ -129,21 +139,7 @@ impl NotebookShell {
     }
 }
 
-const fn edits_what_has_the_focus(action: NamedAction) -> bool {
-    matches!(
-        action,
-        NamedAction::Undo
-            | NamedAction::Redo
-            | NamedAction::Cut
-            | NamedAction::Copy
-            | NamedAction::CopyAsMarkdown
-            | NamedAction::Paste
-            | NamedAction::PasteAndMatchStyle
-            | NamedAction::SelectAll
-    )
-}
-
-fn menu_bar_menus(state: WhatTheMenuBarShows) -> Vec<MenuBarMenu> {
+fn menu_bar_menus(shows: WhatTheMenuBarShows) -> Vec<MenuBarMenu> {
     let hide_or_show = |hides: bool, what: &str| {
         let verb = if hides { "Hide" } else { "Show" };
         format!("{verb} {what}")
@@ -154,16 +150,16 @@ fn menu_bar_menus(state: WhatTheMenuBarShows) -> Vec<MenuBarMenu> {
             title: "File".to_owned(),
             entries: vec![always("New Note", NamedAction::NewNote)],
         },
-        edit_menu(state.edit_menu_acts_on),
+        menu_bar_edit_menu(shows.menu_bar_edit_menu_acts_on),
         MenuBarMenu {
             title: "View".to_owned(),
             entries: vec![
                 always(
-                    &hide_or_show(state.hides.notes, "Notes List"),
+                    &hide_or_show(shows.hides.notes, "Notes List"),
                     NamedAction::ToggleSidebar(Sidebar::Notes),
                 ),
                 always(
-                    &hide_or_show(state.hides.info, "Note Info"),
+                    &hide_or_show(shows.hides.info, "Note Info"),
                     NamedAction::ToggleSidebar(Sidebar::Info),
                 ),
             ],
@@ -171,7 +167,7 @@ fn menu_bar_menus(state: WhatTheMenuBarShows) -> Vec<MenuBarMenu> {
     ]
 }
 
-fn edit_menu(acts_on: EditMenuActsOn) -> MenuBarMenu {
+fn menu_bar_edit_menu(acts_on: MenuBarEditMenuActsOn) -> MenuBarMenu {
     let edit = |label: &str, action| item(label, action, acts_on.enabled(action));
     MenuBarMenu {
         title: "Edit".to_owned(),
@@ -191,7 +187,7 @@ fn edit_menu(acts_on: EditMenuActsOn) -> MenuBarMenu {
     }
 }
 
-impl EditMenuActsOn {
+impl MenuBarEditMenuActsOn {
     fn enabled(self, action: NamedAction) -> MenuBarItemEnabled {
         match self {
             Self::NotebookView {
@@ -212,7 +208,8 @@ impl EditMenuActsOn {
                     MenuBarItemEnabled::WhileClipboardHolds(formats_pasted(PasteStyle::AtTheCaret))
                 }
                 NamedAction::StartSearch => MenuBarItemEnabled::Always,
-                _ => always_if(has_caret_or_selection),
+                NamedAction::SelectAll => always_if(has_caret_or_selection),
+                _ => MenuBarItemEnabled::Never,
             },
             Self::TextField {
                 has_characters_selected,
@@ -220,13 +217,14 @@ impl EditMenuActsOn {
             } => match action {
                 NamedAction::Cut | NamedAction::Copy => always_if(has_characters_selected),
                 NamedAction::Paste => {
-                    MenuBarItemEnabled::WhileClipboardHolds(vec![PLAIN_TEXT_FORMAT.to_owned()])
+                    MenuBarItemEnabled::WhileClipboardHolds(formats_pasted(PasteStyle::AtTheCaret))
                 }
                 NamedAction::SelectAll => MenuBarItemEnabled::Always,
                 NamedAction::StartSearch => always_if(!in_dialog),
                 _ => MenuBarItemEnabled::Never,
             },
             Self::DialogWithNoFieldFocused => MenuBarItemEnabled::Never,
+            Self::AnotherControlFocused => always_if(action == NamedAction::StartSearch),
         }
     }
 }

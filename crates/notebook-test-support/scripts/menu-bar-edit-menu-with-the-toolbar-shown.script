@@ -1,0 +1,38 @@
+# An item chosen from the menu bar's Edit menu leaves the toolbar as its key does, and not as a press on the toolbar's
+# own control does: Copy leaves a shown toolbar shown, and Select All, which moves the selection, hides it. A toolbar that
+# hides is drawn for 240 ms more while it fades.
+note
+  body "Lunch with Sam on March 14 at noon."
+host macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+click at 398 279
+click at 398 279
+expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
+refresh
+expect toolbar at 241 222 326 by 36
+
+press key command "c"
+clipboard answers
+refresh
+wait 240 ms
+refresh
+expect toolbar at 241 222 326 by 36
+choose menu bar item "Copy"
+expect handled
+clipboard answers
+refresh
+wait 240 ms
+refresh
+expect clipboard plain text "noon"
+expect toolbar at 241 222 326 by 36
+
+choose menu bar item "Select All"
+expect handled
+refresh
+wait 240 ms
+refresh
+expect no toolbar

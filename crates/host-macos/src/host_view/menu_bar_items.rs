@@ -20,6 +20,6 @@ impl HostContentView {
             .try_borrow_mut()
             .ok()
             .and_then(|mut running| Some(running.host.as_mut()?.menu_bar_item_is_enabled(&action)))
-            .unwrap_or(false)
+            .unwrap_or(true)
     }
 }

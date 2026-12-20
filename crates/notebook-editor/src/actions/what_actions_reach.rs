@@ -36,6 +36,23 @@ impl NamedAction {
         )
     }
 
+    /// Whether the action edits, copies or selects in whatever has the keyboard's focus, the notebook view or a text
+    /// field, as undo, redo, cutting, the copies, the pastes and selecting all do.
+    #[must_use]
+    pub const fn edits_what_has_the_focus(self) -> bool {
+        matches!(
+            self,
+            Self::Undo
+                | Self::Redo
+                | Self::Cut
+                | Self::Copy
+                | Self::CopyAsMarkdown
+                | Self::Paste
+                | Self::PasteAndMatchStyle
+                | Self::SelectAll
+        )
+    }
+
     /// Whether the action acts on the selection, so that the blocks the selection is in are read back first when they
     /// were let go of. Moving to the notebook's ends, new note, undo, redo, the text size, cancel and showing the edit
     /// menu do not.

@@ -1,11 +1,10 @@
 use geometry::{Point, Rect, Size, pixels_from_f64, whole_pixels_covering};
 use host_contract::{
-    Appearance, EventOutcome, HostRequest, HostState, HostTime, PLAIN_TEXT_FORMAT, PointerKind,
-    RequestId, ScrollerMotion, ServiceRequest, ServiceResult,
+    Appearance, EventOutcome, HostRequest, HostState, HostTime, PointerKind, RequestId,
+    ScrollerMotion, ServiceRequest, ServiceResult,
 };
 use interface_kit::{BarMotion, Theme};
-use notebook_editing::FRAGMENT_FORMAT;
-use notebook_editor::{Action, TextUnitsAt, ToolbarShowing, formats_throughout};
+use notebook_editor::{Action, PasteStyle, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_toolbar::{
     SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
@@ -18,6 +17,7 @@ mod control_presses;
 mod more_menu;
 
 use super::NotebookShell;
+use super::clipboard::formats_pasted;
 use crate::caret_placing::NotesShift;
 use coming_and_going::ComingAndGoing;
 
@@ -85,7 +85,7 @@ impl NotebookShell {
         self.requests.push(HostRequest::Service {
             id,
             service: ServiceRequest::CheckClipboard {
-                formats: vec![FRAGMENT_FORMAT.to_owned(), PLAIN_TEXT_FORMAT.to_owned()],
+                formats: formats_pasted(PasteStyle::Copied),
             },
         });
     }
