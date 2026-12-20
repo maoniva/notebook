@@ -15,6 +15,7 @@ pub struct Applying<'n, N> {
     asks: Vec<Ask>,
     edited_blocks: Option<Vec<NoteBlock>>,
     next_edit_starts_a_step: bool,
+    next_edit_undoes_to: Option<Selection>,
 }
 
 /// Whether an action undoes the latest undo step or redoes the one undone last.
@@ -32,6 +33,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
             asks: Vec::new(),
             edited_blocks: None,
             next_edit_starts_a_step: false,
+            next_edit_undoes_to: None,
         }
     }
 
@@ -142,8 +144,19 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     }
 
     /// Records the planned edit, as an undo step joined as `joining` allows, or as no undo step when it is `None`,
-    /// and gives back the selection after it.
-    pub fn make_edit(&mut self, planned: PlannedEdit, joining: Option<StepJoining>) -> Selection {
+    /// and gives back the selection after it. An edit that changes nothing is not recorded, so it keeps Redo and
+    /// leaves no undo step.
+    pub fn make_edit(
+        &mut self,
+        mut planned: PlannedEdit,
+        joining: Option<StepJoining>,
+    ) -> Selection {
+        if planned.changes_nothing() {
+            return planned.patch.selection;
+        }
+        if let Some(before) = self.next_edit_undoes_to.take() {
+            planned.inverse.selection = before;
+        }
         if let Some(blocks) = self.edited_blocks.as_mut() {
             apply_patch(blocks, &planned.patch);
         }
@@ -192,6 +205,41 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     /// Ends the open undo step before the next edit, if the action makes one.
     pub const fn start_undo_step_with_next_edit(&mut self) {
         self.next_edit_starts_a_step = true;
+    }
+
+    /// Makes `edits`, and has the undo of the first of them that changes something put `selection` back, in place of
+    /// the one it is planned over.
+    pub fn undoing_first_edit_to<T>(
+        &mut self,
+        selection: Option<Selection>,
+        edits: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        self.next_edit_undoes_to = selection;
+        let made = edits(self);
+        self.next_edit_undoes_to = None;
+        made
+    }
+
+    /// Makes `edit`, and joins its undo step to the one before it when it `finishes_deletion` and made an edit that
+    /// changes something.
+    pub fn finishing_deletion<T>(
+        &mut self,
+        finishes_deletion: bool,
+        edit: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let edits_before = self.edits_made();
+        let made = edit(self);
+        if finishes_deletion && self.edits_made() > edits_before {
+            self.change(ContentChange::JoinLatestUndoSteps);
+        }
+        made
+    }
+
+    fn edits_made(&self) -> usize {
+        self.changes
+            .iter()
+            .filter(|change| matches!(change, ContentChange::Edit { .. }))
+            .count()
     }
 
     pub fn change(&mut self, change: ContentChange) {

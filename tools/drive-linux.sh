@@ -21,8 +21,8 @@
 #        tools/drive-linux.sh --count-not-run
 set -eu
 
-most_not_run=226
-most_not_run_on_several_devices=60
+most_not_run=230
+most_not_run_on_several_devices=62
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 scripts_folder="$repository_root/crates/notebook-test-support/scripts"

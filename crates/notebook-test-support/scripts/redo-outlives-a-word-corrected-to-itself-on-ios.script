@@ -1,0 +1,22 @@
+# A word the iPhone's keyboard replaces with itself is no edit, so Redo still works after it.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+type " and jam"
+press keys for undo
+input method replaces 0 to 4 with "Milk"
+expect caret at note 1 block 1 offset 4
+press keys for redo
+expect handled
+expect note 1 blocks body "Milk and jam"
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use notebook_editing::{NotePlace, Patch, PutNote};
+use notebook_editing::{NotePlace, Patch, PutNote, WrittenBlock};
 use notebook_model::{BlockId, NoteBlock, NoteId, Selection, TextPosition, Time};
 use notebook_store::{
     Content, ContentId, DeletedNote, RemoteChange, RemoteChangeWritten, StorageAnswer,
@@ -182,7 +182,7 @@ impl OpenLibrary {
     /// blocks, where the loaded blocks reach. A loaded block the change puts is always replaced or removed: replaced
     /// where it is when it keeps its note and its order key, and removed when its new place is not one the loaded
     /// blocks reach, so no loaded block holds what storage no longer holds. Nothing it applies is unsaved, and it is no undo step: it cuts the undo
-    /// history at the steps that name a block it wrote or a note the open notebook lost, as
+    /// history at the steps that name a block it changed or a note the open notebook lost, as
     /// [`UndoSteps::cut_at_remote_change`] does.
     ///
     ///
@@ -194,9 +194,12 @@ impl OpenLibrary {
         let Some(written) = taken.written.as_ref() else {
             return;
         };
-        let written_blocks: Vec<BlockId> = (written.written.iter())
+        let written_blocks: Vec<WrittenBlock<'_>> = (written.written.iter())
             .filter_map(|item| match item.id {
-                ContentId::Block(block) => Some(block),
+                ContentId::Block(block) => Some(match &item.value {
+                    Some(Content::Block(note_block)) => WrittenBlock::Put(note_block),
+                    _ => WrittenBlock::Removed(block),
+                }),
                 ContentId::Notebook(_) | ContentId::Note(_) => None,
             })
             .collect();

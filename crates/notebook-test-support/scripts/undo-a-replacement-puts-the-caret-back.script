@@ -1,0 +1,40 @@
+# Undoing a replacement the platform made puts the caret or the selection back where it was before the platform asked
+# for it, not over the text it replaced. Redo puts the caret after the replacement. So it is with a replacement
+# that holds a line break or takes one away.
+
+note
+  body "Milk adn jam"
+  body "Tea"
+host macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect caret at note 1 block 2 offset 3
+input method replaces 5 to 8 with "and"
+expect note 1 blocks body "Milk and jam", body "Tea"
+press keys for undo
+expect note 1 blocks body "Milk adn jam", body "Tea"
+expect caret at note 1 block 2 offset 3
+press keys for redo
+expect caret at note 1 block 1 offset 8
+press keys for undo
+
+platform selects 0 to 4
+input method replaces 5 to 8 with "and\nred"
+expect note 1 blocks body "Milk and", body "red jam", body "Tea"
+press keys for undo
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 4
+
+platform selects 2 to 2
+input method replaces 12 to 13 with ""
+expect note 1 blocks body "Milk adn jamTea"
+press keys for undo
+expect note 1 blocks body "Milk adn jam", body "Tea"
+expect caret at note 1 block 1 offset 2
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

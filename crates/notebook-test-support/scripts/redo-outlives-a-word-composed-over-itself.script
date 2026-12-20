@@ -1,0 +1,38 @@
+# Composing a word over the same word is no edit, whether the input method commits it or a click ends the composition:
+# it records no undo step and keeps Redo.
+
+note
+  body "jam"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type "s"
+press keys for undo
+expect note 1 blocks body "jam"
+expect caret at note 1 block 1 offset 3
+
+press keys for select all
+input method composes "ja"
+input method composes "jam"
+input method commits "jam"
+expect caret at note 1 block 1 offset 3
+press keys for select all
+input method composes "jam"
+click at 700 300
+expect no composing range
+expect note 1 blocks body "jam"
+
+press keys for undo
+expect ignored
+press keys for redo
+expect handled
+expect note 1 blocks body "jams"
+expect caret at note 1 block 1 offset 4
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

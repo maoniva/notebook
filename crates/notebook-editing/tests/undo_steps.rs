@@ -1,4 +1,4 @@
-use notebook_editing::{Edit, PlannedEdit, StepJoining, UndoSteps, plan_edit};
+use notebook_editing::{Edit, PlannedEdit, StepJoining, UndoSteps, WrittenBlock, plan_edit};
 use notebook_model::{BlockId, Formats, NoteBlock, Time};
 
 use crate::support::{BODY, blocks, caret, id, note, texts, whole_run, written};
@@ -73,7 +73,7 @@ fn a_remote_change_that_takes_a_note_away_cuts_the_steps_that_change_it() {
     let blocks_now = blocks(&[written((1, 1, 0x10), BODY, "ab")]);
     steps.record(typed_at_end(&blocks_now, "c"), StepJoining::Alone, at(0));
 
-    steps.cut_at_remote_change(&[id(2)], &[note(2)]);
+    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[note(2)]);
     let kept = steps.step_to_undo().is_some();
     steps.cut_at_remote_change(&[], &[note(1)]);
 
@@ -146,7 +146,7 @@ fn a_remote_change_cuts_the_undo_step_that_names_its_block_and_every_older_one()
         );
     }
 
-    steps.cut_at_remote_change(&[id(2)], &[]);
+    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[]);
 
     assert_eq!(steps_to_undo(&mut steps), [[(id(3), "cz".to_owned())]]);
 }
@@ -166,7 +166,7 @@ fn a_remote_change_cuts_the_redo_step_that_names_its_block_and_every_later_one()
         steps.undone();
     }
 
-    steps.cut_at_remote_change(&[id(2)], &[]);
+    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[]);
 
     assert_eq!(steps_to_redo(&mut steps), [[(id(1), "ax".to_owned())]]);
 }
@@ -182,7 +182,7 @@ fn typing_after_a_remote_change_s_cut_starts_a_new_undo_step() {
         at(0),
     );
 
-    steps.cut_at_remote_change(&[id(2)], &[]);
+    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[]);
     steps.record(
         typed_in(&mut blocks_now, 1, "w"),
         StepJoining::Typing,
@@ -273,4 +273,180 @@ fn deleting_for_more_than_ten_seconds_stays_one_step() {
         .collect();
 
     assert_eq!(texts_before_each_step(&edits), [""]);
+}
+
+fn changed(block: u8, text_before: &'static str, text_after: &str) -> PlannedEdit {
+    let blocks_before = blocks(&[written((1, block, block * 0x10), BODY, text_before)]);
+    let edit = Edit::ReplaceText {
+        block: id(block),
+        start: caret(block, text_before, 0).head.text_offset,
+        end: caret(block, text_before, text_before.len())
+            .head
+            .text_offset,
+        text: text_after.to_owned(),
+        formats: Formats::NONE,
+    };
+    plan_edit(
+        &edit,
+        whole_run(&blocks_before),
+        caret(block, text_before, 0),
+    )
+    .expect("replacing the block's text")
+}
+
+#[test]
+fn an_edit_changes_nothing_only_when_it_leaves_the_same_text_in_the_same_formats() {
+    let blocks_now = blocks(&[written((1, 1, 0x10), BODY, "ab")]);
+    let in_bold = Edit::ReplaceText {
+        block: id(1),
+        start: caret(1, "ab", 0).head.text_offset,
+        end: caret(1, "ab", 2).head.text_offset,
+        text: "ab".to_owned(),
+        formats: Formats::BOLD,
+    };
+    let in_bold =
+        plan_edit(&in_bold, whole_run(&blocks_now), caret(1, "ab", 2)).expect("the block is there");
+
+    assert!(changed(1, "ab", "ab").changes_nothing());
+    assert!(!changed(1, "ab", "ac").changes_nothing());
+    assert!(!in_bold.changes_nothing());
+}
+
+#[test]
+fn a_step_whose_edits_cancel_out_is_dropped_and_the_redo_before_it_is_back() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "a"), StepJoining::Alone, at(0));
+    steps.record(changed(1, "a", "ab"), StepJoining::Alone, at(0));
+    steps.undone();
+    steps.record(changed(1, "a", "ax"), StepJoining::Typing, at(0));
+    steps.record(changed(1, "ax", "a"), StepJoining::Typing, at(0));
+
+    assert_eq!(steps_to_redo(&mut steps), [[(id(1), "ab".to_owned())]]);
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [[(id(1), "ab".to_owned())], [(id(1), "a".to_owned())]]
+    );
+}
+
+#[test]
+fn several_words_typed_in_one_edit_and_then_deleted_can_still_be_undone() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "milk and jam"), StepJoining::Typing, at(0));
+    steps.record(changed(1, "milk and jam", ""), StepJoining::Deleting, at(0));
+
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [
+            [(id(1), String::new())],
+            [(id(1), "milk and jam".to_owned())]
+        ]
+    );
+}
+
+#[test]
+fn a_remote_change_cuts_the_redo_that_a_cancelled_step_would_bring_back() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(2, "a", "b"), StepJoining::Alone, at(0));
+    steps.undone();
+    steps.record(changed(1, "", "x"), StepJoining::Typing, at(0));
+
+    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[]);
+    steps.record(changed(1, "x", ""), StepJoining::Deleting, at(0));
+
+    assert_eq!(steps.step_to_undo(), None);
+    assert_eq!(steps.step_to_redo(), None);
+}
+
+#[test]
+fn a_remote_change_that_leaves_a_block_as_the_steps_left_it_cuts_nothing() {
+    let mut steps = UndoSteps::default();
+    let here = changed(1, "", "a").patch.put;
+    steps.record(changed(1, "", "a"), StepJoining::Alone, at(0));
+    steps.record(changed(1, "a", "b"), StepJoining::Alone, at(0));
+    steps.undone();
+
+    steps.cut_at_remote_change(&[WrittenBlock::Put(&here[0])], &[]);
+    let kept = (
+        steps.step_to_undo().is_some(),
+        steps.step_to_redo().is_some(),
+    );
+    steps.undone();
+    let emptied = changed(1, "a", "").patch.put;
+    steps.cut_at_remote_change(&[WrittenBlock::Put(&emptied[0])], &[]);
+
+    assert_eq!(kept, (true, true));
+    assert_eq!(steps_to_redo(&mut steps).len(), 2);
+}
+
+#[test]
+fn a_remote_change_that_leaves_a_block_as_it_is_keeps_the_redo_a_cancelled_step_brings_back() {
+    let mut steps = UndoSteps::default();
+    let here = changed(2, "", "a").patch.put;
+    steps.record(changed(2, "a", "b"), StepJoining::Alone, at(0));
+    steps.undone();
+    steps.record(changed(1, "", "x"), StepJoining::Typing, at(0));
+
+    steps.cut_at_remote_change(&[WrittenBlock::Put(&here[0])], &[]);
+    steps.record(changed(1, "x", ""), StepJoining::Deleting, at(0));
+
+    assert_eq!(steps_to_redo(&mut steps), [[(id(2), "b".to_owned())]]);
+}
+
+#[test]
+fn a_long_word_typed_in_one_edit_and_then_deleted_can_still_be_undone() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "bread"), StepJoining::Typing, at(0));
+    steps.record(changed(1, "bread", ""), StepJoining::Deleting, at(0));
+
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [[(id(1), String::new())], [(id(1), "bread".to_owned())]]
+    );
+}
+
+#[test]
+fn two_steps_joined_that_cancel_each_other_out_are_both_dropped() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "a"), StepJoining::Alone, at(0));
+    steps.record(changed(1, "a", ""), StepJoining::Alone, at(0));
+    steps.record(changed(1, "", "a"), StepJoining::Alone, at(0));
+
+    steps.join_latest_two();
+
+    assert_eq!(steps_to_undo(&mut steps), [[(id(1), "a".to_owned())]]);
+}
+
+#[test]
+fn one_character_of_several_code_points_typed_and_deleted_leaves_no_step() {
+    for character in ["👍🏽", "🇫🇷", "e\u{301}", "👩‍👩‍👧"] {
+        let mut steps = UndoSteps::default();
+        steps.record(changed(2, "a", "b"), StepJoining::Alone, at(0));
+        steps.undone();
+        steps.record(changed(1, "", character), StepJoining::Typing, at(0));
+        steps.record(changed(1, character, ""), StepJoining::Deleting, at(0));
+
+        assert_eq!(steps.step_to_undo(), None, "{character}");
+        assert!(steps.step_to_redo().is_some(), "{character}");
+    }
+}
+
+#[test]
+fn a_character_composed_and_then_deleted_leaves_no_step() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "é"), StepJoining::Alone, at(0));
+    steps.record(changed(1, "é", ""), StepJoining::Deleting, at(0));
+
+    assert_eq!(steps.step_to_undo(), None);
+}
+
+#[test]
+fn what_a_replacement_put_before_the_text_it_kept_can_be_undone_once_deleted() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "à", "l'à"), StepJoining::Typing, at(0));
+    steps.record(changed(1, "l'à", "à"), StepJoining::Deleting, at(0));
+
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [[(id(1), "à".to_owned())], [(id(1), "l'à".to_owned())]]
+    );
 }
