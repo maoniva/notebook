@@ -1,0 +1,43 @@
+# Starting a list by typing its marker is an undo step of its own: one Undo gives back the marker and its space as
+# body text, with the caret after them, and typing on there starts no list. Redo starts the list again. What is typed
+# in the list item is a step apart from its start.
+
+note
+  body "Milk" bold 0 to 4
+host linux desktop, macos desktop, ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to note start
+type "- "
+expect note 1 blocks dash "Milk" bold 0 to 4
+press keys for undo
+expect note 1 blocks body "- Milk" bold 0 to 6
+expect caret at note 1 block 1 offset 2
+press keys for redo
+expect note 1 blocks dash "Milk" bold 0 to 4
+expect caret at note 1 block 1 offset 0
+
+type "Oat "
+expect note 1 blocks dash "Oat Milk" bold 0 to 8
+press keys for undo
+expect note 1 blocks dash "Milk" bold 0 to 4
+press keys for undo
+expect note 1 blocks body "- Milk" bold 0 to 6
+type "Oat "
+expect note 1 blocks body "- Oat Milk" bold 0 to 10
+press keys for undo
+expect note 1 blocks body "- Milk" bold 0 to 6
+type " "
+expect note 1 blocks body "-  Milk" bold 0 to 7
+press keys for undo
+press keys for undo
+expect note 1 blocks body "Milk" bold 0 to 4
+expect caret at note 1 block 1 offset 0
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

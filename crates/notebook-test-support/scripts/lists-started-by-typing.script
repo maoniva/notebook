@@ -1,0 +1,68 @@
+# A list marker typed at the start of a body block makes the block a list item of its kind as the space after it is
+# typed: "-" a dash, "•" and "*" a bullet, "1." a numbered item, "[ ]" a checkbox and "[x]" a checked one. The marker
+# and its space go, the caret is at the text's start, and the block keeps its indent and the text after the marker.
+# The iPhone's host does the same.
+
+note
+  body ""
+  body indent 2 ""
+  body "Milk and bread" bold 0 to 4
+host linux desktop, macos desktop, ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to note start
+type "-"
+expect note 1 blocks body "-", body indent 2 "", body "Milk and bread" bold 0 to 4
+type " "
+expect note 1 blocks dash "", body indent 2 "", body "Milk and bread" bold 0 to 4
+expect caret at note 1 block 1 offset 0
+expect input text "\n\nMilk and bread"
+press keys for delete backward
+type "• "
+expect note 1 blocks bullet "", body indent 2 "", body "Milk and bread" bold 0 to 4
+expect caret at note 1 block 1 offset 0
+press keys for delete backward
+type "* "
+expect note 1 blocks bullet "", body indent 2 "", body "Milk and bread" bold 0 to 4
+expect caret at note 1 block 1 offset 0
+press keys for delete backward
+type "1. "
+expect note 1 blocks numbered "", body indent 2 "", body "Milk and bread" bold 0 to 4
+expect caret at note 1 block 1 offset 0
+press keys for delete backward
+type "[ ] "
+expect note 1 blocks checkbox unchecked "", body indent 2 "", body "Milk and bread" bold 0 to 4
+expect caret at note 1 block 1 offset 0
+press keys for delete backward
+type "[x] "
+expect note 1 blocks checkbox checked "", body indent 2 "", body "Milk and bread" bold 0 to 4
+expect caret at note 1 block 1 offset 0
+type "Eggs"
+expect note 1 blocks checkbox checked "Eggs", body indent 2 "", body "Milk and bread" bold 0 to 4
+
+# The block keeps its indent.
+press keys for move right
+type "- Jam"
+expect note 1 blocks checkbox checked "Eggs", dash indent 2 "Jam", body "Milk and bread" bold 0 to 4
+
+# A block that already has text keeps it, with its formats.
+press keys for move right
+type "* "
+expect note 1 blocks checkbox checked "Eggs", dash indent 2 "Jam", bullet "Milk and bread" bold 0 to 4
+expect caret at note 1 block 3 offset 0
+
+# A format chosen before the marker is typed is the list item's text's.
+press keys for move to line end
+press keys for split block
+press keys for delete backward
+press keys for bold
+type "- Jam"
+expect note 1 blocks checkbox checked "Eggs", dash indent 2 "Jam", bullet "Milk and bread" bold 0 to 4, dash "Jam" bold 0 to 3
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
