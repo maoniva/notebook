@@ -19,8 +19,8 @@
 //!
 //! Cut, copy and paste carry fragments: [`lift_fragment`] lifts one out of a selection, [`FragmentPut`] puts
 //! one in place of a selection, and [`fragment_bytes`] and [`fragment_from_bytes`] turn one into the bytes of the
-//! app's own clipboard format, [`FRAGMENT_FORMAT`], and back. [`fragment_plain_text`] writes the plain text beside
-//! them, and [`fragment_from_plain_text`] reads plain text from other apps.
+//! app's own clipboard format, [`FRAGMENT_FORMAT`], and back. [`lift_fragment_with_plain_text`] also writes the plain
+//! text beside them, with each numbered item's number as drawn, and [`fragment_from_plain_text`] reads plain text from other apps.
 
 mod across;
 mod adding_notes;
@@ -47,8 +47,8 @@ pub use edit::{
 pub use fragment_bytes::{
     FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes,
 };
-pub use fragments::{lift_fragment, selection_in_order};
+pub use fragments::{lift_fragment, lift_fragment_with_plain_text, selection_in_order};
 pub use list_items::{LiftedListItem, lift_list_item};
-pub use plain_text::{fragment_from_plain_text, fragment_plain_text};
+pub use plain_text::fragment_from_plain_text;
 pub use plan::{block_with_text_replaced, plan_edit};
 pub use undo_steps::{StepJoining, UndoStep, UndoSteps, WrittenBlock};

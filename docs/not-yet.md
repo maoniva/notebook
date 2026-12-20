@@ -232,7 +232,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | Rich text to and from other apps. Copy, cut and paste carry the app's own format and plain text only. | `notebook-app` (`clipboard.rs`), `notebook-editor` (`interface_model/named.rs`), `notebook-editing`, with a fragment as HTML |
-| Numbering in plain text out. Every numbered item is written `1. `. | `notebook-editing` (`fragment_plain_text`) |
 | List markers drawn at a finger's size. A marker takes a touch from 12 pixels left of it but is drawn at a mouse's size. | `notebook-editor`, `notebook-drawing` |
 | A list drag over a list that reaches past the loaded blocks of its note. Such an item is not lifted. | `notebook-editing` (`lift_list_item`), `notebook-editor` |
 | Sliding a lifted list item sideways and laying it out at its new indent. It takes the new width when it drops, and the blocks below jump. | `notebook-editor`, `notebook-app` |

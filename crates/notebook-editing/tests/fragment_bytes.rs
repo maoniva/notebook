@@ -1,6 +1,4 @@
-use notebook_editing::{
-    FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes, fragment_plain_text,
-};
+use notebook_editing::{FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes};
 use notebook_model::{
     BlockError, Formats, Fragment, FragmentBlock, Indent, Kind, Span, TextOffset,
 };
@@ -112,11 +110,6 @@ fn a_dash_is_a_kind_of_its_own_in_bytes_and_every_other_kind_keeps_its_byte() {
     ] {
         assert_eq!(bytes_of(kind), with_kind_byte(byte));
     }
-}
-
-#[test]
-fn a_fragment_s_plain_text_is_a_line_for_each_block_with_its_indent_and_head() {
-    assert_eq!(fragment_plain_text(&two_blocks()), "Plan\n\t[x] é");
 }
 
 const KINDS: [Kind; 8] = [
