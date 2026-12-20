@@ -273,6 +273,14 @@ pub struct Patch {
 }
 
 impl Patch {
+    pub(crate) fn names_block(&self, block: BlockId) -> bool {
+        self.remove.contains(&block) || self.put_of(block).is_some()
+    }
+
+    pub(crate) fn put_of(&self, block: BlockId) -> Option<&NoteBlock> {
+        self.put.iter().find(|put| put.block.id() == block)
+    }
+
     /// A patch that changes no block and leaves the selection at `selection`.
     #[must_use]
     pub const fn unchanged(selection: Selection) -> Self {
@@ -315,6 +323,23 @@ pub struct PlannedEdit {
     pub patch: Patch,
     /// The patch that reverses it.
     pub inverse: Patch,
+}
+
+impl PlannedEdit {
+    /// Whether the edit leaves every block and note exactly as it is, as replacing text with the same text in the
+    /// same formats does. The selection may still move.
+    #[must_use]
+    pub fn changes_nothing(&self) -> bool {
+        changes_nothing(&self.patch, &self.inverse)
+    }
+}
+
+/// Whether `patch`, which `inverse` reverses, leaves every block and note exactly as it is.
+pub fn changes_nothing(patch: &Patch, inverse: &Patch) -> bool {
+    [patch, inverse].iter().all(|patch| {
+        patch.remove.is_empty() && patch.put_notes.is_empty() && patch.remove_notes.is_empty()
+    }) && patch.put.len() == inverse.put.len()
+        && patch.put.iter().all(|put| inverse.put.contains(put))
 }
 
 /// Why an edit cannot be planned on the loaded blocks.

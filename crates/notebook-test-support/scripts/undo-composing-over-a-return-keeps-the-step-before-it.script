@@ -1,0 +1,29 @@
+# Composing over a Return just typed is one undo step with the deletion of the Return. One Undo brings the Return
+# back, and leaves the typing before it.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type " and"
+wait 500 ms
+press keys for split block
+press keys for extend selection left
+input method composes "x"
+input method commits "x"
+expect note 1 blocks body "Milk andx"
+press keys for undo
+expect note 1 blocks body "Milk and", body ""
+press keys for undo
+expect note 1 blocks body "Milk and"
+press keys for undo
+expect note 1 blocks body "Milk"
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

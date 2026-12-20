@@ -83,6 +83,8 @@ Headless Chromium under Playwright on Linux has no dependable WebGPU, so wasm te
 
 parley handles bidi, has an optional `complex-scripts` feature (CJK and Thai dictionary breaks), and accepts dictionaries at runtime (`set_dictionary_provider`). The spike's Thai mismatch should go away with `complex-scripts`; this is unverified.
 
+**icu_segmenter 2.3** (ICU4X, added 20 Dec 2026) finds grapheme clusters in plain text with no layout. `parley_engine` 0.13 already builds it for the same job, so it adds nothing to the build and agrees with parley; `unicode-segmentation` would be a second set of Unicode tables.
+
 **fontique** uses fontconfig on Linux (dlopen is optional since 0.7) and Core Text enumeration on macOS. Its Android backend status is unverified. On wasm there is no system enumeration, so bundle fonts. Keep the spike's pattern on every OS: no system scan at startup; ask the OS cascade for the fallback file per uncovered run (Core Text on Apple, fontconfig `FcFontSort` on Linux, `AFontMatcher` on Android) and register it lazily.
 
 **cosmic-text 0.19** (Apr 2026) is the alternative. It has a mature editor, but shaping is via rustybuzz and its layout model is coarser. It is the fallback, not the choice.

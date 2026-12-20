@@ -1,0 +1,45 @@
+# Text an input method puts in as one edit and the person then deletes can be brought back by Undo, with spaces in it
+# or without, and so can what a replacement put before the text it kept. Only a single character typed and deleted
+# leaves no step.
+
+note
+  body "Milk "
+host macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+input method commits "今日は天気がいいですね"
+wait 60000 ms
+click at 700 300
+platform selects 5 to 38
+press keys for delete backward
+expect note 1 blocks body "Milk "
+press keys for undo
+expect note 1 blocks body "Milk 今日は天気がいいですね"
+press keys for undo
+expect note 1 blocks body "Milk "
+
+input method commits "bread"
+platform selects 5 to 10
+press keys for delete backward
+press keys for undo
+expect note 1 blocks body "Milk bread"
+
+input method replaces 0 to 10 with "à"
+input method replaces 0 to 2 with "l'à"
+wait 60000 ms
+click at 700 300
+platform selects 0 to 2
+press keys for delete backward
+expect note 1 blocks body "à"
+press keys for undo
+expect note 1 blocks body "l'à"
+press keys for undo
+expect note 1 blocks body "à"
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

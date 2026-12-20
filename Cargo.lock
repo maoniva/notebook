@@ -1483,6 +1483,7 @@ dependencies = [
 name = "notebook-editing"
 version = "0.0.0"
 dependencies = [
+ "icu_segmenter",
  "notebook-model",
  "proptest",
 ]

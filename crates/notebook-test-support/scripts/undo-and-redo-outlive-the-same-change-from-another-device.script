@@ -1,0 +1,46 @@
+# Two devices make the same change. The one that takes the other's in holds the block as it is already, so Undo and
+# Redo both still work there. A change that differs cuts both (docs/design/sync.md, "Undo").
+
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on B: type " and"
+on B: wait 800 ms
+on B: expect saves saved
+on A: type " and"
+on A: wait 500 ms
+on A: type " jam"
+on A: press keys for undo
+on A: wait 800 ms
+on A: expect saves saved
+sync B
+sync A
+on A: expect note 1 blocks body "Milk and"
+on A: press keys for redo
+on A: expect note 1 blocks body "Milk and jam"
+on A: press keys for undo
+on A: press keys for undo
+on A: expect note 1 blocks body "Milk"
+on A: press keys for redo
+on A: expect note 1 blocks body "Milk and"
+on A: wait 800 ms
+sync all
+
+on B: type " tea"
+on B: wait 800 ms
+sync all
+on A: expect note 1 blocks body "Milk and tea"
+on A: press keys for undo
+on A: expect ignored
+on A: press keys for redo
+on A: expect ignored
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on B: refresh

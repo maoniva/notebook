@@ -514,6 +514,7 @@ oldest.
 | `on <name>: <step>` | The step, taken on that device, such as `on A: type "Milk"` or `on B: expect note 1 blocks body "Milk"` |
 | `sync <name>` | One round on that device: it first joins, when it is on no library yet or was asked to read the key store again, signing in to the oldest library whose key its key store holds, joining it, or starting one; it pulls every page and takes each remote change in, as the engine sends them, then pushes what its change queue holds, until it rests |
 | `sync <name> and crash before its bases are stored` | The same until the server has saved the device's push, when the device crashes before it stores the bases: its app and engine end without saving, and it is launched again on its library file at the same wall clock time, with an engine that knows nothing of the round |
+| `sync <name> losing its push reply` | The same, the reply to the device's first push of the round lost after the server has saved it |
 | `sync <name> with each request taking <n> ms` | The same, each request the device sends moving its clock on by that many milliseconds, as a slow connection would |
 | `expect sync statuses told in the last round <status>, <status>` | Each status the device's engine told its app in its last round, in order, by the names `sync engine sends status` takes, such as `syncing, up to date`; `none` when it told none |
 | `sync all` | A round on each device in the scene's order, again and again until a turn in which no device took in a remote change or pushed a record; it fails after 4 turns |

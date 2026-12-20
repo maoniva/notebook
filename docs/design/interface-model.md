@@ -304,6 +304,16 @@ After every action, named or not, that moved the selection from one note into an
 an undo step, `apply` removes the note it left when that note is blank and wholly loaded, with a
 `ContentChange::RemoveBlankNote` after the action's own changes (#135, `docs/design/sidebars.md`, "Blank notes").
 
+An edit that leaves every block as it is, as replacing a word with itself does, is no `ContentChange`: it records no
+undo step and keeps Redo, and the selection still goes where the edit puts it. The undo steps drop a step whose edits
+cancel out, and the two steps of a single character typed or composed and then deleted, and bring back the Redo there
+was before (`UndoSteps::record`). A character is a grapheme cluster, such as a letter with its accents or an emoji of
+several code points. `notebook-editing` finds it in the text itself, since it knows no layout; Backspace deletes what
+the layout draws as one cluster (`character_before` in `text-layout`), which is the same unless fonts split one, and
+then both steps stay. Longer text typed and then deleted stays two steps, so that Undo can bring it back, and so do a
+Return taken back with Backspace and a character deleted and then typed again, where each Undo changes something
+(#691).
+
 After every action but `Compose` that moved the selection and made no change to the content, `apply` makes an
 `EndUndoStep`, since a caret moved by anything but the typing ends the undo step (#690). A platform that only repeats
 the caret's place moves nothing, so it ends nothing.
@@ -321,7 +331,7 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | `SelectFromPlatform(Selection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. Hides the toolbar when the selection changed (#98), unless the keyboard floats the caret. |
 | `Type { over, text }` | `replace_range`, with the range as text positions; `SplitBlock` too | Below. |
 | `Compose { over, text, selection_in_text, clauses }` | `set_composing` | Below. |
-| `EndComposing` | `end_composing` | Puts the composition in as one `Alone` edit, joined to the step before with `JoinLatestUndoSteps` when it finishes a deletion, and keeps the selection the input method left. |
+| `EndComposing` | `end_composing` | Puts the composition in as one `Alone` edit, joined to the step before with `JoinLatestUndoSteps` when it finishes a deletion and changed something, and keeps the selection the input method left. |
 | `FinishComposing` | The shell, before a press on a list marker, leaving the screen and closing | As `EndComposing`, and asks `EndPlatformComposing`, since the app ended it. |
 | `ToggleCheckedAt(BlockId)` | A click or tap on a checkbox list item's list marker | An `Alone` edit of `SetChecked` on that item; asks `TellTextInput(TextAndSelection)`. The selection stays. The key's `ToggleChecked` and this make the same edit. |
 | `LiftListItem(BlockId)` | The list drag gesture, when the item lifts | Sets the dragged list item. The toolbar stays as it was, so that Escape, which puts the item back first, leaves it shown (#99). |
@@ -346,11 +356,12 @@ so text with no spaces never reaches the end a step has after ten seconds, and t
 space before its word goes whole into the new step. Text with a line break makes `EndUndoStep` first, as Return does.
 A range that is neither the selection nor, for a deletion, beside the caret is a replacement the platform makes in
 text already typed, such as a corrected word: an undo step of its own, with `EndUndoStep` before and after it. An edit
-that is refused ends no step. With a composition open: when `over` covers it, the composition is let go of and the
-text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` after when the composition finishes a
-deletion; when `over` lies beside it in its block, the text goes in and the composition opens again over the same
-text; otherwise the composition ends first. It asks `Reveal` of the head and hides the toolbar. The platform made the
-change, so it asks no `TellTextInput`.
+that is refused ends no step. Undoing the edit, or a composition over text already typed, puts back the selection from
+before the platform asked, not `over`. With a composition open: when `over` covers it, the composition is let go of
+and the text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` after when the composition
+finishes a deletion and the text changed something; when `over` lies beside it in its block, the text goes in and the
+composition opens again over the same text; otherwise the composition ends first. It asks `Reveal` of the head and
+hides the toolbar. The platform made the change, so it asks no `TellTextInput`.
 
 With no composition open, a space, or a whole list marker with its space, that leaves exactly the marker and the space
 between a body block's start and the caret starts a list: `SetKind`, to the kind `kind_of_typed_list_marker` gives, and a
