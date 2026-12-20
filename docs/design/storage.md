@@ -294,7 +294,7 @@ CREATE TABLE blocks (
     id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
     note_row INTEGER NOT NULL REFERENCES notes (note_row) ON DELETE CASCADE,
     order_key BLOB NOT NULL CHECK (length(order_key) > 0 AND substr(order_key, -1) <> x'00'),
-    kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 5),
+    kind INTEGER NOT NULL CHECK (kind BETWEEN 0 AND 6),
     checkbox_checked INTEGER NOT NULL DEFAULT 0 CHECK (checkbox_checked IN (0, 1) AND (checkbox_checked = 0 OR kind = 5)),
     indent INTEGER NOT NULL CHECK (indent BETWEEN 0 AND 8),
     text TEXT NOT NULL CHECK (instr(text, char(0)) = 0),
@@ -690,6 +690,7 @@ next number.
 | bullet | 3 |
 | numbered | 4 |
 | checkbox | 5 |
+| dash | 6 |
 
 A number is one byte in the row where a name would be up to thirteen, and a typing mistake in a name cannot slip
 past the `CHECK`. A numbered item's number is not stored: it comes from its place in the list (`GLOSSARY.md`).
@@ -1144,7 +1145,7 @@ ORDER BY order_key DESC LIMIT :page;
 ```
 
 Every indent starts open. Going back, a block at indent `i` closes every indent deeper than `i`; at `i` itself, a
-numbered item adds one to the count while `i` is open, a bullet or checkbox list item leaves it, and any other block
+numbered item adds one to the count while `i` is open, a bullet, dash or checkbox list item leaves it, and any other block
 closes it. The walk stops as soon as every indent is closed, or at the note's start, and the next page starts at
 the last order key of the one before. A body block or a heading at indent 0 closes them all, so in most notes the
 walk reads a handful of rows; it reads back to the list's start only through a list, and only as far as the start
@@ -1448,7 +1449,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"); `15` let `blocks` hold a dash ("How a block is stored"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1575,6 +1576,14 @@ The search index is `from_version_11.sql`: ticket #136 built it with search, as 
 `block_search` and its three triggers, written as `schema.sql` writes them, then FTS5's `'rebuild'`, which fills
 the index from every block the file holds. Its saved file of version 11 is searched once upgraded, and finds what
 its blocks hold, as is every older saved file.
+
+The kind dash is `from_version_14.sql` (#696), as library file version 15. The kinds a block may hold are in a `CHECK` of
+`blocks`, which SQLite cannot change in place, so the step makes `blocks` again as Phase 2's step makes `notes`: it
+copies the rows out, drops the table, makes it with the new `CHECK`, copies the rows back with their `block_row`, and
+only then makes the index and all 18 triggers on `blocks` again, so that the copying counts, queues, indexes and forgets
+nothing. The search index and the saved anchors name a block by its `block_row`, so both still hold. Its saved file of
+version 14 holds a block of every kind but body, with indents, a checked checkbox, a span, saved heights and an anchor,
+and its test compares every row.
 
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:

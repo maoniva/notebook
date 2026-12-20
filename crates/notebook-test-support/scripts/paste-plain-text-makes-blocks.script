@@ -1,6 +1,6 @@
 # Plain text from another app pastes as blocks, one for each line: a tab at a line's start is an indent, and the
-# heads "- " and "* ", a number and ". ", "[ ] " and "[x] " make bullet, numbered and checkbox list items. A line
-# with no head is body text, and the heads are not kept in the text. Windows' line ends split lines as "\n" does.
+# heads "- ", "* " and "• ", a number and ". ", "[ ] " and "[x] " make dash, bullet, numbered and checkbox list items,
+# "* " and "• " both bullets. A line with no head is body text, and the heads are not kept in the text. Windows' line ends split lines as "\n" does.
 
 note
   body "Shopping"
@@ -12,11 +12,11 @@ launched at 2026-11-19 09:00:00
 refresh
 press keys for move to notebook end
 expect caret at note 1 block 2 offset 0
-clipboard holds plain text "Groceries\n- Bread\n\t- Whole wheat\n* Jam\n1. Call Sam\n2. Book a table\n[ ] Eggs\n[x] Milk\r\n\tAsk for skimmed"
+clipboard holds plain text "Groceries\n- Bread\n\t- Whole wheat\n* Jam\n• Honey\n1. Call Sam\n2. Book a table\n[ ] Eggs\n[x] Milk\r\n\tAsk for skimmed"
 press keys for paste
 clipboard answers
-expect note 1 blocks body "Shopping", body "Groceries", bullet "Bread", bullet indent 1 "Whole wheat", bullet "Jam", numbered "Call Sam", numbered "Book a table", checkbox unchecked "Eggs", checkbox checked "Milk", body indent 1 "Ask for skimmed"
-expect caret at note 1 block 10 offset 15
+expect note 1 blocks body "Shopping", body "Groceries", dash "Bread", dash indent 1 "Whole wheat", bullet "Jam", bullet "Honey", numbered "Call Sam", numbered "Book a table", checkbox unchecked "Eggs", checkbox checked "Milk", body indent 1 "Ask for skimmed"
+expect caret at note 1 block 11 offset 15
 
 # A paste of plain text is one undo step.
 press keys for undo

@@ -1,0 +1,39 @@
+# A makes an item a dash, which syncs in the newer payload format, while B changes the text of another block. B shows
+# the dash with its marker, its edit kept, and the edit B then makes to the dash's text comes back to A.
+devices A B
+note
+  body "Packing"
+  bullet "Socks"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: press keys for dash
+on A: expect note 1 blocks body "Packing", dash "Socks"
+on A: wait 800 ms
+on A: expect saves saved
+on B: press keys for move up
+on B: press keys for move to line end
+on B: type " list"
+on B: wait 800 ms
+on B: expect saves saved
+
+sync all
+on A: expect note 1 blocks body "Packing list", dash "Socks"
+on B: expect note 1 blocks body "Packing list", dash "Socks"
+on B: refresh
+on B: expect drawn in 128 286 26 by 26 fill paper 0 0 800 by 600, text ink 139.5 299.03 8.5 by 1.38 "Inter Regular" size 17 baseline 305 and no others
+
+on B: press keys for move down
+on B: press keys for move to line end
+on B: type ", wool"
+on B: wait 800 ms
+on B: expect saves saved
+sync all
+on A: expect note 1 blocks body "Packing list", dash "Socks, wool"
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+on A: refresh
+on B: refresh

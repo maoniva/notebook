@@ -44,7 +44,7 @@ WINDOW_TITLE = "Notebook"
 TASK_RUN = os.path.join(REPOSITORY_ROOT, "tools", "task-run-linux.sh")
 PLAIN_KEYBOARD_ENGINE = "xkb:us::eng"
 PINYIN_ENGINE = "libpinyin"
-KINDS = ["body", "large heading", "small heading", "bullet", "numbered", "checkbox"]
+KINDS = ["body", "large heading", "small heading", "bullet", "numbered", "checkbox", "dash"]
 FORMATS = [(1, "bold"), (2, "italic"), (4, "underline"), (8, "strikethrough"), (16, "highlight")]
 SETTLE_TIMEOUT = 6.0
 SCREEN_STILL_FOR = 1.0
@@ -598,7 +598,7 @@ WRITTEN_DAY = 20758
 WRITTEN_DAY_LABEL = "1 November 2026"
 EDITED_ORDER = 2
 LIST_LINES = ["Bread", "Milk", "Eggs"]
-PASTED_TEXT = "Groceries\n- Bread\n\t- Whole wheat\n[x] Milk"
+PASTED_TEXT = "Groceries\n* Bread\n\t* Whole wheat\n[x] Milk"
 APP_CLIPBOARD_FORMAT = "com.maoniva.notebook.fragment"
 PINYIN_KEYS = ["n", "i", "h", "a", "o"]
 WHEEL_CLICKS = 5
@@ -755,7 +755,7 @@ def copied_out(session, places):
     session.keys("ctrl+a", "ctrl+c")
     session.expect(
         "xclip reads the note as plain text",
-        "Lunch with Sam on March 14 at noon.\n- Milk\n- Eggs\n- Bread",
+        "Lunch with Sam on March 14 at noon.\n• Milk\n• Eggs\n• Bread",
         session.clipboard,
     )
     session.expect(

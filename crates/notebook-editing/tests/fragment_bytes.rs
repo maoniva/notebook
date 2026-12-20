@@ -77,7 +77,7 @@ fn bytes_that_hold_no_fragment_are_refused() {
         fragment_from_bytes(&longer),
         Err(FragmentBytesError::BytesAfterTheEnd)
     );
-    assert_eq!(with(5, 7), Err(FragmentBytesError::UnknownKind(7)));
+    assert_eq!(with(5, 8), Err(FragmentBytesError::UnknownKind(8)));
     assert_eq!(with(6, 9), Err(FragmentBytesError::IndentOutOfRange(9)));
     assert_eq!(
         with(13, b'\n'),
@@ -93,15 +93,38 @@ fn bytes_that_hold_no_fragment_are_refused() {
 }
 
 #[test]
+fn a_dash_is_a_kind_of_its_own_in_bytes_and_every_other_kind_keeps_its_byte() {
+    let bytes_of = |kind| {
+        fragment_bytes(
+            &Fragment::new(vec![fragment_block(kind, 0, "a", Vec::new())]).expect("a fragment"),
+        )
+    };
+    let with_kind_byte = |byte| vec![1, 1, 0, 0, 0, byte, 0, 1, 0, 0, 0, b'a', 0, 0, 0, 0];
+    assert_eq!(bytes_of(Kind::Dash), with_kind_byte(7));
+    for (kind, byte) in [
+        (Kind::Body, 0),
+        (Kind::LargeHeading, 1),
+        (Kind::SmallHeading, 2),
+        (Kind::Bullet, 3),
+        (Kind::Numbered, 4),
+        (Kind::Checkbox { checked: false }, 5),
+        (Kind::Checkbox { checked: true }, 6),
+    ] {
+        assert_eq!(bytes_of(kind), with_kind_byte(byte));
+    }
+}
+
+#[test]
 fn a_fragment_s_plain_text_is_a_line_for_each_block_with_its_indent_and_head() {
     assert_eq!(fragment_plain_text(&two_blocks()), "Plan\n\t[x] é");
 }
 
-const KINDS: [Kind; 7] = [
+const KINDS: [Kind; 8] = [
     Kind::Body,
     Kind::LargeHeading,
     Kind::SmallHeading,
     Kind::Bullet,
+    Kind::Dash,
     Kind::Numbered,
     Kind::Checkbox { checked: false },
     Kind::Checkbox { checked: true },

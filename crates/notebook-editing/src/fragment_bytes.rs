@@ -11,7 +11,7 @@ pub const FRAGMENT_FORMAT: &str = "com.maoniva.notebook.fragment";
 
 const VERSION: u8 = 1;
 
-const KIND_BYTES: [(Kind, u8); 7] = [
+const KIND_BYTES: [(Kind, u8); 8] = [
     (Kind::Body, 0),
     (Kind::LargeHeading, 1),
     (Kind::SmallHeading, 2),
@@ -19,6 +19,7 @@ const KIND_BYTES: [(Kind, u8); 7] = [
     (Kind::Numbered, 4),
     (Kind::Checkbox { checked: false }, 5),
     (Kind::Checkbox { checked: true }, 6),
+    (Kind::Dash, 7),
 ];
 
 const fn kind_byte(kind: Kind) -> u8 {
@@ -30,14 +31,15 @@ const fn kind_byte(kind: Kind) -> u8 {
         Kind::Numbered => 4,
         Kind::Checkbox { checked: false } => 5,
         Kind::Checkbox { checked: true } => 6,
+        Kind::Dash => 7,
     }
 }
 
 /// Writes `fragment` in the app's own clipboard format, [`FRAGMENT_FORMAT`].
 ///
 /// The bytes are the format's version, 1, then the number of blocks, then each block in order: its kind (body 0,
-/// large heading 1, small heading 2, bullet 3, numbered 4, checkbox unchecked 5 and checked 6), its indent, the length
-/// of its text in bytes, its text in UTF-8, the number of its spans, and each span's start and end in bytes and its
+/// large heading 1, small heading 2, bullet 3, numbered 4, checkbox unchecked 5 and checked 6, dash 7), its indent,
+/// the length of its text in bytes, its text in UTF-8, the number of its spans, and each span's start and end in bytes and its
 /// formats as [`Formats::bits`]. Every count, length, start and end is four bytes, least significant first, and every
 /// other value one byte.
 #[must_use]

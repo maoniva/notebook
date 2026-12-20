@@ -10,8 +10,8 @@ use sync_protocol::{
 };
 
 use crate::notes::{block_id, library_of_a_note, note_block};
-use crate::opened_library::{opened, queued_records, save};
-use crate::two_devices::engine_in_foreground;
+use crate::opened_library::{opened, queued_records, rows_of, save};
+use crate::two_devices::{TwoDevices, engine_in_foreground, save_to};
 
 fn save_a_copy_of_a_newer_format(server: &mut dyn SyncServer, signed: SignedIn, key: &LibraryKey) {
     let writer = Writer::parse("a-newer-device").expect("a writer");
@@ -32,7 +32,7 @@ fn save_a_copy_of_a_newer_format(server: &mut dyn SyncServer, signed: SignedIn, 
         .map(|record| record.version)
         .expect("the server holds the block");
     let mut newer = payload(&Content::Block(note_block(0, 0, "Written by a newer app")));
-    newer[0] = 2;
+    newer[0] = 3;
     let sealed = access
         .payload_key
         .seal([7; 12], &newer, name.as_str().as_bytes());
@@ -96,4 +96,44 @@ fn an_edit_whose_conflict_cannot_be_read_is_pushed_once_in_a_round_and_stays_que
         [ContentId::Block(block_id(0, 0))]
     );
     assert_eq!(done.statuses, [SyncStatus::Syncing, SyncStatus::UpToDate]);
+}
+
+#[test]
+fn a_block_in_a_format_a_build_does_not_know_is_passed_over_and_the_rest_still_syncs() {
+    let mut server = HarnessServer::default();
+    let mut devices = TwoDevices::synced(
+        &mut server,
+        "tests/pulling-a-newer-format",
+        library_of_a_note(&["As first written", "Milk"]),
+    );
+    let signed = {
+        let (storage, part_work) = opened(&devices.a_library);
+        let (mut engine, _app_end) = engine_in_foreground(part_work, 1);
+        engine
+            .run_round(
+                server.contract(),
+                &mut AppSide::Storage(&storage, &mut devices.a_keys),
+                RoundEnd::AtRest,
+            )
+            .expect("A syncs");
+        engine.signed_in().expect("A is signed in")
+    };
+    let key = library_key(&mut devices.a_keys, signed.library)
+        .expect("the key store holds the library's key");
+    save_a_copy_of_a_newer_format(server.contract(), signed, &key);
+    save_to(
+        &devices.a_library,
+        Save {
+            blocks: vec![note_block(0, 1, "Oat milk")],
+            ..Save::default()
+        },
+    );
+    devices.a_syncs(&mut server);
+
+    devices.b_syncs(&mut server);
+
+    let rows = rows_of(&devices.b_library);
+    assert!(rows.live_note_holds("As first written"));
+    assert!(rows.live_note_holds("Oat milk"));
+    assert!(!rows.live_note_holds("Written by a newer app"));
 }

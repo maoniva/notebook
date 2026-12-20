@@ -207,6 +207,26 @@ fn a_kind_changed_on_one_side_and_text_on_the_other_both_apply() {
 }
 
 #[test]
+fn a_dash_merges_as_any_kind_does() {
+    assert_eq!(
+        merged(
+            Some(sketch("milk").kind(Kind::Bullet)),
+            sketch("milk").kind(Kind::Dash),
+            sketch("oat milk").kind(Kind::Bullet)
+        ),
+        merged_into(sketch("oat milk").kind(Kind::Dash))
+    );
+    assert_eq!(
+        merged(
+            Some(sketch("milk").kind(Kind::Checkbox { checked: false })),
+            sketch("milk").kind(Kind::Checkbox { checked: true }),
+            sketch("milk").kind(Kind::Dash)
+        ),
+        merged_into(sketch("milk").kind(Kind::Dash))
+    );
+}
+
+#[test]
 fn a_kind_changed_on_both_sides_takes_the_servers_and_checked_merges_on_its_own() {
     let checkbox = |checked| Kind::Checkbox { checked };
     assert_eq!(

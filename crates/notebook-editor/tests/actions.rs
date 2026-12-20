@@ -72,6 +72,7 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("small heading", &["Shift+Control+2"]),
     ("body", &["Shift+Control+0"]),
     ("bullet", &["Shift+Control+8"]),
+    ("dash", &["Shift+Control+7"]),
     ("numbered", &["Shift+Control+9"]),
     ("checkbox", &["Shift+Control+L"]),
     ("check or uncheck", &["Control+Enter"]),
@@ -157,6 +158,7 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("small heading", &["Shift+Command+2"]),
     ("body", &["Shift+Command+0"]),
     ("bullet", &["Shift+Command+8"]),
+    ("dash", &["Shift+Command+7"]),
     ("numbered", &["Shift+Command+9"]),
     ("checkbox", &["Shift+Command+L"]),
     ("check or uncheck", &["Command+Enter"]),
@@ -302,6 +304,7 @@ fn a_digit_names_its_action_as_the_digit_or_as_what_shift_types_with_it_on_a_us_
             action_for_key(&character("@", &[Shift, Control]), control),
             action_for_key(&character(")", &[Shift, Control]), control),
             action_for_key(&character("*", &[Shift, Control]), control),
+            action_for_key(&character("&", &[Shift, Control]), control),
             action_for_key(
                 &character("(", &[Shift, Command]),
                 KeyConventions::CommandKey
@@ -316,6 +319,7 @@ fn a_digit_names_its_action_as_the_digit_or_as_what_shift_types_with_it_on_a_us_
             Some(NamedAction::SetKind(Kind::SmallHeading)),
             Some(NamedAction::SetKind(Kind::Body)),
             Some(NamedAction::ToggleListKind(Kind::Bullet)),
+            Some(NamedAction::ToggleListKind(Kind::Dash)),
             Some(NamedAction::ToggleListKind(Kind::Numbered)),
             Some(NamedAction::ToggleSidebar(Sidebar::Notes)),
             None,
