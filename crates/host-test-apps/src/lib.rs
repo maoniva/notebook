@@ -13,6 +13,7 @@ mod document_app;
 mod field_page;
 mod list_page;
 mod menu_page;
+mod overlay_page;
 mod recording_app;
 mod store_page;
 mod views_page;
@@ -27,6 +28,10 @@ pub use dialog_page::{RENAME_BUTTON, THROW_AWAY_BUTTON};
 pub use document_app::DocumentApp;
 pub use field_page::{FIELD_ORIGIN, FIELD_WIDTH};
 pub use menu_page::{LOW_MENU_BUTTON_ABOVE_BOTTOM, MENU_BUTTON};
+pub use overlay_page::{
+    OPEN_OVERLAY_BUTTON, OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_PANEL, OverlayAction,
+    OverlayButton,
+};
 pub use recording_app::RecordingApp;
 
 pub use views_page::{PANE_MOVE, ViewsButton};

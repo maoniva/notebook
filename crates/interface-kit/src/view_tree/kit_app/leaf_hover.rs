@@ -25,7 +25,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             PointerPhase::Down | PointerPhase::Up => return false,
         }
         let under = self
-            .tree
+            .views_at(pointer.position)
             .leaf_hovered_at(pointer.position)
             .filter(|(leaf, _)| leaf.takes_pointer());
         let still_over_hovered = self.hovered_leaf.as_ref().is_some_and(|hover| {

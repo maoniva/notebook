@@ -13,12 +13,16 @@ use std::collections::BTreeMap;
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
 use crate::bar_page::{BarPageButton, BarPageModel, BarPageValues, bar_page};
 use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
-use crate::dialog_page::{Asking, DialogPageValues, answered, dialog_page};
+use crate::dialog_page::{Asking, DialogPageValues, dialog_page};
 use crate::field_page::{field_page, finish_words_for};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
+mod applying_overlay_pages;
+
+use crate::overlay_page::{OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page};
 use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
+use applying_overlay_pages::apply_to_overlay_pages;
 
 /// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
 /// mouse.
@@ -111,6 +115,15 @@ pub enum ControlsPage {
     /// `underline button` and so on, sideways, in the scroller `narrow bar` on a host with
     /// scrollers.
     Bar,
+    /// A button labelled "Open Overlay" at [`crate::OPEN_OVERLAY_BUTTON`], named `open overlay button`, whose press
+    /// opens an overlay of several views: a panel at [`crate::OVERLAY_PANEL`] holding the buttons "First" and
+    /// "Second", 80 by 28, named `first button` and `second button`, each filled with the held fill while pressed, a
+    /// scroll view named `overlay lines` 100 tall holding [`crate::OVERLAY_LINES`] lines "Line 1" and on, each
+    /// [`crate::OVERLAY_LINE_HEIGHT`] tall, and a button "Close", named `close button`, which shuts the overlay. Lines
+    /// of words below the Open Overlay button say "Pressed" and the overlay's button pressed last, or "Nothing",
+    /// "Over" and the overlay's button the mouse is over, or "Nothing", and "Scrolled" and how far the scroll view has
+    /// scrolled.
+    Overlay,
 }
 
 impl ControlsPage {
@@ -128,6 +141,7 @@ impl ControlsPage {
             "animation" => Some(Self::Animation),
             "store" => Some(Self::Store),
             "bar" => Some(Self::Bar),
+            "overlay" => Some(Self::Overlay),
             _ => None,
         }
     }
@@ -175,6 +189,8 @@ pub enum ControlsAction {
     DaySet(CalendarDay),
     /// The calendar page's calendar was cancelled.
     CalendarClosed,
+    /// Something on the overlay page.
+    Overlay(OverlayAction),
     /// The app area is this tall.
     AreaSized(f32),
     /// The store page's form was done with this name and step, as its store sent up.
@@ -207,6 +223,7 @@ struct ControlsModel {
     day: CalendarDay,
     calendar_open: Option<bool>,
     bar: BarPageModel,
+    overlay: OverlayPageModel,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -226,6 +243,7 @@ struct ControlsValues {
     dialog: DialogPageValues,
     calendar: CalendarPageValues,
     bar: BarPageValues,
+    overlay: OverlayPageValues,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -262,6 +280,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
             open: Reactive::new("calendar open", model.calendar_open),
         },
         bar: BarPageValues::new(model.bar),
+        overlay: OverlayPageValues::new(model.overlay),
     }
 }
 
@@ -294,6 +313,7 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.calendar.open.set(model.calendar_open);
         }
         ControlsPage::Bar => values.bar.stamp(model.bar),
+        ControlsPage::Overlay => values.overlay.stamp(model.overlay),
     }
 }
 
@@ -336,33 +356,6 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
     model
 }
 
-fn apply_to_overlay_pages(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
-    match action {
-        ControlsAction::MenuOpened(open) => model.open_menu = Some(open),
-        ControlsAction::MenuChose(chosen) => model.chosen = Some(chosen),
-        ControlsAction::MenuClosed => model.open_menu = None,
-        ControlsAction::DialogAsked(asking) if model.fruit_name.is_some() => {
-            model.asking = Some(asking);
-        }
-        ControlsAction::DialogAnswered(asking, answer) => {
-            let (name, closes) = answered(model.fruit_name.take(), asking, &answer);
-            model.fruit_name = name;
-            if closes {
-                model.asking = None;
-            }
-        }
-        ControlsAction::CalendarOpened { by_key } => model.calendar_open = Some(by_key),
-        ControlsAction::DaySet(day) => {
-            model.day = day;
-            model.calendar_open = None;
-        }
-        ControlsAction::CalendarClosed => model.calendar_open = None,
-        ControlsAction::AreaSized(height) => model.area_height = height,
-        _ => {}
-    }
-    model
-}
-
 fn area_sized(model: &ControlsModel, event: &HostEvent) -> Option<ControlsAction> {
     match &event.kind {
         HostEventKind::Started(state) | HostEventKind::StateChanged(state)
@@ -390,6 +383,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Dialog => dialog_page(values.dialog),
         ControlsPage::Calendar => calendar_page(values.calendar),
         ControlsPage::Bar => bar_page(values.bar),
+        ControlsPage::Overlay => overlay_page(values.overlay),
     }
 }
 
@@ -430,6 +424,7 @@ impl ControlsApp {
                     day: FIRST_CHOSEN,
                     calendar_open: None,
                     bar: BarPageModel::default(),
+                    overlay: OverlayPageModel::default(),
                 },
                 make_values,
                 stamp_values,

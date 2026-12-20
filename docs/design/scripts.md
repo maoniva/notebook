@@ -46,7 +46,8 @@ step, of finding the control or the place a pointer step names, of making the re
 runner's own checks of a frame a `refresh` or `force frame` drew, which follow the count. A script that counts runs
 with the graph's check switch off from before its launch, so no frame works its derived values out again to check
 them, as the app that ships does not; every other script runs with it on. Each step after the mark is a step of its
-own there. The test program and the script driver do not run this folder; `instruction-counts` runs each script and
+own there. A script on a page of the kit's controls counts the same way, from a `count instructions from here`, such
+as `opening-an-overlay-of-views`. The test program and the script driver do not run this folder; `instruction-counts` runs each script and
 fails when one does not pass.
 
 ## The shape of a script

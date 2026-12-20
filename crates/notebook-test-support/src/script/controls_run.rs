@@ -11,11 +11,13 @@ use host_test_apps::{ControlsApp, ControlsPage};
 use interface_kit::DescribesControls;
 use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 
-use crate::drawn_items::layer_groups_covering;
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
-use crate::script::drawn_in_steps::{check_drawn_in, written_rect};
+use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
+use crate::script::frame_checks::{
+    check_actions_applied, check_layer_groups_covering, said_drawn_again,
+};
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
@@ -23,6 +25,7 @@ use crate::script::run::described_checks::{
     check_described, check_field_selection, middle_of, one_control,
 };
 use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_no_frame};
+use crate::script::run::{CountingStart, counted_step};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::touch_steps::{Finger, TouchStep};
@@ -38,30 +41,63 @@ pub struct ControlsRun {
     last_outcome: Option<EventOutcome>,
     clipboard: Option<ClipboardContent>,
     haptics: ScriptHaptics,
+    counting_instructions: bool,
 }
 
 impl ControlsRun {
     /// Starts the test app on the scene's page under `host`.
     pub fn start(scene: &Scene, page: ControlsPage, host: HostKind) -> Self {
-        set_value_checks(CheckSwitch::On);
-        let app = ControlsApp::new(page);
+        set_value_checks(scene.counting_start.check_switch());
         let state = scene.host_state(host);
+        let host = scene
+            .counting_start
+            .launch(|| TestHost::new(ControlsApp::new(page), state));
         let mut run = Self {
-            host: TestHost::new(app, state),
+            host,
             last_refresh_drew: None,
             last_outcome: None,
             clipboard: None,
             haptics: ScriptHaptics::default(),
+            counting_instructions: scene.counting_start == CountingStart::Launch,
         };
         run.host.take_requests();
         run
     }
 
-    /// Takes one step, saying what differed if it is not met.
+    /// Takes one step, saying what differed if it is not met. Once the script counts instructions, a step that is not
+    /// an expectation is counted, after the place of a control it names is found.
     pub fn take(&mut self, step: &Step) -> Result<(), String> {
         let taken = match step {
             Step::RepeatUntilNoFrame(steps) => return repeat_until_no_frame(self, steps),
             Step::RepeatRounds(rounds, steps) => return repeat_rounds(self, *rounds, steps),
+            Step::Input(InputStep::CountInstructionsFromHere) => {
+                self.counting_instructions = true;
+                Ok(())
+            }
+            _ if self.counting_instructions && !step.is_expectation() => {
+                let step = self.with_place_found(step)?;
+                counted_step(|| self.take_one(&step))
+            }
+            _ => self.take_one(step),
+        };
+        self.answer_clipboard();
+        taken.and_then(|()| self.check_every_control_labelled())
+    }
+
+    fn with_place_found(&self, step: &Step) -> Result<Step, String> {
+        let Step::Described(DescribedStep::Mouse(pointer_step, name)) = step else {
+            return Ok(step.clone());
+        };
+        let descriptions = self.host.app().control_descriptions();
+        let at = middle_of(one_control(descriptions.as_slice(), name)?, name)?;
+        Ok(Step::Input(InputStep::Pointer(
+            *pointer_step,
+            PointerPlace::At(at),
+        )))
+    }
+
+    fn take_one(&mut self, step: &Step) -> Result<(), String> {
+        match step {
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),
             Step::Described(described) => self.take_described(described),
@@ -73,9 +109,7 @@ impl ControlsRun {
                 self.check_clipboard(expected)
             }
             _ => Err(not_on_a_page()),
-        };
-        self.answer_clipboard();
-        taken.and_then(|()| self.check_every_control_labelled())
+        }
     }
 
     /// Ends the run once every step has passed, failing when the app asks for a frame unlike the last.
@@ -407,14 +441,6 @@ impl ControlsRun {
     }
 }
 
-pub(in crate::script) fn said_drawn_again(names: &[impl AsRef<str>]) -> String {
-    if names.is_empty() {
-        return "nothing drawn again".to_owned();
-    }
-    let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
-    format!("{} drawn again", names.join(", "))
-}
-
 fn not_on_a_page() -> String {
     "a page of controls takes no such step: it is one for the notebook".to_owned()
 }
@@ -436,40 +462,4 @@ impl RepeatedSteps for ControlsRun {
     fn last_refresh_drew(&self) -> Option<bool> {
         self.last_refresh_drew
     }
-}
-
-pub(in crate::script) fn check_layer_groups_covering(
-    frame: Option<&host_contract::Frame>,
-    expected: &[Rect],
-) -> Result<(), String> {
-    let covering = frame.map(layer_groups_covering).unwrap_or_default();
-    if covering == expected {
-        return Ok(());
-    }
-    let written: Vec<String> = covering.iter().map(|rect| written_rect(*rect)).collect();
-    Err(format!(
-        "expected other layer groups, but the last frame's say: expect layer groups covering {}",
-        written.join(", ")
-    ))
-}
-
-pub(in crate::script) fn check_actions_applied(
-    applied: &[String],
-    expected: &[String],
-) -> Result<(), String> {
-    if applied == expected {
-        return Ok(());
-    }
-    let said = |actions: &[String]| {
-        if actions.is_empty() {
-            "no actions applied".to_owned()
-        } else {
-            format!("the actions {} applied", actions.join(", "))
-        }
-    };
-    Err(format!(
-        "expected {}, but the last frame had {}",
-        said(expected),
-        said(applied)
-    ))
 }

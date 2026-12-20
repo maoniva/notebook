@@ -10,6 +10,7 @@ use reactive_values::{Derived, GatheredReads, Reactive, Readable};
 use crate::kit_scroller::axis::AlongAxis;
 use crate::kit_scroller::{KitScroller, KitScrollerPlace};
 use crate::view_tree::node::Node;
+use crate::view_tree::node::NodeOverlay;
 use crate::view_tree::scrolled::ScrollerParts;
 
 /// What a scroll view's node keeps: the kit scroller that follows the host's scroller or makes its own momentum, and
@@ -177,6 +178,9 @@ impl<A: Clone + 'static> Node<A> {
         for child in &self.children {
             child.advance_scrollers(time);
         }
+        for overlay in self.overlays.iter().filter_map(NodeOverlay::mounted) {
+            overlay.advance_scrollers(time);
+        }
     }
 
     pub(super) fn place_scroller(
@@ -217,6 +221,13 @@ impl<A: Clone + 'static> Node<A> {
         }
         for child in &mut self.children {
             child.drain_scrollers(requests, wake);
+        }
+        for overlay in self
+            .overlays
+            .iter_mut()
+            .filter_map(NodeOverlay::mounted_mut)
+        {
+            overlay.drain_scrollers(requests, wake);
         }
     }
 }

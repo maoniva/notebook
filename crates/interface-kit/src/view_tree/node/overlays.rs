@@ -183,6 +183,25 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
+    /// The topmost open overlay when it is made of views rather than of one leaf: its views take pointers and scrolls
+    /// where they lie, as the views of the tree do.
+    pub fn open_overlay_of_views(&self) -> Option<&Self> {
+        self.topmost_open_overlay()
+            .filter(|overlay| !overlay.is_one_leaf())
+    }
+
+    /// Whether this overlay is one leaf, as a menu, a dialog or a calendar is, rather than made of views.
+    pub const fn is_one_leaf(&self) -> bool {
+        self.leaf.is_some()
+    }
+
+    /// Whether a view of this overlay lies at `point`, leaving out the overlay's own view, which spans the app area.
+    pub fn has_view_at(&self, point: Point) -> bool {
+        self.children
+            .iter()
+            .any(|child| !child.is_hidden() && child.rect.contains(point))
+    }
+
     /// Adds the descriptions of every open overlay, in tree order, each inside the control its opener is described
     /// in, after the tree's own, since they lie over everything.
     pub fn describe_overlays(
