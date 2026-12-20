@@ -120,7 +120,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     .tree
                     .press_target_at(pointer.position)
                     .map(|target| target.path);
-                hold.over = self.tree.list_row_at(pointer.position) == Some((hold.list, hold.key))
+                hold.over = !self.overlay_of_views_holds(pointer.position)
+                    && self.tree.list_row_at(pointer.position) == Some((hold.list, hold.key))
                     && target == hold.target;
                 hold.show_action_held(hold.over);
                 hold.finger_still = hold.finger_still.filter(|(down_at, _)| {

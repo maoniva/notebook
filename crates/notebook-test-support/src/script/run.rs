@@ -26,7 +26,7 @@ use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 pub use instruction_counting::CountingStart;
-use instruction_counting::counted_step;
+pub(in crate::script) use instruction_counting::counted_step;
 use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
