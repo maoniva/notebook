@@ -1,0 +1,25 @@
+# The platform is told that a typed list marker went with the next frame, but not while text is being composed: it is
+# told with the first frame after the composition ends.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 0
+refresh
+expect text input requests start, changed geometry
+input method commits "- "
+input method composes "J"
+refresh
+expect text input requests none
+input method commits "Jam"
+expect note 1 blocks dash "JamMilk"
+refresh
+expect text input requests changed text and selection and geometry
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

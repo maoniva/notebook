@@ -1,7 +1,7 @@
 use notebook_editing::{
     Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, apply_patch, plan_edit,
 };
-use notebook_model::{BlockId, ListNumbering, NoteBlock, NoteId, Selection, TextPosition};
+use notebook_model::{Block, BlockId, ListNumbering, NoteBlock, NoteId, Selection, TextPosition};
 
 use super::TextInputChange;
 use super::{Applied, Ask, ContentChange, LoadedNotebook, NoteBlockCount, ReadFirst, StepPatch};
@@ -99,6 +99,17 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     /// The changes made so far.
     pub fn changes(&self) -> &[ContentChange] {
         &self.changes
+    }
+
+    /// The block as the last edit recorded as an undo step so far put it, or `None` when that edit did not put it.
+    pub fn block_last_put(&self, block: BlockId) -> Option<&Block> {
+        let planned = self.changes.iter().rev().find_map(|change| match change {
+            ContentChange::Edit { planned, .. } => Some(planned),
+            _ => None,
+        })?;
+        let mut put = planned.patch.put.iter();
+        put.find(|note_block| note_block.block.id() == block)
+            .map(|note_block| &note_block.block)
     }
 
     pub fn caret_blocks(&self) -> Vec<CaretBlock<'_>> {

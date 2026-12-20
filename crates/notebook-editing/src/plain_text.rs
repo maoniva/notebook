@@ -17,6 +17,26 @@ const LIST_HEADS_READ: [(&str, Kind); 5] = [
     ("[x] ", Kind::Checkbox { checked: true }),
 ];
 
+const LIST_MARKERS_TYPED: [(&str, Kind); 6] = [
+    ("- ", Kind::Dash),
+    ("• ", Kind::Bullet),
+    ("* ", Kind::Bullet),
+    ("1. ", Kind::Numbered),
+    ("[ ] ", Kind::Checkbox { checked: false }),
+    ("[x] ", Kind::Checkbox { checked: true }),
+];
+
+/// The kind of list item that `typed`, a list marker and the space after it typed at a block's start, asks for.
+///
+/// `- ` asks for a dash, `• ` and `* ` for a bullet, `1. ` for a numbered item, and `[ ] ` and `[x] ` for a checkbox list
+/// item, unchecked or checked. It is `None` for any other text, such as another number.
+#[must_use]
+pub fn kind_of_typed_list_marker(typed: &str) -> Option<Kind> {
+    LIST_MARKERS_TYPED
+        .iter()
+        .find_map(|(marker, kind)| (*marker == typed).then_some(*kind))
+}
+
 pub fn plain_text_of(
     fragment: &Fragment,
     list_numbers: impl Iterator<Item = Option<u32>>,
