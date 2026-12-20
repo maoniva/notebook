@@ -83,3 +83,23 @@ wait 400 ms
 refresh
 expect opacity of notes sidebar 1, notes sidebar button 0
 expect window chrome opacities none
+
+# A fade begins when its cause comes, however long the app was at rest before it.
+move pointer to 600 400
+wait 400 ms
+refresh
+expect window chrome opacities 0.3
+wait 2000 ms
+type "c"
+wait 200 ms
+refresh
+wait 200 ms
+refresh
+expect window chrome opacities 0.15, 0
+wait 2000 ms
+move pointer to 41 26
+wait 200 ms
+refresh
+wait 200 ms
+refresh
+expect window chrome opacities 0.5, 1

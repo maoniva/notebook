@@ -72,6 +72,7 @@ on A: wait 50 ms
 on A: type " a4."
 on A: refresh
 on A: wait 800 ms
+on A: refresh
 on B: wait 800 ms
 sync all
 expect every device syncs twice with nothing new

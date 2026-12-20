@@ -892,6 +892,7 @@ and the primary selection on Linux, each a row.
 | `WakeAt(HostTime)` | One `Wake` event at or after that time |
 | `PointerShape(PointerShape)` | `Arrow`, `Text`, `Hand`, `Grab`, `Grabbing` or, since ticket #126, `ResizeSideways`, the shape over an edge that drags left and right: winit's `EwResize`, AppKit's `resizeLeftRightCursor`. Hosts without a pointer to shape ignore it. |
 | `SetMinimumWindowSize(Size)`, `GrowWindow { left, right, motion }` | As under "The window's least size and growing it" |
+| `SetWindowChromeOpacity(f32)` | How opaque the window's own buttons, where `AppArea::window_buttons` says, and the window's edge are drawn from now on, from 0 to 1. They are at 1 until the first. The app asks for each opacity of a fade, one a frame, and for none once it has ended (`docs/design/sidebars.md`, "When chrome fades"). The host may draw them at 1 whatever was asked. Only the macOS host carries it out; every other ignores it. |
 | `TextInput(TextInputRequest)` | As under "Text input" |
 | `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
@@ -1231,6 +1232,20 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   full screen, so no strip of it shows there, and gives it back once the window is out, or could not go in: given
   back while the window is still leaving, AppKit lays the title bar out as if there were none. The app draws no fade
   under the band, as before.
+- **The window's own buttons and its edge** (#689) are drawn as opaque as `SetWindowChromeOpacity` last asked, and at
+  full strength while VoiceOver runs, which the host watches for itself. `HostWindow`, the host's `NSWindow`, has three
+  parts to change, found by trying them (`docs/research/macos-window-edge-and-system-font.md`):
+  - the buttons, by the `alphaValue` of the three `standardWindowButton`s;
+  - the edge on the window's four sides, the rim in its shadow: `HostWindow` overrides the private method
+    `shadowParameters` and scales each parameter whose name holds `RimDensity`, so the soft shadow stays, and turns the
+    shadow off and on for AppKit to read them again, only when the opacity changed;
+  - the fainter line along the top, by the `alphaValue` of the private `_NSTitlebarDecorationView`.
+
+  It looks for each private part every time before it uses it, and leaves that part of the edge as the system draws it
+  when it is missing. The opacity is set again after the host takes the toolbar away or gives it back, and once the
+  window is in full screen, since AppKit may lay the title bar out anew then. The edge fades rather than switching at
+  the fade's end, since a fade's frames came as steadily with it as without (`docs/speed-measurements.md`, "The Mac
+  window's own buttons and edge fading").
 - **Moving the window.** AppKit moves a window dragged by any view in the title bar's height whose
   `mouseDownCanMoveWindow` is true, which with the taller title bar would take every drag in the top 66 points from
   the text. The host's views answer false, and the host starts the window's move itself, with
@@ -1478,6 +1493,8 @@ against the same promises a real host keeps:
 - **The window's least size and growth:** it keeps the last `SetMinimumWindowSize` and every `GrowWindow` for the
   test to read, and widens its area at once for each growth, up to the widest area the test set, reporting the new
   size in a `StateChanged`. It does not widen an area under the least size, so a test may use any area. A `GrowWindow` its `window_growth` does not allow panics.
+- **Full screen:** `enter_full_screen` takes away what the macOS host no longer reports there, the band at the top, the
+  window's own buttons and the window's growth, and `leave_full_screen` gives them back. The area keeps its size.
 - **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
   insets or keyboard.
 - **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for

@@ -59,7 +59,7 @@ impl NotebookShell {
         self.follow_chrome();
     }
 
-    pub(super) fn follow_chrome(&mut self) {
+    fn follow_chrome(&mut self) {
         if self.sidebars.started_side_panels().is_none() {
             return;
         }
@@ -142,7 +142,7 @@ impl NotebookShell {
         if let Some((sidebar, _)) = entered.filter(|_| pointer.phase != PointerPhase::Leave) {
             self.apply_action(Action::KeepSidebarInFull(sidebar), time);
         }
-        self.follow_chrome();
+        self.advance_chrome(time);
     }
 
     pub(super) fn rest_chrome_for_scroll(&mut self, time: HostTime) {

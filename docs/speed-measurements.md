@@ -1609,6 +1609,23 @@ s21 differed as they did for #344 (`docs/research/ios-text-input.md`). On 11 Dec
 #678's fix of a long notebook name on the strip, `drive` passed 192 and failed none, with 383 not run, and s24, s25
 and s26 passed again.
 
+### The Mac window's own buttons and edge fading
+
+Measured on 20 December 2026 for #689 on macOS 26.6.2 with a throwaway program running the app in release on an empty
+library, on the agent display, a key and a mouse move sent inside the program. Each fade changed the buttons, the rim in
+the window's shadow and the line along the top once a frame. "Without" is the same program leaving all three alone.
+
+| Fade | Frames | Longest gap between two frames | Median gap | One change, mean and worst |
+|---|---|---|---|---|
+| The pointer leaves the group, 1 to 0.3 | 32 | 13.7 ms | 13.3 ms | 0.90 and 1.84 ms |
+| The same, without | 32 | 13.6 ms | 13.3 ms | |
+| Typing, all the chrome to 0 | 29 | 14.1 ms | 13.3 ms | 0.82 and 1.78 ms |
+| The same, without | 31 | 18.1 ms | 13.2 ms | |
+
+A second run with it gave 15.2 and 17.8 ms for the longest gaps and 4.84 ms for the worst change. The edge's brightness
+on the sides in dark was 46, 14 and 0 at opacities of 1, 0.3 and 0, and the line along the top 88, 28 and 0. Not seen:
+whether the edge flickers to a person's eye.
+
 ## In the iOS simulator
 
 Measured on 20 November 2026 by ticket #55 on the owner's M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro
