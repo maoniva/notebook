@@ -303,7 +303,7 @@ impl Saving {
             .and_then(|view| view.viewport_anchor)
             .filter(|anchor| !changes.blocks.is_empty() || self.saved_anchor != Some(*anchor));
         let settings = std::mem::take(&mut self.unsaved_settings)
-            .without_writes_that_change_nothing_in(&self.settings_once_sent_saves_land());
+            .without_writes_that_change_nothing_in(&self.saved_settings_once_sent_saves_land());
         let window_place = self.window_place_to_send();
         let sidebars = self
             .sidebars
@@ -366,7 +366,7 @@ impl Saving {
             .collect()
     }
 
-    fn settings_once_sent_saves_land(&self) -> SettingRows {
+    fn saved_settings_once_sent_saves_land(&self) -> SettingRows {
         let mut rows = self.saved_settings.clone();
         for (_, sent) in &self.sent {
             rows.put_under(sent.settings.clone());
