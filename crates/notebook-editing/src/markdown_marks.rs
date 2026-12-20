@@ -9,9 +9,9 @@ use notebook_model::Formats;
 #[derive(Default)]
 pub struct MarkedText {
     pieces: Vec<Piece>,
-    stretches: Vec<MarkdownFormat>,
+    opened_formats: Vec<MarkdownFormat>,
     open: Vec<usize>,
-    star_stretches_inside_another: Vec<(usize, usize)>,
+    stars_opened_inside_another: Vec<(usize, usize)>,
 }
 
 enum Piece {
@@ -63,21 +63,21 @@ impl MarkedText {
     pub fn has_open(&self, format: Formats) -> bool {
         self.open
             .iter()
-            .any(|stretch| self.stretches[*stretch].format == format)
+            .any(|opened| self.opened_formats[*opened].format == format)
     }
 
     /// Opens `format` inside every format that is open.
     pub fn open(&mut self, format: MarkdownFormat) {
-        let opened = self.stretches.len();
+        let opened = self.opened_formats.len();
         if format.mark() == Some('*') {
             let around = self
                 .open
                 .iter()
-                .filter(|open| self.stretches[**open].mark() == Some('*'));
-            self.star_stretches_inside_another
+                .filter(|open| self.opened_formats[**open].mark() == Some('*'));
+            self.stars_opened_inside_another
                 .extend(around.map(|around| (*around, opened)));
         }
-        self.stretches.push(format);
+        self.opened_formats.push(format);
         self.open.push(opened);
         self.pieces.push(Piece::Opening(opened));
     }
@@ -87,7 +87,7 @@ impl MarkedText {
         let kept = self
             .open
             .iter()
-            .position(|stretch| !formats.contains(self.stretches[*stretch].format))
+            .position(|opened| !formats.contains(self.opened_formats[*opened].format))
             .unwrap_or(self.open.len());
         let closed = self.open.split_off(kept);
         self.pieces
@@ -96,12 +96,12 @@ impl MarkedText {
 
     pub fn into_markdown(mut self) -> String {
         loop {
-            let unread = self.stretches_with_marks_unread();
+            let unread = self.opened_with_marks_unread();
             if unread.is_empty() {
                 break;
             }
-            for stretch in unread {
-                self.stretches[stretch].marks = None;
+            for opened in unread {
+                self.opened_formats[opened].marks = None;
             }
         }
         (0..self.pieces.len())
@@ -109,10 +109,10 @@ impl MarkedText {
             .collect()
     }
 
-    fn stretches_with_marks_unread(&self) -> Vec<usize> {
-        let mut nested_with_another = vec![false; self.stretches.len()];
-        for (around, inside) in &self.star_stretches_inside_another {
-            if self.stretches[*around].mark() == self.stretches[*inside].mark() {
+    fn opened_with_marks_unread(&self) -> Vec<usize> {
+        let mut nested_with_another = vec![false; self.opened_formats.len()];
+        for (around, inside) in &self.stars_opened_inside_another {
+            if self.opened_formats[*around].mark() == self.opened_formats[*inside].mark() {
                 nested_with_another[*around] = true;
                 nested_with_another[*inside] = true;
             }
@@ -149,21 +149,21 @@ impl MarkedText {
         let (mut opening, mut closing) = (Vec::new(), Vec::new());
         for piece in &self.pieces[run] {
             match piece {
-                Piece::Opening(stretch) => opening.push(*stretch),
-                Piece::Closing(stretch) => closing.push(*stretch),
+                Piece::Opening(opened) => opening.push(*opened),
+                Piece::Closing(opened) => closing.push(*opened),
                 Piece::Text(_) => {}
             }
         }
-        let (stretches, reading) = match (opening.is_empty(), closing.is_empty()) {
+        let (in_run, reading) = match (opening.is_empty(), closing.is_empty()) {
             (false, false) => return opening,
             (false, true) => (opening, MarksReading::between(before, after)),
             (true, _) => (closing, MarksReading::between(after, before)),
         };
-        stretches
+        in_run
             .into_iter()
-            .filter(|stretch| match reading {
-                MarksReading::Meant => false,
-                MarksReading::OpeningOrClosing => nested_with_another[*stretch],
+            .filter(|opened| match reading {
+                MarksReading::OnlyAsMeant => false,
+                MarksReading::OpeningOrClosing => nested_with_another[*opened],
                 MarksReading::PlainText => true,
             })
             .collect()
@@ -172,24 +172,24 @@ impl MarkedText {
     fn mark_at(&self, place: usize) -> Option<char> {
         match self.pieces[place] {
             Piece::Text(_) => None,
-            Piece::Opening(stretch) | Piece::Closing(stretch) => self.stretches[stretch].mark(),
+            Piece::Opening(opened) | Piece::Closing(opened) => self.opened_formats[opened].mark(),
         }
     }
 
     fn written(&self, place: usize) -> String {
-        let (stretch, slash) = match &self.pieces[place] {
+        let (opened, slash) = match &self.pieces[place] {
             Piece::Text(text) => return text.clone(),
-            Piece::Opening(stretch) => (*stretch, ""),
-            Piece::Closing(stretch) => (*stretch, "/"),
+            Piece::Opening(opened) => (*opened, ""),
+            Piece::Closing(opened) => (*opened, "/"),
         };
-        let MarkdownFormat { marks, tag, .. } = self.stretches[stretch];
+        let MarkdownFormat { marks, tag, .. } = self.opened_formats[opened];
         marks.map_or_else(|| format!("<{slash}{tag}>"), ToOwned::to_owned)
     }
 }
 
 #[derive(Clone, Copy)]
 enum MarksReading {
-    Meant,
+    OnlyAsMeant,
     OpeningOrClosing,
     PlainText,
 }
@@ -198,11 +198,11 @@ impl MarksReading {
     fn between(outside: Option<char>, inside: Option<char>) -> Self {
         let inside_a_word = inside.is_some_and(char::is_alphanumeric);
         match outside {
-            None => Self::Meant,
-            Some(outside) if outside.is_whitespace() => Self::Meant,
+            None => Self::OnlyAsMeant,
+            Some(outside) if outside.is_whitespace() => Self::OnlyAsMeant,
             Some(outside) if outside.is_ascii_punctuation() => {
                 if inside_a_word {
-                    Self::Meant
+                    Self::OnlyAsMeant
                 } else {
                     Self::OpeningOrClosing
                 }

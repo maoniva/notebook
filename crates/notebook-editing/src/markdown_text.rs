@@ -13,17 +13,17 @@ pub fn markdown_text(block: &FragmentBlock) -> String {
     let stretches = unspaced_stretches_of(&written);
     let mut marked = MarkedText::default();
     let mut written_to = 0;
-    for (stretch, last_places) in stretches.iter().zip(last_places_reached(&stretches)) {
+    for (stretch, last_stretches) in stretches.iter().zip(last_stretches_reached(&stretches)) {
         marked.close_all_but(stretch.kept_from_before);
         marked.write(|markdown| escapes.write(written_to, stretch.start, markdown));
         let mut opening: Vec<(MarkdownFormat, usize)> = FORMATS_OUTERMOST_FIRST
             .into_iter()
-            .zip(last_places)
+            .zip(last_stretches)
             .filter(|(format, _)| {
                 stretch.formats.contains(format.format) && !marked.has_open(format.format)
             })
             .collect();
-        opening.sort_by_key(|(_, last_place)| Reverse(*last_place));
+        opening.sort_by_key(|(_, last_stretch)| Reverse(*last_stretch));
         for (format, _) in opening {
             marked.open(format);
         }
@@ -72,20 +72,20 @@ fn unspaced_stretches_of(written: &WrittenText<'_>) -> Vec<UnspacedStretch> {
     stretches
 }
 
-fn last_places_reached(
+fn last_stretches_reached(
     stretches: &[UnspacedStretch],
 ) -> Vec<[usize; FORMATS_OUTERMOST_FIRST.len()]> {
-    let mut last_places = vec![[0; FORMATS_OUTERMOST_FIRST.len()]; stretches.len()];
+    let mut last_stretches = vec![[0; FORMATS_OUTERMOST_FIRST.len()]; stretches.len()];
     let mut kept_from_before = Formats::NONE;
     for (place, stretch) in stretches.iter().enumerate().rev() {
         for (number, format) in FORMATS_OUTERMOST_FIRST.into_iter().enumerate() {
-            last_places[place][number] = if kept_from_before.contains(format.format) {
-                last_places[place + 1][number]
+            last_stretches[place][number] = if kept_from_before.contains(format.format) {
+                last_stretches[place + 1][number]
             } else {
                 place
             };
         }
         kept_from_before = stretch.kept_from_before;
     }
-    last_places
+    last_stretches
 }

@@ -1,6 +1,6 @@
 # Copy as Markdown writes the selection to the clipboard as Markdown in plain text, with each note's kinds and formats,
-# a numbered item's number as drawn, and `---` between the notes. Copy still writes plain text with no marks. The keys pressed
-# are the action table's: Option+Cmd+C on the Mac and Ctrl+Alt+C on Linux.
+# a numbered item's number as drawn, and `---` between the notes. Copy still writes plain text with no marks. The keys
+# pressed are the action table's: Option+Cmd+C on the Mac and Ctrl+Alt+C on Linux.
 
 note
   large heading "Plans"

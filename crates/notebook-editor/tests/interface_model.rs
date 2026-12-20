@@ -664,16 +664,24 @@ fn a_cut_asks_to_write_the_clipboard_and_names_the_selection_it_deletes() {
 
 #[test]
 fn copying_as_markdown_what_markdown_does_not_read_leaves_the_clipboard_as_it_is() {
-    let mut notebook = FixedNotebook::of(&[(1, "a  b")]);
-    let mut model = model_with(Selection {
+    let spaces = Selection {
         anchor: at(1, "a  b", 1),
         head: at(1, "a  b", 3),
-    });
+    };
+    let blank_blocks = Selection {
+        anchor: at(2, "", 0),
+        head: at(3, " ", 1),
+    };
+    for selection in [spaces, blank_blocks] {
+        let mut notebook = FixedNotebook::of(&[(1, "a  b"), (1, ""), (2, " ")]);
+        let mut model = model_with(selection);
 
-    let applied = apply(&mut model, NamedAction::CopyAsMarkdown, &mut notebook).expect("loaded");
+        let applied =
+            apply(&mut model, NamedAction::CopyAsMarkdown, &mut notebook).expect("loaded");
 
-    assert_eq!(applied.asks, []);
-    assert!(!applied.taken);
+        assert_eq!(applied.asks, []);
+        assert!(!applied.taken);
+    }
 }
 
 #[test]

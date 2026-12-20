@@ -245,17 +245,18 @@ platform's paste control from the platform's paste command, the host sends a pre
 ## Copy as Markdown
 
 Copy as Markdown (#699) has no control on the toolbar. Its keys are ⌥⌘C on the Mac and on an iPhone's hardware
-keyboard, and Ctrl+Alt+C on Linux, and a shown toolbar stays shown, as for Copy's keys. With no selection, or one
-that holds only whitespace, it does nothing. The clipboard then holds the Markdown in plain text alone, so a paste into Notebook puts that text in;
-Copy writes what it always has. `lift_markdown` in `notebook-editing` writes it:
+keyboard, and Ctrl+Alt+C on Linux, and a shown toolbar stays shown, as for Copy's keys. With no selection, or when the
+Markdown of the selection is empty, as of spaces or of blank body blocks alone, it does nothing. The clipboard then
+holds the Markdown in plain text alone, so a paste into Notebook puts that text in; Copy writes what it always has.
+`lift_markdown` in `notebook-editing` writes it:
 
 - A large heading starts with `# ` and a small one with `## `; a bullet and a dash with `- `; a numbered item with the
   number drawn beside it, as Copy's plain text has it; a checkbox list item with `- [ ] ` or `- [x] `. A section break
   is `***`, whichever way it was typed, and `---` stands between two notes.
 - A blank line stands around every block but between list items. Blank body blocks and the spaces at a block's ends,
-  which Markdown does not read, are left out, and an empty list item right under its parent block has a blank line before
-  it, since a lone `-` under a line of text makes that line a heading. A block right under an empty list item has none
-  before it, since a blank line there would put it outside the list.
+  which Markdown does not read, are left out, and an empty list item right under its parent block has a blank line
+  before it, since a lone `-` under a line of text makes that line a heading. A block right under an empty list item
+  has none before it, since a blank line there would put it outside the list.
 - A block under a list item starts where that item's text does: two columns in for `- `, three for `1. `, four for
   `10. `. Markdown has no deeper nesting than one step at a time, so an item two steps in from the one above nests
   one step. A block nests only in list items the selection holds: one whose parent block lies above the selection, or
@@ -269,9 +270,10 @@ Copy writes what it always has. `lift_markdown` in `notebook-editing` writes it:
 - A reader takes marks for text in places, such as in the middle of a word beside punctuation, or where one format
   ends and another starts with no space between. A format there is written `<b>`, `<i>`, `<s>` or `<mark>`, as in
   `f<b>(x)</b>y`.
-- A character that Markdown would read as a mark where it stands has a `\` before it: `2 \* 3`, `1\. One` at a
-  block's start. One it would not, as in `snake_case` or `1.5`, has none. A `_` or `~` escaped in a web address shows right, but a reader that makes links of bare
-  addresses, such as GitHub's, may take the `\` into the link.
+- A character that Markdown would read as a mark where it stands has a `\` before it: `2 \* 3`, `1\. One` at a block's
+  start. One it would not, as in `snake_case` or `1.5`, has none. A `_` or `~` escaped in a web address shows right,
+  but a reader that makes links of bare addresses, such as GitHub's, may take the `\` into the link
+  (`docs/not-yet.md`).
 
 ## One bar, one row
 
