@@ -1,0 +1,71 @@
+# A copy of a whole numbered list pasted into an empty note shows the same list, from the app's own format and from its
+# plain text alone. A numbered item's number comes from its place, so items 3 to 5 pasted into an empty note are 1 to 3.
+
+note
+  numbered "Wake"
+  numbered "Wash"
+  numbered "Dress"
+  numbered "Eat"
+  numbered "Leave"
+note
+  body ""
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to notebook start
+refresh
+expect list numbers 1 2 3 4 5
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 1 offset 0 to note 1 block 5 offset 5
+press keys for copy
+clipboard answers
+expect clipboard plain text "1. Wake\n2. Wash\n3. Dress\n4. Eat\n5. Leave"
+press keys for move to notebook end
+press keys for paste
+clipboard answers
+refresh
+expect note 2 blocks numbered "Wake", numbered "Wash", numbered "Dress", numbered "Eat", numbered "Leave"
+expect list numbers 1 2 3 4 5
+press keys for undo
+expect note 2 blocks body ""
+
+clipboard holds plain text "1. Wake\n2. Wash\n3. Dress\n4. Eat\n5. Leave"
+press keys for paste
+clipboard answers
+refresh
+expect note 2 blocks numbered "Wake", numbered "Wash", numbered "Dress", numbered "Eat", numbered "Leave"
+expect list numbers 1 2 3 4 5
+press keys for undo
+expect note 2 blocks body ""
+
+press keys for move to notebook start
+press keys for move down
+press keys for move down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 3 offset 0 to note 1 block 5 offset 5
+press keys for copy
+clipboard answers
+expect clipboard plain text "3. Dress\n4. Eat\n5. Leave"
+press keys for move to notebook end
+press keys for paste
+clipboard answers
+refresh
+expect note 2 blocks numbered "Dress", numbered "Eat", numbered "Leave"
+expect list numbers 1 2 3
+press keys for undo
+expect note 2 blocks body ""
+
+clipboard holds plain text "3. Dress\n4. Eat\n5. Leave"
+press keys for paste
+clipboard answers
+refresh
+expect note 2 blocks numbered "Dress", numbered "Eat", numbered "Leave"
+expect list numbers 1 2 3

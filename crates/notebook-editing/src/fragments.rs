@@ -1,14 +1,15 @@
 use std::collections::HashMap;
 
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, FragmentError, NoteBlock,
-    OrderKey, Selection, Span, TextPosition,
+    Block, BlockId, BlockParts, Formats, Fragment, FragmentBlock, FragmentError, ListNumbering,
+    NoteBlock, OrderKey, Selection, Span, TextPosition,
 };
 
 use crate::across::{Across, plan_replace_across};
 use crate::applying::apply_patch;
 use crate::edit::{FragmentPut, LoadedRun, Patch, PlannedEdit, Refusal};
 use crate::note_blocks::{NoteBlocks, rebuilt};
+use crate::plain_text::plain_text_of;
 use crate::plan::caret_in;
 use crate::spans::{spans_after, spans_before, spans_joined};
 
@@ -22,6 +23,38 @@ use crate::spans::{spans_after, spans_before, spans_joined};
 /// Returns [`Refusal::NothingSelected`] for a caret, [`Refusal::BlockNotLoaded`] when an end of the selection is not
 /// in a loaded block, and [`Refusal::OffTheText`] when an end is not on its block's text.
 pub fn lift_fragment(run: LoadedRun<'_>, selection: Selection) -> Result<Fragment, Refusal> {
+    lift_from_place(run, selection).map(|(_, fragment)| fragment)
+}
+
+/// The fragment `selection` covers in the loaded blocks of `run`, as [`lift_fragment`] gives it, and the plain text
+/// written beside it for other apps.
+///
+/// The plain text of part of one block is its text alone, so copying part of a block gives just that text. More blocks
+/// are one line for each block, with a line break between each two: a tab for each step of the block's indent, then for
+/// a list item its head, `• ` for a bullet, `- ` for a dash, its number and `. ` for a numbered item, and `[ ] ` or
+/// `[x] ` for a checkbox list item, unchecked or checked, then its text. Headings and body text have no head, and
+/// formats are not written.
+///
+/// A numbered item's number is the one drawn beside it, counted on from `numbering_before_run`, the list numbering in
+/// force before the first block of `run`.
+///
+/// # Errors
+///
+/// Returns what [`lift_fragment`] does for the same selection.
+pub fn lift_fragment_with_plain_text(
+    run: LoadedRun<'_>,
+    selection: Selection,
+    numbering_before_run: ListNumbering,
+) -> Result<(Fragment, String), Refusal> {
+    let (first_place, fragment) = lift_from_place(run, selection)?;
+    let list_numbers = numbering_before_run
+        .numbers_of(run.blocks)
+        .skip(first_place);
+    let plain_text = plain_text_of(&fragment, list_numbers);
+    Ok((fragment, plain_text))
+}
+
+fn lift_from_place(run: LoadedRun<'_>, selection: Selection) -> Result<(usize, Fragment), Refusal> {
     if selection.is_caret() {
         return Err(Refusal::NothingSelected);
     }
@@ -46,7 +79,9 @@ pub fn lift_fragment(run: LoadedRun<'_>, selection: Selection) -> Result<Fragmen
             part_of(block, from, to)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Fragment::new(lifted).map_err(|FragmentError::NoBlocks| Refusal::NothingSelected)
+    Fragment::new(lifted)
+        .map(|fragment| (start.0, fragment))
+        .map_err(|FragmentError::NoBlocks| Refusal::NothingSelected)
 }
 
 /// The ends of `selection` in notebook order: the one that comes first in the loaded blocks of `run`, then the
