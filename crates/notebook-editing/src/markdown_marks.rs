@@ -162,9 +162,9 @@ impl MarkedText {
         stretches
             .into_iter()
             .filter(|stretch| match reading {
-                MarksReading::AsMeant => false,
-                MarksReading::AsOpeningOrClosing => nested_with_another[*stretch],
-                MarksReading::AsText => true,
+                MarksReading::Meant => false,
+                MarksReading::OpeningOrClosing => nested_with_another[*stretch],
+                MarksReading::PlainText => true,
             })
             .collect()
     }
@@ -189,26 +189,26 @@ impl MarkedText {
 
 #[derive(Clone, Copy)]
 enum MarksReading {
-    AsMeant,
-    AsOpeningOrClosing,
-    AsText,
+    Meant,
+    OpeningOrClosing,
+    PlainText,
 }
 
 impl MarksReading {
     fn between(outside: Option<char>, inside: Option<char>) -> Self {
         let inside_a_word = inside.is_some_and(char::is_alphanumeric);
         match outside {
-            None => Self::AsMeant,
-            Some(outside) if outside.is_whitespace() => Self::AsMeant,
+            None => Self::Meant,
+            Some(outside) if outside.is_whitespace() => Self::Meant,
             Some(outside) if outside.is_ascii_punctuation() => {
                 if inside_a_word {
-                    Self::AsMeant
+                    Self::Meant
                 } else {
-                    Self::AsOpeningOrClosing
+                    Self::OpeningOrClosing
                 }
             }
-            Some(_) if inside_a_word => Self::AsOpeningOrClosing,
-            Some(_) => Self::AsText,
+            Some(_) if inside_a_word => Self::OpeningOrClosing,
+            Some(_) => Self::PlainText,
         }
     }
 }
