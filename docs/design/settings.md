@@ -647,9 +647,10 @@ before every text position of its own note. In `notebook-model`, `Selection`'s a
   first copied block; in Markdown it is a paragraph of its own. The app's own clipboard format does not carry it, so a
   paste into Notebook leaves it out.
 - **When the date stops showing**, by a setting or a remote change, a selection end at the start of a date is read
-  as its note's first text position by `SelectionEnd::text_position(&self, first_text_position: impl Fn(NoteId) ->
-  TextPosition) -> TextPosition`, the one function every reader of an end goes
-  through, for drawing, comparing two ends, the text range told to the platform and copies. Nothing changes the
+  as its note's first text position by
+  `SelectionEnd::text_position(&self, first_text_position: impl Fn(NoteId) -> TextPosition) -> TextPosition`, the
+  one function every reader of an end goes through, for drawing, comparing two ends, the text range told to the
+  platform and copies. Nothing changes the
   selection: the model changes only when an action is applied (ADR 0014), and the next action that sets the
   selection replaces the end.
 - **`GLOSSARY.md`'s selection** holds the selection end: a selection lies between two selection ends, its anchor and
@@ -665,9 +666,12 @@ Every date the app shows is the day and hour it was where the person is (#705). 
   `notebook-info-sidebar`'s `dates.rs` and the note list's, become one, in `notebook-model`, at layer 0, as pure
   functions of a time, the time of now, a time zone and a pattern, so that `notebook-drawing` and both sidebars reach
   it; how a sidebar chooses between relative and full dates stays in the sidebar. The zone is a value of
-  `notebook-model`, `TimeZone`: the offsets from UTC and the times they change, over the years asked for, which the
-  host gives in `Preferences::time_zone` from the platform's own zone data and `notebook-app` passes on. No time zone
-  database is read in `notebook-model`. #705 widens `notebook-model`'s row of `docs/architecture.md`.
+  `notebook-model`, `TimeZone`. The host gives the zone in `Preferences::time_zone` as a value of `host-contract`'s
+  own, `ZoneOffsets`: the offsets from UTC and the times they change, over the years asked for, from the platform's
+  own zone data. `notebook-app`, which reaches both crates, builds `TimeZone` from it, so `host-contract`, a kit
+  crate, stays clear of every `notebook-` crate (`docs/architecture.md`, rule 2) and depends on `geometry` and
+  `drawing` alone. No time zone database is read in `notebook-model`. #705 widens `notebook-model`'s row of
+  `docs/architecture.md`.
 - **The stored note order is unchanged.** A note with no written day is still placed by its created day in UTC
   (`docs/design/storage.md`, "The note order"), so no row of a library file moves, and the row of `docs/not-yet.md`
   for the written order's day stays. A written day a person set is a day, not a time, and reads the same in every
@@ -742,7 +746,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 |---|---|---|
 | `HostAbilities::settings_platform: SettingsPlatform` | The name this host's each-platform settings travel under (#196) | `macos`, `ios`, `linux`; the test host whichever a script's `host` line names |
 | `HostAbilities::system_font_files: Option<SystemFontFiles>` | The upright and italic files of the platform's own font (#709) | macOS: `SFNS.ttf` and `SFNSItalic.ttf`, from `NSFont`'s URL attribute. iOS: the files UIKit's system font names. Linux: none |
-| `Preferences::time_zone` | What the app needs to turn a time into the person's local day and hour, with its changes over the year, sent again when it changes (#705) | The platform's zone; the test host's is set by a script |
+| `Preferences::time_zone: ZoneOffsets` | What the app needs to turn a time into the person's local day and hour: a type of `host-contract`'s own holding the offsets from UTC and the times they change over the year, sent again when it changes, from which `notebook-app` builds `notebook-model`'s `TimeZone` (#705) | The platform's zone; the test host's is set by a script |
 | `HostRequest::SetAppearance(Appearance)` | Draw what the platform draws itself in this mode: the keyboard, the edit menu, the title bar, a scroller (#199) | macOS: the window's appearance. iOS: the window's interface style. Linux: winit's theme |
 
 - **The settings platform is data, not a platform check** (ADR 0006). Shared code never compares it with a literal and
@@ -766,26 +770,30 @@ remote change, synced from a device whose library file held it.
 The scene lines store their rows by calling `Settings::change`, the same change the app makes, at the time they give,
 and write what it says, so the runner holds no rule of the lookup or of keeping a setting. They are read in order, so
 `setting <name> kept on this device` copies the values the `setting` lines before it stored, and the lines after it
-write device values. A time is written `<yyyy-mm-dd> <hh:mm:ss>`, in UTC, as `launched at` is. Text is always quoted,
+write device values. A time is written `<yyyy-mm-dd> <hh:mm:ss>`, in UTC, as `launched at` is, or `<yyyy-mm-dd>
+<hh:mm:ss.mmm>` with milliseconds; an expectation always writes the milliseconds, as `expect note <n> modified at`
+does, since a stored `changed` is a millisecond after the one it replaces ("Tables"). Text is always quoted,
 here and in every expectation, and a cleared value is the bare word `cleared`, so `"none"` of `note_date_shown` and a
 cleared value never meet.
 
 **In a scene of several devices**, each line names its device as a step does there, `on <name>: setting ...`, and
-writes only that device's file. The devices start synced as `devices` says, each having pulled the library; only then
+writes only that device's file; #195 adds to `docs/design/scripts.md` that a scene line after `devices` may take the
+step prefix `on <name>:`. The devices start synced as `devices` says, each having pulled the library; only then
 are each device's setting lines stored, every device's after that set-up sync, and their rows are left queued,
 unpushed, until the script's first `sync`. So neither device has seen the other's row when they merge, no row is given
-a time after a row it never replaced, and the later `changed at` wins whichever device syncs first.
+a time after a row it never replaced, and the later `changed at` wins whichever device syncs first. With `devices
+... apart`, which syncs nothing before launch, the rows are likewise stored before launch and left queued.
 
 | Line or step | Meaning |
 |---|---|
 | `host of <name> <host>`, `app area of <name> <w> by <h>` | Scene lines after `devices`: that device reports another host, or has another app area, than the scene's |
 | `time zone <zone>` | The test host's time zone, a scene line and a step |
-| `setting <name> <value> [changed at <time>]` | A scene line: the library's value, a number or text in quotes, or `cleared`; a synced value at the time given, the launch time when none is, or a device value for a setting on this device alone |
-| `setting <name> of notebook "<notebook>" <value> [changed at <time>]` | A scene line: a notebook's synced value, or `cleared` |
-| `setting <name> kept on this device` | A scene line: the flag, by `SettingChange::KeepOnThisDevice`, over the values the lines before it stored |
+| `[on <name>:] setting <name> <value> [changed at <time>]` | A scene line: the library's value, a number or text in quotes, or `cleared`; a synced value at the time given, the launch time when none is, or a device value for a setting on this device alone |
+| `[on <name>:] setting <name> of notebook "<notebook>" <value> [changed at <time>]` | A scene line: a notebook's synced value, or `cleared` |
+| `[on <name>:] setting <name> kept on this device` | A scene line: the flag, by `SettingChange::KeepOnThisDevice`, over the values the lines before it stored |
 | `expect setting <name> <value>` | The value in effect in the current notebook |
 | `expect library setting <name> <value>` | The library's own value |
-| `expect synced settings <holder>: <name> [on <platform>] <value> at <time>, ...` | The rows of `synced_settings` for the library or a notebook, as stored, a cleared value written `cleared`; `expect synced settings <holder>: none` |
+| `expect synced settings <holder>: <name> [on <platform>] <value> at <time>, ...` | The rows of `synced_settings` for the library or a notebook, as stored, a cleared value written `cleared`, each time with milliseconds; `expect no synced settings <holder>` when it holds none |
 | `expect appearance asked <light or dark>` | The last `SetAppearance` the app sent |
 
 - A view of the pane is found by its role and label, with `slider` joining the roles' words; a slider is dragged by
@@ -836,7 +844,8 @@ each carry a comment pointing here, and this table wins over their criteria:
 ## What `docs/architecture.md` gains
 
 - #195 adds `notebook-settings` and `notebook-settings-pane` to the crate table, the layer picture and `layers.toml`.
-- #705 widens `notebook-model`'s row by the date words and the time zone ("Dates").
+- #705 widens `notebook-model`'s row by the date words and the time zone ("Dates"). The `host-contract` row stays as
+  it is: `ZoneOffsets` is its own type, so it still depends on `geometry` and `drawing` and nothing else.
 - #202 and #709 bring the `text-layout` row and the launch path in step: with System in effect at launch, the two
   files the host names are read beside the emoji font.
 
@@ -884,7 +893,7 @@ Each is added by the ticket that leaves it out.
 |---|---|---|
 | #702 | This note, in line with the spec | All of it, the glossary's words and the open question |
 | #195 | The model of settings, with the text size as its first setting | "The settings", "The crate", "Looking a value up", "Tables", "How a change flows", "How the settings reach the views", the scene lines that store a value and the expectations that read one, "Where #195's and #196's criteria are checked" |
-| #196 | Settings sync by their reach | "Records", "The merge rule", `settings_platform`, the scene lines for a device's host and their `changed at` and `on`, "Where #195's and #196's criteria are checked" |
+| #196 | Settings sync by their reach | "Records", "The merge rule", `settings_platform`, the scene lines for a device's host, `changed at` and the device prefix `on <name>:`, "Where #195's and #196's criteria are checked" |
 | #720 | Overlays of several views | "An overlay of several views", the page `overlay` |
 | #197 | The kit's panel | `panel`, the page `panel` |
 | #198 | The kit's form and choice | `form`, `choice`, the marked field, the page `form` |
