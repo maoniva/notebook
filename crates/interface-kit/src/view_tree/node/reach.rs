@@ -34,10 +34,10 @@ impl NodeReach {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    pub(super) fn unhover_if_out_of_reach(&mut self) -> bool {
+    pub(super) fn hide_views_of_hovered_row_if_out_of_reach(&mut self) -> bool {
         let out_of_reach = self.reach.is_out_of_reach();
         if out_of_reach && !self.reach.out_of_reach_when_laid_out {
-            self.set_hovered(None, false);
+            self.show_views_of_hovered_row(None);
         }
         self.reach.out_of_reach_when_laid_out = out_of_reach;
         out_of_reach

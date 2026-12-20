@@ -1,6 +1,6 @@
 # The bar page's bar is the kit's views: each button sends its press when let go over it, not when pressed. A press on
-# "Bold" draws it again held and sends nothing; let go over it, it sends its press, which shows "Bold" on, and hovered.
-# A press on "Italic", which leaves "Bold" unhovered, moved away from it draws it again unheld, and let go there it
+# "Bold" draws it again held and sends nothing; let go over it, it sends its press, which shows "Bold" on.
+# A press on "Italic" moved away from it draws it again unheld, and let go there it
 # sends nothing. A press between two buttons is the bar's, and sends nothing either.
 controls bar
 host linux desktop
@@ -23,7 +23,7 @@ expect button "Bold" is on
 
 press button "Italic"
 refresh
-expect drawn again bold button, italic button
+expect drawn again italic button
 move pointer to 66 120
 refresh
 expect drawn again italic button

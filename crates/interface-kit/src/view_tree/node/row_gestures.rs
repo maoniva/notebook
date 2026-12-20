@@ -1,5 +1,6 @@
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{Haptic, PointerEvent};
+use reactive_values::Reactive;
 
 use crate::describing::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
@@ -16,6 +17,7 @@ pub struct PressTarget<'tree, A> {
     pub action: &'tree Sent<A>,
     pub haptic: Option<Haptic>,
     pub is_row: bool,
+    pub held: Option<Reactive<bool>>,
 }
 
 impl<A> NodeList<A> {
@@ -110,8 +112,8 @@ impl<A: Clone + 'static> Node<A> {
             .find_map(|child| child.list_of_path(path))
     }
 
-    /// The topmost view under `point` that takes a press: its path, its action, the haptic it plays with it, and
-    /// whether it is a list's row itself.
+    /// The topmost view under `point` that takes a press: its path, its action, the haptic it plays with it,
+    /// whether it is a list's row itself, and its held value.
     pub fn press_target_at(&self, point: Point) -> Option<PressTarget<'_, A>> {
         if self.is_hidden() || !self.rect.contains(point) {
             return None;
@@ -126,6 +128,7 @@ impl<A: Clone + 'static> Node<A> {
                     action: &press.action,
                     haptic: self.press_taking.haptic,
                     is_row: self.row_key.is_some(),
+                    held: self.held,
                 })
             })
     }

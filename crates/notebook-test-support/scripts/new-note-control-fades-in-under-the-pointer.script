@@ -2,7 +2,7 @@
 # bottom margin, and fades out over 200 ms once the mouse leaves it. It moves no block as it shows or hides.
 #
 # The place is 536 to 600 on screen at the end, as in `new-note-control-press`; 600, 570 is in it but beside the
-# control, so the control is drawn without the mouse's hover. Halfway through a fade the control's colours are
+# control, so the control shows with the mouse off it. Halfway through a fade the control's colours are
 # halfway to the paper's.
 
 note

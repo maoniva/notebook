@@ -24,6 +24,10 @@ pub struct DocumentApp {
     pub events: Vec<HostEventKind>,
     /// What every point of the app area is.
     pub hit_kind: HitKind,
+    /// Whether the document has a step to undo.
+    pub has_step_to_undo: bool,
+    /// Whether the document has a step to redo.
+    pub has_step_to_redo: bool,
     response: Response,
     queued: Vec<HostRequest>,
     /// The clauses of the composing text the host last set.
@@ -52,6 +56,8 @@ impl DocumentApp {
             composing: None,
             events: Vec::new(),
             hit_kind: HitKind::Text,
+            has_step_to_undo: false,
+            has_step_to_redo: false,
             response: Box::new(|_| Vec::new()),
             queued: Vec::new(),
             clauses: Vec::new(),
@@ -200,6 +206,14 @@ impl TextInputDocument for DocumentApp {
 
     fn writing_direction(&self, _offset: InputOffset) -> WritingDirection {
         WritingDirection::LeftToRight
+    }
+
+    fn has_step_to_undo(&self) -> bool {
+        self.has_step_to_undo
+    }
+
+    fn has_step_to_redo(&self) -> bool {
+        self.has_step_to_redo
     }
 
     fn replace_range(&mut self, range: InputRange, text: &str) {

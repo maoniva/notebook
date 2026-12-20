@@ -59,6 +59,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
     "NSString",
     "NSAttributedString",
     "NSItemProvider",
+    "NSUndoManager",
 ] }
 objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
     "std",

@@ -78,7 +78,7 @@ fn a_bar_draws_its_soft_shadow_glass_and_edge_then_its_buttons_and_dividers_clip
 }
 
 #[test]
-fn a_hovered_button_fills_and_a_held_one_fills_darker_even_one_shown_on() {
+fn a_held_button_fills_even_one_shown_on_and_one_under_the_mouse_does_not() {
     let mut app = started_app(
         bar_of_four_buttons_and_a_divider,
         Size::new(400.0, 200.0),
@@ -90,8 +90,8 @@ fn a_hovered_button_fills_and_a_held_one_fills_darker_even_one_shown_on() {
     check_words(
         &drawn_inside_the_bar(&app.draw_frame(frame_at(20)))[..2],
         &[
-            "rounded 105,55 26x26 radius 13 #f1f0edff",
             "1 glyphs 113,73 #37342cff",
+            "rounded 133,55 26x26 radius 13 #e5e4e1ff",
         ],
     );
 
@@ -183,7 +183,6 @@ fn a_press_let_go_away_from_its_button_sends_nothing_and_shows_it_held_only_whil
     pointer_at(&mut app, 20, PointerPhase::Move, 115.0, 150.0);
     let frame = app.draw_frame(frame_at(30));
     assert_eq!(fills_in(&frame, Theme::LIGHT.held_fill), Vec::new());
-    assert_eq!(fills_in(&frame, Theme::LIGHT.hovered_fill), Vec::new());
     pointer_at(&mut app, 40, PointerPhase::Up, 115.0, 150.0);
 
     assert_eq!(presses_drawn(&mut app, 50), Vec::new());
@@ -347,7 +346,7 @@ fn another_button_s_click_during_a_press_leaves_the_press_held() {
 }
 
 #[test]
-fn a_finger_s_held_press_leaves_the_mouse_hovering_another_button() {
+fn a_mouse_moved_over_another_button_leaves_a_finger_s_press_held() {
     let mut app = started_app(bar_and_presses, Size::new(400.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
 
@@ -359,7 +358,6 @@ fn a_finger_s_held_press_leaves_the_mouse_hovering_another_button() {
     pointer_at(&mut app, 20, PointerPhase::Move, 118.0, 68.0);
     let frame = app.draw_frame(frame_at(30));
 
-    assert_eq!(fills_in(&frame, Theme::LIGHT.hovered_fill), vec![BOLD]);
     assert_eq!(fills_in(&frame, Theme::LIGHT.held_fill), vec![ITALIC]);
 }
 
@@ -429,10 +427,9 @@ fn app_with_its_u_button_disabled() -> TestApp {
 }
 
 #[test]
-fn a_disabled_button_draws_its_label_faded_and_takes_no_hover() {
+fn a_disabled_button_draws_its_label_faded() {
     let mut app = app_with_its_u_button_disabled();
 
-    pointer_at(&mut app, 10, PointerPhase::Move, 183.0, 68.0);
     let frame = app.draw_frame(frame_at(20));
 
     check_words(

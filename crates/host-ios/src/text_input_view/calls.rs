@@ -33,6 +33,7 @@ impl TextInputView {
             tap_watch: OnceCell::new(),
             handle_drag: HandleDrag::default(),
             floating: FloatingCaretState::default(),
+            undo_manager: OnceCell::new(),
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };

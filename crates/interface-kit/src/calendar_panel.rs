@@ -73,7 +73,6 @@ pub struct CalendarPanel {
     buttons: [PanelButton; 2],
     stop: PanelStop,
     focus_shows: bool,
-    hovered: Option<usize>,
     held: Option<usize>,
     appearance: BarAppearance,
     grows_from: Point,
@@ -112,7 +111,6 @@ impl CalendarPanel {
             buttons,
             stop: PanelStop::Calendar,
             focus_shows: opening.by_key,
-            hovered: None,
             held: None,
             appearance,
             grows_from: Point::new(
@@ -132,7 +130,6 @@ impl CalendarPanel {
     pub fn close(&mut self, time: HostTime) {
         self.appearance.show(false, time, self.theme.bar_motion);
         self.held = None;
-        self.hovered = None;
     }
 
     /// Whether nothing of its own moves at `time`.
@@ -153,7 +150,7 @@ impl CalendarPanel {
         if !self.is_open() {
             return CalendarPanelResponse::default();
         }
-        let looks = (self.stop, self.focus_shows, self.hovered, self.held);
+        let looks = (self.stop, self.focus_shows, self.held);
         let mut response = match &event.kind {
             HostEventKind::Pointer(pointer) => self.take_pointer(pointer, fonts),
             HostEventKind::Key(key) => self.take_key(key, fonts),
@@ -163,7 +160,7 @@ impl CalendarPanel {
             self.close(event.time);
             response.redraw = true;
         }
-        response.redraw |= looks != (self.stop, self.focus_shows, self.hovered, self.held);
+        response.redraw |= looks != (self.stop, self.focus_shows, self.held);
         response
     }
 
@@ -197,9 +194,7 @@ impl CalendarPanel {
                 }
                 return response;
             }
-            PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => {
-                self.hovered = over.filter(|_| pointer.phase != PointerPhase::Leave);
-            }
+            PointerPhase::Enter | PointerPhase::Move | PointerPhase::Leave => {}
             PointerPhase::Down => self.focus_shows = false,
             PointerPhase::Up | PointerPhase::Cancel => self.held = None,
         }

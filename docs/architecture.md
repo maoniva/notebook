@@ -454,7 +454,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `KeptFrame`'s `Clone` in `shell/kept_frame.rs`, and `toolbar_width`'s widening to `pub(super)` in
     `shell/toolbar.rs`; `interface-kit`'s `view_tree/kit_app/warming_up.rs` (`KitApp::warm_up_display_list`), which
     draws the kit's views for it, and `view_tree/still_views.rs` with `view_tree/node/still_looks.rs` (`StillViews`), which
-    draw a bar hovered, held or scrolled with no events, `KitScroller::name`, `NodeScroller::is_named`,
+    draw a bar held or scrolled with no events, `KitScroller::name`, `NodeScroller::is_named`,
     `NodeLayering::declare_none` and `with_frame_time`; `notebook-toolbar`'s `still_toolbar_bar` and
     `Toolbar::control_names`; `notebook-test-support`'s forwarder in `watched_app.rs`; and `TestHost::warm_up` in
     `host-test`.

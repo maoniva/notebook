@@ -1,5 +1,5 @@
-# Each of the toolbar's controls is a view of its own, so the mouse moved onto one draws that control again and
-# nothing else, and moved from it onto another draws those two.
+# The mouse moved onto a toolbar control, from it to the next and off the toolbar asks for no frame and draws nothing
+# again. Each control is a view of its own, so a press on one draws that control again and nothing else.
 #
 # A double click selects "noon", and the toolbar floats at 241, 222, with bold's middle at 361, 240 and italic's at
 # 389, 240, as in `toolbar-bold`.
@@ -18,10 +18,18 @@ expect toolbar at 241 222 326 by 36
 move pointer to 361 240
 expect pointer shape arrow
 refresh
-expect drawn again bold
+expect no frame
 move pointer to 389 240
 refresh
-expect drawn again bold, italic
+expect no frame
+force frame
+expect nothing drawn again
+press at 389 240
+refresh
+expect drawn again italic
 move pointer to 100 500
 refresh
 expect drawn again italic
+release at 100 500
+refresh
+expect no frame

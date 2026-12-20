@@ -87,6 +87,14 @@ impl TextInputDocument for NotebookViewDocument {
         self.shell.borrow().writing_direction(offset)
     }
 
+    fn has_step_to_undo(&self) -> bool {
+        self.shell.borrow().has_step_to_undo()
+    }
+
+    fn has_step_to_redo(&self) -> bool {
+        self.shell.borrow().has_step_to_redo()
+    }
+
     fn replace_range(&mut self, range: InputRange, text: &str) {
         self.shell.borrow_mut().replace_range(range, text);
     }

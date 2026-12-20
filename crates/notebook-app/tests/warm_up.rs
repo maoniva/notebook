@@ -50,7 +50,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         text_starts(&host.force_frame().display_list.clone()),
         notebook_view
     );
-    assert_eq!(views.len(), 32);
+    assert_eq!(views.len(), 30);
     let [notes_opening, notes_open, notes_closing, info_open] =
         [0, 3, 4, 13].map(|number| text_starts(&views[number]));
     assert_eq!(notes_opening, notebook_view);
@@ -103,7 +103,7 @@ fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_ope
         drop: 6.0,
         blur_deviation: 16.0,
     };
-    assert_eq!(views.len(), 32);
+    assert_eq!(views.len(), 30);
     assert_eq!(shadows(&views[3]), [sidebar_shadow.clone(), sidebar_shadow]);
     assert_eq!(
         [20, 21].map(|number| shadows(&views[number])[2..].to_vec()),
@@ -134,7 +134,7 @@ fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_then_fading() {
         drop: 6.0,
         blur_deviation: 16.0,
     };
-    assert_eq!(views.len(), 32);
+    assert_eq!(views.len(), 30);
     assert_eq!(
         [22, 23].map(|number| shadows(&views[number])[2..].to_vec()),
         [
@@ -190,8 +190,7 @@ fn bars_and_control_fills(views: &[DisplayList]) -> Vec<(Option<f32>, Vec<Contro
 
 const HELD: (u8, u8, u8) = (223, 222, 219);
 const ON: (u8, u8, u8) = (229, 228, 225);
-const HOVERED: (u8, u8, u8) = (241, 240, 237);
-const SEGMENTS_TRACK_IN_THE_HOVERED_COLOUR: (u8, u8, u8) = HOVERED;
+const SEGMENT_TRACK: (u8, u8, u8) = (241, 240, 237);
 
 #[test]
 fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costlier_toolbar_a_step_each()
@@ -201,21 +200,16 @@ fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costl
 
     let views = host.warm_up();
 
-    let track = (90.0, 24.0, SEGMENTS_TRACK_IN_THE_HOVERED_COLOUR);
-    assert_eq!(views.len(), 32);
+    let track = (90.0, 24.0, SEGMENT_TRACK);
+    assert_eq!(views.len(), 30);
     assert_eq!(
-        bars_and_control_fills(&views[22..30]),
+        bars_and_control_fills(&views[22..28]),
         [
             (Some(36.0), vec![]),
             (Some(36.0), vec![]),
-            (Some(36.0), vec![(26.0, 26.0, HOVERED)]),
             (Some(36.0), vec![(26.0, 26.0, HELD)]),
             (Some(326.0), vec![(26.0, 26.0, ON), track]),
             (Some(228.0), vec![(26.0, 26.0, ON)]),
-            (
-                Some(326.0),
-                vec![(26.0, 26.0, ON), (26.0, 26.0, HOVERED), track]
-            ),
             (
                 Some(326.0),
                 vec![(26.0, 26.0, HELD), (26.0, 26.0, ON), track]
@@ -274,7 +268,7 @@ fn each_view_of_the_warm_up_leaves_the_controls_described_as_before_it() {
         number += 1;
     });
 
-    assert_eq!((number, views_that_changed_them), (32, Vec::new()));
+    assert_eq!((number, views_that_changed_them), (30, Vec::new()));
 }
 
 fn text_count(display_list: &DisplayList) -> usize {
@@ -293,11 +287,11 @@ fn the_app_warms_up_with_the_toolbars_row_scrolled_by_a_control_and_by_part_of_o
     let views = host.warm_up();
 
     let behind = text_starts(&views[3]);
-    let toolbar_labels: Vec<f32> = text_starts(&views[30])
+    let toolbar_labels: Vec<f32> = text_starts(&views[28])
         .into_iter()
         .filter(|start| !behind.contains(start))
         .collect();
-    assert_eq!(views.len(), 32);
+    assert_eq!(views.len(), 30);
     assert_eq!(
         toolbar_labels,
         [
@@ -305,7 +299,7 @@ fn the_app_warms_up_with_the_toolbars_row_scrolled_by_a_control_and_by_part_of_o
             168.230_47, 195.792_97
         ]
     );
-    assert_eq!(text_count(&views[31]) - text_count(&views[13]), 41);
+    assert_eq!(text_count(&views[29]) - text_count(&views[13]), 41);
 }
 
 #[test]
@@ -315,6 +309,6 @@ fn a_library_not_read_warms_up_with_the_written_days_calendar_over_a_sample_note
 
     let views = host.warm_up();
 
-    assert_eq!(views.len(), 32);
-    assert_eq!(text_count(&views[31]) - text_count(&views[13]), 44);
+    assert_eq!(views.len(), 30);
+    assert_eq!(text_count(&views[29]) - text_count(&views[13]), 44);
 }
