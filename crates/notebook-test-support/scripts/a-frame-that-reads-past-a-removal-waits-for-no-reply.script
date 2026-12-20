@@ -142,3 +142,7 @@ storage answers at once
 repeat 30 times, scroll 10 lines down, refresh
 expect blocks loaded from note 2 block 1 to note 2 block 16
 expect no block loaded twice
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
