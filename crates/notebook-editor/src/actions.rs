@@ -40,6 +40,8 @@ pub enum NamedAction {
     Cut,
     /// Writes the selection to the clipboard as a fragment, with its plain text beside it.
     Copy,
+    /// Writes the selection to the clipboard as Markdown, in plain text alone.
+    CopyAsMarkdown,
     /// Reads the clipboard and puts the fragment it holds in place of the selection, in the note at the caret.
     Paste,
     /// Reverses the latest undo step and puts back the selection from before it, reading its blocks and bringing

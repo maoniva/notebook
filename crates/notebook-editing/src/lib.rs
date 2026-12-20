@@ -21,6 +21,7 @@
 //! one in place of a selection, and [`fragment_bytes`] and [`fragment_from_bytes`] turn one into the bytes of the
 //! app's own clipboard format, [`FRAGMENT_FORMAT`], and back. [`lift_fragment_with_plain_text`] also writes the plain
 //! text beside them, with each numbered item's number as drawn, and [`fragment_from_plain_text`] reads plain text from other apps.
+//! [`lift_markdown`] writes a selection as Markdown.
 
 mod across;
 mod adding_notes;
@@ -32,12 +33,17 @@ mod fragments;
 mod indents;
 mod kinds;
 mod list_items;
+mod markdown;
+mod markdown_escapes;
+mod markdown_marks;
+mod markdown_text;
 mod moving;
 mod note_blocks;
 mod plain_text;
 mod plan;
 mod spans;
 mod undo_steps;
+mod written_text;
 
 pub use applying::apply_patch;
 pub use edit::{
@@ -47,7 +53,9 @@ pub use edit::{
 pub use fragment_bytes::{
     FRAGMENT_FORMAT, FragmentBytesError, fragment_bytes, fragment_from_bytes,
 };
-pub use fragments::{lift_fragment, lift_fragment_with_plain_text, selection_in_order};
+pub use fragments::{
+    lift_fragment, lift_fragment_with_plain_text, lift_markdown, selection_in_order,
+};
 pub use list_items::{LiftedListItem, lift_list_item};
 pub use plain_text::{fragment_from_plain_text, kind_of_typed_list_marker};
 pub use plan::{block_with_text_replaced, plan_edit};

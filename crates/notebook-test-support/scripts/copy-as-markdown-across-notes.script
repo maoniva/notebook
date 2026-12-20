@@ -1,0 +1,50 @@
+# Copy as Markdown writes the selection to the clipboard as Markdown in plain text, with each note's kinds and formats,
+# a numbered item's number as drawn, and `---` between the notes. Copy still writes plain text with no marks. The keys
+# pressed are the action table's: Option+Cmd+C on the Mac and Ctrl+Alt+C on Linux.
+
+note
+  large heading "Plans"
+  numbered "Wake"
+  numbered "Call Sam" bold 5 to 8
+  bullet indent 1 "About * Friday"
+  body "***"
+note
+  checkbox checked "Milk and bread" italic 0 to 4 highlight 9 to 14
+  body "Done." underline 0 to 4
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+# With no selection it asks nothing of the clipboard, as Copy does.
+refresh
+press keys for move to notebook start
+press keys for copy as markdown
+expect unanswered clipboard requests 0
+
+press keys for move down
+press keys for move down
+press keys for extend selection to note end
+press keys for extend selection to note end
+expect selection from note 1 block 3 offset 0 to note 2 block 2 offset 5
+press keys for copy as markdown
+expect handled
+clipboard answers
+expect clipboard plain text "2. Call **Sam**\n   - About \\* Friday\n\n***\n\n---\n\n- [x] *Milk* and ==bread==\n\n<u>Done</u>."
+expect selection from note 1 block 3 offset 0 to note 2 block 2 offset 5
+
+press keys for copy
+clipboard answers
+expect clipboard plain text "2. Call Sam\n\t• About * Friday\n***\n[x] Milk and bread\nDone."
+
+# The clipboard holds Markdown alone, so a paste puts it in as plain text.
+press keys for move to notebook start
+press keys for move down
+press keys for extend selection to line end
+press keys for copy as markdown
+clipboard answers
+expect clipboard plain text "1. Wake"
+press keys for move to notebook end
+press keys for paste
+clipboard answers
+refresh
+expect note 2 blocks checkbox checked "Milk and bread" italic 0 to 4 highlight 9 to 14, body "Done.1. Wake" underline 0 to 4

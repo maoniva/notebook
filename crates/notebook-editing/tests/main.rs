@@ -8,6 +8,7 @@ mod fragments;
 mod indents;
 mod kinds;
 mod list_items;
+mod markdown;
 mod moving;
 mod patches;
 mod plain_text;
