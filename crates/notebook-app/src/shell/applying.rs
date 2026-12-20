@@ -303,6 +303,10 @@ impl NotebookShell {
                 });
             }
             ContentChange::RemoveBlankNote(planned) => {
+                let caret_stayed = |note: &NoteId| self.selection_touches(*note);
+                if planned.patch.remove_notes.iter().any(caret_stayed) {
+                    return;
+                }
                 self.apply_with_layout(&planned.patch, |library, time| {
                     library.remove_blank_note(&planned, time);
                 });

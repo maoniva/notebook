@@ -203,7 +203,7 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn selection_touches(&self, note: NoteId) -> bool {
+    pub(super) fn selection_touches(&self, note: NoteId) -> bool {
         let Some(selection) = self.model.selection() else {
             return false;
         };
