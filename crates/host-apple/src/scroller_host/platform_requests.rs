@@ -33,7 +33,7 @@ impl PlatformRequests {
         self.window_changes.push(change);
     }
 
-    pub(super) fn fade_window_chrome(&mut self, opacity: f32) {
+    pub(super) fn fade_chrome(&mut self, opacity: f32) {
         self.change_window(WindowChange::ChromeOpacity(opacity));
     }
 }

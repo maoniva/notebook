@@ -57,28 +57,34 @@ impl ScriptRun {
             SidebarStep::ExpectLeastWindowSize(expected) => self.check_least_window_size(*expected),
             SidebarStep::ExpectChromeOpacities(expected) => self.check_chrome_opacities(expected),
             SidebarStep::ExpectWindowChromeOpacities(expected) => {
-                let asked = std::mem::take(&mut self.window_chrome_opacities);
-                if opacities_asked_words(&asked) == opacities_asked_words(expected) {
-                    return Ok(());
-                }
-                Err(format!(
-                    "expected the window chrome opacities {}, but the app asked for {}",
-                    opacities_asked_words(expected),
-                    opacities_asked_words(&asked)
-                ))
+                self.check_window_chrome_opacities(expected)
             }
-            SidebarStep::ExpectWindowGrowths(expected) => {
-                let asked = std::mem::take(&mut self.window_growths);
-                if growths_words(&asked) == growths_words(expected) {
-                    return Ok(());
-                }
-                Err(format!(
-                    "expected the window growths {}, but the app asked for {}",
-                    growths_words(expected),
-                    growths_words(&asked)
-                ))
-            }
+            SidebarStep::ExpectWindowGrowths(expected) => self.check_window_growths(expected),
         }
+    }
+
+    fn check_window_chrome_opacities(&mut self, expected: &[f32]) -> Result<(), String> {
+        let asked = std::mem::take(&mut self.window_chrome_opacities);
+        if opacities_asked_words(&asked) == opacities_asked_words(expected) {
+            return Ok(());
+        }
+        Err(format!(
+            "expected the window chrome opacities {}, but the app asked for {}",
+            opacities_asked_words(expected),
+            opacities_asked_words(&asked)
+        ))
+    }
+
+    fn check_window_growths(&mut self, expected: &[(f32, f32)]) -> Result<(), String> {
+        let asked = std::mem::take(&mut self.window_growths);
+        if growths_words(&asked) == growths_words(expected) {
+            return Ok(());
+        }
+        Err(format!(
+            "expected the window growths {}, but the app asked for {}",
+            growths_words(expected),
+            growths_words(&asked)
+        ))
     }
 
     fn check_sidebar(
