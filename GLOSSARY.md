@@ -35,12 +35,12 @@ saved, laid out, undone and synced on its own.
 _Avoid_: Paragraph, line, item, node
 
 **Kind**:
-What sort of block a block is: body, large heading, small heading, bullet, numbered or checkbox.
+What sort of block a block is: body, large heading, small heading, bullet, dash, numbered or checkbox.
 _Avoid_: Type; paragraph for body; title for heading; task, checklist item or to-do for checkbox
 _Not in code_: checklist item
 
 **List item**:
-A block whose kind is bullet, numbered or checkbox. One whose kind is checkbox is a checkbox list item.
+A block whose kind is bullet, dash, numbered or checkbox. One whose kind is checkbox is a checkbox list item.
 
 **List**:
 List items in one note that follow one another, with their child blocks between them. A numbered item's number
@@ -49,8 +49,8 @@ _Avoid_: Checklist
 _Not in code_: checklist
 
 **List marker**:
-What is drawn before a list item's text: a bullet, a number or a checkbox.
-_Avoid_: Bullet for all three
+What is drawn before a list item's text: a bullet, a dash, a number or a checkbox.
+_Avoid_: Bullet for all four
 
 **Checked**:
 Whether a checkbox list item has been ticked. It is checked or unchecked, and only a checkbox list item can be.
@@ -174,11 +174,12 @@ afterwards. Every patch has an inverse.
 _Avoid_: Diff, delta, transaction
 
 **Undo step**:
-What one Undo reverses: one edit, or a burst of typing joined into one. Typing, Return, and Backspace and Delete
-by a character or a word join the open undo step while they stay in one note, whatever moves the caret between them
-and however long they pause. Undo, Redo, a press, another kind of edit, deleting to the line start and typing in
-another note end it. Undoing it also restores the selection
-from before the step.
+What one Undo reverses: one edit, or a burst of typing joined into one. Typed text joins the open undo step, and so
+does deleting by a character or a word, until something ends it: a switch between typing and deleting, Return, the
+caret moving by anything but the typing itself, a pause of half a second, or ten seconds of typing, where the step
+ends at the start of the next word. A replacement the platform makes, such as a corrected word, is an undo step of
+its own. So are making a note and deleting one, but not the removal of a blank note that was left. Undoing a step
+also restores the selection from before it.
 _Avoid_: History entry, undo group
 _Not in code_: history entry, undo group
 
@@ -228,8 +229,20 @@ _Avoid_: Gap, padding, spacing
 
 **Note separator**:
 The line drawn between two note views. It is not stored: it appears wherever one note ends and the next begins.
-_Avoid_: Divider, rule, notebook separator
+On screen its settings are labelled "Note divider".
+_Avoid_: Divider (in code), rule, notebook separator
 _Not in code_: notebook separator
+
+**Note spacing**:
+How much of the room a note view's margins can take they do take, from none, where each margin is one line, to all
+of it.
+_Avoid_: Note gap, margin scale
+
+**Note date**:
+The written or the modified date of a note, drawn above its first block when a person asks for it. It is not part of
+the note's text: it can be selected and copied, and no edit changes it.
+_Avoid_: Note date header, date header, date line
+_Not in code_: date header
 
 **Viewport**:
 The part of a notebook view that is on screen.
@@ -266,8 +279,8 @@ _Avoid_: Scroll anchor, pin; anchor on its own
 _Not in code_: scroll anchor
 
 **Text size**:
-The size of body text a person chooses; headings scale from it. It is part of the text layout environment. Font
-size means the same.
+The size of body text a person chooses; headings scale from it. It is part of the text layout environment. On screen
+its setting is labelled "Font size".
 _Avoid_: Zoom
 
 **Text layout environment**:
@@ -284,14 +297,14 @@ _Avoid_: Pill, capsule, formatting bar
 _Not in code_: formatting bar
 
 **List control**:
-The toolbar's one control for list kinds. It shows the list kind a press gives next, in the order bullet, numbered,
-checkbox, none.
+The toolbar's one control for list kinds. It shows the list kind a press gives next, in the order bullet, dash,
+numbered, checkbox, none.
 _Avoid_: List button, list toggle
 _Not in code_: list button, list toggle
 
 **Edit menu**:
 The platform's own menu of editing commands beside a selection, such as the one iOS shows. Notebook shows it only when
-the person asks for it from the toolbar.
+the person asks for it from the toolbar. The Edit menu of the Mac's menu bar is always "the menu bar's Edit menu".
 _Avoid_: Callout, context menu (for this menu)
 
 **Menu bar**:
@@ -390,7 +403,8 @@ _Avoid_: Scope, sync flag
 _Not in code_: sync flag
 
 **Settings pane**:
-The surface that shows the settings and changes them, opened over the app.
+The surface that shows the settings and changes them over the app: a floating panel under a mouse, a sheet with a
+finger. Its page of theme settings is titled "Appearance".
 _Avoid_: Settings sheet, settings window, preferences
 _Not in code_: settings sheet, settings window
 
@@ -400,7 +414,8 @@ chooses some of them through settings, and the rest are fixed.
 _Avoid_: Appearance (for this), style, skin
 
 **Appearance mode**:
-Light or Dark. The appearance mode setting is System, Light or Dark, where System follows the platform.
+Light or Dark. The appearance mode setting is System, Light or Dark, where System follows the platform, and is
+labelled "Mode" on screen.
 _Avoid_: Theme (for this), colour scheme, dark mode
 _Not in code_: colour scheme
 

@@ -1,8 +1,8 @@
 # Roadmap
 
-Phases 0 and 1 are built. Phase 2 is the current work, and its spec is issue #121. Phase 3's spec is issue #147,
-with its design in `docs/design/sync.md`. Phase 4 has six approved specs and its build has not started. Everything
-after that is a list of intentions, not a plan.
+Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's spec is issue #147, with its design
+in `docs/design/sync.md`. The current work is the three specs under "Before Phase 3.3". Phase 4 has six approved
+specs, of which the first is one of those three. Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -106,6 +106,18 @@ issue #147 and the design is `docs/design/sync.md`.
 - Sync always on, with no settings sheet. The sync status was shown at the foot of the notes sidebar, and is shown
   nowhere since #511 (`docs/not-yet.md`).
 
+## Before Phase 3.3: polish, Appearance settings and spelling
+
+Goal: the app a pleasure to write in every day, before more is built on it. The owner put these three specs, in this
+order, before frame layers (Phase 3.3, #307) and every later phase on 19 December 2026. Each has its own branch and
+its own pull request into `main`, and starts once the one before it has merged.
+
+| Spec | Issue | Result |
+|---|---|---|
+| Polish | #684 | Sidebars with no borders and the Mac window's larger corners, undo steps a person can trust, a dashed list and lists started by typing, Copy as Markdown, and the menu bar's Edit menu |
+| Phase 4.1: Appearance settings | #185 | A floating panel on the Mac and a sheet on the iPhone for the text, the spacing and the note date, and the model of settings beneath it |
+| Spelling | #685 | Misspelled words marked and corrected by the platform's own checker |
+
 ## Phase 4: settings and transcription
 
 Goal: the Swift app's settings and transcription, and three things it never had: a correction carried to the same
@@ -115,14 +127,14 @@ branch and its own pull request into `main`.
 
 | Sub-phase | Spec | Starts once these have merged into `main` |
 |---|---|---|
-| 4.1 Settings | #185 | Phases 2 and 3 |
-| 4.2 Model text | #181 | Phases 2 and 3 |
+| 4.1 Appearance settings | #185 | The polish spec (#684) |
+| 4.2 Model text | #181 | Phase 3 and the spelling spec (#685) |
 | 4.3 Transcribing | #187 | 4.1 and 4.2 |
 | 4.4 Photos and transcriptions across devices | #188 | 4.3, and the conversion run on the Mac library |
 | 4.5 Review | #191 | 4.3 |
 | 4.6 The info sidebar and viewers | #193 | 4.4 and 4.5 |
 
-- The order is four steps: 4.1 beside 4.2, then 4.3, then 4.4 beside 4.5, then 4.6.
+- The order is five steps: 4.1, which comes before Phase 3.3, then 4.2, then 4.3, then 4.4 beside 4.5, then 4.6.
 - A sub-phase's branch is cut from `main` and never from another phase branch. A design note may be written
   sooner, on a branch off the newest phase branch.
 - The tool that converts transcriptions imported from the Swift app (#184) is the last ticket of 4.2. The owner
@@ -146,7 +158,8 @@ Not planned and not approved:
 - Native controls on iOS, such as the toolbar, which the owner may want to try.
 - Tables and other blocks that hold blocks (ADR 0002), and marks on text beyond the five formats, such as a link
   or a date.
-- Spell checking.
+- Custom colours for the text and the paper, in light and in dark (#200).
+- Spell checking on Linux, and grammar.
 - Undo that survives closing the app.
 - Exporting a note as Markdown to the system's Trash before it is deleted for good, and a deleted notebook's notes
   with it, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge").
