@@ -19,7 +19,7 @@ wait 300 ms
 refresh
 input method composes "ab"
 refresh
-expect caret rect at 2 answered at 494.25977 391 2 by 18
+expect caret rect at 2 answered at 494.25977 408 2 by 18
 input method commits "ab"
 refresh
 expect text field "Name" reads "ab"

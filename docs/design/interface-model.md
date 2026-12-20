@@ -107,6 +107,8 @@ impl InterfaceModel {
 pub trait LoadedNotebook {
     /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
     fn run(&self) -> LoadedRun<'_>;
+    /// The list numbering in force before the first block of `run`, counted from the blocks above it.
+    fn list_numbering_before_run(&self) -> ListNumbering;
     /// The loaded blocks that are laid out, as moving the caret sees them.
     fn caret_blocks(&self) -> Vec<CaretBlock<'_>>;
     /// The notebook's notes in order, each with its block count.
@@ -173,6 +175,9 @@ pub enum Ask {
     EndPlatformComposing,
     /// Tell the platform's text input that the selection changed, or the text and the selection.
     TellTextInput(TextInputChange),
+    /// Tell the platform's text input, once it has finished the typing it is making, that the app changed the text and
+    /// the selection further, as when a typed list marker starts a list.
+    TellTextInputAfterTyping,
     /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
     RaiseKeyboard,
     /// Give the keyboard's focus to the notebook view.
@@ -284,7 +289,7 @@ the toolbar's own Select All keeps it shown.
 | `SelectAll` | "select all" | Reads `WholeNote` of the head's note. Selects all of it; asks `TellTextInput`. From a key, hides the toolbar. |
 | `SplitBlock` | "split block" | `EndUndoStep`, then types a line break over the selection, as `Type` does, so that Return starts an undo step that the typing after it joins. |
 | `Delete(movement)` | "delete backward" and so on, and "delete to line start" | Reads `BlocksBeside`. A `Deleting` edit of `deletion`, or of the selection's text across blocks; asks `Reveal`, `TellTextInput(TextAndSelection)`. From a key, hides the toolbar. Deleting to the line start (`LineStart`) deletes from the caret back to the start of the line as laid out that the caret is drawn on, as `NSTextView`'s `deleteToBeginningOfLine:` does, and is an `Alone` edit, an undo step of its own; at a line's start it deletes nothing, joins nothing and keeps a list item's kind, and still answers handled, so that no platform deletes by a rule of its own. Its keys are Cmd+Backspace, which is also an iPhone's with a hardware keyboard, and Shift+Ctrl+Backspace on Linux, the key GTK's text views give deleting to a paragraph's start; `deleteToBeginningOfLine:` names it too. |
-| `Cut`, `Copy` | "cut", "copy" | Lifts the selection's fragment and asks `WriteClipboard`, with `cut` holding the selection for Cut. Changes nothing until the clipboard answers. Carrying the ask out tells the toolbar's control that the clipboard holds a paste. |
+| `Cut`, `Copy` | "cut", "copy" | Lifts the selection's fragment, with its plain text beside it, whose numbered items count on from `list_numbering_before_run`, and asks `WriteClipboard`, with `cut` holding the selection for Cut. Changes nothing until the clipboard answers. Carrying the ask out tells the toolbar's control that the clipboard holds a paste. |
 | `Paste` | "paste" | Asks `ReadClipboard`. |
 | `Undo`, `Redo` | "undo", "redo" | Reads `UndoStep` or `RedoStep` while the step is `NotLoaded`. `ContentChange::Undo` or `Redo`; the selection becomes the patch's; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
 | `ToggleFormat(format)` | "bold" and so on | At a caret, sets the typing format. Over characters, an `Alone` edit of `format_toggled`; asks `Reveal`, `TellTextInput(TextAndSelection)`. The toolbar stays. |
@@ -345,6 +350,14 @@ text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` a
 deletion; when `over` lies beside it in its block, the text goes in and the composition opens again over the same
 text; otherwise the composition ends first. It asks `Reveal` of the head and hides the toolbar. The platform made the
 change, so it asks no `TellTextInput`.
+
+With no composition open, a space, or a whole list marker with its space, that leaves exactly the marker and the space
+between a body block's start and the caret starts a list: `SetKind`, to the kind `kind_of_typed_list_marker` gives, and a
+`ReplaceText` that takes the marker out follow as `Alone` edits joined with `JoinLatestUndoSteps`, so one Undo gives
+the marker and its space back as body text. Any other text starts none, such as the `. ` a platform puts in for two
+spaces. It asks `Reveal` of the caret again. The app made this change and not the platform, so it asks
+`TellTextInputAfterTyping`, which the shell carries out with the next frame that finds no composition open, once the
+platform's call has returned.
 
 **`Compose { over, text, selection_in_text, clauses }`** opens or changes the composition. Line breaks are taken out
 of the text. Empty text over a range deletes the range; empty text with a composition open puts the caret at the

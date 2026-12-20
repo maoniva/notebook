@@ -37,6 +37,7 @@ mod sidebar_chrome;
 mod sidebar_views;
 mod stamping;
 mod strip_values;
+mod text_input;
 mod toolbar_values;
 mod value_stamps;
 mod warm_up_dialog;
@@ -414,6 +415,10 @@ impl App for NotebookApp {
 
     fn hit_kind(&self, point: Point) -> HitKind {
         self.kit.hit_kind(point)
+    }
+
+    fn is_bare_paper(&self, point: Point) -> bool {
+        self.kit.is_bare_paper(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

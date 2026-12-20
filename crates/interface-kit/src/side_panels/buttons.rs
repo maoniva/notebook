@@ -47,7 +47,7 @@ impl PanelsState {
             ),
             (SidebarSide::Left, None) => Point::new(inset, inset),
             (SidebarSide::Right, Some(window_buttons)) => Point::new(
-                self.area().width - inset - button_size.width,
+                self.area().width - window_buttons.origin.x - button_size.width,
                 window_buttons.origin.y + (window_buttons.size.height - button_size.height) / 2.0,
             ),
             (SidebarSide::Right, None) => {

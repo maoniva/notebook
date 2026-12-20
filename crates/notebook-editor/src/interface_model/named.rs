@@ -1,6 +1,6 @@
 use host_contract::{ClipboardContent, ClipboardRepresentation};
 use notebook_editing::{
-    FRAGMENT_FORMAT, LoadedRun, StepJoining, fragment_bytes, fragment_plain_text, lift_fragment,
+    FRAGMENT_FORMAT, LoadedRun, StepJoining, fragment_bytes, lift_fragment_with_plain_text,
 };
 use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
@@ -268,7 +268,11 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return false;
         };
-        let Ok(fragment) = lift_fragment(applying.run(), selection) else {
+        let run = applying.run();
+        let numbering_before_run = applying.list_numbering_before_run();
+        let Ok((fragment, plain_text)) =
+            lift_fragment_with_plain_text(run, selection, numbering_before_run)
+        else {
             return false;
         };
         let content = ClipboardContent {
@@ -277,7 +281,7 @@ impl InterfaceModel {
                     format: FRAGMENT_FORMAT.to_owned(),
                     bytes: fragment_bytes(&fragment),
                 },
-                ClipboardRepresentation::plain_text(&fragment_plain_text(&fragment)),
+                ClipboardRepresentation::plain_text(&plain_text),
             ],
         };
         applying.ask(Ask::WriteClipboard {
