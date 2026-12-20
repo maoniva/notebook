@@ -1,8 +1,8 @@
 # A press on the drag handle inside an overlay of several views starts its drag, as on a handle of the tree: the
 # handle follows the pointer while the press holds it, and its release lets it go where it was dragged, 60 to the
 # right, which the page shows. The list under the overlay's panel, whose fourth row lies under the handle, takes none of
-# it: no row is held or marked, while the press holds or after. A finger then drags the handle on, off the panel, and
-# lifts over the list's fifth row below it: the handle rests 60 further, and that row is neither held nor marked.
+# it: that row is not marked after the release. A finger then drags the handle on, off the panel, where the handle
+# still follows it, and lifts over the list's fifth row below it: the handle rests 60 further, and no row is marked.
 controls overlay
 host linux desktop
 app area 400 by 300
@@ -34,6 +34,8 @@ wait 16 ms
 finger moves to 300 224
 wait 16 ms
 finger moves to 330 270
+refresh
+expect drawn in 190 210 200 by 28 rounded rect on fill 310 210 40 by 28 radius 5
 wait 16 ms
 finger up at 330 270
 repeat until no frame, wait 16 ms, refresh
