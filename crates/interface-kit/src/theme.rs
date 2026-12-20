@@ -147,7 +147,7 @@ pub struct ControlSizes {
     pub sidebar_button_gap: u16,
     /// The width and height of the picture on the button that opens a sidebar.
     pub sidebar_button_picture_size: u16,
-    /// The radius of the corners of the fill of the button that opens a sidebar, under the pointer.
+    /// The radius of the corners of the fill of the button that opens a sidebar, while a press holds it.
     pub sidebar_button_corner_radius: u16,
     /// The room kept clear above and below the label of the kit's button view.
     pub view_button_padding_vertical: u16,

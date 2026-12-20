@@ -15,6 +15,7 @@ use crate::shell::NotebookShell;
 use crate::shell::toolbar::{theme_for, toolbar_width};
 
 const PART_OF_A_CONTROL: f64 = 4.0;
+const CONTROL_NOT_SHOWN_ON: usize = 1;
 
 impl NotebookShell {
     pub(super) fn draw_toolbar_with_a_control_on(
@@ -39,7 +40,7 @@ impl NotebookShell {
         let mut still_bar = self.still_bar(&toolbar, state);
         if pressed == Pressed::Held {
             let names = toolbar.control_names();
-            if let Some(name) = names.get(1).or_else(|| names.first()) {
+            if let Some(name) = names.get(CONTROL_NOT_SHOWN_ON).or_else(|| names.first()) {
                 show_held(&still_bar, name);
             }
         }

@@ -129,6 +129,7 @@ pub struct Calendar {
     theme: Theme,
     origin: Point,
     held: Option<CalendarPart>,
+    press_is_over_held: bool,
     laid_out: HashMap<(String, WordsKind), ParagraphLayout>,
 }
 
@@ -144,6 +145,7 @@ impl Calendar {
             theme: *theme,
             origin: Point::new(0.0, 0.0),
             held: None,
+            press_is_over_held: false,
             laid_out: HashMap::new(),
         }
     }
@@ -179,15 +181,23 @@ impl Calendar {
         Rect::new(self.origin, Self::size(&self.theme))
     }
 
-    /// Follows the pointer: the part a press holds is filled, and a press and release on one part chooses its day
+    /// Follows the pointer: the part a press holds is filled while the press is over it, and a press and release on one part chooses its day
     /// or shows the month before or after.
     pub fn handle_pointer(&mut self, pointer: &PointerEvent) -> CalendarResponse {
-        let looks = (self.held, self.content.chosen, self.shown_month);
+        let looks = (
+            self.part_shown_held(),
+            self.content.chosen,
+            self.shown_month,
+        );
         let over = self.part_at(pointer.position);
         let taken = match pointer.phase {
-            PointerPhase::Enter | PointerPhase::Move => over.is_some(),
+            PointerPhase::Enter | PointerPhase::Move => {
+                self.press_is_over_held = over == self.held;
+                over.is_some()
+            }
             PointerPhase::Down if pointer.button == Some(PointerButton::Primary) => {
                 self.held = over;
+                self.press_is_over_held = true;
                 over.is_some()
             }
             PointerPhase::Up => {
@@ -197,7 +207,10 @@ impl Calendar {
                 }
                 held.is_some()
             }
-            PointerPhase::Leave => false,
+            PointerPhase::Leave => {
+                self.press_is_over_held = false;
+                false
+            }
             PointerPhase::Cancel | PointerPhase::Down => {
                 self.held = None;
                 false
@@ -205,7 +218,12 @@ impl Calendar {
         };
         CalendarResponse {
             taken,
-            redraw: looks != (self.held, self.content.chosen, self.shown_month),
+            redraw: looks
+                != (
+                    self.part_shown_held(),
+                    self.content.chosen,
+                    self.shown_month,
+                ),
         }
     }
 
@@ -234,6 +252,10 @@ impl Calendar {
             taken: true,
             redraw: moved != chosen,
         }
+    }
+
+    fn part_shown_held(&self) -> Option<CalendarPart> {
+        self.held.filter(|_| self.press_is_over_held)
     }
 
     fn press(&mut self, part: CalendarPart) {

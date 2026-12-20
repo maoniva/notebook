@@ -6,7 +6,7 @@ impl<A: Clone + 'static> Node<A> {
     /// Shows each view shown while its row is hovered whose row the pointer at `point` is over, and hides every other.
     /// At each level the pointer is over the topmost child that takes it there, or the topmost child under it where
     /// none does. `row_hovered` is whether it is over the row this view is in.
-    pub fn set_hovered(&self, point: Option<Point>, row_hovered: bool) {
+    pub fn show_views_of_hovered_row(&self, point: Option<Point>, row_hovered: bool) {
         let left = point.is_none() && self.holds.only_plain_views && !row_hovered;
         if self.last_walk.left_by_pointer.replace(left) && left {
             return;
@@ -32,7 +32,7 @@ impl<A: Clone + 'static> Node<A> {
                 })
         });
         for (index, child) in self.children.iter().enumerate() {
-            child.set_hovered(under.filter(|_| topmost == Some(index)), row_hovered);
+            child.show_views_of_hovered_row(under.filter(|_| topmost == Some(index)), row_hovered);
         }
     }
 }

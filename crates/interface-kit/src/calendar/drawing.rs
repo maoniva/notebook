@@ -60,7 +60,7 @@ impl Calendar {
             (CalendarPart::NextMonth, CHEVRON_RIGHT),
         ] {
             let rect = self.button_rect(part);
-            if self.held == Some(part) {
+            if self.part_shown_held() == Some(part) {
                 display_list.push(DisplayItem::FillRoundedRect {
                     rect,
                     corner_radius: f32::from(sizes.menu_highlight_corner_radius),
@@ -123,7 +123,7 @@ impl Calendar {
             ),
             Size::new(circle_size, circle_size),
         );
-        let held = self.held == Some(CalendarPart::Day(day));
+        let held = self.part_shown_held() == Some(CalendarPart::Day(day));
         if chosen || held {
             display_list.push(DisplayItem::FillRoundedRect {
                 rect: circle,

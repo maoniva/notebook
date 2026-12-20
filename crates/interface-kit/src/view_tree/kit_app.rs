@@ -40,7 +40,6 @@ mod following;
 mod frame_parts;
 mod held_presses;
 mod hit_kinds;
-mod hovering;
 mod leaf_events;
 mod leaf_hover;
 mod overlay_events;

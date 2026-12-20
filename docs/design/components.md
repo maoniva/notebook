@@ -1168,13 +1168,13 @@ by the ticket that builds it.
   - **A secondary press passed on** (#603): `passes_secondary_presses()`, on a bar or any view, has a secondary press on
     it go to what lies under it, so a right click on the new note control shows the toolbar as one on the notebook view
     does. The toolbar's bar keeps its own.
-  - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views
-    inside it out of the person's reach while the property is true. They take no press, scroll or key and show
-    no view for the mouse over their row, so what lies under them does, and are described not at all; the focus ring is not drawn on one, a held press lets go and
-    sends nothing, and a scroll view among them stops where it is, its scroller removed and no wake asked for. A drag,
-    an overlay or a text input one of them began before goes on (`docs/not-yet.md`). They are laid out and drawn as
-    ever, as a bar fading out is. A bar that fades or grows in is in reach as soon as the property is false, and takes
-    presses at its whole size, since its group's scaling moves only what is drawn.
+  - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views inside
+    it out of the person's reach while the property is true. They take no press, scroll or key and show no view for the
+    mouse over their row, so what lies under them does, and are described not at all; the focus ring is not drawn on
+    one, a held press lets go and sends nothing, and a scroll view among them stops where it is, its scroller removed
+    and no wake asked for. A drag, an overlay or a text input one of them began before goes on (`docs/not-yet.md`). They
+    are laid out and drawn as ever, as a bar fading out is. A bar that fades or grows in is in reach as soon as the
+    property is false, and takes presses at its whole size, since its group's scaling moves only what is drawn.
   - **Back to its leading end** (#653): `BarScroll`'s `leading_end_jump_count` is a number the app changes each time
     it asks the bar to jump back, as `showing` is for a segmented control. The bar stops any scroll, and is at its
     leading end in the next frame.
@@ -1256,10 +1256,10 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 ## A header button
 
 A header button (#135) shows a picture with no bar under it, as a sidebar's header holds: the notes sidebar's New
-Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled while the mouse is over it
-and darker while it is held, with corners of radius 6, the same as the buttons that open the sidebars, which draw
-through the same code (`HeaderButtonDrawing`). The sidebars' views place it as a `ShownHeaderButton`, clipped to the
-part of the app area that shows, and take its presses.
+Note button. It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled only while a press holds it,
+with corners of radius 6, the same as the buttons that open the sidebars, which draw through the same code
+(`HeaderButtonDrawing`). The sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app area that
+shows, and take its presses.
 
 ## The menu
 
@@ -1483,10 +1483,10 @@ pub struct CalendarContent {
   weight 600, at its leading side, and at its trailing side two square buttons with chevrons, labelled "Previous
   Month" and "Next Month"; then the weekdays' short names, each centred over its column, at 11 on 14 in the
   secondary ink, in a row 18 / 20 tall.
-- **A day** is its number, at 12 on 16 / 17 on 22, centred in its square. The chosen day has a filled circle in the
-  ink, 24 / 36 across, with its number in the paper's colour at weight 600. Today's number is at weight 700 with a
-  ring one pixel wide in the ink where the circle would be. A day or a chevron held by a press has its
-  fill in `held_fill`; the mouse over one draws nothing.
+- **A day** is its number, at 12 on 16 / 17 on 22, centred in its square. The chosen day has a filled circle in the ink,
+  24 / 36 across, with its number in the paper's colour at weight 600. Today's number is at weight 700 with a ring one
+  pixel wide in the ink where the circle would be. A day or a chevron has its fill in `held_fill` while a press on it is
+  over it; the mouse over one draws nothing.
 - **Choosing.** A press and release on a day chooses it. The calendar opens at the month of the chosen day. Any
   day can be chosen, before or after today.
 - **Keys**, while it has the focus. The keys move the chosen day itself, and the month shown follows it.

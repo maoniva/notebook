@@ -1,12 +1,15 @@
 use std::time::Duration;
 
 use geometry::Point;
-use host_contract::{HostRequest, HostTime, PointerEvent, PointerId, PointerKind, PointerPhase};
-
+use host_contract::{
+    HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent, PointerId, PointerKind,
+    PointerPhase,
+};
 use reactive_values::Reactive;
 
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::held_presses::show_held;
+use crate::view_tree::kit_app::routing::cancelled;
 
 const FINGER_HELD_FOR_MENU: Duration = Duration::from_millis(500);
 const FINGER_STILL_DISTANCE: f32 = 10.0;
@@ -76,9 +79,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 node_list.begin_swipe(key, pointer);
             }
         }
-        if let Some(hold) = self.row_hold {
-            hold.show_action_held(false);
-        }
+        self.take_row_hold();
         let hold = RowHold {
             pointer: pointer.pointer,
             list,
@@ -130,8 +131,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 true
             }
             PointerPhase::Up | PointerPhase::Cancel => {
-                self.row_hold = None;
-                hold.show_action_held(false);
+                self.take_row_hold();
                 let lifted = pointer.phase == PointerPhase::Up;
                 if let Some(list) = self.tree.list_of_path(hold.list) {
                     if list.swiping().swipes() {
@@ -154,7 +154,25 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 }
                 true
             }
-            PointerPhase::Down | PointerPhase::Leave => false,
+            PointerPhase::Leave => {
+                hold.show_action_held(false);
+                false
+            }
+            PointerPhase::Down => false,
+        }
+    }
+
+    fn take_row_hold(&mut self) {
+        if let Some(hold) = self.row_hold.take() {
+            hold.show_action_held(false);
+        }
+    }
+
+    pub(super) fn cancel_row_hold_whose_pointer_lifts(&mut self, event: &HostEvent) {
+        if let HostEventKind::Pointer(pointer) = &event.kind
+            && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
+        {
+            self.follow_row_hold(&cancelled(pointer), event.time);
         }
     }
 
@@ -168,8 +186,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if since.0 + FINGER_HELD_FOR_MENU > time.0 {
             return;
         }
-        self.row_hold = None;
-        hold.show_action_held(false);
+        self.take_row_hold();
         if let Some(list) = self.tree.list_of_path(hold.list) {
             list.swiping().forget_unstarted();
             if let Some(action) = list.menu(hold.key, at) {

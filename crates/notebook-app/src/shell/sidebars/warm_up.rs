@@ -44,7 +44,7 @@ const OPENED_LAST: [Opened; 1] = [Opened::WrittenDayCalendar];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pressed {
     Held,
-    Not,
+    Unpressed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,7 +99,7 @@ const NEW_NOTE_BAR_PULLED_ARMED: ControlLook = ControlLook::NewNoteControl {
     } else {
         Switched::Off
     },
-    pressed: Pressed::Not,
+    pressed: Pressed::Unpressed,
 };
 
 const fn new_note_control(opacity: u8, switched: Switched, pressed: Pressed) -> ControlLook {
@@ -116,11 +116,11 @@ const fn toolbar(width: ToolbarWidth, pressed: Pressed) -> ControlLook {
 
 const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 8] = [
     (
-        new_note_control(u8::MAX, Switched::Off, Pressed::Not),
+        new_note_control(u8::MAX, Switched::Off, Pressed::Unpressed),
         ShownWith::APointerNotAFinger,
     ),
     (
-        new_note_control(NEW_NOTE_CONTROL_FADING, Switched::Off, Pressed::Not),
+        new_note_control(NEW_NOTE_CONTROL_FADING, Switched::Off, Pressed::Unpressed),
         ShownWith::AnyPointer,
     ),
     (
@@ -129,11 +129,11 @@ const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 8] = [
     ),
     (NEW_NOTE_BAR_PULLED_ARMED, ShownWith::AFinger),
     (
-        toolbar(ToolbarWidth::Whole, Pressed::Not),
+        toolbar(ToolbarWidth::Whole, Pressed::Unpressed),
         ShownWith::AnyPointer,
     ),
     (
-        toolbar(ToolbarWidth::Half, Pressed::Not),
+        toolbar(ToolbarWidth::Half, Pressed::Unpressed),
         ShownWith::APointerNotAFinger,
     ),
     (

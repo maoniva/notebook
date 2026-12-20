@@ -1,8 +1,8 @@
 # A row's actions are buttons at its trailing end. One that shows on hover is drawn and described only while the mouse
 # is over its row, and one that always shows is there either way. A press and release on an action activates the
 # action and not the row, and a secondary press on a row asks for its menu at the point. An action held by a press
-# lies on a round of the held fill while the press is over it. The test app writes what was asked into the row's second
-# line.
+# lies on a round of the held fill while the press is over it. The test app writes what was asked into the row's
+# second line.
 controls list
 host linux desktop
 app area 400 by 300

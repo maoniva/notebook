@@ -31,6 +31,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.let_go_when_the_pressing_pointer_lifts(event);
         if let Some(outcome) = self.outcome_an_overlay_settles(event) {
             self.let_go_of_release_press_when_its_pointer_lifts(event);
+            self.cancel_row_hold_whose_pointer_lifts(event);
             return outcome;
         }
         if self.take_reply_of_a_leaf(event) {
