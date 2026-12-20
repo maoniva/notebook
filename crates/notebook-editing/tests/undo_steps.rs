@@ -1,7 +1,11 @@
 use notebook_editing::{Edit, PlannedEdit, StepJoining, UndoSteps, plan_edit};
-use notebook_model::{BlockId, Formats, NoteBlock};
+use notebook_model::{BlockId, Formats, NoteBlock, Time};
 
 use crate::support::{BODY, blocks, caret, id, note, texts, whole_run, written};
+
+const fn at(millis: i64) -> Time {
+    Time::from_unix_millis(millis)
+}
 
 fn typed_at_end(blocks_now: &[NoteBlock], typed: &str) -> PlannedEdit {
     let text = blocks_now[0].block.text();
@@ -23,7 +27,7 @@ fn the_latest_500_undo_steps_are_kept() {
     for _ in 0..501 {
         let planned = typed_at_end(&blocks_now, "x");
         blocks_now.clone_from(&planned.patch.put);
-        steps.record(planned, StepJoining::Alone);
+        steps.record(planned, StepJoining::Alone, at(0));
     }
 
     let mut undone = 0;
@@ -45,7 +49,7 @@ fn typing_joins_the_open_step_until_it_is_ended() {
     for (typed, ends_step) in [("c", false), ("d", true), ("e", false)] {
         let planned = typed_at_end(&blocks_now, typed);
         blocks_now.clone_from(&planned.patch.put);
-        steps.record(planned, StepJoining::Typing);
+        steps.record(planned, StepJoining::Typing, at(0));
         if ends_step {
             steps.end_step();
         }
@@ -67,7 +71,7 @@ fn typing_joins_the_open_step_until_it_is_ended() {
 fn a_remote_change_that_takes_a_note_away_cuts_the_steps_that_change_it() {
     let mut steps = UndoSteps::default();
     let blocks_now = blocks(&[written((1, 1, 0x10), BODY, "ab")]);
-    steps.record(typed_at_end(&blocks_now, "c"), StepJoining::Alone);
+    steps.record(typed_at_end(&blocks_now, "c"), StepJoining::Alone, at(0));
 
     steps.cut_at_remote_change(&[id(2)], &[note(2)]);
     let kept = steps.step_to_undo().is_some();
@@ -135,7 +139,11 @@ fn a_remote_change_cuts_the_undo_step_that_names_its_block_and_every_older_one()
     let mut steps = UndoSteps::default();
     let mut blocks_now = three_blocks();
     for (block, typed) in [(1, "x"), (2, "y"), (3, "z")] {
-        steps.record(typed_in(&mut blocks_now, block, typed), StepJoining::Alone);
+        steps.record(
+            typed_in(&mut blocks_now, block, typed),
+            StepJoining::Alone,
+            at(0),
+        );
     }
 
     steps.cut_at_remote_change(&[id(2)], &[]);
@@ -148,7 +156,11 @@ fn a_remote_change_cuts_the_redo_step_that_names_its_block_and_every_later_one()
     let mut steps = UndoSteps::default();
     let mut blocks_now = three_blocks();
     for (block, typed) in [(1, "x"), (2, "y"), (3, "z")] {
-        steps.record(typed_in(&mut blocks_now, block, typed), StepJoining::Alone);
+        steps.record(
+            typed_in(&mut blocks_now, block, typed),
+            StepJoining::Alone,
+            at(0),
+        );
     }
     for _ in 0..3 {
         steps.undone();
@@ -163,14 +175,93 @@ fn a_remote_change_cuts_the_redo_step_that_names_its_block_and_every_later_one()
 fn typing_after_a_remote_change_s_cut_starts_a_new_undo_step() {
     let mut steps = UndoSteps::default();
     let mut blocks_now = three_blocks();
-    steps.record(typed_in(&mut blocks_now, 2, "y"), StepJoining::Alone);
-    steps.record(typed_in(&mut blocks_now, 1, "x"), StepJoining::Typing);
+    steps.record(typed_in(&mut blocks_now, 2, "y"), StepJoining::Alone, at(0));
+    steps.record(
+        typed_in(&mut blocks_now, 1, "x"),
+        StepJoining::Typing,
+        at(0),
+    );
 
     steps.cut_at_remote_change(&[id(2)], &[]);
-    steps.record(typed_in(&mut blocks_now, 1, "w"), StepJoining::Typing);
+    steps.record(
+        typed_in(&mut blocks_now, 1, "w"),
+        StepJoining::Typing,
+        at(0),
+    );
 
     assert_eq!(
         steps_to_undo(&mut steps),
         [[(id(1), "axw".to_owned())], [(id(1), "ax".to_owned())]]
     );
+}
+
+fn texts_before_each_step(edits: &[(&str, StepJoining, i64)]) -> Vec<String> {
+    let mut steps = UndoSteps::default();
+    let mut blocks_now = blocks(&[written((1, 1, 0x10), BODY, "")]);
+    for &(typed, joining, millis) in edits {
+        let planned = typed_at_end(&blocks_now, typed);
+        blocks_now.clone_from(&planned.patch.put);
+        steps.record(planned, joining, at(millis));
+    }
+    let mut before_steps = Vec::new();
+    while let Some(step) = steps.step_to_undo() {
+        before_steps.push(step.inverse.put[0].block.text().to_owned());
+        steps.undone();
+    }
+    before_steps
+}
+
+#[test]
+fn a_pause_of_499_ms_joins_the_open_step_and_one_of_500_ms_does_not() {
+    let before_steps = texts_before_each_step(&[
+        ("a", StepJoining::Typing, 1000),
+        ("b", StepJoining::Typing, 1499),
+        ("c", StepJoining::Typing, 1998),
+        ("d", StepJoining::Typing, 2498),
+    ]);
+
+    assert_eq!(before_steps, ["abc", ""]);
+}
+
+#[test]
+fn typing_for_ten_seconds_ends_the_step_before_the_next_word() {
+    let mut edits = vec![("a", StepJoining::TypingNewWord, 0)];
+    edits.extend((1..=24).map(|typed| ("b", StepJoining::Typing, typed * 400)));
+    edits.extend([
+        (" ", StepJoining::Typing, 9800),
+        ("c", StepJoining::TypingNewWord, 9999),
+        ("d", StepJoining::Typing, 10_300),
+        (" ", StepJoining::Typing, 10_600),
+        ("e", StepJoining::TypingNewWord, 10_900),
+        (" ", StepJoining::Typing, 11_200),
+        ("f", StepJoining::TypingNewWord, 11_500),
+    ]);
+
+    let before_steps = texts_before_each_step(&edits);
+
+    assert_eq!(before_steps, ["abbbbbbbbbbbbbbbbbbbbbbbb cd ", ""]);
+}
+
+#[test]
+fn a_word_begun_exactly_ten_seconds_after_the_step_began_starts_a_new_step() {
+    let mut edits: Vec<_> = (0..25)
+        .map(|typed| ("a", StepJoining::Typing, typed * 400))
+        .collect();
+    edits.push(("b", StepJoining::TypingNewWord, 10_000));
+
+    let before_steps = texts_before_each_step(&edits);
+
+    assert_eq!(before_steps, ["aaaaaaaaaaaaaaaaaaaaaaaaa", ""]);
+}
+
+#[test]
+fn a_switch_between_typing_and_deleting_ends_the_step_each_way() {
+    let before_steps = texts_before_each_step(&[
+        ("a", StepJoining::Typing, 0),
+        ("b", StepJoining::Deleting, 0),
+        ("c", StepJoining::Deleting, 0),
+        ("d", StepJoining::Typing, 0),
+    ]);
+
+    assert_eq!(before_steps, ["abc", "a", ""]);
 }

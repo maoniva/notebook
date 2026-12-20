@@ -282,8 +282,8 @@ the toolbar's own Select All keeps it shown.
 | `MoveToNotebookEnd(end)` | "move to notebook start", "move to notebook end" | Named by Cmd+Home and Cmd+End, Ctrl+Home and Ctrl+End on Linux. Reads `NotebookStart` or `NotebookEnd`. A caret at the first block's start or the last block's end; asks `JumpToNotebookEnd`, `TellTextInput`. From a key, hides the toolbar. |
 | `MoveToNoteEnd(end)`, `ExtendToNoteEnd(end)` | "move to note start", "move to note end", "extend selection to note start", "extend selection to note end" | Reads `RestOfNotes` of a caret at the head when that end of the head's note is not loaded, and so keeps the selection's blocks loaded as it grows. Sets the head to the start of the note's first block or the end of its last, or, when the head is already there, of the note before or after, reading `RestOfNotes` of a caret in that note's loaded block when its end is not loaded; at the first note's start and the last note's end it stays. `MoveToNoteEnd` makes the selection a caret there, `ExtendToNoteEnd` keeps the selection anchor. Asks `Reveal` of the head and `TellTextInput`. From a key, hides the toolbar. Its keys are Cmd+Up and Cmd+Down, Ctrl+Up and Ctrl+Down on Linux, with Shift to extend; the platform's moves to the document's ends name it too. |
 | `SelectAll` | "select all" | Reads `WholeNote` of the head's note. Selects all of it; asks `TellTextInput`. From a key, hides the toolbar. |
-| `SplitBlock` | "split block" | Types a line break over the selection, as `Type` does. |
-| `Delete(movement)` | "delete backward" and so on, and "delete to line start" | Reads `BlocksBeside`. A `Typing` edit of `deletion`, or of the selection's text across blocks; asks `Reveal`, `TellTextInput(TextAndSelection)`. From a key, hides the toolbar. Deleting to the line start (`LineStart`) deletes from the caret back to the start of the line as laid out that the caret is drawn on, as `NSTextView`'s `deleteToBeginningOfLine:` does, and is an `Alone` edit, an undo step of its own; at a line's start it deletes nothing, joins nothing and keeps a list item's kind, and still answers handled, so that no platform deletes by a rule of its own. Its keys are Cmd+Backspace, which is also an iPhone's with a hardware keyboard, and Shift+Ctrl+Backspace on Linux, the key GTK's text views give deleting to a paragraph's start; `deleteToBeginningOfLine:` names it too. |
+| `SplitBlock` | "split block" | `EndUndoStep`, then types a line break over the selection, as `Type` does, so that Return starts an undo step that the typing after it joins. |
+| `Delete(movement)` | "delete backward" and so on, and "delete to line start" | Reads `BlocksBeside`. A `Deleting` edit of `deletion`, or of the selection's text across blocks; asks `Reveal`, `TellTextInput(TextAndSelection)`. From a key, hides the toolbar. Deleting to the line start (`LineStart`) deletes from the caret back to the start of the line as laid out that the caret is drawn on, as `NSTextView`'s `deleteToBeginningOfLine:` does, and is an `Alone` edit, an undo step of its own; at a line's start it deletes nothing, joins nothing and keeps a list item's kind, and still answers handled, so that no platform deletes by a rule of its own. Its keys are Cmd+Backspace, which is also an iPhone's with a hardware keyboard, and Shift+Ctrl+Backspace on Linux, the key GTK's text views give deleting to a paragraph's start; `deleteToBeginningOfLine:` names it too. |
 | `Cut`, `Copy` | "cut", "copy" | Lifts the selection's fragment and asks `WriteClipboard`, with `cut` holding the selection for Cut. Changes nothing until the clipboard answers. Carrying the ask out tells the toolbar's control that the clipboard holds a paste. |
 | `Paste` | "paste" | Asks `ReadClipboard`. |
 | `Undo`, `Redo` | "undo", "redo" | Reads `UndoStep` or `RedoStep` while the step is `NotLoaded`. `ContentChange::Undo` or `Redo`; the selection becomes the patch's; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
@@ -297,6 +297,10 @@ the toolbar's own Select All keeps it shown.
 After every action, named or not, that moved the selection from one note into another without an edit that keeps
 an undo step, `apply` removes the note it left when that note is blank and wholly loaded, with a
 `ContentChange::RemoveBlankNote` after the action's own changes (#135, `docs/design/sidebars.md`, "Blank notes").
+
+After every action but `Compose` that moved the selection and made no change to the content, `apply` makes an
+`EndUndoStep`, since a caret moved by anything but the typing ends the undo step (#690). A platform that only repeats
+the caret's place moves nothing, so it ends nothing.
 
 Every named action but the moves of the notebook's ends, new note, undo, redo, text size and cancel first reads
 `Selection` when the selection's blocks were let go of, as `acts_on_selection` says today.
@@ -328,17 +332,20 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | `StartKeyboardCaretFloat`, `EndKeyboardCaretFloat` | The host's `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, on a host whose platform runs the selection gestures | Starts or ends the keyboard's caret float. While it lasts, `SelectFromPlatform` leaves the toolbar as it is, and the toolbar keeps its place (`docs/design/toolbar.md`). |
 
 **`Type { over, text }`** replaces `over` with `text`. With no composition open, it selects `over` first, the way
-`select_from_to` does today; a range that is exactly one line break between two blocks is a `Typing` edit of
-`JoinBlock`, and otherwise each piece of `typed_pieces` is a `Typing` edit, a line break splitting the block. With a
-composition open: when `over` covers it, the composition is let go of and the text goes in with `EndUndoStep`
-before and after it, and `JoinLatestUndoSteps` after when the composition finishes a deletion; when `over` lies
-beside it in its block, the text goes in and the composition opens again over the same text; otherwise the
+`select_from_to` does today; a range that is exactly one line break between two blocks is an edit of
+`JoinBlock`, and otherwise each piece of `typed_pieces` is an edit, a line break splitting the block. Those edits are
+`Deleting` when `text` is empty, `TypingNewWord` when it holds the first letter of a word, and otherwise `Typing`. Text
+with a line break makes `EndUndoStep` first, as Return does. A range that is neither the selection nor, for a
+deletion, beside the caret is a replacement the platform makes in text already typed, such as a corrected word: an
+undo step of its own, with `EndUndoStep` before and after it. With a composition open: when `over` covers it,
+the composition is let go of and the text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps`
+after when the composition finishes a deletion; when `over` lies beside it in its block, the text goes in and the composition opens again over the same text; otherwise the
 composition ends first. It asks `Reveal` of the head and hides the toolbar. The platform made the change, so it asks
 no `TellTextInput`.
 
 **`Compose { over, text, selection_in_text, clauses }`** opens or changes the composition. Line breaks are taken out
 of the text. Empty text over a range deletes the range; empty text with a composition open puts the caret at the
-range's start. Over a range across blocks, it first makes `EndUndoStep` and a `Typing` edit that deletes the range,
+range's start. Over a range across blocks, it first makes `EndUndoStep` and a `Deleting` edit that deletes the range,
 and the composition opens at the caret it leaves, finishing that deletion. The selection becomes `selection_in_text`
 within the composing text, and the toolbar hides. It asks `Reveal` of the head.
 

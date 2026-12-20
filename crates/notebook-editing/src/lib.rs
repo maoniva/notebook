@@ -14,7 +14,7 @@
 //! [`lift_list_item`] finds a list item with its child blocks and the list it can be dropped in, as a list drag
 //! lifts it, and gives the [`Edit::MoveListItem`] that drops it.
 //!
-//! [`UndoSteps`] records each planned edit as an [`UndoStep`], joining a burst of typing into one, and gives the
+//! [`UndoSteps`] records each planned edit as an [`UndoStep`], joining a burst of typing or of deleting into one, and gives the
 //! patch that Undo or Redo applies.
 //!
 //! Cut, copy and paste carry fragments: [`lift_fragment`] lifts one out of a selection, [`FragmentPut`] puts

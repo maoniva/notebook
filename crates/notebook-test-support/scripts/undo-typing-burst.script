@@ -1,6 +1,6 @@
-# A burst of typing is one undo step, however long it pauses: Undo takes all of it away at once, Backspace and Return
-# inside the burst too, as `UITextView` does. Undo then has nothing left to take away. Typing in another note starts
-# an undo step of its own, as each note is undone apart.
+# A burst of typing is one undo step. A pause of 499 ms joins it and one of 500 ms ends it, and so do Return, and a
+# change from typing to deleting or back. A run of Backspaces is one step too. Typing after Return joins Return's
+# step. Typing in another note starts an undo step of its own.
 
 note
   body "Eggs"
@@ -14,18 +14,32 @@ refresh
 expect caret at note 2 block 1 offset 4
 
 type " and"
-wait 5000 ms
-type " brea"
+wait 499 ms
+type " bread"
+wait 500 ms
+type " rolls"
 press keys for delete backward
+press keys for delete backward
+type "s"
 press keys for split block
 type "jam"
-expect note 2 blocks body "Milk and bre", body "jam"
+expect note 2 blocks body "Milk and bread rols", body "jam"
 
 press keys for undo
 expect handled
+expect note 2 blocks body "Milk and bread rols"
+expect caret at note 2 block 1 offset 19
+expect note 2 block ids "019b7711-9680-7922-910a-e3d566858484"
+press keys for undo
+expect note 2 blocks body "Milk and bread rol"
+press keys for undo
+expect note 2 blocks body "Milk and bread rolls"
+expect caret at note 2 block 1 offset 20
+press keys for undo
+expect note 2 blocks body "Milk and bread"
+press keys for undo
 expect note 2 blocks body "Milk"
 expect caret at note 2 block 1 offset 4
-expect note 2 block ids "019b7711-9680-7922-910a-e3d566858484"
 
 press keys for undo
 expect ignored

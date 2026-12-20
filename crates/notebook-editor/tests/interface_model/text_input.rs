@@ -93,9 +93,11 @@ fn typing_over_a_selection_with_a_line_break_replaces_it_splits_and_types_on_in_
     assert_eq!(
         described(&applied.changes),
         [
+            "EndUndoStep",
             "Typing edit putting \"axd\"",
             "Typing edit putting \"ax\" \"d\"",
-            "Typing edit putting \"yd\""
+            "Typing edit putting \"yd\"",
+            "EndUndoStep"
         ]
     );
     assert_eq!(model.selection(), Some(caret(51, "yd", 1)));
@@ -114,7 +116,7 @@ fn typing_over_the_one_line_break_between_two_blocks_joins_them() {
 
     assert_eq!(
         described(&applied.changes),
-        ["Typing edit putting \"abcd\""]
+        ["Deleting edit putting \"abcd\""]
     );
     assert_eq!(model.selection(), Some(caret(1, "abcd", 2)));
 }
@@ -167,7 +169,7 @@ fn a_join_that_the_note_s_first_block_refuses_leaves_the_selection_as_it_was() {
         &mut notebook,
     );
 
-    assert_eq!(applied.changes, []);
+    assert_eq!(described(&applied.changes), ["EndUndoStep"]);
     assert_eq!(applied.asks, []);
     assert_eq!(model.selection(), Some(caret(2, "cd", 1)));
 }
@@ -293,8 +295,15 @@ fn text_typed_before_the_composition_goes_in_and_the_composition_stays_open_afte
         &mut notebook,
     );
 
-    assert_eq!(described(&applied.changes), ["Typing edit putting \"zab\""]);
-    notebook.blocks[0].block = match &applied.changes[0] {
+    assert_eq!(
+        described(&applied.changes),
+        [
+            "EndUndoStep",
+            "TypingNewWord edit putting \"zab\"",
+            "EndUndoStep"
+        ]
+    );
+    notebook.blocks[0].block = match &applied.changes[1] {
         notebook_editor::ContentChange::Edit { planned, .. } => planned.patch.put[0].block.clone(),
         other => panic!("typing makes an edit, not {other:?}"),
     };
@@ -319,7 +328,7 @@ fn composing_over_a_selection_across_blocks_deletes_it_and_ending_joins_the_two_
     );
     assert_eq!(
         described(&composed.changes),
-        ["EndUndoStep", "Typing edit putting \"ad\""]
+        ["EndUndoStep", "Deleting edit putting \"ad\""]
     );
     let mut notebook = FixedNotebook::of(&[(1, "ad")]);
 
@@ -462,4 +471,102 @@ fn a_platform_selection_hides_the_toolbar_only_when_it_moves_the_selection() {
 
     assert_eq!(in_place, ToolbarShowing::Shown);
     assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
+}
+
+fn changes_of_typing(text: &str, caret_at: usize, typed_text: &str) -> Vec<String> {
+    let mut notebook = FixedNotebook::of(&[(1, text)]);
+    let mut model = model_with(caret(1, text, caret_at));
+    let here = at(1, text, caret_at);
+    let applied = applied(&mut model, typed(here, here, typed_text), &mut notebook);
+    described(&applied.changes)
+}
+
+#[test]
+fn text_typed_with_the_first_letter_of_a_word_is_told_apart_from_the_rest_of_a_word() {
+    assert_eq!(
+        changes_of_typing("", 0, "a"),
+        ["TypingNewWord edit putting \"a\""]
+    );
+    assert_eq!(
+        changes_of_typing("a ", 2, "b"),
+        ["TypingNewWord edit putting \"a b\""]
+    );
+    assert_eq!(
+        changes_of_typing("a", 1, " b"),
+        ["TypingNewWord edit putting \"a b\""]
+    );
+    assert_eq!(
+        changes_of_typing("a", 1, " "),
+        ["Typing edit putting \"a \""]
+    );
+    assert_eq!(
+        changes_of_typing("a", 1, "b "),
+        ["Typing edit putting \"ab \""]
+    );
+}
+
+#[test]
+fn a_line_break_typed_starts_an_undo_step_that_the_typing_after_it_joins() {
+    assert_eq!(
+        changes_of_typing("ab", 1, "\n"),
+        ["EndUndoStep", "Typing edit putting \"a\" \"b\""]
+    );
+}
+
+#[test]
+fn a_replacement_the_platform_makes_in_text_already_typed_is_an_undo_step_of_its_own() {
+    let mut notebook = FixedNotebook::of(&[(1, "a teh")]);
+    let mut model = model_with(caret(1, "a teh", 5));
+
+    let applied = applied(
+        &mut model,
+        typed(at(1, "a teh", 2), at(1, "a teh", 5), "the"),
+        &mut notebook,
+    );
+
+    assert_eq!(
+        described(&applied.changes),
+        [
+            "EndUndoStep",
+            "TypingNewWord edit putting \"a the\"",
+            "EndUndoStep"
+        ]
+    );
+}
+
+#[test]
+fn the_platform_deleting_beside_the_caret_deletes_as_backspace_does() {
+    let mut notebook = FixedNotebook::of(&[(1, "abc")]);
+    let mut model = model_with(caret(1, "abc", 2));
+
+    let applied = applied(
+        &mut model,
+        typed(at(1, "abc", 1), at(1, "abc", 2), ""),
+        &mut notebook,
+    );
+
+    assert_eq!(
+        described(&applied.changes),
+        ["Deleting edit putting \"ac\""]
+    );
+}
+
+#[test]
+fn a_platform_selection_ends_the_undo_step_only_when_it_moves_the_caret() {
+    let mut notebook = FixedNotebook::of(&[(1, "abc")]);
+    let mut model = model_with(caret(1, "abc", 1));
+
+    let repeated = applied(
+        &mut model,
+        Action::SelectFromPlatform(caret(1, "abc", 1)),
+        &mut notebook,
+    );
+    let moved = applied(
+        &mut model,
+        Action::SelectFromPlatform(caret(1, "abc", 2)),
+        &mut notebook,
+    );
+
+    assert_eq!(repeated.changes, []);
+    assert_eq!(described(&moved.changes), ["EndUndoStep"]);
 }

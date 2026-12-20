@@ -210,8 +210,9 @@ impl InterfaceModel {
         let Some(selection) = self.selection() else {
             return Ok(false);
         };
+        applying.change(ContentChange::EndUndoStep);
         if !selection.is_caret() {
-            self.type_over_selection(selection, "", applying)?;
+            self.type_over_selection(selection, "", StepJoining::Typing, applying)?;
         }
         if !self.split_at_caret(applying)? {
             return Ok(false);
@@ -248,13 +249,13 @@ impl InterfaceModel {
             let joining = if movement == CaretMovement::LineStart {
                 StepJoining::Alone
             } else {
-                StepJoining::Typing
+                StepJoining::Deleting
             };
             let Some(after) = applying.edit_reading_notes(&edit, selection, joining)? else {
                 return Ok(false);
             };
             self.set_selection(after);
-        } else if !self.type_over_selection(selection, "", applying)? {
+        } else if !self.type_over_selection(selection, "", StepJoining::Deleting, applying)? {
             return Ok(false);
         }
         if let Some(after) = self.selection() {
