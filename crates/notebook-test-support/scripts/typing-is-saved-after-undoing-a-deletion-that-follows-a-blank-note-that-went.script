@@ -1,0 +1,104 @@
+# A new note left blank goes from the end of a long notebook, and the blocks before it are read again before the save
+# that removes it. After that save, deleting the only note and undoing it reads on from a block storage still holds,
+# so what is typed next is saved.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+  body "Line 41"
+  body "Line 42"
+  body "Line 43"
+  body "Line 44"
+  body "Line 45"
+  body "Line 46"
+  body "Line 47"
+  body "Line 48"
+  body "Line 49"
+  body "Line 50"
+  body "Line 51"
+  body "Line 52"
+  body "Line 53"
+  body "Line 54"
+  body "Line 55"
+  body "Line 56"
+  body "Line 57"
+  body "Line 58"
+  body "Line 59"
+  body "Line 60"
+host linux desktop, macos desktop
+app area 1200 by 360
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+refresh
+wait 800 ms
+press keys for new note
+refresh
+wait 800 ms
+refresh
+repeat 45 times, press keys for move up
+refresh
+repeat 45 times, press keys for move down
+refresh
+wait 800 ms
+right click list row 1
+click menu item "Delete"
+click button "Delete"
+refresh
+wait 800 ms
+press keys for undo
+refresh
+wait 800 ms
+refresh
+expect note count 1
+press keys for move to notebook start
+refresh
+type "First: "
+wait 800 ms
+refresh
+expect library notebooks "Notebook written in a script" with 1 note
+
+launch again
+refresh
+wait 800 ms
+refresh
+expect note count 1
+expect list row "First: Line 1" is marked

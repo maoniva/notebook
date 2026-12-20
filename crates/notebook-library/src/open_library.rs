@@ -193,16 +193,17 @@ impl OpenLibrary {
             Direction::Forward => self.loaded_blocks.last().filter(|_| !self.reaches_end),
             Direction::Backward => self.loaded_blocks.first().filter(|_| !self.reaches_start),
         };
-        let Some(from) = edge.map(|note_block| self.read_from(direction, note_block.block.id()))
-        else {
+        let Some(edge) = edge.map(|note_block| note_block.block.id()) else {
             return;
         };
         if reading_there || count == 0 {
             return;
         }
-        if self.saving.holds(from) {
+        if self.saving.holds(self.read_from(direction, edge)) {
             self.send_unsaved_save();
+            self.forget_stored_past_removed();
         }
+        let from = self.read_from(direction, edge);
         let request = BlocksRequest {
             from,
             direction,
