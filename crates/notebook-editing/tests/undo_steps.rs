@@ -639,3 +639,24 @@ fn a_character_redone_can_be_undone_once_deleted() {
         [[(id(1), String::new())], [(id(1), "a".to_owned())]]
     );
 }
+
+#[test]
+fn a_joined_step_keeps_the_note_before_its_first_edit_and_after_its_last() {
+    let mut steps = UndoSteps::default();
+    let mut blocks_now = three_blocks();
+    for (block, the_note) in [(1, 1), (2, 2)] {
+        steps.record(
+            typed_in(&mut blocks_now, block, "x"),
+            StepJoining::Typing,
+            at(0),
+        );
+        steps.keep_note_before(id(block), note(the_note));
+        steps.keep_note_after(id(block), note(the_note));
+    }
+
+    let joined = steps.step_to_undo().expect("a step");
+
+    assert_eq!(joined.note_before, Some(note(1)));
+    assert_eq!(joined.note_after, Some(note(2)));
+    assert_eq!(steps_to_undo(&mut steps).len(), 1);
+}

@@ -246,7 +246,7 @@ impl UndoSteps {
     }
 
     /// Keeps `note` as the note `block` is in for the latest undo step, when that step's selection from before it has
-    /// its head in `block`.
+    /// its head in `block`. A step keeps the first note told, from before the first of the edits joined in it.
     pub fn keep_note_before(&mut self, block: BlockId, note: NoteId) {
         if let Some(latest) = self.done.back_mut()
             && latest.step.inverse.selection.head.block == block
@@ -256,7 +256,7 @@ impl UndoSteps {
     }
 
     /// Keeps `note` as the note `block` is in for the latest undo step, when that step's selection after it has its
-    /// head in `block`.
+    /// head in `block`. The last note told takes the place of one before it, as after the last of the edits joined.
     pub fn keep_note_after(&mut self, block: BlockId, note: NoteId) {
         if let Some(latest) = self.done.back_mut()
             && latest.step.patch.selection.head.block == block
@@ -316,7 +316,7 @@ impl UndoSteps {
             patch: removal.inverse.clone(),
             inverse: removal.patch.clone(),
             note_before: went_to,
-            note_after: Some(note),
+            note_after: None,
             note_deletion: None,
         };
         for waiting in [&mut self.undone, &mut self.undone_before_latest] {

@@ -72,32 +72,33 @@ impl OpenLibrary {
         if patch.put_notes.is_empty() {
             return Vec::new();
         }
-        let notes = self.notebook.iter().flat_map(|notebook| &notebook.notes);
-        let mut held: Vec<NoteDates> = notes
+        let mut dates_in_order: Vec<NoteDates> = (self.notes_held())
             .filter(|held| !patch.remove_notes.contains(&held.id))
             .map(NoteSummary::dates)
             .collect();
+        dates_in_order.sort_by(|a, b| self.note_order.compare(a, b));
         (patch.put_notes.iter())
             .map(|put_note| {
-                let removed = (self.removed_notes.iter()).find(|held| held.id == put_note.note);
-                match removed.map(NoteSummary::dates) {
-                    Some(dates) if !self.stays_beside_note_modified_too(put_note, patch) => {
-                        PutNote {
-                            place: self.put_in_order(&mut held, dates),
-                            ..*put_note
-                        }
-                    }
-                    _ => *put_note,
+                let removed = (self.removed_notes.iter()).find(|note| note.id == put_note.note);
+                let place = removed
+                    .map(|removed| self.place_among(&mut dates_in_order, removed.dates()))
+                    .filter(|_| !self.stays_beside_note_modified_too(put_note, patch));
+                PutNote {
+                    place: place.unwrap_or(put_note.place),
+                    ..*put_note
                 }
             })
             .collect()
     }
 
-    fn put_in_order(&self, held: &mut Vec<NoteDates>, put: NoteDates) -> NotePlace {
-        let place = held.partition_point(|held| self.note_order.compare(held, &put).is_lt());
-        let before = place.checked_sub(1).map(|before| held[before].id);
-        let after = held.get(place).map(|after| after.id);
-        held.insert(place, put);
+    fn place_among(&self, dates_in_order: &mut Vec<NoteDates>, put: NoteDates) -> NotePlace {
+        let position =
+            dates_in_order.partition_point(|other| self.note_order.compare(other, &put).is_lt());
+        let before = position
+            .checked_sub(1)
+            .map(|before| dates_in_order[before].id);
+        let after = dates_in_order.get(position).map(|after| after.id);
+        dates_in_order.insert(position, put);
         match (before, after) {
             (Some(before), _) => NotePlace::After(before),
             (None, Some(after)) => NotePlace::Before(after),
@@ -106,15 +107,15 @@ impl OpenLibrary {
     }
 
     fn stays_beside_note_modified_too(&self, put_note: &PutNote, patch: &Patch) -> bool {
+        if self.note_order != NoteOrder::Modified {
+            return false;
+        }
         let (NotePlace::After(other) | NotePlace::Before(other)) = put_note.place else {
             return false;
         };
         let is_put = patch.put_notes.iter().any(|put| put.note == other);
-        let is_held = (self.notebook.iter())
-            .flat_map(|notebook| &notebook.notes)
-            .any(|held| held.id == other);
         let is_changed = patch.put.iter().any(|put| put.note == other);
-        self.note_order == NoteOrder::Modified && (is_put || (is_held && is_changed))
+        is_put || (is_changed && self.notes_held().any(|held| held.id == other))
     }
 
     pub(crate) fn keep_run_after_notes_moved(&mut self, kept: Option<BlockId>) {

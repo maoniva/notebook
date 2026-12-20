@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use notebook_editing::{NotePlace, Patch, PlannedEdit, PutNote, StepJoining, UndoOrRedo, UndoStep};
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
-use notebook_store::{Direction, NotePart};
+use notebook_store::{Direction, NotePart, NoteSummary};
 
 use crate::OpenLibrary;
 
@@ -131,7 +131,7 @@ impl OpenLibrary {
     /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, and keeps the step for Redo. Does
     /// nothing when that is `None`. A step that deletes a note is undone by [`OpenLibrary::undo_note_deletion`] and not
     /// by this, which changes no note for it. Each note it puts back goes where the note order places it, among the
-    /// notes held now and those it puts back with it. In the order of modified times it goes beside a note the step
+    /// notes held now and those it puts back with it. In the modified order it goes beside a note the step
     /// changes too, as the step had it, since both are modified by this.
     pub fn undo(&mut self, time: Time) {
         if let Some(patch) = self.patch_to_undo().map(|patch| self.placed(patch)) {
@@ -178,7 +178,7 @@ impl OpenLibrary {
                     .any(|put_note| put_note.note == note && self.holds_place(put_note, &put_notes))
         };
         let leaves_a_note_loaded = applied.remove_notes.is_empty()
-            || self.notes_held() <= applied.remove_notes.len()
+            || self.notes_held().count() <= applied.remove_notes.len()
             || loaded_notes
                 .iter()
                 .any(|note| !applied.remove_notes.contains(note));
@@ -193,15 +193,14 @@ impl OpenLibrary {
     }
 
     pub(crate) fn note_block_counts(&self) -> HashMap<NoteId, u64> {
-        (self.notebook().into_iter())
-            .flat_map(|notebook| &notebook.notes)
+        (self.notes_held())
             .chain(&self.notes_deleted_by_steps)
             .map(|summary| (summary.id, summary.block_count))
             .collect()
     }
 
-    fn notes_held(&self) -> usize {
-        self.notebook().map_or(0, |notebook| notebook.notes.len())
+    pub(crate) fn notes_held(&self) -> impl Iterator<Item = &NoteSummary> {
+        (self.notebook().into_iter()).flat_map(|notebook| &notebook.notes)
     }
 
     fn placed(&self, patch: &Patch) -> Patch {
@@ -235,7 +234,7 @@ impl OpenLibrary {
                         .position(|held| held.note == other)
                         .is_some_and(|first| first > 0 || self.reaches_start() || is_whole(other))
             }
-            NotePlace::AtEnd => self.reaches_end() || self.notes_held() == 0,
+            NotePlace::AtEnd => self.reaches_end() || self.notes_held().next().is_none(),
         }
     }
 
@@ -331,18 +330,18 @@ impl OpenLibrary {
         let applied = step.patch_to(undo_or_redo);
         let changed = step.notes();
         let notes = &self.notebook()?.notes;
-        let position = |note: NoteId| notes.iter().position(|summary| summary.id == note);
+        let position_of = |note: NoteId| notes.iter().position(|summary| summary.id == note);
         let first_changed = notes
             .iter()
             .position(|summary| changed.contains(&summary.id));
         let first_beside_a_place = (self.places_in_note_order(applied).into_iter())
             .filter_map(|put_note| match put_note.place {
-                NotePlace::After(other) => Some((position(other)?, other, PAST_A_NOTE)),
-                NotePlace::Before(other) => Some((position(other)?, other, NotePart::Whole)),
+                NotePlace::After(other) => Some((position_of(other)?, other, PAST_A_NOTE)),
+                NotePlace::Before(other) => Some((position_of(other)?, other, NotePart::Whole)),
                 NotePlace::AtEnd => None,
             })
-            .filter(|(place, _, _)| first_changed.is_none_or(|first| *place < first))
-            .min_by_key(|(place, _, _)| *place);
+            .filter(|(position, _, _)| first_changed.is_none_or(|first| *position < first))
+            .min_by_key(|(position, _, _)| *position);
         if let Some((_, beside, part)) = first_beside_a_place {
             return Some((beside, part));
         }

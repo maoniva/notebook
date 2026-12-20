@@ -1,5 +1,5 @@
 # In the Edited order, Undo of a deletion across notes puts the note it removed back beside the note the rest of the
-# text stayed in, at the notebook's end, since both are edited by the Undo, and a save leaves them there.
+# text stayed in, at the notebook's end, and not where its older edit would place it. A save leaves both at the end.
 
 note
   body "Eggs"
