@@ -1,0 +1,32 @@
+# A block another device adds to a note made here cuts the step that made the note, so Undo does not remove the note
+# with the other device's block.
+
+devices A B
+note
+  body "Eggs"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: press keys for new note
+on A: type "Shopping"
+on A: wait 800 ms
+sync all
+on B: expect note count 2
+on B: refresh
+on B: press keys for move to notebook end
+on B: press key return
+on B: type "Bread"
+on B: expect note 2 blocks body "Shopping", body "Bread"
+on B: wait 800 ms
+sync all
+on A: expect note 2 blocks body "Shopping", body "Bread"
+on A: press keys for undo
+on A: press keys for undo
+on A: press keys for undo
+on A: expect note count 2
+on A: expect note 2 blocks body "", body "Bread"
+on A: refresh
+on B: refresh

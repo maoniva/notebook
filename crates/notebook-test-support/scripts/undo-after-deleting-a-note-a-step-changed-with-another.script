@@ -1,0 +1,42 @@
+# Deleting a note lets go of the undo step that changed it with another note, and keeps an older step in that other
+# note that changed another block.
+
+note
+  body "Eggs"
+  body "Milk"
+note
+  body "Tea"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row 1
+press keys for move to line end
+type " and ham"
+press keys for move down
+press keys for move to line start
+press keys for extend selection down
+press keys for extend selection to line end
+press keys for bold
+expect note 2 blocks body "Tea" bold 0 to 3
+right click list row "Tea"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+expect note count 1
+
+press keys for undo
+expect handled
+expect note count 1
+expect note 1 blocks body "Eggs", body "Milk" bold 0 to 4
+press keys for undo
+expect ignored
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

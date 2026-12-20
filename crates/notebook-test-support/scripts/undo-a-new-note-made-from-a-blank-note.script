@@ -1,0 +1,32 @@
+# New Note from a blank note in the middle of the notebook leaves that note, which vanishes. Undo then removes the new
+# note, and the caret, with no place to go back to, goes to the end of the note before it, where it takes typing.
+
+note
+  body "Eggs"
+note
+  body ""
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row 2
+expect caret at note 2 block 1 offset 0
+press keys for new note
+expect note count 3
+expect note 2 blocks body "Milk"
+expect caret at note 3 block 1 offset 0
+press keys for undo
+expect handled
+expect note count 2
+expect caret at note 2 block 1 offset 4
+type " and bread"
+expect note 2 blocks body "Milk and bread"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

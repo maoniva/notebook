@@ -1,0 +1,40 @@
+# A note whose text was undone vanishes when the caret leaves it, as any blank note does, but Redo brings the note back
+# with its text, and Undo then takes both away again, with the caret where the person had gone.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for new note
+type "Tea"
+press keys for undo
+expect note 3 blocks body ""
+refresh
+click list row 1
+expect note count 2
+expect caret at note 1 block 1 offset 0
+wait 1000 ms
+expect saves saved
+
+press keys for redo
+expect handled
+expect note count 3
+expect note 3 blocks body "Tea"
+expect caret at note 3 block 1 offset 3
+press keys for undo
+expect handled
+expect note count 2
+expect caret at note 1 block 1 offset 0
+press keys for redo
+expect note 3 blocks body "Tea"
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

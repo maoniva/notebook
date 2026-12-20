@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use notebook_editing::NotePlace;
 use notebook_model::{BlockId, NoteBlock, NoteId, NoteOrder, Time};
 use notebook_store::{NoteSummary, SavedChoices};
 
@@ -65,6 +66,23 @@ impl OpenLibrary {
             .sort_by(|a, b| note_order.compare(&a.dates(), &b.dates()));
         self.keep_run_after_notes_moved(kept);
         true
+    }
+
+    pub(crate) fn place_in_note_order(&self, note: NoteId) -> Option<NotePlace> {
+        let put = self
+            .removed_notes
+            .iter()
+            .find(|summary| summary.id == note)?;
+        let notes = &self.notebook.as_ref()?.notes;
+        let dates = put.dates();
+        let place =
+            notes.partition_point(|held| self.note_order.compare(&held.dates(), &dates).is_lt());
+        let before = place.checked_sub(1).map(|before| notes[before].id);
+        Some(match (before, notes.get(place)) {
+            (Some(before), _) => NotePlace::After(before),
+            (None, Some(after)) => NotePlace::Before(after.id),
+            (None, None) => NotePlace::AtEnd,
+        })
     }
 
     pub(crate) fn keep_run_after_notes_moved(&mut self, kept: Option<BlockId>) {

@@ -1,11 +1,9 @@
-use notebook_editing::{Edit, LoadedRun};
+use notebook_editing::{Edit, LoadedRun, StepJoining};
 use notebook_model::{Block, NoteId, Selection, TextOffset, TextPosition};
 
 use super::TextInputChange;
 use super::applying::Applying;
-use super::{
-    Ask, ContentChange, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst, ToolbarShowing,
-};
+use super::{Ask, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst, ToolbarShowing};
 
 impl InterfaceModel {
     pub(super) fn new_note(
@@ -57,9 +55,7 @@ impl InterfaceModel {
         let block = applying.new_block_id();
         let caret = TextPosition::new(block, TextOffset::START);
         let before = self.selection().unwrap_or_else(|| Selection::caret(caret));
-        let planned = applying.plan(&Edit::AddNote { note, block }, before)?;
-        applying.change(ContentChange::EndUndoStep);
-        applying.make_edit(planned, None);
+        applying.edit(&Edit::AddNote { note, block }, before, StepJoining::Alone)?;
         Some((note, caret))
     }
 }

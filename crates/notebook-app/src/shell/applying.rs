@@ -262,7 +262,7 @@ impl NotebookShell {
             .changes
             .iter()
             .filter_map(|change| match change {
-                ContentChange::Edit { planned, .. } | ContentChange::EditWithoutUndo(planned) => {
+                ContentChange::Edit { planned, .. } => {
                     Some(planned.patch.put.iter().map(|put| put.block.id()))
                 }
                 _ => None,
@@ -273,7 +273,7 @@ impl NotebookShell {
         let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
-            self.make_change(change);
+            self.make_change(change, before, time);
         }
         self.follow_composition(before.model.composition(), &put);
         self.follow_model(before, time);
@@ -293,35 +293,24 @@ impl NotebookShell {
         }
     }
 
-    fn make_change(&mut self, change: ContentChange) {
+    fn make_change(&mut self, change: ContentChange, before: &Watched, time: HostTime) {
         match change {
             ContentChange::Edit { planned, joining } => {
                 let patch = planned.patch.clone();
+                let note_before = self.note_of_selection_head(planned.inverse.selection.head.block);
                 self.apply_with_layout(&patch, |library, time| {
-                    library.apply_edit(planned, joining, time);
-                });
-            }
-            ContentChange::EditWithoutUndo(planned) => {
-                self.apply_with_layout(&planned.patch, |library, time| {
-                    library.apply(&planned.patch, time);
+                    library.apply_edit(planned, joining, note_before, time);
                 });
             }
             ContentChange::RemoveBlankNote(planned) => {
                 self.apply_with_layout(&planned.patch, |library, time| {
-                    library.apply_removing_notes(&planned, time);
+                    library.remove_blank_note(&planned, time);
                 });
             }
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
-            ContentChange::Undo => {
-                if let Some(patch) = self.library.patch_to_undo().cloned() {
-                    self.apply_with_layout(&patch, OpenLibrary::undo);
-                }
-            }
-            ContentChange::Redo => {
-                if let Some(patch) = self.library.patch_to_redo().cloned() {
-                    self.apply_with_layout(&patch, OpenLibrary::redo);
-                }
+            ContentChange::Undo | ContentChange::Redo => {
+                self.undo_or_redo(&change, before.model.selection(), time);
             }
             ContentChange::SetWrittenDay { note, day } => {
                 let time = self.last_event_time;

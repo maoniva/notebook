@@ -143,14 +143,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         plan_edit(edit, self.run(), selection).ok()
     }
 
-    /// Records the planned edit, as an undo step joined as `joining` allows, or as no undo step when it is `None`,
-    /// and gives back the selection after it. An edit that changes nothing is not recorded, so it keeps Redo and
-    /// leaves no undo step.
-    pub fn make_edit(
-        &mut self,
-        mut planned: PlannedEdit,
-        joining: Option<StepJoining>,
-    ) -> Selection {
+    fn make_edit(&mut self, mut planned: PlannedEdit, joining: StepJoining) -> Selection {
         if planned.changes_nothing() {
             return planned.patch.selection;
         }
@@ -164,10 +157,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         if std::mem::take(&mut self.next_edit_starts_a_step) {
             self.changes.push(ContentChange::EndUndoStep);
         }
-        self.changes.push(match joining {
-            Some(joining) => ContentChange::Edit { planned, joining },
-            None => ContentChange::EditWithoutUndo(planned),
-        });
+        self.changes.push(ContentChange::Edit { planned, joining });
         selection
     }
 
@@ -180,7 +170,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         joining: StepJoining,
     ) -> Option<Selection> {
         let planned = self.plan(edit, selection)?;
-        Some(self.make_edit(planned, Some(joining)))
+        Some(self.make_edit(planned, joining))
     }
 
     /// Plans `edit` and records it as `edit` does, asking first for the rest of the notes `selection` is in when
@@ -193,7 +183,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
     ) -> Result<Option<Selection>, ReadFirst> {
         self.copy_blocks_once_edited();
         match plan_edit(edit, self.run(), selection) {
-            Ok(planned) => Ok(Some(self.make_edit(planned, Some(joining)))),
+            Ok(planned) => Ok(Some(self.make_edit(planned, joining))),
             Err(Refusal::NeighbourNotLoaded) => {
                 self.read(ReadFirst::RestOfNotes(selection))?;
                 Ok(None)
@@ -263,15 +253,14 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         if self.edited_blocks.is_some() {
             return;
         }
-        let patches: Vec<_> =
-            self.changes
-                .iter()
-                .filter_map(|change| match change {
-                    ContentChange::Edit { planned, .. }
-                    | ContentChange::EditWithoutUndo(planned) => Some(&planned.patch),
-                    _ => None,
-                })
-                .collect();
+        let patches: Vec<_> = self
+            .changes
+            .iter()
+            .filter_map(|change| match change {
+                ContentChange::Edit { planned, .. } => Some(&planned.patch),
+                _ => None,
+            })
+            .collect();
         if patches.is_empty() {
             return;
         }

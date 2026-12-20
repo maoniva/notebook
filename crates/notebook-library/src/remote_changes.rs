@@ -203,8 +203,9 @@ impl OpenLibrary {
                 ContentId::Notebook(_) | ContentId::Note(_) => None,
             })
             .collect();
+        let notes_taken_or_brought = [taken.remove_notes.as_slice(), &taken.put_notes].concat();
         self.undo_steps
-            .cut_at_remote_change(&written_blocks, &taken.remove_notes);
+            .cut_at_remote_change(&written_blocks, &notes_taken_or_brought);
         let Some(notes) = self.follow_remote_notes(written) else {
             return;
         };
