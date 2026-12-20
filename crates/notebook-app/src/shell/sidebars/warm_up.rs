@@ -42,21 +42,9 @@ const OPENED_OVER_THE_OPEN_NOTES_SIDEBAR: [Opened; 2] = [Opened::NoteOrderMenu, 
 const OPENED_LAST: [Opened; 1] = [Opened::WrittenDayCalendar];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Pointed {
-    Hovered,
+enum Pressed {
     Held,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ToolbarControl {
-    First,
-    Second,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct PointedToolbarControl {
-    how: Pointed,
-    control: ToolbarControl,
+    Unpressed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,11 +52,11 @@ enum ControlLook {
     NewNoteControl {
         opacity: u8,
         switched: Switched,
-        pointed: Option<Pointed>,
+        pressed: Pressed,
     },
     Toolbar {
         width: ToolbarWidth,
-        pointed: Option<PointedToolbarControl>,
+        pressed: Pressed,
     },
     ToolbarRowScrolledByAControlAndByPartOfOne,
 }
@@ -111,70 +99,45 @@ const NEW_NOTE_BAR_PULLED_ARMED: ControlLook = ControlLook::NewNoteControl {
     } else {
         Switched::Off
     },
-    pointed: None,
+    pressed: Pressed::Unpressed,
 };
 
-const fn new_note_control(
-    opacity: u8,
-    switched: Switched,
-    pointed: Option<Pointed>,
-) -> ControlLook {
+const fn new_note_control(opacity: u8, switched: Switched, pressed: Pressed) -> ControlLook {
     ControlLook::NewNoteControl {
         opacity,
         switched,
-        pointed,
+        pressed,
     }
 }
 
-const fn toolbar(width: ToolbarWidth, pointed: Option<PointedToolbarControl>) -> ControlLook {
-    ControlLook::Toolbar { width, pointed }
+const fn toolbar(width: ToolbarWidth, pressed: Pressed) -> ControlLook {
+    ControlLook::Toolbar { width, pressed }
 }
 
-const fn pointed_toolbar_control(how: Pointed, control: ToolbarControl) -> PointedToolbarControl {
-    PointedToolbarControl { how, control }
-}
-
-const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 10] = [
+const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 8] = [
     (
-        new_note_control(u8::MAX, Switched::Off, None),
+        new_note_control(u8::MAX, Switched::Off, Pressed::Unpressed),
         ShownWith::APointerNotAFinger,
     ),
     (
-        new_note_control(NEW_NOTE_CONTROL_FADING, Switched::Off, None),
+        new_note_control(NEW_NOTE_CONTROL_FADING, Switched::Off, Pressed::Unpressed),
         ShownWith::AnyPointer,
     ),
     (
-        new_note_control(u8::MAX, Switched::Off, Some(Pointed::Hovered)),
-        ShownWith::APointerNotAFinger,
-    ),
-    (
-        new_note_control(u8::MAX, Switched::Off, Some(Pointed::Held)),
+        new_note_control(u8::MAX, Switched::Off, Pressed::Held),
         ShownWith::APointerNotAFinger,
     ),
     (NEW_NOTE_BAR_PULLED_ARMED, ShownWith::AFinger),
-    (toolbar(ToolbarWidth::Whole, None), ShownWith::AnyPointer),
     (
-        toolbar(ToolbarWidth::Half, None),
+        toolbar(ToolbarWidth::Whole, Pressed::Unpressed),
+        ShownWith::AnyPointer,
+    ),
+    (
+        toolbar(ToolbarWidth::Half, Pressed::Unpressed),
         ShownWith::APointerNotAFinger,
     ),
     (
-        toolbar(
-            ToolbarWidth::Whole,
-            Some(pointed_toolbar_control(
-                Pointed::Hovered,
-                ToolbarControl::First,
-            )),
-        ),
-        ShownWith::APointerNotAFinger,
-    ),
-    (
-        toolbar(
-            ToolbarWidth::Whole,
-            Some(pointed_toolbar_control(
-                Pointed::Held,
-                ToolbarControl::Second,
-            )),
-        ),
+        toolbar(ToolbarWidth::Whole, Pressed::Held),
         ShownWith::AnyPointer,
     ),
     (
@@ -389,7 +352,7 @@ impl NotebookShell {
             ControlLook::NewNoteControl {
                 opacity,
                 switched,
-                pointed,
+                pressed,
             } => {
                 let look = NewNoteBar {
                     theme: theme_for(state),
@@ -401,13 +364,13 @@ impl NotebookShell {
                 let mut still_bar = StillViews::new(state.area, self.frame_time, || {
                     NewNoteBarValues::of(&look).view(())
                 });
-                if let Some(how) = pointed {
-                    show_pointed(&still_bar, how, NEW_NOTE_BUTTON);
+                if pressed == Pressed::Held {
+                    show_held(&still_bar, NEW_NOTE_BUTTON);
                 }
                 still_bar.draw(display_list);
             }
-            ControlLook::Toolbar { width, pointed } => {
-                self.draw_toolbar_with_a_control_on(state, width, pointed, display_list);
+            ControlLook::Toolbar { width, pressed } => {
+                self.draw_toolbar_with_a_control_on(state, width, pressed, display_list);
             }
             ControlLook::ToolbarRowScrolledByAControlAndByPartOfOne => {
                 self.draw_toolbar_row_scrolled(state, display_list);
@@ -416,11 +379,8 @@ impl NotebookShell {
     }
 }
 
-fn show_pointed(still_bar: &StillViews<()>, how: Pointed, button: &str) {
-    let found = match how {
-        Pointed::Hovered => still_bar.show_hovered(button),
-        Pointed::Held => still_bar.show_held(button),
-    };
+fn show_held(still_bar: &StillViews<()>, button: &str) {
+    let found = still_bar.show_held(button);
     debug_assert!(found, "the bar shows the button `{button}`");
 }
 

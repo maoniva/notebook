@@ -13,19 +13,8 @@ pub struct ControlLook {
     pub enabled: bool,
     /// It is shown on, such as a format that the selection has.
     pub on: bool,
-    /// What the pointer is doing to it.
-    pub pointer: PointerLook,
-}
-
-/// What the pointer is doing to a button, as the button shows it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PointerLook {
-    /// Nothing: the pointer is elsewhere, or is a finger that only touches.
-    Away,
-    /// The mouse is over it, and holds no button of the bar down.
-    Hovered,
     /// The pointer holds it down and is over it.
-    Held,
+    pub held: bool,
 }
 
 /// Where the track of a segmented control lies behind controls at `rect`: as wide, and as tall as the theme's track,
@@ -136,11 +125,10 @@ pub fn draw_control(theme: &Theme, control: ShownControl<'_>, display_list: &mut
         ..
     } = control;
     let radius = fill_rect.size.width.min(fill_rect.size.height) / 2.0;
-    let fill = match (look.pointer, look.on, content.shape) {
-        (PointerLook::Held, _, _) => Some(theme.held_fill),
+    let fill = match (look.held, look.on, content.shape) {
+        (true, _, _) => Some(theme.held_fill),
         (_, true, ButtonShape::Square | ButtonShape::Worded) => Some(theme.on_fill),
-        (PointerLook::Hovered, false, _) => Some(theme.hovered_fill),
-        (_, true, ButtonShape::Segment) | (PointerLook::Away, false, _) => None,
+        (_, true, ButtonShape::Segment) | (_, false, _) => None,
     };
     if let Some(fill) = fill {
         rounded(display_list, fill_rect, radius, fill);

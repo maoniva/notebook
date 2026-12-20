@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    Key, KeyEvent, KeyState, Modifiers, NamedKey, PointerButton, PointerEvent, PointerPhase,
+    Key, KeyEvent, KeyState, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId,
+    PointerPhase,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
@@ -114,6 +115,13 @@ enum WordsKind {
     Chosen,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PartHold {
+    pointer: PointerId,
+    part: CalendarPart,
+    over: bool,
+}
+
 /// One month of days, from which a person chooses one.
 ///
 /// A press and release on a day chooses it, and the arrow keys, Home, End, Page Up and Page Down move the chosen day
@@ -128,8 +136,7 @@ pub struct Calendar {
     shown_month: CalendarDay,
     theme: Theme,
     origin: Point,
-    hovered: Option<CalendarPart>,
-    held: Option<CalendarPart>,
+    hold: Option<PartHold>,
     laid_out: HashMap<(String, WordsKind), ParagraphLayout>,
 }
 
@@ -144,8 +151,7 @@ impl Calendar {
             shown_month,
             theme: *theme,
             origin: Point::new(0.0, 0.0),
-            hovered: None,
-            held: None,
+            hold: None,
             laid_out: HashMap::new(),
         }
     }
@@ -181,38 +187,54 @@ impl Calendar {
         Rect::new(self.origin, Self::size(&self.theme))
     }
 
-    /// Follows the pointer: the part under the mouse is highlighted, and a press and release on one part chooses
-    /// its day or shows the month before or after.
+    /// Follows the pointer: the part a press holds is filled while the press is over it, and a press and release on
+    /// one part chooses its day or shows the month before or after.
     pub fn handle_pointer(&mut self, pointer: &PointerEvent) -> CalendarResponse {
         let looks = (
-            self.hovered,
-            self.held,
+            self.part_shown_held(),
             self.content.chosen,
             self.shown_month,
         );
         let over = self.part_at(pointer.position);
         let taken = match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
-                self.hovered = over;
+                if let Some(hold) = self.hold_of(pointer.pointer) {
+                    hold.over = over == Some(hold.part);
+                }
                 over.is_some()
             }
             PointerPhase::Down if pointer.button == Some(PointerButton::Primary) => {
-                self.held = over;
+                self.hold = over.map(|part| PartHold {
+                    pointer: pointer.pointer,
+                    part,
+                    over: true,
+                });
                 over.is_some()
             }
             PointerPhase::Up => {
-                let held = self.held.take();
+                let held = self.hold_of(pointer.pointer).map(|hold| hold.part);
+                if held.is_some() {
+                    self.hold = None;
+                }
                 if let Some(part) = held.filter(|held| Some(*held) == over) {
                     self.press(part);
                 }
                 held.is_some()
             }
             PointerPhase::Leave => {
-                self.hovered = None;
+                if let Some(hold) = self.hold_of(pointer.pointer) {
+                    hold.over = false;
+                }
                 false
             }
-            PointerPhase::Cancel | PointerPhase::Down => {
-                self.held = None;
+            PointerPhase::Cancel => {
+                if self.hold_of(pointer.pointer).is_some() {
+                    self.hold = None;
+                }
+                false
+            }
+            PointerPhase::Down => {
+                self.hold = None;
                 false
             }
         };
@@ -220,8 +242,7 @@ impl Calendar {
             taken,
             redraw: looks
                 != (
-                    self.hovered,
-                    self.held,
+                    self.part_shown_held(),
                     self.content.chosen,
                     self.shown_month,
                 ),
@@ -253,6 +274,14 @@ impl Calendar {
             taken: true,
             redraw: moved != chosen,
         }
+    }
+
+    fn part_shown_held(&self) -> Option<CalendarPart> {
+        self.hold.filter(|hold| hold.over).map(|hold| hold.part)
+    }
+
+    fn hold_of(&mut self, pointer: PointerId) -> Option<&mut PartHold> {
+        self.hold.as_mut().filter(|hold| hold.pointer == pointer)
     }
 
     fn press(&mut self, part: CalendarPart) {

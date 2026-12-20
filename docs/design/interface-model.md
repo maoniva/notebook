@@ -396,7 +396,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | A drag after a press | `DragSelection` at each move that changes it; at an edge, the step before drawing scrolls and sends the same |
 | A release, a cancelled press | Nothing to the model: the gesture ends |
 | A secondary press (#99) | `Press` with `button` secondary |
-| A tap or press on a toolbar control | The control's named action, on release; hover and the press are the control's own |
+| A tap or press on a toolbar control | The control's named action, on release; the press is the control's own |
 | The toolbar's more menu item | `ShowEditMenu` |
 | A press on the new note control, a pull past the end let go of while armed | `NewNote` |
 | A click or tap on a checkbox list item's marker | `ToggleCheckedAt` |
@@ -474,7 +474,7 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 
 | State | Owner | Why it is not in the model |
 |---|---|---|
-| Hover, a pressed control and the row's scroll offset | The kit's views of the toolbar's bar | Private to a control |
+| A pressed control and the row's scroll offset | The kit's views of the toolbar's bar | Private to a control |
 | The more menu, where the toolbar was placed, whether the clipboard holds a paste | `Toolbar` in `notebook-toolbar`, held by the shell's `ShownToolbar` | Private to a control: no rule outside the toolbar reads it |
 | The new note control's fade | `NewNoteControl` | Private to a control |
 | A press being dragged, its first unit, the click count | `PointerSelecting`, which holds a `ClickCounting` | Raw gestures; what they mean reaches the model as `Press` and `DragSelection` |

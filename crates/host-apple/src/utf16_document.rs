@@ -117,6 +117,18 @@ impl<'a> Utf16Document<'a> {
         selection.head < selection.anchor
     }
 
+    /// Whether what has the keyboard's focus has a step to undo.
+    #[must_use]
+    pub fn has_step_to_undo(&self) -> bool {
+        self.document.has_step_to_undo()
+    }
+
+    /// Whether what has the keyboard's focus has a step to redo.
+    #[must_use]
+    pub fn has_step_to_redo(&self) -> bool {
+        self.document.has_step_to_redo()
+    }
+
     /// Where the composing text is, if there is any.
     #[must_use]
     pub fn marked_range(&self) -> Option<Utf16Range> {

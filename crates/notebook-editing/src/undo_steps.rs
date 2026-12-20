@@ -114,8 +114,8 @@ impl UndoStep {
         let end = self.patch.selection.head.text_offset.get();
         let grown = after.len().saturating_sub(before.len());
         let start = end.saturating_sub(grown);
-        before.get(..start) == after.get(..start)
-            && before.get(start..) == after.get(end..)
+        let kept = (after.get(..start), after.get(end..));
+        (before.get(..start), before.get(start..)) == kept
             && after.get(start..end).is_some_and(is_one_character)
     }
 

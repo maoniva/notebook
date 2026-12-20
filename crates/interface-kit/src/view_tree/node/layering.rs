@@ -346,7 +346,6 @@ impl<A: Clone + 'static> Node<A> {
             Some(layer) if self.layering.in_shown_area => {
                 let context = DrawContext {
                     size: self.size.get(),
-                    hovered: self.hovered,
                     held: self.held,
                     focused: self.focused,
                     frame: self.frame,

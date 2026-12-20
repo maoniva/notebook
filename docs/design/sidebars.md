@@ -112,25 +112,25 @@ through.
   app names its panes, "strip notes sidebar", "strip notebook view" and "strip info sidebar", with the shares 1, 1
   and 0.6. A pan and a settle change only the panes' group offset, the shift of `place`, so a pane that has shown once
   draws nothing again while the strip moves, and its rows keep their keys.
-- **`side_panels(place, left, middle, right, on_edge)`**, the desktop: a left and a right panel beside a middle part, each laid
-  out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the kind
-  `Pane`. `place` is the `SidePanelsPlace`, whose three rectangles the view reads for each frame, so a
-  sidebar sliding open or shut draws nothing again but what newly shows. Each sidebar's fill is a view
-  under its contents, drawn at the sidebar's whole width in its own place, so it moves with them. Each sidebar button is
-  its own view beside the kit's `side_panels`, inside the root's view named `side panels`; the button's view draws it,
-  takes its press and hover, describes it and, for the notes sidebar's, takes its keys (#562); the chrome fade is each
-  drawing view's group opacity, so it draws nothing again. Each sidebar's view takes the pointer over all of the
+- **`side_panels(place, left, middle, right, on_edge)`**, the desktop: a left and a right panel beside a middle part,
+  each laid out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the
+  kind `Pane`. `place` is the `SidePanelsPlace`, whose three rectangles the view reads for each frame, so a sidebar
+  sliding open or shut draws nothing again but what newly shows. Each sidebar's fill is a view under its contents, drawn
+  at the sidebar's whole width in its own place, so it moves with them. Each sidebar button is its own view beside the
+  kit's `side_panels`, inside the root's view named `side panels`; the button's view draws it, takes its press, brings
+  it to full strength under the mouse, describes it and, for the notes sidebar's, takes its keys (#562); the chrome fade
+  is each drawing view's group opacity, so it draws nothing again. Each sidebar's view takes the pointer over all of the
   sidebar, answers `HitKind::Control` there, so no press in a sidebar reaches the notebook view, and describes the
   sidebar as a group, `Notes Sidebar` or `Info Sidebar`, where it shows (`described_where_shown`). Each sidebar's inner
   edge is a view of `side_panels` over the sidebars that follows the pointer, drags the sidebar's width and sends the
-  shell `on_edge` of each event (#606): the resize handle while the edge drags, and the same size just left
-  of the app area while it does not, so that it keeps its size and draws nothing again as the sidebar slides (#563).
+  shell `on_edge` of each event (#606): the resize handle while the edge drags, and the same size just left of the app
+  area while it does not, so that it keeps its size and draws nothing again as the sidebar slides (#563).
   `SidePanelsPlace` moves the sidebars, works out the widths from an edge's drag and gives each button its place, and
-  the shell keeps the widths for saving and shapes the pointer. The strip's pan is its panes view's (#567),
-  a sideways swipe reaches `SidePanelsPlace` from the notebook view's scroll, which its leaf takes (#571), and a mouse's move
-  without a press over a desktop sidebar reaches the notebook view's leaf through the kit's hover, which passes over
-  the sidebar's views, and over a sidebar pane of the strip the root's news of every pointer; each shapes the pointer
-  from the sidebars' places (#573, #580).
+  the shell keeps the widths for saving and shapes the pointer. The strip's pan is its panes view's (#567), a sideways
+  swipe reaches `SidePanelsPlace` from the notebook view's scroll, which its leaf takes (#571), and a mouse's move
+  without a press over a desktop sidebar reaches the notebook view's leaf through the kit's hover, which passes over the
+  sidebar's views, and over a sidebar pane of the strip the root's news of every pointer; each shapes the pointer from
+  the sidebars' places (#573, #580).
 - **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own
@@ -822,10 +822,9 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
 - **What it holds**: the kit's `views_by_key` of the headers, by a key hashed from the note's id, inside a view cut to
   the part of the sidebar that shows below the pin top. Each header holds its two date lines, each a view drawing its
   label and its date and sending the dates' action on a press, and its Note Actions button, which draws the kit's
-  header button, filled while the pointer is over it, and sends the note actions' action with the header's note. The
+  header button, filled only while a press holds it, and sends the note actions' action with the header's note. The
   whole fades with the info sidebar's chrome through its group numbers, as a group of its own over the panel and the
-  sidebars' buttons rather than inside the panel's faded drawing. The button is filled only while the pointer is over
-  it, so not while its menu or calendar, which the pointer moved onto, is open.
+  sidebars' buttons rather than inside the panel's faded drawing.
 - **What stays the shell's.** The shell keeps the same headers, worked out by the same function, as `InfoSidebar`: it
   opens the Note Actions menu and calendar of a pressed header's note from the button's place, and closes them once the
   header goes. Since #565 the views describe the headers, a group with its note's place in the notebook holding a button

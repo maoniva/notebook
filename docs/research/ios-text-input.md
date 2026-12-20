@@ -34,10 +34,22 @@ gestures, is new.
 Every scenario was run again on 20 November 2026, after the fixes of tickets #55 and #86, which brought `shift-left`
 in s7 and the last two steps of s8 into agreement; the other counts did not change.
 
-Undo in s4 went through the app's own undo command, as the platform's undo manager is not wired (`docs/not-yet.md`).
+Undo in s4 went through the app's own undo command, as the platform's undo manager was not wired then (#695 did it).
 Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, including undoing an autocorrection.
 That was the rule of the time: the owner has since replaced what ends an undo step (#690,
 `undo-steps-in-uitextview.md`), so the app's steps are now shorter than `UITextView`'s.
+
+The platform's own undo, s27, ran on 20 December 2026 in the iOS 26.5 simulator, three times in a row, all as
+expected. It has no reference run. The runs came before composing text counted as a step to undo, which s27 does not try.
+Its checks:
+
+- both words are typed: `alpha beta `
+- one Command-Z takes back one step: `alpha `
+- Shift-Command-Z makes it again: `alpha beta `
+- a shake's Undo takes back the last step: `alpha `
+- Command-Z takes back the first step: nothing is left
+
+A shake with nothing to undo asked nothing.
 
 ## Every difference from `UITextView`
 
