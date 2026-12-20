@@ -28,3 +28,7 @@ appearance changes to dark
 refresh
 expect drawn in 0 134 250 by 64 fill #000000ff 0 0 1200 by 800, fill #000000ff 0 0 250 by 800, filled path #161513ff 8 140 234 by 52, text ink 18.62 153.54 51.54 by 12.16 "Inter Regular" opsz 14 wght 500 size 13 baseline 163, text secondary ink 18.54 172 25.02 by 8.14 "Inter Regular" size 11 baseline 180, stroke ink 220.42 163.42 5.16 by 5.16 width 0.66 and no others
 expect device pixels at 7 166 0 0 0, 22 21 19, 22 21 19
+
+move pointer to 700 400
+refresh
+expect drawn in 0 134 250 by 64 fill #000000ff 0 0 1200 by 800, fill #000000ff 0 0 250 by 800, filled path #161513ff 8 140 234 by 52, text ink 18.62 153.54 51.54 by 12.16 "Inter Regular" opsz 14 wght 500 size 13 baseline 163, text secondary ink 18.54 172 25.02 by 8.14 "Inter Regular" size 11 baseline 180 and no others

@@ -9,6 +9,7 @@ const REACH_ALONG_AN_EDGE: f32 = 1.528_664_8;
 /// The curve is the one `PaintCode` measured
 /// (<https://www.paintcodeapp.com/news/code-for-ios-7-rounded-rectangles>). Each corner reaches further along its
 /// edges than the radius, so the radius is limited to what lets two corners meet at the middle of the shorter side.
+/// A radius, a width or a height below zero gives square corners.
 #[must_use]
 pub fn continuous_corner_path(rect: Rect, radius: f32) -> Path {
     let (left, top) = (rect.origin.x, rect.origin.y);

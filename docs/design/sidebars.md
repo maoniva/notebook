@@ -85,8 +85,8 @@ pub struct SidePanelsSwipe { pub taken: bool, pub settled_open: Option<OpenSideb
 ```
 
 The notes sidebar, its notebook switcher and the sidebars' buttons follow a change of the platform's appearance: the
-shell gives each the new theme as it learns of the change (#686). A menu or dialog open at that moment keeps the theme
-it opened with (`docs/not-yet.md`).
+shell gives each the new theme as it learns of the change (#686). A menu, calendar or dialog open at that moment
+keeps the theme it opened with (`docs/not-yet.md`).
 
 **As built.** #126 made the desktop's arrangement a control of the kit, which #606 moved into the side panels view's
 `SidePanelsPlace`. #140 made the strip, which shares no state with it, and #336 and #605 made it the kit's panes

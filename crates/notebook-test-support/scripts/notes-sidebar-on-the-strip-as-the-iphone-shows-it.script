@@ -1,9 +1,9 @@
-# On the iPhone the notes sidebar is a pane of its own. The notebook's name stands at the top in large
-# type over its count, 24 in from the sidebar's leading edge and 16 below the status bar, and is the notebook switcher:
-# a press opens the notebooks' menu. The note order button, 44 square, sits at the trailing end of that band, 12 in
-# from the sidebar's trailing edge. The rows start 86 below the status bar, 12 in from each side of the list,
-# and scroll under the title and the foot, where the search field, 46 tall, sits 16 in beside New Note, a circle 46
-# across, 14 above the home indicator, or 12 above the on-screen keyboard while it shows.
+# On the iPhone the notes sidebar is a pane of its own. The notebook's name stands at the top in large type over its
+# count, 24 in from the sidebar's leading edge and 16 below the status bar, and is the notebook switcher: a press
+# opens the notebooks' menu. The note order button, 44 square, sits at the trailing end of that band, 12 in from the
+# sidebar's trailing edge. The rows start 86 below the status bar, 12 in from each side of the list, and scroll under
+# the title and the foot, where the search field, 46 tall, sits 16 in beside New Note, a circle 46 across, 14 above
+# the home indicator, or 12 above the on-screen keyboard while it shows.
 
 notebook "Journal"
 note
