@@ -330,6 +330,14 @@ impl TextInputDocument for NotebookShell {
         WritingDirection::LeftToRight
     }
 
+    fn has_step_to_undo(&self) -> bool {
+        self.library.has_step_to_undo()
+    }
+
+    fn has_step_to_redo(&self) -> bool {
+        self.library.has_step_to_redo()
+    }
+
     fn replace_range(&mut self, range: InputRange, text: &str) {
         self.close_open_menu();
         let Some(text_positions_of_range) = time_part(READ_SELECTION_AND_FIND_POSITIONS, || {

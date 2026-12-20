@@ -145,6 +145,45 @@ fn a_change_made_by_a_command_the_platform_typed_is_not_handed_back() {
 }
 
 #[test]
+fn the_platform_s_undo_manager_asks_the_document_and_sends_one_command_for_each_call() {
+    let mut app = DocumentApp::holding("ab", (2, 2));
+    app.has_step_to_undo = true;
+    app.has_step_to_redo = true;
+    let mut host = hosting(app);
+
+    assert_eq!(
+        (host.can_undo(LATER), host.can_redo(LATER)),
+        (true, true)
+    );
+    host.undo(LATER);
+    host.redo(LATER);
+
+    assert_eq!(
+        host.app().events[1..],
+        [
+            HostEventKind::TextCommand(TextCommand::Undo),
+            HostEventKind::TextCommand(TextCommand::Redo),
+        ]
+    );
+}
+
+#[test]
+fn the_platform_s_undo_manager_sends_nothing_where_the_document_has_no_step() {
+    let mut host = hosting(DocumentApp::holding("ab", (2, 2)));
+
+    assert_eq!(
+        (host.can_undo(LATER), host.can_redo(LATER)),
+        (false, false)
+    );
+    assert_eq!(
+        (host.undo(LATER), host.redo(LATER)),
+        (EventOutcome::Ignored, EventOutcome::Ignored)
+    );
+
+    assert_eq!(host.app().events[1..], []);
+}
+
+#[test]
 fn the_platform_reads_and_changes_the_document_in_utf16_code_units() {
     let mut host = hosting(DocumentApp::holding("a😀b", (0, 0)));
 

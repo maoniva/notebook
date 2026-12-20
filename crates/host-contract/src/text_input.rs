@@ -44,6 +44,15 @@ pub trait TextInputDocument {
     /// The writing direction at an offset.
     fn writing_direction(&self, offset: InputOffset) -> WritingDirection;
 
+    /// Whether what has the focus has a step that [`TextCommand::Undo`](crate::TextCommand::Undo) would reverse, for a
+    /// platform whose own undo asks first. Something that keeps no undo steps has none, whatever the rest of the app
+    /// has.
+    fn has_step_to_undo(&self) -> bool;
+
+    /// Whether what has the focus has a step that [`TextCommand::Redo`](crate::TextCommand::Redo) would make again,
+    /// as [`has_step_to_undo`](Self::has_step_to_undo) says of Undo.
+    fn has_step_to_redo(&self) -> bool;
+
     /// Replaces a range with text, ends any composition, and puts the caret after the new text.
     fn replace_range(&mut self, range: InputRange, text: &str);
 

@@ -6,6 +6,7 @@ mod floating;
 mod following;
 mod tap_watch;
 mod touches;
+mod undo_manager;
 
 use std::cell::{Cell, OnceCell, RefCell};
 
@@ -16,7 +17,7 @@ use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{
     NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSItemProvider,
-    NSObject, NSObjectProtocol, NSRange, NSSet, NSString,
+    NSObject, NSObjectProtocol, NSRange, NSSet, NSString, NSUndoManager,
 };
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
@@ -35,6 +36,7 @@ use edge_scrolling::HandleDrag;
 use floating::FloatingCaretState;
 use host_apple::Utf16Range;
 use tap_watch::TapWatch;
+use undo_manager::AppUndoManager;
 
 /// What the text input view keeps between UIKit's calls.
 pub struct TextInputIvars {
@@ -50,6 +52,7 @@ pub struct TextInputIvars {
     tap_watch: OnceCell<Retained<TapWatch>>,
     handle_drag: HandleDrag,
     floating: FloatingCaretState,
+    undo_manager: OnceCell<Retained<AppUndoManager>>,
 }
 
 define_class!(
@@ -73,6 +76,11 @@ define_class!(
                 self.show_selection();
             }
             became
+        }
+
+        #[unsafe(method_id(undoManager))]
+        fn undo_manager(&self) -> Option<Retained<NSUndoManager>> {
+            Some(self.app_undo_manager())
         }
 
         #[unsafe(method(canPerformAction:withSender:))]
