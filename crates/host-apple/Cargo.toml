@@ -96,3 +96,17 @@ objc2-security = { version = "=0.3.2", default-features = false, features = ["Se
 [dev-dependencies]
 host-test-apps = { path = "../host-test-apps" }
 text-layout = { path = "../text-layout" }
+interface-kit = { path = "../interface-kit" }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dev-dependencies]
+objc2-core-graphics = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "CGBitmapContext",
+    "CGColor",
+    "CGColorSpace",
+    "CGContext",
+    "CGImage",
+] }
+objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
+    "objc2-core-graphics",
+] }

@@ -214,6 +214,28 @@ and over them, and 24 in one, when no view of the platform's was placed.
   (`long-notebook-name-on-the-strip-stops-before-the-note-order-button`); s24 to s26 ran again at `32afc962`, which
   holds the fix, as expected.
 
+## After the polish spec's undo steps and typed lists, 20 December 2026
+
+#701 ran the scenarios that touch what the polish spec (#684) changed, at `7c106b2a` of `phase-polish`, with a bundle
+made from `notebook-ios-scenarios`, each on the library its header names. s28, a list marker typed on the on-screen
+keyboard, is new with it.
+
+| Scenario | Result |
+|---|---|
+| s1 | 5 of 9 the same; difference 1, as before |
+| s2, s3, s5, s6 and s8 | all the same |
+| s4 | 4 of 10 the same: the steps after an autocorrection differ, as the owner's rule asks (#690) |
+| s7 | 14 of 16 the same; difference 2, as before |
+| s11, s16, s17, s24, s26 and s27 | as expected |
+| s28 | as expected |
+
+- **s4 differs from `UITextView` on purpose now.** After "teh " became "the ", `UITextView` takes the whole word away in
+  one Undo. The app takes back the space, then the correction, so that "teh" is there again, then the word.
+- **s28** types "- " and "1. " at the start of a paragraph. It checks that each marker leaves the text,
+  that letters typed next go in the paragraph, and that Undo gives the marker and its space back. It reads no block's
+  kind and no letter's case: that the paragraph is a list item, and that the keyboard goes on with a capital and its
+  suggestions, was seen in its pictures, `dash.png` and `numbered.png`.
+
 ## Versions
 
 | Part | Version |

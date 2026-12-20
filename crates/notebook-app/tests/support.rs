@@ -1,7 +1,7 @@
 use geometry::{Point, Size, Vector};
 use host_contract::{
-    Frame, HostRequest, HostState, Key, KeyEvent, KeyState, Modifiers, PointerButton, PointerEvent,
-    PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase,
+    Frame, HostRequest, HostState, Key, KeyEvent, KeyState, Modifiers, NamedKey, PointerButton,
+    PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use host_test::{TestHost, linux_desktop_state};
 use interface_kit::{ControlDescription, DescribesControls};
@@ -44,6 +44,20 @@ pub fn described_control(host: &TestHost<NotebookApp>, control: &str) -> Control
 pub fn type_key(host: &mut TestHost<NotebookApp>, character: &str, modifiers: Modifiers) {
     host.send_key(character_key(character, modifiers, KeyState::Pressed));
     host.send_key(character_key(character, modifiers, KeyState::Released));
+    host.refresh();
+}
+
+/// Presses and releases `key` with no modifier held, and draws the frame after it.
+pub fn tap_named_key(host: &mut TestHost<NotebookApp>, key: NamedKey) {
+    for state in [KeyState::Pressed, KeyState::Released] {
+        host.send_key(KeyEvent {
+            key: Key::Named(key),
+            state,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+            text: None,
+        });
+    }
     host.refresh();
 }
 

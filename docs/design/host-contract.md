@@ -1106,7 +1106,7 @@ code units with the platforms' way of placing inserted and marked text, and the 
   text, and do nothing in a text field. ⌘Z and ⇧⌘Z on a hardware keyboard do not go through it: the app takes the
   key press first, and a press it takes is not passed on to UIKit, so one press undoes once.
   `tools/ios-scenarios/s27-platform-undo.sh` shows the shake and the keys in the simulator. `idb` makes one touch at
-  a time, so these are for the owner to try (#701): a three finger swipe left undoes and right redoes, a three finger
+  a time, so these are for the owner to try (#747): a three finger swipe left undoes and right redoes, a three finger
   tap's bar offers both, and an iPad keyboard's undo and redo keys work and light up once there is a step.
 - **The iOS abilities.** `UITextInteraction` stays, so `draws_caret`, `draws_selection` and
   `handles_selection_gestures` are all `true` on iOS and stay three abilities: a platform could draw the caret and
@@ -1299,7 +1299,7 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
     first press that is held and moves nothing only activates the window as well.
   - A double-click there reaches the app as two presses and two releases, and the host zooms or minimises nothing. On
     macOS 26.6 the window did the same before it had a toolbar, for a double-click sent inside the program at text in
-    the top 32 points. One on bare paper, with a real mouse, has not been tried (#701).
+    the top 32 points. One on bare paper, with a real mouse, has not been tried (#747).
 - **The scroll view.** The window's content view holds a view the frames are drawn into, a layer the host owns, and
   over it a transparent `NSScrollView` that takes the person's scrolling. This is the notebook's scroller; with named
   scrollers each scroller is such a scroll view, with its bar and its elasticity on its own axis, and a child hands

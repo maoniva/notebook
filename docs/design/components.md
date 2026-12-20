@@ -1235,7 +1235,9 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
   `continuous_corner_path(rect, radius)` makes the outline of a rectangle with four of them, for the display list's
   `FillPath` or `StrokePath`, on the curve PaintCode measured
   (https://www.paintcodeapp.com/news/code-for-ios-7-rounded-rectangles). A corner reaches 1.52866483 radii along each
-  edge, so the radius is limited to half the shorter side divided by that, as the page says.
+  edge, so the radius is limited to half the shorter side divided by that, as the page says. A test of `host-apple`
+  that runs on the Mac (`tests/continuous_corner.rs`) lays it over a `CALayer` with a continuous `cornerCurve`: at a
+  radius of 100 pixels no pixel's coverage differs by more than a third, where a round corner's differs wholly.
 - **Actions.** A row's actions are square buttons at its trailing end, 20 / 36, with a picture of 11 / 15 and 6
   between them, views of their own in the row at `list_row_action_places`, drawn by `draw_list_row_action`, filled
   round while a press on one is over it. The last action's trailing edge lies as far in from the row's as its lines

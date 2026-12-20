@@ -272,13 +272,13 @@ the viewport names a text position or a note, not an offset.
 
 ## Every action
 
-`Action` is widened. Today's `Action`, the one with names, becomes `NamedAction`, unchanged and still `Copy`: the
-action table, keys, text commands, toolbar controls, the new note control and scripts name a `NamedAction`.
-`Action` is `Named(NamedAction)`, `NamedByKey(NamedAction)` or one of the actions without a name, which carry data
-that input made. A key, a text command or a choice from the menu bar gives `NamedByKey`, which applies the named action as `Named` does and,
-when the action moves the caret (`NamedAction::moves_caret`), hides the toolbar first, whether or not the caret can
-move. A control, the new note control and the pull give `Named`, which leaves the toolbar as the action does, so
-the toolbar's own Select All keeps it shown.
+`Action` is widened. Today's `Action`, the one with names, becomes `NamedAction`, unchanged and still `Copy`: the action
+table, keys, text commands, toolbar controls, the menu bar, the new note control and scripts name a `NamedAction`.
+`Action` is `Named(NamedAction)`, `NamedByKey(NamedAction)` or one of the actions without a name, which carry data that
+input made. A key, a text command or a choice from the menu bar gives `NamedByKey`, which applies the named action as
+`Named` does and, when the action moves the caret (`NamedAction::moves_caret`), hides the toolbar first, whether or not
+the caret can move. A control, the new note control and the pull give `Named`, which leaves the toolbar as the action
+does, so the toolbar's own Select All keeps it shown.
 
 ### Actions with a name
 
@@ -303,20 +303,20 @@ the toolbar's own Select All keeps it shown.
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today the menu's button sends `AppNews::EditMenuAsked`. |
 
 After every action, named or not, that moved the selection from one note into another with no edit but making a
-note, or by a Redo that brings a note back, `apply` removes the note it left when that note is blank and wholly loaded, with a
-`ContentChange::RemoveBlankNote` after the action's own changes (#135, `docs/design/sidebars.md`, "Blank notes").
+note, or by a Redo that brings a note back, `apply` removes the note it left when that note is blank and wholly loaded,
+with a `ContentChange::RemoveBlankNote` after the action's own changes (#135, `docs/design/sidebars.md`, "Blank notes").
 
 An edit that leaves every block as it is, as replacing a word with itself does, is no `ContentChange`: it records no
 undo step and keeps Redo, and the selection still goes where the edit puts it. The undo steps drop a step whose edits
-cancel out, and the two steps of a single character typed or composed and then deleted, and bring back the Redo there
-was before (`UndoSteps::record`). A character is a grapheme cluster, such as a letter with its accents or an emoji of
-several code points. `notebook-editing` finds it in the text itself, since it knows no layout; Backspace deletes what
-the layout draws as one cluster (`character_before` in `text-layout`), which is the same unless fonts split one, and
-then both steps stay. They also stay when cancelling a later step, Undo or Redo made the character's step the latest
-again, so that of letters typed as steps of their own and then deleted, Undo brings back all but the last (#732).
-Longer text typed in one step and then deleted stays two steps, so that Undo can bring it back, and so do a Return
-taken back with Backspace and a character deleted and then typed again, where each Undo changes something
-(#691).
+cancel out, and the two steps of a single character put in, typed, composed or pasted, and then deleted, and bring back
+the Redo there was before (`UndoSteps::record`). A character is a grapheme cluster, such as a letter with its accents or
+an emoji of several code points. `notebook-editing` finds it in the text itself, since it knows no layout; Backspace
+deletes what the layout draws as one cluster (`character_before` in `text-layout`), which is the same unless fonts split
+one, and then both steps stay. They also stay when the edit that put the character in left the caret anywhere but after
+it, and when cancelling a later step, Undo or Redo made the character's step the latest again, so that of letters typed
+as steps of their own and then deleted, Undo brings back all but the last (#732). Longer text typed in one step and then
+deleted stays two steps, so that Undo can bring it back, and so do a Return taken back with Backspace and a character
+deleted and then typed again, where each Undo changes something (#691).
 
 After every action but `Compose` that moved the selection and made no change to the content, `apply` makes an
 `EndUndoStep`, since a caret moved by anything but the typing ends the undo step (#690). A platform that only repeats
@@ -324,12 +324,12 @@ the caret's place moves nothing, so it ends nothing.
 
 **A note's deletion is an undo step** of its own (#693; `docs/design/sidebars.md`, "Deleting and Recently Deleted").
 It changes no block, so the library keeps it without a patch: `StepPatch::NoteDeletion` gives the selection from
-before the deletion for Undo, and from after it for Redo. A blank note that Undo of a deletion leaves vanishes as one left
-by a press does, since it is the one a notebook got in place of its only note. The app carries it out on `OpenLibrary`
-(`undo_note_deletion`, `redo_note_deletion`) and saves at once, as deleting and restoring do.
+before the deletion for Undo, and from after it for Redo. A blank note that Undo of a deletion leaves vanishes as one
+left by a press does, since it is the one a notebook got in place of its only note. The app carries it out on
+`OpenLibrary` (`undo_note_deletion`, `redo_note_deletion`) and saves at once, as deleting and restoring do.
 
-**Undo and Redo off the notebook view.** Their keys and the menu bar's items act wherever the keyboard's focus is but in a
-text field or a dialog (`NamedAction::applies_while_another_control_has_the_focus`), so a note deleted from the note
+**Undo and Redo off the notebook view.** Their keys and the menu bar's items act wherever the keyboard's focus is but in
+a text field or a dialog (`NamedAction::applies_while_another_control_has_the_focus`), so a note deleted from the note
 list comes back from there. The focus stays where it was.
 
 **Where Undo leaves the caret.** Undo and Redo put back the step's selection, whose note the app reads when it is not
@@ -383,23 +383,23 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 
 **`Type { over, text }`** replaces `over` with `text`. With no composition open, it selects `over` first, the way
 `select_from_to` does today; a range that is exactly one line break between two blocks is an edit of
-`JoinBlock`, and otherwise each piece of `typed_pieces` is an edit, a line break splitting the block in a `Typing` one. The others are
-`Deleting` when `text` is empty, `TypingNewWord` when it holds the first letter of a word, and otherwise `Typing`. A
-word starts at any character that is not white space, a quotation mark too, after white space or at the block's start,
-so text with no spaces never reaches the end a step has after ten seconds, and text that comes in one piece with the
-space before its word goes whole into the new step. Text with a line break makes `EndUndoStep` first, as Return does.
-A range that is neither the selection nor, for a deletion, beside the caret is a replacement the platform makes in
-text already typed, such as a corrected word: an undo step of its own, with `EndUndoStep` before and after it. An edit
-that is refused ends no step. Undoing the edit, or a composition over text already typed, puts back the selection from
-before the platform asked, not `over`. With a composition open: when `over` covers it, the composition is let go of
-and the text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` after when the composition
-finishes a deletion and the text changed something; when `over` lies beside it in its block, the text goes in and the
-composition opens again over the same text; otherwise the composition ends first. It asks `Reveal` of the head and
-hides the toolbar. The platform made the change, so it asks no `TellTextInput`.
+`JoinBlock`, and otherwise each piece of `typed_pieces` is an edit, a line break splitting the block in a `Typing` one.
+The others are `Deleting` when `text` is empty, `TypingNewWord` when it holds the first letter of a word, and otherwise
+`Typing`. A word starts at any character that is not white space, a quotation mark too, after white space or at the
+block's start, so text with no spaces never reaches the end a step has after ten seconds, and text that comes in one
+piece with the space before its word goes whole into the new step. Text with a line break makes `EndUndoStep` first, as
+Return does. A range that is neither the selection nor, for a deletion, beside the caret is a replacement the platform
+makes in text already typed, such as a corrected word: an undo step of its own, with `EndUndoStep` before and after it.
+An edit that is refused ends no step. Undoing the edit, or a composition over text already typed, puts back the
+selection from before the platform asked, not `over`. With a composition open: when `over` covers it, the composition is
+let go of and the text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` after when the
+composition finishes a deletion and the text changed something; when `over` lies beside it in its block, the text goes
+in and the composition opens again over the same text; otherwise the composition ends first. It asks `Reveal` of the
+head and hides the toolbar. The platform made the change, so it asks no `TellTextInput`.
 
 With no composition open, a space, or a whole list marker with its space, that leaves exactly the marker and the space
-between a body block's start and the caret starts a list: `SetKind`, to the kind `kind_of_typed_list_marker` gives, and a
-`ReplaceText` that takes the marker out follow as `Alone` edits joined with `JoinLatestUndoSteps`, so one Undo gives
+between a body block's start and the caret starts a list: `SetKind`, to the kind `kind_of_typed_list_marker` gives, and
+a `ReplaceText` that takes the marker out follow as `Alone` edits joined with `JoinLatestUndoSteps`, so one Undo gives
 the marker and its space back as body text. Any other text starts none, such as the `. ` a platform puts in for two
 spaces. It asks `Reveal` of the caret again. The app made this change and not the platform, so it asks
 `TellTextInputAfterTyping`, which the shell carries out with the next frame that finds no composition open, once the
