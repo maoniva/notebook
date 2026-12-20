@@ -1373,13 +1373,15 @@ reply in when it comes, and waits only where it cannot act until it has the answ
   answered as not in the library, and the open library stopped (#161). A read past blocks whose removal is unsaved
   goes on from the last of them while storage holds it. Once a save that removes it is sent, the read goes from the
   edge block again, so it waits for no answer: storage makes the save first, or refuses it and gives the removed
-  blocks again, which are left out as before (#694).
+  blocks again, which are left out as before (#694). Letting go of blocks at that end, or reading others in place of
+  the loaded ones, forgets where storage had got to, so blocks that Undo put back meanwhile are read again.
 - **At close.** At `CloseRequested` it saves and waits, and sends `Close` once the save is answered.
 - **Where a key or an edit needs a block before it can act**: a key that moves the caret past the last loaded block
-  at either end reads one screen of blocks there and waits for it; the keys for the start and the end of the notebook
-  and Select All read the note they go to and wait for it, and so does Undo or Redo of a step whose note is not
-  loaded, and the new note action reading the newest note. A wait takes in every reply that comes before the one
-  waited for, in the order they were sent, and lays out every block they brought, since the key acts on them.
+  at either end reads one screen of blocks there and waits for it, and reads on while every block that came is removed
+  and not saved; the keys for the start and the end of the notebook and Select All read the note they go to and wait
+  for it, and so does Undo or Redo of a step whose note is not loaded, and the new note action reading the newest
+  note. A wait takes in every reply that comes before the one waited for, in the order they were sent, and lays out
+  every block they brought, since the key acts on them.
 - **For a remote change**, where the interface thread takes one in from the sync engine: it waits for
   `ApplyRemoteChange`, and first for the save of any unsaved edit the change meets, so that no save is sent between
   writing the change and taking it into the open library ("Writing a remote change"; `docs/design/sync.md`,
@@ -1406,6 +1408,9 @@ note heights put them, and the viewport offset moves by the whole scroll all the
    again in the same frame, and the two would take turns for ever. That happens where the margins between two notes'
    blocks, 200 + 1 + 200 pixels, are taller than a viewport or two, as in an iPhone held sideways with the keyboard
    up (`short-viewport-keeps-the-block-across-the-margins`).
+   While a composition is open, the first and last blocks of the input text stay loaded, and so do those between them.
+   The input text stays as it is until the composition ends, so without them the platform's next change to the
+   composition would find no text and be lost (#694).
 4. **Reads are sent ahead.** The app keeps the scroll speed: the scrolled distance between this frame and the oldest
    frame of the last 100 ms, over the host time between them, and 0 when no host time passed between them, as at
    rest or in a script that does not move the clock. In the direction the viewport moves, it wants laid out blocks

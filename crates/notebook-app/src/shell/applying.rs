@@ -247,6 +247,14 @@ impl NotebookShell {
         self.bring_view_up_to_date();
     }
 
+    pub(super) fn read_where_no_block_is_loaded(&mut self, note: Option<NoteId>) {
+        if self.library.loaded_blocks().is_empty()
+            && let Some(note) = note
+        {
+            self.take_in_note(note, NotePart::First(self.blocks_per_screen()));
+        }
+    }
+
     pub(super) fn take_in_note(&mut self, note: NoteId, part: NotePart) {
         self.library.load_note(note, part);
         self.far_read_place = None;

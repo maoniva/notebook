@@ -178,7 +178,7 @@ impl NotebookShell {
     }
 
     pub(super) fn blocks_kept_loaded(&self) -> Vec<BlockId> {
-        let mut kept = self.model.blocks_kept_loaded();
+        let mut kept = self.model.composing_and_selected_blocks();
         if self.model.composition().is_some()
             && let Some(stretch) = self.input_stretch
         {

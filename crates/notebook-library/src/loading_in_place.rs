@@ -162,6 +162,7 @@ impl OpenLibrary {
         self.reaches_start = is_first && from_start;
         self.reaches_end = is_last && to_end;
         *self.loaded_blocks = blocks;
+        self.forget_stored_past();
         self.list_numbering_before_loaded = list_numbering.unwrap_or_default();
         self.block_at_place = None;
     }
@@ -185,6 +186,7 @@ impl OpenLibrary {
         self.reaches_end = read_after < count_as_usize(request.blocks_after);
         self.saving.put_over_stored(&mut blocks);
         *self.loaded_blocks = blocks;
+        self.forget_stored_past();
         self.list_numbering_before_loaded = list_numbering;
         if let (NotesSinceSent::Moved, Some(at_place)) = (notes_since, self.block_at_place) {
             self.keep_run_beside(at_place);

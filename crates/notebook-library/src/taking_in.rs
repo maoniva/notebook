@@ -129,31 +129,43 @@ impl OpenLibrary {
     }
 
     pub(crate) fn next_read_from(&self, direction: Direction) -> Option<BlockId> {
-        let edge = match direction {
-            Direction::Forward => self.loaded_blocks.last().filter(|_| !self.reaches_end),
-            Direction::Backward => self.loaded_blocks.first().filter(|_| !self.reaches_start),
-        }?;
-        Some(self.read_from(direction, edge.block.id()))
-    }
-
-    fn read_from(&self, direction: Direction, edge: BlockId) -> BlockId {
-        let past = match direction {
-            Direction::Forward => self.stored_past_end,
-            Direction::Backward => self.stored_past_start,
+        let reaches = match direction {
+            Direction::Forward => self.reaches_end,
+            Direction::Backward => self.reaches_start,
         };
-        past.filter(|past| past.edge == edge && !self.saving.has_sent_removal(past.stored))
-            .map_or(edge, |past| past.stored)
+        let (edge, stored) = self.edge_and_stored_past(direction).filter(|_| !reaches)?;
+        let stored = stored.filter(|stored| !self.saving.has_sent_removal(*stored));
+        Some(stored.unwrap_or(edge))
     }
 
     fn reads_on_from(&self, direction: Direction, from: BlockId) -> bool {
+        self.edge_and_stored_past(direction)
+            .is_some_and(|(edge, stored)| from == edge || stored == Some(from))
+    }
+
+    fn edge_and_stored_past(&self, direction: Direction) -> Option<(BlockId, Option<BlockId>)> {
         let (edge, past) = match direction {
             Direction::Forward => (self.loaded_blocks.last(), self.stored_past_end),
             Direction::Backward => (self.loaded_blocks.first(), self.stored_past_start),
         };
-        edge.is_some_and(|edge| {
-            let edge = edge.block.id();
-            from == edge || past.is_some_and(|past| past.edge == edge && past.stored == from)
-        })
+        let edge = edge?.block.id();
+        let past = past.filter(|past| past.edge == edge);
+        Some((edge, past.map(|past| past.stored)))
+    }
+
+    pub(crate) const fn stored_past_mut(
+        &mut self,
+        direction: Direction,
+    ) -> &mut Option<StoredPast> {
+        match direction {
+            Direction::Forward => &mut self.stored_past_end,
+            Direction::Backward => &mut self.stored_past_start,
+        }
+    }
+
+    pub(crate) const fn forget_stored_past(&mut self) {
+        self.stored_past_start = None;
+        self.stored_past_end = None;
     }
 
     fn forget_stored_past_removed(&mut self) {

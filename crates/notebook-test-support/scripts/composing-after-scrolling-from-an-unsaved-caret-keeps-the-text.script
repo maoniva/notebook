@@ -1,7 +1,6 @@
 # Composing after scrolling far from a caret whose block is still unsaved puts the text in, though the view goes back to
 # the caret. The input text covers the blocks from the screen to the caret and stays as it is while the composition is
-# open, so the blocks it starts at stay loaded too. Before, the frame after the first composed letter let go of them, the
-# input text read as empty, and the rest of the composition and what it committed were lost.
+# open, so the blocks it starts at stay loaded too.
 
 note
   body "Note 1, block 1."

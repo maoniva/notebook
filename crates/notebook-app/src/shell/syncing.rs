@@ -2,8 +2,8 @@ use host_contract::{
     HostRequest, HostTime, Lifecycle, RequestId, Secrets, ServiceResult, ThreadWaker,
 };
 use notebook_editor::Action;
-use notebook_model::{NoteId, Selection, TextOffset, TextPosition};
-use notebook_store::{NotePart, RemoteChange, ReplyWake};
+use notebook_model::{Selection, TextOffset, TextPosition};
+use notebook_store::{RemoteChange, ReplyWake};
 use notebook_sync_contract::{
     EngineWake, KeyStoreRequest, RemoteChangeNumber, SyncEngine, SyncStatus, ToApp, ToEngine,
 };
@@ -153,14 +153,6 @@ impl NotebookShell {
             refused: taken.refused,
         });
         self.leave_a_notebook_that_is_gone(time);
-    }
-
-    pub(super) fn read_where_no_block_is_loaded(&mut self, note: Option<NoteId>) {
-        if self.library.loaded_blocks().is_empty()
-            && let Some(note) = note
-        {
-            self.take_in_note(note, NotePart::First(self.blocks_per_screen()));
-        }
     }
 
     fn keep_selection_within_its_blocks(&mut self, time: HostTime) {

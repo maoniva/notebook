@@ -184,10 +184,12 @@ impl OpenLibrary {
     }
 
     /// Asks for up to `count` more blocks at one end of the loaded blocks. Does nothing when that end is the
-    /// notebook's, when a read at that end is awaited, or when no block is loaded. An end block that is not saved
-    /// yet, such as a new note's, is saved first, so that storage reads from a block it holds. With any other
-    /// change unsaved, a removal of the block it reads on from among them, it saves nothing, so a caller that took a
-    /// note out or put one back saves before it asks.
+    /// notebook's, when a read at that end is awaited, or when no block is loaded.
+    ///
+    /// It reads on from the loaded block at that end, or from the last removed block storage gave past it. Once a
+    /// save that removes the latter is sent, it reads from the loaded block again. When the block it reads from has
+    /// an unsaved change that is no removal, as a new note's has, what is unsaved is saved first, so that storage
+    /// holds the block. It saves nothing otherwise, so a caller that took a note out or put one back saves first.
     pub fn read_more(&mut self, direction: Direction, count: u32) {
         let Some(from) = self.next_read_from(direction) else {
             return;
@@ -237,6 +239,7 @@ impl OpenLibrary {
         if count == 0 {
             return 0;
         }
+        *self.stored_past_mut(direction) = None;
         match direction {
             Direction::Forward => {
                 let kept = self.loaded_blocks.len() - count;
