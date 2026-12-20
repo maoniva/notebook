@@ -14,9 +14,9 @@ pub enum UndoOrRedo {
 }
 
 impl UndoOrRedo {
-    /// The way back.
+    /// Redo for Undo, and Undo for Redo.
     #[must_use]
-    pub const fn other(self) -> Self {
+    pub const fn reversed(self) -> Self {
         match self {
             Self::Undo => Self::Redo,
             Self::Redo => Self::Undo,

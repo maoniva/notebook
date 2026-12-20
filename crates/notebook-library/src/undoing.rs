@@ -37,10 +37,10 @@ impl OpenLibrary {
         let went_to = self
             .loaded_note_block(planned.patch.selection.head.block)
             .map(|note_block| note_block.note);
-        let block_counts = self.block_counts();
+        let note_block_counts = self.note_block_counts();
         for &note in &planned.patch.remove_notes {
             self.undo_steps
-                .leave_blank_note(note, planned, went_to, &block_counts);
+                .leave_blank_note(note, planned, went_to, &note_block_counts);
         }
     }
 
@@ -150,7 +150,7 @@ impl OpenLibrary {
     fn patch_for(&self, undo_or_redo: UndoOrRedo) -> Option<&Patch> {
         let step = self.step_for(undo_or_redo)?;
         let applied = step.patch_to(undo_or_redo);
-        let present = step.patch_to(undo_or_redo.other());
+        let present = step.patch_to(undo_or_redo.reversed());
         let loaded = self.loaded_blocks();
         let loaded_ids: HashSet<BlockId> = loaded
             .iter()
@@ -182,7 +182,7 @@ impl OpenLibrary {
         ready.then_some(applied)
     }
 
-    pub(crate) fn block_counts(&self) -> HashMap<NoteId, u64> {
+    pub(crate) fn note_block_counts(&self) -> HashMap<NoteId, u64> {
         (self.notebook().into_iter())
             .flat_map(|notebook| &notebook.notes)
             .map(|summary| (summary.id, summary.block_count))

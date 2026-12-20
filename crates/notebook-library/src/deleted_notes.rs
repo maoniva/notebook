@@ -100,7 +100,7 @@ impl OpenLibrary {
         let summary = notebook.notes.remove(place);
         let (first, last) = (place == 0, place == notebook.notes.len());
         self.let_go_of_note_blocks(note, first, last);
-        self.undo_steps.forget_note(note, &self.block_counts());
+        self.undo_steps.forget_note(note, &self.note_block_counts());
         Some(summary)
     }
 

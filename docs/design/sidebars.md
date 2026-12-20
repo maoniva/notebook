@@ -332,8 +332,10 @@ Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create
   the note it left. When that note's blocks are all loaded and hold nothing but whitespace, it gives back
   `ContentChange::RemoveBlankNote` with an edit that removes the note. The note goes for good: from the note list,
   the notebook view and, at the next save, the library file, never through Recently Deleted
-  (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note whose blocks the move itself let go of
-  stays (`docs/not-yet.md`).
+  (`docs/design/storage.md`, "Deleted notes"), and with no undo step. A note stays when the move out of
+  it reads blocks in place of the loaded ones, since its own are no longer loaded once the caret has left
+  (`docs/not-yet.md`). Removing it there means planning the removal before the read, when the caret has no place to
+  go to yet, and telling the undo steps after the read where it went.
 - **A notebook's only note stays** while blank, since the selection has no other note to go to.
 - **The undo steps that need it go with it** (`UndoSteps::leave_blank_note`, #692), the step that made it among them.
   A step that changed it and other notes goes too, with each older step that meets a step let go of: both changed

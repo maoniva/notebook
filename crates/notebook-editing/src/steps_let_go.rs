@@ -4,7 +4,7 @@ use notebook_model::{BlockId, NoteBlock, NoteId, OrderKey};
 
 use crate::undo_step::{UndoOrRedo, UndoStep};
 
-/// Says which steps can no longer be made once a note is gone, told them one by one from the next that would be made.
+/// Lets go of the steps that can no longer be made once a note is gone.
 ///
 /// A step that changes the note goes, and so does each one that would be made after it that meets a step let go of:
 /// both change the same block, one puts a block where the other left one, or one adds or removes a note the other
@@ -12,38 +12,51 @@ use crate::undo_step::{UndoOrRedo, UndoStep};
 /// blocks. Every other step is whole, whatever else it changes, and stays.
 #[derive(Debug)]
 pub struct StepsLetGo {
-    way: UndoOrRedo,
+    undo_or_redo: UndoOrRedo,
     notes: HashSet<NoteId>,
     notes_added_or_removed: HashSet<NoteId>,
     blocks: HashSet<BlockId>,
     block_places_taken: HashSet<(NoteId, OrderKey)>,
-    block_counts: HashMap<NoteId, u64>,
+    note_block_counts: HashMap<NoteId, u64>,
 }
 
 impl StepsLetGo {
-    /// For the steps to make the `way` given once `note` is gone, when the notes hold as many blocks as
-    /// `block_counts` says.
-    pub fn once_gone(note: NoteId, way: UndoOrRedo, block_counts: &HashMap<NoteId, u64>) -> Self {
+    /// For the steps to undo or to redo once `note` is gone, when `note_block_counts` says how many blocks each note
+    /// still in the notebook holds. A note it does not name is taken to hold none.
+    pub fn once_gone(
+        note: NoteId,
+        undo_or_redo: UndoOrRedo,
+        note_block_counts: &HashMap<NoteId, u64>,
+    ) -> Self {
         Self {
-            way,
+            undo_or_redo,
             notes: HashSet::new(),
             notes_added_or_removed: HashSet::from([note]),
             blocks: HashSet::new(),
             block_places_taken: HashSet::new(),
-            block_counts: block_counts.clone(),
+            note_block_counts: note_block_counts.clone(),
         }
     }
 
-    /// Whether `step`, the next that would be made, goes.
-    pub fn takes(&mut self, step: &UndoStep) -> bool {
-        let counts_after = self.block_counts_after(step);
-        let goes = self.meets(step) || counts_after.is_none();
-        if goes {
+    /// The steps kept of `steps`, both from the next that would be made. `undo_step_of` gives the undo step of one.
+    pub fn steps_kept<Step>(
+        mut self,
+        steps: impl Iterator<Item = Step>,
+        undo_step_of: impl Fn(&Step) -> &UndoStep,
+    ) -> Vec<Step> {
+        steps
+            .filter(|step| self.keeps_next(undo_step_of(step)))
+            .collect()
+    }
+
+    fn keeps_next(&mut self, step: &UndoStep) -> bool {
+        let counts_after = (self.note_block_counts_after(step)).filter(|_| !self.meets(step));
+        let Some(counts_after) = counts_after else {
             self.let_go_of(step);
-        }
-        self.block_counts
-            .extend(counts_after.filter(|_| !goes).into_iter().flatten());
-        goes
+            return false;
+        };
+        self.note_block_counts.extend(counts_after);
+        true
     }
 
     fn meets(&self, step: &UndoStep) -> bool {
@@ -52,7 +65,7 @@ impl StepsLetGo {
         in_note_added_or_removed
             || (step.notes_added_or_removed()).any(|note| self.notes.contains(&note))
             || step.blocks().any(|block| self.blocks.contains(&block))
-            || (step.patch_to(self.way).block_places())
+            || (step.patch_to(self.undo_or_redo).block_places())
                 .any(|place| self.block_places_taken.contains(&place))
     }
 
@@ -62,19 +75,19 @@ impl StepsLetGo {
             .extend(step.notes_added_or_removed());
         self.blocks.extend(step.blocks());
         self.block_places_taken
-            .extend(step.patch_to(self.way.other()).block_places());
+            .extend(step.patch_to(self.undo_or_redo.reversed()).block_places());
     }
 
-    fn block_counts_after(&self, step: &UndoStep) -> Option<HashMap<NoteId, u64>> {
-        let made = step.patch_to(self.way);
+    fn note_block_counts_after(&self, step: &UndoStep) -> Option<HashMap<NoteId, u64>> {
+        let made = step.patch_to(self.undo_or_redo);
         let blocks_put = |put: &[NoteBlock], note: NoteId| {
             let of_note = put.iter().filter(|put| put.note == note).count();
             u64::try_from(of_note).unwrap_or(u64::MAX)
         };
-        let before = &step.patch_to(self.way.other()).put;
+        let before = &step.patch_to(self.undo_or_redo.reversed()).put;
         (step.notes().into_iter())
             .map(|note| {
-                let count = self.block_counts.get(&note).copied().unwrap_or(0);
+                let count = self.note_block_counts.get(&note).copied().unwrap_or(0);
                 let (put, taken) = (blocks_put(&made.put, note), blocks_put(before, note));
                 let after = count.saturating_add(put).saturating_sub(taken);
                 let empties = put < taken && after == 0 && !made.remove_notes.contains(&note);
