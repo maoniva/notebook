@@ -38,6 +38,7 @@ impl Step {
                 TouchStep::Finger { .. } | TouchStep::Tap(_) => true,
                 TouchStep::Pan { .. }
                 | TouchStep::ExpectHitKind(..)
+                | TouchStep::ExpectBarePaper(..)
                 | TouchStep::ExpectTextInputRequests(_) => false,
             },
             Self::Described(step) => match step {

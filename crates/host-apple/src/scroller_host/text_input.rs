@@ -116,6 +116,11 @@ impl<A: App> ScrollerHost<A> {
         self.app.hit_kind(point)
     }
 
+    /// Whether only paper lies under `point`, so that a press there may move the window.
+    pub fn is_bare_paper(&self, point: Point) -> bool {
+        self.app.is_bare_paper(point)
+    }
+
     /// How far from its start the app has the scroll view of the scroller the text input scrolls with, as
     /// [`Self::app_scroller_offset`] says, or 0 for text input that scrolls with none.
     pub fn text_input_scroller_offset(&self) -> f64 {

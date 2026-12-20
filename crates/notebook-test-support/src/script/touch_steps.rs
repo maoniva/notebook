@@ -20,6 +20,7 @@ pub enum TouchStep {
         movement: Vector,
     },
     ExpectHitKind(Point, HitKind),
+    ExpectBarePaper(Point, bool),
     ExpectTextInputRequests(Vec<String>),
 }
 
@@ -71,6 +72,18 @@ pub const TOUCH_STEPS: &[(&str, ReadStep)] = &[
         let at = point(values)?;
         let kind = values.one_of("text, control or background", HIT_KINDS)?;
         Ok(Step::Touch(TouchStep::ExpectHitKind(at, kind)))
+    }),
+    ("expect bare paper at", |values| {
+        Ok(Step::Touch(TouchStep::ExpectBarePaper(
+            point(values)?,
+            true,
+        )))
+    }),
+    ("expect no bare paper at", |values| {
+        Ok(Step::Touch(TouchStep::ExpectBarePaper(
+            point(values)?,
+            false,
+        )))
     }),
     (
         "expect text input requests",

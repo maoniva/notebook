@@ -9,8 +9,8 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
     NSApplicationTerminateReply, NSBackingStoreType, NSEvent, NSEventModifierFlags, NSEventType,
-    NSMenu, NSMenuItem, NSScreen, NSWindow, NSWindowDelegate, NSWindowOcclusionState,
-    NSWindowStyleMask, NSWindowTitleVisibility,
+    NSMenu, NSMenuItem, NSScreen, NSTitlebarSeparatorStyle, NSToolbar, NSWindow, NSWindowDelegate,
+    NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility, NSWindowToolbarStyle,
 };
 use objc2_foundation::{
     NSIntersectsRect, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
@@ -85,6 +85,23 @@ define_class!(
             self.note_occlusion();
         }
 
+        #[unsafe(method(windowWillEnterFullScreen:))]
+        fn window_will_enter_full_screen(&self, _notification: &NSNotification) {
+            if let Some(window) = self.ivars().window.get() {
+                window.setToolbar(None);
+            }
+        }
+
+        #[unsafe(method(windowDidExitFullScreen:))]
+        fn window_did_exit_full_screen(&self, _notification: &NSNotification) {
+            self.show_empty_window_toolbar_again();
+        }
+
+        #[unsafe(method(windowDidFailToEnterFullScreen:))]
+        fn window_did_fail_to_enter_full_screen(&self, _window: &NSWindow) {
+            self.show_empty_window_toolbar_again();
+        }
+
         #[unsafe(method(windowDidMove:))]
         fn window_did_move(&self, _notification: &NSNotification) {
             self.report_window_place();
@@ -135,6 +152,8 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
 
 /// A window with no title bar, whose content reaches its top, `size` points inside.
 ///
+/// Its empty toolbar gives it the larger corners of current Mac apps and moves its buttons in from them.
+///
 /// It is centred on the screen, or at the top left corner of the region `HOST_WINDOW_REGION` names and fitted into
 /// it, when it names one.
 #[must_use]
@@ -162,6 +181,7 @@ pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained
     window.setTitle(&NSString::from_str(title));
     window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
     window.setTitlebarAppearsTransparent(true);
+    show_empty_window_toolbar(&window, mtm);
     window.center();
     if let Some(region) = std::env::var(WINDOW_REGION_VARIABLE)
         .ok()
@@ -170,6 +190,14 @@ pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained
         place_in(&window, region, mtm);
     }
     window
+}
+
+fn show_empty_window_toolbar(window: &NSWindow, mtm: MainThreadMarker) {
+    let toolbar = NSToolbar::new(mtm);
+    toolbar.setAllowsUserCustomization(false);
+    window.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
+    window.setToolbarStyle(NSWindowToolbarStyle::Unified);
+    window.setToolbar(Some(&toolbar));
 }
 
 fn place_in(window: &NSWindow, region: ScreenRegion, mtm: MainThreadMarker) {
@@ -292,6 +320,12 @@ impl AppDelegate {
         tell_watcher(|watcher| watcher.window_opened(&window, &content_view.scroll_view()));
         let _ = self.ivars().window.set(window);
         let _ = self.ivars().content_view.set(content_view);
+    }
+
+    fn show_empty_window_toolbar_again(&self) {
+        if let Some(window) = self.ivars().window.get() {
+            show_empty_window_toolbar(window, self.mtm());
+        }
     }
 
     fn request_close(&self) {

@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use geometry::Size;
+use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, HostEvent, HostEventKind, Key, KeyEvent, KeyState, ModifierKey, Modifiers,
 };
@@ -250,6 +250,14 @@ fn a_dialog_with_a_field_settles_the_platform_s_paste_control_and_edit_menu_befo
         (EventOutcome::Handled, EventOutcome::Handled)
     );
     assert!(TAKEN.with_borrow(Vec::is_empty));
+}
+
+#[test]
+fn what_a_dialog_dims_around_its_panel_is_bare_paper_and_the_panel_is_not() {
+    let app = started();
+
+    assert!(app.is_bare_paper(Point::new(5.0, 5.0)));
+    assert!(!app.is_bare_paper(Point::new(250.0, 150.0)));
 }
 
 #[test]
