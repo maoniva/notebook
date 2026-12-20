@@ -65,5 +65,8 @@ press keys for delete backward
 expect note 1 blocks body "Packing", dash "Socks", body indent 1 "Wool"
 press keys for undo
 expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool"
+
+# The toolbar starts to fade at the first frame after the selection becomes a caret, and is gone by the last.
+refresh
 wait 400 ms
 refresh
