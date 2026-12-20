@@ -40,6 +40,7 @@ pub use panned_panes::PanesParts;
 pub use property::Property;
 pub use row_swipe::RowSwipe;
 pub use scrolled::{ScrollViewOptions, scroll_view};
+pub use sent::{Sent, SentMap};
 pub use still_views::StillViews;
 pub use store::{Store, StoreParts, store};
 pub use style::{Alignment, Direction, Length, Placing, Style};
