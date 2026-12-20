@@ -206,11 +206,12 @@ own result. It holds exactly what its view shows.
   anywhere else goes to the tree as before. Its views lie over the tree's: where they lie, no row of the tree is hovered
   or held, no panes take a finger and a scroll no view of the overlay takes is taken by nothing. Its scroll views are
   offered the events about the app and the host's scrollers beside the tree's, and moved on and drained with them, and a
-  finger one of them follows stays its own when it leaves the overlay's views. A press in it moves no focus and starts
-  no drag, and keys and text commands go past it, as Tab and the focus among its views are still to come
-  (`docs/not-yet.md`). A menu or a calendar passes on what it does not take, such as Backspace or a paste, so the views
-  and the shell under it may act on it (`docs/not-yet.md`). A dialog is
-  modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
+  finger one of them follows stays its own when it leaves the overlay's views. A press on a view of it that is a drag
+  handle starts its drag, which is followed and let go as one in the tree is, while a handle of the tree under it is
+  not looked for (#758). A press in it moves no focus, and keys and text commands go past it, as Tab and the focus
+  among its views are still to come (`docs/not-yet.md`). A menu or a calendar passes on what it does not take, such as
+  Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is modal: of
+  the events it is offered, it hands back to the host only a key that types text, for the host's text input,
   and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the
   control it names; a view that describes itself, such as the
   info sidebar's Note Actions button since #565, has its overlays described inside its own control. While an overlay

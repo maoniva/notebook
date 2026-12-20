@@ -1447,6 +1447,7 @@ dependencies = [
  "notebook-library",
  "notebook-model",
  "notebook-notes-sidebar",
+ "notebook-settings",
  "notebook-store",
  "notebook-sync-contract",
  "notebook-test-support",
