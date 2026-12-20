@@ -32,6 +32,10 @@ impl PlatformRequests {
     pub(super) fn change_window(&mut self, change: WindowChange) {
         self.window_changes.push(change);
     }
+
+    pub(super) fn fade_window_chrome(&mut self, opacity: f32) {
+        self.change_window(WindowChange::ChromeOpacity(opacity));
+    }
 }
 
 /// A change to the window that the app asked for, in points, which the caller makes to a window of its own and a host

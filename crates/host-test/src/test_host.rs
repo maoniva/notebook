@@ -470,16 +470,18 @@ impl<A: App> TestHost<A> {
             HostRequest::SetMinimumWindowSize(size) => self.keep_least_window_size(*size),
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
             HostRequest::SetMenuBar(menus) => self.menu_bar.clone_from(menus),
-            HostRequest::ShowEditMenu => {
-                assert!(
-                    matches!(
-                        self.state.abilities.edit_menu,
-                        host_contract::EditMenu::OnRequest(_)
-                    ),
-                    "the app asked for the platform's edit menu of a host that has none"
-                );
-                self.edit_menus_shown += 1;
-            }
+            HostRequest::ShowEditMenu => self.show_edit_menu(),
         }
+    }
+
+    fn show_edit_menu(&mut self) {
+        assert!(
+            matches!(
+                self.state.abilities.edit_menu,
+                host_contract::EditMenu::OnRequest(_)
+            ),
+            "the app asked for the platform's edit menu of a host that has none"
+        );
+        self.edit_menus_shown += 1;
     }
 }
