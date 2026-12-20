@@ -12,6 +12,7 @@ mod scroller;
 mod state;
 mod text_input;
 mod thread_waker;
+mod time_zone_offsets;
 mod utf16;
 mod window_place;
 
@@ -39,5 +40,6 @@ pub use text_input::{
     TextDirection, TextInputDocument, TextUnit, WritingDirection,
 };
 pub use thread_waker::ThreadWaker;
+pub use time_zone_offsets::{TimeZoneOffsetChange, TimeZoneOffsets};
 pub use utf16::{input_offset_from_utf16, utf16_from_input_offset};
 pub use window_place::{ScreenPosition, WindowPlace};

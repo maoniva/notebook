@@ -6,3 +6,4 @@ mod first_use;
 mod frame_log;
 mod thread_working_time;
 mod warm_up;
+mod zone_file;
