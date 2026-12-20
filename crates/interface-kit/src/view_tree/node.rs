@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{HitKind, HostRequest, HostState, HostTime};
+use host_contract::{HostRequest, HostState, HostTime};
 use part_timing::{time_part_and_its_steps, time_step};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
@@ -18,7 +18,7 @@ use crate::view_tree::leaf::{DrawContext, FrameValues, Leaf};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedFocus, DescribedPlace, Look, OnKey, OnPointer, OnSecondaryPress,
+    Clipping, DescribedFocus, DescribedPlace, HitAnswers, Look, OnKey, OnPointer, OnSecondaryPress,
     PasteControlLook, PressTaking, ShownWhen, View, ViewDescription, ViewMotion, ViewPressParts,
     VisitTiming,
 };
@@ -98,9 +98,7 @@ pub struct Node<A> {
     on_secondary_press: Option<OnSecondaryPress<A>>,
     description: Option<ViewDescription>,
     described_place: DescribedPlace,
-    hit_kind: Option<HitKind>,
-    hit_kind_throughout: Option<HitKind>,
-    bare_paper: bool,
+    hit: HitAnswers,
     reach: NodeReach,
     paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     shown_when: Option<ShownWhen<A>>,
@@ -295,9 +293,7 @@ impl<A: Clone + 'static> Node<A> {
             on_secondary_press: view.on_secondary_press,
             description: view.description,
             described_place: view.described_place,
-            hit_kind: view.hit_kind,
-            hit_kind_throughout: view.hit_kind_throughout,
-            bare_paper: view.bare_paper,
+            hit: view.hit,
             reach: NodeReach::new(view.out_of_reach),
             paste_control_look: view.paste_control_look,
             shown_when: view.shown_when,

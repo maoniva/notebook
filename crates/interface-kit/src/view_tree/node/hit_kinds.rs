@@ -18,8 +18,8 @@ impl<A: Clone + 'static> Node<A> {
                     .as_ref()
                     .and_then(|leaf| leaf.hit_kind(self.in_own_coordinates(point)))
             })
-            .or(self.hit_kind)
-            .map(|kind| self.hit_kind_throughout.unwrap_or(kind))
+            .or(self.hit.kind)
+            .map(|kind| self.hit.kind_throughout.unwrap_or(kind))
     }
 
     /// Whether the topmost view under `point` that says anything of it says only paper lies there.
@@ -38,16 +38,17 @@ impl<A: Clone + 'static> Node<A> {
             })
             .or_else(|| self.own_surface_is_bare_paper())
             .map(|bare| {
-                self.hit_kind_throughout
+                self.hit
+                    .kind_throughout
                     .map_or(bare, |kind| kind == HitKind::Background)
             })
     }
 
     fn own_surface_is_bare_paper(&self) -> Option<bool> {
-        if self.bare_paper {
+        if self.hit.bare_paper {
             return Some(true);
         }
-        if let Some(kind) = self.hit_kind {
+        if let Some(kind) = self.hit.kind {
             return Some(kind == HitKind::Background);
         }
         let takes_presses = self.press.is_some()

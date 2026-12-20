@@ -259,9 +259,7 @@ impl<B: 'static> View<B> {
                 .on_secondary_press
                 .map(|on_press| secondary_press_across(on_press, map)),
             description: self.description,
-            hit_kind: self.hit_kind,
-            hit_kind_throughout: self.hit_kind_throughout,
-            bare_paper: self.bare_paper,
+            hit: self.hit,
             out_of_reach: self.out_of_reach,
             paste_control_look: self.paste_control_look,
             shown_when: self

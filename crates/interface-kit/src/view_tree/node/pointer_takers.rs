@@ -41,7 +41,7 @@ impl<A: Clone + 'static> Node<A> {
         {
             return None;
         }
-        if self.hit_kind == Some(HitKind::Background) {
+        if self.hit.kind == Some(HitKind::Background) {
             return Some(false);
         }
         if let Some(taken) = self
@@ -54,7 +54,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         (self.press.is_some()
             || self.on_pointer.is_some()
-            || self.hit_kind.is_some()
+            || self.hit.kind.is_some()
             || self.leaf.as_ref().is_some_and(|leaf| {
                 leaf.takes_focus()
                     || (takers != PointerTakers::WithoutPointerLeaves && leaf.takes_pointer())
