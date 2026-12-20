@@ -222,7 +222,7 @@ fn what_is_drawn_on_the_strip_runs_only_when_a_source_changes_counted_by_the_app
         [
             "covered top fade",
             "strip bottom fade",
-            "strip backing",
+            "strip paper",
             "strip list fades",
         ],
         |host| {
@@ -238,7 +238,7 @@ fn what_is_drawn_on_the_strip_runs_only_when_a_source_changes_counted_by_the_app
         [
             ("covered top fade", [Some(1), Some(1), Some(2)]),
             ("strip bottom fade", [Some(1), Some(1), Some(2)]),
-            ("strip backing", [Some(1), Some(1), Some(2)]),
+            ("strip paper", [Some(1), Some(1), Some(2)]),
             ("strip list fades", [Some(1), Some(1), Some(2)]),
         ]
     );

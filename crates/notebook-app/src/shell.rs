@@ -87,7 +87,7 @@ pub use notebook_view_events::is_taken_by_the_app;
 use notebook_view_scrolling::NotebookViewScrolling;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
-pub use sidebar_strip::{STRIP_SHARES, StripBottomFade, strip_backing};
+pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
 pub use strip_list_fades::StripListFades;
@@ -320,6 +320,7 @@ impl NotebookShell {
             self.lay_out_anew(viewport_anchor);
             self.note_text_column_laid_out(state);
         }
+        self.follow_appearance(before, state);
         self.follow_keyboard(before, state);
         self.requests.push(HostRequest::Frame);
     }

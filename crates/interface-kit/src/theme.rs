@@ -55,8 +55,8 @@ pub struct Theme {
     pub panel_spring: SpringTimes,
     /// How a value let go with a speed slows down to rest, as a fling on a platform's scroller does.
     pub coast: CoastTimes,
-    /// The hairline along a sidebar's inner edge.
-    pub pane_border: Colour,
+    /// The fill of a list's marked row: about halfway between the paper and the hovered fill, opaque.
+    pub marked_row_fill: Colour,
     /// Words a person reads beside the main ones: a list row's second line.
     pub secondary_ink: Colour,
     /// How long a list takes to scroll a row into view, in milliseconds, easing out as a cubic.
@@ -135,8 +135,6 @@ pub struct ControlSizes {
     pub bar_edge_room: u16,
     /// How wide the place that drags a sidebar's inner edge is, centred on the edge.
     pub sidebar_edge_handle_width: u16,
-    /// How thick the hairline along a sidebar's inner edge is.
-    pub sidebar_hairline_width: u16,
     /// How wide the button that opens a sidebar is.
     pub sidebar_button_width: u16,
     /// How tall the button that opens a sidebar is.
@@ -168,7 +166,7 @@ pub struct ControlSizes {
     pub list_line_top: u16,
     /// The room between a row's first line and its second.
     pub list_line_gap: u16,
-    /// The radius of the corners of the border around a list's marked row.
+    /// The radius of the continuous corners of a list's marked row.
     pub list_marked_corner_radius: u16,
     /// The width and height of a list row's action that always shows.
     pub list_action_size: u16,
@@ -368,12 +366,7 @@ impl Theme {
         coast: CoastTimes {
             time_constant_millis: 325,
         },
-        pane_border: Colour {
-            red: 0,
-            green: 0,
-            blue: 0,
-            alpha: 18,
-        },
+        marked_row_fill: Colour::opaque(248, 247, 245),
         secondary_ink: with_alpha(LIGHT_INK, 128),
         list_reveal_millis: 180,
         row_return_spring: SpringTimes {
@@ -426,12 +419,7 @@ impl Theme {
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),
         label_highlight: Colour::opaque(94, 80, 24),
-        pane_border: Colour {
-            red: 255,
-            green: 255,
-            blue: 255,
-            alpha: 61,
-        },
+        marked_row_fill: Colour::opaque(22, 21, 19),
         secondary_ink: with_alpha(DARK_INK, 128),
         panel_fill: Colour::opaque(28, 27, 24),
         destructive: Colour::opaque(255, 105, 97),

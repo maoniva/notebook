@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayList};
+use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
@@ -30,7 +30,6 @@ pub struct NoteListLook {
     pub(super) region: Option<Rect>,
     pub(super) rooms: ListRooms,
     pub(super) theme: Theme,
-    pub(super) paper: Colour,
     pub(super) swipes: bool,
     pub(super) searched: bool,
     pub(super) found_gone: Vec<NoteId>,
@@ -51,7 +50,6 @@ impl NoteListLook {
                 below: 0.0,
             },
             theme: *theme,
-            paper: Colour::opaque(255, 255, 255),
             swipes: false,
             searched: false,
             found_gone: Vec::new(),
@@ -179,7 +177,6 @@ struct RowShown {
     row: NoteRow,
     marked: bool,
     theme: Theme,
-    paper: Colour,
 }
 
 pub(super) fn note_row<A: Clone + 'static>(
@@ -193,7 +190,6 @@ pub(super) fn note_row<A: Clone + 'static>(
         row: data.get(),
         marked: marked.get() == Some(key),
         theme: look.with(|look| look.theme),
-        paper: look.with(|look| look.paper),
     });
     column((
         action_slot(data, props, key, ActionSlot::Always(0)),
@@ -239,8 +235,6 @@ fn draw_note_row(shown: &RowShown, context: &DrawContext, display_list: &mut Dis
         lines: shown.row.lines(),
         marked: shown.marked,
         hovered: context.hovered(),
-        trailing_beyond: f32::from(shown.theme.sizes.list_side_inset),
-        paper: shown.paper,
         theme: &shown.theme,
     }
     .draw(context.size(), display_list);

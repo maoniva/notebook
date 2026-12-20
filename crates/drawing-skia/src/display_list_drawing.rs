@@ -58,6 +58,9 @@ fn draw_items(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, display_li
             } => {
                 canvas.draw_path(&skia_path(path), &stroke_paint(*width, *colour));
             }
+            DisplayItem::FillPath { path, colour } => {
+                canvas.draw_path(&skia_path(path), &fill_paint(*colour));
+            }
             DisplayItem::Clip {
                 rect,
                 corner_radius,

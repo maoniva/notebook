@@ -1,12 +1,12 @@
-use drawing::{
-    Colour, DisplayItem, DisplayList, GlyphRun, Group, Path, PathStep, RoundedRectShadow,
-};
-use geometry::{Point, Rect, Size, Vector};
+use drawing::{Colour, DisplayItem, DisplayList, GlyphRun, Path, PathStep, RoundedRectShadow};
+use geometry::{Point, Rect, Size};
 use host_contract::Frame;
 
 use crate::drawn_items::font_tables::{FontTables, GlyphBox};
+use crate::drawn_items::placing::Placing;
 
 mod font_tables;
+mod placing;
 mod rows_drawn;
 
 pub use rows_drawn::{DrawnRow, first_row_drawn};
@@ -20,7 +20,8 @@ pub struct DrawnItem {
     /// Its colour, with the opacity of every fade around it multiplied into its alpha.
     pub colour: Colour,
     /// The rectangle it covers, cut to the clips around it: a fill's or a rounded rectangle's own rectangle, the
-    /// rectangle that casts a shadow, a stroke's points widened by half its pen, and a glyph run's ink.
+    /// rectangle that casts a shadow, a stroke's points widened by half its pen, a filled path's points, and a glyph
+    /// run's ink.
     pub bounds: Rect,
 }
 
@@ -52,6 +53,8 @@ pub enum DrawnShape {
         /// How wide the pen is.
         width: f32,
     },
+    /// All a path encloses, filled with one colour.
+    FilledPath,
     /// Glyphs from one font.
     Text(DrawnText),
 }
@@ -228,149 +231,6 @@ fn read_laid_out(list: &DisplayList, placing: Placing, items: &mut Vec<DrawnItem
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Placing {
-    factor: f32,
-    turned: bool,
-    turn_cos: f32,
-    turn_sin: f32,
-    offset_after_turn_and_factor: Point,
-    clip: Rect,
-    opacity: u8,
-}
-
-impl Placing {
-    const fn app_area(area: Rect) -> Self {
-        Self {
-            factor: 1.0,
-            turned: false,
-            turn_cos: 1.0,
-            turn_sin: 0.0,
-            offset_after_turn_and_factor: Point::new(0.0, 0.0),
-            clip: area,
-            opacity: u8::MAX,
-        }
-    }
-
-    fn turned_scaled(&self, point: Point) -> Point {
-        let turned = turned_about_origin(point, self.turn_cos, self.turn_sin);
-        Point::new(turned.x * self.factor, turned.y * self.factor)
-    }
-
-    fn point(&self, point: Point) -> Point {
-        if !self.turned {
-            return Point::new(
-                point
-                    .x
-                    .mul_add(self.factor, self.offset_after_turn_and_factor.x),
-                point
-                    .y
-                    .mul_add(self.factor, self.offset_after_turn_and_factor.y),
-            );
-        }
-        let turned = self.turned_scaled(point);
-        Point::new(
-            turned.x + self.offset_after_turn_and_factor.x,
-            turned.y + self.offset_after_turn_and_factor.y,
-        )
-    }
-
-    fn rect(&self, rect: Rect) -> Rect {
-        if !self.turned {
-            return Rect::new(
-                self.point(rect.origin),
-                Size::new(
-                    rect.size.width * self.factor,
-                    rect.size.height * self.factor,
-                ),
-            );
-        }
-        let Rect { origin, size } = rect;
-        let corners = [
-            origin,
-            Point::new(origin.x + size.width, origin.y),
-            Point::new(origin.x, origin.y + size.height),
-            Point::new(origin.x + size.width, origin.y + size.height),
-        ];
-        let placed = corners.map(|corner| self.point(corner));
-        let left = placed.iter().map(|point| point.x).fold(f32::MAX, f32::min);
-        let right = placed.iter().map(|point| point.x).fold(f32::MIN, f32::max);
-        let top = placed.iter().map(|point| point.y).fold(f32::MAX, f32::min);
-        let bottom = placed.iter().map(|point| point.y).fold(f32::MIN, f32::max);
-        Rect::new(Point::new(left, top), Size::new(right - left, bottom - top))
-    }
-
-    fn length(&self, length: f32) -> f32 {
-        length * self.factor
-    }
-
-    fn moved(self, offset: Vector) -> Self {
-        Self {
-            offset_after_turn_and_factor: self.point(Point::new(offset.x, offset.y)),
-            ..self
-        }
-    }
-
-    fn grouped(self, group: &Group) -> Self {
-        let Group { scaling, turn, .. } = group;
-        let (turn_sin, turn_cos) = if turn.is_none() {
-            (0.0, 1.0)
-        } else {
-            turn.degrees.to_radians().sin_cos()
-        };
-        let turned_about = turned_about_origin(turn.about, turn_cos, turn_sin);
-        let about = scaling.about;
-        let in_group = Point::new(
-            scaling.factor.mul_add(
-                turn.about.x - turned_about.x,
-                about.x.mul_add(1.0 - scaling.factor, group.offset.x),
-            ),
-            scaling.factor.mul_add(
-                turn.about.y - turned_about.y,
-                about.y.mul_add(1.0 - scaling.factor, group.offset.y),
-            ),
-        );
-        Self {
-            factor: self.factor * scaling.factor,
-            turned: self.turned || !turn.is_none(),
-            turn_cos: self.turn_cos.mul_add(turn_cos, -(self.turn_sin * turn_sin)),
-            turn_sin: self.turn_sin.mul_add(turn_cos, self.turn_cos * turn_sin),
-            offset_after_turn_and_factor: self.point(in_group),
-            opacity: faded_alpha(self.opacity, group.opacity),
-            ..self
-        }
-    }
-
-    fn clipped(self, rect: Rect) -> Option<Self> {
-        let clip = self.clip.overlap(self.rect(rect))?;
-        Some(Self { clip, ..self })
-    }
-
-    fn drawn(&self, shape: DrawnShape, colour: Colour, bounds: Rect) -> Option<DrawnItem> {
-        let alpha = faded_alpha(colour.alpha, self.opacity);
-        if alpha == 0 {
-            return None;
-        }
-        Some(DrawnItem {
-            shape,
-            colour: Colour { alpha, ..colour },
-            bounds: self.clip.overlap(bounds)?,
-        })
-    }
-}
-
-fn turned_about_origin(point: Point, turn_cos: f32, turn_sin: f32) -> Point {
-    Point::new(
-        point.x.mul_add(turn_cos, -(point.y * turn_sin)),
-        point.x.mul_add(turn_sin, point.y * turn_cos),
-    )
-}
-
-fn faded_alpha(alpha: u8, opacity: u8) -> u8 {
-    let faded = (u16::from(alpha) * u16::from(opacity) + 127) / 255;
-    u8::try_from(faded).unwrap_or(u8::MAX)
-}
-
 fn read_list(list: &DisplayList, placing: Placing, items: &mut Vec<DrawnItem>) {
     for item in list.items() {
         match item {
@@ -417,7 +277,12 @@ fn read_item(item: &DisplayItem, placing: &Placing) -> Option<DrawnItem> {
                 width: placing.length(*width),
             },
             *colour,
-            placing.rect(stroke_bounds(path, *width)?),
+            placing.rect(path_bounds(path, *width)?),
+        ),
+        DisplayItem::FillPath { path, colour } => (
+            DrawnShape::FilledPath,
+            *colour,
+            placing.rect(path_bounds(path, 0.0)?),
         ),
         DisplayItem::GlyphRun(run) => read_glyph_run(run, placing)?,
         DisplayItem::Clip { .. } | DisplayItem::Group(_) | DisplayItem::PlatformViewSlot(_) => {
@@ -439,16 +304,16 @@ fn read_shadow(shadow: &RoundedRectShadow, placing: &Placing) -> (DrawnShape, Co
     )
 }
 
-fn stroke_bounds(path: &Path, width: f32) -> Option<Rect> {
+fn path_bounds(path: &Path, pen_width: f32) -> Option<Rect> {
     let points = path.steps().iter().flat_map(|step| match *step {
         PathStep::MoveTo(point) | PathStep::LineTo(point) => vec![point],
         PathStep::CubicTo(first, second, last) => vec![first, second, last],
     });
-    let reach = width / 2.0;
+    let reach = pen_width / 2.0;
     bounding_box(points.map(|point| {
         Rect::new(
             Point::new(point.x - reach, point.y - reach),
-            Size::new(width, width),
+            Size::new(pen_width, pen_width),
         )
     }))
 }

@@ -14,7 +14,7 @@ pub struct ChromeShowing {
 /// A part of the chrome that fades as one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ChromeRegion {
-    /// A sidebar, with its header and its hairline.
+    /// A sidebar, with its header.
     Sidebar(Sidebar),
     /// The button that opens and closes a sidebar.
     SidebarButton(Sidebar),

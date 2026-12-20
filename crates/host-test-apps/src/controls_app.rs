@@ -28,7 +28,7 @@ pub const LIST_PAGE_ROWS_PINNED_EVERY: usize = 5;
 /// How many rows the list page's list has.
 pub const LIST_PAGE_ROWS: usize = 40;
 
-/// How wide the list page's list is, from the app area's left edge, with a hairline at its right edge.
+/// How wide the list page's list is, from the app area's left edge.
 pub const LIST_PAGE_WIDTH: f32 = 260.0;
 
 /// The room the list page's list keeps clear above its first row and below its last.

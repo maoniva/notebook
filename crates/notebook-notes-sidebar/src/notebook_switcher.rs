@@ -97,6 +97,11 @@ impl NotebookSwitcher {
         Self { theme, shown: None }
     }
 
+    /// Draws it in `theme` from now on, laid out as before: a theme of another appearance, with the same sizes.
+    pub const fn set_theme(&mut self, theme: Theme) {
+        self.theme = theme;
+    }
+
     /// Puts it at the foot of the notes sidebar as `place` says, laying out its words when they changed.
     pub fn place(&mut self, place: SwitcherPlace<'_>, fonts: &mut Fonts) {
         let content = place.content;
