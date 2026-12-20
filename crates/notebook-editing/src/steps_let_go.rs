@@ -4,12 +4,12 @@ use notebook_model::{BlockId, NoteBlock, NoteId, OrderKey};
 
 use crate::undo_step::{UndoOrRedo, UndoStep};
 
-/// Lets go of the steps that can no longer be made once a note is gone.
+/// Lets go of the steps that can no longer be made once a note is gone, or another device changed the notes.
 ///
-/// A step that changes the note goes, and so does each one that would be made after it that meets a step let go of:
+/// A step that changes a note that is gone goes, and so does each one that would be made after it that meets a step let go of:
 /// both change the same block, one puts a block where the other left one, or one adds or removes a note the other
-/// changes. A step that would leave a note with no block goes too, as when a step let go of removed the note's other
-/// blocks. Every other step is whole, whatever else it changes, and stays.
+/// changes. A step that would leave a note with no block goes too, as when a step let go of, or another
+/// device, removed the note's other blocks. Every other step is whole, whatever else it changes, and stays.
 #[derive(Debug)]
 pub struct StepsLetGo {
     undo_or_redo: UndoOrRedo,
@@ -21,20 +21,43 @@ pub struct StepsLetGo {
 }
 
 impl StepsLetGo {
-    /// For the steps to undo or to redo once `note` is gone, when `note_block_counts` says how many blocks each note
-    /// still in the notebook holds. A note it does not name is taken to hold none.
-    pub fn once_gone(
-        note: NoteId,
+    /// For the steps to undo or to redo when `note_block_counts` says how many blocks each note in the notebook holds.
+    /// A note it does not name is taken to hold none.
+    pub fn with_note_block_counts(
         undo_or_redo: UndoOrRedo,
         note_block_counts: &HashMap<NoteId, u64>,
     ) -> Self {
         Self {
             undo_or_redo,
             notes: HashSet::new(),
-            notes_added_or_removed: HashSet::from([note]),
+            notes_added_or_removed: HashSet::new(),
             blocks: HashSet::new(),
             block_places_taken: HashSet::new(),
             note_block_counts: note_block_counts.clone(),
+        }
+    }
+
+    /// For the steps to undo or to redo once `note` is gone, when `note_block_counts` says how many blocks each note
+    /// still in the notebook holds, as [`StepsLetGo::with_note_block_counts`] takes them.
+    pub fn once_gone(
+        note: NoteId,
+        undo_or_redo: UndoOrRedo,
+        note_block_counts: &HashMap<NoteId, u64>,
+    ) -> Self {
+        Self {
+            notes_added_or_removed: HashSet::from([note]),
+            ..Self::with_note_block_counts(undo_or_redo, note_block_counts)
+        }
+    }
+
+    /// For the steps to redo once `latest`, a step that can be undone, no longer stands, when `note_block_counts` says
+    /// how many blocks each note holds while it does.
+    pub fn redo_before(latest: &UndoStep, note_block_counts: &HashMap<NoteId, u64>) -> Self {
+        let mut before = Self::with_note_block_counts(UndoOrRedo::Undo, note_block_counts);
+        before.keeps_next(latest);
+        Self {
+            undo_or_redo: UndoOrRedo::Redo,
+            ..before
         }
     }
 

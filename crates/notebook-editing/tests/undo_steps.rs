@@ -77,9 +77,13 @@ fn a_remote_change_that_takes_a_note_away_cuts_the_steps_that_change_it() {
     let blocks_now = blocks(&[written((1, 1, 0x10), BODY, "ab")]);
     steps.record(typed_at_end(&blocks_now, "c"), StepJoining::Alone, at(0));
 
-    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[note(2)]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Removed(id(2))],
+        &[note(2)],
+        &HashMap::from([(note(1), 1)]),
+    );
     let kept = steps.step_to_undo().is_some();
-    steps.cut_at_remote_change(&[], &[note(1)]);
+    steps.cut_at_remote_change(&[], &[note(1)], &HashMap::new());
 
     assert!(kept);
     assert_eq!(steps.step_to_undo(), None);
@@ -150,7 +154,11 @@ fn a_remote_change_cuts_the_undo_step_that_names_its_block_and_every_older_one()
         );
     }
 
-    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Removed(id(2))],
+        &[],
+        &HashMap::from([(note(1), 2)]),
+    );
 
     assert_eq!(steps_to_undo(&mut steps), [[(id(3), "cz".to_owned())]]);
 }
@@ -170,7 +178,11 @@ fn a_remote_change_cuts_the_redo_step_that_names_its_block_and_every_later_one()
         steps.undone();
     }
 
-    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Removed(id(2))],
+        &[],
+        &HashMap::from([(note(1), 2)]),
+    );
 
     assert_eq!(steps_to_redo(&mut steps), [[(id(1), "ax".to_owned())]]);
 }
@@ -186,7 +198,11 @@ fn typing_after_a_remote_change_s_cut_starts_a_new_undo_step() {
         at(0),
     );
 
-    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Removed(id(2))],
+        &[],
+        &HashMap::from([(note(1), 2)]),
+    );
     steps.record(
         typed_in(&mut blocks_now, 1, "w"),
         StepJoining::Typing,
@@ -354,7 +370,11 @@ fn a_remote_change_cuts_the_redo_that_a_cancelled_step_would_bring_back() {
     steps.undone();
     steps.record(changed(1, "", "x"), StepJoining::Typing, at(0));
 
-    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Removed(id(2))],
+        &[],
+        &HashMap::from([(note(1), 1)]),
+    );
     steps.record(changed(1, "x", ""), StepJoining::Deleting, at(0));
 
     assert_eq!(steps.step_to_undo(), None);
@@ -369,14 +389,22 @@ fn a_remote_change_that_leaves_a_block_as_the_steps_left_it_cuts_nothing() {
     steps.record(changed(1, "a", "b"), StepJoining::Alone, at(0));
     steps.undone();
 
-    steps.cut_at_remote_change(&[WrittenBlock::Put(&here[0])], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Put(&here[0])],
+        &[],
+        &HashMap::from([(note(1), 1)]),
+    );
     let kept = (
         steps.step_to_undo().is_some(),
         steps.step_to_redo().is_some(),
     );
     steps.undone();
     let emptied = changed(1, "a", "").patch.put;
-    steps.cut_at_remote_change(&[WrittenBlock::Put(&emptied[0])], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Put(&emptied[0])],
+        &[],
+        &HashMap::from([(note(1), 1)]),
+    );
 
     assert_eq!(kept, (true, true));
     assert_eq!(steps_to_redo(&mut steps).len(), 2);
@@ -390,10 +418,41 @@ fn a_remote_change_that_leaves_a_block_as_it_is_keeps_the_redo_a_cancelled_step_
     steps.undone();
     steps.record(changed(1, "", "x"), StepJoining::Typing, at(0));
 
-    steps.cut_at_remote_change(&[WrittenBlock::Put(&here[0])], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Put(&here[0])],
+        &[],
+        &HashMap::from([(note(1), 2)]),
+    );
     steps.record(changed(1, "x", ""), StepJoining::Deleting, at(0));
 
     assert_eq!(steps_to_redo(&mut steps), [[(id(2), "b".to_owned())]]);
+}
+
+fn in_note_2(mut planned: PlannedEdit) -> PlannedEdit {
+    planned.patch.put[0].note = note(2);
+    planned.inverse.put[0].note = note(2);
+    planned
+}
+
+#[test]
+fn a_remote_change_lets_go_of_the_redo_a_cancelled_step_brings_back_that_would_empty_a_note() {
+    let redo_kept_with_blocks_left = |blocks_left: u64| {
+        let mut steps = UndoSteps::default();
+        let eggs = blocks(&[written((1, 1, 0x10), BODY, "Eggs")]);
+        recorded_on(&mut steps, &[], &eggs);
+        steps.undone();
+        steps.record(in_note_2(changed(3, "", "x")), StepJoining::Typing, at(0));
+        steps.cut_at_remote_change(
+            &[WrittenBlock::Removed(id(2))],
+            &[],
+            &HashMap::from([(note(1), blocks_left), (note(2), 1)]),
+        );
+        steps.record(in_note_2(changed(3, "x", "")), StepJoining::Deleting, at(0));
+        steps.step_to_redo().is_some()
+    };
+
+    assert!(redo_kept_with_blocks_left(2));
+    assert!(!redo_kept_with_blocks_left(1));
 }
 
 #[test]
@@ -527,9 +586,17 @@ fn a_block_another_device_puts_in_a_note_made_here_cuts_the_step_that_made_it() 
     let elsewhere = blocks(&[written((1, 5, 0x50), BODY, "c")]);
     let in_the_note = blocks(&[written((2, 6, 0x60), BODY, "d")]);
 
-    steps.cut_at_remote_change(&[WrittenBlock::Put(&elsewhere[0])], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Put(&elsewhere[0])],
+        &[],
+        &HashMap::from([(note(1), 2), (note(2), 1)]),
+    );
     let kept = steps.step_to_undo().is_some();
-    steps.cut_at_remote_change(&[WrittenBlock::Put(&in_the_note[0])], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Put(&in_the_note[0])],
+        &[],
+        &HashMap::from([(note(1), 2), (note(2), 2)]),
+    );
 
     assert!(kept);
     assert_eq!(steps.step_to_undo(), None);
@@ -648,7 +715,11 @@ fn a_step_that_puts_a_block_back_where_a_forgotten_step_freed_the_place_is_kept(
         written((2, 3, 0x10), BODY, "Tea"),
     ]);
     recorded_on(&mut steps, &[], &eggs);
-    steps.cut_at_remote_change(&[WrittenBlock::Put(&milk_from_another_device[0])], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Put(&milk_from_another_device[0])],
+        &[],
+        &HashMap::from([(note(1), 1)]),
+    );
     recorded_on(&mut steps, &[], &milk_and_tea);
 
     steps.forget_note(note(2), &HashMap::from([(note(1), 1)]));
@@ -672,7 +743,11 @@ fn a_character_typed_and_deleted_leaves_no_step_though_a_remote_change_cut_an_ol
     let mut steps = UndoSteps::default();
     steps.record(changed(2, "", "b"), StepJoining::Alone, at(0));
     steps.record(changed(1, "", "a"), StepJoining::Typing, at(0));
-    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[]);
+    steps.cut_at_remote_change(
+        &[WrittenBlock::Removed(id(2))],
+        &[],
+        &HashMap::from([(note(1), 1)]),
+    );
     steps.record(changed(1, "a", ""), StepJoining::Deleting, at(600));
 
     assert_eq!(steps.step_to_undo(), None);
@@ -682,10 +757,7 @@ fn a_character_typed_and_deleted_leaves_no_step_though_a_remote_change_cut_an_ol
 fn a_character_typed_and_deleted_leaves_no_step_though_a_later_step_was_forgotten_with_its_note() {
     let mut steps = UndoSteps::default();
     steps.record(changed(1, "", "a"), StepJoining::Typing, at(0));
-    let mut in_another_note = changed(2, "", "b");
-    in_another_note.patch.put[0].note = note(2);
-    in_another_note.inverse.put[0].note = note(2);
-    steps.record(in_another_note, StepJoining::Alone, at(0));
+    steps.record(in_note_2(changed(2, "", "b")), StepJoining::Alone, at(0));
     steps.forget_note(note(2), &HashMap::from([(note(1), 1)]));
     steps.record(changed(1, "a", ""), StepJoining::Deleting, at(600));
 

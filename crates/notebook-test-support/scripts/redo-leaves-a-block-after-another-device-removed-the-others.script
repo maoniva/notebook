@@ -1,0 +1,62 @@
+# A deletion across two notes is undone, and another device then removes the one block the deletion had left in
+# the second note. The deletion is let go of, so Redo leaves that note its block, and what is typed afterwards is saved.
+
+devices A B
+note
+  body "Tea"
+note
+  body "Eggs"
+  body "Milk"
+note
+  body "Bread"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: press keys for move to notebook start
+on A: press keys for move right
+on A: press keys for extend selection down
+on A: press keys for extend selection down
+on A: press keys for extend selection to line start
+on A: press keys for delete backward
+on A: expect note 1 blocks body "T"
+on A: expect note 2 blocks body "Milk"
+on A: press keys for undo
+on A: expect note 1 blocks body "Tea"
+on A: expect note 2 blocks body "Eggs", body "Milk"
+on A: wait 800 ms
+sync all
+on A: refresh
+on B: refresh
+on B: press keys for move to notebook end
+on B: press keys for move up
+on B: press keys for move up
+on B: press keys for move to line end
+on B: press keys for extend selection down
+on B: press keys for extend selection down
+on B: press keys for extend selection to line start
+on B: expect selection from note 2 block 1 offset 4 to note 3 block 1 offset 0
+on B: press keys for delete backward
+on B: expect note 2 blocks body "Eggs"
+on B: expect note 3 blocks body "Bread"
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 2 blocks body "Eggs"
+
+on A: press keys for redo
+on A: expect note 1 blocks body "Tea"
+on A: expect note 2 blocks body "Eggs"
+on A: press keys for move to notebook end
+on A: press keys for move up
+on A: press keys for move to line end
+on A: type " and milk"
+on A: expect note 2 blocks body "Eggs and milk"
+on A: wait 1000 ms
+
+on A: launch again
+on A: refresh
+on A: expect note 2 blocks body "Eggs and milk"
+on B: refresh
