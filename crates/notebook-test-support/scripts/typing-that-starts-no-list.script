@@ -1,6 +1,6 @@
 # A list marker and a space typed stay text in a heading, in a list item and away from the block's start, and so does
 # a number other than 1. A marker an input method composes stays text too, also once a commit ends the composition,
-# and so does a pasted one. A full stop and a space the platform puts in for two spaces typed after "1" start none.
+# and so does a pasted one.
 
 note
   large heading ""
@@ -34,12 +34,6 @@ expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", bod
 press keys for delete to line start
 type " - "
 expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", body "Milk - ", body " - "
-press keys for delete to line start
-
-# The platform's full stop for two spaces.
-type "1 "
-input method replaces 21 to 22 with ". "
-expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", body "Milk - ", body "1. "
 press keys for delete to line start
 
 # While composing.

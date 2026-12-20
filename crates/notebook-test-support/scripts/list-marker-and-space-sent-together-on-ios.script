@@ -32,6 +32,14 @@ press keys for undo
 press keys for undo
 expect note 1 blocks body "Milk"
 
+# The full stop the platform puts in for two spaces typed after "1" starts no list.
+input method commits "1"
+input method commits " "
+input method replaces 1 to 2 with ". "
+expect note 1 blocks body "1. Milk"
+press keys for delete to line start
+expect note 1 blocks body "Milk"
+
 # What is typed before the next frame goes in the list item.
 input method commits "- "
 input method commits "J"
