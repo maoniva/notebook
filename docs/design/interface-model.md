@@ -107,6 +107,8 @@ impl InterfaceModel {
 pub trait LoadedNotebook {
     /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
     fn run(&self) -> LoadedRun<'_>;
+    /// The list numbering in force before the first block of `run`, counted from the blocks above it.
+    fn list_numbering_before_run(&self) -> ListNumbering;
     /// The loaded blocks that are laid out, as moving the caret sees them.
     fn caret_blocks(&self) -> Vec<CaretBlock<'_>>;
     /// The notebook's notes in order, each with its block count.

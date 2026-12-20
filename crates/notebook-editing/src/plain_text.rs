@@ -1,11 +1,13 @@
-use notebook_model::{Block, Fragment, FragmentBlock, Indent, Kind};
+use notebook_model::{Block, Fragment, FragmentBlock, Indent, Kind, ListNumbering, Selection};
+
+use crate::edit::{LoadedRun, Refusal};
+use crate::fragments::{lift_fragment, selection_in_order};
 
 const TAB: char = '\t';
 
-const LIST_HEADS_WRITTEN: [(Kind, &str); 5] = [
+const UNNUMBERED_HEADS_WRITTEN: [(Kind, &str); 4] = [
     (Kind::Bullet, "• "),
     (Kind::Dash, "- "),
-    (Kind::Numbered, "1. "),
     (Kind::Checkbox { checked: false }, "[ ] "),
     (Kind::Checkbox { checked: true }, "[x] "),
 ];
@@ -18,32 +20,62 @@ const LIST_HEADS_READ: [(&str, Kind); 5] = [
     ("[x] ", Kind::Checkbox { checked: true }),
 ];
 
-/// The plain text written beside a fragment for other apps.
+/// The plain text written beside the fragment `selection` covers in the loaded blocks of `run`, for other apps.
 ///
-/// A fragment of one block is its text alone, so copying part of a block gives just that text. A fragment of more
-/// blocks is one line for each block, with a line break between each two: a tab for each step of the block's
-/// indent, then for a list item its head, `• ` for a bullet, `- ` for a dash, `1. ` for a numbered item, and `[ ] ` or
-/// `[x] ` for a checkbox list item, unchecked or checked, then its text. Headings and body text have no head, and
-/// formats are not written.
-#[must_use]
-pub fn fragment_plain_text(fragment: &Fragment) -> String {
-    match fragment.blocks() {
-        [block] => block.text().to_owned(),
-        blocks => blocks
-            .iter()
-            .map(plain_text_line)
-            .collect::<Vec<_>>()
-            .join("\n"),
+/// Part of one block is its text alone, so copying part of a block gives just that text. More blocks are one line for
+/// each block, with a line break between each two: a tab for each step of the block's indent, then for a list item its
+/// head, `• ` for a bullet, `- ` for a dash, its number and `. ` for a numbered item, and `[ ] ` or `[x] ` for a
+/// checkbox list item, unchecked or checked, then its text. Headings and body text have no head, and formats are not
+/// written.
+///
+/// A numbered item's number is the one drawn beside it, counted on from `numbering_before_run`, the list numbering in
+/// force before the first block of `run`.
+///
+/// # Errors
+///
+/// Returns what [`lift_fragment`] does for the same selection.
+pub fn selection_plain_text(
+    run: LoadedRun<'_>,
+    selection: Selection,
+    mut numbering_before_run: ListNumbering,
+) -> Result<String, Refusal> {
+    let fragment = lift_fragment(run, selection)?;
+    if let [block] = fragment.blocks() {
+        return Ok(block.text().to_owned());
     }
+    let (start, _) = selection_in_order(run, selection)?;
+    let list_numbers = run
+        .blocks
+        .iter()
+        .map(|note_block| {
+            let list_number = numbering_before_run.number(note_block.note, &note_block.block);
+            (note_block.block.id(), list_number)
+        })
+        .skip_while(|(block, _)| *block != start.block)
+        .map(|(_, list_number)| list_number);
+    Ok(fragment
+        .blocks()
+        .iter()
+        .zip(list_numbers)
+        .map(|(block, list_number)| plain_text_line(block, list_number))
+        .collect::<Vec<_>>()
+        .join("\n"))
 }
 
-fn plain_text_line(block: &FragmentBlock) -> String {
+fn plain_text_line(block: &FragmentBlock, list_number: Option<u32>) -> String {
     let tabs = TAB.to_string().repeat(usize::from(block.indent().get()));
-    let head = LIST_HEADS_WRITTEN
-        .iter()
-        .find(|(kind, _)| *kind == block.kind())
-        .map_or("", |(_, head)| *head);
+    let head = list_number.map_or_else(
+        || unnumbered_head(block.kind()).to_owned(),
+        |list_number| format!("{list_number}. "),
+    );
     format!("{tabs}{head}{}", block.text())
+}
+
+fn unnumbered_head(kind: Kind) -> &'static str {
+    UNNUMBERED_HEADS_WRITTEN
+        .iter()
+        .find(|(headed, _)| *headed == kind)
+        .map_or("", |(_, head)| *head)
 }
 
 /// The fragment that plain text from another app pastes as, or `None` for empty text.

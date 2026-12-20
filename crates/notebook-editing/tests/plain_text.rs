@@ -1,5 +1,7 @@
-use notebook_editing::fragment_from_plain_text;
-use notebook_model::{Indent, Kind};
+use notebook_editing::{fragment_from_plain_text, selection_plain_text};
+use notebook_model::{Indent, Kind, ListNumbering, Selection};
+
+use crate::support::{BODY, at, blocks, whole_run, written};
 
 fn kinds_indents_and_texts(text: &str) -> Vec<(Kind, u8, String)> {
     fragment_from_plain_text(text)
@@ -58,4 +60,44 @@ fn nul_characters_are_dropped_and_text_of_nothing_else_pastes_nothing() {
         ]
     );
     assert_eq!(fragment_from_plain_text("\0"), None);
+}
+
+#[test]
+fn a_selection_s_plain_text_is_a_line_for_each_block_with_its_indent_and_head() {
+    let loaded = blocks(&[
+        written((1, 1, 0x40), Kind::LargeHeading, "Plan"),
+        written((1, 2, 0x80), Kind::Checkbox { checked: true }, "é").indented(1),
+    ]);
+    let selection = Selection {
+        anchor: at(1, "Plan", 0),
+        head: at(2, "é", 2),
+    };
+
+    assert_eq!(
+        selection_plain_text(whole_run(&loaded), selection, ListNumbering::default()),
+        Ok("Plan\n\t[x] é".to_owned())
+    );
+}
+
+#[test]
+fn numbered_items_go_on_from_the_numbering_before_the_run_whichever_end_the_selection_starts_at() {
+    let list = blocks(&[
+        written((1, 1, 0x20), Kind::Numbered, "Wake"),
+        written((1, 2, 0x40), Kind::Numbered, "Wash"),
+        written((1, 3, 0x60), Kind::Numbered, "Dress"),
+        written((1, 4, 0x80), Kind::Numbered, "Eat"),
+        written((1, 5, 0xa0), BODY, "Leave"),
+    ]);
+    let (above, loaded) = list.split_at(1);
+    let mut numbering_before_run = ListNumbering::default();
+    numbering_before_run.number(above[0].note, &above[0].block);
+    let selection = Selection {
+        anchor: at(5, "Leave", 5),
+        head: at(3, "Dress", 0),
+    };
+
+    assert_eq!(
+        selection_plain_text(whole_run(loaded), selection, numbering_before_run),
+        Ok("3. Dress\n4. Eat\nLeave".to_owned())
+    );
 }
