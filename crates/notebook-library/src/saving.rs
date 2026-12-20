@@ -303,7 +303,7 @@ impl Saving {
             .and_then(|view| view.viewport_anchor)
             .filter(|anchor| !changes.blocks.is_empty() || self.saved_anchor != Some(*anchor));
         let settings = std::mem::take(&mut self.unsaved_settings)
-            .without_what_is_in(&self.saved_settings_or_sent());
+            .without_writes_that_change_nothing_in(&self.settings_once_sent_saves_land());
         let window_place = self.window_place_to_send();
         let sidebars = self
             .sidebars
@@ -366,7 +366,7 @@ impl Saving {
             .collect()
     }
 
-    fn saved_settings_or_sent(&self) -> SettingRows {
+    fn settings_once_sent_saves_land(&self) -> SettingRows {
         let mut rows = self.saved_settings.clone();
         for (_, sent) in &self.sent {
             rows.put_under(sent.settings.clone());
@@ -419,7 +419,7 @@ impl Saving {
     }
 
     /// Puts the next save off until a refused save made at `now` would be tried again, for a save that cannot be
-    /// sent, while an edit or a text size is unsaved; with nothing unsaved, no save waits.
+    /// sent, while an edit or a setting's row is unsaved; with nothing unsaved, no save waits.
     pub fn put_off(&mut self, now: Time) {
         let holds_unsaved = !self.unsaved.is_empty() || !self.unsaved_settings.is_empty();
         self.retry_at = holds_unsaved.then(|| now.after(SAVE_RETRY_DELAY));
@@ -442,7 +442,7 @@ impl Saving {
         }
         unsaved.put_under(std::mem::take(&mut self.unsaved));
         self.unsaved = unsaved;
-        if self.unsaved_settings.is_empty() {
+        if self.unsaved_settings.is_empty() && !unsaved_settings.is_empty() {
             self.last_setting_change = Some(sent.sent_at);
         }
         unsaved_settings.put_under(std::mem::take(&mut self.unsaved_settings));

@@ -1,4 +1,4 @@
-use notebook_model::{SettingWrites, Time};
+use notebook_model::Time;
 use notebook_settings::{SettingChange, Settings, SettingsDeviceFacts};
 
 use crate::OpenLibrary;
@@ -24,7 +24,7 @@ impl OpenLibrary {
             return;
         };
         let writes = settings.change(change, time);
-        if writes != SettingWrites::default() {
+        if !writes.is_empty() {
             self.saving.keep_setting_writes(writes, time);
         }
     }

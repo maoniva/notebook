@@ -59,7 +59,7 @@ impl NotebookShell {
     pub(super) fn text_size_at_start(&mut self, default_text_size: u16) -> u16 {
         self.library.wait_for_replies();
         self.library.hold_settings(SettingsDeviceFacts {
-            settings_platform: SETTINGS_PLATFORM_UNTIL_THE_HOST_NAMES_ONE,
+            settings_platform: SETTINGS_PLATFORM_OF_EVERY_HOST,
             body_text_size: default_text_size,
         });
         let library_text_size = self
@@ -115,7 +115,7 @@ impl NotebookShell {
     }
 }
 
-const SETTINGS_PLATFORM_UNTIL_THE_HOST_NAMES_ONE: SettingsPlatform = SettingsPlatform::new("any");
+const SETTINGS_PLATFORM_OF_EVERY_HOST: SettingsPlatform = SettingsPlatform::new("any");
 
 fn nearest_text_size(saved: u32) -> u16 {
     TEXT_SIZES

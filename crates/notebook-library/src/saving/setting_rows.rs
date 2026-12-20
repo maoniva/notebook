@@ -126,7 +126,7 @@ impl SettingRows {
     }
 
     /// Leaves out every write that would leave a row of `saved` as it is.
-    pub fn without_what_is_in(mut self, saved: &Self) -> Self {
+    pub fn without_writes_that_change_nothing_in(mut self, saved: &Self) -> Self {
         self.writes.retain(|key, write| {
             saved.writes.get(key).map_or_else(
                 || !write.removes_the_row(),
