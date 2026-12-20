@@ -1,0 +1,71 @@
+use notebook_model::{Id, NotebookId, SettingValue, SyncedEntry, Time};
+use notebook_settings::{
+    DeviceSettingRow, Settings, SettingsDeviceFacts, SettingsHolder, SettingsPlatform,
+    StoredSettings, SyncedSettingRow,
+};
+
+pub const MAC: SettingsDeviceFacts = SettingsDeviceFacts {
+    settings_platform: SettingsPlatform::new("macos"),
+    body_text_size: 13,
+};
+
+pub fn notebook(byte: u8) -> NotebookId {
+    NotebookId::new(Id::from_bytes([byte; 16]))
+}
+
+pub fn notebook_holder(byte: u8) -> SettingsHolder {
+    SettingsHolder::Notebook(notebook(byte))
+}
+
+pub fn number(value: i64) -> Option<SettingValue> {
+    Some(SettingValue::Number(value))
+}
+
+pub fn text(value: &str) -> Option<SettingValue> {
+    Some(SettingValue::Text(value.to_owned()))
+}
+
+pub fn time(millis: i64) -> Time {
+    Time::from_unix_millis(millis)
+}
+
+pub fn synced(
+    holder: SettingsHolder,
+    name: &str,
+    platform: &str,
+    value: Option<SettingValue>,
+    changed: i64,
+) -> SyncedSettingRow {
+    SyncedSettingRow {
+        holder,
+        entry: SyncedEntry {
+            name: name.to_owned(),
+            platform: platform.to_owned(),
+            value,
+            changed: time(changed),
+        },
+    }
+}
+
+pub fn device(holder: SettingsHolder, name: &str, value: SettingValue) -> DeviceSettingRow {
+    DeviceSettingRow {
+        holder,
+        setting: name.to_owned(),
+        value,
+    }
+}
+
+pub fn settings_of(
+    synced: Vec<SyncedSettingRow>,
+    device: Vec<DeviceSettingRow>,
+    kept_on_device: &[&str],
+) -> Settings {
+    Settings::from_stored(
+        StoredSettings {
+            synced,
+            device,
+            kept_on_device: kept_on_device.iter().map(|&name| name.to_owned()).collect(),
+        },
+        MAC,
+    )
+}

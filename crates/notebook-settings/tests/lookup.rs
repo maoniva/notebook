@@ -1,0 +1,274 @@
+use notebook_model::SettingValue;
+use notebook_settings::{
+    AppearanceMode, BLOCK_SPACING, FONT, Font, NoteDateShown, SettingChange, SettingsHolder,
+    SettingsInEffect, TEXT_SIZE,
+};
+
+use crate::support::{device, notebook, notebook_holder, number, settings_of, synced, text, time};
+
+#[test]
+fn with_no_stored_value_every_setting_is_its_default_and_the_text_size_the_hosts() {
+    let settings = settings_of(vec![], vec![], &[]);
+    assert_eq!(
+        settings.in_effect(notebook(1)),
+        SettingsInEffect {
+            appearance_mode: AppearanceMode::System,
+            font: Font::Inter,
+            font_weight: 400,
+            text_size: 13,
+            line_height: 15294,
+            text_width: 544,
+            block_spacing: 3077,
+            first_line_indent: 0,
+            list_item_spacing: 3077,
+            note_spacing: 10000,
+            note_separator_opacity: 10000,
+            note_separator_width: 10000,
+            note_date_shown: NoteDateShown::None,
+            note_date_format: "MMMM d, yyyy".to_owned(),
+            note_date_opacity: 6000,
+            note_date_size: 0,
+            note_date_space_below: 1,
+        }
+    );
+}
+
+#[test]
+fn a_setting_of_every_device_reads_the_synced_value_under_no_platform() {
+    let settings = settings_of(
+        vec![
+            synced(SettingsHolder::Library, "text_width", "", number(700), 1),
+            synced(
+                SettingsHolder::Library,
+                "line_height",
+                "macos",
+                number(20000),
+                1,
+            ),
+        ],
+        vec![device(
+            SettingsHolder::Library,
+            "text_width",
+            SettingValue::Number(900),
+        )],
+        &[],
+    );
+    let in_effect = settings.in_effect(notebook(1));
+    assert_eq!(in_effect.text_width, 700);
+    assert_eq!(in_effect.line_height, 15294);
+}
+
+#[test]
+fn a_setting_of_each_platform_reads_the_synced_value_under_this_devices_platform() {
+    let settings = settings_of(
+        vec![
+            synced(SettingsHolder::Library, "font_weight", "", number(300), 1),
+            synced(
+                SettingsHolder::Library,
+                "font_weight",
+                "ios",
+                number(300),
+                1,
+            ),
+            synced(
+                SettingsHolder::Library,
+                "font_weight",
+                "macos",
+                number(350),
+                1,
+            ),
+        ],
+        vec![],
+        &[],
+    );
+    assert_eq!(settings.in_effect(notebook(1)).font_weight, 350);
+}
+
+#[test]
+fn a_setting_of_this_device_reads_the_device_value_and_never_a_synced_one() {
+    let settings = settings_of(
+        vec![synced(
+            SettingsHolder::Library,
+            "appearance_mode",
+            "",
+            text("light"),
+            1,
+        )],
+        vec![device(
+            SettingsHolder::Library,
+            "text_size",
+            SettingValue::Number(20),
+        )],
+        &[],
+    );
+    let in_effect = settings.in_effect(notebook(1));
+    assert_eq!(in_effect.text_size, 20);
+    assert_eq!(in_effect.appearance_mode, AppearanceMode::System);
+}
+
+#[test]
+fn a_notebooks_value_wins_over_the_librarys() {
+    let settings = settings_of(
+        vec![
+            synced(SettingsHolder::Library, "font", "", text("system"), 1),
+            synced(notebook_holder(1), "font", "", text("eb_garamond"), 1),
+        ],
+        vec![
+            device(
+                SettingsHolder::Library,
+                "text_size",
+                SettingValue::Number(15),
+            ),
+            device(notebook_holder(1), "text_size", SettingValue::Number(22)),
+        ],
+        &[],
+    );
+    let in_effect = settings.in_effect(notebook(1));
+    assert_eq!(in_effect.font, Font::EbGaramond);
+    assert_eq!(in_effect.text_size, 22);
+    let other_notebook = settings.in_effect(notebook(2));
+    assert_eq!(other_notebook.font, Font::System);
+    assert_eq!(other_notebook.text_size, 15);
+}
+
+#[test]
+fn a_notebook_with_no_value_follows_the_librarys_as_it_changes_each_setting_by_itself() {
+    let mut settings = settings_of(
+        vec![synced(
+            notebook_holder(1),
+            "font",
+            "",
+            text("eb_garamond"),
+            1,
+        )],
+        vec![],
+        &[],
+    );
+    settings.change(
+        SettingChange::Set {
+            holder: SettingsHolder::Library,
+            setting: &BLOCK_SPACING,
+            value: SettingValue::Number(5000),
+            settled: true,
+        },
+        time(10),
+    );
+    settings.change(
+        SettingChange::Set {
+            holder: SettingsHolder::Library,
+            setting: &FONT,
+            value: SettingValue::Text("system".to_owned()),
+            settled: true,
+        },
+        time(11),
+    );
+    let in_effect = settings.in_effect(notebook(1));
+    assert_eq!(in_effect.block_spacing, 5000);
+    assert_eq!(in_effect.font, Font::EbGaramond);
+}
+
+#[test]
+fn a_notebooks_value_of_a_setting_it_may_not_hold_is_ignored() {
+    let settings = settings_of(
+        vec![],
+        vec![
+            device(
+                SettingsHolder::Library,
+                "appearance_mode",
+                SettingValue::Text("dark".to_owned()),
+            ),
+            device(
+                notebook_holder(1),
+                "appearance_mode",
+                SettingValue::Text("light".to_owned()),
+            ),
+        ],
+        &[],
+    );
+    assert_eq!(
+        settings.in_effect(notebook(1)).appearance_mode,
+        AppearanceMode::Dark
+    );
+}
+
+#[test]
+fn a_cleared_value_is_no_value_and_the_librarys_shows_through() {
+    let settings = settings_of(
+        vec![
+            synced(SettingsHolder::Library, "text_width", "", number(800), 1),
+            synced(notebook_holder(1), "text_width", "", None, 2),
+        ],
+        vec![],
+        &[],
+    );
+    assert_eq!(settings.in_effect(notebook(1)).text_width, 800);
+}
+
+#[test]
+fn a_change_not_settled_is_read_before_the_stored_value_of_its_holder() {
+    let mut settings = settings_of(
+        vec![synced(
+            SettingsHolder::Library,
+            "text_width",
+            "",
+            number(800),
+            1,
+        )],
+        vec![device(
+            SettingsHolder::Library,
+            "text_size",
+            SettingValue::Number(15),
+        )],
+        &[],
+    );
+    settings.change(
+        SettingChange::Set {
+            holder: SettingsHolder::Library,
+            setting: &TEXT_SIZE,
+            value: SettingValue::Number(18),
+            settled: false,
+        },
+        time(5),
+    );
+    assert_eq!(settings.in_effect(notebook(1)).text_size, 18);
+    assert_eq!(
+        settings.library_value(&TEXT_SIZE),
+        Some(SettingValue::Number(18))
+    );
+}
+
+#[test]
+fn the_library_value_is_the_librarys_own_and_none_when_it_holds_none() {
+    let settings = settings_of(
+        vec![
+            synced(SettingsHolder::Library, "font", "", text("system"), 1),
+            synced(notebook_holder(1), "text_width", "", number(900), 1),
+        ],
+        vec![],
+        &[],
+    );
+    assert_eq!(settings.library_value(&FONT), text("system"));
+    assert_eq!(settings.library_value(&notebook_settings::TEXT_WIDTH), None);
+}
+
+#[test]
+fn a_remote_change_replaces_its_holders_synced_values() {
+    let mut settings = settings_of(
+        vec![synced(
+            SettingsHolder::Library,
+            "text_width",
+            "",
+            number(800),
+            1,
+        )],
+        vec![],
+        &[],
+    );
+    settings.take_remote(
+        SettingsHolder::Library,
+        notebook_model::SyncedSettings::from_entries(vec![
+            synced(SettingsHolder::Library, "text_width", "", number(1000), 9).entry,
+        ]),
+    );
+    assert_eq!(settings.in_effect(notebook(1)).text_width, 1000);
+}
