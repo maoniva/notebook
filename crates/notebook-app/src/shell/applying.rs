@@ -9,7 +9,7 @@ use notebook_editor::{
     NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextInputChange, ToolbarShowing,
 };
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, NoteId, Selection, Time};
+use notebook_model::{BlockId, ListNumbering, NoteId, Selection, Time};
 use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
@@ -29,6 +29,10 @@ struct AppNotebook<'a> {
 impl LoadedNotebook for AppNotebook<'_> {
     fn run(&self) -> LoadedRun<'_> {
         self.library.loaded_run()
+    }
+
+    fn list_numbering_before_run(&self) -> ListNumbering {
+        self.library.list_numbering_before_loaded().clone()
     }
 
     fn caret_blocks(&self) -> Vec<CaretBlock<'_>> {

@@ -1,0 +1,88 @@
+# Plain text copied from a numbered list reads as the list does on screen: each numbered item has the number drawn
+# beside it, at every indent, so items 3 to 5 copy as 3, 4 and 5. A body block between two lists starts the second at
+# 1 again, and so does the next note.
+
+note
+  numbered "Wake"
+  numbered "Wash"
+  numbered "Dress"
+  numbered "Eat"
+  numbered indent 1 "Toast"
+  numbered indent 1 "Jam"
+  numbered "Leave"
+  body "At work"
+  numbered "Sit"
+  numbered "Read"
+note
+  numbered "Rest"
+  numbered "Sleep"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect list numbers 1 2
+press keys for move to notebook start
+refresh
+expect list numbers 1 2 3 4 1 2 5 1 2
+press keys for select all
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 1 offset 0 to note 2 block 2 offset 5
+press keys for copy
+clipboard answers
+expect clipboard plain text "1. Wake\n2. Wash\n3. Dress\n4. Eat\n\t1. Toast\n\t2. Jam\n5. Leave\nAt work\n1. Sit\n2. Read\n1. Rest\n2. Sleep"
+
+# Items 3 to 5 with the list nested in item 4, the first and last of them selected in part.
+press keys for move to notebook start
+press keys for move down
+press keys for move down
+press keys for move right
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 3 offset 1 to note 1 block 7 offset 5
+press keys for copy
+clipboard answers
+expect clipboard plain text "3. ress\n4. Eat\n\t1. Toast\n\t2. Jam\n5. Leave"
+
+# A copy that starts inside the nested list.
+press keys for move to notebook start
+press keys for move down
+press keys for move down
+press keys for move down
+press keys for move down
+press keys for move down
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 6 offset 0 to note 1 block 7 offset 5
+press keys for copy
+clipboard answers
+expect clipboard plain text "\t2. Jam\n5. Leave"
+
+# Part of one numbered item is its text alone.
+press keys for move to line start
+press keys for extend selection to line end
+expect selection from note 1 block 6 offset 0 to note 1 block 6 offset 3
+press keys for copy
+clipboard answers
+expect clipboard plain text "Jam"
+refresh
+
+# Cut writes the numbers as they were before it: whole items 3 to 5.
+press keys for move to notebook start
+press keys for move down
+press keys for move down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 3 offset 0 to note 1 block 7 offset 5
+press keys for cut
+clipboard answers
+expect clipboard plain text "3. Dress\n4. Eat\n\t1. Toast\n\t2. Jam\n5. Leave"
+refresh
