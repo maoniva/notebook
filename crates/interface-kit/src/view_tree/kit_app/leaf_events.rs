@@ -95,7 +95,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.release_press_held_by(pointer.pointer) && pointer.phase != PointerPhase::Up;
         self.tree.show_views_of_hovered_row(
             point.filter(|_| pointer.kind != PointerKind::Finger && !pressing),
-            false,
         );
     }
 

@@ -21,16 +21,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     let action = dragging.release(pointer.position, time);
                     self.requests.send(action);
                 }
-                self.tree
-                    .show_views_of_hovered_row(Some(pointer.position), false);
+                self.tree.show_views_of_hovered_row(Some(pointer.position));
             }
             PointerPhase::Cancel => {
                 if let Some(dragging) = self.dragging.take() {
                     dragging.cancel();
                 }
-                self.tree.show_views_of_hovered_row(None, false);
+                self.tree.show_views_of_hovered_row(None);
             }
-            PointerPhase::Leave => self.tree.show_views_of_hovered_row(None, false),
+            PointerPhase::Leave => self.tree.show_views_of_hovered_row(None),
             PointerPhase::Up | PointerPhase::Down => {}
         }
         true

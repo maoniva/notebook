@@ -46,7 +46,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 PointerPhase::Leave | PointerPhase::Cancel => None,
                 _ => (pointer.kind != PointerKind::Finger).then_some(pointer.position),
             };
-            self.tree.show_views_of_hovered_row(point, false);
+            self.tree.show_views_of_hovered_row(point);
         }
         (taken || leaf.is_modal()).then_some(outcome)
     }

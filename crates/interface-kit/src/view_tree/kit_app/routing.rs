@@ -25,13 +25,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route(&mut self, event: &HostEvent) -> EventOutcome {
         if self.offer_finger_held_by_panes(event) {
             self.send_any_pointer(event);
-            self.let_go_of_release_press_when_its_pointer_lifts(event);
+            self.let_go_of_presses_the_views_do_not_see_lift(event);
             return EventOutcome::Handled;
         }
         self.let_go_when_the_pressing_pointer_lifts(event);
         if let Some(outcome) = self.outcome_an_overlay_settles(event) {
-            self.let_go_of_release_press_when_its_pointer_lifts(event);
-            self.cancel_row_hold_whose_pointer_lifts(event);
+            self.let_go_of_presses_the_views_do_not_see_lift(event);
             return outcome;
         }
         if self.take_reply_of_a_leaf(event) {
@@ -53,6 +52,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         } else {
             EventOutcome::Ignored
         }
+    }
+
+    fn let_go_of_presses_the_views_do_not_see_lift(&mut self, event: &HostEvent) {
+        self.let_go_when_the_pressing_pointer_lifts(event);
+        self.let_go_of_release_press_when_its_pointer_lifts(event);
+        self.cancel_row_hold_whose_pointer_lifts(event);
     }
 
     fn remember_pointer_with_taken_press(&mut self, event: &HostEvent, taken: bool) {
