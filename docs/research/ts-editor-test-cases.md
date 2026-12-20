@@ -16,9 +16,9 @@ geometry); for those a row per file says what covers the behaviour instead.
 | Case | Covered by |
 |---|---|
 | contiguous typing within a second is one undo step that restores the caret, and redo replays it | `undo-typing-burst`, `redo-after-undo` |
-| a pause of a second, a jump of the caret or a change of direction starts a new undo step | Not ported: here typing joins the open step while it stays in one note, whatever the pause or the moves between (`UndoSteps`, owner's decision in spec #23, question 6); `undo-across-arrow-keys` checks that |
+| a pause of a second, a jump of the caret or a change of direction starts a new undo step | `undo-typing-burst`, where the pause is half a second, `undo-across-arrow-keys`, `undo-step-ended-by-a-click` |
 | typing after the undo run is ended starts a new undo step even at the caret and within a second | `notebook-editing` test `undo_steps::typing_joins_the_open_step_until_it_is_ended` |
-| a run of backspaces is one undo step that restores the deleted text and the caret | `undo-typing-burst` (Backspace is typing, `StepJoining::Typing`) |
+| a run of backspaces is one undo step that restores the deleted text and the caret | `undo-typing-burst` (`StepJoining::Deleting`) |
 | a new command after an undo clears redo | `edit-drops-redo` |
 | history keeps the latest 500 steps | `notebook-editing` test `undo_steps::the_latest_500_undo_steps_are_kept` |
 | Enter, Backspace, Enter, a save, then two quick undos and a flush leave the database equal to memory | `undo-and-redo-are-saved` |

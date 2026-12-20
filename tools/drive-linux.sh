@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs scripts against the real program under virtual X screens, through the script driver, which gives the host each
 # step's input where the platform's events arrive and saves every frame the host presents. Several scripts run at
-# once, each on a virtual X screen of its own, longest first by the frame log of their last run. Each run writes to a
+# once, each on a virtual X screen of its own, longest first by the frame log of their last run. A screen keeps
+# running when a script's window closes (-noreset): one that resets can refuse the next script's. Each run writes to a
 # folder of its own, /var/tmp/notebook-rust/worktrees/<checkout>/driven/<time>-<process>/, with the screens' logs and a folder for each
 # script, which holds its frames, frame log and report; the frames of a script that passes are removed. A script
 # that runs under another platform's host abilities is not run, nor one with a step only the test host takes, such as
@@ -20,7 +21,7 @@
 #        tools/drive-linux.sh --count-not-run
 set -eu
 
-most_not_run=213
+most_not_run=215
 most_not_run_on_several_devices=60
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
@@ -107,7 +108,7 @@ trap stop_workers EXIT INT TERM
 start_xvfb() {
     worker=$1
     display_number_file="$workers_folder/display-$worker"
-    Xvfb -displayfd 3 -screen 0 "${screen_size}x24" -nolisten tcp 3>"$display_number_file" \
+    Xvfb -displayfd 3 -screen 0 "${screen_size}x24" -nolisten tcp -noreset 3>"$display_number_file" \
         >/dev/null 2>"$run_folder/xvfb-$worker.log" &
     echo $! >"$workers_folder/xvfb-$worker.pid"
     waited=0

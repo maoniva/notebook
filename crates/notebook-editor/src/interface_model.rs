@@ -29,6 +29,7 @@ mod read_first;
 mod search;
 mod sidebars;
 mod typing;
+mod undo_step_ends;
 mod window_focus;
 mod written_day;
 
@@ -144,7 +145,7 @@ pub enum Action {
     },
     /// Lets go of the list item a list drag lifted, which goes back where it was.
     PutBackListItem,
-    /// The platform's text input sets the selection.
+    /// The platform's text input sets the selection, as a tap on the iPhone does, ending the undo step if it moves.
     SelectFromPlatform(Selection),
     /// The platform's text input replaces `over` with `text`, ending any composition, and puts the caret after it.
     Type {
@@ -433,6 +434,7 @@ impl InterfaceModel {
     ) -> Result<Applied, ReadFirst> {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
+        let composes = matches!(action, Action::Compose { .. });
         changed.hide_chrome_for_typing(&action);
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
@@ -479,6 +481,9 @@ impl InterfaceModel {
             | Action::KeepSidebarInFull(_)
             | Action::SettleSidebars(_) => changed.apply_chrome_action(&action),
         };
+        if !composes {
+            changed.end_undo_step_as_the_caret_moves(self.selection(), &mut applying);
+        }
         changed.remove_blank_note_left(self.selection(), &mut applying);
         *self = changed;
         Ok(applying.finish(taken))
