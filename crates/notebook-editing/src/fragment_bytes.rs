@@ -37,11 +37,11 @@ const fn kind_byte(kind: Kind) -> u8 {
 
 /// Writes `fragment` in the app's own clipboard format, [`FRAGMENT_FORMAT`].
 ///
-/// The bytes are the format's version, 1, then the number of blocks, then each block in order: its kind (body 0,
-/// large heading 1, small heading 2, bullet 3, numbered 4, checkbox unchecked 5 and checked 6, dash 7), its indent,
-/// the length of its text in bytes, its text in UTF-8, the number of its spans, and each span's start and end in bytes and its
-/// formats as [`Formats::bits`]. Every count, length, start and end is four bytes, least significant first, and every
-/// other value one byte.
+/// The bytes are the format's version, 1, then the number of blocks, then each block in order: its kind (body 0, large
+/// heading 1, small heading 2, bullet 3, numbered 4, checkbox unchecked 5 and checked 6, dash 7), its indent, the
+/// length of its text in bytes, its text in UTF-8, the number of its spans, and each span's start and end in bytes and
+/// its formats as [`Formats::bits`]. Every count, length, start and end is four bytes, least significant first, and
+/// every other value one byte.
 #[must_use]
 pub fn fragment_bytes(fragment: &Fragment) -> Vec<u8> {
     let mut bytes = vec![VERSION];

@@ -11,8 +11,8 @@ impl Step {
     /// (`docs/design/driving-a-host.md`). The step is one of these:
     ///
     /// - It tells the app what a real platform decides itself: the platform's appearance, how far the window can grow,
-    ///   the widest app area, the window's going into full screen and out of it, a choice from the menu bar, and a selection the platform drags. A driven window
-    ///   cannot make the platform decide these on a script's word.
+    ///   the widest app area, the window's going into full screen and out of it, a choice from the menu bar, and a
+    ///   selection the platform drags. A driven window cannot make the platform decide these on a script's word.
     /// - It is a scripted sync engine's: a remote change or a status the engine sends. A driven window runs the
     ///   app's own engine.
     /// - It is a mouse's leave of the window or its cancel. The Linux host does not pass on winit's `CursorLeft`,

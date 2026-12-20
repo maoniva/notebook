@@ -924,9 +924,9 @@ HostEventKind::MenuBarItemChosen { action: String }
   Show once its sidebar opens. Each request replaces the one before.
 - **An item names an action** of the action table (`notebook-editor`), by its name, such as `"show or hide notes
   sidebar"`. Choosing it, by the pointer or by its key, sends `MenuBarItemChosen` with that name, and the app runs the
-  action as a key naming it would: New Note, the sidebars' items and Find act wherever the keyboard's focus is, and
-  the other items of the menu bar's Edit menu act on what has the focus. The contract holds no Notebook type: the name is
-  a string the app gave.
+  action as a key naming it would: New Note, the sidebars' items and Find act wherever the keyboard's focus is, and the
+  other items of the menu bar's Edit menu act on what has the focus. The contract holds no Notebook type: the name is a
+  string the app gave.
 - **`key`** is the key that chooses the item with the platform's command modifier held, `n` for ⌘N, and with Shift or
   Alt (Option on the Mac) where it says so. On the Mac the menu bar takes the key before the window does, so the app
   hears the choice and not the key, and acts once; the action is the same.
@@ -944,8 +944,8 @@ HostEventKind::MenuBarItemChosen { action: String }
   `has_step_to_redo` of the text input document, so the menu and the iPhone's undo gestures agree. A field has no use
   for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps and holds plain text; a dialog with
   no field focused has none for any of the items, and Find is disabled under any dialog. With the focus on another
-  control, such as the note list, Find is enabled, and so are Undo and Redo while there is a step, so that a note deleted
-  from the note list comes back from there (#693). The keys of the other items are ignored there.
+  control, such as the note list, Find is enabled, and so are Undo and Redo while there is a step, so that a note
+  deleted from the note list comes back from there (#693). The keys of the other items are ignored there.
 - **No reply.** A host with no menu bar ignores the request, and the app's keys reach the same actions there.
 
 | | Linux desktop | macOS | iOS | Test host |
@@ -1541,11 +1541,11 @@ against the same promises a real host keeps:
   `drawing-skia`'s processor target on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
 - **Requests out:** every request the app made, in order, for the test to read. Services are answered when the test
   answers them; the key store's, from a `TestKeyStore` the test gives it, when the test asks it to answer them.
-- **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a
-  unit boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a
-  service request id is never used twice, `Close` comes only after `CloseRequested`, a change made through the
-  document is never reported back with `TextInputRequest::Changed`, and a `SetWindowChromeOpacity` lies from 0 to 1.
-  A broken promise panics, which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
+- **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a unit
+  boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a service request
+  id is never used twice, `Close` comes only after `CloseRequested`, a change made through the document is never
+  reported back with `TextInputRequest::Changed`, and a `SetWindowChromeOpacity` lies from 0 to 1. A broken promise
+  panics, which fails the test. The test reads the document through `TestHost::text_input`, which checks each answer.
 - **Misuse by the test panics too:** answering a service twice, scrolling input to a host that owns its scroller, or
   input system changes while text input is stopped.
 

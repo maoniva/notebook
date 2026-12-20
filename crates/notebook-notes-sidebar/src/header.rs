@@ -105,7 +105,8 @@ impl NotesSidebarHeader {
         }
     }
 
-    /// Draws its buttons in `theme` from now on, laid out as before: a theme of another appearance, with the same sizes.
+    /// Draws its buttons in `theme` from now on, laid out as before: a theme of another appearance, with the same
+    /// sizes.
     pub const fn set_theme(&mut self, theme: Theme) {
         self.theme = theme;
     }

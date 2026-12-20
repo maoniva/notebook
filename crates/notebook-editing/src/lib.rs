@@ -17,12 +17,12 @@
 //! [`UndoSteps`] records each planned edit as an [`UndoStep`], joining a burst of typing or of
 //! deleting into one, and gives the patch that Undo or Redo applies.
 //!
-//! Cut, copy and paste carry fragments: [`lift_fragment`] lifts one out of a selection, [`FragmentPut`] puts
-//! one in place of a selection, and [`fragment_bytes`] and [`fragment_from_bytes`] turn one into the bytes of the
-//! app's own clipboard format, [`FRAGMENT_FORMAT`], and back. [`lift_fragment_with_plain_text`] also writes the plain
-//! text beside them, with each numbered item's number as drawn, and [`fragment_from_plain_text`] reads plain text from other apps,
-//! or [`fragment_of_lines_in_formats`] where the text is to match what is around it.
-//! [`lift_markdown`] writes a selection as Markdown.
+//! Cut, copy and paste carry fragments: [`lift_fragment`] lifts one out of a selection, [`FragmentPut`] puts one in
+//! place of a selection, and [`fragment_bytes`] and [`fragment_from_bytes`] turn one into the bytes of the app's own
+//! clipboard format, [`FRAGMENT_FORMAT`], and back. [`lift_fragment_with_plain_text`] also writes the plain text beside
+//! them, with each numbered item's number as drawn, and [`fragment_from_plain_text`] reads plain text from other apps,
+//! or [`fragment_of_lines_in_formats`] where the text is to match what is around it. [`lift_markdown`] writes a
+//! selection as Markdown.
 
 mod across;
 mod adding_notes;

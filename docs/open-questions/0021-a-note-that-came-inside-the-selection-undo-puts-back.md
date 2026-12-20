@@ -8,5 +8,5 @@ the notes it puts back. The selection from before the deletion runs from one not
 note too, and Backspace straight after the Undo deletes it as well, though the person never selected it.
 
 **Why it was put off** (#744): the selection is in sight, one more Undo brings the note back, and it takes a note that
-came between the deletion and its Undo. A caret in place of the selection would avoid it, against the rule that Undo puts
-the selection back.
+came between the deletion and its Undo. A caret in place of the selection would avoid it, against the rule that Undo
+puts the selection back.

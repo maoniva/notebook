@@ -109,8 +109,8 @@ pub struct Schedule {
 }
 
 impl Schedule {
-    /// The run of `seed`, of `length` entries. One seed in three has a library that is not loaded whole, and in one of two
-    /// another device changes the library too.
+    /// The run of `seed`, of `length` entries. One seed in three has a library that is not loaded whole, and in one of
+    /// two another device changes the library too.
     pub fn of_seed(seed: u64, length: usize) -> Self {
         let mut numbers = SeededNumbers::new(seed);
         let library_shape = if numbers.chance(1, 3) {

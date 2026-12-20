@@ -215,9 +215,10 @@ the three in a large notebook because its index visits the notes' rows in no ord
 
 #### Deleted notes
 
-A note in Recently Deleted is its row with `deleted` set to the time it was moved there, and its blocks as they
-were. Restoring it sets `deleted` back to null. Nothing else changes either way: not a block, not `modified`, not a
-saved height. Undo of the deletion is that same save, and Redo a deletion again (#693). A deleted note stays until a person restores it or deletes it for good; nothing removes it by its age.
+A note in Recently Deleted is its row with `deleted` set to the time it was moved there, and its blocks as they were.
+Restoring it sets `deleted` back to null. Nothing else changes either way: not a block, not `modified`, not a saved
+height. Undo of the deletion is that same save, and Redo a deletion again (#693). A deleted note stays until a person
+restores it or deletes it for good; nothing removes it by its age.
 
 - **A column, not a table of deleted notes.** A restored note must come back with its id, its blocks and their
   ids, so that sync sees one record whose deleted state changed (`docs/design/sync.md`, "A note's deleted state"),
@@ -1145,11 +1146,11 @@ ORDER BY order_key DESC LIMIT :page;
 ```
 
 Every indent starts open. Going back, a block at indent `i` closes every indent deeper than `i`; at `i` itself, a
-numbered item adds one to the count while `i` is open, a bullet, dash or checkbox list item leaves it, and any other block
-closes it. The walk stops as soon as every indent is closed, or at the note's start, and the next page starts at
-the last order key of the one before. A body block or a heading at indent 0 closes them all, so in most notes the
-walk reads a handful of rows; it reads back to the list's start only through a list, and only as far as the start
-of the outermost list the read's first block is in.
+numbered item adds one to the count while `i` is open, a bullet, dash or checkbox list item leaves it, and any other
+block closes it. The walk stops as soon as every indent is closed, or at the note's start, and the next page starts at
+the last order key of the one before. A body block or a heading at indent 0 closes them all, so in most notes the walk
+reads a handful of rows; it reads back to the list's start only through a list, and only as far as the start of the
+outermost list the read's first block is in.
 
 Each page is one seek in `blocks_in_order` and reads the rows it returns. The first page is small because most walks
 stop within it, and a page costs the rows it returns whether or not the walk needs them all; pages of 256 rows from
@@ -1587,8 +1588,8 @@ The search index is `from_version_11.sql`: ticket #136 built it with search, as 
 the index from every block the file holds. Its saved file of version 11 is searched once upgraded, and finds what
 its blocks hold, as is every older saved file.
 
-The kind dash is `from_version_14.sql` (#696), as library file version 15. The kinds a block may hold are in a `CHECK` of
-`blocks`, which SQLite cannot change in place, so the step makes `blocks` again as Phase 2's step makes `notes`: it
+The kind dash is `from_version_14.sql` (#696), as library file version 15. The kinds a block may hold are in a `CHECK`
+of `blocks`, which SQLite cannot change in place, so the step makes `blocks` again as Phase 2's step makes `notes`: it
 copies the rows out, drops the table, makes it with the new `CHECK`, copies the rows back with their `block_row`, and
 only then makes the index and all 18 triggers on `blocks` again, so that the copying counts, queues, indexes and forgets
 nothing. The search index and the saved anchors name a block by its `block_row`, so both still hold. Its saved file of

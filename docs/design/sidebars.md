@@ -226,8 +226,8 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
   right edge at the strip's right edge, so the content slides in from beyond the left edge.
 - **The info sidebar** shows the strip to the right edge that is `width × progress` wide, with the content's left
   edge at the strip's left edge, so it slides in from beyond the right edge.
-- The resize handle takes presses only while progress is above 0.99, even while the sidebar's chrome is hidden (`docs/not-yet.md`), and
-  the pointer over it takes the shape `PointerShape::ResizeSideways`.
+- The resize handle takes presses only while progress is above 0.99, even while the sidebar's chrome is hidden
+  (`docs/not-yet.md`), and the pointer over it takes the shape `PointerShape::ResizeSideways`.
 - A sidebar that is closed and settled builds nothing: no rows, no headers, no reads from storage.
 
 ### The notes sidebar as views
@@ -390,15 +390,16 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   Recently Deleted Notes", and the notebook switcher's count reads "1 deleted note" or "<n> deleted notes".
 - **Its menu.** While the note list shows Recently Deleted, the note order menu holds Back to Notes and, while it
   holds any note, a section line and Delete All…, destructive. `SwitchNotebook` and `NewNote` go back to the notes.
-- **Restoring** puts the note back among the notebook's notes where the note order places it, with its id, its
-  blocks and its saved heights as they were, keeping the loaded blocks one run beside the block on screen, then goes
-  back to the notes and goes to the note as `GoToNote` does; its row glides in. The undo step that deleted it goes, since there is nothing left for it to undo
-  (`UndoSteps::forget_note_deletion`), and every other step stays, those of the note's text among them.
-- **Deleting permanently** asks first, “Permanently Delete “<note preview>”?” or "Permanently Delete All?", with
-  "This cannot be undone.", Cancel and a destructive Delete Permanently or Delete All, and removes the note's row,
-  blocks and heights at the next save, which is at once. The undo steps that need the note go, its deletion among them,
-  with each that meets a step let go of, as for a blank note that vanishes (`UndoSteps::forget_note`); every other stays.
-  Neither restoring nor deleting permanently is an undo step.
+- **Restoring** puts the note back among the notebook's notes where the note order places it, with its id, its blocks
+  and its saved heights as they were, keeping the loaded blocks one run beside the block on screen, then goes back to
+  the notes and goes to the note as `GoToNote` does; its row glides in. The undo step that deleted it goes, since there
+  is nothing left for it to undo (`UndoSteps::forget_note_deletion`), and every other step stays, those of the note's
+  text among them.
+- **Deleting permanently** asks first, “Permanently Delete “<note preview>”?” or "Permanently Delete All?", with "This
+  cannot be undone.", Cancel and a destructive Delete Permanently or Delete All, and removes the note's row, blocks and
+  heights at the next save, which is at once. The undo steps that need the note go, its deletion among them, with each
+  that meets a step let go of, as for a blank note that vanishes (`UndoSteps::forget_note`); every other stays. Neither
+  restoring nor deleting permanently is an undo step.
 
 
 ### Moving, copying and duplicating
@@ -619,8 +620,8 @@ control of the notes sidebar takes a finger's sizes, and so do its menus. `Notes
   of its depth and fading out to 26 below it.
 - **The note order button** is 44 square, its trailing edge 12 in from the sidebar's, at T + 2 + 33 × scale − 22, so it
   rises with the shrinking title. The Swift app's Settings button stood before it (`docs/not-yet.md`).
-- **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the trailing edge,
-  12 apart, their foot B + 14 above the sidebar's, or K + 12 while the keyboard shows. New Note is the header's
+- **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the trailing
+  edge, 12 apart, their foot B + 14 above the sidebar's, or K + 12 while the keyboard shows. New Note is the header's
   button, placed there; a header button on the strip takes its size from where it is placed.
 
 Scrolling up and down in the info sidebar is under "The info sidebar follows the notebook view" below.
@@ -701,11 +702,11 @@ the model's `Type`, so it never hides the chrome.
 Named actions join the action table in `notebook-editor`, so keys, controls, the Mac's menu bar (#139) and scripts
 name them. Keys are given as on the Mac and, after the stroke, as on Linux.
 
-**The menu bar** (#139, `docs/design/host-contract.md`, "The menu bar") holds, after the application menu, File with
-New Note (⌘N, `"new note"`), Edit (#700) and View with Show Notes List or Hide Notes List (⌘1) and Show Note Info or Hide Note
-Info (⌘2), naming `ToggleSidebar`. An item reads Hide while its sidebar is open and shown in full, which is when
-the action closes it, as in the Swift app, and Show otherwise; the app sends the menu bar again when a label
-changes. The spec's "Show or Hide Notes List" is this pair of labels.
+**The menu bar** (#139, `docs/design/host-contract.md`, "The menu bar") holds, after the application menu, File with New
+Note (⌘N, `"new note"`), Edit (#700) and View with Show Notes List or Hide Notes List (⌘1) and Show Note Info or Hide
+Note Info (⌘2), naming `ToggleSidebar`. An item reads Hide while its sidebar is open and shown in full, which is when
+the action closes it, as in the Swift app, and Show otherwise; the app sends the menu bar again when a label changes.
+The spec's "Show or Hide Notes List" is this pair of labels.
 
 | Action | Name | Keys | What applying it does |
 |---|---|---|---|
@@ -734,9 +735,9 @@ Actions without a name carry what a control or a gesture made:
 | `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. As built (#134), these are not actions of the interface model, as #130's are not: the row's menu asks `NoteListAsk::Move`, `Copy` or `Duplicate` of the app, which makes the change on `OpenLibrary` (`move_note`, `copy_note`) and saves at once ("Moving, copying and duplicating"). |
 | `SetWrittenDay { note, day }` | The calendar's Set, and Clear Written Date, with no day | An edit with no undo step that changes no block and keeps the note's modified time |
 
-- **Every change to notebooks and notes is an edit** (ADR 0003), planned inside `apply` and given back as
-  a `ContentChange` with no undo step, apart from adding a note (#692) and deleting one (#693), which are undo steps. The edits' own shapes are `notebook-editing`'s, in
-  the tickets that build them.
+- **Every change to notebooks and notes is an edit** (ADR 0003), planned inside `apply` and given back as a
+  `ContentChange` with no undo step, apart from adding a note (#692) and deleting one (#693), which are undo steps. The
+  edits' own shapes are `notebook-editing`'s, in the tickets that build them.
 - **A dialog that asks first is the control's**, opened by the row or the menu and private to it; the action is
   sent only when the person confirms.
 - **The actions that go to a note end an open composition first**, as every named action does.

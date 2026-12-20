@@ -407,11 +407,11 @@ notebook view moves between the root and the strip's pane, goes on to the app's 
 shell. The menu bar's choices go to the app's `other_events` and not to the leaf, which gets none while a kit text field
 has the focus. New Note, showing or hiding each sidebar and Find act whatever the focus, and Undo and Redo unless a text
 field has it or a dialog is open (#693); the other items of the menu bar's Edit menu act on the notebook view only while
-it has the focus, and are ignored with the focus on another control, such as the note list, as their keys are. The leaf takes the notebook view's keys and text commands as the leaf inside
-the focused view (#575), so a text command with the focus on another control, such as the note list, no longer acts on
-the notebook view. A key for an action that applies wherever the focus is, such as New Note's, that no view took goes
-with the focus off the notebook view to the app's `other_events` too, so it acts with the focus on a sidebar or the
-search field.
+it has the focus, and are ignored with the focus on another control, such as the note list, as their keys are. The leaf
+takes the notebook view's keys and text commands as the leaf inside the focused view (#575), so a text command with the
+focus on another control, such as the note list, no longer acts on the notebook view. A key for an action that applies
+wherever the focus is, such as New Note's, that no view took goes with the focus off the notebook view to the app's
+`other_events` too, so it acts with the focus on a sidebar or the search field.
 It takes the notebook view's scroll through `scroll`, a scroll whose point lies in its rectangle that no view over it
 took (#571), moving the point back into the app area as it does for a hit kind. For it the shell hides the
 toolbar, rests the chrome and follows storage, and offers it to the notebook view's kit scroller; what that leaves goes to the side panels' `SidePanelsPlace` as the sideways swipe. The leaf
@@ -887,8 +887,8 @@ either.
 | Return, Space | A `Button`, a `MenuButton`, a `Segment` | Presses it. Space is not pressed again by a key's repeat. |
 | Down, Up | A `MenuButton` | Opens its menu with the first item highlighted |
 
-A key the focused control and the focus do not take goes on to the app's actions that apply wherever the focus is,
-which `NamedAction::applies_wherever_the_focus_is` names: new note, the sidebars and the text size. Undo and redo go there
+A key the focused control and the focus do not take goes on to the app's actions that apply wherever the focus is, which
+`NamedAction::applies_wherever_the_focus_is` names: new note, the sidebars and the text size. Undo and redo go there
 too, unless a text field has the focus or a dialog is open (#693). No other key moves the notebook view's caret while
 another control has the focus.
 
@@ -1680,9 +1680,9 @@ The colours of the panels and fields, with the ink and the paper those of the to
 | `scrim` | black at 20% | black at 20% | Behind a dialog |
 | `panel_shadow` | black at 20% | black at 36% | A dialog's shadow |
 
-The hairline of a panel and a field is `row_edge`, the shadow of a menu and a `Capsule` field is the
-row's, and `menu_highlight_fill`, `on_fill`, `held_fill`, `focus_ring`, `ink` and `disabled_ink` are used as they are. No
-control blurs what is behind it (`docs/not-yet.md`, "A blur behind the toolbar").
+The hairline of a panel and a field is `row_edge`, the shadow of a menu and a `Capsule` field is the row's, and
+`menu_highlight_fill`, `on_fill`, `held_fill`, `focus_ring`, `ink` and `disabled_ink` are used as they are. No control
+blurs what is behind it (`docs/not-yet.md`, "A blur behind the toolbar").
 
 The list's and the menu's type is the theme's and does not follow the text size a person chooses for the notebook
 view (`docs/not-yet.md`).
