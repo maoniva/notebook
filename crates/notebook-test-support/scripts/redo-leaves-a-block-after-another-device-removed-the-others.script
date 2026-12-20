@@ -59,4 +59,7 @@ on A: wait 1000 ms
 on A: launch again
 on A: refresh
 on A: expect note 2 blocks body "Eggs and milk"
+sync all
+on A: refresh
 on B: refresh
+on B: expect note 2 blocks body "Eggs and milk"

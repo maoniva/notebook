@@ -286,15 +286,9 @@ impl UndoSteps {
     /// step is still whole, and stays. `note_block_counts` says how many blocks each note still in the notebook holds.
     pub fn forget_note(&mut self, note: NoteId, note_block_counts: &HashMap<NoteId, u64>) {
         self.undone_before_latest.clear();
-        self.let_go_of_done(StepsLetGo::once_gone(
-            note,
-            UndoOrRedo::Undo,
-            note_block_counts,
-        ));
-        let_go_of_redo(
-            &mut self.undone,
-            StepsLetGo::once_gone(note, UndoOrRedo::Redo, note_block_counts),
-        );
+        self.let_go_of_done_and_undone(|undo_or_redo| {
+            StepsLetGo::once_gone(note, undo_or_redo, note_block_counts)
+        });
     }
 
     /// Lets go of the steps that could no longer be undone once `note`, which is blank, is removed by `removal` with
@@ -339,6 +333,15 @@ impl UndoSteps {
         }
     }
 
+    fn let_go_of_done_and_undone(
+        &mut self,
+        steps_let_go: impl Fn(UndoOrRedo) -> StepsLetGo,
+    ) -> bool {
+        let lets_go_of_latest = self.let_go_of_done(steps_let_go(UndoOrRedo::Undo));
+        let_go_of_redo(&mut self.undone, steps_let_go(UndoOrRedo::Redo));
+        lets_go_of_latest
+    }
+
     fn let_go_of_done(&mut self, steps_let_go: StepsLetGo) -> bool {
         let latest = self.done.len().checked_sub(1);
         let kept = steps_let_go.steps_kept(self.done.drain(..).enumerate().rev(), |(_, done)| {
@@ -366,14 +369,15 @@ impl UndoSteps {
     ///
     /// Of the steps left, each that would leave a note with no block goes too, as when the change removed the note's
     /// other blocks, with each step that meets it, as [`UndoSteps::forget_note`] lets them go. `note_block_counts` says
-    /// how many blocks each note in the notebook holds after the change.
+    /// how many blocks each note in the notebook holds after the change. The steps to redo that come back if the latest
+    /// step is cancelled go by what each note would hold without that step, and all go when that step does.
     pub fn cut_at_remote_change(
         &mut self,
         written: &[WrittenBlock<'_>],
         notes: &[NoteId],
         note_block_counts: &HashMap<NoteId, u64>,
     ) {
-        let steps_before = self.done.len() + self.undone.len();
+        let step_count_before = self.done.len() + self.undone.len();
         let changed: Vec<&WrittenBlock<'_>> = (written.iter())
             .filter(|written| !self.holds_already(written))
             .collect();
@@ -390,19 +394,16 @@ impl UndoSteps {
         if let Some(newest) = self.done.iter().rposition(|done| touched(&done.step)) {
             self.done.drain(..=newest);
         }
-        let steps_to_undo = StepsLetGo::with_note_block_counts(UndoOrRedo::Undo, note_block_counts);
-        let lets_go_of_latest = self.let_go_of_done(steps_to_undo);
-        let_go_of_redo(
-            &mut self.undone,
-            StepsLetGo::with_note_block_counts(UndoOrRedo::Redo, note_block_counts),
-        );
-        if self.done.len() + self.undone.len() < steps_before {
+        let lets_go_of_latest = self.let_go_of_done_and_undone(|undo_or_redo| {
+            StepsLetGo::with_note_block_counts(undo_or_redo, note_block_counts)
+        });
+        if self.done.len() + self.undone.len() < step_count_before {
             self.end_step();
         }
         match self.done.back() {
             Some(latest) if !lets_go_of_latest => let_go_of_redo(
                 &mut self.undone_before_latest,
-                StepsLetGo::redo_before(&latest.step, note_block_counts),
+                StepsLetGo::to_redo_once_cancelled(&latest.step, note_block_counts),
             ),
             _ => self.undone_before_latest.clear(),
         }

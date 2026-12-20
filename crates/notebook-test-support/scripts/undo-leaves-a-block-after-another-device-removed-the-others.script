@@ -43,4 +43,11 @@ on A: launch again
 on A: refresh
 on A: expect note 1 blocks body "T"
 on A: expect note 2 blocks body "Milk and bread"
+on A: press keys for move to notebook end
+on A: type " and jam"
+on A: expect note 2 blocks body "Milk and bread and jam"
+on A: wait 800 ms
+sync all
+on A: refresh
 on B: refresh
+on B: expect note 2 blocks body "Milk and bread and jam"

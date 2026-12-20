@@ -284,7 +284,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A script step that gives a device a copy of another device's library file. A copied file is tested in `notebook-sync`'s own tests, on files the harness syncs, and not by a script of several devices. | `notebook-test-support` (`script/devices_run.rs`) |
 | Merging text by grapheme cluster. Two edits can meet inside a cluster. | `notebook-merge` |
 | Repairing the list item rule after a merge of indents from two devices. | `notebook-merge` or `notebook-editing` |
-| Keeping undo steps a remote change touched, by rebasing them. The history is cut there. Nor is a step kept that would leave a note with no block once another device removed its others. | `notebook-editing`, `notebook-library` |
+| Keeping undo steps a remote change touched, by rebasing them. The history is cut there, and a step that would leave a note with no block once another device removed its others is let go of. | `notebook-editing`, `notebook-library` |
 | Showing the person what a plain field lost when both devices changed it. The server's value wins silently. | `notebook-sync`, `notebook-app` |
 | Telling the person that the device joined another library, or that its library was gone. The status is `Syncing`. | `notebook-app`, with the settings sheet |
 | Telling the server's limits and failures apart. Over the quota, over a daily limit and the server down all tell `Unavailable`. | the Worker, `notebook-sync` |
