@@ -1,7 +1,7 @@
 # Notebook
 
-An app for writing notes that read as one continuous scroll, being rebuilt in Rust. Phase 2 of `docs/roadmap.md`,
-the sidebars, is the current work, and Phase 3, sync, follows it.
+An app for writing notes that read as one continuous scroll, being rebuilt in Rust. The start of
+`docs/roadmap.md` says what is built and what the current work is.
 
 ## Read before you act
 
@@ -88,7 +88,7 @@ setting up a machine, and building, installing and sharing the Mac and iPhone ap
 - The process runs on the mattpocock skills: `grilling` and `domain-modeling` for decisions, `prototype` for
   experiments, `research`, `codebase-design` for a crate's interface, `tdd`, `code-review` and `pr`.
 - A ticket says what to build and leaves the choice of model to whoever picks it up.
-- The owner has approved Phase 2's tickets. Phase 3 starts from the spec that a ticket of Phase 2 writes.
+- `docs/roadmap.md` says which specs the owner has approved and the order they are built in.
 
 ## Agent skills
 

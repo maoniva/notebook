@@ -229,7 +229,7 @@ _Avoid_: Gap, padding, spacing
 
 **Note separator**:
 The line drawn between two note views. It is not stored: it appears wherever one note ends and the next begins.
-On screen its settings are labelled "Note divider".
+On screen its settings are labelled "Divider opacity" and "Divider width".
 _Avoid_: Divider (in code), rule, notebook separator
 _Not in code_: notebook separator
 
