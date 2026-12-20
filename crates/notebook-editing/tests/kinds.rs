@@ -1,10 +1,7 @@
 use notebook_editing::{Edit, LoadedRun, PlannedEdit, Refusal, plan_edit};
 use notebook_model::{Kind, NoteBlock};
 
-use crate::support::{BODY, blocks, caret, id, whole_run, written};
-
-const UNCHECKED: Kind = Kind::Checkbox { checked: false };
-const CHECKED: Kind = Kind::Checkbox { checked: true };
+use crate::support::{BODY, CHECKED, UNCHECKED, blocks, caret, id, whole_run, written};
 
 fn set_kind(first: u8, last: u8, kind: Kind) -> Edit {
     Edit::SetKind {

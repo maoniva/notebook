@@ -153,6 +153,12 @@ impl Formats {
         Self(self.0 & !other.0)
     }
 
+    /// The formats that are in both these and `other`.
+    #[must_use]
+    pub const fn shared_with(self, other: Self) -> Self {
+        Self(self.0 & other.0)
+    }
+
     /// Whether these formats hold every format in `other`.
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {

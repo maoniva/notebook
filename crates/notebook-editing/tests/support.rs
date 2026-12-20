@@ -5,6 +5,10 @@ use notebook_model::{
 };
 
 pub const BODY: Kind = Kind::Body;
+pub const UNCHECKED: Kind = Kind::Checkbox { checked: false };
+pub const CHECKED: Kind = Kind::Checkbox { checked: true };
+pub const BOLD: Formats = Formats::BOLD;
+pub const ITALIC: Formats = Formats::ITALIC;
 
 pub fn note(number: u8) -> NoteId {
     NoteId::new(Id::new(
