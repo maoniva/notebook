@@ -20,10 +20,9 @@ pub struct ChoiceSegment<A> {
     pub action: A,
 }
 
-/// A choice of a form's row: two to four `segments` side by side, the one a property chooses, by its index, on the
-/// raised fill that slides to it, as [`crate::bar_segmented_control`] has it, at the form's sizes.
+/// A choice of a form's row: two to four `segments` side by side, the one `chosen` names on a sliding raised fill.
 ///
-/// It is [`crate::ControlSizes::choice_height`] tall, each segment [`crate::ControlSizes::choice_segment_width`] wide
+/// It is [`crate::bar_segmented_control`] at the form's sizes: [`crate::ControlSizes::choice_height`] tall, each segment [`crate::ControlSizes::choice_segment_width`] wide
 /// and showing its words in the theme's type for words, in the host's theme. A press let go over a segment sends its
 /// action. It is one Tab stop holding all its segments, and while it has the focus Left and Right send the action of
 /// the segment before or after the chosen one, and nothing at an end. It is described as a group labelled `label`,

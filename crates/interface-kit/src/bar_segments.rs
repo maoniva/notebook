@@ -58,9 +58,7 @@ pub fn bar_segmented_control<A: 'static>(
     })
 }
 
-/// A row named "segmented control" of `segment_count` segment views, which `segments` sets up from the index chosen,
-/// on one track, with the raised fill under the chosen one, as [`bar_segmented_control`] says.
-pub(crate) fn segmented_control<A: 'static>(
+pub fn segmented_control<A: 'static>(
     theme: impl Property<Theme> + Copy,
     chosen: impl Property<Option<usize>> + Copy,
     showing: impl Property<u32> + Copy,

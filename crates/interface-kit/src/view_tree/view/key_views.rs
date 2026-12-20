@@ -14,13 +14,10 @@ impl<A: 'static> View<A> {
         self
     }
 
-    /// The view sending the action a function that reads other values gives of a key that reaches it, as
+    /// The view sending the action a function that may read other values gives of a key that reaches it, as
     /// [`View::on_key`] does.
     #[must_use]
-    pub(crate) fn on_key_reading(
-        mut self,
-        on_key: impl Fn(&KeyEvent) -> Option<A> + 'static,
-    ) -> Self {
+    pub fn on_key_reading(mut self, on_key: impl Fn(&KeyEvent) -> Option<A> + 'static) -> Self {
         self.on_key = Some(Rc::new(move |key| on_key(key).map(Sent::Action)));
         self
     }

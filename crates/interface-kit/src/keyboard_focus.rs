@@ -347,7 +347,6 @@ const fn is_stop(description: &ControlDescription) -> bool {
     }
 }
 
-/// Whether `group` holds segments alone, as a choice does, whose own keys choose among them.
 fn is_choice(group: ControlId, all: &[ControlDescription]) -> bool {
     all.iter()
         .filter(|description| description.parent == Some(group))
