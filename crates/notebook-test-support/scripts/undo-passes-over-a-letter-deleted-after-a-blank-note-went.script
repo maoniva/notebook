@@ -1,0 +1,29 @@
+# A letter typed and then deleted leaves no undo step, though a blank note was made and left in between.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop
+app area 1200 by 800
+sidebars at first launch of the app
+launched at 2026-11-19 09:00:00
+
+refresh
+type "a"
+press keys for new note
+refresh
+click list row 2
+expect note count 2
+press keys for move to notebook end
+press keys for delete backward
+expect note 2 blocks body "Milk"
+press keys for undo
+expect ignored
+expect note 2 blocks body "Milk"
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

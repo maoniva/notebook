@@ -499,3 +499,24 @@ fn a_character_redone_can_be_undone_once_deleted() {
         [[(id(1), String::new())], [(id(1), "a".to_owned())]]
     );
 }
+
+#[test]
+fn a_character_typed_and_deleted_leaves_no_step_though_another_note_was_forgotten_between() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(1, "", "a"), StepJoining::Typing, at(0));
+    steps.forget_note(note(2));
+    steps.record(changed(1, "a", ""), StepJoining::Deleting, at(600));
+
+    assert_eq!(steps.step_to_undo(), None);
+}
+
+#[test]
+fn a_character_typed_and_deleted_leaves_no_step_though_a_remote_change_cut_an_older_one() {
+    let mut steps = UndoSteps::default();
+    steps.record(changed(2, "", "b"), StepJoining::Alone, at(0));
+    steps.record(changed(1, "", "a"), StepJoining::Typing, at(0));
+    steps.cut_at_remote_change(&[WrittenBlock::Removed(id(2))], &[]);
+    steps.record(changed(1, "a", ""), StepJoining::Deleting, at(600));
+
+    assert_eq!(steps.step_to_undo(), None);
+}
