@@ -105,6 +105,14 @@ impl TextInputDocument for TextField {
         WritingDirection::LeftToRight
     }
 
+    fn has_step_to_undo(&self) -> bool {
+        false
+    }
+
+    fn has_step_to_redo(&self) -> bool {
+        false
+    }
+
     fn replace_range(&mut self, range: InputRange, text: &str) {
         let range = InputRange {
             start: InputOffset(self.clamped(range.start)),

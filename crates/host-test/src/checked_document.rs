@@ -131,6 +131,18 @@ impl<'a> CheckedDocument<'a> {
         self.document.writing_direction(offset)
     }
 
+    /// Whether what has the focus has a step to undo.
+    #[must_use]
+    pub fn has_step_to_undo(&self) -> bool {
+        self.document.has_step_to_undo()
+    }
+
+    /// Whether what has the focus has a step to redo.
+    #[must_use]
+    pub fn has_step_to_redo(&self) -> bool {
+        self.document.has_step_to_redo()
+    }
+
     fn checked_range_rects(&self, range_rects: Vec<RangeRect>, call: &str) -> Vec<RangeRect> {
         for range_rect in &range_rects {
             self.checked_range(range_rect.range, call);

@@ -3,14 +3,14 @@ use std::time::Duration;
 use geometry::{Insets, Point};
 use host_apple::{ScrollViewPlace, ScrollerHost, StartingState, Utf16Range, ViewSize};
 use host_contract::{
-    Appearance, Capitalize, EventOutcome, HitKind, HostEventKind, HostRequest, HostTime,
+    App, Appearance, Capitalize, EventOutcome, HitKind, HostEventKind, HostRequest, HostTime,
     InputChanges, InputContentType, Key, KeyEvent, KeyState, Modifiers, NamedKey, Preferences,
     ReturnKey, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove, ScrollerName,
     TextCommand, TextDirection, TextInputRequest, TextUnit,
 };
 use host_ios::IOS_ABILITIES;
 
-use host_test_apps::DocumentApp;
+use host_test_apps::{DocumentApp, RecordingApp};
 
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_millis(16));
@@ -40,7 +40,7 @@ const TEXT_CHANGED: TextInputRequest = TextInputRequest::Changed(InputChanges {
     geometry: false,
 });
 
-fn hosting(app: DocumentApp) -> ScrollerHost<DocumentApp> {
+fn hosting<A: App>(app: A) -> ScrollerHost<A> {
     ScrollerHost::new(
         app,
         StartingState {
@@ -142,6 +142,52 @@ fn a_change_made_by_a_command_the_platform_typed_is_not_handed_back() {
             HostEventKind::TextCommand(TextCommand::SelectAll),
         ]
     );
+}
+
+#[test]
+fn the_platform_s_undo_manager_asks_the_document_and_sends_one_command_for_each_call() {
+    let mut app = DocumentApp::holding("ab", (2, 2));
+    app.has_step_to_undo = true;
+    app.has_step_to_redo = true;
+    let mut host = hosting(app);
+
+    assert_eq!((host.can_undo(LATER), host.can_redo(LATER)), (true, true));
+    host.undo(LATER);
+    host.redo(LATER);
+
+    assert_eq!(
+        host.app().events[1..],
+        [
+            HostEventKind::TextCommand(TextCommand::Undo),
+            HostEventKind::TextCommand(TextCommand::Redo),
+        ]
+    );
+}
+
+#[test]
+fn the_platform_s_undo_manager_sends_nothing_where_the_document_has_no_step() {
+    let mut host = hosting(DocumentApp::holding("ab", (2, 2)));
+
+    assert_eq!((host.can_undo(LATER), host.can_redo(LATER)), (false, false));
+    assert_eq!(
+        (host.undo(LATER), host.redo(LATER)),
+        (EventOutcome::Ignored, EventOutcome::Ignored)
+    );
+
+    assert_eq!(host.app().events[1..], []);
+}
+
+#[test]
+fn the_platform_s_undo_manager_sends_nothing_while_nothing_takes_text() {
+    let mut host = hosting(RecordingApp::responding(|_| Vec::new()));
+
+    assert_eq!((host.can_undo(LATER), host.can_redo(LATER)), (false, false));
+    assert_eq!(
+        (host.undo(LATER), host.redo(LATER)),
+        (EventOutcome::Ignored, EventOutcome::Ignored)
+    );
+
+    assert_eq!(host.app().event_kinds()[1..], []);
 }
 
 #[test]

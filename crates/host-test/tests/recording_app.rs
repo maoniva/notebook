@@ -204,6 +204,14 @@ impl TextInputDocument for PlainDocument {
         WritingDirection::LeftToRight
     }
 
+    fn has_step_to_undo(&self) -> bool {
+        false
+    }
+
+    fn has_step_to_redo(&self) -> bool {
+        false
+    }
+
     fn replace_range(&mut self, range: InputRange, text: &str) {
         let replaced = self.replace(range, text);
         self.composition = None;

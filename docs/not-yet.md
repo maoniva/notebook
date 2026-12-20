@@ -33,7 +33,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A tick drawn in a checked checkbox. Inter has no check mark, so a checked box is filled and its text drawn in a lighter ink. | `notebook-drawing`, with `DisplayItem::StrokePath` |
 | Text commands that move to a line's or a block's start or end, or by a sentence or the whole text, and deleting by those units. `TextCommand` cannot say "to the boundary", so the macOS host drops the selectors `AppKit` sends for ⌃A, ⌃E and the other Emacs keys. | `host-contract`, `notebook-editor` (`action_for_text_command`) |
 | Moving up or down a line through UIKit's `positionFromPosition:inDirection:offset:`, as the keyboard's trackpad does, with a caret goal. | `host-ios`, or a vertical `TextUnit` in the contract |
-| The platform's own undo on iOS: the three finger swipe, shaking and an iPad keyboard's undo key reach an `undoManager` that holds nothing. | `host-ios`, with an `NSUndoManager` that sends `TextCommand::Undo` and `Redo` |
 | Shortcuts on keyboard layouts without Latin letters. | `host-contract` (`KeyEvent`), each host |
 | Digit shortcuts with Shift, such as Mod+Shift+1, on layouts other than US. A key event names the character typed, not the key's place. | `host-contract` (`KeyEvent`, with the key's place), `notebook-editor` (`ChordKey::Digit`) |
 | Presses by a finger or a pen on the text where the host leaves the selection gestures to the app, as a touch screen on Linux would. Only a mouse's primary button places the caret and selects. | `notebook-app`, `notebook-editor` |
@@ -54,7 +53,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Reading the platform's settings. Linux reports fixed fallbacks for the double click time, the caret blink, dark mode and reduced motion; iOS for reduced motion and the double tap interval; macOS for the caret blink, which `AppKit` has no API for. | each host |
 | The person's preferred text size, such as Dynamic Type. The iOS host reports 17 and the desktop hosts 13, whatever the setting. | each host (`Preferences::body_text_size`) |
 | The person's time zone, language and first day of the week. The note list and the info sidebar write dates in English with a 12-hour clock and count days in UTC, and the calendar is in English with the week starting on Sunday. | `host-contract` (`Preferences`), `notebook-notes-sidebar`, `notebook-info-sidebar` (`date_words`), `notebook-app` |
-| The platform's edit and context menus beyond iOS's, the macOS menu bar beyond Quit, New Note and the two sidebar items, and the platform's undo gestures. A mouse's toolbar has no more control. | `host-contract`, each host |
+| The platform's edit and context menus beyond iOS's, and the macOS menu bar beyond Quit, New Note and the two sidebar items. A mouse's toolbar has no more control. | `host-contract`, each host |
 | A menu bar on Linux. The Linux host ignores `SetMenuBar`; the keys reach the same actions. | `host-linux` |
 | Host services beyond the clipboard and haptics: opening a link, and the primary selection on Linux. | `host-contract`, each host |
 | Haptics on the Mac for `Armed`, `Disarmed` and `Lifted`. Only `PlaceChanged` plays. | `host-macos` |

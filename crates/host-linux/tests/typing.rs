@@ -139,6 +139,14 @@ impl TextInputDocument for TypingApp {
         WritingDirection::LeftToRight
     }
 
+    fn has_step_to_undo(&self) -> bool {
+        false
+    }
+
+    fn has_step_to_redo(&self) -> bool {
+        false
+    }
+
     fn replace_range(&mut self, range: InputRange, text: &str) {
         self.text.replace_range(range.start.0..range.end.0, text);
         self.caret = range.start.0 + text.len();

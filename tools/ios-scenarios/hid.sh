@@ -104,8 +104,10 @@ async def elements(client):
     return json.loads(output)
 
 
-async def find(client, label):
+async def find(client, label, kind=None):
     for element in await elements(client):
+        if kind is not None and element.get("type") != kind:
+            continue
         text = element.get("AXLabel") or ""
         if text == label or text.startswith(label + ", "):
             frame = element["frame"]
@@ -214,10 +216,10 @@ async def main(udid, steps):
                 if point is not None:
                     await client.send_events(tap(*point))
                     await asyncio.sleep(1)
-            elif verb == "label":
-                point = await find(client, argument)
+            elif verb in ("label", "button"):
+                point = await find(client, argument, "Button" if verb == "button" else None)
                 if point is None:
-                    raise SystemExit(f"no element labelled {argument!r}")
+                    raise SystemExit(f"no {'button' if verb == 'button' else 'element'} labelled {argument!r}")
                 await client.send_events(tap(*point))
             elif verb == "candidate":
                 described = await elements(client)
