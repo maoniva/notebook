@@ -137,7 +137,7 @@ impl HostScrollView {
     }
 }
 
-pub const fn ios_preferences(appearance: Appearance) -> Preferences {
+pub fn ios_preferences(appearance: Appearance) -> Preferences {
     Preferences {
         body_text_size: crate::IOS_BODY_TEXT_SIZE,
         ..fallback_preferences(appearance)

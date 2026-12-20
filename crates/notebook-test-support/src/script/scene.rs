@@ -75,7 +75,7 @@ pub enum WhereItRuns {
 impl Scene {
     /// The state `host` reports at the start of the script: its app area at the scene's size and scale, and its
     /// preferences with less motion when the scene asks for it.
-    pub const fn host_state(&self, host: HostKind) -> HostState {
+    pub fn host_state(&self, host: HostKind) -> HostState {
         let mut state = host.state(self.app_area);
         state.area.scale = self.scale;
         state.preferences.reduce_motion = self.reduced_motion;

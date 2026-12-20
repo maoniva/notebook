@@ -43,7 +43,7 @@ impl BranchReads {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct BranchPlace {
     parent: ParentPlace,
     laid_out_at: Point,
@@ -113,7 +113,7 @@ impl KeptBranch {
     }
 
     fn visit_to_place(&mut self, place: BranchPlace) -> bool {
-        if self.place == Some(place) && !self.changed_after(self.placed_at) {
+        if self.place.as_ref() == Some(&place) && !self.changed_after(self.placed_at) {
             return false;
         }
         self.place = Some(place);
@@ -148,7 +148,7 @@ impl<A: Clone + 'static> Node<A> {
         (!branch.visit_to_update()).then_some(id)
     }
 
-    pub(super) fn left_out_of_placing(&mut self, layouts: &Layouts, parent: ParentPlace) -> bool {
+    pub(super) fn left_out_of_placing(&mut self, layouts: &Layouts, parent: &ParentPlace) -> bool {
         let (Some(branch), Some(id)) = (&mut self.kept_branch, self.layout_id) else {
             return false;
         };
@@ -156,7 +156,7 @@ impl<A: Clone + 'static> Node<A> {
             .layout(id)
             .expect("a mounted view's layout node is in the layout tree");
         !branch.visit_to_place(BranchPlace {
-            parent,
+            parent: parent.clone(),
             laid_out_at: Point::new(layout.location.x, layout.location.y),
             size: Size::new(layout.size.width, layout.size.height),
         })

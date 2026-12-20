@@ -26,15 +26,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         set_up: impl FnOnce(&M) -> Option<(HostTime, T)>,
         put_back: impl FnOnce(&M, T, &mut DisplayList),
     ) -> Option<DisplayList> {
-        let state = self.host_state.state()?;
+        let area = self.host_state.area()?;
         let (time, kept) = set_up(self.model())?;
         let frame_time = self.frame.time.get();
         self.stamp_and_lay_out_at(time);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {
-            scale: state.area.scale.0,
+            scale: area.scale.0,
             scale_stamp: self.frame.device_scale.changed_at(),
-            shown_area: Rect::new(origin, state.area.size),
+            shown_area: Rect::new(origin, area.size),
             selection_views_leaf: None,
         };
         let root_group = self.root_group_with_overlays(&frame, PasteControl::Drawn);
@@ -55,8 +55,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         set_current_frame_time(self.frame.time, self.now);
         self.frame.time.set(time);
         self.stamp();
-        if let Some(state) = self.host_state.state() {
-            self.lay_out(state.area.size, state.area.scale.0);
+        if let Some(area) = self.host_state.area() {
+            self.lay_out(area.size, area.scale.0);
         }
     }
 }

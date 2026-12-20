@@ -10,9 +10,9 @@ impl<A: App> TestHost<A> {
     ///
     /// Gives `None`, and changes nothing, for a window with no buttons of its own over the app area.
     pub fn enter_full_screen(&mut self) -> Option<EventOutcome> {
-        let state = self.state;
+        let state = self.state.clone();
         state.area.window_buttons?;
-        self.state_before_full_screen = Some(state);
+        self.state_before_full_screen = Some(state.clone());
         Some(self.set_state(HostState {
             area: AppArea {
                 covered: Insets::ZERO,
@@ -31,7 +31,7 @@ impl<A: App> TestHost<A> {
     /// `None` when it is not in full screen.
     pub fn leave_full_screen(&mut self) -> Option<EventOutcome> {
         let before = self.state_before_full_screen.take()?;
-        let state = self.state;
+        let state = self.state.clone();
         Some(self.set_state(HostState {
             area: AppArea {
                 covered: before.area.covered,

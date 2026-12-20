@@ -127,9 +127,10 @@ impl NotebookShell {
         if !std::mem::take(&mut self.notebook_view_drawing.due) || self.drawn_frame_kept() {
             return;
         }
-        let Some(state) = self.host_state else {
+        let Some(state) = self.host_state.clone() else {
             return;
         };
+        let state = &state;
         let mut drawn = DisplayList::new();
         self.draw_notebook_view(state, &mut drawn);
         if self.notebook_view_out_of_sight(state) {
@@ -149,7 +150,7 @@ impl NotebookShell {
         self.notebook_view_drawing.take(own);
     }
 
-    fn notebook_view_out_of_sight(&self, state: HostState) -> bool {
+    fn notebook_view_out_of_sight(&self, state: &HostState) -> bool {
         let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
         self.strip_places().is_some_and(|places| {
             places.middle.overlap(area).is_none() && !area.contains(places.middle.origin)
@@ -170,7 +171,7 @@ impl NotebookShell {
     }
 
     fn notebook_view_strip_shift(&self) -> f32 {
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return 0.0;
         };
         let strip_shift = self.strip_places().map_or(0, |_| {
@@ -186,10 +187,11 @@ impl NotebookShell {
 
     pub(crate) fn notebook_scroller_fraction(&self) -> f32 {
         self.host_state
+            .as_ref()
             .map_or(0.0, |state| self.scroller_fraction(state))
     }
 
-    fn draw_notebook_view(&mut self, state: HostState, display_list: &mut DisplayList) {
+    fn draw_notebook_view(&mut self, state: &HostState, display_list: &mut DisplayList) {
         let time = self.frame_time;
         let picture = self.bounced_picture(state);
         let list_drag = &self.list_drag.frame;
@@ -263,8 +265,9 @@ impl NotebookShell {
         })
     }
 
-    pub(super) const fn started_state(&self) -> HostState {
+    pub(super) const fn started_state(&self) -> &HostState {
         self.host_state
+            .as_ref()
             .expect("a host draws a frame only after it has started the app")
     }
 }
@@ -297,7 +300,7 @@ pub struct CoveredTopFade {
 
 impl CoveredTopFade {
     /// The fade under the covered top in `state`, or `None` where the host covers no top but for text.
-    pub fn where_covered(state: HostState) -> Option<Self> {
+    pub fn where_covered(state: &HostState) -> Option<Self> {
         let covered_top = state.area.covered.top;
         if state.abilities.covered_top != CoveredTop::TextOnly || covered_top <= 0.0 {
             return None;

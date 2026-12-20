@@ -42,7 +42,7 @@ impl ScriptHost for TestHost<NotebookApp> {
         })
     }
 
-    fn state(&self) -> HostState {
+    fn state(&self) -> &HostState {
         Self::state(self)
     }
 
@@ -124,7 +124,7 @@ impl ScriptHost for TestHost<NotebookApp> {
     }
 
     fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {
-        let mut state = Self::state(self);
+        let mut state = Self::state(self).clone();
         state.area.size = size;
         Ok(self.set_state(state))
     }
@@ -219,7 +219,7 @@ impl ScriptHost for TestHost<NotebookApp> {
         covered: Insets,
         keyboard: Option<Rect>,
     ) -> Result<EventOutcome, String> {
-        let mut state = Self::state(self);
+        let mut state = Self::state(self).clone();
         state.area.covered = covered;
         state.area.keyboard = keyboard;
         Ok(self.set_state(state))
@@ -233,7 +233,7 @@ impl ScriptHost for TestHost<NotebookApp> {
         &mut self,
         growth: host_contract::WindowGrowth,
     ) -> Result<EventOutcome, String> {
-        let mut state = Self::state(self);
+        let mut state = Self::state(self).clone();
         state.abilities.window_growth = growth;
         Ok(self.set_state(state))
     }
@@ -299,7 +299,7 @@ impl ScriptHost for TestHost<NotebookApp> {
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
-        let state = Self::state(self);
+        let state = Self::state(self).clone();
         let key_store = self.take_key_store();
         *self = Self::new(app, state);
         if let Some(key_store) = key_store {

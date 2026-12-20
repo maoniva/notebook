@@ -95,7 +95,7 @@ impl NotebookShell {
     /// sidebars leave it.
     #[must_use]
     pub fn text_column_rect(&self) -> Option<Rect> {
-        let state = self.host_state?;
+        let state = self.host_state.as_ref()?;
         let column = self.text_column(state);
         Some(Rect::new(
             geometry::Point::new(column.left, 0.0),
@@ -111,7 +111,7 @@ impl NotebookShell {
         self.sidebars_at_first_launch = open;
     }
 
-    pub(super) fn text_column(&self, state: HostState) -> TextColumn {
+    pub(super) fn text_column(&self, state: &HostState) -> TextColumn {
         self.sidebar_places().map_or_else(
             || TextColumn::whole_area(state),
             |places| {
@@ -124,19 +124,19 @@ impl NotebookShell {
         )
     }
 
-    pub(super) fn picture(&self, state: HostState) -> notebook_drawing::ViewportPicture {
+    pub(super) fn picture(&self, state: &HostState) -> notebook_drawing::ViewportPicture {
         crate::environment::picture(state, self.text_column(state))
     }
 
     pub(super) fn text_layout_environment(
         &self,
-        state: HostState,
+        state: &HostState,
         text_size: u16,
     ) -> text_layout::TextLayoutEnvironment {
         crate::environment::text_layout_environment(self.text_column(state), text_size)
     }
 
-    pub(super) fn note_text_column_laid_out(&mut self, state: HostState) {
+    pub(super) fn note_text_column_laid_out(&mut self, state: &HostState) {
         self.sidebars.laid_out_column = Some(self.text_column(state));
     }
 
@@ -168,7 +168,7 @@ impl NotebookShell {
         self.sidebars.side_panels_place = Some(place);
     }
 
-    pub(super) fn open_sidebars(&mut self, state: HostState, time: HostTime) {
+    pub(super) fn open_sidebars(&mut self, state: &HostState, time: HostTime) {
         if state.abilities.primary_pointer == PointerKind::Finger {
             self.open_strip(state, time);
             return;
@@ -207,14 +207,14 @@ impl NotebookShell {
         self.make_note_list(time);
     }
 
-    pub(super) fn follow_room_with_sidebars(&self, state: HostState, time: HostTime) {
+    pub(super) fn follow_room_with_sidebars(&self, state: &HostState, time: HostTime) {
         if let Some(panels) = self.sidebars.started_side_panels() {
             panels.lay_out(room(state), time);
         }
         self.follow_room_with_strip(state);
     }
 
-    pub(super) fn follow_appearance(&mut self, before: Option<HostState>, state: HostState) {
+    pub(super) fn follow_appearance(&mut self, before: Option<&HostState>, state: &HostState) {
         let appearance = state.preferences.appearance;
         if before.is_some_and(|before| before.preferences.appearance == appearance) {
             return;
@@ -258,7 +258,7 @@ impl NotebookShell {
     }
 
     pub(super) fn follow_text_column(&mut self) {
-        let (Some(state), Some(_)) = (self.host_state, self.sidebar_places()) else {
+        let (Some(state), Some(_)) = (self.host_state.as_ref(), self.sidebar_places()) else {
             return;
         };
         let column = self.text_column(state);
@@ -415,7 +415,7 @@ pub(super) const fn sides_of(open: OpenSidebars) -> OpenSides {
     }
 }
 
-const fn room(state: HostState) -> SidePanelsRoom {
+const fn room(state: &HostState) -> SidePanelsRoom {
     SidePanelsRoom {
         area: state.area.size,
         window_growth: state.abilities.window_growth,

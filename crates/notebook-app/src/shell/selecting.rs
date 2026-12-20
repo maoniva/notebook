@@ -13,7 +13,7 @@ impl NotebookShell {
         modifiers: Modifiers,
         time: HostTime,
     ) -> EventOutcome {
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return EventOutcome::Ignored;
         };
         let press = SelectingPress {

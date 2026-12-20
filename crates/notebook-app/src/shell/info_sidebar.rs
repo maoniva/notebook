@@ -18,7 +18,7 @@ pub const INFO_SIDEBAR: ControlId = ControlId::new("info sidebar", 0);
 const RELATIVE_DATES_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
 impl NotebookShell {
-    pub(super) fn place_info_sidebar_for_frame(&mut self, state: HostState, time: HostTime) {
+    pub(super) fn place_info_sidebar_for_frame(&mut self, state: &HostState, time: HostTime) {
         let (Some(_), Some(view)) = (self.info_sidebar_place_shown(), self.view.as_ref()) else {
             self.sidebars.info = None;
             self.sidebars.info_sidebar_notes = Vec::new();
@@ -59,7 +59,7 @@ impl NotebookShell {
 
     pub(super) fn place_info_sidebar_headers(
         &mut self,
-        state: HostState,
+        state: &HostState,
         time: HostTime,
         notes: Vec<HeaderNote>,
         note_count: usize,
@@ -92,7 +92,7 @@ impl NotebookShell {
     fn info_sidebar_look_at(
         &self,
         place: interface_kit::SidebarPlace,
-        state: HostState,
+        state: &HostState,
         time: HostTime,
         note_count: usize,
     ) -> InfoSidebarLook {

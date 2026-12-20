@@ -35,6 +35,7 @@ fn hosting() -> ScrollerHost<RecordingApp> {
                 caret_blink_interval: Some(Duration::from_millis(500)),
                 reduce_motion: false,
                 body_text_size: 17,
+                time_zone: host_contract::TimeZoneOffsets::utc(),
             },
             window_focused: false,
         },

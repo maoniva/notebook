@@ -20,7 +20,7 @@ const TOOLBAR_CONTROL_DRAWN_HELD: usize = 1;
 impl NotebookShell {
     pub(super) fn draw_toolbar_with_a_control_on(
         &mut self,
-        state: HostState,
+        state: &HostState,
         width: ToolbarWidth,
         pressed: Pressed,
         display_list: &mut DisplayList,
@@ -52,7 +52,7 @@ impl NotebookShell {
 
     pub(super) fn draw_toolbar_row_scrolled(
         &mut self,
-        state: HostState,
+        state: &HostState,
         display_list: &mut DisplayList,
     ) {
         let theme = theme_for(state);
@@ -73,7 +73,7 @@ impl NotebookShell {
 
     fn toolbar_for_warm_up(
         &mut self,
-        state: HostState,
+        state: &HostState,
         toolbar_state: ToolbarState,
         room_width: f32,
     ) -> Toolbar {
@@ -83,14 +83,15 @@ impl NotebookShell {
         toolbar
     }
 
-    fn still_bar(&self, toolbar: &Toolbar, state: HostState) -> StillViews<()> {
+    fn still_bar(&self, toolbar: &Toolbar, state: &HostState) -> StillViews<()> {
         StillViews::new(state.area, self.frame_time, || still_toolbar_bar(toolbar))
     }
 
     pub(super) fn open_written_day_calendar_for_warm_up(&mut self, time: HostTime) {
-        let Some(state) = self.host_state else {
+        let Some(state) = self.host_state.clone() else {
             return;
         };
+        let state = &state;
         if state.abilities.primary_pointer == PointerKind::Finger {
             self.open_written_date_dialog_for_warm_up(time);
             return;
@@ -124,7 +125,7 @@ impl NotebookShell {
         })
     }
 
-    fn place_a_sample_notes_header(&mut self, state: HostState, time: HostTime) {
+    fn place_a_sample_notes_header(&mut self, state: &HostState, time: HostTime) {
         let Some(sample) = sample_notes(self.wall_time(time)).into_iter().next() else {
             return;
         };

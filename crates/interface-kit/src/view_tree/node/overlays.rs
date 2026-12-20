@@ -73,13 +73,13 @@ impl<A: Clone + 'static> NodeOverlay<A> {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    pub(super) fn update_overlays(&mut self, layouts: &mut Layouts, mounting: Mounting) {
+    pub(super) fn update_overlays(&mut self, layouts: &mut Layouts, mounting: &Mounting) {
         for place in 0..self.overlays.len() {
             self.update_overlay(place, layouts, mounting);
         }
     }
 
-    fn update_overlay(&mut self, place: usize, layouts: &mut Layouts, mounting: Mounting) {
+    fn update_overlay(&mut self, place: usize, layouts: &mut Layouts, mounting: &Mounting) {
         let (scope, path) = (self.scope, child_path(self.path, OVERLAY_STEP - place));
         let overlay = &mut self.overlays[place];
         let shown = overlay.opening.shown.get();
@@ -265,7 +265,7 @@ impl<A: Clone + 'static> Node<A> {
         place.in_layer = origin;
         place.layer_drawn = origin;
         place.shown = Rect::new(origin, area);
-        self.read_layout(layouts, place);
+        self.read_layout(layouts, &place);
     }
 
     /// This overlay's group, a layer of its own drawn over everything.

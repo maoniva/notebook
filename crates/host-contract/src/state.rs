@@ -2,11 +2,13 @@ use std::time::Duration;
 
 use geometry::{Insets, Rect, Scale, Size};
 
+use crate::TimeZoneOffsets;
+
 /// Everything the host reports about the room the app has, what the host does itself, and what the person chose.
 ///
 /// The host sends it whole in [`HostEventKind::Started`](crate::HostEventKind::Started), and again whenever any
 /// part of it changes.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct HostState {
     /// The room the app has.
     pub area: AppArea,
@@ -163,7 +165,7 @@ pub enum KeyConventions {
 }
 
 /// Settings the person chose on the platform.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Preferences {
     /// Light or dark.
     pub appearance: Appearance,
@@ -176,6 +178,8 @@ pub struct Preferences {
     /// The size, in points, the platform sets body text at, which the app opens at when the library holds no text
     /// size of the person's: 17 on iOS and 13 on the desktop.
     pub body_text_size: u16,
+    /// Where the person is, which turns a time into their local day and hour.
+    pub time_zone: TimeZoneOffsets,
 }
 
 /// Light or dark.

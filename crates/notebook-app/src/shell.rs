@@ -285,8 +285,8 @@ impl NotebookShell {
             .collect()
     }
 
-    fn start(&mut self, state: HostState) {
-        self.host_state = Some(state);
+    fn start(&mut self, state: &HostState) {
+        self.host_state = Some(state.clone());
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
         let default_text_size = self.default_text_size_on(state);
         let text_size = self.text_size_at_start(default_text_size);
@@ -313,31 +313,32 @@ impl NotebookShell {
         self.tell_engine(notebook_sync_contract::ToEngine::Foreground);
     }
 
-    fn change_state(&mut self, state: HostState, time: HostTime) {
-        let before = self.host_state.replace(state);
+    fn change_state(&mut self, state: &HostState, time: HostTime) {
+        let before = self.host_state.replace(state.clone());
         self.caret_blink
             .set_interval(state.preferences.caret_blink_interval);
         self.follow_room_with_sidebars(state, time);
-        if before.map(|before| before.area.size) == Some(state.area.size) {
+        if before.as_ref().map(|before| before.area.size) == Some(state.area.size) {
             self.follow_text_column();
         } else {
             let viewport_anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
             self.lay_out_anew(viewport_anchor);
             self.note_text_column_laid_out(state);
         }
-        self.follow_appearance(before, state);
-        self.follow_keyboard(before, state);
+        self.follow_appearance(before.as_ref(), state);
+        self.follow_keyboard(before.as_ref(), state);
         self.requests.push(HostRequest::Frame);
     }
 
     /// The host's state, or `None` before its first.
     #[must_use]
-    pub const fn host_state(&self) -> Option<HostState> {
-        self.host_state
+    pub const fn host_state(&self) -> Option<&HostState> {
+        self.host_state.as_ref()
     }
 
     fn viewport_height(&self) -> u32 {
         self.host_state
+            .as_ref()
             .map_or(0, |state| whole_pixels_covering(state.area.size.height))
     }
 }
@@ -348,8 +349,8 @@ impl NotebookShell {
         let outcome = self.take_with_own_outcome(event).unwrap_or_else(|| {
             match event.kind {
                 HostEventKind::Lifecycle(lifecycle) => self.follow_lifecycle(lifecycle, event.time),
-                HostEventKind::Started(state) => self.start(state),
-                HostEventKind::StateChanged(state) => self.change_state(state, event.time),
+                HostEventKind::Started(ref state) => self.start(state),
+                HostEventKind::StateChanged(ref state) => self.change_state(state, event.time),
                 HostEventKind::Wake => return self.wake(event.time),
                 HostEventKind::WokenByThread => self.take_in_what_storage_sent(),
                 HostEventKind::WindowFocus(focused) => self.set_window_focus(focused, event.time),

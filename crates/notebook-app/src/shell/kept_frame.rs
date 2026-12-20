@@ -29,7 +29,7 @@ impl NotebookShell {
         self.kept_frame.last_was_kept
     }
 
-    pub(super) fn keep_frame_while_far_place_is_brought_in(&mut self, state: HostState) -> bool {
+    pub(super) fn keep_frame_while_far_place_is_brought_in(&mut self, state: &HostState) -> bool {
         if !self.kept_frame.bringing_in_far_place || self.paper_in_place_of_blocks() == 0 {
             self.kept_frame.last_was_kept = false;
             return false;

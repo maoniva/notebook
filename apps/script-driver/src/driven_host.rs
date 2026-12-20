@@ -101,7 +101,7 @@ impl DrivenHost {
             stored_images_skipped: Rc::default(),
         };
         let opened = host.window.state();
-        if (opened.abilities, opened.preferences) != (state.abilities, state.preferences) {
+        if (opened.abilities, &opened.preferences) != (state.abilities, &state.preferences) {
             return Err(format!(
                 "the window opened with the abilities {:?} and the preferences {:?}, but the scene names {:?} and \
                  {:?}",
@@ -160,7 +160,7 @@ impl ScriptHost for DrivenHost {
         self.window.input_method_place(offset)
     }
 
-    fn state(&self) -> HostState {
+    fn state(&self) -> &HostState {
         self.window.state()
     }
 

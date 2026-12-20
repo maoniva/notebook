@@ -16,7 +16,7 @@ pub struct TextColumn {
 
 impl TextColumn {
     /// The whole app area's width.
-    pub fn whole_area(state: HostState) -> Self {
+    pub fn whole_area(state: &HostState) -> Self {
         Self {
             left: 0.0,
             width: area_width(state),
@@ -35,7 +35,7 @@ impl TextColumn {
     }
 }
 
-pub fn area_width(state: HostState) -> u16 {
+pub fn area_width(state: &HostState) -> u16 {
     u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0)
 }
 
@@ -53,7 +53,7 @@ pub fn body_line_height(text_size: u16) -> u16 {
         .line_height
 }
 
-pub fn picture(state: HostState, column: TextColumn) -> ViewportPicture {
+pub fn picture(state: &HostState, column: TextColumn) -> ViewportPicture {
     ViewportPicture {
         area: state.area.size,
         text_left: column.text_left(),
@@ -65,11 +65,11 @@ pub fn picture(state: HostState, column: TextColumn) -> ViewportPicture {
 }
 
 /// The paper the app is drawn on in `state`'s appearance.
-pub const fn paper(state: HostState) -> Colour {
+pub const fn paper(state: &HostState) -> Colour {
     theme(state).paper
 }
 
-const fn theme(state: HostState) -> Theme {
+const fn theme(state: &HostState) -> Theme {
     match state.preferences.appearance {
         Appearance::Light => Theme::LIGHT,
         Appearance::Dark => Theme::DARK,

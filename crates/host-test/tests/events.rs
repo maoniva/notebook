@@ -13,7 +13,7 @@ use crate::recording_app::RecordingApp;
 
 const WINDOW: Size = Size::new(800.0, 600.0);
 
-const fn ios_like_state() -> HostState {
+fn ios_like_state() -> HostState {
     let mut state = linux_desktop_state(Size::new(390.0, 844.0));
     state.area.scale = Scale(3.0);
     state.area.covered = Insets::new(47.0, 0.0, 34.0, 0.0);
@@ -58,7 +58,7 @@ fn the_host_reports_whatever_mix_of_abilities_the_test_asks_for() {
     mixed.abilities.primary_pointer = PointerKind::Pen;
     mixed.abilities.draws_caret = true;
     mixed.abilities.scrolling = Scrolling::HostScroller;
-    let mut host = TestHost::new(RecordingApp::new(), mixed);
+    let mut host = TestHost::new(RecordingApp::new(), mixed.clone());
 
     host.set_state(ios_like_state());
 
@@ -69,7 +69,7 @@ fn the_host_reports_whatever_mix_of_abilities_the_test_asks_for() {
             HostEventKind::StateChanged(ios_like_state()),
         ]
     );
-    assert_eq!(host.state(), ios_like_state());
+    assert_eq!(*host.state(), ios_like_state());
 }
 
 #[test]

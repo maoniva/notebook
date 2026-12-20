@@ -86,7 +86,7 @@ impl<A: App> TestHost<A> {
         let mut host = Self {
             app,
             time: HostTime(Duration::ZERO),
-            state,
+            state: state.clone(),
             requests: Vec::new(),
             frame_wanted: false,
             wake_at: None,
@@ -131,8 +131,8 @@ impl<A: App> TestHost<A> {
     }
 
     /// The state last sent to the app.
-    pub const fn state(&self) -> HostState {
-        self.state
+    pub const fn state(&self) -> &HostState {
+        &self.state
     }
 
     /// Moves the clock on by `duration`, delivering a [`HostEventKind::Wake`] at each time the app asked for on the
@@ -163,7 +163,7 @@ impl<A: App> TestHost<A> {
 
     /// Sends a new state, as when the window is resized or an ability changes.
     pub fn set_state(&mut self, state: HostState) -> EventOutcome {
-        self.state = state;
+        self.state = state.clone();
         self.deliver(HostEventKind::StateChanged(state))
     }
 
@@ -361,7 +361,7 @@ impl<A: App> TestHost<A> {
             self.state.area.size,
             self.state.area.scale
         );
-        self.slots_laid = SlotsLaid::of(&frame, self.state);
+        self.slots_laid = SlotsLaid::of(&frame, &self.state);
         self.last_frame.insert(frame)
     }
 
@@ -406,7 +406,7 @@ impl<A: App> TestHost<A> {
                 self.state.area.size = size;
                 self.app.handle_event(HostEvent {
                     time: self.time,
-                    kind: HostEventKind::StateChanged(self.state),
+                    kind: HostEventKind::StateChanged(self.state.clone()),
                 });
                 continue;
             }

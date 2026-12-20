@@ -16,7 +16,7 @@ impl SlotsLaid {
     /// # Panics
     ///
     /// When the frame holds a slot for a view of the platform's the host does not lay.
-    pub fn of(frame: &Frame, state: HostState) -> Self {
+    pub fn of(frame: &Frame, state: &HostState) -> Self {
         let split = frame.display_list.split_at_slots();
         for slot in &split.slots {
             let has_the_view = match slot {

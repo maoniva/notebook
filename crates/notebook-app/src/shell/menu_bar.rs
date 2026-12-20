@@ -119,7 +119,7 @@ impl NotebookShell {
         if !acts_as_its_key {
             return None;
         }
-        let conventions = self.host_state?.abilities.key_conventions;
+        let conventions = self.host_state.as_ref()?.abilities.key_conventions;
         let chord = row.keys(conventions).first()?;
         Some(HostEvent {
             time: event.time,
