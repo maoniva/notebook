@@ -244,7 +244,7 @@ impl KeyboardFocus {
         else {
             return false;
         };
-        if is_choice(group, all) {
+        if holds_segments_alone(group, all) {
             return false;
         }
         let parts: Vec<ControlId> = all
@@ -347,20 +347,24 @@ const fn is_stop(description: &ControlDescription) -> bool {
     }
 }
 
-fn is_choice(group: ControlId, all: &[ControlDescription]) -> bool {
+fn parts_of(
+    group: ControlId,
+    all: &[ControlDescription],
+) -> impl Iterator<Item = &ControlDescription> {
     all.iter()
-        .filter(|description| description.parent == Some(group))
-        .all(|part| part.role == Role::Segment)
+        .filter(move |description| description.parent == Some(group))
+}
+
+fn holds_segments_alone(group: ControlId, all: &[ControlDescription]) -> bool {
+    let mut parts = parts_of(group, all).peekable();
+    parts.peek().is_some() && parts.all(|part| part.role == Role::Segment)
 }
 
 fn is_group_of_buttons(group: &ControlDescription, all: &[ControlDescription]) -> bool {
     if group.role != Role::Group {
         return false;
     }
-    let mut parts = all
-        .iter()
-        .filter(|description| description.parent == Some(group.id))
-        .peekable();
+    let mut parts = parts_of(group.id, all).peekable();
     parts.peek().is_some()
         && parts.all(|part| matches!(part.role, Role::Button | Role::Segment | Role::MenuButton))
 }

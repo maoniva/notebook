@@ -9,15 +9,14 @@ impl<A: 'static> View<A> {
     /// The view sending the action a plain function gives of a key that reaches it: a key sent to it while it has the
     /// keyboard's focus, or one that the focused view inside it and the views between did not take.
     #[must_use]
-    pub fn on_key(mut self, on_key: fn(&KeyEvent) -> Option<A>) -> Self {
-        self.on_key = Some(Rc::new(move |key| on_key(key).map(Sent::Action)));
-        self
+    pub fn on_key(self, on_key: fn(&KeyEvent) -> Option<A>) -> Self {
+        self.on_key_for_kit(on_key)
     }
 
     /// The view sending the action a function that may read other values gives of a key that reaches it, as
-    /// [`View::on_key`] does.
+    /// [`View::on_key`] does: for the kit's own views alone, such as a choice that reads what is chosen.
     #[must_use]
-    pub fn on_key_reading(mut self, on_key: impl Fn(&KeyEvent) -> Option<A> + 'static) -> Self {
+    pub fn on_key_for_kit(mut self, on_key: impl Fn(&KeyEvent) -> Option<A> + 'static) -> Self {
         self.on_key = Some(Rc::new(move |key| on_key(key).map(Sent::Action)));
         self
     }

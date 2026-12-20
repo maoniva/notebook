@@ -1,7 +1,7 @@
 # The form page's choice "Size" is the kit's segmented control at the form's sizes: three segments 72 wide and 28 tall
 # at the trailing side of its row, described as a group labelled by the row's label that holds its segments, the
 # chosen one on, its words in the type for words and the chosen one on the raised fill. A press on a segment chooses
-# it, and the words below the form read back the value chosen.
+# it, the raised fill slides to it, and the words below the form read back the value chosen.
 controls form
 host linux desktop
 app area 600 by 400
@@ -22,6 +22,9 @@ refresh
 expect segment "Medium" is plain
 expect segment "Large" is on
 expect text "Chosen Large" is plain
+wait 220 ms
+refresh
+expect drawn in 368 275 216 by 1 rounded rect segment track 368 262 216 by 28 radius 14, rounded rect paper 514 264 68 by 24 radius 12, text ink 387.74 271.42 32.01 by 9.75 "Inter Regular" opsz 14 wght 500 size 13 baseline 281, text ink 452.14 271.23 47.87 by 9.92 "Inter Regular" opsz 14 wght 500 size 13 baseline 281, text ink 531.14 271.54 33.37 by 12.26 "Inter Regular" opsz 14 wght 500 size 13 baseline 281 and no others
 
 click segment "Small"
 refresh

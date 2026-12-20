@@ -165,7 +165,8 @@ own result. It holds exactly what its view shows.
   function. A view with no name is named by the kit after its builder, and a row's view after its list and its key.
 - **A property** takes a value, a handle, or a handle with a plain function of its value. **An event** takes the
   action as a value, such as `Action::Mark(note)`, or a plain function of the event's data, such as
-  `Action::SearchEdited`. A capturing closure is written only for a derived value or a worker value.
+  `Action::SearchEdited`. A capturing closure is written only for a derived value or a worker value, and for the
+  kit's own views in `on_key_for_kit`, which a choice uses to read its chosen index; screen crates keep to `on_key`.
 - **The tree is generic over the app's action type, which must be `Send`**, so no handle can travel in an action.
   The kit knows no Notebook action, and the model changes only in `apply` (ADR 0014).
 - **A component** is set up by `component(name, props, set_up)`: a plain `fn` given `Copy` props, run once in a scope
@@ -560,7 +561,8 @@ shrinks, and a child alone on a line that is still too long shrinks as its `shri
   that describe nothing (#575, "Leaves"), then its leaf, then its `on_key`, then, for Return or Space, its press;
   then up through the views around it, each its leaf and then its `on_key`; then to `other_events`.
   Since the focus's own keys come first, a focused leaf never sees Tab or Left and Right in a group of buttons, but
-  for a group of segments alone, a choice, whose own keys Left and Right are. Escape
+  for a group of segments alone, whose own keys Left and Right are: a choice, or a bar described as a group that
+  holds a segmented control alone. Escape
   is the exception: it goes to the views first, and gives the focus back only when none took it, so a text field cancels
   with it and keeps the focus. A view marked `focused_at_start` has the focus when the app starts. When no such view
   describes a control then, such as one shown only once the app's data loads, the first one described gets it
@@ -1512,7 +1514,9 @@ also label it, and the action that chooses it.
 - **Keys.** It is one Tab stop, since it is described as a group of segments alone. While it has the focus, Left and
   Right send the action of the segment before or after the chosen one, and nothing at an end. The focus's own keys
   leave Left and Right to a group of segments alone (`KeyboardFocus::handle_key`), and the choice takes them through
-  its `on_key`, which reads the chosen index.
+  `on_key_for_kit`, which reads the chosen index; at an end it takes neither, and the key goes on up. A press on a
+  segment leaves the focus where it was, as on the bar's segmented control, and an index past the last segment
+  chooses none.
 - **Described** as a `Group` labelled by the row's label and named by the choice's name, holding its segments as
   `Segment`, the chosen one `On`.
 

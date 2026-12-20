@@ -26,7 +26,9 @@ pub struct ChoiceSegment<A> {
 /// and showing its words in the theme's type for words, in the host's theme. A press let go over a segment sends its
 /// action. It is one Tab stop holding all its segments, and while it has the focus Left and Right send the action of
 /// the segment before or after the chosen one, and nothing at an end. It is described as a group labelled `label`,
-/// the row's label, holding its segments, the chosen one on; its view is named `name`.
+/// the row's label, holding its segments, the chosen one on; its view is named `name`. A press on a segment leaves the
+/// focus where it was, as on the bar's segmented control. An index past the last segment chooses none, and a key then
+/// chooses only the segment next to that index if there is one.
 #[must_use]
 pub fn choice<A: Clone + 'static>(
     name: &'static str,
@@ -55,7 +57,7 @@ pub fn choice<A: Clone + 'static>(
     column((follower, control))
         .named(name)
         .describe(Role::Group, label)
-        .on_key_reading(move |key| {
+        .on_key_for_kit(move |key| {
             let next = next_chosen(key, chosen.read_with(|chosen| *chosen))?;
             actions.get(next).cloned()
         })
