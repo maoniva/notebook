@@ -219,11 +219,8 @@ impl NotebookShell {
         let read = self.library.read_rest_of_notes(&notes);
         if !read.is_empty() {
             self.wait_for_storage();
-            self.library.let_go_beyond_rest_of_notes(
-                &notes,
-                &read,
-                &self.model.blocks_kept_loaded(),
-            );
+            self.library
+                .let_go_beyond_rest_of_notes(&notes, &read, &self.blocks_kept_loaded());
             self.let_go_of_layouts_not_loaded();
         }
     }
@@ -248,6 +245,14 @@ impl NotebookShell {
         self.wait_for_storage();
         self.let_go_of_layouts_not_loaded();
         self.bring_view_up_to_date();
+    }
+
+    pub(super) fn read_where_no_block_is_loaded(&mut self, note: Option<NoteId>) {
+        if self.library.loaded_blocks().is_empty()
+            && let Some(note) = note
+        {
+            self.take_in_note(note, NotePart::First(self.blocks_per_screen()));
+        }
     }
 
     pub(super) fn take_in_note(&mut self, note: NoteId, part: NotePart) {
@@ -303,6 +308,10 @@ impl NotebookShell {
                 });
             }
             ContentChange::RemoveBlankNote(planned) => {
+                let caret_stayed = |note: &NoteId| self.selection_touches(*note);
+                if planned.patch.remove_notes.iter().any(caret_stayed) {
+                    return;
+                }
                 self.apply_with_layout(&planned.patch, |library, time| {
                     library.remove_blank_note(&planned, time);
                 });

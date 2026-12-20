@@ -12,6 +12,7 @@ use notebook_store::{
 use crate::open_library::OpenNotebook;
 
 mod changes;
+mod removals;
 
 use changes::Changes;
 
@@ -187,8 +188,10 @@ impl Saving {
             self.unsaved.change_note(put.note);
             self.saved_heights.remove(&put.note);
         }
+        for &block in &patch.remove {
+            self.unsaved.change_block(block, None);
+        }
         for old in removed {
-            self.unsaved.change_block(old.block.id(), None);
             self.unsaved.change_note(old.note);
             self.saved_heights.remove(&old.note);
         }

@@ -192,7 +192,10 @@ impl GeneratedRun {
     }
 }
 
-fn start_devices(scene_text: &str, server: HarnessServer) -> Result<DevicesRun, String> {
+pub(in crate::script) fn start_devices(
+    scene_text: &str,
+    server: HarnessServer,
+) -> Result<DevicesRun, String> {
     let mut scene_lines = SceneLines::default();
     let mut last_line = 0;
     for (line, text) in (1..).zip(scene_text.lines()) {

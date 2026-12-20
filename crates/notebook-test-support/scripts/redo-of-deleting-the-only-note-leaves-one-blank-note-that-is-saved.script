@@ -1,0 +1,39 @@
+# Deleting the only note leaves a blank one, which goes again when Undo brings the note back. Blocks read before the
+# blank note's removal is saved leave it out, so Redo leaves one new blank note, and what is typed in it is saved.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+wait 800 ms
+refresh
+right click list row 1
+click menu item "Delete"
+click button "Delete"
+refresh
+press keys for undo
+refresh
+expect note count 1
+expect note 1 blocks body "Milk"
+press keys for redo
+refresh
+expect note count 1
+expect blocks loaded from note 1 block 1 to note 1 block 1 and no others
+click at 600 200
+refresh
+type "Eggs"
+refresh
+expect note 1 blocks body "Eggs"
+wait 800 ms
+refresh
+
+launch again
+refresh
+wait 800 ms
+refresh
+expect note count 1
+expect note 1 blocks body "Eggs"

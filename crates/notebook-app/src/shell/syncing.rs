@@ -129,6 +129,7 @@ impl NotebookShell {
         let time = self.last_event_time;
         let view = self.view_to_save();
         let kept = self.block_kept_on_screen();
+        let note_shown = kept.and_then(|block| self.note_of_block(block));
         let taken = self
             .library
             .write_remote_change(remote_change, view, self.wall_time(time));
@@ -140,6 +141,10 @@ impl NotebookShell {
             changed_notes: &taken.changed_notes,
         };
         self.lay_out_change(&laid_out, |library, _| library.apply_remote(&taken, kept));
+        let notes = self.notes();
+        let still_held = notes.iter().find(|note| Some(note.id) == note_shown);
+        let shown = still_held.or_else(|| notes.first()).map(|note| note.id);
+        self.read_where_no_block_is_loaded(shown);
         self.bring_view_up_to_date();
         self.keep_selection_within_its_blocks(time);
         self.requests.push(HostRequest::Frame);

@@ -6,7 +6,7 @@ use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
     NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers,
 };
-use notebook_store::{NotePart, NoteSummary};
+use notebook_store::NoteSummary;
 
 use super::NotebookShell;
 use super::view::note_entry;
@@ -134,11 +134,7 @@ impl NotebookShell {
         neighbour: Option<NoteId>,
         time: HostTime,
     ) {
-        if self.library.loaded_blocks().is_empty()
-            && let Some(shown) = neighbour
-        {
-            self.take_in_note(shown, NotePart::First(self.blocks_per_screen()));
-        }
+        self.read_where_no_block_is_loaded(neighbour);
         self.let_go_of_layouts_not_loaded();
         self.bring_view_up_to_date();
         if let Some(view) = self.view.as_mut() {
@@ -203,7 +199,7 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn selection_touches(&self, note: NoteId) -> bool {
+    pub(super) fn selection_touches(&self, note: NoteId) -> bool {
         let Some(selection) = self.model.selection() else {
             return false;
         };

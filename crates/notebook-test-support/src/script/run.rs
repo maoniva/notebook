@@ -296,6 +296,11 @@ impl ScriptRun {
         Ok(outcome)
     }
 
+    /// Whether the app handled the last input it was sent.
+    pub fn handled_last_input(&self) -> bool {
+        self.last_outcome == Some(EventOutcome::Handled)
+    }
+
     /// Ends the run of a script that failed, leaving its library on disk, and gives the library file's path.
     pub fn keep_library(self) -> PathBuf {
         self.library_folder.keep().join("library.sqlite")

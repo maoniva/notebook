@@ -674,14 +674,61 @@ runner, the script driver, `graphics-card-pixels` and the end-to-end check all t
 
 ## Generated undo runs
 
-`GeneratedUndoRun` makes a script from a seed and runs it (`tests/generated_undo_runs.rs`, a fixed list of seeds,
-part of `livetree task test`): a library written in the script of six notes of nine blocks, in an app area 360 high
-so that scrolling lets blocks go, then typing, splits, joins, moves, indents, formats, deletions across notes,
-scrolls and saves, then Undo until nothing is left and Redo until nothing is left. The app is run once without the
-edits and once with them first, so that what each note holds and when it was created are written in the script as
-literals: after undoing everything they are the library's at the start, after redoing everything those the edits
-made, and the note list, read once the app is launched again, the one the edits left. A failure prints the script,
-which is kept in `scripts/` once the fault it shows is fixed.
+`GeneratedUndoRun` acts out, from a seed, what reaches a notebook while a person writes in it
+(`tests/generated_undo_runs.rs`, a fixed list of seeds, part of `livetree task test`). It runs two devices, "A" and "B",
+that sync through the in-memory server, and takes every step as a line of a script.
+
+**The library.** In two seeds of three it has three notes of nine blocks in an app area 2,400 high, where every block
+stays loaded, so what the notebook holds is read after every step. In the third it has six notes in an app area 360
+high, so that scrolling lets blocks go and Undo reads them back, and what the notebook holds is read from the library
+file, once the app has saved, around each Undo and Redo.
+
+**What is done on A**, each a number of times that its weight sets (`generated_undo_run/schedule.rs`):
+
+- typing words and letters, words for longer than the ten seconds after which a step ends at the next word, Return,
+  Backspace and deleting a word;
+- pauses of 100, 499, 500, 800, 1,500 and 3,000 ms, on both sides of the 500 ms that end a step;
+- moving the caret, selecting, clicks, taps, scrolls, and presses of rows of the note list;
+- moving, indenting and formatting blocks, and deletions across blocks and notes;
+- New Note, and deleting a note from the note list;
+- letters typed with pauses between them and then all deleted, after which Undo must bring back all but the last;
+- a block added to a note and everything before it deleted, on A or, synced, on B, so that the step that added the
+  note's only block must go, and Undo leaves the note that block;
+- a word the platform replaces, and a composition that commits or ends;
+- Undo and Redo, up to four at a time, and an Undo followed by something that changes nothing, such as a character
+  typed and deleted, after which Redo must still make the step again;
+- A's own push coming back to it after its reply was lost;
+- in half the seeds, a change made on B and synced: typing in a note, deleting blocks, a new note, or a deleted one.
+
+**What is checked:**
+
+- Each Undo and Redo the app takes changes what the notebook holds: the text, kind, indent or formats of a block, or
+  which blocks there are and in what order. A change of the order alone counts, as when two blocks that read the same
+  swap places, and so does a new blank note in place of another. A step that only moves the caret or the selection
+  fails. One the app does not take changes nothing, and comes only with nothing left to undo or redo.
+- In the libraries that stay loaded, each leads to a state the notebook was in before, with what was selected in it
+  then, and an Undo takes back no more than one step.
+- At the end, undoing everything gives the library as it was at the start, and redoing everything leads back through
+  the same states to the end. Both are done twice, and select the same both times.
+- The caret is in a loaded block after each Undo and Redo, and at the end it takes typing, once with everything redone
+  and once with everything undone. The library file holds what was typed each time, and the app shows it when it is
+  launched again after the second.
+
+In the third of the seeds whose library is not loaded whole, the second check is left out (`docs/not-yet.md`). What the
+notebook holds can be read there only from the library file, after the 800 ms that bring a save, and that wait would end
+the undo step under way, so the runs do not see the states between their steps. The other checks are all made there,
+but any blank note that goes when the caret leaves it ends those that need every step, since the runs cannot see that
+no older step went with it.
+
+Where the rules let go of undo steps, the checks that need every step are left out for the rest of the run: after a
+change from B, after the caret leaves a blank note that takes older steps with it, and after Undo brings a deleted
+note back in place of the notebook's only blank one, which then stays (`docs/not-yet.md`). What each Undo
+and Redo selects is not checked once a blank note went, since its caret cannot come back; the end still checks that
+undoing and redoing everything twice selects the same both times. A blank note is compared by its
+blocks and not its id, since the app makes a new one each time the last note goes.
+
+**A failure** prints its seed, what is wrong and the steps of the shortest run that still fails, found by leaving out
+what was done a part at a time. Those steps are a script, which is kept in `scripts/`, reduced, once the fault is fixed.
 
 ## Extending the format
 

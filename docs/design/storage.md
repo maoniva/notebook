@@ -1370,17 +1370,24 @@ reply in when it comes, and waits only where it cannot act until it has the answ
   blocks as they are, and before a read of more whose edge block is unsaved, such as a new note's, so that storage
   reads from a block it holds; its answer is taken in with the read's. Without it, a remote change that brought a
   note before a new note at the start of the loaded blocks led to a read from that note's block, which storage
-  answered as not in the library, and the open library stopped (#161).
+  answered as not in the library, and the open library stopped (#161). A read past blocks whose removal is unsaved
+  goes on from the last of them while storage holds it. Once a save that removes it is sent, the read goes from the
+  edge block again, so it waits for no answer: storage makes the save first, or refuses it and gives the removed
+  blocks again, which are left out as before (#694). Letting go of blocks at that end, or reading others in place of
+  the loaded ones, forgets where storage had got to, so blocks that Undo put back meanwhile are read again.
 - **At close.** At `CloseRequested` it saves and waits, and sends `Close` once the save is answered.
 - **Where a key or an edit needs a block before it can act**: a key that moves the caret past the last loaded block
-  at either end reads one screen of blocks there and waits for it; the keys for the start and the end of the notebook
-  and Select All read the note they go to and wait for it, and so does Undo or Redo of a step whose note is not
-  loaded, and the new note action reading the newest note. A wait takes in every reply that comes before the one
-  waited for, in the order they were sent, and lays out every block they brought, since the key acts on them.
+  at either end reads one screen of blocks there and waits for it, and reads on while every block that came is removed
+  and not saved; the keys for the start and the end of the notebook and Select All read the note they go to and wait
+  for it, and so does Undo or Redo of a step whose note is not loaded, and the new note action reading the newest
+  note. A wait takes in every reply that comes before the one waited for, in the order they were sent, and lays out
+  every block they brought, since the key acts on them.
 - **For a remote change**, where the interface thread takes one in from the sync engine: it waits for
   `ApplyRemoteChange`, and first for the save of any unsaved edit the change meets, so that no save is sent between
   writing the change and taking it into the open library ("Writing a remote change"; `docs/design/sync.md`,
-  "Applying a slice").
+  "Applying a slice"). Where the change removes every loaded block, it then reads the first screen of the note shown,
+  or of the first note when that one is gone, and waits for it, since there is no block left to draw or to hold the
+  caret. No scroll brings this on, so no frame of one waits.
 
 Everything else is taken in without waiting: a reply is taken in when it has come, at the next `WokenByThread`, frame,
 scroll or other event, whichever is first. A wait of the list above takes in the replies before it too.
@@ -1401,6 +1408,9 @@ note heights put them, and the viewport offset moves by the whole scroll all the
    again in the same frame, and the two would take turns for ever. That happens where the margins between two notes'
    blocks, 200 + 1 + 200 pixels, are taller than a viewport or two, as in an iPhone held sideways with the keyboard
    up (`short-viewport-keeps-the-block-across-the-margins`).
+   While a composition is open, the first and last blocks of the input text stay loaded, and so do those between them.
+   The input text stays as it is until the composition ends, so without them the platform's next change to the
+   composition would find no text and be lost (#694).
 4. **Reads are sent ahead.** The app keeps the scroll speed: the scrolled distance between this frame and the oldest
    frame of the last 100 ms, over the host time between them, and 0 when no host time passed between them, as at
    rest or in a script that does not move the clock. In the direction the viewport moves, it wants laid out blocks

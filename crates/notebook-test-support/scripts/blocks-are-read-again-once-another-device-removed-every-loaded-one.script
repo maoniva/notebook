@@ -1,0 +1,54 @@
+# B brings "Tea" back, which A has not read when B then empties it and puts "Milk" in place of "Eggs", the only block A
+# has loaded. A reads the notebook again, so it shows "Milk" and takes typing.
+
+devices A B
+note
+  body "Tea"
+note
+  body "Eggs"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: right click list row "Tea"
+on B: click menu item "Delete"
+on B: click button "Delete"
+on B: refresh
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note count 1
+on B: press keys for undo
+on B: refresh
+on B: expect note count 2
+on B: wait 800 ms
+sync all
+on B: press keys for move to notebook end
+on B: press keys for split block
+on B: type "Milk"
+on B: press keys for move to line start
+on B: press keys for extend selection to note start
+on B: press keys for extend selection up
+on B: press keys for extend selection to note start
+on B: press keys for delete backward
+on B: press keys for move down
+on B: expect note count 1
+on B: expect note 1 blocks body "Milk"
+on B: wait 800 ms
+sync all
+
+on A: expect note count 1
+on A: expect note 1 blocks body "Milk"
+on A: refresh
+on A: press keys for move to notebook end
+on A: type " and jam"
+on A: expect note 1 blocks body "Milk and jam"
+
+# The chrome finishes fading, so that the script ends with both devices at rest.
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh
