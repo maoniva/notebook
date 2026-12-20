@@ -1,10 +1,14 @@
-use notebook_editing::{Edit, FragmentPut, LoadedRun, StepJoining, selection_in_order};
+use notebook_editing::{
+    Edit, FragmentPut, LoadedRun, StepJoining, fragment_of_lines_in_formats, selection_in_order,
+};
 use notebook_model::{Block, Formats, Fragment, NoteBlock, Selection, TextPosition};
 
 use super::TextInputChange;
 use super::applying::Applying;
 use super::undo_step_ends::{replaces_text_already_typed, typed_joining};
-use super::{ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, TextRange, ToolbarShowing};
+use super::{
+    ContentChange, InterfaceModel, LoadedNotebook, Pasted, ReadFirst, TextRange, ToolbarShowing,
+};
 use crate::typing::{TypedPiece, typed_pieces};
 
 impl InterfaceModel {
@@ -228,7 +232,18 @@ impl InterfaceModel {
         }
     }
 
-    pub(super) fn put_fragment(
+    pub(super) fn put_pasted(
+        &mut self,
+        pasted: Pasted,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        match pasted {
+            Pasted::Fragment(fragment) => self.put_fragment(fragment, applying),
+            Pasted::Text(text) => self.put_text_in_the_style_at_the_caret(&text, applying),
+        }
+    }
+
+    fn put_fragment(
         &mut self,
         fragment: Fragment,
         applying: &mut Applying<'_, impl LoadedNotebook>,
@@ -252,6 +267,29 @@ impl InterfaceModel {
         });
         self.edit_alone_and_show(&edit, selection, applying)?;
         Ok(true)
+    }
+
+    fn put_text_in_the_style_at_the_caret(
+        &mut self,
+        text: &str,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let Some(selection) = self.selection() else {
+            return Ok(true);
+        };
+        applying.read_beside(selection)?;
+        let formats = {
+            let run = applying.run();
+            let Ok((start, _)) = selection_in_order(run, selection) else {
+                return Ok(true);
+            };
+            let Some(block) = run.block(start.block) else {
+                return Ok(true);
+            };
+            self.typing_formats_at(selection, &block.block, start.text_offset)
+        };
+        fragment_of_lines_in_formats(text, formats)
+            .map_or(Ok(true), |fragment| self.put_fragment(fragment, applying))
     }
 
     pub(super) fn delete_cut(

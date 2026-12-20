@@ -84,6 +84,7 @@ pub struct ScriptRun {
     sync: Option<DeviceSync>,
     scripted_sync: Option<ScriptedSync>,
     menu_bar: Vec<host_contract::MenuBarMenu>,
+    menu_bar_asked_for: bool,
     counting_instructions: bool,
     frame_drawn_unnoted: bool,
 }
@@ -166,6 +167,7 @@ impl ScriptRun {
             sync,
             scripted_sync,
             menu_bar: Vec::new(),
+            menu_bar_asked_for: false,
             counting_instructions: scene.counting_start == CountingStart::Launch,
             frame_drawn_unnoted: false,
         };
@@ -204,11 +206,11 @@ impl ScriptRun {
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
         self.note_text_input_requests(&requests);
-        if let Some(menus) = requests.iter().rev().find_map(|request| match request {
-            HostRequest::SetMenuBar(menus) => Some(menus),
-            _ => None,
-        }) {
-            self.menu_bar.clone_from(menus);
+        for request in &requests {
+            if let HostRequest::SetMenuBar(menus) = request {
+                self.menu_bar.clone_from(menus);
+                self.menu_bar_asked_for = true;
+            }
         }
         self.window_growths
             .extend(requests.iter().filter_map(|request| match request {

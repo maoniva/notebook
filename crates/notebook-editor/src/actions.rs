@@ -44,6 +44,9 @@ pub enum NamedAction {
     CopyAsMarkdown,
     /// Reads the clipboard and puts the fragment it holds in place of the selection, in the note at the caret.
     Paste,
+    /// Reads the clipboard's plain text and puts it in place of the selection with the formats at the caret, a body
+    /// block for each line, starting no list.
+    PasteAndMatchStyle,
     /// Reverses the latest undo step and puts back the selection from before it, reading its blocks and bringing
     /// them into view when they are not on screen.
     Undo,

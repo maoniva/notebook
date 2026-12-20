@@ -97,7 +97,9 @@ const fn sidebar_step_is_expectation(step: &SidebarStep) -> bool {
 
 const fn menu_bar_step_is_expectation(step: &MenuBarStep) -> bool {
     match step {
-        MenuBarStep::ExpectMenu(_) => true,
+        MenuBarStep::ExpectMenu(_)
+        | MenuBarStep::ExpectItems { .. }
+        | MenuBarStep::ExpectAskedFor(_) => true,
         MenuBarStep::Choose(_) => false,
     }
 }

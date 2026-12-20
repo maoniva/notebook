@@ -1,5 +1,5 @@
 use host_contract::{
-    App, EventOutcome, HostEventKind, HostTime, PointerShape, RequestId, ScrollEvent,
+    App, EventOutcome, HostEventKind, HostTime, MenuBarMenu, PointerShape, RequestId, ScrollEvent,
     ServiceRequest, WindowGrowth, WindowPlace,
 };
 
@@ -25,10 +25,16 @@ pub(super) struct PlatformRequests {
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
     window_changes: Vec<WindowChange>,
-    pub(super) menu_bar: Option<Vec<host_contract::MenuBarMenu>>,
+    menu_bar: Vec<MenuBarMenu>,
+    menu_bar_changed: bool,
 }
 
 impl PlatformRequests {
+    pub(super) fn set_menu_bar(&mut self, menus: Vec<MenuBarMenu>) {
+        self.menu_bar = menus;
+        self.menu_bar_changed = true;
+    }
+
     pub(super) fn change_window(&mut self, change: WindowChange) {
         self.window_changes.push(change);
     }
@@ -117,8 +123,30 @@ impl<A: App> ScrollerHost<A> {
 
     /// The menus the app last put in the menu bar, if it changed them since the last call, which the caller shows
     /// after the platform's own.
-    pub const fn take_menu_bar(&mut self) -> Option<Vec<host_contract::MenuBarMenu>> {
-        self.platform.menu_bar.take()
+    pub fn take_menu_bar(&mut self) -> Option<Vec<MenuBarMenu>> {
+        std::mem::take(&mut self.platform.menu_bar_changed).then(|| self.platform.menu_bar.clone())
+    }
+
+    /// Whether the item of the menu bar that names `action` can be chosen now, which the platform asks as a menu opens
+    /// and as an item's key arrives. What the clipboard holds is looked up now, and an item that turns on it can be
+    /// chosen when the clipboard cannot tell, so that no paste is refused on a guess.
+    pub fn menu_bar_item_is_enabled(&mut self, action: &str) -> bool {
+        let PlatformRequests {
+            menu_bar,
+            clipboard,
+            ..
+        } = &mut self.platform;
+        let item = menu_bar
+            .iter()
+            .flat_map(MenuBarMenu::items)
+            .find(|item| item.action == action);
+        item.is_some_and(|item| {
+            item.enabled.is_enabled_now(|formats| {
+                clipboard
+                    .as_mut()
+                    .is_none_or(|clipboard| clipboard.holds(formats).unwrap_or(true))
+            })
+        })
     }
 
     /// Tells the app the person chose the item of the menu bar that names `action`.

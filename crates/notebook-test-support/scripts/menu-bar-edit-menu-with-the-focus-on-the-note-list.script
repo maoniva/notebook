@@ -1,0 +1,51 @@
+# With the keyboard's focus on the note list, the menu bar's Edit menu has nothing to act on, though the notebook view
+# keeps its selection and its steps: its items are disabled, as their keys are ignored there, but for Find, which acts
+# wherever the focus is. The focus back on the notebook view enables them again.
+note
+  body "Eggs"
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+type "Milk "
+choose menu bar item "Select All"
+clipboard holds plain text "plain"
+refresh
+expect menu bar items enabled "Undo", "Cut", "Copy", "Copy as Markdown", "Paste", "Paste and Match Style", "Select All", "Find"
+
+choose menu bar item "Find"
+refresh
+press key tab
+refresh
+expect list "Note List" is focused
+expect menu bar items disabled "Undo", "Redo", "Cut", "Copy", "Copy as Markdown", "Paste", "Paste and Match Style", "Select All"
+expect menu bar items enabled "Find", "New Note", "Hide Notes List", "Show Note Info"
+press key command "x"
+expect ignored
+press key command "v"
+expect ignored
+press key command "z"
+expect ignored
+expect note 1 blocks body "EggsMilk "
+expect clipboard plain text "plain"
+
+choose menu bar item "Find"
+expect handled
+refresh
+expect text field "Search" is focused
+press key escape
+refresh
+press key escape
+refresh
+expect menu bar items enabled "Undo", "Cut", "Copy", "Paste", "Select All"
+choose menu bar item "Cut"
+clipboard answers
+refresh
+expect note 1 blocks body ""
+
+wait 600 ms
+refresh

@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use host_contract::ClipboardContent;
-use notebook_model::{BlockId, NoteId, Selection, TextOffset, TextPosition};
+use notebook_model::{BlockId, Fragment, NoteId, Selection, TextOffset, TextPosition};
 
 use crate::actions::NotebookEnd;
 
@@ -21,8 +21,8 @@ pub enum Ask {
         /// The selection a cut deletes.
         cut: Option<Selection>,
     },
-    /// Read the clipboard, to paste what it holds.
-    ReadClipboard,
+    /// Read the clipboard, to paste what it holds in this style.
+    ReadClipboard(PasteStyle),
     /// Show the platform's edit menu.
     ShowEditMenu,
     /// Tell the platform the composition ended, when the app ended it.
@@ -46,6 +46,24 @@ pub enum Ask {
         /// The found word, in the block's text.
         found_word: Range<TextOffset>,
     },
+}
+
+/// The kinds and formats a paste takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PasteStyle {
+    /// Those it was copied with.
+    Copied,
+    /// The formats at the caret, with each line a body block.
+    AtTheCaret,
+}
+
+/// What the clipboard held for a paste, read as its [`PasteStyle`] asks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pasted {
+    /// A fragment with its own kinds and formats, for [`PasteStyle::Copied`].
+    Fragment(Fragment),
+    /// Plain text that takes the formats at the caret, for [`PasteStyle::AtTheCaret`].
+    Text(String),
 }
 
 /// What changed that the platform's text input is told of.

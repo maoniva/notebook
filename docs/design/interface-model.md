@@ -167,8 +167,8 @@ pub enum Ask {
     JumpToNoteView(NoteId),
     /// Write the content to the clipboard, and for a cut, delete the selection once it is written.
     WriteClipboard { content: ClipboardContent, cut: Option<Selection> },
-    /// Read the clipboard, to paste what it holds.
-    ReadClipboard,
+    /// Read the clipboard, to paste what it holds: as it was copied, or its words in the formats at the caret.
+    ReadClipboard(PasteStyle),
     /// Show the platform's edit menu.
     ShowEditMenu,
     /// Tell the platform the composition ended, when the app ended it.
@@ -274,7 +274,7 @@ the viewport names a text position or a note, not an offset.
 `Action` is widened. Today's `Action`, the one with names, becomes `NamedAction`, unchanged and still `Copy`: the
 action table, keys, text commands, toolbar controls, the new note control and scripts name a `NamedAction`.
 `Action` is `Named(NamedAction)`, `NamedByKey(NamedAction)` or one of the actions without a name, which carry data
-that input made. A key or a text command gives `NamedByKey`, which applies the named action as `Named` does and,
+that input made. A key, a text command or a choice from the menu bar gives `NamedByKey`, which applies the named action as `Named` does and,
 when the action moves the caret (`NamedAction::moves_caret`), hides the toolbar first, whether or not the caret can
 move. A control, the new note control and the pull give `Named`, which leaves the toolbar as the action does, so
 the toolbar's own Select All keeps it shown.
@@ -291,7 +291,8 @@ the toolbar's own Select All keeps it shown.
 | `Delete(movement)` | "delete backward" and so on, and "delete to line start" | Reads `BlocksBeside`. A `Deleting` edit of `deletion`, or of the selection's text across blocks; asks `Reveal`, `TellTextInput(TextAndSelection)`. From a key, hides the toolbar. Deleting to the line start (`LineStart`) deletes from the caret back to the start of the line as laid out that the caret is drawn on, as `NSTextView`'s `deleteToBeginningOfLine:` does, and is an `Alone` edit, an undo step of its own; at a line's start it deletes nothing, joins nothing and keeps a list item's kind, and still answers handled, so that no platform deletes by a rule of its own. Its keys are Cmd+Backspace, which is also an iPhone's with a hardware keyboard, and Shift+Ctrl+Backspace on Linux, the key GTK's text views give deleting to a paragraph's start; `deleteToBeginningOfLine:` names it too. |
 | `Cut`, `Copy` | "cut", "copy" | Lifts the selection's fragment, with its plain text beside it, whose numbered items count on from `list_numbering_before_run`, and asks `WriteClipboard`, with `cut` holding the selection for Cut. Changes nothing until the clipboard answers. Carrying the ask out tells the toolbar's control that the clipboard holds a paste. |
 | `CopyAsMarkdown` | "copy as markdown" | Asks `WriteClipboard` of the selection as Markdown, in plain text alone, numbered as Copy's plain text is. Does nothing when that Markdown is empty, as of spaces or of blank body blocks alone. Its keys are Option+Cmd+C, and Ctrl+Alt+C on Linux. What it writes is in `docs/design/toolbar.md`, "Copy as Markdown". |
-| `Paste` | "paste" | Asks `ReadClipboard`. |
+| `Paste` | "paste" | Asks `ReadClipboard(Copied)`. |
+| `PasteAndMatchStyle` | "paste and match style" | Asks `ReadClipboard(AtTheCaret)`, which reads plain text alone and comes back as `PasteArrived(Text)`: each line is a body block in the formats typing at the selection would take, put in as a paste and so starting no list, also where the text is a whole list marker. The typing format is kept until then. Its keys are Option+Shift+Cmd+V, and Ctrl+Shift+V on Linux. |
 | `Undo`, `Redo` | "undo", "redo" | Reads `UndoStep` or `RedoStep` while the step is `NotLoaded`. `ContentChange::Undo` or `Redo`; the selection becomes the patch's; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
 | `ToggleFormat(format)` | "bold" and so on | At a caret, sets the typing format. Over characters, an `Alone` edit of `format_toggled`; asks `Reveal`, `TellTextInput(TextAndSelection)`. The toolbar stays. |
 | `SetKind`, `ToggleListKind`, `ToggleChecked`, `Indent`, `Outdent`, `MoveBlocks` | "large heading", "bullet", "check or uncheck", "indent", "move blocks up" and so on | Reads `BlocksBeside`. An `Alone` edit of `kind_edit`, `indent_edit` or `move_edit`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Taken even when it makes no edit. |
@@ -339,7 +340,7 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | `LiftListItem(BlockId)` | The list drag gesture, when the item lifts | Sets the dragged list item. The toolbar stays as it was, so that Escape, which puts the item back first, leaves it shown (#99). |
 | `DropListItem { gap, indent }` | The list drag gesture, on release | Lets go of the dragged list item, and makes an `Alone` edit of its landing at `gap` and `indent`, from `lift_list_item` over the run, when it lands somewhere new; asks `TellTextInput(TextAndSelection)`. |
 | `PutBackListItem` | The list drag gesture, when the platform cancels the touch or a second finger lands; `Cancel` too | Lets go of the dragged list item. |
-| `PasteArrived(Fragment)` | The shell, when the clipboard's reply holds a fragment or plain text | Reads `BlocksBeside`. An `Alone` edit of `PutFragment` over the selection, with ids from `new_block_id`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Lets go of the typing format. |
+| `PasteArrived(Pasted)` | The shell, when the clipboard's reply holds a fragment or plain text, read as the paste's `PasteStyle` asks | Reads `BlocksBeside`. An `Alone` edit of `PutFragment` over the selection, with ids from `new_block_id`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Lets go of the typing format. |
 | `CutWritten(Selection)` | The shell, when the clipboard says a cut's content is written | When the selection is still the one cut, an `Alone` edit that deletes it; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
 | `FocusWindow(WindowFocus)` | The shell, on the host's `WindowFocus` | Sets window focus, `Gained` or `Lost`. Drawing leaves out the caret while it is lost (#101). |
 | `ShowToolbar` | The shell, for #99's mouse move while the selection holds characters | Shows the toolbar. |
@@ -388,6 +389,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 |---|---|
 | A key | `NamedByKey` of the named action `action_for_key` finds under the host's key conventions, or nothing, and the key goes on to the platform |
 | A text command | `NamedByKey` of the named action `action_for_text_command` finds, or nothing |
+| A choice of a menu bar item | `NamedByKey` of the named action the item names, or nothing where that action's key is ignored; while a dialog is open or a text field has the focus, an item of the menu bar's Edit menu is taken as its key instead |
 | `replace_range(range, text)` | `Type { over, text }`, with the range turned into text positions through `InputText` |
 | `set_composing(composition)` | `Compose`, its range turned the same way |
 | `end_composing()` | `EndComposing` |
