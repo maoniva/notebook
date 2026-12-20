@@ -248,7 +248,8 @@ fn apply_action_after(&mut self, action: Action, mut reads_made: Vec<ReadFirst>,
 `Watched` keeps the action and the model from before it, which the shell compares with the model afterwards, and
 the viewport anchor to keep for a change of the text size. `apply_over_loaded_notebook` makes the app's adapter of
 `LoadedNotebook` and applies the action over it. `read_first` asks the library and waits for storage, as the handlers do today. `carry_out` makes each change through the
-open library (`apply_edit`, `apply`, `end_undo_step`, `join_latest_undo_steps`, `undo`, `redo`), lays the changed
+open library (`apply_edit`, `remove_blank_note`, `end_undo_step`, `join_latest_undo_steps`, `undo`, `redo`,
+`set_written_day`), lays the changed
 blocks out and updates the notebook view as `apply_with_layout` does today without its write to the selection,
 carries out each ask, follows the watched fields and asks for a frame. The app's adapter of `LoadedNotebook`,
 `AppNotebook`, borrows the open library, the layouts and the ids; the tests' fixed notebook, with literal blocks and
@@ -299,7 +300,7 @@ the toolbar's own Select All keeps it shown.
 | `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today the menu's button sends `AppNews::EditMenuAsked`. |
 
 After every action, named or not, that moved the selection from one note into another with no edit but making a
-note, `apply` removes the note it left when that note is blank and wholly loaded, with a
+note, or by a Redo that brings a note back, `apply` removes the note it left when that note is blank and wholly loaded, with a
 `ContentChange::RemoveBlankNote` after the action's own changes (#135, `docs/design/sidebars.md`, "Blank notes").
 
 An edit that leaves every block as it is, as replacing a word with itself does, is no `ContentChange`: it records no
@@ -320,7 +321,7 @@ the caret's place moves nothing, so it ends nothing.
 loaded: an undo step keeps the note its selection was in before it (`UndoStep::note_before`). When the block is gone,
 as with a blank note that was left or a note another device removed, the app (`shell/undoing.rs`) puts the caret at the
 start of the block's note, or leaves the selection where it was before the Undo, or puts the caret beside the note the
-step removed, in that order, so that the caret is always in a note that is there (#692).
+step removed, or at the start of the first note when it removed none, in that order, so that the caret is always in a note that is there (#692).
 
 Every named action but the moves of the notebook's ends, new note, undo, redo, text size and cancel first reads
 `Selection` when the selection's blocks were let go of, as `acts_on_selection` says today.

@@ -10,6 +10,7 @@ use notebook_sync_contract::{
 
 use super::NotebookShell;
 use super::editing::ChangeToLayOut;
+use super::selection_reading::within_text;
 use crate::key_store_services::{KeyStoreServices, key_store_answer};
 
 /// The engine the app syncs through, if any, the newest sync status it sent, the host's names for its key stores,
@@ -189,16 +190,5 @@ impl NotebookShell {
         if let Some(first) = notebooks.first() {
             self.apply_action(Action::SwitchNotebook(first.id), time);
         }
-    }
-}
-
-pub(super) fn within_text(position: TextPosition, text: &str) -> TextPosition {
-    let mut byte = position.text_offset.get().min(text.len());
-    while !text.is_char_boundary(byte) {
-        byte -= 1;
-    }
-    TextPosition {
-        text_offset: TextOffset::new(text, byte).unwrap_or(TextOffset::START),
-        ..position
     }
 }

@@ -29,12 +29,18 @@ press keys for undo
 expect handled
 expect note 1 blocks checkbox unchecked "Eggs"
 expect caret at note 2 block 1 offset 0
+press keys for redo
+expect handled
+expect note 1 blocks checkbox checked "Eggs"
+expect caret at note 2 block 1 offset 0
 type "A"
 expect note 2 blocks body "AMilk"
 press keys for undo
 expect note 2 blocks body "Milk"
-press keys for redo
 press keys for undo
+expect note 1 blocks checkbox unchecked "Eggs"
+type "B"
+expect note 2 blocks body "BMilk"
 refresh
 
 # The chrome finishes fading, so that the script ends with the app at rest.

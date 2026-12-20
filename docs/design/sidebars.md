@@ -334,8 +334,8 @@ Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create
   library file, never through Recently Deleted (`docs/design/storage.md`, "Deleted notes"), and with no undo step.
 - **A notebook's only note stays** while blank, since the selection has no other note to go to.
 - **The undo steps that need it go with it** (`UndoSteps::leave_blank_note`, #692), the step that made it among them.
-  A step that changed it and other notes goes too, with each older step that changed one of those notes, and every
-  other step stays. So Undo after a blank note vanishes goes on to the latest step that can still be made.
+  A step that changed it and other notes goes too, with each older step that changed a block it changed or a note it
+  added or removed, and every other step stays. So Undo after a blank note vanishes goes on to the latest step that can still be made.
 - **Redo stays.** When text was undone in the note, one Redo brings the note back with the text of the first step
   undone there. A note made and left with nothing typed in it leaves no step, and what could be redone before it was
   made can be redone again.

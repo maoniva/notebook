@@ -1,8 +1,8 @@
 use notebook_editing::{Edit, LoadedRun};
 use notebook_model::{NoteId, Selection};
 
-use super::applying::Applying;
-use super::{ContentChange, InterfaceModel, LoadedNotebook};
+use super::applying::{Applying, UndoOrRedo};
+use super::{ContentChange, InterfaceModel, LoadedNotebook, StepPatch};
 
 impl InterfaceModel {
     pub(super) fn remove_blank_note_left(
@@ -15,6 +15,10 @@ impl InterfaceModel {
         };
         let only_makes_notes = applying.changes().iter().all(|change| match change {
             ContentChange::EndUndoStep => true,
+            ContentChange::Redo => matches!(
+                applying.step(UndoOrRedo::Redo),
+                StepPatch::Ready(patch) if !patch.put_notes.is_empty()
+            ),
             ContentChange::Edit { planned, .. } => !planned.patch.put_notes.is_empty(),
             _ => false,
         });

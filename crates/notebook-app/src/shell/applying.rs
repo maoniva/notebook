@@ -297,13 +297,9 @@ impl NotebookShell {
         match change {
             ContentChange::Edit { planned, joining } => {
                 let patch = planned.patch.clone();
-                let block_before = planned.inverse.selection.head.block;
-                let note_before = self.note_of_selection_head(block_before);
+                let note_before = self.note_of_selection_head(planned.inverse.selection.head.block);
                 self.apply_with_layout(&patch, |library, time| {
-                    library.apply_edit(planned, joining, time);
-                    if let Some(note) = note_before {
-                        library.keep_note_before_latest_step(block_before, note);
-                    }
+                    library.apply_edit(planned, joining, note_before, time);
                 });
             }
             ContentChange::RemoveBlankNote(planned) => {
@@ -314,20 +310,18 @@ impl NotebookShell {
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
             ContentChange::Undo => {
-                if let Some(patch) = self.library.patch_to_undo().cloned() {
-                    let note = self.library.note_before_step_to_undo();
-                    let left = self.place_left_by(&patch, note, before.model.selection());
-                    self.apply_with_layout(&patch, OpenLibrary::undo);
-                    self.keep_selection_in_notes_left(left, time);
-                }
+                let patch = self.library.patch_to_undo().cloned();
+                let note = self.library.note_selected_by_undo();
+                let candidates =
+                    self.caret_candidates(patch.as_ref(), note, before.model.selection());
+                self.apply_step(patch, candidates, OpenLibrary::undo, time);
             }
             ContentChange::Redo => {
-                if let Some(patch) = self.library.patch_to_redo().cloned() {
-                    let note = self.library.note_before_step_to_redo();
-                    let left = self.place_left_by(&patch, note, before.model.selection());
-                    self.apply_with_layout(&patch, OpenLibrary::redo);
-                    self.keep_selection_in_notes_left(left, time);
-                }
+                let patch = self.library.patch_to_redo().cloned();
+                let note = self.library.note_selected_by_redo();
+                let candidates =
+                    self.caret_candidates(patch.as_ref(), note, before.model.selection());
+                self.apply_step(patch, candidates, OpenLibrary::redo, time);
             }
             ContentChange::SetWrittenDay { note, day } => {
                 let time = self.last_event_time;

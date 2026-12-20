@@ -1,11 +1,12 @@
 use host_contract::HostTime;
 use notebook_editing::Patch;
 use notebook_editor::Action;
-use notebook_model::{NoteId, Selection, TextPosition};
+use notebook_library::OpenLibrary;
+use notebook_model::{NoteId, Selection, TextPosition, Time};
 use notebook_store::NotePart;
 
 use super::NotebookShell;
-use super::syncing::within_text;
+use super::selection_reading::within_text;
 
 #[derive(Clone, Copy, Debug)]
 struct SelectionInNote {
@@ -13,46 +14,59 @@ struct SelectionInNote {
     note: Option<NoteId>,
 }
 
-/// Where the selection goes after Undo or Redo when the block it would go to is gone.
+/// Where the caret may go after Undo or Redo, besides the place the step puts it, once that place is gone.
 #[derive(Clone, Copy, Debug)]
-pub struct PlaceLeft {
+pub struct CaretCandidates {
     note_of_step: Option<NoteId>,
     selection_before: Option<SelectionInNote>,
     removed_note_place: Option<usize>,
 }
 
 impl NotebookShell {
-    pub(super) fn place_left_by(
+    pub(super) fn caret_candidates(
         &self,
-        patch: &Patch,
+        patch: Option<&Patch>,
         note_of_step: Option<NoteId>,
         selection_before: Option<Selection>,
-    ) -> PlaceLeft {
+    ) -> CaretCandidates {
         let notes = self.library.notebook().map(|notebook| &notebook.notes);
-        PlaceLeft {
+        CaretCandidates {
             note_of_step,
             selection_before: selection_before.map(|selection| SelectionInNote {
                 selection,
                 note: self.note_of_selection_head(selection.head.block),
             }),
             removed_note_place: notes
-                .zip(patch.remove_notes.first())
+                .zip(patch.and_then(|patch| patch.remove_notes.first()))
                 .and_then(|(notes, removed)| notes.iter().position(|held| held.id == *removed)),
         }
     }
 
-    pub(super) fn keep_selection_in_notes_left(&mut self, left: PlaceLeft, time: HostTime) {
+    pub(super) fn apply_step(
+        &mut self,
+        patch: Option<Patch>,
+        candidates: CaretCandidates,
+        apply: impl FnOnce(&mut OpenLibrary, Time),
+        time: HostTime,
+    ) {
+        if let Some(patch) = patch {
+            self.apply_with_layout(&patch, apply);
+            self.keep_selection_in_notes_held(candidates, time);
+        }
+    }
+
+    fn keep_selection_in_notes_held(&mut self, candidates: CaretCandidates, time: HostTime) {
         let Some(selection) = self.model.selection() else {
             return;
         };
         let of_step = SelectionInNote {
             selection,
-            note: left.note_of_step,
+            note: candidates.note_of_step,
         };
         let kept = self
             .selection_still_there(of_step)
-            .or_else(|| self.selection_still_there(left.selection_before?))
-            .or_else(|| self.caret_beside_note_removed(left.removed_note_place.unwrap_or(0)));
+            .or_else(|| self.selection_still_there(candidates.selection_before?))
+            .or_else(|| self.caret_beside_note_removed(candidates.removed_note_place.unwrap_or(0)));
         if let Some(kept) = kept.filter(|kept| *kept != selection) {
             self.apply_action(Action::SelectFromPlatform(kept), time);
             self.reveal(kept.head);

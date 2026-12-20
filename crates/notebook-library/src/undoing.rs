@@ -6,7 +6,7 @@ use notebook_store::{Direction, NotePart};
 
 use crate::OpenLibrary;
 
-const BLOCKS_READ_BEFORE_A_NOTE: u32 = 20;
+const BLOCKS_READ_TO_REACH_A_NOTE_S_END: u32 = 20;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Way {
@@ -16,17 +16,21 @@ enum Way {
 
 impl OpenLibrary {
     /// Applies a planned edit's patch made at `time`, as [`OpenLibrary::apply`] does, and records the edit as an undo
-    /// step, joined to the open one as `joining` allows.
-    pub fn apply_edit(&mut self, planned: PlannedEdit, joining: StepJoining, time: Time) {
+    /// step, joined to the open one as `joining` allows. `note_before` is the note the head of the selection before
+    /// the edit is in, which the step keeps so that the note can be read when the edit is undone.
+    pub fn apply_edit(
+        &mut self,
+        planned: PlannedEdit,
+        joining: StepJoining,
+        note_before: Option<NoteId>,
+        time: Time,
+    ) {
         self.apply(&planned.patch, time);
+        let block_before = planned.inverse.selection.head.block;
         self.undo_steps.record(planned, joining, time);
-    }
-
-    /// Keeps `note` as the note `block` is in for the latest undo step, as [`UndoSteps::keep_note_before`] does.
-    ///
-    /// [`UndoSteps::keep_note_before`]: notebook_editing::UndoSteps::keep_note_before
-    pub fn keep_note_before_latest_step(&mut self, block: BlockId, note: NoteId) {
-        self.undo_steps.keep_note_before(block, note);
+        if let Some(note) = note_before {
+            self.undo_steps.keep_note_before(block_before, note);
+        }
     }
 
     /// Applies at `time` the planned edit that removes a blank note the caret left, as [`OpenLibrary::apply`] does,
@@ -56,14 +60,14 @@ impl OpenLibrary {
         self.undo_steps.end_step();
     }
 
-    /// The patch Undo applies: the inverse of the latest undo step, with the selection from before it. `None` when
+    /// The patch Undo applies, but for the places of the notes it puts back, which [`OpenLibrary::undo`] works out: the inverse of the latest undo step, with the selection from before it. `None` when
     /// there is no step to undo, or when the blocks it changes are not loaded.
     #[must_use]
     pub fn patch_to_undo(&self) -> Option<&Patch> {
         self.patch_for(Way::Undo)
     }
 
-    /// The patch Redo applies: the latest step undone, with the selection after it. `None` when there is none, or
+    /// The patch Redo applies, but for the places of the notes it puts back, which [`OpenLibrary::redo`] works out: the latest step undone, with the selection after it. `None` when there is none, or
     /// when the blocks it changes are not loaded.
     #[must_use]
     pub fn patch_to_redo(&self) -> Option<&Patch> {
@@ -82,16 +86,16 @@ impl OpenLibrary {
         self.step_for(Way::Redo).is_some()
     }
 
-    /// The note the caret was in before the step to undo, when it is known.
+    /// The note the selection Undo puts back is in, when it is known.
     #[must_use]
-    pub fn note_before_step_to_undo(&self) -> Option<NoteId> {
+    pub fn note_selected_by_undo(&self) -> Option<NoteId> {
         self.step_for(Way::Undo)?.note_before
     }
 
-    /// The note the caret was in before the step to redo, when it is known.
+    /// The note the selection Redo puts back is in, when it is known.
     #[must_use]
-    pub fn note_before_step_to_redo(&self) -> Option<NoteId> {
-        self.step_for(Way::Redo)?.note_before
+    pub fn note_selected_by_redo(&self) -> Option<NoteId> {
+        self.step_for(Way::Redo)?.note_after()
     }
 
     /// Asks for the whole of the first note in notebook order the step to undo changes, in place of the loaded
@@ -120,7 +124,8 @@ impl OpenLibrary {
         self.read_on_for(Way::Redo)
     }
 
-    /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, and keeps the step for Redo. Does
+    /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, with each note it puts back beside no
+    /// other note it changes put where the note order places it, and keeps the step for Redo. Does
     /// nothing when that is `None`.
     pub fn undo(&mut self, time: Time) {
         if let Some(patch) = self.patch_to_undo().map(|patch| self.placed(patch)) {
@@ -129,7 +134,8 @@ impl OpenLibrary {
         }
     }
 
-    /// Applies [`OpenLibrary::patch_to_redo`] at `time`, as an edit made then, and keeps the step for Undo. Does
+    /// Applies [`OpenLibrary::patch_to_redo`] at `time`, as an edit made then, with each note it puts back beside no
+    /// other note it changes put where the note order places it, and keeps the step for Undo. Does
     /// nothing when that is `None`.
     pub fn redo(&mut self, time: Time) {
         if let Some(patch) = self.patch_to_redo().map(|patch| self.placed(patch)) {
@@ -333,7 +339,7 @@ impl OpenLibrary {
     }
 
     fn first_read_for(&self, way: Way) -> Option<(NoteId, NotePart)> {
-        const PAST_A_NOTE: NotePart = NotePart::Last(BLOCKS_READ_BEFORE_A_NOTE);
+        const PAST_A_NOTE: NotePart = NotePart::Last(BLOCKS_READ_TO_REACH_A_NOTE_S_END);
         let step = self.step_for(way)?;
         let applied = match way {
             Way::Undo => &step.inverse,

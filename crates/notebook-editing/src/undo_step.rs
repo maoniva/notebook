@@ -70,11 +70,27 @@ impl UndoStep {
             .any(|put_note| put_note.note == note)
     }
 
-    pub(crate) fn adds_or_removes_note(&self, note: NoteId) -> bool {
-        [&self.patch, &self.inverse].iter().any(|patch| {
-            patch.remove_notes.contains(&note)
-                || patch.put_notes.iter().any(|put_note| put_note.note == note)
+    pub(crate) fn notes_that_come_or_go(&self) -> impl Iterator<Item = NoteId> {
+        [&self.patch, &self.inverse].into_iter().flat_map(|patch| {
+            let put = patch.put_notes.iter().map(|put_note| put_note.note);
+            put.chain(patch.remove_notes.iter().copied())
         })
+    }
+
+    pub(crate) fn blocks(&self) -> impl Iterator<Item = BlockId> {
+        [&self.patch, &self.inverse].into_iter().flat_map(|patch| {
+            let put = patch.put.iter().map(|put| put.block.id());
+            put.chain(patch.remove.iter().copied())
+        })
+    }
+
+    /// The note the head of the selection after the step is in, when the step tells it.
+    #[must_use]
+    pub fn note_after(&self) -> Option<NoteId> {
+        let head = self.patch.selection.head.block;
+        let stays = head == self.inverse.selection.head.block;
+        let put = self.patch.put_of(head).map(|put| put.note);
+        put.or_else(|| self.note_before.filter(|_| stays))
     }
 
     /// Whether the step adds or removes a whole note, either way.

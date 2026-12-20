@@ -99,6 +99,7 @@ press keys for move to notebook start
 refresh
 wait 400 ms
 refresh
+expect blocks loaded from note 1 block 1 to note 2 block 1 and no others
 press keys for undo
 expect handled
 expect note 3 blocks body ""
@@ -110,6 +111,7 @@ refresh
 expect viewport offset 200
 wait 400 ms
 refresh
+expect blocks loaded from note 1 block 1 to note 2 block 2 and no others
 
 press keys for redo
 expect handled

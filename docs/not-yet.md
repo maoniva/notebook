@@ -236,7 +236,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Sliding a lifted list item sideways and laying it out at its new indent. It takes the new width when it drops, and the blocks below jump. | `notebook-editor`, `notebook-app` |
 | Paper under a lifted list item on iOS. Its text and the text it passes show through each other. | `notebook-drawing`, `notebook-app` |
 | A blank note that vanishes when it is scrolled away, as the Swift app's did after 150 ms out of view without the keyboard's focus (`docs/design/sidebars.md`, "Blank notes"). | `notebook-editor`, `notebook-app` |
-| Undo of a deletion or another edit across notes once one of them was left blank and vanished, and of any edit in a note brought back from Recently Deleted. The undo steps that changed the note are let go of, with the older steps of the other notes they changed. | `notebook-editing` (`UndoSteps::leave_blank_note`, `forget_note`), `notebook-library` (`delete_note`) |
+| Undo of a deletion or another edit across notes once one of them was left blank and vanished, and of any edit in a note brought back from Recently Deleted. The undo steps that changed the note are let go of, with the older steps that changed the same blocks. | `notebook-editing` (`UndoSteps::leave_blank_note`, `forget_note`), `notebook-library` (`delete_note`) |
+| Redo of what was undone before a note was made, once a character was typed and deleted in that note and it was left. The steps keep only the Redo from before the latest step. | `notebook-editing` (`UndoSteps::leave_blank_note`) |
 | A selection across several notes put back whole by Undo when the blocks of its anchor are not loaded, as after New Note from far above the notebook's end. The caret goes to the selection's head. | `notebook-app` (`shell/undoing.rs`) |
 
 ## The sidebars
