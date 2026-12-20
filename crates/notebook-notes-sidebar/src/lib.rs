@@ -45,7 +45,7 @@ pub use notebook_switcher::{
     CountedNotes, LibraryNotebooks, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher,
     SwitcherLook, SwitcherPlace, TitlePlace, title_scale,
 };
-pub use row_date::{row_date, row_date_in_order};
+pub use row_date::row_date_in_order;
 pub use row_menu::{
     NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers, NoteRowMenuProps, note_row_menu,
 };

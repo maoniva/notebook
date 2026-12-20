@@ -45,7 +45,7 @@ pub enum Placing {
 
 /// How a view asks to be laid out, in the kit's own type; the kit maps it onto Taffy's.
 ///
-/// It offers few of Taffy's options (`docs/not-yet.md`): no grid, no wrapping and no aspect ratio.
+/// It offers few of Taffy's options (`docs/not-yet.md`): no grid and no aspect ratio.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Style {
     /// The way the view lays out its children.
@@ -68,6 +68,9 @@ pub struct Style {
     pub justify_children: Alignment,
     /// Where the view goes among its parent's children.
     pub placing: Placing,
+    /// Whether a child that does not fit after the ones before it along the view's direction starts a new line below
+    /// them, or to their right in a column, [`Style::gap`] away.
+    pub wraps: bool,
 }
 
 impl Style {
@@ -83,6 +86,7 @@ impl Style {
         align_children: Alignment::Stretch,
         justify_children: Alignment::Start,
         placing: Placing::InTurn,
+        wraps: false,
     };
 
     /// A row as long as its children, which stretches them across.
@@ -127,6 +131,11 @@ impl Style {
             gap: taffy::Size {
                 width: length(self.gap),
                 height: length(self.gap),
+            },
+            flex_wrap: if self.wraps {
+                taffy::FlexWrap::Wrap
+            } else {
+                taffy::FlexWrap::NoWrap
             },
             flex_grow: self.grow,
             flex_shrink: self.shrink,

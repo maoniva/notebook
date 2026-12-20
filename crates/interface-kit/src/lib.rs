@@ -40,6 +40,7 @@ mod dialog;
 mod eased;
 mod easing;
 mod fade;
+mod form;
 mod header_button;
 mod keyboard_focus;
 mod kit_scroller;
@@ -80,6 +81,7 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
+pub use form::{form, form_group, form_row, form_row_across};
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
 pub use kit_scroller::{
