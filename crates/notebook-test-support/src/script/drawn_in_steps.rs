@@ -68,7 +68,7 @@ const COLOUR_NAMES_IN_THE_ORDER_A_FAILURE_PREFERS: &[(&str, ThemeColour)] = &[
     ("row edge", |_, kit| kit.row_edge),
     ("row fill", |_, kit| kit.row_fill),
     ("row shadow", |_, kit| kit.row_shadow),
-    ("hovered fill", |_, kit| kit.hovered_fill),
+    ("menu highlight fill", |_, kit| kit.menu_highlight_fill),
     ("on fill", |_, kit| kit.on_fill),
     ("held fill", |_, kit| kit.held_fill),
     ("divider", |_, kit| kit.divider),

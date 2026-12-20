@@ -25,7 +25,7 @@ expect dialog "New Notebook" holds text field "Name" focused, button "Cancel", b
 keyboard shows 300 pixels tall
 refresh
 expect text input requests changed geometry
-expect drawn in 60 240 280 by 40 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, fill scrim 0 0 400 by 800, shadow scrim 30 172 340 by 204 radius 24 drop 0 blur 10, rounded rect paper 30 172 340 by 204 radius 24, stroke row edge 30 172 340 by 204 width 1, rounded rect hovered fill 54 232 292 by 36 radius 6, stroke row edge 54 232 292 by 36 width 1, text secondary ink 65.49 243.63 44.83 by 12.58 "Inter Regular" size 17 baseline 256 and no others
+expect drawn in 60 240 280 by 40 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, fill scrim 0 0 400 by 800, shadow scrim 30 172 340 by 204 radius 24 drop 0 blur 10, rounded rect paper 30 172 340 by 204 radius 24, stroke row edge 30 172 340 by 204 width 1, rounded rect field fill 54 232 292 by 36 radius 6, stroke row edge 54 232 292 by 36 width 1, text secondary ink 65.49 243.63 44.83 by 12.58 "Inter Regular" size 17 baseline 256 and no others
 keyboard shows 300 pixels tall
 refresh
 expect text input requests none

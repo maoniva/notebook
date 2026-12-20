@@ -58,7 +58,7 @@ impl<A> ReleasePress<A> {
     }
 }
 
-fn show_held(held: Reactive<bool>, shown: bool) {
+pub(super) fn show_held(held: Reactive<bool>, shown: bool) {
     if held.is_live() {
         held.set(shown);
     }

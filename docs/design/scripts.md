@@ -373,13 +373,13 @@ these, written in `expect drawn in` as shown:
 
 A colour is written by its name in the notebook's theme or the kit's, for the appearance the host has now (`paper`,
 `ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `row edge`, `row fill`, `row shadow`,
-`hovered fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `focus ring`, `disabled ink`,
-`label highlight`, `marked row fill`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field fill`,
-`text selection`, `scrim`, `panel shadow`; a failure writes the first of these that has the colour), and as
-`#rrggbbaa` otherwise, as a faded item's is. A glyph run's font is its full name from the font's `name` table, such
-as `"Inter Italic"`, followed by each variation axis the run sets, by its tag, at its value in the axis's units to a
-tenth, as in `"Inter Regular" opsz 14 wght 700`; none when the run leaves every axis at its default. Its baseline is
-the first glyph's, and its size is in pixels per em. Numbers are pixels, written and compared to a hundredth.
+`menu highlight fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `focus ring`, `disabled
+ink`, `label highlight`, `marked row fill`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field
+fill`, `text selection`, `scrim`, `panel shadow`; a failure writes the first of these that has the colour), and as
+`#rrggbbaa` otherwise, as a faded item's is. A glyph run's font is its full name from the font's `name` table, such as
+`"Inter Italic"`, followed by each variation axis the run sets, by its tag, at its value in the axis's units to a tenth,
+as in `"Inter Regular" opsz 14 wght 700`; none when the run leaves every axis at its default. Its baseline is the first
+glyph's, and its size is in pixels per em. Numbers are pixels, written and compared to a hundredth.
 
 A stored image does not stand alone. A script that compares a frame with one also says in `expect drawn in` lines,
 or another literal expectation, what the image is there to show, such as the divider of a section break, the font an

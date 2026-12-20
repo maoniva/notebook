@@ -417,19 +417,14 @@ pub fn cut_text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
 }
 
 fn draw_button(context: &DrawContext, display_list: &mut DisplayList) {
-    let colour = if context.hovered() {
-        Theme::LIGHT.hovered_fill
-    } else {
-        Theme::LIGHT.row_fill
-    };
     display_list.push(DisplayItem::FillRoundedRect {
         rect: Rect::new(Point::new(0.0, 0.0), context.size()),
         corner_radius: f32::from(Theme::LIGHT.sizes.view_button_corner_radius),
-        colour,
+        colour: Theme::LIGHT.row_fill,
     });
 }
 
-/// A button showing a property's label, filled more darkly while the pointer is over it. It sends its action with
+/// A button showing a property's label on a rounded fill. It sends its action with
 /// [`View::on_press`].
 #[must_use]
 pub fn button<A>(label: impl Property<String>) -> View<A> {
@@ -484,7 +479,6 @@ pub fn shown_when<A: 'static, P: Copy + 'static>(
     view.shown_when = Some(ShownWhen {
         shown: derived_for_kit("shown when", move || shown.read_with(|shown| *shown)),
         set_up: Box::new(move || component(name, props, set_up)),
-        awaits_hover: None,
     });
     view
 }

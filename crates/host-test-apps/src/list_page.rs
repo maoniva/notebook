@@ -97,12 +97,6 @@ fn draw_row(mark: &RowMark, context: &DrawContext, display_list: &mut DisplayLis
             width: edge,
             colour: theme.row_edge,
         });
-    } else if context.hovered() {
-        display_list.push(DisplayItem::FillRoundedRect {
-            rect,
-            corner_radius,
-            colour: theme.hovered_fill,
-        });
     }
 }
 
@@ -114,11 +108,11 @@ struct ActionLook {
 
 fn draw_action(look: &ActionLook, context: &DrawContext, display_list: &mut DisplayList) {
     let size = context.size();
-    if context.hovered() {
+    if context.held() {
         display_list.push(DisplayItem::FillRoundedRect {
             rect: Rect::new(Point::new(0.0, 0.0), size),
             corner_radius: size.width / 2.0,
-            colour: Theme::LIGHT.hovered_fill,
+            colour: Theme::LIGHT.held_fill,
         });
     }
     let picture_length = f32::from(look.picture_side);

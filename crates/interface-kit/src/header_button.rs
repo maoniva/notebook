@@ -8,21 +8,17 @@ use crate::{DrawContext, Picture, Theme};
 pub enum HeaderButtonLook {
     /// Unfilled.
     Plain,
-    /// Filled while the mouse is over it.
-    Hovered,
-    /// Filled more darkly while it is held.
+    /// Filled while it is held.
     Held,
 }
 
 impl HeaderButtonLook {
-    /// The look of a header button drawn by its own view: held while a press on it has not let go, hovered while the
-    /// mouse is over it, and plain otherwise.
+    /// The look of a header button drawn by its own view: held while a press on it has not let go, and plain
+    /// otherwise.
     #[must_use]
     pub fn of(context: &DrawContext) -> Self {
         if context.held() {
             Self::Held
-        } else if context.hovered() {
-            Self::Hovered
         } else {
             Self::Plain
         }
@@ -60,7 +56,6 @@ impl HeaderButtonDrawing {
         let place = self.place;
         let fill = match self.look {
             HeaderButtonLook::Plain => None,
-            HeaderButtonLook::Hovered => Some(theme.hovered_fill),
             HeaderButtonLook::Held => Some(theme.held_fill),
         };
         if let Some(colour) = fill {

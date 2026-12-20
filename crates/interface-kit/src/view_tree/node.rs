@@ -82,7 +82,6 @@ pub struct Node<A> {
     looks: Rc<Vec<Look>>,
     drawing: Derived<DisplayList>,
     size: Reactive<Size>,
-    hovered: Reactive<bool>,
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
@@ -130,7 +129,6 @@ pub struct Node<A> {
 #[derive(Default)]
 struct LastWalk {
     focus: Cell<ShownFocus>,
-    hovered: Cell<bool>,
     left_by_pointer: Cell<bool>,
     drawing_runs: u64,
     measured_size: Option<Size>,
@@ -140,7 +138,6 @@ struct LastWalk {
 struct NodeValues {
     hover_shown: Option<Reactive<bool>>,
     size: Reactive<Size>,
-    hovered: Reactive<bool>,
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
     shown_focus_ring: Reactive<Option<ShownFocusRing>>,
@@ -206,7 +203,6 @@ impl NodeValues {
         let hover_shown = shown_while_row_hovered
             .then(|| Reactive::new_for_kit("view shown on its row's hover", false));
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
-        let hovered = Reactive::new_for_kit("view hovered", false);
         let held = takes_press.then(|| Reactive::new_for_kit("view held", false));
         let focused = Reactive::new_for_kit("view focused", false);
         let shown_focus_ring = Reactive::new_for_kit("view focus ring shown", None);
@@ -224,7 +220,6 @@ impl NodeValues {
             }
             let context = DrawContext {
                 size: size.get(),
-                hovered,
                 held,
                 focused,
                 frame,
@@ -239,7 +234,6 @@ impl NodeValues {
         Self {
             hover_shown,
             size,
-            hovered,
             held,
             focused,
             shown_focus_ring,
@@ -278,7 +272,6 @@ impl<A: Clone + 'static> Node<A> {
             looks,
             drawing: values.drawing,
             size: values.size,
-            hovered: values.hovered,
             held: values.held,
             focused: values.focused,
             shown_focus_ring: values.shown_focus_ring,

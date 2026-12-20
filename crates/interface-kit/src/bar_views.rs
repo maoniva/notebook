@@ -5,8 +5,7 @@ use host_contract::{HitKind, ScrollAxis, ScrollBar, ScrollerName};
 use reactive_values::{Reactive, derived_for_kit};
 
 use crate::bar_drawing::{
-    ControlLook, PointerLook, ShownControl, control_fill_rect, draw_control, draw_divider_line,
-    draw_glass,
+    ControlLook, ShownControl, control_fill_rect, draw_control, draw_divider_line, draw_glass,
 };
 use crate::bar_items::{bar_height, divider_width};
 use crate::plus::ControlPlace;
@@ -155,7 +154,7 @@ fn placed_bar<A>(
 /// described as disabled while it is not.
 /// Its name is its own among the views described around it, since it is described by it; set up as an item of
 /// [`crate::bar_items_by_key`] it takes the items' name and its key instead.
-/// It is filled for what the pointer does to it, and described by its content's role and label, and as on while it is
+/// It is filled while the pointer holds it, and described by its content's role and label, and as on while it is
 /// shown on. It sends its action with [`View::on_release`].
 /// A change of its content or of the theme draws it again in place; a content is laid out in one theme's type, so it
 /// changes with a theme of other type.
@@ -195,13 +194,7 @@ pub fn bar_button<A>(
         let look = ControlLook {
             enabled,
             on: on.read_with(|on| *on),
-            pointer: if enabled && context.held() {
-                PointerLook::Held
-            } else if enabled && context.hovered() {
-                PointerLook::Hovered
-            } else {
-                PointerLook::Away
-            },
+            held: enabled && context.held(),
         };
         let rect = Rect::new(Point::new(0.0, 0.0), context.size());
         let place = ControlPlace {

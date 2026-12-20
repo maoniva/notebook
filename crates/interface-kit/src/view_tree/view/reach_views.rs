@@ -7,7 +7,7 @@ impl<A> View<A> {
     /// The view and the views inside it out of the person's reach while a property's value is true, such as a bar
     /// that is hidden but still drawn fading out.
     ///
-    /// They are laid out and drawn as ever, but take no press, scroll, hover or key, so what lies under them takes
+    /// They are laid out and drawn as ever, but take no press, scroll or key, so what lies under them takes
     /// those; they are described not at all; a press held on one is let go and sends nothing; and a scroll view
     /// among them stops, with its host's scroller removed, as far along as it was.
     ///
