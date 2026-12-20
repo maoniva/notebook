@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
 
 use notebook_model::{
-    DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder,
-    StoredSettings, SyncedSettingRow,
+    DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder, StoredSettings,
+    SyncedSettingRow, Time,
 };
+
+use super::Saving;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 enum SettingRowKey {
@@ -99,7 +101,11 @@ impl SettingRows {
             .into_iter()
             .map(SettingRowWrite::Synced)
             .chain(device.into_iter().map(SettingRowWrite::Device))
-            .chain(kept_on_device.into_iter().map(SettingRowWrite::KeptOnDevice));
+            .chain(
+                kept_on_device
+                    .into_iter()
+                    .map(SettingRowWrite::KeptOnDevice),
+            );
         for write in all {
             self.writes.insert(write.key(), write);
         }
@@ -121,11 +127,12 @@ impl SettingRows {
 
     /// Leaves out every write that would leave a row of `saved` as it is.
     pub fn without_what_is_in(mut self, saved: &Self) -> Self {
-        self.writes
-            .retain(|key, write| match saved.writes.get(key) {
-                Some(saved_write) => saved_write != write,
-                None => !write.removes_the_row(),
-            });
+        self.writes.retain(|key, write| {
+            saved.writes.get(key).map_or_else(
+                || !write.removes_the_row(),
+                |saved_write| saved_write != write,
+            )
+        });
         self
     }
 
@@ -142,3 +149,16 @@ impl SettingRows {
     }
 }
 
+impl Saving {
+    /// Takes in the rows of the settings' tables the library file holds, as read when it opened.
+    pub fn take_in_saved_settings(&mut self, stored: &StoredSettings) {
+        self.saved_settings = SettingRows::stored(stored);
+    }
+
+    /// Marks the rows a settled change of the settings wrote at `time` unsaved, to be saved a short delay after, as
+    /// an edit is.
+    pub fn keep_setting_writes(&mut self, writes: SettingWrites, time: Time) {
+        self.unsaved_settings.add(writes);
+        self.last_setting_change = Some(time);
+    }
+}

@@ -2,9 +2,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use notebook_editing::Patch;
-use notebook_model::{
-    BlockId, NoteBlock, NoteId, NotebookId, SettingWrites, StoredSettings, Time,
-};
+use notebook_model::{BlockId, NoteBlock, NoteId, NotebookId, Time};
 use notebook_store::{
     FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
     NotebookToPut, RequestNumber, Save, SavedChoices, SavedSidebars, SavedWindowPlace,
@@ -213,18 +211,6 @@ impl Saving {
     pub fn keep_note_dates_change(&mut self, note: NoteId, time: Time) {
         self.unsaved.change_note(note);
         self.last_edit = Some(time);
-    }
-
-    /// Takes in the rows of the settings' tables the library file holds, as read when it opened.
-    pub fn take_in_saved_settings(&mut self, stored: &StoredSettings) {
-        self.saved_settings = SettingRows::stored(stored);
-    }
-
-    /// Marks the rows a settled change of the settings wrote at `time` unsaved, to be saved a short delay after, as
-    /// an edit is.
-    pub fn keep_setting_writes(&mut self, writes: SettingWrites, time: Time) {
-        self.unsaved_settings.add(writes);
-        self.last_setting_change = Some(time);
     }
 
     pub const fn last_edit(&self) -> Option<Time> {

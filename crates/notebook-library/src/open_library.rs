@@ -5,9 +5,9 @@ use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
 use notebook_model::{
-    BlockId, ListNumbering, NoteBlock, NoteOrder, NotebookId, SettingWrites, StoredSettings, Time,
+    BlockId, ListNumbering, NoteBlock, NoteOrder, NotebookId, StoredSettings, Time,
 };
-use notebook_settings::{SettingChange, Settings, SettingsDeviceFacts};
+use notebook_settings::Settings;
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
@@ -136,7 +136,7 @@ pub struct OpenLibrary {
     pub(crate) remote_written: Option<crate::remote_changes::RemoteChangeAnswer>,
     pub(crate) searching: Searching,
     pub(crate) stored_settings: Option<StoredSettings>,
-    settings: Option<Settings>,
+    pub(crate) settings: Option<Settings>,
 }
 
 impl OpenLibrary {
@@ -446,31 +446,6 @@ impl OpenLibrary {
         };
         self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);
         true
-    }
-
-    /// Holds the settings the library file holds, made from its rows as read when it opened, or from none when that
-    /// read is not taken in, with the device's facts.
-    pub fn hold_settings(&mut self, device_facts: SettingsDeviceFacts) {
-        let stored = self.stored_settings.take().unwrap_or_default();
-        self.settings = Some(Settings::from_stored(stored, device_facts));
-    }
-
-    /// The settings the library holds, once [`OpenLibrary::hold_settings`] made them.
-    #[must_use]
-    pub const fn settings(&self) -> Option<&Settings> {
-        self.settings.as_ref()
-    }
-
-    /// Makes one change of the settings at `time`. The rows a settled change writes are saved a short delay after, as
-    /// an edit is; no change is an undo step. Does nothing before [`OpenLibrary::hold_settings`].
-    pub fn change_setting(&mut self, change: SettingChange, time: Time) {
-        let Some(settings) = self.settings.as_mut() else {
-            return;
-        };
-        let writes = settings.change(change, time);
-        if writes != SettingWrites::default() {
-            self.saving.keep_setting_writes(writes, time);
-        }
     }
 
     /// Whether the first loaded block is the first of the notebook.
