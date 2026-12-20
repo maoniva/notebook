@@ -2,7 +2,7 @@
 //! selections and fragments, the note preview that stands for a note, the note order, and what a notebook may be
 //! named; the summaries the sidebars show of a note, a notebook, a note in Recently Deleted and a search hit; the time
 //! zone a person is in, with the words a date is written in there; and the plain values of a setting that storage,
-//! the merge and a record share.
+//! the merge and a record share, with the rows of the settings' tables that storage reads and a save writes.
 //!
 //! Every value here is pure: nothing reads the clock, makes random numbers or does input or output. Ids and times
 //! are made from values passed in from outside, so a test with a fixed clock and fixed random bytes gets fixed
@@ -18,6 +18,7 @@ mod note_preview;
 mod notebook_name;
 mod order_key;
 mod selection;
+mod setting_rows;
 mod summaries;
 mod synced_settings;
 mod text;
@@ -38,6 +39,10 @@ pub use notebook_name::{
 };
 pub use order_key::{OrderKey, OrderKeyError};
 pub use selection::{Affinity, Selection, TextPosition};
+pub use setting_rows::{
+    DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder,
+    StoredSettings, SyncedSettingRow,
+};
 pub use summaries::{DeletedNote, NoteSummary, NotebookSummary, SearchHit};
 pub use synced_settings::{SettingValue, SyncedEntry, SyncedSettings};
 pub use text::{Formats, Indent, IndentError, Span, TextOffset, TextOffsetError};

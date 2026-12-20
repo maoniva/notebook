@@ -177,7 +177,7 @@ values: no storage, no time of its own, no platform.
 
 | Crate | Owns | Must not contain |
 |---|---|---|
-| `notebook-model` | The plain values storage, the merge and a record share: `SettingValue`, a synced entry, and the entries of one holder in their canonical order | Which settings exist |
+| `notebook-model` | The plain values storage, the merge and a record share: `SettingValue`, a synced entry, and the entries of one holder in their canonical order; and the rows of the three tables that storage reads and a save writes (`StoredSettings`, `SettingWrites`), since `notebook-store` sits beside `notebook-settings` at layer 1 and cannot depend on it | Which settings exist |
 | `notebook-settings` | Which settings exist, each with its name, reach, default and range; the values a library file holds, the lookup, the reading into range, and what a change writes; the settings in effect | Storage, drawing, the kit, a platform check |
 | `notebook-settings-pane`, new, layer 4 | The settings pane's set-up function: its page, groups and rows, built from the kit's views, and the actions they name | Another part's state, where the pane lies |
 
@@ -252,8 +252,8 @@ For a setting in a notebook on this device:
   whatever a record says.
 - **A change not yet settled** is held beside the stored values and read before them, for the holder it names, until
   a settled change of the same setting replaces it.
-- **Keeping a setting on this device** copies its values in effect, the library's and each notebook's, into device
-  values, and sets the flag, so nothing on screen changes. While it is kept, synced values still arrive and are
+- **Keeping a setting on this device** copies its stored synced values, the library's and each notebook's, into
+  device values, and sets the flag, so nothing on screen changes. While it is kept, synced values still arrive and are
   stored, and nothing reads them. **Taking the flag off** removes the setting's device values and the flag, so step 2
   gives the synced value from then on.
 - **The current notebook's** settings in effect are what the notebook view, the sidebars and the pane are drawn with.

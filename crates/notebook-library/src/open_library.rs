@@ -61,7 +61,7 @@ pub struct OpenNotebook {
 pub enum AwaitedAnswer {
     Opened,
     WindowPlace,
-    TextSize,
+    Settings,
     Sidebars,
     Choices,
     Launch {
@@ -92,7 +92,7 @@ impl AwaitedAnswer {
         match self {
             Self::Opened
             | Self::WindowPlace
-            | Self::TextSize
+            | Self::Settings
             | Self::Sidebars
             | Self::Choices
             | Self::Search(_)
@@ -167,7 +167,7 @@ impl OpenLibrary {
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
-        library.send(StorageRequest::ReadTextSize, AwaitedAnswer::TextSize);
+        library.send(StorageRequest::ReadSettings, AwaitedAnswer::Settings);
         library.send(StorageRequest::ReadSidebars, AwaitedAnswer::Sidebars);
         library.send(StorageRequest::ReadChoices, AwaitedAnswer::Choices);
         library

@@ -9,8 +9,8 @@ mod date_pattern;
 mod declared;
 mod in_effect;
 mod reading;
-mod rows;
 mod settings;
+mod settings_platform;
 
 pub use declared::{
     APPEARANCE_MODE, APPEARANCE_SETTINGS, BLOCK_SPACING, FIRST_LINE_INDENT, FONT, FONT_WEIGHT,
@@ -19,8 +19,9 @@ pub use declared::{
     NOTE_SPACING, Reach, Setting, TEXT_SIZE, TEXT_WIDTH, appearance_setting_named,
 };
 pub use in_effect::{AppearanceMode, Font, NoteDateShown, SettingsInEffect};
-pub use rows::{
-    DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsDeviceFacts,
-    SettingsHolder, SettingsPlatform, StoredSettings, SyncedSettingRow,
+pub use notebook_model::{
+    DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder,
+    StoredSettings, SyncedSettingRow,
 };
 pub use settings::{SettingChange, Settings};
+pub use settings_platform::{SettingsDeviceFacts, SettingsPlatform};

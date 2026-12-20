@@ -251,6 +251,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | One reader of a date pattern. `notebook-settings` reads a stored `note_date_format` by the ten codes and the quoting rule of the settings note's "Dates" on its own, to read it into range; the date functions #705 and #707 put in `notebook-model` would then be a second reader, and the settings crate should call theirs. | `notebook-settings` (`date_pattern.rs`), `notebook-model` |
+| Sending the library's settings. A synced value of the library queues content kind 3, and reading the change queue passes over it, so its row waits there until sync sends it; queuing everything at joining leaves it out. Once the reader returns kind 3, the `database-queries` line for `tests/settings.rs` in `exceptions.txt` goes. | `notebook-store` (`read_change_queue`, `queue_everything`), `notebook-sync`, with #196 |
+| The text size as a setting. `notebook-library` reads only the library's device value of `text_size` from `ReadSettings`, refusing a size below 1 but not reading it into the setting's range, drops every other row, and saves a change as that device row. | `notebook-library` (`saving/text_size_setting.rs`), with #768, which moves the text size into the settings |
 
 ## The sidebars
 
