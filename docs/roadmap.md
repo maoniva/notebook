@@ -1,9 +1,9 @@
 # Roadmap
 
-Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's spec is issue #147, with its design
-in `docs/design/sync.md`. The current work is the three specs under "Before Phase 3.3", of which the polish spec
-(#684) is done and Phase 4.1 (#185) is next. Phase 4 has six approved specs, of which the first is one of those three.
-Everything after that is a list of intentions, not a plan.
+Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's spec is issue #147, with its design in
+`docs/design/sync.md`. The current work is the three specs under "Before Phase 3.3", of which the polish spec (#684) is
+done, with its checks on a real Mac window waiting in #747, and Phase 4.1 (#185) is next. Phase 4 has six approved
+specs, of which the first is one of those three. Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
