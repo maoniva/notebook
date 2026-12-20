@@ -35,6 +35,12 @@ impl OpenLibrary {
         brings_blocks
     }
 
+    /// Whether storage wrote a save since this was last asked: one [`OpenLibrary::save`] sent, or one sent before
+    /// a read so that the read finds what was unsaved.
+    pub const fn take_save_written(&mut self) -> bool {
+        std::mem::replace(&mut self.saving.save_written, false)
+    }
+
     fn take_in(&mut self, awaited: AwaitedAnswer, answer: StorageAnswer) {
         match (awaited, answer) {
             (AwaitedAnswer::Opened, StorageAnswer::Opened) => {}

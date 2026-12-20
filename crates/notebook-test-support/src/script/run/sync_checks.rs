@@ -11,6 +11,7 @@ use notebook_sync_contract::ToApp;
 
 use crate::generated_library::{copy_library_file, make_library_file};
 use crate::script::run::{DeviceSync, ScriptRun};
+use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::BlockName;
 use crate::script::sync_steps::SyncStep;
 use crate::sync_harness::{AppSide, RoundDone, RoundEnd};
@@ -37,6 +38,12 @@ impl ScriptRun {
         Ok(())
     }
 
+    fn scripted_engine(&self) -> Result<&ScriptedSync, String> {
+        self.scripted_sync.as_ref().ok_or_else(|| {
+            "the scene names no scripted sync engine, as in \"sync engine scripted\"".to_owned()
+        })
+    }
+
     fn take_engine_message(&mut self) {
         self.host.pass_thread_wakes();
         self.take_requests();
@@ -55,12 +62,19 @@ impl ScriptRun {
                 }
             }
             SyncStep::EngineSendsStatus(status) => {
-                let engine = self.scripted_sync.as_ref().ok_or(
-                    "the scene names no scripted sync engine, as in \"sync engine scripted\"",
-                )?;
-                engine.send(ToApp::Status(*status));
+                self.scripted_engine()?.send(ToApp::Status(*status));
                 self.take_engine_message();
                 Ok(())
+            }
+            SyncStep::ExpectSavesTold(expected) => {
+                let told = self.scripted_engine()?.take_saves_told();
+                if told == *expected {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the sync engine to be told of {expected} saves, but it was told of {told}"
+                    ))
+                }
             }
             SyncStep::Server(_) => Err(
                 "the server is the server of several devices, and the scene names none".to_owned(),

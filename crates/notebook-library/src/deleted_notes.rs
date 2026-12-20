@@ -48,9 +48,9 @@ impl OpenLibrary {
         }
         self.keep_note_deleted(&summary, time);
         if let Some(selections) = selections {
-            self.hold_note_deleted_by_step(summary);
             self.undo_steps
                 .record_note_deletion(NoteDeletion { note, selections });
+            self.hold_note_deleted_by_latest_step(summary);
         } else {
             self.forget_note(note);
         }
@@ -94,8 +94,8 @@ impl OpenLibrary {
             return false;
         };
         self.keep_note_deleted(&summary, time);
-        self.hold_note_deleted_by_step(summary);
         self.undo_steps.redone();
+        self.hold_note_deleted_by_latest_step(summary);
         true
     }
 
@@ -129,11 +129,11 @@ impl OpenLibrary {
         }
     }
 
-    fn hold_note_deleted_by_step(&mut self, summary: NoteSummary) {
+    fn hold_note_deleted_by_latest_step(&mut self, summary: NoteSummary) {
+        self.notes_deleted_by_steps.push(summary);
         let steps = &self.undo_steps;
         self.notes_deleted_by_steps
             .retain(|held| steps.deletes_note(held.id));
-        self.notes_deleted_by_steps.push(summary);
     }
 
     /// Brings `note` back from Recently Deleted into the open notebook at `time`, among its notes where the note

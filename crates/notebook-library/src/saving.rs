@@ -71,6 +71,7 @@ pub struct Saving {
     saved_sidebars: Option<SavedSidebars>,
     choices: Option<SavedChoices>,
     saved_choices: Option<SavedChoices>,
+    pub save_written: bool,
 }
 
 impl Saving {
@@ -395,6 +396,7 @@ impl Saving {
             return;
         }
         self.retry_at = None;
+        self.save_written = true;
         if sent.environment.is_some() && sent.environment != self.heights_environment {
             self.heights_environment = sent.environment;
             self.saved_heights.clear();

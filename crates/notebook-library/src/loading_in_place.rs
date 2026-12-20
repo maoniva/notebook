@@ -99,9 +99,10 @@ impl OpenLibrary {
         }
     }
 
-    /// Asks for the blocks beyond the loaded ones that lie between `from`, a note they hold, and the end of `to`
-    /// furthest from it. Unsaved changes are sent to be saved first, so the read finds no note that has left the
-    /// notebook. Does nothing when the two are one note or the notebook does not hold both.
+    /// Asks for the blocks beyond the loaded ones from `from`, a note they hold, to the end of `to` furthest from it,
+    /// and up to as many more beyond it as those notes have loaded. Unsaved changes are sent to be saved first, so the
+    /// read finds no note that has left the notebook. Asks for nothing when the two are one note, when the notebook
+    /// does not hold both, or when a read at that end is awaited.
     pub fn read_on_to_note(&mut self, from: NoteId, to: NoteId) {
         let Some(notes) = self.notebook.as_ref().map(|notebook| &notebook.notes) else {
             return;

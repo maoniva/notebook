@@ -185,7 +185,8 @@ impl OpenLibrary {
 
     /// Asks for up to `count` more blocks at one end of the loaded blocks. Does nothing when that end is the
     /// notebook's, when a read at that end is awaited, or when no block is loaded. An end block that is not saved
-    /// yet, such as a new note's, is saved first, so that storage reads from a block it holds.
+    /// yet, such as a new note's, is saved first, so that storage reads from a block it holds. With any other
+    /// change unsaved it saves nothing, so a caller that took a note out or put one back saves before it asks.
     pub fn read_more(&mut self, direction: Direction, count: u32) {
         let reading_there = self.is_reading_more(direction);
         let edge = match direction {

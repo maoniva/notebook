@@ -375,8 +375,9 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   The note list goes on showing what it showed. Undo works with the keyboard's focus on the note list too
   ("Undo and Redo off the notebook view" in `docs/design/interface-model.md`). The blank note a notebook got in place of
   its only note vanishes when Undo brings that note back, and Redo gives it another. Deleting a blank note is no step,
-  and its undo steps go as those of one left blank do, since there is nothing in it to bring back. Nor is deleting a
-  note while nothing is selected, which no way to reach is known for (`docs/not-yet.md`).
+  and its undo steps go as those of one left blank do, since there is nothing in it to bring back. Deleting a
+  note when there is no selection before or after it is no step either; no way to reach that is known
+  (`docs/not-yet.md`).
 - **Recently Deleted is a mode of the note list**, the interface model's `NoteListShows`, entered from the note order
   menu's Recently Deleted, below its note orders and a section line. Entering it saves what is unsaved and reads the
   notebook's deleted notes, waiting for storage (`OpenLibrary::read_deleted_notes`); the open library keeps that list

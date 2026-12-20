@@ -506,7 +506,9 @@ window does not start with focus, for three reasons:
 
 A script whose scene names `sync engine scripted` takes `sync engine sends status <status>`: the engine sends the
 app that `Status`, `up to date`, `syncing`, `offline`, `unavailable`, `some unreadable` or `newer format`, and wakes it
-as an engine's thread does. The app keeps it as its newest status, which `expect sync status` reads.
+as an engine's thread does. The app keeps it as its newest status, which `expect sync status` reads. It also takes
+`expect saves told to the sync engine <n>`: how many saves the app told the engine of since the last such expectation,
+each of which asks the engine to push at once.
 
 A script whose scene names `devices` takes these steps, and every other step through `on`. Each device's sync engine
 is stepped by the runner with no thread: a round runs only at a `sync` step, and takes no host time. Its clock stays

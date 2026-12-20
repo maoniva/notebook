@@ -89,8 +89,7 @@ impl NotebookShell {
         self.take_note_out(note, time, |shell, wall_time| {
             let after = shell.selection_with_its_notes();
             let selections = before
-                .or(after)
-                .zip(after.or(before))
+                .zip(after)
                 .map(|(before, after)| SelectionsOfDeletion { before, after });
             shell.library.delete_note(note, selections, wall_time)
         });

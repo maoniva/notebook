@@ -1252,7 +1252,7 @@ change, and the sidebars and `notebook-editor` see nothing of sync.
 | To the engine | When |
 |---|---|
 | `Foreground`, `Background`, `Close` | The lifecycle |
-| `Saved` | A save was answered, so the change queue may hold more |
+| `Saved` | A save was written, one sent before a read of blocks included, so the change queue may hold more |
 | `ChangeApplied { change, refused }` | Step 4 of "Applying a slice" is done for the remote change of that number |
 | `KeyStoreAnswered(KeyStoreAnswer)` | The host answered a key store request the engine asked for |
 
