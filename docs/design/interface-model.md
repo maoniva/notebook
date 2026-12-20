@@ -333,15 +333,24 @@ text field or a dialog (`NamedAction::applies_while_another_control_has_the_focu
 list comes back from there. The focus stays where it was.
 
 **Where Undo leaves the caret.** Undo and Redo put back the step's selection, whose note the app reads when it is not
-loaded: an undo step keeps the note its selection was in before it (`UndoStep::note_before`), and tells the one it is in
-after it (`UndoStep::note_after`). The step of a note's deletion keeps the notes of both ends of its selections
-(`SelectionsOfDeletion`), and the app reads the blocks between them, so that a selection across notes comes back
-whole when its anchor was loaded at the deletion (`docs/not-yet.md`). When the block is gone, as with a blank note that was left or a note another device removed, the app
-(`shell/undoing.rs`) puts the caret at the start of the block's note, or at the start of the note that Undo of a
+loaded: an undo step keeps the note its selection was in before it (`UndoStep::note_before`), and the one it was in
+after it (`UndoStep::note_after`), so that Redo puts the caret in that note even when its block went since (#744). The
+step of a note's deletion keeps the notes of both ends of its selections (`SelectionsOfDeletion`), and the app reads
+the blocks between them, so that a selection across notes comes back whole when its anchor was loaded at the deletion
+(`docs/not-yet.md`). When the block is gone, as with a blank note that was left or a note another device removed, the
+app (`shell/undoing.rs`) puts the caret at the start of the block's note, or at the start of the note that Undo of a
 deletion brings back, or leaves the selection where it was before the Undo, or puts the caret beside the note the step
 removed, or at the start of the first note when it removed none, in that order, so that the caret is always in a note
-that is there (#692). The note brought back comes before the selection from before the Undo because that
-selection can be in the blank note the notebook got meanwhile, which vanishes with the Undo (#693).
+that is there (#692). The note brought back comes before the selection from before the Undo because that selection can
+be in the blank note the notebook got meanwhile, which vanishes with the Undo (#693).
+
+**Where Undo puts a note back.** A note that Undo or Redo of an edit puts back goes where the note order places it
+among the notes held now (`places_in_note_order` in `notebook-library`), and not beside the note it stood beside, since
+another note may belong between the two by then: one from another device, or one whose written day changed. Only in the
+modified order does it stay beside a note the step changes too, since the Undo modifies both and the next save moves
+both to the notebook's end (#744). Which of the two comes first there is not kept (`docs/not-yet.md`). The selection
+Undo puts back then runs over a note that came between its ends, which is shown selected ([open question
+0021](../open-questions/0021-a-note-that-came-inside-the-selection-undo-puts-back.md)).
 
 Every named action but the moves of the notebook's ends, new note, undo, redo, text size and cancel first reads
 `Selection` when the selection's blocks were let go of, as `acts_on_selection` says today.

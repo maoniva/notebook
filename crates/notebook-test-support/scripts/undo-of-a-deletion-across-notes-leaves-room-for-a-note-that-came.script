@@ -1,0 +1,55 @@
+# Undo of a deletion across notes puts each note it removed back in its place in the note order, with a note that came
+# from another device since between them, and Redo and a second Undo lead back through the same order.
+
+devices A B
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop
+app area 480 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: press keys for new note
+on A: type "Older"
+on B: wait 2000 ms
+on B: press keys for new note
+on B: type "From B"
+on A: wait 4000 ms
+on A: press keys for new note
+on A: type "Newer"
+on A: press keys for move up
+on A: press keys for move up
+on A: press keys for move to line start
+on A: press keys for move right
+on A: repeat 2 times, press keys for extend selection down
+on A: press keys for extend selection to line end
+on A: expect selection from note 2 block 1 offset 1 to note 4 block 1 offset 5
+on A: press keys for delete backward
+on A: expect note count 2
+on A: expect note 2 blocks body "M"
+on A: wait 800 ms
+on B: wait 800 ms
+sync all
+on A: expect note count 3
+on A: expect note 3 blocks body "From B"
+
+on A: press keys for undo
+on A: expect note count 5
+on A: expect note 2 blocks body "Milk"
+on A: expect note 3 blocks body "Older"
+on A: expect note 4 blocks body "From B"
+on A: expect note 5 blocks body "Newer"
+on A: expect selection from note 2 block 1 offset 1 to note 5 block 1 offset 5
+on A: press keys for redo
+on A: expect note count 3
+on A: expect note 3 blocks body "From B"
+on A: press keys for undo
+on A: expect note 3 blocks body "Older"
+on A: expect note 4 blocks body "From B"
+on A: expect note 5 blocks body "Newer"
+on A: wait 800 ms
+on A: refresh
+on B: refresh

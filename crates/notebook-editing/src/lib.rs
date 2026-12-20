@@ -43,6 +43,7 @@ mod note_blocks;
 mod plain_text;
 mod plan;
 mod spans;
+mod step_joining;
 mod steps_let_go;
 mod undo_step;
 mod undo_steps;
@@ -64,7 +65,8 @@ pub use plain_text::{
     fragment_from_plain_text, fragment_of_lines_in_formats, kind_of_typed_list_marker,
 };
 pub use plan::{block_with_text_replaced, plan_edit};
+pub use step_joining::StepJoining;
 pub use undo_step::{
     NoteDeletion, SelectionWithItsNotes, SelectionsOfDeletion, UndoOrRedo, UndoStep,
 };
-pub use undo_steps::{NotesGoneOrCome, StepJoining, UndoSteps, WrittenBlock};
+pub use undo_steps::{NotesGoneOrCome, UndoSteps, WrittenBlock};

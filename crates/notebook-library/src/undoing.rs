@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use notebook_editing::{NotePlace, Patch, PlannedEdit, PutNote, StepJoining, UndoOrRedo, UndoStep};
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
-use notebook_store::{Direction, NotePart};
+use notebook_store::{Direction, NotePart, NoteSummary};
 
 use crate::OpenLibrary;
 
@@ -11,7 +11,8 @@ const BLOCKS_READ_TO_REACH_A_NOTE_S_END: u32 = 20;
 impl OpenLibrary {
     /// Applies a planned edit's patch made at `time`, as [`OpenLibrary::apply`] does, and records the edit as an undo
     /// step, joined to the open one as `joining` allows. `note_before` is the note the head of the selection before
-    /// the edit is in, which the step keeps so that the note can be read when the edit is undone.
+    /// the edit is in, which the step keeps so that the note can be read when the edit is undone. It keeps the note
+    /// the head is in after the edit the same way, for when the edit is redone.
     pub fn apply_edit(
         &mut self,
         planned: PlannedEdit,
@@ -21,9 +22,13 @@ impl OpenLibrary {
     ) {
         self.apply(&planned.patch, time);
         let block_before = planned.inverse.selection.head.block;
+        let block_after = planned.patch.selection.head.block;
         self.undo_steps.record(planned, joining, time);
         if let Some(note) = note_before {
             self.undo_steps.keep_note_before(block_before, note);
+        }
+        if let Some(note_after) = self.loaded_note_block(block_after).map(|held| held.note) {
+            self.undo_steps.keep_note_after(block_after, note_after);
         }
     }
 
@@ -94,14 +99,14 @@ impl OpenLibrary {
     /// The note the selection Redo puts back is in, when it is known.
     #[must_use]
     pub fn note_selected_by_redo(&self) -> Option<NoteId> {
-        self.step_for(UndoOrRedo::Redo)?.note_after()
+        self.step_for(UndoOrRedo::Redo)?.note_after
     }
 
     /// Asks for the whole of the first note in notebook order the step to undo changes, in place of the loaded
     /// blocks, when the blocks it changes are not loaded, and says whether it asked. For a step that removes that
-    /// note, or puts a note beside one it does not change, it asks for the blocks beside its place instead. Once
-    /// those blocks are taken in, [`OpenLibrary::read_on_to_undo`] reads the rest of a step that changes several
-    /// notes, and the block after the place.
+    /// note, or puts a note beside one before it, it asks for the blocks beside its place instead. Once those
+    /// blocks are taken in, [`OpenLibrary::read_on_to_undo`] reads the rest of a step that changes several notes, and
+    /// the block after the place.
     pub fn read_to_undo(&mut self) -> bool {
         self.read_for(UndoOrRedo::Undo)
     }
@@ -125,8 +130,9 @@ impl OpenLibrary {
 
     /// Applies [`OpenLibrary::patch_to_undo`] at `time`, as an edit made then, and keeps the step for Redo. Does
     /// nothing when that is `None`. A step that deletes a note is undone by [`OpenLibrary::undo_note_deletion`] and not
-    /// by this, which changes no note for it. A note it puts back goes where the note order places it, unless the step
-    /// put it beside another note it changes.
+    /// by this, which changes no note for it. Each note it puts back goes where the note order places it, among the
+    /// notes held now and those it puts back with it. In the modified order it goes beside a note the step
+    /// changes too, as the step had it, since both are modified by this.
     pub fn undo(&mut self, time: Time) {
         if let Some(patch) = self.patch_to_undo().map(|patch| self.placed(patch)) {
             self.apply(&patch, time);
@@ -172,7 +178,7 @@ impl OpenLibrary {
                     .any(|put_note| put_note.note == note && self.holds_place(put_note, &put_notes))
         };
         let leaves_a_note_loaded = applied.remove_notes.is_empty()
-            || self.notes_held() <= applied.remove_notes.len()
+            || self.notes_held().count() <= applied.remove_notes.len()
             || loaded_notes
                 .iter()
                 .any(|note| !applied.remove_notes.contains(note));
@@ -187,15 +193,14 @@ impl OpenLibrary {
     }
 
     pub(crate) fn note_block_counts(&self) -> HashMap<NoteId, u64> {
-        (self.notebook().into_iter())
-            .flat_map(|notebook| &notebook.notes)
+        (self.notes_held())
             .chain(&self.notes_deleted_by_steps)
             .map(|summary| (summary.id, summary.block_count))
             .collect()
     }
 
-    fn notes_held(&self) -> usize {
-        self.notebook().map_or(0, |notebook| notebook.notes.len())
+    pub(crate) fn notes_held(&self) -> impl Iterator<Item = &NoteSummary> {
+        (self.notebook().into_iter()).flat_map(|notebook| &notebook.notes)
     }
 
     fn placed(&self, patch: &Patch) -> Patch {
@@ -203,31 +208,6 @@ impl OpenLibrary {
             put_notes: self.places_in_note_order(patch),
             ..patch.clone()
         }
-    }
-
-    fn places_in_note_order(&self, patch: &Patch) -> Vec<PutNote> {
-        let is_changed_too = |note: NoteId| {
-            patch.put_notes.iter().any(|put| put.note == note)
-                || (patch.put.iter().any(|put| put.note == note)
-                    && self
-                        .notebook()
-                        .is_some_and(|notebook| notebook.notes.iter().any(|held| held.id == note)))
-        };
-        patch
-            .put_notes
-            .iter()
-            .map(|put_note| match put_note.place {
-                NotePlace::After(other) | NotePlace::Before(other) if is_changed_too(other) => {
-                    *put_note
-                }
-                _ => PutNote {
-                    place: self
-                        .place_in_note_order(put_note.note)
-                        .unwrap_or(put_note.place),
-                    ..*put_note
-                },
-            })
-            .collect()
     }
 
     fn holds_place(&self, put_note: &PutNote, put_notes: &[PutNote]) -> bool {
@@ -254,7 +234,7 @@ impl OpenLibrary {
                         .position(|held| held.note == other)
                         .is_some_and(|first| first > 0 || self.reaches_start() || is_whole(other))
             }
-            NotePlace::AtEnd => self.reaches_end() || self.notes_held() == 0,
+            NotePlace::AtEnd => self.reaches_end() || self.notes_held().next().is_none(),
         }
     }
 
@@ -350,16 +330,22 @@ impl OpenLibrary {
         let applied = step.patch_to(undo_or_redo);
         let changed = step.notes();
         let notes = &self.notebook()?.notes;
-        let Some(first) = notes
+        let position_of = |note: NoteId| notes.iter().position(|summary| summary.id == note);
+        let first_changed = notes
             .iter()
-            .position(|summary| changed.contains(&summary.id))
-        else {
-            return match self.places_in_note_order(applied).first()?.place {
-                NotePlace::After(other) => Some((other, PAST_A_NOTE)),
-                NotePlace::Before(other) => Some((other, NotePart::Whole)),
+            .position(|summary| changed.contains(&summary.id));
+        let first_beside_a_place = (self.places_in_note_order(applied).into_iter())
+            .filter_map(|put_note| match put_note.place {
+                NotePlace::After(other) => Some((position_of(other)?, other, PAST_A_NOTE)),
+                NotePlace::Before(other) => Some((position_of(other)?, other, NotePart::Whole)),
                 NotePlace::AtEnd => None,
-            };
-        };
+            })
+            .filter(|(position, _, _)| first_changed.is_none_or(|first| *position < first))
+            .min_by_key(|(position, _, _)| *position);
+        if let Some((_, beside, part)) = first_beside_a_place {
+            return Some((beside, part));
+        }
+        let first = first_changed?;
         let note_before = first.checked_sub(1).map(|before| notes[before].id);
         match note_before {
             Some(before) if applied.remove_notes.contains(&notes[first].id) => {
