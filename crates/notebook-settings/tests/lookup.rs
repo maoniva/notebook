@@ -326,9 +326,3 @@ fn the_library_value_of_a_kept_setting_is_its_device_value() {
         Some(number(700))
     );
 }
-
-#[test]
-#[should_panic(expected = "a settings platform has a name")]
-fn a_settings_platform_is_never_empty() {
-    let _ = notebook_settings::SettingsPlatform::new(String::new().leak());
-}

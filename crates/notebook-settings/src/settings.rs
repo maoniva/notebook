@@ -9,7 +9,9 @@ use crate::declared::{
     NOTE_DATE_SPACE_BELOW, NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Reach,
     Setting, TEXT_SIZE, TEXT_WIDTH, appearance_setting_named,
 };
-use crate::in_effect::{APPEARANCE_MODES, FONTS, NOTE_DATES_SHOWN, SettingsInEffect, choice_named};
+use crate::in_effect::{
+    APPEARANCE_MODE_CHOICES, FONT_CHOICES, NOTE_DATE_SHOWN_CHOICES, SettingsInEffect, choice_named,
+};
 use crate::reading::read_into_range;
 use crate::rows::{
     DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsDeviceFacts,
@@ -43,9 +45,11 @@ pub enum SettingChange {
     /// Clears the library's value of every setting of the Appearance panel: the synced ones under no platform and
     /// under this device's settings platform, and the device ones. A notebook's values and the flags stay.
     ResetAppearance,
-    /// Keeps a setting on this device, copying each holder's stored synced value under this device's platform into a
-    /// device value as stored, so a value from a newer build survives, or lifts the flag, removing them. A change
-    /// not settled stays held and read first. A setting of the reach this device is never kept.
+    /// Keeps a setting on this device, copying into a device value, as stored so that a value from a newer build
+    /// survives, each holder's stored synced value that the lookup reads for this device: the one under no platform,
+    /// or under this device's settings platform for a setting of the reach each platform. A holder with no such value
+    /// loses any device value it had. Lifting the flag removes the setting's device values. A change not settled
+    /// stays held and read first. A setting of the reach this device is never kept.
     KeepOnThisDevice {
         /// The setting.
         setting: &'static Setting,
@@ -108,8 +112,8 @@ impl Settings {
             SettingValue::Number(_) => String::new(),
         };
         SettingsInEffect {
-            appearance_mode: choice_named(&APPEARANCE_MODES, &text(&APPEARANCE_MODE)),
-            font: choice_named(&FONTS, &text(&FONT)),
+            appearance_mode: choice_named(&APPEARANCE_MODE_CHOICES, &text(&APPEARANCE_MODE)),
+            font: choice_named(&FONT_CHOICES, &text(&FONT)),
             font_weight: whole(number(&FONT_WEIGHT)),
             text_size: whole(number(&TEXT_SIZE)),
             line_height: whole(number(&LINE_HEIGHT)),
@@ -120,7 +124,7 @@ impl Settings {
             note_spacing: whole(number(&NOTE_SPACING)),
             note_separator_opacity: whole(number(&NOTE_SEPARATOR_OPACITY)),
             note_separator_width: whole(number(&NOTE_SEPARATOR_WIDTH)),
-            note_date_shown: choice_named(&NOTE_DATES_SHOWN, &text(&NOTE_DATE_SHOWN)),
+            note_date_shown: choice_named(&NOTE_DATE_SHOWN_CHOICES, &text(&NOTE_DATE_SHOWN)),
             note_date_format: text(&NOTE_DATE_FORMAT),
             note_date_opacity: whole(number(&NOTE_DATE_OPACITY)),
             note_date_size: whole(number(&NOTE_DATE_SIZE)),

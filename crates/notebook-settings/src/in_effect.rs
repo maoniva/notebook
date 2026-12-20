@@ -71,25 +71,26 @@ pub struct SettingsInEffect {
     pub note_date_space_below: u8,
 }
 
-pub const APPEARANCE_MODES: [(&str, AppearanceMode); 3] = [
+/// The first choice of each table is its setting's default.
+pub const APPEARANCE_MODE_CHOICES: [(&str, AppearanceMode); 3] = [
     ("system", AppearanceMode::System),
     ("light", AppearanceMode::Light),
     ("dark", AppearanceMode::Dark),
 ];
-pub const FONTS: [(&str, Font); 3] = [
+pub const FONT_CHOICES: [(&str, Font); 3] = [
     ("inter", Font::Inter),
     ("system", Font::System),
     ("eb_garamond", Font::EbGaramond),
 ];
-pub const NOTE_DATES_SHOWN: [(&str, NoteDateShown); 3] = [
+pub const NOTE_DATE_SHOWN_CHOICES: [(&str, NoteDateShown); 3] = [
     ("none", NoteDateShown::None),
     ("written", NoteDateShown::Written),
     ("modified", NoteDateShown::Modified),
 ];
 
-pub const APPEARANCE_MODE_NAMES: [&str; 3] = stored_names(&APPEARANCE_MODES);
-pub const FONT_NAMES: [&str; 3] = stored_names(&FONTS);
-pub const NOTE_DATE_SHOWN_NAMES: [&str; 3] = stored_names(&NOTE_DATES_SHOWN);
+pub const APPEARANCE_MODE_NAMES: [&str; 3] = stored_names(&APPEARANCE_MODE_CHOICES);
+pub const FONT_NAMES: [&str; 3] = stored_names(&FONT_CHOICES);
+pub const NOTE_DATE_SHOWN_NAMES: [&str; 3] = stored_names(&NOTE_DATE_SHOWN_CHOICES);
 
 const fn stored_names<T: Copy, const N: usize>(
     choices: &[(&'static str, T); N],

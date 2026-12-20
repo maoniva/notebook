@@ -231,7 +231,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 |---|---|
 | Rich text to and from other apps. Copy, cut and paste carry the app's own format and plain text only. | `notebook-app` (`clipboard.rs`), `notebook-editor` (`interface_model/named.rs`), `notebook-editing`, with a fragment as HTML |
 | Web addresses left whole in Copy as Markdown. A `_` or `~` in one can have a `\` before it, which a reader that makes links of bare addresses may take into the link. | `notebook-editing` (`markdown_escapes.rs`) |
-| One reader of a date pattern. `notebook-settings` reads a stored `note_date_format` by the ten codes and the quoting rule of the settings note's "Dates" on its own, to read it into range; the date functions #705 and #707 put in `notebook-model` would then be a second reader, and the settings crate should call theirs. | `notebook-settings` (`date_pattern.rs`), `notebook-model` |
 | List markers drawn at a finger's size. A marker takes a touch from 12 pixels left of it but is drawn at a mouse's size. | `notebook-editor`, `notebook-drawing` |
 | A list drag over a list that reaches past the loaded blocks of its note. Such an item is not lifted. | `notebook-editing` (`lift_list_item`), `notebook-editor` |
 | Sliding a lifted list item sideways and laying it out at its new indent. It takes the new width when it drops, and the blocks below jump. | `notebook-editor`, `notebook-app` |
@@ -244,6 +243,12 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Redo of what was undone before a note was made, once a character was typed and deleted in that note and it was left. The steps keep only the Redo from before the latest step. | `notebook-editing` (`UndoSteps::leave_blank_note`) |
 | A selection put back whole by Undo of an edit when the blocks of its anchor are not loaded, whether it lies across several notes, as after New Note from far above the notebook's end, or within one note whose anchor block is not loaded, as in the generated undo run of seed 3884 at length 40. The caret goes to the selection's head, since the step keeps the note of the head alone. The step of a deleted note keeps both, when the anchor was loaded at the deletion, and puts its selection back whole. | `notebook-app` (`shell/undoing.rs`) |
 | In the modified order, notes one Undo modifies together kept in the order they stood in. Their modified times are then equal, so the next save puts them in the order of their ids. | `notebook-library` (`put_notes_in_order`) |
+
+## Settings
+
+| Missing | Where it plugs in |
+|---|---|
+| One reader of a date pattern. `notebook-settings` reads a stored `note_date_format` by the ten codes and the quoting rule of the settings note's "Dates" on its own, to read it into range; the date functions #705 and #707 put in `notebook-model` would then be a second reader, and the settings crate should call theirs. | `notebook-settings` (`date_pattern.rs`), `notebook-model` |
 
 ## The sidebars
 

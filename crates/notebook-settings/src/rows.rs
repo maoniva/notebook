@@ -12,7 +12,7 @@ pub enum SettingsHolder {
 /// The name a host gives for the platform its values of the reach each platform travel under, such as `macos`.
 ///
 /// No shared code compares it with a literal: a stored row's platform stays text, any platform's, and is compared
-/// with this device's only through `is_named`.
+/// with this device's through `is_named`, or found by this platform's stored name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SettingsPlatform(&'static str);
 

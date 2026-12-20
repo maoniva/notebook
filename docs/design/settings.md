@@ -192,7 +192,8 @@ pub enum SettingsHolder { Library, Notebook(NotebookId) }
 /// What the host says of the device: the settings platform and the defaults that differ by platform.
 pub struct SettingsDeviceFacts { pub settings_platform: SettingsPlatform, pub body_text_size: u16 }
 /// The settings platform, a name such as `macos` that no shared code compares with a literal. A stored row's
-/// platform stays text, any platform's, and is compared with this device's only through `is_named`.
+/// platform stays text, any platform's, and is compared with this device's through `is_named`, or found by this
+/// platform's stored name.
 pub struct SettingsPlatform(&'static str);
 impl SettingsPlatform { pub fn is_named(&self, stored_platform: &str) -> bool; }
 

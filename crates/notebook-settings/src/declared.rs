@@ -79,14 +79,14 @@ const fn ten_thousandths(name: &'static str, default: i64, highest: i64) -> Sett
 pub const APPEARANCE_MODE: Setting = Setting {
     name: "appearance_mode",
     reach: Reach::ThisDevice,
-    default: SettingDefault::Text("system"),
+    default: SettingDefault::Text(APPEARANCE_MODE_NAMES[0]),
     range: SettingRange::Named(&APPEARANCE_MODE_NAMES),
     notebook_may_hold: false,
 };
 /// The font of the text.
 pub const FONT: Setting = every_device(
     "font",
-    SettingDefault::Text("inter"),
+    SettingDefault::Text(FONT_NAMES[0]),
     SettingRange::Named(&FONT_NAMES),
 );
 /// The weight of body text.
@@ -141,7 +141,7 @@ pub const NOTE_SEPARATOR_WIDTH: Setting = ten_thousandths("note_separator_width"
 /// Which of a note's dates the note date shows, if any.
 pub const NOTE_DATE_SHOWN: Setting = every_device(
     "note_date_shown",
-    SettingDefault::Text("none"),
+    SettingDefault::Text(NOTE_DATE_SHOWN_NAMES[0]),
     SettingRange::Named(&NOTE_DATE_SHOWN_NAMES),
 );
 /// The note date's pattern of Unicode's date codes.

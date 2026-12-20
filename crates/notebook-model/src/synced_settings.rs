@@ -22,15 +22,15 @@ pub struct SyncedEntry {
     pub changed: Time,
 }
 
-/// The synced entries of one holder, in their canonical order: by their setting's name's bytes, then their platform's, each
-/// pair once.
+/// The synced entries of one holder, in their canonical order: by their setting's name's bytes, then their
+/// platform's, each pair once.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct SyncedSettings {
     entries: Vec<SyncedEntry>,
 }
 
 impl SyncedSettings {
-    /// Puts entries into their canonical order. Of two of one name and platform, the one given last is kept.
+    /// Puts entries into their canonical order. Of two of one setting's name and platform, the one given last is kept.
     #[must_use]
     pub fn from_entries(entries: Vec<SyncedEntry>) -> Self {
         let mut settings = Self::default();
@@ -54,7 +54,7 @@ impl SyncedSettings {
             .map(|index| &self.entries[index])
     }
 
-    /// Puts an entry in its place, replacing the one of its name and platform.
+    /// Puts an entry in its place, replacing the one of its setting's name and platform.
     pub fn put(&mut self, entry: SyncedEntry) {
         match self.position(&entry.setting, &entry.platform) {
             Ok(index) => self.entries[index] = entry,
