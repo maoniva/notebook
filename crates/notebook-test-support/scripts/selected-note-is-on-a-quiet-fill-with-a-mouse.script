@@ -1,0 +1,30 @@
+# The row of the note being read lies on a filled shape with no outline: 8 in from each side of a notes sidebar 250
+# wide, with the 6 between rows above and below it, about halfway between the paper and the grey of a row under the
+# mouse, in the light appearance and the dark, and the same with the mouse over it. Its first line is the heavier. Its
+# corners are cut away, and the fill runs to its edge at the middle of each side.
+note
+  body "Monday"
+note
+  body "Tuesday"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect list row 2 is marked
+expect list row 2 at 8 140, 234 by 52
+expect drawn in 8 140 234 by 52 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, filled path #f8f7f5ff 8 140 234 by 52
+expect drawn in 8 134 9 by 64 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, filled path #f8f7f5ff 8 140 234 by 52 and no others
+expect device pixels at 7 166 255 254 252, 248 247 245, 248 247 245
+expect device pixels at 241 166 248 247 245, 255 254 252
+expect device pixels at 8 140 255 254 252
+
+move pointer to list row 2
+refresh
+expect drawn in 8 134 9 by 64 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, filled path #f8f7f5ff 8 140 234 by 52 and no others
+
+appearance changes to dark
+refresh
+expect drawn in 8 134 9 by 64 fill #000000ff 0 0 1200 by 800, fill #000000ff 0 0 250 by 800, filled path #161513ff 8 140 234 by 52 and no others
+expect device pixels at 7 166 0 0 0, 22 21 19, 22 21 19

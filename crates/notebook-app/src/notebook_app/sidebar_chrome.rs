@@ -1,10 +1,9 @@
-use drawing::{Colour, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
     ControlState, ControlStates, DrawContext, GroupNumbers, HeaderButtonLook, Length, Placing,
-    Role, SidePanelsPlace, SidebarButtonDrawing, SidebarPanelDrawing, Style, View, column,
-    presses_button,
+    Role, SidePanelsPlace, SidebarButtonDrawing, Style, View, column, presses_button,
 };
 use notebook_editor::{ChromeRegion, Sidebar};
 use reactive_values::{Derived, Reactive, Readable, derived};
@@ -45,14 +44,17 @@ impl<T: Copy + PartialEq + Send + 'static> FadedChrome<T> {
     }
 }
 
-impl FadedChrome<SidebarPanelDrawing> {
+impl FadedChrome<Colour> {
     pub(super) fn view(self, name: &'static str) -> View<AppNews> {
         self.faded(
             column(Vec::new())
                 .named(name)
                 .draw_from(self.drawn, |drawn, context, display_list| {
-                    if let Some(drawn) = drawn {
-                        drawn.draw(context.size(), display_list);
+                    if let Some(fill) = drawn {
+                        display_list.push(DisplayItem::FillRect {
+                            rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+                            colour: *fill,
+                        });
                     }
                 })
                 .style(WHOLE_AREA),
@@ -189,10 +191,8 @@ pub(super) struct SidePanelsSources {
 }
 
 impl SidePanelsSources {
-    fn panel_of(self, sidebar: Sidebar) -> Option<SidebarPanelDrawing> {
-        self.place_beside()
-            .zip(self.paper.get())
-            .map(|(place, paper)| place.panel_drawing(side_of(sidebar), paper))
+    fn panel_fill(self) -> Option<Colour> {
+        self.place_beside().and_then(|_| self.paper.get())
     }
 
     fn button_of(self, sidebar: Sidebar) -> Option<SidebarButtonDrawing> {
@@ -207,8 +207,8 @@ impl SidePanelsSources {
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct SidebarChromeValues {
-    pub(super) notes_panel: FadedChrome<SidebarPanelDrawing>,
-    pub(super) info_panel: FadedChrome<SidebarPanelDrawing>,
+    pub(super) notes_panel: FadedChrome<Colour>,
+    pub(super) info_panel: FadedChrome<Colour>,
     pub(super) notes_button: SidebarButtonValues,
     pub(super) info_button: SidebarButtonValues,
 }
@@ -217,7 +217,7 @@ impl SidebarChromeValues {
     pub(super) fn of(shell: &NotebookShell, panels: SidePanelsSources) -> Self {
         let panel = |sidebar, names| {
             FadedChrome::of(shell, ChromeRegion::Sidebar(sidebar), names, move || {
-                panels.panel_of(sidebar)
+                panels.panel_fill()
             })
         };
         Self {

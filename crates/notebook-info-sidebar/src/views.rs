@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
@@ -14,7 +14,6 @@ use crate::headers::{HeaderLine, HeaderNote, InfoSidebarLook, ShownHeader, shown
 use crate::note_actions_views::{NoteActionsEvents, with_note_actions};
 use crate::theme::{
     DATE_INK_PERCENT, DATE_STYLE, LABEL_GAP, LABEL_INK_PERCENT, LABEL_STYLE, LABEL_WIDTH,
-    STRIP_HAIRLINE_WIDTH,
 };
 
 const THREE_DOTS: Picture = Picture {
@@ -83,19 +82,19 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
         look.with(|look| notes.with(|notes| headers_in_clip(notes, look)))
     });
     let strip_backing = derived("info sidebar strip backing", move || {
-        look.with(|look| {
-            look.strip_paper.map(|paper| StripBacking {
-                paper,
-                hairline: look.theme.pane_border,
-            })
-        })
+        look.with(|look| look.strip_paper)
     });
     column((
         column(())
             .named("info sidebar strip backing")
             .style(WHOLE_AREA)
-            .draw_from(strip_backing, |backing, context, display_list| {
-                draw_strip_backing(backing.as_ref(), context, display_list);
+            .draw_from(strip_backing, |paper, context, display_list| {
+                if let Some(paper) = paper {
+                    display_list.push(DisplayItem::FillRect {
+                        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+                        colour: *paper,
+                    });
+                }
             }),
         column((views_by_key(
             "note header",
@@ -120,34 +119,6 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
         opacity: look.opacity,
         ..GroupNumbers::NONE
     })
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct StripBacking {
-    paper: Colour,
-    hairline: Colour,
-}
-
-fn draw_strip_backing(
-    backing: Option<&StripBacking>,
-    context: &DrawContext,
-    display_list: &mut DisplayList,
-) {
-    let Some(backing) = backing else {
-        return;
-    };
-    let size = context.size();
-    display_list.push(drawing::DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), size),
-        colour: backing.paper,
-    });
-    display_list.push(drawing::DisplayItem::FillRect {
-        rect: Rect::new(
-            Point::new(0.0, 0.0),
-            Size::new(STRIP_HAIRLINE_WIDTH, size.height),
-        ),
-        colour: backing.hairline,
-    });
 }
 
 fn headers_in_clip(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownHeader> {

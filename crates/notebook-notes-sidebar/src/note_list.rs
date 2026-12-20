@@ -1,8 +1,5 @@
-use crate::theme::{
-    NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS, NOTE_LIST_ROOM_BELOW_ROWS,
-    STRIP_HAIRLINE_IN_FROM_THE_RIGHT,
-};
-use drawing::{Colour, DisplayList};
+use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS, NOTE_LIST_ROOM_BELOW_ROWS};
+use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
 use interface_kit::{ListRooms, RowGlide, RowReveal, Theme};
@@ -58,8 +55,7 @@ pub struct NoteListPlace {
 pub enum NoteListBands {
     /// Beside the notebook view: the header and the search field above the list, the notebook switcher below it.
     Beside,
-    /// On a phone's strip, as the Swift app laid it out: the list runs the sidebar's whole height, short of the
-    /// hairline's gutter on its trailing side, and its rows scroll under the notebook's title at the top and the search
+    /// On a phone's strip, as the Swift app laid it out: the list fills the sidebar, and its rows scroll under the notebook's title at the top and the search
     /// field and New Note at the foot, which keep the room given clear above its first row and below its last.
     Strip {
         /// The room above the first row, from the sidebar's top.
@@ -67,13 +63,6 @@ pub enum NoteListBands {
         /// The room below the last row, from the sidebar's foot.
         below: f32,
     },
-}
-
-/// The gutter a phone's strip keeps between the note list and the notes sidebar's trailing edge: as far in as the
-/// sidebar's hairline, so that the marked row's border lies over the hairline as one line.
-#[must_use]
-pub const fn strip_trailing_gutter() -> f32 {
-    STRIP_HAIRLINE_IN_FROM_THE_RIGHT
 }
 
 /// A press the note list's views sent: on a row, by its key, on one of its actions, a finger's swipe of it, or a
@@ -203,6 +192,14 @@ impl NoteList {
         }
     }
 
+    /// Draws it in `theme` from now on, laid out as before: a theme of another appearance, with the same sizes.
+    pub fn set_theme(&mut self, theme: Theme) {
+        if self.theme != theme {
+            self.theme = theme;
+            self.look_changed();
+        }
+    }
+
     /// Where the search field goes: the top of the room below the notes sidebar's header, for `content`.
     #[must_use]
     pub const fn search_field_top(content: Rect) -> f32 {
@@ -251,16 +248,7 @@ impl NoteList {
                     },
                 )
             }
-            NoteListBands::Strip { above, below } => (
-                Rect::new(
-                    content.origin,
-                    Size::new(
-                        (content.size.width - strip_trailing_gutter()).max(0.0),
-                        content.size.height,
-                    ),
-                ),
-                ListRooms { above, below },
-            ),
+            NoteListBands::Strip { above, below } => (content, ListRooms { above, below }),
         })
     }
 
@@ -424,13 +412,12 @@ impl NoteList {
         self.glided
     }
 
-    /// How it shows, on the sidebar's `paper`, while its rows can be swiped as `swipes` says, with `over_list` drawn
+    /// How it shows, while its rows can be swiped as `swipes` says, with `over_list` drawn
     /// over it, such as the strip's fades, and the notes found that are `found_gone` from the notebook left out of
     /// its rows found, for its views.
     #[must_use]
     pub fn look(
         &self,
-        paper: Colour,
         swipes: bool,
         over_list: DisplayList,
         found_gone: Vec<NoteId>,
@@ -453,7 +440,6 @@ impl NoteList {
             region: Some(from_shown(region)),
             rooms,
             theme: self.theme,
-            paper,
             swipes,
             empty_words: self
                 .words_and_places()

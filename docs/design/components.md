@@ -1222,11 +1222,15 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
   lines start 10 / 12 in from its sides and 9 / 13 below its top: the first line, at 13 on 18 / 15 on 20, then 2,
   then the second line, at 11 on 14 / 13 on 16 in the secondary ink. Each line is one line, cut with an ellipsis at
   the room it has. A row with no second line keeps its height.
-- **The marked row** is drawn with its first line at weight 500 / 600 and a border one pixel wide in the hairline's
-  colour, with corners of radius 7 / 9, open on its trailing side, where it runs out to the list's trailing edge
-  and flares into it with the same radius above and below. The list's user draws a hairline down that edge, and the
-  marked row's look (`ListRowLook`) covers that hairline with paper beside the row, so the row reads as a tab
-  joined to what lies beside the list. Marking is the user's: a press marks nothing by itself.
+- **The marked row** is drawn with its first line at weight 500 / 600, on a fill over the whole row in
+  `marked_row_fill`, with no outline and continuous corners of radius 7 / 9. The room around a row, 6 above and below
+  and 8 / 12 at its sides, keeps the fill clear of the list's edges and of the other rows. Marking is the user's: a
+  press marks nothing by itself.
+- **A continuous corner** bends little by little along each edge, as `UIKit` draws its rounded rectangles.
+  `continuous_corner_path(rect, radius)` makes the outline of a rectangle with four of them, for the display list's
+  `FillPath` or `StrokePath`, on the curve PaintCode measured
+  (https://www.paintcodeapp.com/news/code-for-ios-7-rounded-rectangles). A corner reaches 1.52866483 radii along each
+  edge, so the radius is limited to half the shorter side divided by that, as the page says.
 - **Actions.** A row's actions are square buttons at its trailing end, 20 / 36, with a picture of 11 / 15 and 6
   between them, views of their own in the row at `list_row_action_places`, drawn by `draw_list_row_action`, filled
   round while the mouse is over one. The last action's trailing edge lies as far in from the row's as its lines
@@ -1660,6 +1664,7 @@ The colours of the panels and fields, with the ink and the paper those of the to
 | Colour | Light | Dark | Used for |
 |---|---|---|---|
 | `panel_fill` | 255, 254, 252 | 28, 27, 24 | A menu, a dialog and the calendar's panel: the paper, opaque |
+| `marked_row_fill` | 248, 247, 245 | 22, 21, 19 | A list's marked row: about halfway between the paper and `hovered_fill`, opaque |
 | `secondary_ink` | the ink at 50% | the ink at 50% | A second line, a placeholder, a message, weekdays, a picture that is not pressed |
 | `destructive` | 201, 52, 37 | 255, 105, 97 | A destructive item's label, a destructive button's fill, a problem line, a swipe past its threshold |
 | `on_destructive` | 255, 255, 255 | 28, 27, 24 | The word on a destructive button |
@@ -1668,7 +1673,7 @@ The colours of the panels and fields, with the ink and the paper those of the to
 | `scrim` | black at 20% | black at 20% | Behind a dialog |
 | `panel_shadow` | black at 20% | black at 36% | A dialog's shadow |
 
-The hairline of a panel, a field and a marked row is `row_edge`, the shadow of a menu and a `Capsule` field is the
+The hairline of a panel and a field is `row_edge`, the shadow of a menu and a `Capsule` field is the
 row's, and `hovered_fill`, `on_fill`, `held_fill`, `focus_ring`, `ink` and `disabled_ink` are used as they are. No
 control blurs what is behind it (`docs/not-yet.md`, "A blur behind the toolbar").
 

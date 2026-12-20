@@ -1,0 +1,28 @@
+# Nothing is drawn at either sidebar's edge beside the notebook view but the paper, in the light appearance and the
+# dark: not where the notes sidebar ends, 250 in, nor where the info sidebar starts, 230 short of the right edge.
+note
+  body "Monday"
+note
+  body "Tuesday"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click button "Show Info Sidebar"
+wait 1000 ms
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect info sidebar shown 970 0 230 by 800 progress 1
+expect drawn in 247 0 6 by 800 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800 and no others
+expect drawn in 967 0 6 by 800 fill paper 0 0 1200 by 800, fill paper 970 0 230 by 800 and no others
+expect device pixels at 248 400 255 254 252, 255 254 252, 255 254 252, 255 254 252
+expect device pixels at 968 400 255 254 252, 255 254 252, 255 254 252, 255 254 252
+
+appearance changes to dark
+refresh
+expect drawn in 247 0 6 by 800 fill #000000ff 0 0 1200 by 800, fill #000000ff 0 0 250 by 800 and no others
+expect drawn in 967 0 6 by 800 fill #000000ff 0 0 1200 by 800, fill #000000ff 970 0 230 by 800 and no others
+expect device pixels at 248 400 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 968 400 0 0 0, 0 0 0, 0 0 0, 0 0 0

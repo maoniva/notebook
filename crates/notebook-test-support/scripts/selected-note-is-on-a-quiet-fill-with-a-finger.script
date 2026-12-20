@@ -1,0 +1,28 @@
+# With a finger too the row of the note being read lies on a filled shape with no outline, 12 in from each side of the
+# notes sidebar, as wide as the strip's screen, with the 6 between rows above and below it, in the light appearance and
+# the dark.
+note
+  body "Monday"
+note
+  body "Tuesday"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list row 2 is marked
+expect list row 2 at 12 203, 376 by 64
+expect drawn in 12 197 11 by 76 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path #f8f7f5ff 12 203 376 by 64 and no others
+expect device pixels at 11 235 255 254 252, 248 247 245, 248 247 245
+expect device pixels at 387 235 248 247 245, 255 254 252
+expect device pixels at 12 203 255 254 252
+
+appearance changes to dark
+refresh
+expect drawn in 12 197 11 by 76 fill #000000ff 0 0 400 by 800, fill #000000ff 0 0 400 by 800, filled path #161513ff 12 203 376 by 64 and no others
+expect device pixels at 11 235 0 0 0, 22 21 19, 22 21 19

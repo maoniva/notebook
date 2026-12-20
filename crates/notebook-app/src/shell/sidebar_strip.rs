@@ -3,10 +3,8 @@ use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
 use host_contract::{HostRequest, HostState, HostTime};
 use interface_kit::{OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
 use notebook_editor::{Action, SidebarArrangement};
-use notebook_notes_sidebar::StripBacking;
 
 use super::NotebookShell;
-use super::toolbar::theme_for;
 use crate::environment::paper;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
@@ -188,15 +186,6 @@ pub(super) fn strip_sidebar_places(strip: PanesPlace) -> SidebarPlaces {
             shown: info.shown,
             progress: (-offset / info.content.size.width.max(1.0)).clamp(0.0, 1.0),
         },
-    }
-}
-
-/// What backs the notes sidebar on the strip, where it lies in place of beside the notebook view.
-pub const fn strip_backing(state: HostState) -> StripBacking {
-    StripBacking {
-        paper: paper(state),
-        hairline: theme_for(state).pane_border,
-        covered_top: state.area.covered.top,
     }
 }
 

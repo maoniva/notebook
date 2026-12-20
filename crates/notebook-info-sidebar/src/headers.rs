@@ -52,8 +52,7 @@ pub struct InfoSidebarLook {
     pub theme: Theme,
     /// How much of it shows: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
-    /// The paper it is filled with on a phone's strip, where it is a pane of its own with the theme's pane border along
-    /// its leading edge, and nothing where it lies beside the notebook view.
+    /// The paper it is filled with on a phone's strip, where it is a pane of its own, and nothing where it lies beside the notebook view.
     pub strip_paper: Option<Colour>,
     /// What is open over the Note Actions button of a note's header: its menu, its calendar or a dialog.
     pub note_actions: Option<NoteActionsOverlay>,

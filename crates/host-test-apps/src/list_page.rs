@@ -265,19 +265,9 @@ fn list_page_row(
 }
 
 fn draw_page(context: &DrawContext, display_list: &mut DisplayList) {
-    let theme = Theme::LIGHT;
-    let size = context.size();
     display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), size),
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
         colour: PAPER,
-    });
-    let hairline = f32::from(theme.sizes.sidebar_hairline_width);
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(
-            Point::new(LIST_PAGE_WIDTH - hairline, 0.0),
-            Size::new(hairline, size.height),
-        ),
-        colour: theme.pane_border,
     });
 }
 

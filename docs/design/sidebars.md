@@ -109,7 +109,7 @@ through.
 - **`side_panels(place, left, middle, right, on_edge)`**, the desktop: a left and a right panel beside a middle part, each laid
   out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the kind
   `Pane`. `place` is the `SidePanelsPlace`, whose three rectangles the view reads for each frame, so a
-  sidebar sliding open or shut draws nothing again but what newly shows. Each sidebar's fill and hairline is a view
+  sidebar sliding open or shut draws nothing again but what newly shows. Each sidebar's fill is a view
   under its contents, drawn at the sidebar's whole width in its own place, so it moves with them. Each sidebar button is
   its own view beside the kit's `side_panels`, inside the root's view named `side panels`; the button's view draws it,
   takes its press and hover, describes it and, for the notes sidebar's, takes its keys (#562); the chrome fade is each
@@ -129,9 +129,9 @@ through.
   content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
   descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own
   coordinates, which are the screen's while the sidebar is open (`docs/not-yet.md`).
-- **What backs a pane** is the sidebar's own drawing: on the strip the notes sidebar fills its pane with the paper and
-  draws its hairline under its list, with the hairline's sizes in `notebook-notes-sidebar`'s theme, and the info
-  sidebar fills its pane and draws the pane border down its left edge. Neither view of the kit draws a hairline.
+- **What backs a pane** is the sidebar's own drawing: on the strip each sidebar fills its pane with the paper.
+- **No sidebar has a line at its edge**, beside the notebook view or on the strip, so that the window reads as one sheet
+  of paper (#686).
 
 ## The desktop: three parts side by side
 
@@ -145,7 +145,6 @@ as the Mac.
 | The text column | as wide as the room allows up to 592, and never asked to be under 440 |
 | The window's least width | 440, and the width of each open sidebar |
 | The window's least height | 360 |
-| A sidebar's hairline | 1 wide at its inner edge, in the pane border colour: black at 0.07 in light, white at 0.24 in dark |
 | The resize handle | 16 wide, centred on the sidebar's inner edge, the whole height |
 | The header band at the top of each sidebar | 42 high |
 | The buttons that open the sidebars | 28 by 26 each |
@@ -219,8 +218,7 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
   right edge at the strip's right edge, so the content slides in from beyond the left edge.
 - **The info sidebar** shows the strip to the right edge that is `width × progress` wide, with the content's left
   edge at the strip's left edge, so it slides in from beyond the right edge.
-- The hairline shows while progress is above 0.001, because the panel has no shown width below that. The resize handle
-  takes presses only while progress is above 0.99, even while the sidebar's chrome is hidden (`docs/not-yet.md`), and
+- The resize handle takes presses only while progress is above 0.99, even while the sidebar's chrome is hidden (`docs/not-yet.md`), and
   the pointer over it takes the shape `PointerShape::ResizeSideways`.
 - A sidebar that is closed and settled builds nothing: no rows, no headers, no reads from storage.
 
@@ -566,10 +564,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
   notebook goes to the notes sidebar at once, with no spring, unless the info sidebar is open, which stays. A
   change of the app area's width puts the strip at its resting place for the new width at once.
 - **The edges.** The notebook view fades into the paper over the bottom safe area and 10 more at the bottom, and at
-  the top under Phase 1's fade below the covered top, which the Swift app made 8 deep (`docs/not-yet.md`). The notes
-  sidebar draws its own hairline, under its list, 9 in from its right edge, fading in downwards over 48, starting 40
-  below the top safe area, sizes kept in `notebook-notes-sidebar`'s theme; the info sidebar's runs the whole height of its left edge (`Root/iOS/PhoneContentView.swift`, read for
-  #140: an earlier draft of this line gave the notes sidebar's hairline to the info sidebar).
+  the top under Phase 1's fade below the covered top, which the Swift app made 8 deep (`docs/not-yet.md`). Neither
+  sidebar draws a line at its edge.
 - **No resize, no chrome fading and no buttons** in this arrangement.
 
 ### The notes sidebar on the strip
@@ -579,9 +575,9 @@ covered top and bottom of the app area and K how far up an on-screen keyboard re
 control of the notes sidebar takes a finger's sizes, and so do its menus. `NotesSidebarOnStrip` in
 `notebook-notes-sidebar` places them:
 
-- **The note list** runs the sidebar's whole height and its width less a gutter of 9 on its trailing side, where
-  the hairline is, with its rows 12 in from each side. Its first row starts T + 86 down and its last ends B + 96 + K
-  up, and its rows scroll under the title and the foot.
+- **The note list** fills the sidebar, with its rows 12 in from each side, so the marked row's fill is as far from the
+  right of the screen as from the left. A gutter of 9 on its trailing side went with the line it was kept for (#686).
+  Its first row starts T + 86 down and its last ends B + 96 + K up, and its rows scroll under the title and the foot.
 - **The title** is the notebook switcher (`NotebookSwitcher::place_as_title`): the notebook's name, 32 on 38 bold,
   starting 24 in and T + 16 down, a chevron 15 across 4 after it, and the count, 13 on 16 in the secondary ink, 1
   below it. A name too long is cut so that the chevron ends before the note order button starts. It is described as
@@ -589,9 +585,9 @@ control of the notes sidebar takes a finger's sizes, and so do its menus. `Notes
   scrolls s from its start, all of it shrinks from its top left corner, at T + 2, to `max(0.62, 1 - s / 220)` of its
   size, the count fades out between 30 and 90, and paper comes in behind the band over the first 24, solid for 0.55
   of its depth and fading out to 26 below it.
-- **The note order button** is 44 square, its trailing edge 12 in from the gutter, at T + 2 + 33 × scale − 22, so it
+- **The note order button** is 44 square, its trailing edge 12 in from the sidebar's, at T + 2 + 33 × scale − 22, so it
   rises with the shrinking title. The Swift app's Settings button stood before it (`docs/not-yet.md`).
-- **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the gutter,
+- **The foot** holds the search field, 46 tall from 16 in, and New Note, a circle 46 across 16 in from the trailing edge,
   12 apart, their foot B + 14 above the sidebar's, or K + 12 while the keyboard shows. New Note is the header's
   button, placed there; a header button on the strip takes its size from where it is placed.
 
@@ -720,8 +716,8 @@ Chrome fades only under the `Beside` arrangement. It has four regions, each draw
 
 | Region | What it holds |
 |---|---|
-| The notes sidebar | The sidebar, its header and its hairline |
-| The info sidebar | The sidebar and its hairline |
+| The notes sidebar | The sidebar and its header |
+| The info sidebar | The sidebar |
 | The notes sidebar's button | |
 | The info sidebar's button | |
 
