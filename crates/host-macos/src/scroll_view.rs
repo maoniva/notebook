@@ -6,11 +6,12 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSEvent, NSEventPhase, NSResponder, NSScrollElasticity, NSScrollView,
+    NSClipView, NSEvent, NSEventPhase, NSResponder, NSScrollElasticity, NSScrollView,
     NSScrollViewDidEndLiveScrollNotification, NSView, NSViewBoundsDidChangeNotification,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSPoint, NSRect, NSSize};
 
+use super::host_view::HostContentView;
 use super::window_watcher::tell_watcher;
 use super::{AcrossAxisGestures, AppKitScroll, ScrollEventPhase, ScrollerMotionTracker};
 use host_shared::FrameLog;
@@ -53,6 +54,16 @@ define_class!(
             let () = unsafe { msg_send![super(self), scrollWheel: event] };
         }
 
+        #[unsafe(method(mouseDownCanMoveWindow))]
+        fn mouse_down_can_move_window(&self) -> bool {
+            false
+        }
+
+        #[unsafe(method(acceptsFirstMouse:))]
+        fn accepts_first_mouse(&self, event: Option<&NSEvent>) -> bool {
+            content_view_takes_first_mouse(self, event)
+        }
+
         #[unsafe(method(liveScrollDidEnd:))]
         fn live_scroll_did_end(&self, _notification: &NSNotification) {
             self.note_live_scroll_ended();
@@ -73,9 +84,38 @@ define_class!(
     pub struct HostDocumentView;
 
     impl HostDocumentView {
+        #[unsafe(method(mouseDownCanMoveWindow))]
+        fn mouse_down_can_move_window(&self) -> bool {
+            false
+        }
+
+        #[unsafe(method(acceptsFirstMouse:))]
+        fn accepts_first_mouse(&self, event: Option<&NSEvent>) -> bool {
+            content_view_takes_first_mouse(self, event)
+        }
+
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
+        }
+    }
+);
+
+define_class!(
+    #[unsafe(super(NSClipView, NSView, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "HostClipView"]
+    struct HostClipView;
+
+    impl HostClipView {
+        #[unsafe(method(mouseDownCanMoveWindow))]
+        fn mouse_down_can_move_window(&self) -> bool {
+            false
+        }
+
+        #[unsafe(method(acceptsFirstMouse:))]
+        fn accepts_first_mouse(&self, event: Option<&NSEvent>) -> bool {
+            content_view_takes_first_mouse(self, event)
         }
     }
 );
@@ -123,6 +163,7 @@ impl HostScrollView {
             ScrollAxis::Vertical => (NSScrollElasticity::Allowed, NSScrollElasticity::None),
             ScrollAxis::Horizontal => (NSScrollElasticity::None, NSScrollElasticity::Allowed),
         };
+        scroll_view.setContentView(&HostClipView::new(mtm, frame));
         scroll_view.setDrawsBackground(false);
         scroll_view.setHasVerticalScroller(bar && axis == ScrollAxis::Vertical);
         scroll_view.setHasHorizontalScroller(bar && axis == ScrollAxis::Horizontal);
@@ -285,6 +326,14 @@ impl HostScrollView {
     }
 }
 
+impl HostClipView {
+    fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: `initWithFrame:` is NSClipView's designated initialiser, and takes a rectangle.
+        unsafe { msg_send![super(this), initWithFrame: frame] }
+    }
+}
+
 impl HostDocumentView {
     /// An empty flipped view, `width` wide, whose height is the extent that scrolls.
     pub fn new(mtm: MainThreadMarker, width: f64) -> Retained<Self> {
@@ -309,6 +358,16 @@ fn mark_content_view(scroll_view: &NSView) {
     if let Some(content_view) = unsafe { scroll_view.superview() } {
         content_view.setNeedsLayout(true);
     }
+}
+
+fn content_view_takes_first_mouse(view: &NSView, event: Option<&NSEvent>) -> bool {
+    let content_view = view
+        .window()
+        .and_then(|window| window.contentView())
+        .and_then(|content_view| content_view.downcast::<HostContentView>().ok());
+    content_view
+        .zip(event)
+        .is_some_and(|(content_view, event)| content_view.takes_first_mouse(event))
 }
 
 /// Applies a change of the scroller the app asked for: its extent, and its offset when `offset_moved`.

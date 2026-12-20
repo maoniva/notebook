@@ -263,6 +263,14 @@ impl Dialog {
                 .is_some_and(|field| field.text_contains(point))
     }
 
+    /// Whether `point` lies on its panel rather than on what it dims around it.
+    #[must_use]
+    pub fn panel_contains(&self, point: Point) -> bool {
+        self.placed
+            .as_ref()
+            .is_some_and(|placed| placed.panel.contains(point))
+    }
+
     /// Puts what the clipboard held, for a paste its field asked for, in place of its field's selection.
     pub fn paste(&mut self, text: &str) -> DialogResponse {
         let Some(field) = self.field.as_mut() else {

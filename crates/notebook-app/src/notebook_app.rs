@@ -2,11 +2,10 @@ use std::cell::{Ref, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use geometry::{Point, Rect};
+use geometry::Point;
 use host_contract::{
-    App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
-    InputOffset, InputRange, InputSelection, PointerEvent, RangeRect, TextDirection,
-    TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
+    PointerEvent, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
@@ -37,6 +36,7 @@ mod sidebar_chrome;
 mod sidebar_views;
 mod stamping;
 mod strip_values;
+mod text_input;
 mod toolbar_values;
 mod value_stamps;
 mod warm_up_dialog;
@@ -416,6 +416,10 @@ impl App for NotebookApp {
         self.kit.hit_kind(point)
     }
 
+    fn is_bare_paper(&self, point: Point) -> bool {
+        self.kit.is_bare_paper(point)
+    }
+
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.kit.drain_requests(requests);
     }
@@ -427,69 +431,6 @@ impl App for NotebookApp {
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
         self.kit.wake_from_threads_with(waker.clone());
         self.shell.borrow_mut().wake_from_threads_with(waker);
-    }
-}
-
-impl TextInputDocument for NotebookApp {
-    fn text_len(&self) -> InputOffset {
-        self.shell().text_len()
-    }
-
-    fn text_in_range(&self, range: InputRange) -> String {
-        self.shell().text_in_range(range)
-    }
-
-    fn selection(&self) -> InputSelection {
-        TextInputDocument::selection(&*self.shell())
-    }
-
-    fn composing_range(&self) -> Option<InputRange> {
-        self.shell().composing_range()
-    }
-
-    fn line_rects(&self, range: InputRange) -> Vec<RangeRect> {
-        self.shell().line_rects(range)
-    }
-
-    fn character_rects(&self, range: InputRange) -> Vec<RangeRect> {
-        self.shell().character_rects(range)
-    }
-
-    fn caret_rect(&self, offset: InputOffset) -> Rect {
-        self.shell().caret_rect(offset)
-    }
-
-    fn offset_at_point(&self, point: Point) -> InputOffset {
-        self.shell().offset_at_point(point)
-    }
-
-    fn unit_boundary(
-        &self,
-        offset: InputOffset,
-        unit: TextUnit,
-        direction: TextDirection,
-    ) -> Option<InputOffset> {
-        self.shell().unit_boundary(offset, unit, direction)
-    }
-
-    fn writing_direction(&self, offset: InputOffset) -> WritingDirection {
-        self.shell().writing_direction(offset)
-    }
-
-    fn replace_range(&mut self, range: InputRange, text: &str) {
-        self.shell.borrow_mut().replace_range(range, text);
-    }
-
-    fn set_composing(&mut self, composition: Composition) {
-        self.shell.borrow_mut().set_composing(composition);
-    }
-
-    fn end_composing(&mut self) {
-        self.shell.borrow_mut().end_composing();
-    }
-
-    fn set_selection(&mut self, selection: InputSelection) {
-        self.shell.borrow_mut().set_selection(selection);
     }
 }
 

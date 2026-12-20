@@ -4,8 +4,8 @@
 # leave the selection where it is. Each note view is at least as tall as the viewport, so each move to another note
 # moves the viewport to show the caret.
 #
-# This is `keys-for-note-start-and-end` on macOS, whose title bar covers a band 32 pixels tall at the top of the app
-# area: a caret revealed at the viewport's top shows below the band, so the viewport offsets after such a move are 32
+# This is `keys-for-note-start-and-end` on macOS, whose title bar covers a band 66 pixels tall at the top of the app
+# area: a caret revealed at the viewport's top shows below the band, so the viewport offsets after such a move are 66
 # less.
 
 note
@@ -36,21 +36,21 @@ expect caret at note 2 block 2 offset 3
 press keys for move to note start
 expect handled
 expect caret at note 2 block 1 offset 0
-expect viewport offset 808
+expect viewport offset 774
 press keys for move to note start
 expect caret at note 1 block 1 offset 0
-expect viewport offset 215
+expect viewport offset 181
 press keys for move to note start
 expect handled
 expect caret at note 1 block 1 offset 0
-expect viewport offset 215
+expect viewport offset 181
 refresh
 expect frame
 
 # From the first note's start to its end, then on to the end of each note after, and staying at the last note's end.
 press keys for move to note end
 expect caret at note 1 block 3 offset 5
-expect viewport offset 215
+expect viewport offset 181
 press keys for move to note end
 expect caret at note 2 block 3 offset 13
 expect viewport offset 334
@@ -78,12 +78,12 @@ expect selection from note 3 block 1 offset 4 to note 3 block 1 offset 0
 expect viewport offset 914
 press keys for extend selection to note start
 expect selection from note 3 block 1 offset 4 to note 2 block 1 offset 0
-expect viewport offset 808
+expect viewport offset 774
 
 # Then to the end of that note, and on to the end of the last note, where it stays.
 press keys for extend selection to note end
 expect selection from note 3 block 1 offset 4 to note 2 block 3 offset 13
-expect viewport offset 808
+expect viewport offset 774
 press keys for extend selection to note end
 expect selection from note 3 block 1 offset 4 to note 3 block 2 offset 12
 expect viewport offset 914

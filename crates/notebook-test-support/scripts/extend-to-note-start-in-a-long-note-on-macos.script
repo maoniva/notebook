@@ -3,9 +3,9 @@
 # start, and the note's blocks stay loaded while they are selected. Pressed again, it reads the rest of the note
 # before and selects on to its start.
 #
-# This is `extend-to-note-start-in-a-long-note` on macOS, whose title bar covers a band 32 pixels tall at the top of
+# This is `extend-to-note-start-in-a-long-note` on macOS, whose title bar covers a band 66 pixels tall at the top of
 # the app area: a caret revealed at the viewport's top shows below the band, so the viewport offsets after such a move
-# are 32 less.
+# are 66 less.
 
 library large
 host macos desktop
@@ -23,15 +23,15 @@ expect blocks loaded from note 120 block 53 to note 122 block 1 and no others
 refresh
 expect frame
 expect selection from note 121 block 4100 offset 0 to note 121 block 1 offset 0
-expect viewport offset 768274
+expect viewport offset 768240
 expect blocks loaded from note 121 block 1 to note 121 block 4100
 refresh
-expect viewport offset 768274
+expect viewport offset 768240
 expect blocks loaded from note 121 block 1 to note 121 block 4100
 
 press keys for extend selection to note start
 expect selection from note 121 block 4100 offset 0 to note 120 block 1 offset 0
 refresh
-expect viewport offset 762571
+expect viewport offset 762537
 expect blocks loaded from note 120 block 1 to note 121 block 4100
 refresh

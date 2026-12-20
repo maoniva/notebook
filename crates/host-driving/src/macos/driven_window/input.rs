@@ -16,20 +16,23 @@ use objc2_foundation::NSRange;
 const UNNAMED_KEY_CODE: u16 = 0xFFFF;
 
 impl<A: App> DrivenWindow<A> {
-    /// Moves the mouse to `x`, `y` device pixels from the app area's top left corner, and tells the app as the
-    /// content view's `mouseMoved:` and `mouseDragged:` do. Gives what the app answered.
+    /// Moves the mouse to `x`, `y` device pixels from the app area's top left corner, and tells the app at
+    /// once, wherever a button was pressed: the content view holds back the moves of a drag that may move the window.
+    /// Gives what the app answered.
     pub fn move_pointer(&mut self, x: f64, y: f64) -> EventOutcome {
         let scale = f64::from(self.host.state().area.scale.0);
         self.taking.pointer = Point::new(pixels_from_f64(x / scale), pixels_from_f64(y / scale));
         self.send_mouse(PointerPhase::Move, None)
     }
 
-    /// Presses a mouse button where the mouse is, as the content view's `mouseDown:` does.
+    /// Presses a mouse button where the mouse is, and tells the app at once: the content view holds back a press
+    /// that may move the window.
     pub fn press_button(&mut self, button: PointerButton) -> EventOutcome {
         self.send_mouse(PointerPhase::Down, Some(button))
     }
 
-    /// Releases a mouse button where the mouse is, as the content view's `mouseUp:` does.
+    /// Releases a mouse button where the mouse is, and tells the app, which the content view does not after a drag that
+    /// moved the window.
     pub fn release_button(&mut self, button: PointerButton) -> EventOutcome {
         self.send_mouse(PointerPhase::Up, Some(button))
     }
