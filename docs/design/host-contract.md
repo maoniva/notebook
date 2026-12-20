@@ -730,7 +730,9 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
 
 - **`Changed` covers only changes the platform did not make.** A change made through the document is never reported
   back. The app reports a change of its own: an action such as undo, a click that moves the caret, the stretch of
-  input text moving, a scroll or a new layout that moves the text on screen (`geometry`).
+  input text moving, a scroll or a new layout that moves the text on screen (`geometry`). A change the app adds of
+  its own to one the platform makes, such as a typed list marker that goes as its list starts, is reported with the
+  next frame that finds no composition open, since a host drops a `Changed` that comes during the platform's call.
 - **`EndComposing`** is for a change the app must make while a composition is open, such as the person clicking
   elsewhere. The host tells its platform to let go of the composition, then calls `end_composing` itself, so the
   composing text stays, even on a platform whose way of letting go throws the text away.

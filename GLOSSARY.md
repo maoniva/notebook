@@ -49,7 +49,8 @@ _Avoid_: Checklist
 _Not in code_: checklist
 
 **List marker**:
-What is drawn before a list item's text: a bullet, a dash, a number or a checkbox.
+What is drawn before a list item's text: a bullet, a dash, a number or a checkbox. Typed as text at the start of a
+body block, with a space after it, it starts a list.
 _Avoid_: Bullet for all four
 
 **Checked**:
@@ -178,8 +179,8 @@ What one Undo reverses: one edit, or a burst of typing joined into one. Typed te
 does deleting by a character or a word, until something ends it: a switch between typing and deleting, Return, the
 caret moving by anything but the typing itself, a pause of half a second, or ten seconds of typing, where the step
 ends at the start of the next word. A replacement the platform makes, such as a corrected word, is an undo step of
-its own. So are making a note and deleting one, but not the removal of a blank note that was left. Undoing a step
-also restores the selection from before it.
+its own. So are starting a list by typing its list marker, making a note and deleting one, but not the removal of a
+blank note that was left. Undoing a step also restores the selection from before it.
 _Avoid_: History entry, undo group
 _Not in code_: history entry, undo group
 
