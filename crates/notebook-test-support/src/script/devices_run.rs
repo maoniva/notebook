@@ -121,6 +121,10 @@ impl DevicesRun {
         self.devices[device].1.library_rows()
     }
 
+    pub(in crate::script) fn device_handled_input(&self, device: usize) -> bool {
+        self.devices[device].1.handled_last_input()
+    }
+
     pub(in crate::script) fn finish(&mut self) -> Result<(), String> {
         for (name, device) in &mut self.devices {
             device

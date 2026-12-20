@@ -1,0 +1,289 @@
+use notebook_app::NotebookApp;
+use notebook_model::{Block, BlockId, NoteId, TextPosition, Time};
+
+use crate::LibraryRows;
+use crate::script::block_lines::{BlockLine, SpanLine};
+
+/// What the notebook holds: each note in order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Content(Vec<NoteHeld>);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct NoteHeld {
+    made: Option<(NoteId, Time)>,
+    lines: Vec<BlockLine>,
+}
+
+impl NoteHeld {
+    fn new<'a>(note: NoteId, created: Time, blocks: impl Iterator<Item = &'a Block>) -> Self {
+        let lines: Vec<BlockLine> = blocks.map(line_of).collect();
+        let blank = lines.iter().all(|line| line.text.is_empty());
+        Self {
+            made: (!blank).then_some((note, created)),
+            lines,
+        }
+    }
+}
+
+/// Where one end of a selection is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    InBlock(BlockId, usize),
+    /// In a blank note, named by the number of its block alone, as for [`NoteHeld::made`].
+    InBlankNote(usize),
+}
+
+/// Where a selection starts and ends.
+pub type Selected = (Place, Place);
+
+/// The notebook at one time: what it holds, and what is selected in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seen {
+    pub content: Content,
+    pub selected: Option<Selected>,
+}
+
+fn line_of(block: &Block) -> BlockLine {
+    BlockLine {
+        kind: block.kind(),
+        indent: block.indent(),
+        text: block.text().to_owned(),
+        spans: block.spans().iter().map(SpanLine::from).collect(),
+    }
+}
+
+impl Content {
+    /// What `app` holds in memory, when every block of the notebook is loaded.
+    pub fn loaded_in(app: &NotebookApp) -> Option<Self> {
+        app.with_loaded_run(|run| {
+            (run.reaches_start && run.reaches_end).then(|| {
+                let notes = app.notes();
+                let held = notes.iter().map(|note| {
+                    let blocks = run.blocks_of(note.id).map(|held| &held.block);
+                    NoteHeld::new(note.id, note.created, blocks)
+                });
+                Self(held.collect())
+            })
+        })
+    }
+
+    /// What the library file holds of the notes `app` shows, once `app` has saved everything.
+    pub fn saved_by(app: &NotebookApp, rows: &LibraryRows) -> Result<Self, String> {
+        let live = (rows.notes.iter()).filter(|(note, _)| note.deleted.is_none());
+        let (shown, saved) = (app.notes().len(), live.count());
+        if shown != saved {
+            return Err(format!(
+                "the app shows {shown} notes, but its library file holds {saved}"
+            ));
+        }
+        (app.notes().iter())
+            .map(|shown| {
+                let (note, blocks) = (rows.notes.iter())
+                    .find(|(note, _)| note.id == shown.id && note.deleted.is_none())
+                    .ok_or("the app shows a note its library file does not hold")?;
+                Ok(NoteHeld::new(note.id, note.created, blocks.iter()))
+            })
+            .collect::<Result<_, String>>()
+            .map(Self)
+    }
+
+    /// This without its blank notes, which come and go with no undo step.
+    pub fn without_blank_notes(&self) -> Self {
+        Self(
+            (self.0.iter())
+                .filter(|note| note.made.is_some())
+                .cloned()
+                .collect(),
+        )
+    }
+
+    /// Whether the notebook holds one blank note and no other, as the app leaves it once its last note goes.
+    pub const fn is_one_blank_note(&self) -> bool {
+        matches!(self.0.as_slice(), [note] if note.made.is_none())
+    }
+
+    /// Whether the notebook holds a blank note beside others, as Undo leaves one when it reads the note it brings back
+    /// in place of the blank one (`docs/not-yet.md`, the blank note that vanishes when the caret leaves it).
+    pub fn holds_a_blank_note_among_others(&self) -> bool {
+        self.0.len() > 1 && self.0.iter().any(|note| note.made.is_none())
+    }
+
+    /// What differs between this, which was expected, and `held`, in a few words.
+    pub fn difference_from(&self, held: &Self) -> String {
+        if self.0.len() != held.0.len() {
+            let (expected, held) = (self.0.len(), held.0.len());
+            return format!("{expected} notes were expected, but there are {held}");
+        }
+        let said = |lines: &[BlockLine]| {
+            let words: Vec<String> = lines.iter().map(ToString::to_string).collect();
+            words.join(", ")
+        };
+        let differing = (1..)
+            .zip(self.0.iter().zip(&held.0))
+            .find(|(_, (expected, held))| expected != held);
+        differing.map_or_else(
+            || "nothing differs".to_owned(),
+            |(number, (expected, held))| {
+                let another = if expected.made == held.made {
+                    ""
+                } else {
+                    ", and is another note"
+                };
+                format!(
+                    "note {number} was expected to hold {}, but it holds {}{another}",
+                    said(&expected.lines),
+                    said(&held.lines)
+                )
+            },
+        )
+    }
+}
+
+/// What is selected in `app`.
+pub fn selected_in(app: &NotebookApp) -> Option<Selected> {
+    let selection = app.selection()?;
+    let place = |position: TextPosition| {
+        let (number, blank) = app.with_loaded_run(|run| {
+            let held = |note| run.blocks_of(note).map(|held| &held.block);
+            let note = run.note_of(position.block)?;
+            let number = held(note).position(|block| block.id() == position.block)?;
+            Some((number, held(note).all(|block| block.text().is_empty())))
+        })?;
+        Some(if blank {
+            Place::InBlankNote(number)
+        } else {
+            Place::InBlock(position.block, position.text_offset.get())
+        })
+    };
+    Some((place(selection.anchor)?, place(selection.head)?))
+}
+
+/// Every state the notebook was seen in, which Undo and Redo lead back to while nothing cut the undo history.
+#[derive(Debug, Default)]
+pub struct History {
+    seen: Vec<Seen>,
+    cut: bool,
+    a_blank_note_went: bool,
+}
+
+impl History {
+    /// Keeps `seen` as a state a step may start or end at.
+    pub fn saw(&mut self, seen: Seen) {
+        if !self.seen.contains(&seen) {
+            self.seen.push(seen);
+        }
+    }
+
+    /// Whether the notebook was seen holding `content`.
+    pub fn held(&self, content: &Content) -> bool {
+        self.seen.iter().any(|seen| seen.content == *content)
+    }
+
+    /// Takes it that undo steps were let go of, so that Undo may lead to a state never seen.
+    pub const fn was_cut(&mut self) {
+        self.cut = true;
+    }
+
+    /// Takes it that a blank note went with no undo step. A step may have been made with the caret in it, and leads back
+    /// to a caret elsewhere, so what Undo and Redo select is no longer checked.
+    pub const fn blank_note_went(&mut self) {
+        self.a_blank_note_went = true;
+    }
+
+    /// Whether every undo step is still there.
+    pub const fn is_whole(&self) -> bool {
+        !self.cut
+    }
+
+    /// Checks that Undo or Redo led back to a state seen before, with what was selected in it then.
+    pub fn check_led_back_to(&self, reached: &Seen) -> Result<(), String> {
+        if self.cut || self.seen.contains(reached) {
+            return Ok(());
+        }
+        if !self.held(&reached.content) {
+            return Err("it led to a state the notebook was never in".to_owned());
+        }
+        if self.a_blank_note_went {
+            return Ok(());
+        }
+        let selections: Vec<_> = (self.seen.iter())
+            .filter(|seen| seen.content == reached.content)
+            .map(|seen| seen.selected)
+            .collect();
+        Err(format!(
+            "it selected {:?}, but what was selected when the notebook held this was {selections:?}",
+            reached.selected
+        ))
+    }
+}
+
+#[derive(Debug)]
+struct State {
+    content: Content,
+    ends_a_step: bool,
+}
+
+/// The states the undo steps lead back through, the latest last, with where a step must have ended, so that an Undo
+/// that takes back more than one step shows.
+#[derive(Debug, Default)]
+pub struct Timeline(Vec<State>);
+
+impl Timeline {
+    /// Starts again at `content`, as when the undo history was cut.
+    pub fn start_at(&mut self, content: Content) {
+        self.0 = vec![State {
+            content,
+            ends_a_step: true,
+        }];
+    }
+
+    /// Takes it that the undo step under way ends here.
+    pub fn step_ends(&mut self) {
+        if let Some(latest) = self.0.last_mut() {
+            latest.ends_a_step = true;
+        }
+    }
+
+    /// Whether the latest state holds something else than `content`.
+    pub fn is_changed_by(&self, content: &Content) -> bool {
+        self.0
+            .last()
+            .is_none_or(|latest| latest.content != *content)
+    }
+
+    /// Takes it that an edit left `content`. Back at an earlier state, the ones between are forgotten.
+    pub fn edited_to(&mut self, content: Content) {
+        if let Some(earlier) = self.place_of(&content) {
+            self.0.truncate(earlier + 1);
+        } else {
+            self.0.push(State {
+                content,
+                ends_a_step: false,
+            });
+        }
+    }
+
+    /// Takes it that Undo led back to `content`, and checks that no step ended between it and the latest state.
+    pub fn undone_to(&mut self, content: &Content) -> Result<(), String> {
+        let Some(earlier) = self.place_of(content) else {
+            self.start_at(content.clone());
+            return Ok(());
+        };
+        let taken_back = &self.0[earlier + 1..];
+        let before_latest = taken_back.split_last().map_or(taken_back, |(_, rest)| rest);
+        let ended_between = before_latest.iter().find(|state| state.ends_a_step);
+        if let Some(state) = ended_between {
+            let difference = state.content.difference_from(content);
+            return Err(format!(
+                "it took back more than one undo step: where the latest step began, {difference}"
+            ));
+        }
+        self.0.truncate(earlier + 1);
+        self.step_ends();
+        Ok(())
+    }
+
+    fn place_of(&self, content: &Content) -> Option<usize> {
+        self.0.iter().rposition(|state| state.content == *content)
+    }
+}

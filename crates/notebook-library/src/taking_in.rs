@@ -135,8 +135,6 @@ impl OpenLibrary {
             .map_or(edge, |past| past.stored)
     }
 
-    /// Reads on from the end of the loaded blocks itself once the stored block a read went past it to is removed,
-    /// since storage no longer holds that block once the removal is saved.
     pub(crate) fn forget_stored_past_removed(&mut self) {
         for past in [&mut self.stored_past_start, &mut self.stored_past_end] {
             past.take_if(|past| self.saving.removes(past.stored));
