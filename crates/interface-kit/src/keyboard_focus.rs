@@ -247,13 +247,8 @@ impl KeyboardFocus {
         if holds_segments_alone(group, all) {
             return false;
         }
-        let parts: Vec<ControlId> = all
-            .iter()
-            .filter(|description| {
-                description.parent == Some(group)
-                    && is_stop(description)
-                    && shows_some_area(description)
-            })
+        let parts: Vec<ControlId> = parts_of(group, all)
+            .filter(|description| is_stop(description) && shows_some_area(description))
             .map(|description| description.id)
             .collect();
         let to = match (

@@ -91,7 +91,8 @@ The kit makes its own values, which hold drawings and layouts that are not `Send
 kit: `Reactive::new_for_kit` and `derived_for_kit`. They are public, since Rust cannot keep a function to one other
 crate; `cargo xtask check handle-escapes` fails screen code that calls them (rule 27). The kit's untracked read,
 `Reactive::get_untracked_for_kit`, is named for the kit the same way, since inside a derived value it is a missed
-read, and the check fails screen code that calls it too, as it does `set_up_in_scope_for_kit` ("Scopes").
+read, and the check fails screen code that calls it too, as it does `set_up_in_scope_for_kit` ("Scopes") and
+`View::on_key_for_kit`, whose key function may capture values ("Views and components").
 
 ### The checks
 
@@ -1521,9 +1522,9 @@ also label it, and the action that chooses it.
   control and its track, `choice_segment_width`, 72 / 84, for each segment, no lead, and the words' type for the
   segments' words.
 - **Keys.** It is one Tab stop, since it is described as a group of segments alone. While it has the focus, Left and
-  Right send the action of the segment before or after the chosen one, and nothing at an end. The focus's own keys
-  leave Left and Right to a group of segments alone (`KeyboardFocus::handle_key`), and the choice takes them through
-  `on_key_for_kit`, which reads the chosen index; at an end it takes neither, and the key goes on up. A press on a
+  Right send the action of the segment before or after the chosen one. The focus's own keys leave Left and Right to a
+  group of segments alone (`KeyboardFocus::handle_key`), and the choice takes them through `on_key_for_kit`, which
+  reads the chosen index; at an end it does not take the key that points past it, which goes on up. A press on a
   segment leaves the focus where it was, as on the bar's segmented control, and an index past the last segment
   chooses none.
 - **Described** as a `Group` labelled by the row's label and named by the choice's name, holding its segments as
