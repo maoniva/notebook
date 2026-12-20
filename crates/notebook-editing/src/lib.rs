@@ -62,4 +62,4 @@ pub use plain_text::{
     fragment_from_plain_text, fragment_of_lines_in_formats, kind_of_typed_list_marker,
 };
 pub use plan::{block_with_text_replaced, plan_edit};
-pub use undo_steps::{StepJoining, UndoStep, UndoSteps};
+pub use undo_steps::{StepJoining, UndoStep, UndoSteps, WrittenBlock};
