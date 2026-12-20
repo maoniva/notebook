@@ -412,7 +412,9 @@ screen:
    `notebook-drawing` from the models and the view without changing them, and the host presents one frame.
 7. Later, on the storage thread, `notebook-store` writes the unsaved blocks.
 
-Undo is an action too, and applies an inverse patch at step 4. Sync will arrive at step 4 too: the sync engine
+Undo is an action too, and applies an inverse patch at step 4. Undo and Redo of a note's deletion apply no patch:
+they bring the note back from Recently Deleted, or move it there again, with its blocks as they are
+(`OpenLibrary::undo_note_deletion`, `redo_note_deletion`). Sync will arrive at step 4 too: the sync engine
 hands `notebook-app` a remote change through the sync contract, `notebook-library` saves any unsaved edit it would
 meet, has storage write it, and applies what was written as a patch that is not an undo step
 (`docs/design/sync.md`, "Applying a slice"). A move of the selection it causes is an action.

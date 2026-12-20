@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{HostRequest, HostTime};
-use notebook_editing::NoteDeletion;
 use notebook_editor::{Action, NamedAction, NoteListShows};
+use notebook_library::SelectionsOfDeletion;
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
     NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers,
@@ -85,20 +85,12 @@ impl NotebookShell {
     }
 
     pub(super) fn delete_note(&mut self, note: NoteId, time: HostTime) {
-        if self.model.selection().is_none() {
-            self.apply_action(Action::GoToNote(note), time);
-        }
-        let Some(before) = self.model.selection().map(|before| self.in_note(before)) else {
-            return;
-        };
+        let before = self.selection_in_note();
         self.take_note_out(note, time, |shell, wall_time| {
-            let after = shell.model.selection().unwrap_or(before.selection);
-            let deletion = NoteDeletion {
-                note,
-                before,
-                after: shell.in_note(after),
-            };
-            shell.library.delete_note(deletion, wall_time)
+            let selections = before
+                .zip(shell.selection_in_note())
+                .map(|(before, after)| SelectionsOfDeletion { before, after });
+            shell.library.delete_note(note, selections, wall_time)
         });
     }
 
@@ -167,13 +159,13 @@ impl NotebookShell {
     }
 
     pub(super) fn show_note_joined(&mut self, note: NoteId, time: HostTime) {
-        if self.view_note_joined(note, time) {
+        if self.put_note_in_view(note, time) {
             self.apply_action(Action::Named(NamedAction::ShowNotes), time);
             self.apply_action(Action::GoToNote(note), time);
         }
     }
 
-    pub(super) fn view_note_joined(&mut self, note: NoteId, time: HostTime) -> bool {
+    pub(super) fn put_note_in_view(&mut self, note: NoteId, time: HostTime) -> bool {
         let placed = self.library.notebook().and_then(|notebook| {
             let index = notebook
                 .notes

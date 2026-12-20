@@ -37,9 +37,9 @@ impl StepsLetGo {
         }
     }
 
-    /// For the steps to undo or to redo once `notes` are gone, or came without a step that brings them back, when
-    /// `note_block_counts` says how many blocks each note holds, as [`StepsLetGo::with_note_block_counts`] takes them.
-    pub fn once_gone(
+    /// For the steps to undo or to redo once `notes` are out of their reach, gone or come without a step that brings
+    /// them back, when `note_block_counts` says how many blocks each note holds, as [`StepsLetGo::with_note_block_counts`] takes them.
+    pub fn once_out_of_reach(
         notes: &[NoteId],
         undo_or_redo: UndoOrRedo,
         note_block_counts: &HashMap<NoteId, u64>,
@@ -50,7 +50,7 @@ impl StepsLetGo {
         }
     }
 
-    /// For the steps to redo that come back if `latest`, the latest undo step, is cancelled, once `notes` are gone. `note_block_counts` says
+    /// For the steps to redo that come back if `latest`, the latest undo step, is cancelled, once `notes` are out of reach. `note_block_counts` says
     /// how many blocks each note holds now, with `latest` made. `latest` must be a step kept by those counts, one that
     /// leaves no note without a block when it is undone.
     pub fn to_redo_once_cancelled(
@@ -58,7 +58,7 @@ impl StepsLetGo {
         notes: &[NoteId],
         note_block_counts: &HashMap<NoteId, u64>,
     ) -> Self {
-        let mut steps_let_go = Self::once_gone(notes, UndoOrRedo::Undo, note_block_counts);
+        let mut steps_let_go = Self::once_out_of_reach(notes, UndoOrRedo::Undo, note_block_counts);
         let counts_once_cancelled = steps_let_go.note_block_counts_after(latest);
         (steps_let_go.note_block_counts).extend(counts_once_cancelled.unwrap_or_default());
         Self {
@@ -124,4 +124,17 @@ impl StepsLetGo {
             })
             .collect()
     }
+}
+
+/// Lets go of the next of the steps to redo that `touched` names, and of each that would be redone after it.
+pub fn cut_redo(undone: &mut Vec<UndoStep>, touched: impl Fn(&UndoStep) -> bool) {
+    if let Some(soonest) = undone.iter().rposition(touched) {
+        undone.drain(..=soonest);
+    }
+}
+
+/// Lets go of the steps to redo `undone`, the next one last, that `steps_let_go` does not keep.
+pub fn let_go_of_redo(undone: &mut Vec<UndoStep>, steps_let_go: StepsLetGo) {
+    *undone = steps_let_go.steps_kept(undone.drain(..).rev(), |step| step);
+    undone.reverse();
 }

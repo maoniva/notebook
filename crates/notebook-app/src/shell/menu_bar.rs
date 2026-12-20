@@ -49,6 +49,16 @@ struct StepsTheMenuBarOffers {
     to_redo: bool,
 }
 
+impl StepsTheMenuBarOffers {
+    const fn offer(self, action: NamedAction) -> bool {
+        match action {
+            NamedAction::Undo => self.to_undo,
+            NamedAction::Redo => self.to_redo,
+            _ => false,
+        }
+    }
+}
+
 impl NotebookShell {
     /// Takes in what `focused_field_selection` gives, the selection of the text field that has the keyboard's focus, or
     /// `None` while none has, for the menu bar asked of the host next. It is not asked while the notebook view has the
@@ -209,8 +219,7 @@ impl MenuBarEditMenuActsOn {
                 has_characters_selected,
                 steps,
             } => match action {
-                NamedAction::Undo => always_if(steps.to_undo),
-                NamedAction::Redo => always_if(steps.to_redo),
+                NamedAction::Undo | NamedAction::Redo => always_if(steps.offer(action)),
                 NamedAction::Cut | NamedAction::Copy | NamedAction::CopyAsMarkdown => {
                     always_if(has_characters_selected)
                 }
@@ -238,8 +247,7 @@ impl MenuBarEditMenuActsOn {
             },
             Self::DialogWithNoFieldFocused => MenuBarItemEnabled::Never,
             Self::AnotherControlFocused(steps) => match action {
-                NamedAction::Undo => always_if(steps.to_undo),
-                NamedAction::Redo => always_if(steps.to_redo),
+                NamedAction::Undo | NamedAction::Redo => always_if(steps.offer(action)),
                 _ => always_if(action.applies_while_another_control_has_the_focus()),
             },
         }

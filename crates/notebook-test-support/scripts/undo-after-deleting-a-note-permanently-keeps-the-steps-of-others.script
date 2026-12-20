@@ -1,0 +1,48 @@
+# Deleting a note permanently lets go of the steps that need it and of no other: Undo after it goes on to typing in
+# another note that is older than the deletion, and the typing in the deleted note is gone with it.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1600 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row "Eggs"
+press keys for move to note end
+type " and ham"
+click list row "Milk"
+press keys for move to note end
+type " and jam"
+refresh
+right click list row "Milk and jam"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+click button "Delete Permanently" in list row "Milk and jam"
+refresh
+click button "Delete Permanently"
+refresh
+
+press keys for undo
+expect handled
+expect note count 1
+expect note 1 blocks body "Eggs"
+press keys for undo
+expect ignored
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

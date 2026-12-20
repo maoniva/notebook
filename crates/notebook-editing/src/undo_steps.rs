@@ -4,7 +4,7 @@ use std::time::Duration;
 use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 
 use crate::PlannedEdit;
-use crate::steps_let_go::StepsLetGo;
+use crate::steps_let_go::{StepsLetGo, cut_redo, let_go_of_redo};
 use crate::undo_step::{NoteDeletion, UndoOrRedo, UndoStep};
 
 const PAUSE_THAT_ENDS_A_STEP: Duration = Duration::from_millis(500);
@@ -112,17 +112,6 @@ pub struct NotesGoneOrCome<'a> {
     pub come: &'a [NoteId],
 }
 
-fn cut_redo(undone: &mut Vec<UndoStep>, touched: impl Fn(&UndoStep) -> bool) {
-    if let Some(soonest) = undone.iter().rposition(touched) {
-        undone.drain(..=soonest);
-    }
-}
-
-fn let_go_of_redo(undone: &mut Vec<UndoStep>, steps_let_go: StepsLetGo) {
-    *undone = steps_let_go.steps_kept(undone.drain(..).rev(), |step| step);
-    undone.reverse();
-}
-
 /// The undo steps of an open notebook, the latest last, and the steps undone that Redo can make again.
 ///
 /// Typed text joins the open undo step, and so does deleting by a character or a word. A step ends on a switch
@@ -209,8 +198,9 @@ impl UndoSteps {
     }
 
     /// Lets go of the step that moved `note` to Recently Deleted, once the note was taken out of it by anything but
-    /// Undo, and says whether there was one. The note holds its blocks as the step left them, so every other step
-    /// stays.
+    /// Undo, and says whether there was one. Every other step stays, with no count of blocks to go by as
+    /// [`UndoSteps::forget_note`] needs one: the step let go of changed no block, so each note holds what the other
+    /// steps left in it.
     pub fn forget_note_deletion(&mut self, note: NoteId) -> bool {
         let deletes = |done: &DoneStep| done.step.note_deleted() == Some(note);
         if self.done.back().is_some_and(deletes) {
@@ -282,6 +272,12 @@ impl UndoSteps {
         self.open_step = None;
     }
 
+    /// Whether one of the steps to undo moved `note` to Recently Deleted.
+    #[must_use]
+    pub fn deletes_note(&self, note: NoteId) -> bool {
+        (self.done.iter()).any(|done| done.step.note_deleted() == Some(note))
+    }
+
     /// The undo step Undo would reverse.
     #[must_use]
     pub fn step_to_undo(&self) -> Option<&UndoStep> {
@@ -322,22 +318,20 @@ impl UndoSteps {
     /// step is still whole, and stays. `note_block_counts` says how many blocks each note the steps can reach holds: those in the
     /// notebook, and those one of the steps moved to Recently Deleted.
     pub fn forget_note(&mut self, note: NoteId, note_block_counts: &HashMap<NoteId, u64>) {
-        self.let_go_of_steps_once_gone(&[note], note_block_counts);
+        self.forget_notes(&[note], note_block_counts);
     }
 
-    fn let_go_of_steps_once_gone(
-        &mut self,
-        notes: &[NoteId],
-        note_block_counts: &HashMap<NoteId, u64>,
-    ) {
-        let lets_go_of_latest = self.let_go_of_done(StepsLetGo::once_gone(
+    /// Lets go of the steps that could no longer be undone or redone once `notes` are out of reach of them, as
+    /// [`UndoSteps::forget_note`] does for one.
+    pub fn forget_notes(&mut self, notes: &[NoteId], note_block_counts: &HashMap<NoteId, u64>) {
+        let lets_go_of_latest = self.let_go_of_done(StepsLetGo::once_out_of_reach(
             notes,
             UndoOrRedo::Undo,
             note_block_counts,
         ));
         let_go_of_redo(
             &mut self.undone,
-            StepsLetGo::once_gone(notes, UndoOrRedo::Redo, note_block_counts),
+            StepsLetGo::once_out_of_reach(notes, UndoOrRedo::Redo, note_block_counts),
         );
         match self.done.back() {
             Some(latest) if !lets_go_of_latest => let_go_of_redo(
@@ -352,8 +346,9 @@ impl UndoSteps {
     /// no undo step, as it is when the caret leaves it for `went_to`. The steps done go as
     /// [`UndoSteps::forget_note`] lets them go.
     ///
-    /// Every step to redo stays: the first that changes the note now also brings it back, so one Redo gives back the
-    /// note with the text that was undone. A note made by the latest step with nothing to redo in it leaves no step,
+    /// Every step to redo stays but one: the first that changes the note now also brings it back, so one Redo gives
+    /// back the note with the text that was undone, and a later one that deletes it can still be made. When the first
+    /// deletes the note, that step goes, as there is no longer a note to delete. A note made by the latest step with nothing to redo in it leaves no step,
     /// and the steps that could be redone before it was made are back.
     pub fn leave_blank_note(
         &mut self,
@@ -369,20 +364,23 @@ impl UndoSteps {
             note_deletion: None,
         };
         for waiting in [&mut self.undone, &mut self.undone_before_latest] {
-            waiting.retain(|step| step.note_deleted() != Some(note));
             let soonest = waiting
-                .iter_mut()
-                .rev()
-                .find(|step| step.notes().contains(&note));
-            if let Some(soonest) = soonest {
-                *soonest = brings_back.joined(soonest);
+                .iter()
+                .rposition(|step| step.notes().contains(&note));
+            match soonest {
+                Some(place) if waiting[place].note_deleted().is_some() => {
+                    waiting.remove(place);
+                }
+                Some(place) => waiting[place] = brings_back.joined(&waiting[place]),
+                None => {}
             }
         }
         let latest_made_it = self
             .done
             .back()
             .is_some_and(|done| done.step.makes_note(note));
-        let steps_let_go = StepsLetGo::once_gone(&[note], UndoOrRedo::Undo, note_block_counts);
+        let steps_let_go =
+            StepsLetGo::once_out_of_reach(&[note], UndoOrRedo::Undo, note_block_counts);
         if !self.let_go_of_done(steps_let_go) {
             return;
         }
@@ -457,7 +455,7 @@ impl UndoSteps {
                 out_of_reach.push(note);
             }
         }
-        self.let_go_of_steps_once_gone(&out_of_reach, note_block_counts);
+        self.forget_notes(&out_of_reach, note_block_counts);
         if self.done.len() + self.undone.len() < step_count_before {
             self.end_step();
         }

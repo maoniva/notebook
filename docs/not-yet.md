@@ -241,7 +241,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Undo of deleting a blank note. It goes for good with no undo step, as one left blank does, and the steps that changed it go with it. | `notebook-library` (`delete_note`) |
 | A blank note that vanishes when the caret leaves it by any move that reads blocks in place of the loaded ones, such as a move to the notebook's start or end or a press of the row of a note that is not loaded, or by Redo of a note's deletion. The note stays (`docs/design/sidebars.md`, "Blank notes"). | `notebook-editor` (`remove_blank_note_left`), `notebook-app` (`apply_action_after`) |
 | Redo of what was undone before a note was made, once a character was typed and deleted in that note and it was left. The steps keep only the Redo from before the latest step. | `notebook-editing` (`UndoSteps::leave_blank_note`) |
-| A selection across several notes put back whole by Undo when the blocks of its anchor are not loaded, as after New Note from far above the notebook's end. The caret goes to the selection's head. | `notebook-app` (`shell/undoing.rs`) |
+| A selection across several notes put back whole by Undo of an edit when the blocks of its anchor are not loaded, as after New Note from far above the notebook's end. The caret goes to the selection's head, since the step keeps the note of the head alone. The step of a deleted note keeps both, and puts its selection back whole. | `notebook-app` (`shell/undoing.rs`) |
 
 ## The sidebars
 

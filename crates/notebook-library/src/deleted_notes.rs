@@ -1,8 +1,17 @@
-use notebook_editing::{NoteDeletion, UndoOrRedo};
+use notebook_editing::{NoteDeletion, SelectionInNote, UndoOrRedo};
 use notebook_model::{BlockId, ListNumbering, NoteId, Time};
 use notebook_store::{DeletedNote, NoteSummary, NoteToPut, StorageRequest};
 
 use crate::open_library::{AwaitedAnswer, OpenLibrary};
+
+/// The selections an undo step that deletes a note puts back, by Undo and by Redo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SelectionsOfDeletion {
+    /// The selection from before the deletion.
+    pub before: SelectionInNote,
+    /// The selection after it.
+    pub after: SelectionInNote,
+}
 
 impl OpenLibrary {
     /// Reads the open notebook's notes in Recently Deleted, waiting for storage, to be given by
@@ -26,13 +35,18 @@ impl OpenLibrary {
         self.deleted_notes.as_deref().unwrap_or_default()
     }
 
-    /// Moves the note `deletion` names out of the open notebook at `time`: into Recently Deleted with its blocks as
-    /// they are, as an undo step of its own, or for good with no undo step when it is blank, since a blank note holds
-    /// nothing to bring back. Then the undo steps that change it go, as [`notebook_editing::UndoSteps::forget_note`]
+    /// Moves `note` out of the open notebook at `time`: into Recently Deleted with its blocks as
+    /// they are, or for good when it is blank, since a blank note holds nothing to bring back. A note moved into
+    /// Recently Deleted is an undo step of its own, with the `selections` from before and after it; with none, as when
+    /// nothing is selected, it is no step. Then the undo steps that change it go, as [`notebook_editing::UndoSteps::forget_note`]
     /// lets them go. It leaves the notes and the loaded blocks. It is unsaved until a save is answered. Says whether
     /// the note was in the notebook.
-    pub fn delete_note(&mut self, deletion: NoteDeletion, time: Time) -> bool {
-        let note = deletion.note;
+    pub fn delete_note(
+        &mut self,
+        note: NoteId,
+        selections: Option<SelectionsOfDeletion>,
+        time: Time,
+    ) -> bool {
         let Some(summary) = self.take_note_out(note) else {
             return false;
         };
@@ -42,23 +56,31 @@ impl OpenLibrary {
             return true;
         }
         self.keep_note_deleted(summary, time);
-        self.undo_steps.record_note_deletion(deletion);
+        if let Some(SelectionsOfDeletion { before, after }) = selections {
+            self.undo_steps.record_note_deletion(NoteDeletion {
+                note,
+                before,
+                after,
+            });
+        } else {
+            self.notes_deleted_by_steps.pop();
+            self.forget_note(note);
+        }
         true
     }
 
-    /// The note the step that Undo or Redo makes next takes out of Recently Deleted or moves back into it, when that
-    /// step is the deletion of a note. [`OpenLibrary::undo_note_deletion`] and [`OpenLibrary::redo_note_deletion`] make
+    /// The deletion of a note that Undo takes back next, or that Redo makes again, when their next step is one. [`OpenLibrary::undo_note_deletion`] and [`OpenLibrary::redo_note_deletion`] make
     /// such a step.
     #[must_use]
-    pub fn note_deletion_for(&self, undo_or_redo: UndoOrRedo) -> Option<NoteId> {
-        self.step_for(undo_or_redo)?.note_deleted()
+    pub fn note_deletion_for(&self, undo_or_redo: UndoOrRedo) -> Option<NoteDeletion> {
+        self.step_for(undo_or_redo)?.note_deletion
     }
 
     /// Undoes at `time` the deletion of a note, the latest undo step: the note comes back among the notes where the
     /// note order places it, as [`OpenLibrary::restore_note`] brings one back, with the dates it had. Redo can then
     /// delete it again. Says whether it came back.
     pub fn undo_note_deletion(&mut self, kept: Option<BlockId>, time: Time) -> bool {
-        let Some(note) = self.note_deletion_for(UndoOrRedo::Undo) else {
+        let Some(NoteDeletion { note, .. }) = self.note_deletion_for(UndoOrRedo::Undo) else {
             return false;
         };
         let Some(place) = (self.notes_deleted_by_steps.iter()).position(|held| held.id == note)
@@ -77,7 +99,7 @@ impl OpenLibrary {
     /// Moves at `time` the note whose deletion was undone last to Recently Deleted again. Undo can then bring it back.
     /// Says whether the note was in the notebook.
     pub fn redo_note_deletion(&mut self, time: Time) -> bool {
-        let Some(note) = self.note_deletion_for(UndoOrRedo::Redo) else {
+        let Some(NoteDeletion { note, .. }) = self.note_deletion_for(UndoOrRedo::Redo) else {
             return false;
         };
         let Some(summary) = self.take_note_out(note) else {
@@ -116,6 +138,9 @@ impl OpenLibrary {
                 deleted: time,
             });
         }
+        let steps = &self.undo_steps;
+        self.notes_deleted_by_steps
+            .retain(|held| steps.deletes_note(held.id));
         self.notes_deleted_by_steps.push(summary);
     }
 
@@ -141,7 +166,7 @@ impl OpenLibrary {
     }
 
     /// Deletes `notes` of Recently Deleted for good at `time`, with their blocks. The undo steps that can no
-    /// longer be made go, as [`notebook_editing::UndoSteps::forget_note`] lets them go. It is unsaved until a save is
+    /// longer be made go, as [`notebook_editing::UndoSteps::forget_notes`] lets them go. It is unsaved until a save is
     /// answered.
     pub fn delete_notes_for_good(&mut self, notes: &[NoteId], time: Time) {
         for &note in notes {
@@ -152,9 +177,8 @@ impl OpenLibrary {
         }
         self.notes_deleted_by_steps
             .retain(|held| !notes.contains(&held.id));
-        for &note in notes {
-            self.forget_note(note);
-        }
+        self.undo_steps
+            .forget_notes(notes, &self.note_block_counts());
     }
 
     pub(crate) fn take_note_out(&mut self, note: NoteId) -> Option<NoteSummary> {
