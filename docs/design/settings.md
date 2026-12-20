@@ -1,0 +1,812 @@
+# Settings
+
+How a setting is held, stored and synced by its reach; how its value belongs to the library or to one notebook; how
+an amount is stored and turned into pixels; the settings pane and what the interface kit gains for it; how the
+settings in effect reach the views; the note date in the notebook view and in a selection; and the platform's font.
+It is the design note Phase 4.1's spec rests on (#185), written before any of its code.
+
+The spec of 19 December 2026 governs it, and this note does not repeat the owner's reasons. It was first written for
+the spec of 22 November 2026, on the branch `phase-4-settings-design-note`. #702 brought it into the phase's branch and
+in line with the rewritten spec: the model of settings, its tables, records, merge rule and lookup are kept, each
+checked against the code at `caa434c8`; the list of settings, the controls, the pane, and what the kit gains are
+rewritten; and the colours, the stepper, the switch and the swatch went to #200 and the phases that need them.
+
+The design is fresh (ADR 0001). The reading report "the Swift settings sheet" on #169 says how the Swift app behaved,
+`docs/research/appearance-settings-in-text-layout.md` on the branch `research/appearance-settings-in-text-layout`
+(#180) what each setting costs in the text layout, and `docs/research/macos-window-edge-and-system-font.md` what the
+platform's font is made of. Where this note agrees with the Swift app, the reason given here is the reason.
+
+## Decision records it touches
+
+No record is contradicted, so none is written. Each that this note leans on, and how it is kept:
+
+| Record | What this note does with it |
+|---|---|
+| ADR 0005, own text layout and drawing | The text layout environment grows by the settings that change a block's height ("What a saved note height is keyed by"), so "the same content in the same environment lays out the same" still holds. The platform's font is a file the host names, read and laid out by our code as the emoji font is, and nothing scans the system's fonts ("The platform's font"). |
+| ADR 0006, one host contract | Every difference goes through the contract as data: the settings platform, the platform's font files, the time zone, and a request that the host draw its own parts in the mode in effect ("What the host contract gains"). Shared code never compares the settings platform with a literal. |
+| ADR 0007, the platform queries our text | The note date is not text of the document the platform asks about. A selection that holds a note date is told to the platform as its text range alone ("The note date in a selection"). |
+| ADR 0014, one way to change the interface model | A setting changes only by applying an action, a slider's drag too ("How a change flows"). The settings in effect live in the open library, not in the interface model; the model gains whether the settings pane is open and loses the text size. |
+| ADR 0019 and ADR 0021 | The merge of settings lives in `notebook-merge`, which the engine calls; the panel, the form and the slider are functions on the kit's views, and the pane a set-up function in a screen crate. |
+
+ADR 0003 is not touched: a setting is not content of a notebook's text, so no change to one is an edit, a patch or an
+undo step.
+
+## Words this note uses
+
+`GLOSSARY.md` holds setting, reach, settings pane, theme, appearance mode, text width, text size, note spacing, note
+separator, note date, slider, appearance preview and selection end. These are for how the code is built:
+
+- **Holder**: what a setting's value belongs to, the library or one notebook.
+- **Synced value**: a value in the table that syncs. **Device value**: a value in the table that does not.
+- **Kept on this device**: said of a setting whose reach a device has narrowed to this device, by the flag of the
+  spec.
+- **Settings in effect**: the value of every setting in the current notebook on this device, with each default
+  filled in and each value read into its range.
+- **Settings platform**: the name a host gives for the platform its each-platform values travel under.
+- **Settled**: said of a setting's change that is saved. A slider's change while it is dragged is not settled.
+
+## What 4.1 adds
+
+| Added | Where in this note |
+|---|---|
+| A crate for what a setting is, how its value is looked up and read into its range | "The crate", "Looking a value up" |
+| Three tables, and `saved_text_size` moved into one of them | "Tables" |
+| A record for the library's settings, and a notebook's values in its own record | "Records" |
+| One merge rule | "The merge rule" |
+| An overlay of several views, a panel, a form, a choice and a slider in the interface kit | "What the interface kit gains" |
+| A screen crate for the settings pane, a field of the interface model and its actions | "The settings pane" |
+| The settings in effect as values in the root's scope | "How the settings reach the views" |
+| A typography made from the settings | "How an amount becomes pixels" |
+| The note date in the note view, in a selection and in copies | "The note date" |
+| The platform's font, with its optical size | "The platform's font" |
+| What a saved note height is keyed by | "What a saved note height is keyed by" |
+| Three facts and one request in the host contract | "What the host contract gains" |
+| Steps and expectations for scripts | "Scripts" |
+
+## The settings
+
+Every setting has a name, fixed forever, built from `GLOSSARY.md`'s terms. The name is what storage and a record
+hold. The rows are in the spec's order, which is the pane's.
+
+| Name | On screen | Stored as | Range | Default | Reach |
+|---|---|---|---|---|---|
+| `appearance_mode` | Mode | text: `system`, `light`, `dark` | those three | `system` | this device |
+| `font` | Font | text: `inter`, `system`, `eb_garamond` | those three | `inter` | every device |
+| `font_weight` | Weight | a weight: 300, 350, 400 | those three | 400 | each platform |
+| `text_size` | Font size | whole pixels | 10 to 32 | the host's `body_text_size`: 13 on the Mac and Linux, 17 on the iPhone | this device |
+| `line_height` | Line height | ten-thousandths of the text size | 10000 to 25000 | 15294 | every device |
+| `text_width` | Note width | whole pixels | 400 to 1200 | 544 | every device |
+| `paragraph_spacing` | Paragraph spacing | ten-thousandths of a line | 0 to 10000 | 3077 | every device |
+| `first_line_indent` | First line indent | ten-thousandths of the width of the digit 0 | 0 to 100000 | 0 | every device |
+| `list_item_spacing` | List item spacing | ten-thousandths of a line | 0 to 10000 | 3077 | every device |
+| `note_spacing` | Note spacing | ten-thousandths of the room a margin can take | 0 to 10000 | 10000 | every device |
+| `note_separator_opacity` | Divider opacity | ten-thousandths | 0 to 10000 | 10000 | every device |
+| `note_separator_width` | Divider width | ten-thousandths of the way from 40 pixels to the text column's width | 0 to 10000 | 10000 | every device |
+| `note_date` | Show | text: `none`, `written`, `modified` | those three | `none` | every device |
+| `note_date_format` | Format | text: a pattern of Unicode's date codes | 1 to 64 bytes that read as a pattern | `MMMM d, yyyy` | every device |
+| `note_date_opacity` | Opacity | ten-thousandths | 0 to 10000 | 6000 | every device |
+| `note_date_size` | Size | ten-thousandths of the way from body text to a large heading | 0 to 10000 | 0 | every device |
+| `note_date_space_below` | Space below | whole lines | 0 to 3 | 1 | every device |
+
+A notebook may hold a value of every setting but `appearance_mode`.
+
+- **A value is a whole number or text**, and nothing else. A choice among named things is text, so that a row in a
+  library file and an entry in a record read without a key to them.
+- **An amount is stored as the amount, relative to the text where it is relative**, as the spec says: a factor of the
+  text size, a share of a line, a share of a range. A value set on the Mac then looks right on the iPhone. Which
+  values a slider offers, its step, is the slider's, not storage's.
+- **Ten-thousandths** for every factor and share, so that today's amounts, which are ratios of the 17 pixel table,
+  are stored to four figures: 15294 is a line of 26 for a size of 17, and 3077 is a space of 8 for a line of 26. A
+  slider's step is a whole number of them.
+- **A value outside its range** reads as the nearest end of the range; a weight not offered reads as the nearest
+  offered, the lower of two as near; a text a setting does not know, or a value of the wrong kind, such as text for
+  `line_height`, reads as the default. A pattern that does not read reads as the default pattern. Either way the
+  stored value stays until the person changes it, so a value from a newer build that offers more survives an older
+  one.
+- **The defaults are today's look.** With every setting at its default and `note_date` `none`, every block top, line
+  height, margin, colour and saved note height is what it was before this phase.
+- **The weight's default is 400 on every platform**, which is what body text is today; it stays a setting of the
+  reach each platform, so a weight chosen on the iPhone leaves the Mac's alone. The text size's default differs by
+  platform, so it comes from the host, as it does today.
+- **`note_date_format` is one pattern**, however it was chosen: a format of the menu is stored as its pattern, such as
+  `EEEE, MMMM d, yyyy`, so a device that does not offer it shows it as a custom one. The pane shows the menu's entry
+  whose pattern is equal, and Custom otherwise (#707).
+- **The text size keys** step the text size by one pixel within its range, and the key for the default clears it.
+  `TEXT_SIZES` and `TextSizeSteps` go.
+- **Phase 4.3's choices join this table** with the reach every device, held by the library: the provider, each
+  provider's model, thinking, crop pages, preselect and the prompts (#187). They are numbers and text, so nothing
+  below changes for them. A provider key is not a setting: it lives in the host's key store.
+
+## How an amount becomes pixels
+
+`notebook-drawing`'s typography is made from the settings in effect, in place of `Typography::at_text_size`. Its 17
+pixel table stays the one source of today's proportions, and each value of it is scaled by every factor that applies
+and rounded once, at the end:
+
+| Value of the table | Scaled by |
+|---|---|
+| A kind's font size | the text size / 17 |
+| A kind's line height | the text size / 17, and `line_height` / 15294 |
+| Body text's space below, after a block that is not a list item followed by one | the text size / 17, and `paragraph_spacing` / 3077 |
+| Body text's space below, between two list items that follow one another | the text size / 17, and `list_item_spacing` / 3077 |
+| A heading's space above and below, a section break, the indent step, the marker gap, the checkbox | the text size / 17 |
+
+- **At its default a factor is exactly 1**, so the defaults give today's pixels at every text size whatever the
+  rounding. A whole line, 10000, of either spacing is 8 × 10000 / 3077 = 26 pixels of the table, a line.
+- **Headings keep their proportions to body text** in size and in line height, since the same factors scale them.
+  The space above and below a heading stays as it is: it sets a heading apart and is not the gap between paragraphs.
+- **List item spacing** is the space between two list items that follow one another, child blocks between them
+  included. Paragraph spacing is the space after every other body block, and after a list's last item.
+- **The first line indent** moves in the first line of a body block at indent 0 by `first_line_indent` / 10000 of the
+  advance of the digit 0 in the font and weight in effect at the text size, rounded to a whole pixel. Headings, list
+  items, a body block under a list item and a section break have none. `text-layout`'s paragraph style gains a first
+  line indent, which parley 0.13.0's line breaker has.
+- **The weight.** Body text is at `font_weight`. Every other weight keeps today's distance from body text's 400: bold
+  300 above, a large heading 250 and a small heading 200, and their bold 450 and 400, each kept within what the font
+  has. A font without all three weights, EB Garamond, whose weights start at 400, is laid out at 400, and the stored
+  weight is left as it is.
+- **The text width** replaces `LONGEST_TEXT_WIDTH`: the text column is `text_width` wide, or the room less a side
+  margin on each side where that is narrower. Where the primary pointer is a finger the text column is the room, the
+  setting is not read, and its synced value is left as it is.
+- **Note spacing.** Each margin of a note view is one line of body text at 0, what it is today at 10000, and evenly
+  in between: `line + note_spacing / 10000 × (today's margin − line)`, rounded. Today's margin still depends on the
+  viewport's height and the note's (`notebook-view`, `NoteViewMargins`). The new note control, the margins' clicks and
+  the info sidebar follow the margins.
+- **The note separator** is drawn at `note_separator_opacity` / 10000 of its colour's opacity, and `40 +
+  note_separator_width / 10000 × (text column − 40)` wide, centred in the text column. At an opacity of 0 nothing is
+  drawn and its space stays. A section break is drawn as it is today.
+
+## The crate
+
+`notebook-settings`, new, at layer 1 beside `notebook-editing`. It depends on `notebook-model` alone and is pure
+values: no storage, no time of its own, no platform.
+
+| Crate | Owns | Must not contain |
+|---|---|---|
+| `notebook-model` | The plain values storage, the merge and a record share: `SettingValue`, a synced entry, and the entries of one holder in their canonical order | Which settings exist |
+| `notebook-settings` | Which settings exist, each with its name, reach, default and range; the values a library file holds, the lookup, the reading into range, and what a change writes; the settings in effect | Storage, drawing, the kit, a platform check |
+| `notebook-settings-pane`, new, layer 4 | The settings pane's set-up function: its page, groups and rows, built from the kit's views, and the actions they name | Another part's state, where the pane lies |
+
+The interface, as a starting point for the ticket that builds it; the split of what is behind it is the decision:
+
+```rust
+/// One setting the app knows: a constant of this crate.
+pub struct Setting { /* name, reach, default, range, whether a notebook may hold one */ }
+pub enum Reach { EveryDevice, EachPlatform, ThisDevice }
+pub enum Holder { Library, Notebook(NotebookId) }
+
+/// What the host says of the device: the settings platform and the defaults that differ by platform.
+pub struct DeviceFacts { pub settings_platform: String, pub body_text_size: u16 }
+
+/// Every value a library file holds, as read at launch.
+impl Settings {
+    pub fn from_stored(stored: StoredSettings, device: DeviceFacts) -> Self;
+    /// Every setting in effect in a notebook: the notebook's, else the library's, else the default, read into range.
+    pub fn in_effect(&self, notebook: NotebookId) -> SettingsInEffect;
+    /// The library's own value, which the settings pane shows and writes.
+    pub fn library_value(&self, setting: &Setting) -> Option<SettingValue>;
+    /// Makes one change, and says what to write: nothing for a change that is not settled.
+    pub fn change(&mut self, change: SettingChange, time: Time) -> SettingWrites;
+    /// Takes in a holder's synced entries as storage wrote them from another device.
+    pub fn take_remote(&mut self, holder: Holder, entries: SyncedSettings);
+}
+
+pub enum SettingChange {
+    Set { holder: Holder, setting: &'static Setting, value: SettingValue, settled: bool },
+    Clear { holder: Holder, setting: &'static Setting },
+    ResetAppearance,
+    KeepOnThisDevice { setting: &'static Setting, kept: bool },
+}
+```
+
+It is deep in the sense of `mattpocock-skills:codebase-design`. A caller asks for the settings in effect and makes a
+change; the reach, the flag, the settings platform, which table a value lives in, cleared values, the time a change is
+given, a change not yet settled and the reading into range all stay behind `in_effect` and `change`. Its tests feed
+it stored rows and changes and read values and writes as literals, and it is the one place a new setting is declared.
+
+- **Why one crate declares every setting**, and not each feature its own. One table of names in one file cannot hold
+  two settings of one name, and 4.3 adds its rows there without touching storage, sync or the lookup.
+- **Why not in `notebook-library`.** The open library is where a change lands ("How a change flows"), but the lookup
+  is arithmetic with literals to test, and `notebook-merge` and the pane would otherwise depend on the whole open
+  library to name a setting.
+- **`SettingsInEffect`** is a struct of typed fields, one for each setting, which `notebook-app` turns into what
+  `notebook-drawing`, `notebook-view` and the kit are made with. `notebook-drawing`, `notebook-view` and
+  `interface-kit` do not depend on `notebook-settings`.
+
+## Looking a value up
+
+A device holds two sets of values. **Synced values** arrive from and go to other devices. **Device values** never
+leave.
+
+For a setting in a notebook on this device:
+
+1. The setting **is on this device alone** when its reach is this device, or when it is kept on this device. Its
+   value is then the notebook's device value, else the library's device value, else the default.
+2. Otherwise its value is the notebook's synced value, else the library's synced value, else the default. For the
+   reach each platform, "synced value" is the one under this device's settings platform; for every device it is the
+   one under no platform.
+3. The value is read into its range ("The settings").
+
+- **Each setting by itself.** A notebook with a font of its own follows the library's spacing as it changes.
+- **A cleared value is no value.** Step 2 passes over an entry that holds none ("Tables").
+- **A notebook's value of a setting it may not hold is ignored**, so `appearance_mode` is one choice for the app
+  whatever a record says.
+- **A change not yet settled** is held beside the stored values and read before them, for the holder it names, until
+  a settled change of the same setting replaces it.
+- **Keeping a setting on this device** copies its values in effect, the library's and each notebook's, into device
+  values, and sets the flag, so nothing on screen changes. While it is kept, synced values still arrive and are
+  stored, and nothing reads them. **Taking the flag off** removes the setting's device values and the flag, so step 2
+  gives the synced value from then on.
+- **The current notebook's** settings in effect are what the notebook view, the sidebars and the pane are drawn with.
+  A note moved to another notebook is drawn with that notebook's, since a notebook view shows one notebook.
+
+## Tables
+
+Three tables, in storage's own file version, one step from version 15 to 16 by the rules of `docs/design/storage.md`,
+"Upgrading a file": `notebook-store`'s `src/upgrades/from_version_15.sql`. The SQL below was run on SQLite 3.46.1 for
+the November note: the index takes the upsert, a put that changes nothing queues nothing, and deleting a notebook
+removes its values.
+
+```sql
+CREATE TABLE synced_settings (
+    notebook_row INTEGER REFERENCES notebooks (notebook_row) ON DELETE CASCADE,
+    setting TEXT NOT NULL CHECK (length(setting) BETWEEN 1 AND 64),
+    platform TEXT NOT NULL CHECK (length(platform) <= 16),
+    value ANY CHECK (typeof(value) IN ('null', 'integer', 'text')),
+    changed INTEGER NOT NULL
+) STRICT;
+
+CREATE UNIQUE INDEX synced_settings_by_holder ON synced_settings (ifnull(notebook_row, 0), setting, platform);
+
+CREATE TABLE device_settings (
+    notebook_row INTEGER REFERENCES notebooks (notebook_row) ON DELETE CASCADE,
+    setting TEXT NOT NULL CHECK (length(setting) BETWEEN 1 AND 64),
+    value ANY NOT NULL CHECK (typeof(value) IN ('integer', 'text'))
+) STRICT;
+
+CREATE UNIQUE INDEX device_settings_by_holder ON device_settings (ifnull(notebook_row, 0), setting);
+
+CREATE TABLE settings_kept_on_device (
+    setting TEXT PRIMARY KEY
+) STRICT, WITHOUT ROWID;
+```
+
+| Table, column | Why |
+|---|---|
+| `synced_settings` | Content: one row for each value that syncs. It is queued and sent. |
+| `notebook_row` | The holder: null for the library. Deleting a notebook drops its values with it. |
+| `setting` | The setting's name. A name this build does not know is kept and sent on as it came, so a device on an older build loses nothing of a newer one's. |
+| `platform` | Empty for a value that goes to every device; otherwise a settings platform, such as `macos`. A device reads the rows of its own platform and keeps every other platform's as they came. |
+| `value` | The value, or null for a value that was cleared. `ANY` in a `STRICT` table keeps a number a number and text text, and the `CHECK` refuses the rest. |
+| `changed` | When the value was last set or cleared, in milliseconds, which the merge compares. |
+| `device_settings` | One row for each device value: the person's own state on one device, in a table sync leaves alone. No platform, since a device is on one. A cleared device value is a removed row. |
+| `settings_kept_on_device` | The flag, a row for each setting kept on this device. |
+
+- **The index is on an expression** because a primary key cannot hold a null, and the library's rows have a null
+  holder. Row numbers start at 1, so 0 never names a notebook. A save writes with `ON CONFLICT (ifnull(notebook_row,
+  0), setting, platform) DO UPDATE`.
+- **A cleared synced value keeps its row**, with a null value and the time it was cleared, so that clearing a value on
+  one device beats an older value on another. A row is never removed but with its notebook, so no `DELETE` trigger is
+  needed, and the rows stay few: the settings times the platforms.
+- **`changed` is never earlier than the row it replaces.** A change is given the later of the time passed in and one
+  millisecond after the `changed` of the entry it replaces. A person who changes a value they are looking at always
+  beats it, whatever another device's clock said.
+- **`saved_text_size` goes.** The step copies its row, when it has one, into `device_settings` as the library's
+  `text_size`, and drops the table. `StorageRequest::ReadTextSize`, `StorageAnswer::TextSize` and `Save::text_size`
+  go with it.
+- **Two triggers queue a change**, `synced_setting_change_queued_on_insert` and `..._on_update`, the second `AFTER
+  UPDATE OF value, changed` with a `WHEN` that compares them, as the queue's other triggers do. A library row queues
+  the library's settings; a notebook's row queues its notebook, content kind 0:
+
+```sql
+CREATE TRIGGER synced_setting_change_queued_on_insert AFTER INSERT ON synced_settings BEGIN
+    INSERT INTO unsynced_changes (content_kind, id, change_number)
+        VALUES (iif(NEW.notebook_row IS NULL, 3, 0),
+            ifnull((SELECT id FROM notebooks WHERE notebook_row = NEW.notebook_row), zeroblob(16)),
+            (SELECT next_change_number FROM unsynced_change_numbers))
+        ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number;
+    UPDATE unsynced_change_numbers SET next_change_number = next_change_number + 1;
+END;
+```
+
+- **Content kind 3 is the library's settings**, fixed forever, with an id of 16 zero bytes, since the library has
+  one. Kinds 0, 1 and 2 are a notebook, a note and a block today. `unsynced_changes` is made again by the step with
+  `CHECK (content_kind BETWEEN 0 AND 3)`, its rows copied and its index `unsynced_changes_in_order` made again.
+  `device_settings` and `settings_kept_on_device` queue nothing.
+- **Reading.** One request, `ReadSettings`, sent right after the file opens in place of `ReadTextSize`, and waited for
+  where the text size is waited for today: every row of the three tables, a notebook named by its id. It is tens of
+  rows.
+- **Writing.** A save carries the rows a settled change wrote, and writes them in its transaction with its blocks.
+  `Settings::change` says which.
+- **Rebuilding** touches none of the three: they hold nothing worked out from blocks.
+- **The version.** Version 16 is claimed by this phase's branch; a branch built beside it that also adds a step takes
+  the next number by `cargo xtask check` of the numbers raised by hand.
+
+## Records
+
+What syncs gains two things, and `docs/design/sync.md`'s table of what syncs gains them with the ticket that builds
+them (#196): the library's settings of the reach every device and each platform, and a notebook's. The text size and
+the appearance mode stay on the device.
+
+**An entry** is one row of `synced_settings` without its holder, and both payloads below hold a list of them:
+
+| Bytes | Field |
+|---|---|
+| 1 | name length `n`, 1 to 64 |
+| `n` | the setting's name, of `a-z`, `0-9` and `_` |
+| 1 | platform length `p`, 0 to 16 |
+| `p` | the settings platform, of `a-z` and `0-9`; none for every device |
+| 8 | changed |
+| 1 | what the value is: `00` none, `01` a whole number, `02` text |
+| 8, for `01` | the number, signed |
+| 4 and `t`, for `02` | the text's length in bytes, then the text, UTF-8 |
+
+Entries are in order of their name's bytes, then their platform's, each pair once. Anything else is unreadable, by the
+rules of "Payloads" in the sync note, which every other rule here follows too.
+
+**The library's settings** are one record, `settings.00000000-0000-0000-0000-000000000000`, of the server's kind
+`settings`. Its record kind in the engine's tables is 3, as the queue's content kind, so the engine's file part
+`sync` gains a third step that makes `sync_records` again with `CHECK (record_kind BETWEEN 0 AND 3)`.
+
+| Bytes | Field |
+|---|---|
+| 0 | format, `03` |
+| 1–2 | how many entries, 16-bit |
+| next | the entries |
+
+The font set to EB Garamond at 1,795,392,000,000 and the weight on the Mac set to 300 a minute later are 68 bytes:
+`03 0200`
+`04 666f6e74 00 00d0b305a2010000 02 0b000000 65625f676172616d6f6e64`
+`0b 666f6e745f776569676874 05 6d61636f73 60bab405a2010000 01 2c01000000000000`.
+
+- **Format 3**, and not 1 as in November, because a payload's format is one number across every kind: format 2 is
+  the dash's (#696), and a build that knows format 2 must hold a notebook payload with entries as newer, not read it
+  as the format it knows.
+- **A name that is not an id.** The name keeps the form every record name has, a kind and an id, so the engine's
+  mapping between names and its tables stays one rule. The id is the same in every library, on purpose: a device that
+  joins the oldest library finds that library's record under the name its own values have, and the two merge by the
+  rule below, with no base.
+- **A build before 4.1** passes over the record, as `content_of_record_name` passes over any name it never makes.
+- **It exists once any library row does**, and is never deleted, since its rows are not.
+
+**A notebook's values ride on the notebook's record.** The notebook payload gains format `03`: the fields of format
+`01`, then the count and the entries as above.
+
+- **A notebook is written in the lowest format that holds it**: `01` while it has no entry, `03` once it has one. So
+  no notebook record changes when 4.1 arrives, the bases Phase 3 stored still equal the payloads rebuilt from rows,
+  and nothing is pushed again. The dash's format follows the same rule for a block.
+- **A device on a build before 4.1** holds a notebook of format `03` as a newer format, by Phase 3's rule: its notes
+  and blocks still sync, and a rename made on that device waits. It never meets one until some interface sets a
+  notebook's value.
+- **Why on the notebook's record, and not a record of its own.** A notebook that is deleted takes its values with it,
+  and a notebook brought back by an edit elsewhere ("Deleting" in the sync note) comes back with them, with no second
+  record to delete and bring back in step. A record of a notebook's settings could also arrive before its notebook,
+  and would need holding until it came.
+- **Why the library's values are one record and not one for each setting.** One setting is tens of bytes; a record
+  each would make the merge free and cost a request's worth of names for one person's handful of choices. The entries
+  carry their own times, so one record merges as finely as many.
+
+**Storage's part.** `Content` gains the library's settings, and a notebook's value gains its entries.
+`ApplyRemoteChange` writes an item's entries by the same upsert a save uses, and removes none, since a merged list
+holds every entry either side had. `PartTransaction::read_content` reads both, and `queue_everything` queues the
+library's settings when it has a row. A remote change that names only settings cuts no undo history, since it changes
+no block. The open library saves an unsaved change to a holder's settings before a remote change that names that
+holder, as it saves a note's edits.
+
+### The merge rule
+
+One pure function in `notebook-merge`, beside `merge_notebook`, used for the library's record and inside the
+notebook's: of two lists of entries, the result holds every name and platform either holds, and where both hold one,
+the entry whose `changed` is later; when the times are equal, the server's.
+
+- **It needs no base.** The rule is the same with or without one, and gives the same result in any order and any
+  number of times, so two libraries that join merge their settings as two devices do.
+- **Later wins, where a plain field takes the server's copy.** A font chosen on the phone an hour after the Mac's
+  should be the font, whichever device reached the server first; a notebook's name carries no time to say so, and an
+  entry does. It trusts each device's clock to the degree `modified` already does.
+- **A cleared value is an entry like any other**, so the later of a clearing and a setting wins.
+- **An entry this build does not know** is merged by the same rule and kept.
+- Generated: `merge(x, x) = x`; `merge(a, b)` and `merge(b, a)` hold the same entries but for equal times; merging a
+  result with either side again changes nothing; no entry is ever lost.
+
+## How a change flows
+
+A setting changes only by an action (ADR 0014), and the change lands in the open library as an edit does
+(`docs/architecture.md`, "How a change flows").
+
+1. A row of the pane, a key or a script gives an action: `SetSetting`, `ResetAppearance` or `ChangeTextSize`.
+2. `InterfaceModel::apply` gives back a `SettingChange` among what it gives back. `ChangeTextSize` becomes a change to
+   the current notebook's `text_size` when the notebook holds one, and to the library's otherwise.
+3. `notebook-app` carries it out: `OpenLibrary` makes the change on its `Settings` at the time passed in. A settled
+   change marks the rows it wrote unsaved and schedules a save. No change is an undo step or joins one.
+4. `notebook-app` makes the settings in effect again and stamps them into the root's scope ("How the settings reach
+   the views"). When a value that enters the text layout environment differs, the next frame lays out anew ("What a
+   saved note height is keyed by"); otherwise it only draws.
+
+A remote change that carries settings enters at step 3 through `Settings::take_remote`, and step 4 follows it the same
+way. Switching notebooks runs step 4 too, since the notebook switched to may hold values of its own.
+
+- **A slider's drag.** Each move of a slider gives `SetSetting` with `settled: false`, and the drag's end gives it
+  once more with `settled: true`. A move is applied at once and drawn with the next frame; however many moves come
+  between two frames, the notebook view lays out at most once for each frame, with the last value. Only the settled
+  change is saved, given a `changed` time and queued, so a drag costs one row and one record. A settled change equal
+  to the stored value writes nothing, which is how Escape during a drag puts back the value from before it. A press,
+  an arrow key, a double-click back to the default and every control that is not dragged give a settled change at
+  once.
+- **The text size leaves the interface model.** It is a setting, the open library holds it, and a second copy in the
+  model would be a second thing to keep equal across a remote change and a switch of notebooks. The glossary's
+  **Interface model** loses "the text size" and gains "whether the settings pane is open" with #195.
+- **Why an action and not a call from the pane.** Scripts, the Mac's menu and a later interface for a notebook's
+  values then name one thing, and the rule for the text size keys sits with the other rules.
+- **Reset Appearance** asks first, in a dialog opened from the panel. On its confirmation, `ResetAppearance` clears
+  the library's value of every setting of the panel: the synced ones under no platform and under this device's
+  settings platform, and the device ones. Another platform's weight is left alone. It is disabled while every
+  library value equals its default, however it came to, and it leaves a notebook's own values and every flag as they
+  are. Putting back one slider is a change to its default and asks nothing.
+
+## How the settings reach the views
+
+The settings in effect are values in the root's scope, made and stamped after each action through the two functions
+the app gives the kit's app, as the interface model's fields are (`notebook-app`'s `interface_values.rs`; Phase 3.2's
+decision 37). No view keeps a handle on the open library.
+
+- **`notebook-app` turns them into three values**: the notebook view's typography, margins and separator, which
+  `notebook-drawing` and `notebook-view` are made with; the theme of the mode in effect, `notebook_drawing::Theme`
+  and `interface_kit::Theme`; and the settings themselves, which the pane's rows read.
+- **The mode in effect** is the setting's, or under System the host's `Preferences::appearance`. The kit's views take
+  it from the root's scope in place of reading `Preferences::appearance` in `Theme::for_host`, so the kit and the
+  notebook view are always in one mode. An open menu or dialog keeps the theme it opened with, as `docs/not-yet.md`
+  says today.
+- **The kit's own type**, its labels and the pane's, stays in Inter at its own sizes whatever the settings say.
+- **What is drawn again.** A stamp marks dirty only the views that read a value that changed: a slider moving draws
+  itself and what it changes, and a change of mode draws everything once.
+
+## What the interface kit gains
+
+Each is built once in the kit, as functions on its views with a role and a label for scripts, and a page on
+`ControlsApp`. Sizes are "mouse / finger". The kit has today a dialog, a menu, a calendar, a text field, a bar's
+segmented control, scroll views and animation views (`docs/design/components.md`).
+
+**An overlay of several views** (#720), built first, since everything below lies on one. Today an open overlay offers
+its events to its first leaf alone, and an overlay opened by a view inside another is set up and never shown
+(`docs/not-yet.md`, `docs/design/components.md`, "Views and components").
+
+- Every view inside an open overlay takes pointers, scrolls, keys and text commands by the rules the views of the
+  tree follow: hit by place, hovered, held, and focused by Tab and by a press. What no view in it takes goes where it
+  goes today.
+- A text field inside an overlay holds the host's text input while it has the focus, and gives it back. A leaf
+  inside an overlay follows the focus, and its requests and their replies reach it.
+- An overlay opened by a view inside another overlay is laid out, drawn above it, described and offered events
+  first. Escape or a press outside closes the topmost alone, and the focus goes back to what opened it. So the
+  panel's Format row opens a menu, and Reset Appearance a dialog, of their own.
+
+**`panel`** (#197): a view over the app area that holds what its user lays on it, set up in its opener's scope and
+laid out on top as a dialog is, on the kit's dialog, scroll view and animation views. Its user gives its title, its
+body, a foot for a finger, and the action that closes it. Phase 4.3's transcription dialog and prompt editor may use
+it later and add what they need then.
+
+- **Two arrangements**, chosen from `primary_pointer` as the sidebars' is.
+  - **Floating**, under a mouse: at the top right of the room, clear of the window chrome and of the button that
+    opens the info sidebar, 320 wide, as tall as its content and at most the room; its body scrolls inside it. Corners
+    of the dialog's radius, its hairline and its shadow.
+  - **A sheet**, with a finger: over the whole app area below `covered_top`, with a header holding its title and
+    Done, a scrolling body, and its user's foot, which stays in place while the body scrolls.
+- **No scrim when floating.** The notebook behind it is the person's preview, and a dimmed notebook would show a look
+  they did not choose. The views behind it go on scrolling by the wheel and the trackpad, and are drawn as they
+  change. A press outside closes it and reaches nothing else.
+- **Closing.** Escape when nothing inside took it; Done; and for a sheet, a downward drag from its header or from its
+  body scrolled to the top, which moves the sheet with the finger and closes it when let go past a third of its
+  height or moving down faster than 600 pixels a second. Each sends the action its user gave.
+- **Keys.** It takes every key while it shows, keeps Tab among its own views, and gives the focus back when it
+  closes.
+- **How it comes and goes.** Floating, it fades as a dialog does; a sheet rises and falls on the kit's spring, through
+  the animation view.
+- **Described** as a dialog labelled by its title.
+
+**`form`** (#198): titled groups of rows, each a label and one view, or one view across the whole width, as a slider
+is. It lays the rows out and passes events and the focus to their views. A group is described as a group labelled by
+its title.
+
+- A row is 36 / 48 tall, its label at the leading side and its view at the trailing side, with 16 / 20 at each side.
+  **A view that does not fit beside its label goes below it**, by wrapping, which the kit's style gains here; that
+  one rule is all a form knows of a narrow room.
+- A hidden row takes no room and is not described.
+- **A text field can be marked**: drawn with its hairline in the destructive colour, and described with its problem.
+
+**`choice`** (#198): the kit's segmented control at the form's sizes, for two to four values, one chosen. Left and
+Right choose, and one Tab stop holds all. Described as a group of segments, the chosen one on. For more values, as
+the note date's Format, a row opens the kit's menu.
+
+**`slider`** (#703): a rounded bar with continuous corners, its name at the leading side and its value at the trailing
+side, filled from the leading side to its value. The words stay readable where the fill passes under them.
+
+- Its user gives a range, a step, a default, the words for a value, and the action that sets one. It sends a change
+  as it moves and says when the drag has ended ("How a change flows").
+- **Under a mouse**, a press sets it to where it lies, and a drag follows the pointer, also outside the bar. **With a
+  finger**, a sideways drag moves it by as much as the finger moves, from where it was; an up-and-down drag goes to the
+  scroll view behind it; a tap does nothing. Which way a finger's drag goes is settled by its first 10 pixels.
+- Within a few pixels of its default it stays there, and on a host with haptics asks for the light haptic as it
+  lands. A double-click or a double tap puts it at its default, with no change on the way.
+- Left and Right move it a step, with Shift ten; Home and End go to its ends. Escape during a drag puts back the value
+  from before it.
+- Described with a new role, slider, word `slider`: its label, its value in words, and steps up and down.
+
+The stepper, the switch and the swatch of the November note are not built; the phases that need them add them.
+
+## The settings pane
+
+`notebook-settings-pane`, a screen crate under rule 12 and the blocking-work rule: a set-up function that returns the
+kit's panel titled "Appearance", holding one form. `notebook-app` sets it up in the root's scope, hands it the settings
+in effect, and applies the actions it names.
+
+- **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
+  Appearance at the end. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows
+  Appearance alone, with no way to change page.
+- **Which row is which control.** Mode and Show are choices. Font is a choice of the fonts the host can draw: Inter
+  and EB Garamond everywhere, and System where the host names a font of its own. Weight is a choice, shown while the
+  chosen font has all three weights. Format is a menu row, whose Custom shows a text field, a live example and a key
+  to the codes (#707). Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where
+  the primary pointer is a finger. Opacity, Size, Format and Space below show only while Show is not None.
+- **A slider's words.** The text size and the note width in pixels, such as "13" and "544"; the line height as a
+  factor, such as "1.53"; the spacings in lines, such as "0.3"; the first line indent in widths of 0, such as "1.5";
+  the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
+  percentages.
+- **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
+  notebook's yet. A row follows the library's value as it changes, from a remote change too.
+- **The appearance preview** (#710): with a finger, the sheet's foot, about a third of its height, holds a notebook
+  view drawn by the notebook view's own layout and drawing from fixed sample text, which is not in the library: the
+  end of one note, the separator, then a note with its date, a heading, two paragraphs and a list of three items. It
+  follows every setting at once, moves to the part the setting being changed affects, scales the note spacing by its
+  height against the app area's, and is described as "Preview", taking no focus and no caret. Under a mouse there is
+  none: the notebook is the preview.
+
+**In the interface model**: one field, whether the settings pane is open. The actions:
+
+| Action | Name | Keys | What applying it does |
+|---|---|---|---|
+| `ToggleSettingsPane` | "appearance" | Cmd+, / Ctrl+, | Opens the pane, or closes it when open; opening ends an open composition, hides the toolbar and puts a dragged list item back. The Mac's "Appearance…" and the iPhone's button name it |
+| `CloseSettingsPane` | none | | Closes it. Sent when the panel closes |
+| `SetSetting { setting, value, settled }` | none | | Gives back a change to the library's value |
+| `ResetAppearance` | none | | Gives back the reset, after the dialog's confirmation |
+| `ChangeTextSize(change)` | as now | as now | "How a change flows" |
+
+Two more exist for scripts, and for the interfaces the spec leaves out: `SetSettingOf { holder, setting, value }`,
+whose value may be none to clear it, and `KeepSettingOnThisDevice { setting, kept }`.
+
+- **The button** with a finger is a header button labelled "Appearance" in the notes sidebar's header. Under a mouse
+  there is none.
+- **While it shows** the chrome does not hide, no caret is drawn, and the toolbar is gone; they come back as it
+  closes. The notebook view's focus is `false` meanwhile, and typing into a field of the pane is not the model's
+  `Type`.
+- **Escape** reaches the pane before it is an action, as it reaches a dialog (`docs/design/sidebars.md`, "The order of
+  Escape", step 1): a focused field or an open menu takes it first, and the pane closes on the next.
+- **On a host that owns its scrollers**, the notebook still scrolls under the panel, as it does under a dialog
+  (`docs/open-questions/0004-scrolling-behind-a-dialog.md`), which is what the floating panel wants.
+
+## The note date
+
+The note date (`GLOSSARY.md`) is drawn above a note's first block when `note_date` is not `none` (#706).
+
+- **Its words** are the note's written day, or the day of its modified time, in the format in effect, in English,
+  counted in the person's time zone (#705). The written day is a day already and is never moved by a zone.
+- **Its layout.** One line, at the text column's leading edge, in the font, weight and ink of body text at
+  `note_date_opacity` / 10000 of the ink's opacity. Its size and its line height are body text's at 0 and a large
+  heading's at 10000, each moved evenly by `note_date_size` and rounded, so its line height moves with its size in a
+  heading's proportion. Below it lie `note_date_space_below` lines of body text. Words that do not fit are cut with an
+  ellipsis; it never wraps.
+- **Its height** is part of the note view, above the note's first block and below the top margin: the glossary's
+  **Note height** gains it. Since it is one line, its words never change the height: only whether it shows, its size
+  and the space below do, and those enter what a saved note height is keyed by. An estimated note height adds it
+  exactly. Edited following an edit, or Written following a written day set in the info sidebar, draws only.
+- **It is not text.** It is laid out by `notebook-drawing` from the note's dates and the settings, as a margin is, and
+  holds no text position: the caret never enters it, arrow keys pass it by, and no edit, Cut or Delete changes it. A
+  plain click on it does nothing, and a click beside it on its line goes to the note's first line.
+- **A new note** shows its date at once.
+
+### The note date in a selection
+
+Today a selection lies between two text positions, and the note date has none. **A selection end** becomes one of
+two: a text position, or **the start of a note's date**, which lies after every text position of the note before and
+before every text position of its own note. In `notebook-model`, `Selection`'s anchor and head become `SelectionEnd`,
+`Text(TextPosition)` or `NoteDateStart(NoteId)`; a caret is still one text position.
+
+- **A note date is selected** when the selection holds the start of its note's date and the place just after it, the
+  first text position of its note. So a selection that runs from one note into the next, by a drag, by the keys or by
+  Select All, holds the date between them, and the date is drawn selected.
+- **A selection of the date alone** runs from the start of its date to its note's first text position. A double-click
+  on the date gives it, as does a press on the date and a drag within it. A drag that starts on the date and goes
+  down keeps the start of the date as its anchor; one that goes up keeps the note's first text position, so the date
+  is held either way. With a finger, a hold on the date gives it, and the toolbar offers Copy alone.
+- **Its text range.** Every edit, the undo history, and the platform's text input see a selection's text range, in
+  which the start of a note's date reads as its note's first text position (ADR 0007). Typing, Cut, Delete and a paste
+  over a selection that runs over a date act on the text alone. With the date alone selected, the text range is empty
+  and not a caret, and they do nothing.
+- **Copies.** Plain text and Markdown copies hold each selected date's words on a line of its own above its note's
+  first copied block; in Markdown it is a paragraph of its own. The app's own clipboard format does not carry it, so a
+  paste into Notebook leaves it out.
+- **When the date stops showing**, by a setting or a remote change, a selection end at the start of a date becomes
+  its note's first text position.
+- **`GLOSSARY.md`'s selection** gains the selection end: a selection lies between two selection ends, its anchor and
+  its head, and an end is a text position or the start of a note's date.
+
+## The platform's font
+
+"System" in the Font row is Apple's San Francisco, read from the device's own files (#709;
+`docs/research/macos-window-edge-and-system-font.md`).
+
+- **The host names the files**, the upright and the italic, in `HostAbilities::system_font_files`, read from the
+  platform's own font at start; `None` where it has none, as on Linux. Nothing scans the system's fonts (ADR 0005).
+- **Read when first asked for.** `text-layout` reads the two files and registers them with its collection the first
+  time a paragraph asks for the system font, as EB Garamond's compiled-in bytes are given when first asked for, so a
+  person who never chooses System reads no file. The stack is the font, then Inter, then the emoji font, so a
+  character it lacks is drawn and not a box.
+- **To the renderer.** A glyph run already carries its font's bytes and its variation coordinates
+  (`drawing::GlyphRun`). `drawing-skia` makes a typeface from the bytes as it does for Inter and EB Garamond: through
+  Core Text on the Mac and the iPhone, through FreeType on Linux and in the tests.
+- **Weight and optical size.** Both files are variable fonts, with a weight axis from 1 to 1000 and an optical size
+  axis. `text-layout` sets the weight from the settings and the optical size from the paragraph's font size in
+  pixels, kept within the axis, as Core Text sets it from the point size. Inter's optical size stays as it is today
+  (`docs/not-yet.md`).
+- **Where the host names no file**, System is laid out and drawn as Inter, and the row says nothing of it. The test
+  host stands another bundled font in for it, so a script shows System differ from Inter.
+- **If it cannot be made right** on the Mac and in the simulator, System is left out of the row, its row goes in
+  `docs/not-yet.md`, and the owner is told why. Nothing else in this note depends on it.
+- **EB Garamond** is bundled as a subset to what the bundled Inter covers, Latin and Latin Extended, upright and
+  italic, in `assets/fonts/` with `EBGaramond-OFL.txt` beside it, by the owner's ruling of 23 November 2026 (#202).
+- **A font is part of a paragraph's style**: `ParagraphStyle` gains a family beside its weight. It is not a property
+  of `Fonts` as a whole, because the kit's labels are laid out with the same `Fonts` and stay in Inter.
+
+## What a saved note height is keyed by
+
+A saved note height is keyed by its text layout environment: today `layout_environments`' `text_width`, `text_size`
+and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout library, the layout rules and the fonts.
+
+- **What enters it.** The font, the weight, the line height, the paragraph spacing, the list item spacing and the
+  first line indent, and of the note date whether it shows, its size and its space below. The text width and the text
+  size already do. Not the note spacing, the separator's opacity and width, the note date's words, format and opacity,
+  or the mode, since none changes a note height. Margins are not part of a note height.
+- **They enter the fingerprint**, and `layout_environments` keeps its columns. `notebook-drawing` mixes the values in
+  effect into `text-layout`'s 8 bytes, in a fixed order, to make the 8 bytes storage is given. Storage only ever
+  compares them. Nothing reads an environment's font or spacing on its own, and columns would make the table again
+  now and for the next such setting.
+- **At their defaults the mixing leaves the 8 bytes as they are**, so a library keeps its saved note heights across
+  the upgrade to 4.1.
+- **The fonts' part** covers both bundled families whichever is chosen, so a choice of font changes the fingerprint by
+  the choice alone; if hashing EB Garamond's bytes moves the cold open, that part is worked out when the program is
+  built. For System, the identity of the files the host names, their length and their first 4096 bytes as for the
+  emoji font, is mixed in, read only when System is in effect, since an update of the system can change the font.
+- **The glossary's text layout environment** grows to "the width given to text, the text size, the fonts, the weight,
+  the line height, the spacings, the first line indent and the note date's height", with this ticket.
+- **A change of any of them lays out anew**, by the path a change of text size takes today: every paragraph layout is
+  dropped and built again, and the place kept is the caret's block when the caret is in the viewport and the viewport
+  anchor's otherwise. A slider's drag lays out at most once a frame.
+- **Four environments are still kept.** A person trying a slider makes many in a row and keeps saved heights only of
+  the four looks used last (`docs/open-questions/0022-saved-note-heights-when-notebooks-have-their-own-look.md`).
+- **Speed.** A budget for a change of one layout setting on the large generated library, set from three runs, in
+  `xtask/src/speed_budgets.rs` with its runs in `docs/speed-measurements.md` (#201).
+
+## What the host contract gains
+
+| Added | What it is | Each host |
+|---|---|---|
+| `HostAbilities::settings_platform: &'static str` | The name this host's each-platform settings travel under (#196) | `macos`, `ios`, `linux`; the test host whichever a script's `host` line names |
+| `HostAbilities::system_font_files: Option<SystemFontFiles>` | The upright and italic files of the platform's own font (#709) | macOS: `SFNS.ttf` and `SFNSItalic.ttf`, from `NSFont`'s URL attribute. iOS: the files UIKit's system font names. Linux: none |
+| `Preferences::time_zone` | What the app needs to turn a time into the person's local day and hour, with its changes over the year, sent again when it changes (#705) | The platform's zone; the test host's is set by a script |
+| `HostRequest::SetAppearance(Appearance)` | Draw what the platform draws itself in this mode: the keyboard, the edit menu, the title bar, a scroller (#199) | macOS: the window's appearance. iOS: the window's interface style. Linux: winit's theme |
+
+- **The settings platform is data, not a platform check** (ADR 0006). Shared code never compares it with a literal and
+  never branches on it: it is the key a value is stored and sent under, as a device id is. A later platform names
+  itself with no change to shared code.
+- **The app sends `SetAppearance`** at launch and whenever the mode in effect changes. Under System it sends what the
+  host reported, so the host needs no "follow the system" case.
+- **The Mac's "Appearance…"** joins the app menu with Cmd+, and names `ToggleSettingsPane`, as the menu bar's other
+  items name theirs. The menu bar's description gains an item in the app menu.
+- **The light haptic** of a slider is the existing `PlayHaptic` service, asked only where `HostAbilities::haptics`
+  says the host has it.
+
+## Scripts
+
+`docs/design/scripts.md` gains these with the tickets that need them. The steps that set what no interface sets apply
+the action of the same name, and only the test host takes them.
+
+| Line or step | Meaning |
+|---|---|
+| `host of <name> <host>`, `app area of <name> <w> by <h>` | Scene lines after `devices`: that device reports another host, or has another app area, than the scene's |
+| `time zone <zone>` | The test host's time zone, a scene line and a step |
+| `set setting <name> to <value>` | `SetSetting`, settled: the library's value, a number or text in quotes |
+| `set setting <name> of notebook "<notebook>" to <value>`, `clear setting <name> of notebook "<notebook>"` | `SetSettingOf` |
+| `keep setting <name> on this device`, `sync setting <name> again` | `KeepSettingOnThisDevice` |
+| `expect setting <name> <value>` | The value in effect in the current notebook |
+| `expect library setting <name> <value>` | The library's own value |
+| `expect synced settings <holder>: <name> [on <platform>] <value> at <time>, ...` | The rows of `synced_settings` for the library or a notebook, as stored, a cleared value written `none`; `expect synced settings <holder>: none` |
+| `expect appearance asked <light or dark>` | The last `SetAppearance` the app sent |
+
+- A view of the pane is found by its role and label, with `slider` joining the roles' words; a slider is dragged by
+  the existing pointer steps and read by `expect`.
+- `ControlsApp` gains the pages `overlay`, `panel` and `form`, the last with a slider.
+- Where what is drawn again matters, scripts say it: a slider moving draws itself and what it changes, and the sheet
+  following a finger draws nothing again.
+
+## Testing
+
+By the spec's testing decisions, through the highest seam that shows each:
+
+- **`notebook-settings`**: the lookup, each change's writes, a change not settled, and the reading into range, as
+  literals.
+- **`notebook-drawing`**: the typography at the defaults equal to today's at every text size from 10 to 32, and at
+  each end of each range.
+- **Storage**, on real files: the step from version 15 with a saved text size and with none; each kind of write
+  queuing its holder; a notebook's values gone with it; an unknown name and another platform's row kept through a
+  save.
+- **Payloads and the merge**: the literal above, generated lists that round-trip byte for byte, a notebook written as
+  format `01` and as `03`, and the generated tests of the merge rule.
+- **Scripts**: each setting changed, with block tops, line heights, margins and colours as literals and the viewport
+  anchor's block unmoved; every setting at its default laid out as before this phase; the note date's place, its
+  selection and its copies; the time zone a fixed one, with a case on each side of midnight in UTC.
+- **The multi-device harness**: a font, a spacing and a note date set on A drawn on B; a weight set on an iOS device
+  leaving a macOS device's alone and reaching a second iOS device; a text size and a mode never leaving a device; two
+  devices setting one value, the later winning whichever syncs first; a kept setting staying while the other device's
+  value arrives; a record from a build that knows a setting this one does not, kept and pushed back whole.
+- **`livetree task speed`** and **`livetree task end-to-end`**, as the spec says. The Mac and the simulator run the
+  scripts when the Mac is free.
+
+## Rows for `docs/not-yet.md`
+
+Each is added by the ticket that leaves it out.
+
+- The interface for a notebook's own settings, and for keeping a setting on this device (#195).
+- Removing the entries of a setting no build knows any more (#196).
+- EB Garamond's Greek, Cyrillic and Vietnamese (#202).
+- Dates and the names of days and months in other languages, and the time of day in the note date (#707).
+- More fonts, a setting for the interface's own type, Dynamic Type, and reading the Linux desktop's dark mode, which
+  the spec leaves out (#203). Custom colours are #200.
+
+## Options weighed
+
+- **A column for each setting**, in one row for the library and columns on `notebooks`. It reads well, but every new
+  setting makes two tables again and needs a new payload format, a device on an older build could not keep what it
+  does not know, and the spec asks that a notebook's value and the flag come later with no change to storage or
+  records.
+- **Numbers for names and for choices**, as storage's kinds are. Smaller by a few bytes a row, and every row and entry
+  then needs a table to be read.
+- **One table with a column saying whether a row syncs.** The queue's triggers and every read would then test it.
+- **The server's copy wins**, as for a plain field. No time to store, and the earlier of two choices can win.
+- **Amounts in pixels**, or as the slider's place. A pixel set on a Mac at 13 is wrong on an iPhone at 17, and a
+  slider's place changes meaning when its range does.
+- **Spacing as a share of the rounded line.** No one stored share of a line rounded to whole pixels gives today's
+  space of 8 at every text size from 11 to 24, so the defaults would move blocks by a pixel at some sizes; scaling the
+  17 pixel table and rounding once does not ("How an amount becomes pixels").
+- **Saving every move of a slider.** Hundreds of rows and queued records for one drag, each a sync push.
+- **The note date as a block of the note**, with text positions of its own. It would be text the platform asks about
+  and edits could reach, its words would be stored and synced as content, and every rule that a note's first block is
+  its first line would gain an exception.
+- **The note date's selection as a flag beside the selection.** A drag from the date up into the note before and one
+  down into its own note would need the flag to say which side the date lies, which is what an end says already.
+- **The settings in effect in the interface model.** Every remote change of a setting and every switch of notebooks
+  would have to become an action that copies values in.
+- **A scrim behind the floating panel**, as behind a dialog. It dims the notebook the person is choosing by.
+- **The platform as a number in the host contract's own enum, read by shared code.** It is a platform check by another
+  name, and a new platform would change shared code.
+
+## What 4.1 builds from this
+
+| Ticket | Its subject | What it takes from this note |
+|---|---|---|
+| #702 | This note, in line with the spec | All of it, the glossary's words and the open question |
+| #195 | The model of settings, with the text size as its first setting | "The settings", "The crate", "Looking a value up", "Tables", "How a change flows", "How the settings reach the views", the script steps that set and read a value |
+| #196 | Settings sync by their reach | "Records", "The merge rule", `settings_platform`, the scene lines for a device's host |
+| #720 | Overlays of several views | "An overlay of several views", the page `overlay` |
+| #197 | The kit's panel | `panel`, the page `panel` |
+| #198 | The kit's form and choice | `form`, `choice`, the marked field, the page `form` |
+| #703 | The kit's slider | `slider` |
+| #199 | The Appearance panel, with Mode, Font size and Reset | "The settings pane", `SetAppearance`, the Mac's menu, Reset Appearance |
+| #201 | Line height, weight, spacings, indent and note width | "How an amount becomes pixels", "What a saved note height is keyed by", the budget |
+| #704 | Note spacing and the divider | "How an amount becomes pixels", note spacing and the note separator |
+| #202 | EB Garamond and the Font row | "The platform's font", EB Garamond and a paragraph's family |
+| #709 | The system's font | "The platform's font", `system_font_files` |
+| #705 | Dates in the person's time zone | `time_zone` |
+| #706 | The note date | "The note date" |
+| #707 | How the note date reads | `note_date_format` |
+| #708 | Selecting and copying the note date | "The note date in a selection" |
+| #710 | The appearance preview | "The settings pane", the appearance preview |
+| #203 | Closing checks | "Testing", end to end, the Mac and the iPhone, the rows for `docs/not-yet.md` |
