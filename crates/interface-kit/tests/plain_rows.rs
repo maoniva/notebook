@@ -1,11 +1,13 @@
 use drawing::{DisplayItem, DisplayList};
 use host_contract::{App, HostEventKind, NamedKey, PointerPhase, ScrollerName, Scrolling};
 use interface_kit::{ControlSizes, ListLook, ListRows, Role, View, column, component, list};
-use reactive_values::Reactive;
+use reactive_values::{Reactive, Readable, derived};
 
 use crate::bar_segments::type_at;
-use crate::left_out_branches::{Change, Values, beside, fill_shade, places_of_shade, started};
-use crate::support::{key, mouse};
+use crate::left_out_branches::{
+    BranchesApp, Change, Values, beside, fill_shade, places_of_shade, started,
+};
+use crate::support::{finger_event_of, key, mouse};
 use crate::view_tree::{at, frame_at, sized};
 
 fn row_with_a_mark_on_hover(_: u64, _: Reactive<u64>, values: Values) -> View<Change> {
@@ -62,6 +64,55 @@ fn a_mark_shown_while_its_row_is_hovered_shows_in_the_row_the_pointer_is_over_an
     });
 
     assert_eq!(marks, [vec![68.0], vec![10.0], vec![68.0], vec![]]);
+}
+
+fn marks_shown(app: &mut BranchesApp, millis: u64) -> Vec<f32> {
+    (places_of_shade(&app.draw_frame(frame_at(millis)), 0).iter())
+        .map(|place| place.origin.y)
+        .collect()
+}
+
+#[test]
+fn a_finger_pressed_and_lifted_over_a_row_shows_no_mark() {
+    let mut app = started(beside_plain_rows, Scrolling::AppMomentum);
+    type_at(&mut app, 5, "o");
+
+    let marks = [PointerPhase::Down, PointerPhase::Up].map(|phase| {
+        app.handle_event(at(
+            10,
+            HostEventKind::Pointer(finger_event_of(1, phase, 50.0, 75.0)),
+        ));
+        marks_shown(&mut app, 20)
+    });
+
+    assert_eq!(marks, [vec![], vec![]]);
+}
+
+fn plain_rows_out_of_reach_once_the_shade_outside_changes(values: &Values) -> View<Change> {
+    let shade_outside = values.shade_outside;
+    beside(
+        values,
+        component("plain rows", *values, plain_rows)
+            .out_of_reach_while(derived("rows hidden", move || shade_outside.get() != 0)),
+    )
+}
+
+#[test]
+fn rows_put_out_of_reach_hide_the_mark_of_the_row_the_mouse_is_over() {
+    let mut app = started(
+        plain_rows_out_of_reach_once_the_shade_outside_changes,
+        Scrolling::AppMomentum,
+    );
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Move, 50.0, 75.0)),
+    ));
+    let within_reach = marks_shown(&mut app, 20);
+
+    type_at(&mut app, 30, "o");
+    let out_of_reach = marks_shown(&mut app, 40);
+
+    assert_eq!((within_reach, out_of_reach), (vec![0.0, 68.0], vec![]));
 }
 
 fn rings_among(display_list: &DisplayList) -> usize {

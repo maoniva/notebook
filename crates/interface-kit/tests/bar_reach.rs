@@ -184,17 +184,14 @@ fn hidden_bar_over_a_pressed_view(values: &Values) -> View<Action> {
 }
 
 #[test]
-fn a_hidden_bar_takes_no_press_or_hover_and_is_described_not_at_all_though_it_is_drawn() {
+fn a_hidden_bar_takes_no_press_and_is_described_not_at_all_though_it_is_drawn() {
     let mut app = started_app(hidden_bar_over_a_pressed_view, SIZE, 1.0);
     let first = app.draw_frame(frame_at(0));
-    pointer_at(&mut app, 10, PointerPhase::Move, 115.0, 68.0);
-    let hovered = app.draw_frame(frame_at(20));
 
     assert_eq!(
         fills_in(&first, Theme::LIGHT.row_fill),
         vec![rect(100.0, 50.0, 120.0, 36.0)]
     );
-    assert_eq!(fills_in(&hovered, Theme::LIGHT.hovered_fill), Vec::new());
     assert_eq!(app.hit_kind(Point::new(115.0, 68.0)), HitKind::Background);
     assert_eq!(described(&app), Vec::new());
 
@@ -306,20 +303,6 @@ fn bar_its_clear_button_hides(values: &Values) -> View<Action> {
     let shown = values.inner_shown;
     let hidden = derived("bar hidden", move || !shown.get());
     column((whole_bar().out_of_reach_while(hidden), presses(values)))
-}
-
-#[test]
-fn hiding_a_bar_unhovers_the_button_the_mouse_is_over() {
-    let mut app = started_app(bar_its_clear_button_hides, SIZE, 1.0);
-    app.draw_frame(frame_at(0));
-    pointer_at(&mut app, 10, PointerPhase::Move, 210.0, 68.0);
-    let hovered = app.draw_frame(frame_at(20));
-    pointer_at(&mut app, 30, PointerPhase::Down, 210.0, 68.0);
-    pointer_at(&mut app, 40, PointerPhase::Up, 210.0, 68.0);
-    let hidden = app.draw_frame(frame_at(50));
-
-    assert_eq!(fills_in(&hovered, Theme::LIGHT.hovered_fill).len(), 1);
-    assert_eq!(fills_in(&hidden, Theme::LIGHT.hovered_fill), Vec::new());
 }
 
 #[test]

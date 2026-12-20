@@ -128,7 +128,6 @@ pub struct Calendar {
     shown_month: CalendarDay,
     theme: Theme,
     origin: Point,
-    hovered: Option<CalendarPart>,
     held: Option<CalendarPart>,
     laid_out: HashMap<(String, WordsKind), ParagraphLayout>,
 }
@@ -144,7 +143,6 @@ impl Calendar {
             shown_month,
             theme: *theme,
             origin: Point::new(0.0, 0.0),
-            hovered: None,
             held: None,
             laid_out: HashMap::new(),
         }
@@ -181,21 +179,13 @@ impl Calendar {
         Rect::new(self.origin, Self::size(&self.theme))
     }
 
-    /// Follows the pointer: the part under the mouse is highlighted, and a press and release on one part chooses
-    /// its day or shows the month before or after.
+    /// Follows the pointer: the part a press holds is filled, and a press and release on one part chooses its day
+    /// or shows the month before or after.
     pub fn handle_pointer(&mut self, pointer: &PointerEvent) -> CalendarResponse {
-        let looks = (
-            self.hovered,
-            self.held,
-            self.content.chosen,
-            self.shown_month,
-        );
+        let looks = (self.held, self.content.chosen, self.shown_month);
         let over = self.part_at(pointer.position);
         let taken = match pointer.phase {
-            PointerPhase::Enter | PointerPhase::Move => {
-                self.hovered = over;
-                over.is_some()
-            }
+            PointerPhase::Enter | PointerPhase::Move => over.is_some(),
             PointerPhase::Down if pointer.button == Some(PointerButton::Primary) => {
                 self.held = over;
                 over.is_some()
@@ -207,10 +197,7 @@ impl Calendar {
                 }
                 held.is_some()
             }
-            PointerPhase::Leave => {
-                self.hovered = None;
-                false
-            }
+            PointerPhase::Leave => false,
             PointerPhase::Cancel | PointerPhase::Down => {
                 self.held = None;
                 false
@@ -218,13 +205,7 @@ impl Calendar {
         };
         CalendarResponse {
             taken,
-            redraw: looks
-                != (
-                    self.hovered,
-                    self.held,
-                    self.content.chosen,
-                    self.shown_month,
-                ),
+            redraw: looks != (self.held, self.content.chosen, self.shown_month),
         }
     }
 

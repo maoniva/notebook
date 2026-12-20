@@ -216,7 +216,7 @@ fn views_by_key_moved_by_their_items_draw_nothing_again() {
 
     press(&mut app, MOVE, 10);
 
-    assert_eq!(app.drawn_again(), ["button".to_owned()]);
+    assert_eq!(app.drawn_again(), Vec::<String>::new());
     assert_eq!(
         items_described(&app),
         [
@@ -232,10 +232,7 @@ fn an_item_added_sets_up_and_draws_only_its_own_view() {
 
     press(&mut app, ADD, 10);
 
-    assert_eq!(
-        app.drawn_again(),
-        ["button".to_owned(), "item row 3".to_owned()]
-    );
+    assert_eq!(app.drawn_again(), ["item row 3".to_owned()]);
     assert_eq!(
         items_described(&app),
         [
@@ -252,10 +249,7 @@ fn an_item_changed_draws_only_its_own_view_again() {
 
     press(&mut app, RENAME, 10);
 
-    assert_eq!(
-        app.drawn_again(),
-        ["button".to_owned(), "item row 1".to_owned()]
-    );
+    assert_eq!(app.drawn_again(), ["item row 1".to_owned()]);
     assert_eq!(
         items_described(&app),
         [
@@ -271,7 +265,7 @@ fn an_item_removed_drops_its_view_and_draws_nothing_else_again() {
 
     press(&mut app, REMOVE, 10);
 
-    assert_eq!(app.drawn_again(), ["button".to_owned()]);
+    assert_eq!(app.drawn_again(), Vec::<String>::new());
     assert_eq!(
         items_described(&app),
         [("Second".to_owned(), item_rect(100.0))]

@@ -86,11 +86,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer)
     }
 
-    fn hover_unless_a_release_press_is_held(
-        &mut self,
-        pointer: &PointerEvent,
-        point: Option<Point>,
-    ) {
+    fn hover_unless_a_release_press_is_held(&self, pointer: &PointerEvent, point: Option<Point>) {
         let pressing =
             self.release_press_held_by(pointer.pointer) && pointer.phase != PointerPhase::Up;
         self.hover_views(point.filter(|_| pointer.kind != PointerKind::Finger && !pressing));

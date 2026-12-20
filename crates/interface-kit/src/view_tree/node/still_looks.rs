@@ -11,15 +11,6 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// Shows the first view named `name` as hovered, whatever the pointer is over, and says whether there is one.
-    pub fn show_hovered(&self, name: &str) -> bool {
-        let found = self.first_where(&|node| node.name == name);
-        if let Some(node) = found {
-            node.mark_hovered(true);
-        }
-        found.is_some()
-    }
-
     /// Shows the first view named `name` as held, with no press on it, and says whether there is one that takes presses.
     pub fn show_held(&self, name: &str) -> bool {
         let held = self

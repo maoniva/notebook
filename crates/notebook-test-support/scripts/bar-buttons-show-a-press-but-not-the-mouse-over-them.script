@@ -1,0 +1,25 @@
+# The mouse over a button of the bar page's bar and moving on to the next asks for no frame and draws nothing again. A
+# press on a button draws it alone again, on a round of the held fill, and so does letting go.
+controls bar
+host linux desktop
+app area 400 by 200
+
+refresh
+move pointer to button "Bold"
+refresh
+expect no frame
+move pointer to button "Italic"
+refresh
+expect no frame
+force frame
+expect nothing drawn again
+press button "Italic"
+refresh
+expect drawn again italic button
+expect drawn in 53 25 26 by 26 rounded rect held fill 53 25 26 by 26 radius 13
+move pointer to 200 150
+refresh
+expect drawn again italic button
+release at 200 150
+refresh
+expect no frame

@@ -10,7 +10,7 @@ use notebook_toolbar::{
     SelectionHolds, TOOLBAR_ROW_SCROLLER, Toolbar, ToolbarState, still_toolbar_bar,
 };
 
-use super::{PointedToolbarControl, ToolbarControl, ToolbarWidth, sample_notes, show_pointed};
+use super::{Pressed, ToolbarWidth, sample_notes, show_held};
 use crate::shell::NotebookShell;
 use crate::shell::toolbar::{theme_for, toolbar_width};
 
@@ -21,7 +21,7 @@ impl NotebookShell {
         &mut self,
         state: HostState,
         width: ToolbarWidth,
-        pointed: Option<PointedToolbarControl>,
+        pressed: Pressed,
         display_list: &mut DisplayList,
     ) {
         let whole_width = toolbar_width(state);
@@ -37,14 +37,10 @@ impl NotebookShell {
         };
         let toolbar = self.toolbar_for_warm_up(state, toolbar_state, room_width);
         let mut still_bar = self.still_bar(&toolbar, state);
-        if let Some(PointedToolbarControl { how, control }) = pointed {
-            let place = match control {
-                ToolbarControl::First => 0,
-                ToolbarControl::Second => 1,
-            };
+        if pressed == Pressed::Held {
             let names = toolbar.control_names();
-            if let Some(name) = names.get(place).or_else(|| names.first()) {
-                show_pointed(&still_bar, how, name);
+            if let Some(name) = names.get(1).or_else(|| names.first()) {
+                show_held(&still_bar, name);
             }
         }
         still_bar.draw(display_list);

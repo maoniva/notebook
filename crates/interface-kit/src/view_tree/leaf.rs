@@ -21,7 +21,6 @@ use crate::view_tree::views_seen::{FocusRequest, ViewsSeen};
 #[derive(Clone, Copy, Debug)]
 pub struct DrawContext {
     pub(crate) size: Size,
-    pub(crate) hovered: Reactive<bool>,
     pub(crate) held: Option<Reactive<bool>>,
     pub(crate) focused: Reactive<bool>,
     pub(crate) frame: FrameValues,
@@ -39,12 +38,6 @@ impl DrawContext {
     #[must_use]
     pub const fn size(&self) -> Size {
         self.size
-    }
-
-    /// Whether the pointer is over the view.
-    #[must_use]
-    pub fn hovered(&self) -> bool {
-        self.hovered.get()
     }
 
     /// Whether a press of the pointer on the view has not yet let go.

@@ -24,7 +24,7 @@ const CHEVRON_RIGHT: Picture = Picture {
 
 impl Calendar {
     /// Adds it to a display list: its month and year, the buttons that show the month before and after, the
-    /// weekdays, and its days, the chosen one in a filled circle, today's ringed, and the one under the mouse on a
+    /// weekdays, and its days, the chosen one in a filled circle, today's ringed, and the one a press holds on a
     /// lighter circle.
     pub fn draw(&self, display_list: &mut DisplayList) {
         self.draw_header(display_list);
@@ -60,16 +60,11 @@ impl Calendar {
             (CalendarPart::NextMonth, CHEVRON_RIGHT),
         ] {
             let rect = self.button_rect(part);
-            if self.hovered == Some(part) || self.held == Some(part) {
-                let fill = if self.held == Some(part) {
-                    self.theme.held_fill
-                } else {
-                    self.theme.hovered_fill
-                };
+            if self.held == Some(part) {
                 display_list.push(DisplayItem::FillRoundedRect {
                     rect,
                     corner_radius: f32::from(sizes.menu_highlight_corner_radius),
-                    colour: fill,
+                    colour: self.theme.held_fill,
                 });
             }
             let picture_size = f32::from(sizes.picture_size);
@@ -128,16 +123,12 @@ impl Calendar {
             ),
             Size::new(circle_size, circle_size),
         );
-        let hovered = self.hovered == Some(CalendarPart::Day(day));
-        if chosen || hovered {
+        let held = self.held == Some(CalendarPart::Day(day));
+        if chosen || held {
             display_list.push(DisplayItem::FillRoundedRect {
                 rect: circle,
                 corner_radius: circle_size / 2.0,
-                colour: if chosen {
-                    theme.ink
-                } else {
-                    theme.hovered_fill
-                },
+                colour: if chosen { theme.ink } else { theme.held_fill },
             });
         }
         if today && !chosen {

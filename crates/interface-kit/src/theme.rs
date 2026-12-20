@@ -29,13 +29,13 @@ pub struct Theme {
     /// [`ControlSizes::row_shadow_drop`] below the row, blurred by [`ControlSizes::row_shadow_blur_deviation`], and
     /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
     pub row_shadow: Colour,
-    /// The fill of a control the mouse is over: like the others, the ink mixed into the paper, opaque, so that a
-    /// label is drawn over one fill. In the dark appearance this fill, the on fill, the held fill and the field fill
-    /// are fixed values, close to such a mix.
-    pub hovered_fill: Colour,
-    /// The fill of a control that is shown on: fixed in the dark, as the hovered fill is.
+    /// The fill of a menu's item under the mouse or the keys: like the fills of a control, the ink mixed into the
+    /// paper, opaque, so that a label is drawn over one fill. In the dark appearance this fill, the on fill, the held
+    /// fill and the field fill are fixed values, close to such a mix.
+    pub menu_highlight_fill: Colour,
+    /// The fill of a control that is shown on: fixed in the dark, as the menu highlight fill is.
     pub on_fill: Colour,
-    /// The fill of a control held down by the pointer: fixed in the dark, as the hovered fill is.
+    /// The fill of a control held down by the pointer: fixed in the dark, as the menu highlight fill is.
     pub held_fill: Colour,
     /// The line between two groups of controls.
     pub divider: Colour,
@@ -55,7 +55,7 @@ pub struct Theme {
     pub panel_spring: SpringTimes,
     /// How a value let go with a speed slows down to rest, as a fling on a platform's scroller does.
     pub coast: CoastTimes,
-    /// The fill of a list's marked row: about halfway between the paper and the hovered fill, opaque.
+    /// The fill of a list's marked row: about halfway between the paper and the menu highlight fill, opaque.
     pub marked_row_fill: Colour,
     /// Words a person reads beside the main ones: a list row's second line.
     pub secondary_ink: Colour,
@@ -74,8 +74,8 @@ pub struct Theme {
     pub type_to_find_millis: u16,
     /// The word on a destructive button.
     pub on_destructive: Colour,
-    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque, fixed in the dark as the hovered
-    /// fill is.
+    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque, fixed in the dark as the menu
+    /// highlight fill is.
     pub field_fill: Colour,
     /// The fill behind selected text in a text field.
     pub text_selection: Colour,
@@ -349,7 +349,7 @@ impl Theme {
             blue: 0,
             alpha: 33,
         },
-        hovered_fill: Colour::opaque(241, 240, 237),
+        menu_highlight_fill: Colour::opaque(241, 240, 237),
         on_fill: Colour::opaque(229, 228, 225),
         held_fill: Colour::opaque(223, 222, 219),
         divider: with_alpha(LIGHT_INK, 38),
@@ -409,7 +409,7 @@ impl Theme {
             blue: 0,
             alpha: 91,
         },
-        hovered_fill: Colour::opaque(43, 41, 38),
+        menu_highlight_fill: Colour::opaque(43, 41, 38),
         on_fill: Colour::opaque(55, 54, 50),
         held_fill: Colour::opaque(61, 60, 56),
         divider: with_alpha(DARK_INK, 38),

@@ -120,7 +120,7 @@ impl<K: MenuItemKey> Menu<K> {
             let fill = if self.held == Some(place) {
                 theme.held_fill
             } else {
-                theme.hovered_fill
+                theme.menu_highlight_fill
             };
             display_list.push(DisplayItem::FillRoundedRect {
                 rect,

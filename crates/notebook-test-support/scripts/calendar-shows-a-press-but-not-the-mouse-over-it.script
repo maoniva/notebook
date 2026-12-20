@@ -1,0 +1,39 @@
+# The mouse over the calendar's days, its buttons that show the months before and after, and Cancel and Set asks for no
+# frame. A press on a button that shows another month draws it on the held fill, and a press on
+# a day draws the day's circle in it.
+controls calendar
+host linux desktop
+app area 400 by 400
+
+refresh
+click button "Choose Day"
+refresh
+wait 300 ms
+refresh
+
+move pointer to day "5 November 2026"
+refresh
+expect no frame
+move pointer to button "Next Month"
+refresh
+expect no frame
+move pointer to button "Set"
+refresh
+expect no frame
+
+expect button "Next Month" at 200 64, 28 by 28
+press button "Next Month"
+refresh
+expect drawn in 200 64 28 by 28 rounded rect held fill 200 64 28 by 28 radius 5
+move pointer to 60 70
+release at 60 70
+refresh
+
+expect day "5 November 2026" at 144 110, 28 by 28
+press day "5 November 2026"
+refresh
+expect drawn in 144 110 28 by 28 rounded rect held fill 146 112 24 by 24 radius 12
+move pointer to 60 70
+release at 60 70
+refresh
+expect day "10 November 2026" is marked, focused

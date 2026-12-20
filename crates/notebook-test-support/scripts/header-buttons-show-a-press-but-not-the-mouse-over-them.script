@@ -1,0 +1,57 @@
+# The buttons of the sidebars' headers and the buttons that open the sidebars have no fill under the mouse, and lie on a
+# rounded fill while a press holds them. The mouse brings a sidebar's button to its full strength with no fill.
+note
+  body "Eggs"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 1000 ms
+refresh
+expect opacity of notes sidebar 1, info sidebar 1, notes sidebar button 0.3, info sidebar button 0.3
+
+expect button "New Note" at 214 12, 28 by 26
+move pointer to button "New Note"
+refresh
+expect drawn in 214 12 28 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 221.34 17.22 14.44 by 14.44 width 1.31 and no others
+press button "New Note"
+refresh
+expect drawn in 214 12 28 by 26 rounded rect held fill 214 12 28 by 26 radius 6
+move pointer to 600 400
+release at 600 400
+
+expect menu button "Note Order" at 182 12, 28 by 26
+move pointer to menu button "Note Order"
+refresh
+expect drawn in 182 12 28 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 189.34 20.59 13.31 by 8.81 width 1.31 and no others
+press menu button "Note Order"
+refresh
+expect drawn in 182 12 28 by 26 rounded rect held fill 182 12 28 by 26 radius 6
+move pointer to 600 400
+release at 600 400
+
+expect menu button "Note Actions" at 1164 311, 28 by 26
+move pointer to menu button "Note Actions"
+wait 400 ms
+refresh
+expect drawn in 1164 311 28 by 26 fill paper 0 0 1200 by 800, fill paper 970 0 230 by 800, rounded rect ink 1171.93 322.8 2.4 by 2.4 radius 1.2, rounded rect ink 1176.8 322.8 2.4 by 2.4 radius 1.2, rounded rect ink 1181.68 322.8 2.4 by 2.4 radius 1.2 and no others
+press menu button "Note Actions"
+refresh
+expect drawn in 1164 311 28 by 26 rounded rect held fill 1164 311 28 by 26 radius 6
+move pointer to 600 400
+release at 600 400
+
+move pointer to 26 25
+wait 400 ms
+refresh
+expect opacity of notes sidebar 1, info sidebar 1, notes sidebar button 1, info sidebar button 0.3
+expect drawn in 12 12 28 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 18.59 19.09 14.81 by 11.81 width 1.31 and no others
+press at 26 25
+refresh
+expect drawn in 12 12 28 by 26 rounded rect held fill 12 12 28 by 26 radius 6
+move pointer to 600 400
+release at 600 400
+wait 400 ms
+refresh
