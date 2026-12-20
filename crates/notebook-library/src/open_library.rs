@@ -4,7 +4,10 @@ use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
-use notebook_model::{BlockId, ListNumbering, NoteBlock, NoteOrder, NotebookId, Time};
+use notebook_model::{
+    BlockId, ListNumbering, NoteBlock, NoteOrder, NotebookId, StoredSettings, Time,
+};
+use notebook_settings::Settings;
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
@@ -132,6 +135,8 @@ pub struct OpenLibrary {
     pub(crate) wanted_note_order: NoteOrder,
     pub(crate) remote_written: Option<crate::remote_changes::RemoteChangeAnswer>,
     pub(crate) searching: Searching,
+    pub(crate) stored_settings: Option<StoredSettings>,
+    pub(crate) settings: Option<Settings>,
 }
 
 impl OpenLibrary {
@@ -164,6 +169,8 @@ impl OpenLibrary {
             wanted_note_order: NoteOrder::Written,
             remote_written: None,
             searching: Searching::default(),
+            stored_settings: None,
+            settings: None,
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
@@ -439,19 +446,6 @@ impl OpenLibrary {
         };
         self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);
         true
-    }
-
-    /// The text size the person chose on this device, in whole pixels: the one changed last, saved or not, or the
-    /// one read from the library file when it opened. `None` until that read is taken in, and when the person never
-    /// changed it.
-    #[must_use]
-    pub fn text_size(&self) -> Option<u32> {
-        self.saving.text_size()
-    }
-
-    /// Records that the person chose `text_size` at `time`, to be saved a short delay after, as an edit is.
-    pub const fn change_text_size(&mut self, text_size: u32, time: Time) {
-        self.saving.note_text_size(text_size, time);
     }
 
     /// Whether the first loaded block is the first of the notebook.
