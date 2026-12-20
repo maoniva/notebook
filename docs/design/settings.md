@@ -110,7 +110,10 @@ A notebook may hold a value of every setting but `appearance_mode`.
   platform, so it comes from the host, as it does today.
 - **`note_date_format` is one pattern**, however it was chosen: a format of the menu is stored as its pattern, such as
   `EEEE, MMMM d, yyyy`, so a device that does not offer it shows it as a custom one. The pane shows the menu's entry
-  whose pattern is equal, and Custom otherwise (#707).
+  whose pattern is equal, and Custom otherwise (#707). The menu's patterns, in the spec's order: `MMMM d, yyyy`,
+  `EEEE, MMMM d, yyyy`, `EEE, MMM d, yyyy`, `MMM d, yyyy`, `d MMMM yyyy`, `M/d/yy` and `yyyy-MM-dd`. The last needs
+  `MM` and `dd`, a month and a day of two figures, so the codes read are the spec's eight and those two, and the key
+  to the codes lists all ten.
 - **The text size keys** step the text size by one pixel within its range, and the key for the default clears it.
   `TEXT_SIZES` and `TextSizeSteps` go.
 - **Phase 4.3's choices join this table** with the reach every device, held by the library: the provider, each
