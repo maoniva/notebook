@@ -343,8 +343,9 @@ Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create
   does a step whose Undo would leave a note with no block, as when a step let go of removed the note's other blocks.
   Every other step stays. So Undo after a blank note vanishes goes on to the latest step that can still be made.
 - **Redo stays.** When text was undone in the note, one Redo brings the note back with the text of the first step
-  undone there. A note made and left with nothing typed in it leaves no step, and what could be redone before it was
-  made can be redone again.
+  undone there. A deletion of the note that Redo would make after that step stays too, and one that Redo would make
+  first goes, since the note is no longer there to delete. A note made and left with nothing typed in it leaves no step,
+  and what could be redone before it was made can be redone again.
 - **Scrolled away.** The Swift app also removed a blank note that held the caret once it was scrolled wholly out of
   view for 150 ms while the text had no keyboard focus. That is not built yet (`docs/not-yet.md`).
 
@@ -374,7 +375,8 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   The note list goes on showing what it showed. Undo works with the keyboard's focus on the note list too
   ("Undo and Redo off the notebook view" in `docs/design/interface-model.md`). The blank note a notebook got in place of
   its only note vanishes when Undo brings that note back, and Redo gives it another. Deleting a blank note is no step,
-  and its undo steps go as those of one left blank do, since there is nothing in it to bring back.
+  and its undo steps go as those of one left blank do, since there is nothing in it to bring back. Nor is deleting a
+  note while nothing is selected, which no way to reach is known for (`docs/not-yet.md`).
 - **Recently Deleted is a mode of the note list**, the interface model's `NoteListShows`, entered from the note order
   menu's Recently Deleted, below its note orders and a section line. Entering it saves what is unsaved and reads the
   notebook's deleted notes, waiting for storage (`OpenLibrary::read_deleted_notes`); the open library keeps that list

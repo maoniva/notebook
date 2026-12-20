@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{HostRequest, HostTime};
+use notebook_editing::SelectionsOfDeletion;
 use notebook_editor::{Action, NamedAction, NoteListShows};
-use notebook_library::SelectionsOfDeletion;
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
     NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers,
@@ -85,10 +85,12 @@ impl NotebookShell {
     }
 
     pub(super) fn delete_note(&mut self, note: NoteId, time: HostTime) {
-        let before = self.selection_in_note();
+        let before = self.selection_with_its_notes();
         self.take_note_out(note, time, |shell, wall_time| {
+            let after = shell.selection_with_its_notes();
             let selections = before
-                .zip(shell.selection_in_note())
+                .or(after)
+                .zip(after.or(before))
                 .map(|(before, after)| SelectionsOfDeletion { before, after });
             shell.library.delete_note(note, selections, wall_time)
         });

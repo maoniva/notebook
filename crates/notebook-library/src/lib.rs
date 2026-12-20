@@ -31,7 +31,6 @@ mod taking_in;
 mod undoing;
 mod window_place;
 
-pub use deleted_notes::SelectionsOfDeletion;
 pub use note_copies::NoteCopy;
 pub use open_library::{LibraryError, OpenLibrary, OpenNotebook};
 pub use remote_changes::RemoteChangeTaken;

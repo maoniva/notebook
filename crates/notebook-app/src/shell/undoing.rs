@@ -1,25 +1,25 @@
 use host_contract::HostTime;
-use notebook_editing::{NoteDeletion, SelectionInNote, UndoOrRedo};
+use notebook_editing::{NoteDeletion, SelectionWithItsNotes, SelectionsOfDeletion, UndoOrRedo};
 use notebook_editor::Action;
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, Selection, TextPosition, Time};
-use notebook_store::{Direction, NotePart};
+use notebook_store::NotePart;
 
 use super::NotebookShell;
 use super::selection_reading::within_text;
 
 #[derive(Clone, Copy, Debug)]
 struct CaretCandidates {
-    of_step: SelectionInNote,
+    of_step: SelectionWithItsNotes,
     note_brought_back: Option<NoteId>,
-    before: Option<SelectionInNote>,
+    before: Option<SelectionWithItsNotes>,
     removed_note_place: Option<usize>,
 }
 
 impl NotebookShell {
     fn caret_candidates(
         &self,
-        of_step: SelectionInNote,
+        of_step: SelectionWithItsNotes,
         removed_note: Option<NoteId>,
         selection_before: Option<Selection>,
     ) -> CaretCandidates {
@@ -34,15 +34,15 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn selection_in_note(&self) -> Option<SelectionInNote> {
+    pub(super) fn selection_with_its_notes(&self) -> Option<SelectionWithItsNotes> {
         Some(self.with_its_notes(self.model.selection()?))
     }
 
-    fn with_its_notes(&self, selection: Selection) -> SelectionInNote {
-        SelectionInNote {
+    fn with_its_notes(&self, selection: Selection) -> SelectionWithItsNotes {
+        SelectionWithItsNotes {
             selection,
-            anchor_note: self.note_of_selection_head(selection.anchor.block),
-            head_note: self.note_of_selection_head(selection.head.block),
+            anchor_note: self.note_of_block(selection.anchor.block),
+            head_note: self.note_of_block(selection.head.block),
         }
     }
 
@@ -72,7 +72,7 @@ impl NotebookShell {
         let Some(patch) = patch.cloned() else {
             return;
         };
-        let of_step = SelectionInNote {
+        let of_step = SelectionWithItsNotes {
             selection: patch.selection,
             anchor_note: None,
             head_note,
@@ -92,8 +92,7 @@ impl NotebookShell {
     ) {
         let NoteDeletion {
             note,
-            before,
-            after,
+            selections: SelectionsOfDeletion { before, after },
         } = deletion;
         let wall_time = self.wall_time(time);
         let candidates = match undo_or_redo {
@@ -105,7 +104,6 @@ impl NotebookShell {
                 let kept = self.block_kept_on_screen();
                 if self.library.undo_note_deletion(kept, wall_time) {
                     self.put_note_in_view(note, time);
-                    self.save(time);
                 }
                 candidates
             }
@@ -141,8 +139,8 @@ impl NotebookShell {
         self.library.loaded_note_block(block).is_some()
     }
 
-    fn selection_still_there(&mut self, place: SelectionInNote) -> Option<Selection> {
-        let SelectionInNote {
+    fn selection_still_there(&mut self, place: SelectionWithItsNotes) -> Option<Selection> {
+        let SelectionWithItsNotes {
             selection,
             anchor_note,
             head_note,
@@ -156,7 +154,9 @@ impl NotebookShell {
             && !self.is_loaded(anchor)
             && let (Some(head_note), Some(anchor_note)) = (head_note, anchor_note)
         {
-            self.read_on_from_note_to(head_note, anchor_note);
+            self.wait_for_storage();
+            self.library.read_on_to_note(head_note, anchor_note);
+            self.take_in_read_note();
         }
         let within = |position: TextPosition| {
             let loaded = self.library.loaded_note_block(position.block)?;
@@ -191,26 +191,6 @@ impl NotebookShell {
         let first = self.library.loaded_run().blocks_of(note).next()?;
         let start = TextPosition::start_of(first.block.id());
         Some(Selection::caret(start))
-    }
-
-    fn read_on_from_note_to(&mut self, from: NoteId, to: NoteId) {
-        let Some(notes) = self.library.notebook().map(|notebook| &notebook.notes) else {
-            return;
-        };
-        let place_of = |note| notes.iter().position(|held| held.id == note);
-        let (Some(from), Some(to)) = (place_of(from), place_of(to)) else {
-            return;
-        };
-        let (direction, between) = if to < from {
-            (Direction::Backward, to..=from)
-        } else {
-            (Direction::Forward, from..=to)
-        };
-        let count: u64 = notes[between].iter().map(|note| note.block_count).sum();
-        self.wait_for_storage();
-        self.library
-            .read_more(direction, u32::try_from(count).unwrap_or(u32::MAX));
-        self.take_in_read_note();
     }
 
     fn read_note_unless_loaded(&mut self, note: NoteId, part: NotePart) -> Option<()> {

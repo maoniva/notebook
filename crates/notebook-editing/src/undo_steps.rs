@@ -315,8 +315,8 @@ impl UndoSteps {
     /// to redo, that meets a step let go of, since it was recorded on what that step changed: both change the same
     /// block, one puts a block where the other left one, or one changes a note the other adds or removes. A step that
     /// would leave a note with no block goes too, as when a step let go of removed the note's other blocks. Every other
-    /// step is still whole, and stays. `note_block_counts` says how many blocks each note the steps can reach holds: those in the
-    /// notebook, and those one of the steps moved to Recently Deleted.
+    /// step is still whole, and stays. `note_block_counts` says how many blocks each note the steps can reach holds:
+    /// those in the notebook, and those one of the steps moved to Recently Deleted.
     pub fn forget_note(&mut self, note: NoteId, note_block_counts: &HashMap<NoteId, u64>) {
         self.forget_notes(&[note], note_block_counts);
     }
@@ -348,8 +348,8 @@ impl UndoSteps {
     ///
     /// Every step to redo stays but one: the first that changes the note now also brings it back, so one Redo gives
     /// back the note with the text that was undone, and a later one that deletes it can still be made. When the first
-    /// deletes the note, that step goes, as there is no longer a note to delete. A note made by the latest step with nothing to redo in it leaves no step,
-    /// and the steps that could be redone before it was made are back.
+    /// deletes the note, that step goes, as there is no longer a note to delete. A note made by the latest step with
+    /// nothing to redo in it leaves no step, and the steps that could be redone before it was made are back.
     pub fn leave_blank_note(
         &mut self,
         note: NoteId,
@@ -368,7 +368,7 @@ impl UndoSteps {
                 .iter()
                 .rposition(|step| step.notes().contains(&note));
             match soonest {
-                Some(place) if waiting[place].note_deleted().is_some() => {
+                Some(place) if waiting[place].note_deleted() == Some(note) => {
                     waiting.remove(place);
                 }
                 Some(place) => waiting[place] = brings_back.joined(&waiting[place]),
@@ -422,8 +422,8 @@ impl UndoSteps {
     /// steps had moved it, only that step goes, as [`UndoSteps::forget_note_deletion`] lets it go. So does each step
     /// that would leave a note with no block, as when the change removed the note's other blocks. `note_block_counts`
     /// says how many blocks each note holds after the change, as for [`UndoSteps::forget_note`]. The steps to redo that
-    /// come back if the latest step is cancelled go by what each note would hold without that step, and all go when that
-    /// step does.
+    /// come back if the latest step is cancelled go by what each note would hold without that step, and all go when
+    /// that step does.
     pub fn cut_at_remote_change(
         &mut self,
         written: &[WrittenBlock<'_>],

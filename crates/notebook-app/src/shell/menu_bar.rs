@@ -50,11 +50,11 @@ struct StepsTheMenuBarOffers {
 }
 
 impl StepsTheMenuBarOffers {
-    const fn offer(self, action: NamedAction) -> bool {
+    const fn enabled(self, action: NamedAction) -> Option<MenuBarItemEnabled> {
         match action {
-            NamedAction::Undo => self.to_undo,
-            NamedAction::Redo => self.to_redo,
-            _ => false,
+            NamedAction::Undo => Some(always_if(self.to_undo)),
+            NamedAction::Redo => Some(always_if(self.to_redo)),
+            _ => None,
         }
     }
 }
@@ -219,7 +219,6 @@ impl MenuBarEditMenuActsOn {
                 has_characters_selected,
                 steps,
             } => match action {
-                NamedAction::Undo | NamedAction::Redo => always_if(steps.offer(action)),
                 NamedAction::Cut | NamedAction::Copy | NamedAction::CopyAsMarkdown => {
                     always_if(has_characters_selected)
                 }
@@ -231,7 +230,7 @@ impl MenuBarEditMenuActsOn {
                 }
                 NamedAction::StartSearch => MenuBarItemEnabled::Always,
                 NamedAction::SelectAll => always_if(has_caret_or_selection),
-                _ => MenuBarItemEnabled::Never,
+                _ => steps.enabled(action).unwrap_or(MenuBarItemEnabled::Never),
             },
             Self::TextField {
                 has_characters_selected,
@@ -246,10 +245,9 @@ impl MenuBarEditMenuActsOn {
                 _ => MenuBarItemEnabled::Never,
             },
             Self::DialogWithNoFieldFocused => MenuBarItemEnabled::Never,
-            Self::AnotherControlFocused(steps) => match action {
-                NamedAction::Undo | NamedAction::Redo => always_if(steps.offer(action)),
-                _ => always_if(action.applies_while_another_control_has_the_focus()),
-            },
+            Self::AnotherControlFocused(steps) => steps
+                .enabled(action)
+                .unwrap_or_else(|| always_if(action.applies_while_another_control_has_the_focus())),
         }
     }
 }

@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use notebook_editing::{
-    NoteDeletion, NotesGoneOrCome, Patch, PlannedEdit, SelectionInNote, StepJoining, UndoSteps,
-    WrittenBlock,
+    NoteDeletion, NotesGoneOrCome, Patch, PlannedEdit, SelectionWithItsNotes, SelectionsOfDeletion,
+    StepJoining, UndoSteps, WrittenBlock,
 };
 use notebook_model::{BlockId, NoteBlock};
 
@@ -204,15 +204,17 @@ fn a_character_whose_step_two_joined_steps_that_cancel_out_exposed_can_be_undone
 }
 
 fn note_2_deleted() -> NoteDeletion {
-    let in_note_1 = SelectionInNote {
+    let in_note_1 = SelectionWithItsNotes {
         selection: caret(1, "a", 1),
         anchor_note: Some(note(1)),
         head_note: Some(note(1)),
     };
     NoteDeletion {
         note: note(2),
-        before: in_note_1,
-        after: in_note_1,
+        selections: SelectionsOfDeletion {
+            before: in_note_1,
+            after: in_note_1,
+        },
     }
 }
 

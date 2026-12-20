@@ -334,11 +334,14 @@ list comes back from there. The focus stays where it was.
 
 **Where Undo leaves the caret.** Undo and Redo put back the step's selection, whose note the app reads when it is not
 loaded: an undo step keeps the note its selection was in before it (`UndoStep::note_before`), and tells the one it is in
-after it (`UndoStep::note_after`). When the block is gone,
-as with a blank note that was left or a note another device removed, the app (`shell/undoing.rs`) puts the caret at the
-start of the block's note, or leaves the selection where it was before the Undo, or puts the caret beside the note the
-step removed, or at the start of the first note when it removed none, in that order, so that the caret is always in a
-note that is there (#692).
+after it (`UndoStep::note_after`). The step of a note's deletion keeps the notes of both ends of its selections
+(`SelectionsOfDeletion`), and the app reads the blocks between them, so that a selection across notes comes back
+whole. When the block is gone, as with a blank note that was left or a note another device removed, the app
+(`shell/undoing.rs`) puts the caret at the start of the block's note, or at the start of the note that Undo of a
+deletion brings back, or leaves the selection where it was before the Undo, or puts the caret beside the note the step
+removed, or at the start of the first note when it removed none, in that order, so that the caret is always in a note
+that is there (#692). The note brought back comes before the selection from before the Undo because that
+selection can be in the blank note the notebook got meanwhile, which vanishes with the Undo (#693).
 
 Every named action but the moves of the notebook's ends, new note, undo, redo, text size and cancel first reads
 `Selection` when the selection's blocks were let go of, as `acts_on_selection` says today.

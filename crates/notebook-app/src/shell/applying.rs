@@ -297,7 +297,7 @@ impl NotebookShell {
         match change {
             ContentChange::Edit { planned, joining } => {
                 let patch = planned.patch.clone();
-                let note_before = self.note_of_selection_head(planned.inverse.selection.head.block);
+                let note_before = self.note_of_block(planned.inverse.selection.head.block);
                 self.apply_with_layout(&patch, |library, time| {
                     library.apply_edit(planned, joining, note_before, time);
                 });

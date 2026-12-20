@@ -29,16 +29,23 @@ impl UndoOrRedo {
 pub struct NoteDeletion {
     /// The note.
     pub note: NoteId,
+    /// The selections the step puts back.
+    pub selections: SelectionsOfDeletion,
+}
+
+/// The selections an undo step that deletes a note puts back, by Undo and by Redo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SelectionsOfDeletion {
     /// The selection from before the deletion, with the notes it was in.
-    pub before: SelectionInNote,
+    pub before: SelectionWithItsNotes,
     /// The selection after it, with the notes it is in.
-    pub after: SelectionInNote,
+    pub after: SelectionWithItsNotes,
 }
 
 /// A selection, with the notes its ends are in when they are known, so that their blocks can be read once they are
 /// no longer loaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SelectionInNote {
+pub struct SelectionWithItsNotes {
     /// The selection.
     pub selection: Selection,
     /// The note of its anchor.
@@ -64,10 +71,11 @@ pub struct UndoStep {
 
 impl UndoStep {
     pub(crate) const fn of_note_deletion(deletion: NoteDeletion) -> Self {
+        let SelectionsOfDeletion { before, after } = deletion.selections;
         Self {
-            patch: Patch::unchanged(deletion.after.selection),
-            inverse: Patch::unchanged(deletion.before.selection),
-            note_before: deletion.before.head_note,
+            patch: Patch::unchanged(after.selection),
+            inverse: Patch::unchanged(before.selection),
+            note_before: before.head_note,
             note_deletion: Some(deletion),
         }
     }
@@ -164,7 +172,7 @@ impl UndoStep {
     #[must_use]
     pub fn note_after(&self) -> Option<NoteId> {
         if let Some(deletion) = self.note_deletion {
-            return deletion.after.head_note;
+            return deletion.selections.after.head_note;
         }
         let head = self.patch.selection.head.block;
         let stays = head == self.inverse.selection.head.block;

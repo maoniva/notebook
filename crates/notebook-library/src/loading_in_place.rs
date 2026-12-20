@@ -1,3 +1,5 @@
+use std::cmp::Ordering;
+
 use notebook_model::{BlockId, NoteBlock, NoteId};
 use notebook_store::{
     BlocksAround, BlocksRead, Direction, NotePart, NoteRequest, PlaceRequest, StorageRequest,
@@ -95,6 +97,27 @@ impl OpenLibrary {
         if read.contains(&Direction::Forward) {
             self.unload(Direction::Forward, beyond_after, kept);
         }
+    }
+
+    /// Asks for the blocks beyond the loaded ones that lie between `from`, a note they hold, and the end of `to`
+    /// furthest from it. Unsaved changes are sent to be saved first, so the read finds no note that has left the
+    /// notebook. Does nothing when the two are one note or the notebook does not hold both.
+    pub fn read_on_to_note(&mut self, from: NoteId, to: NoteId) {
+        let Some(notes) = self.notebook.as_ref().map(|notebook| &notebook.notes) else {
+            return;
+        };
+        let place_of = |note| notes.iter().position(|held| held.id == note);
+        let (Some(from), Some(to)) = (place_of(from), place_of(to)) else {
+            return;
+        };
+        let (direction, between) = match to.cmp(&from) {
+            Ordering::Less => (Direction::Backward, to..=from),
+            Ordering::Equal => return,
+            Ordering::Greater => (Direction::Forward, from..=to),
+        };
+        let count: u64 = notes[between].iter().map(|note| note.block_count).sum();
+        self.send_unsaved_save();
+        self.read_more(direction, u32::try_from(count).unwrap_or(u32::MAX));
     }
 
     pub(crate) fn send_unsaved_save(&mut self) {

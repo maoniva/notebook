@@ -38,7 +38,8 @@ impl StepsLetGo {
     }
 
     /// For the steps to undo or to redo once `notes` are out of their reach, gone or come without a step that brings
-    /// them back, when `note_block_counts` says how many blocks each note holds, as [`StepsLetGo::with_note_block_counts`] takes them.
+    /// them back, when `note_block_counts` says how many blocks each note holds, as
+    /// [`StepsLetGo::with_note_block_counts`] takes them.
     pub fn once_out_of_reach(
         notes: &[NoteId],
         undo_or_redo: UndoOrRedo,
@@ -50,9 +51,9 @@ impl StepsLetGo {
         }
     }
 
-    /// For the steps to redo that come back if `latest`, the latest undo step, is cancelled, once `notes` are out of reach. `note_block_counts` says
-    /// how many blocks each note holds now, with `latest` made. `latest` must be a step kept by those counts, one that
-    /// leaves no note without a block when it is undone.
+    /// For the steps to redo that come back if `latest`, the latest undo step, is cancelled, once `notes` are out of
+    /// reach. `note_block_counts` says how many blocks each note holds now, with `latest` made. `latest` must be a step
+    /// kept by those counts, one that leaves no note without a block when it is undone.
     pub fn to_redo_once_cancelled(
         latest: &UndoStep,
         notes: &[NoteId],
