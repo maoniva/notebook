@@ -171,7 +171,7 @@ impl<A: App> DrivenWindow<A> {
     }
 
     /// The state last sent to the app.
-    pub const fn state(&self) -> HostState {
+    pub const fn state(&self) -> &HostState {
         self.parts.host.state()
     }
 

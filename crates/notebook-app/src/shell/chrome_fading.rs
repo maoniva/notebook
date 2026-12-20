@@ -182,7 +182,7 @@ impl NotebookShell {
                 SidebarSide::Right => places.right.shown,
             }),
             ChromeRegion::SidebarButton(sidebar) => Some(panels.button_place(side_of(sidebar))),
-            ChromeRegion::WindowChrome => self.host_state?.area.window_buttons,
+            ChromeRegion::WindowChrome => self.host_state.as_ref()?.area.window_buttons,
         }
     }
 }

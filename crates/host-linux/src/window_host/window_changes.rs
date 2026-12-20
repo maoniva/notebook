@@ -33,6 +33,6 @@ impl<A: App> WindowHost<A> {
             return;
         }
         self.state.abilities.window_growth = growth;
-        self.deliver(now, HostEventKind::StateChanged(self.state));
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
     }
 }

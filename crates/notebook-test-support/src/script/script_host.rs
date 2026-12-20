@@ -38,7 +38,7 @@ pub trait ScriptHost {
     }
 
     /// The state last sent to the app.
-    fn state(&self) -> HostState;
+    fn state(&self) -> &HostState;
 
     /// The screen refreshes: draws and presents a frame if the app asked for one since the last, and says whether
     /// it did.

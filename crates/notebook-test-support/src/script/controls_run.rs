@@ -139,7 +139,7 @@ impl ControlsRun {
                 return Ok(());
             }
             InputStep::AppArea(size) => {
-                let mut state = self.host.state();
+                let mut state = self.host.state().clone();
                 state.area.size = *size;
                 self.host.set_state(state)
             }

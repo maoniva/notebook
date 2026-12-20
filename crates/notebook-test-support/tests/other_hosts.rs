@@ -97,7 +97,7 @@ impl ScriptHost for WatchedHost {
         ScriptHost::selection_rects_answered(&mut self.host)
     }
 
-    fn state(&self) -> HostState {
+    fn state(&self) -> &HostState {
         self.host.state()
     }
 

@@ -14,7 +14,7 @@ impl CoveredTopValue {
     pub(super) fn of(host: HostValues) -> Self {
         Self {
             fade: derived("covered top fade", move || {
-                CoveredTopFade::where_covered(host.state.get()?)
+                CoveredTopFade::where_covered(&host.state.get()?)
             }),
         }
     }

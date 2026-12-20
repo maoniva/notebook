@@ -21,7 +21,7 @@ impl NotebookShell {
     }
 
     fn action_of_key(&self, key: &KeyEvent) -> Option<NamedAction> {
-        action_for_key(key, self.host_state?.abilities.key_conventions)
+        action_for_key(key, self.host_state.as_ref()?.abilities.key_conventions)
     }
 
     pub(crate) fn action_of_key_off_the_notebook_view(
@@ -123,7 +123,8 @@ impl NotebookShell {
         &self,
         use_blocks: impl FnOnce(&[CaretBlock<'_>]) -> T,
     ) -> Option<T> {
-        let text_left = geometry::pixels_from_whole(self.picture(self.host_state?).text_left);
+        let text_left =
+            geometry::pixels_from_whole(self.picture(self.host_state.as_ref()?).text_left);
         let blocks = caret_blocks(&self.library, &self.layouts, text_left);
         Some(use_blocks(&blocks))
     }

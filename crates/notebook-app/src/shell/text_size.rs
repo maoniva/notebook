@@ -51,7 +51,7 @@ impl NotebookShell {
         self.model = InterfaceModel::new(nearest, text_size_steps(nearest));
     }
 
-    pub(super) fn default_text_size_on(&self, state: HostState) -> u16 {
+    pub(super) fn default_text_size_on(&self, state: &HostState) -> u16 {
         self.chosen_default_text_size
             .unwrap_or_else(|| nearest_text_size(u32::from(state.preferences.body_text_size)))
     }
@@ -106,7 +106,7 @@ impl NotebookShell {
                 view,
                 &self.layouts,
                 selection.head,
-                self.picture(self.host_state?),
+                self.picture(self.host_state.as_ref()?),
             )?;
             Some(selection.head.block)
         });

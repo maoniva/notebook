@@ -11,7 +11,7 @@ use super::NotebookShell;
 
 impl NotebookShell {
     pub(super) fn make_notebook_switcher(&mut self) {
-        if let Some(state) = self.host_state {
+        if let Some(state) = &self.host_state {
             self.sidebars.notebook_switcher = Some(NotebookSwitcher::new(
                 super::toolbar::theme_for(state).for_pointer(state.abilities.primary_pointer),
             ));
@@ -19,7 +19,7 @@ impl NotebookShell {
     }
 
     pub(super) fn place_notebook_switcher(&mut self, place: Option<interface_kit::SidebarPlace>) {
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return;
         };
         let search_answer = self

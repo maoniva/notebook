@@ -3,7 +3,7 @@ use std::sync::Arc;
 /// Where the person is, as the platform's zone data gives it from 1970 to 2100: the offset from UTC at the start of
 /// 1970 and each time it changes after.
 ///
-/// The changes are shared, so a clone allocates nothing.
+/// The changes are shared, so a clone does not copy them.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TimeZoneOffsets {
     /// The offset from UTC at the start of 1970, in seconds, east of UTC above zero.

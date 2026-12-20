@@ -18,7 +18,7 @@ pub struct StripListFades {
 
 impl StripListFades {
     /// The fades over the note list on `strip` in `state`, or `None` while the notes sidebar shows none of it.
-    pub fn over_list_on(strip: PanesPlace, state: HostState) -> Option<Self> {
+    pub fn over_list_on(strip: PanesPlace, state: &HostState) -> Option<Self> {
         let place = strip_sidebar_places(strip).left;
         if !place.shows() {
             return None;

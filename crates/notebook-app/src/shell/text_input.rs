@@ -216,7 +216,7 @@ impl NotebookShell {
 
     fn rect_at(&self, position: TextPosition) -> Option<Rect> {
         let view = self.view.as_ref()?;
-        let picture = self.bounced_picture(self.host_state?);
+        let picture = self.bounced_picture(self.host_state.as_ref()?);
         caret_rect_where_laid_out(view, &self.layouts, position, picture)
     }
 
@@ -317,6 +317,7 @@ impl TextInputDocument for NotebookShell {
         hit.unwrap_or_else(|| {
             let middle = self
                 .host_state
+                .as_ref()
                 .map_or(0.0, |state| state.area.size.height / 2.0);
             if point.y < middle {
                 InputOffset(0)

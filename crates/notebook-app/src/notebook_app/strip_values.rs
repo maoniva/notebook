@@ -23,12 +23,14 @@ impl StripValues {
         Self {
             place,
             holds_sidebars,
-            paper: derived("strip paper", move || state_on_strip().map(paper)),
+            paper: derived("strip paper", move || state_on_strip().as_ref().map(paper)),
             list_fades: derived("strip list fades", move || {
-                StripListFades::over_list_on(place, state_on_strip()?)
+                StripListFades::over_list_on(place, &state_on_strip()?)
             }),
             bottom_fade: derived("strip bottom fade", move || {
-                state_on_strip().map(StripBottomFade::over_notebook_view)
+                state_on_strip()
+                    .as_ref()
+                    .map(StripBottomFade::over_notebook_view)
             }),
         }
     }

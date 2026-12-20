@@ -21,7 +21,7 @@ use super::clipboard::formats_pasted;
 use crate::caret_placing::NotesShift;
 use coming_and_going::ComingAndGoing;
 
-pub(super) fn toolbar_width(state: HostState) -> f32 {
+pub(super) fn toolbar_width(state: &HostState) -> f32 {
     width_for_toolbar(&input_room(state), state.abilities.primary_pointer)
 }
 
@@ -49,7 +49,7 @@ pub struct DrawnToolbarControl {
 }
 
 impl NotebookShell {
-    pub(super) fn open_toolbar(&mut self, state: HostState) {
+    pub(super) fn open_toolbar(&mut self, state: &HostState) {
         self.toolbar.toolbar = Some(Toolbar::new(
             &mut self.fonts,
             theme_for(state),
@@ -76,6 +76,7 @@ impl NotebookShell {
     fn check_clipboard_for_toolbar(&mut self) {
         let finger = self
             .host_state
+            .as_ref()
             .is_some_and(|state| state.abilities.primary_pointer == PointerKind::Finger);
         if !finger || self.toolbar.clipboard_check.is_some() {
             return;
@@ -194,7 +195,7 @@ impl NotebookShell {
                 .is_some_and(|toolbar| toolbar.contains(point))
     }
 
-    pub(super) fn place_toolbar_for_frame(&mut self, state: HostState, shift: NotesShift) {
+    pub(super) fn place_toolbar_for_frame(&mut self, state: &HostState, shift: NotesShift) {
         let mut shown = std::mem::take(&mut self.toolbar);
         let wanted = self.model.toolbar() == ToolbarShowing::Shown;
         if let Some(toolbar) = shown.toolbar.as_mut() {
@@ -225,7 +226,7 @@ impl NotebookShell {
         self.toolbar.placed = false;
     }
 
-    pub(super) fn toolbar_reach_below_caret(&mut self, state: HostState) -> u32 {
+    pub(super) fn toolbar_reach_below_caret(&mut self, state: &HostState) -> u32 {
         let Some(toolbar) = self.toolbar.toolbar.as_mut() else {
             return 0;
         };
@@ -242,7 +243,7 @@ impl NotebookShell {
 
     fn place_toolbar(
         &mut self,
-        state: HostState,
+        state: &HostState,
         shown: &mut ShownToolbar,
         shift: NotesShift,
     ) -> Option<()> {
@@ -334,16 +335,20 @@ impl NotebookShell {
     fn block_top_on_screen(&self, block: BlockId) -> Option<f32> {
         let view = self.view.as_ref()?;
         let placed = view.placed(block)?;
-        let shift = self.host_state.map_or_else(NotesShift::default, |state| {
-            NotesShift::of(self.bounced_picture(state))
-        });
+        let shift = self
+            .host_state
+            .as_ref()
+            .map_or_else(NotesShift::default, |state| {
+                NotesShift::of(self.bounced_picture(state))
+            });
         Some(shift.on_screen(view.distance_below_viewport_top(placed.block_top)))
     }
 
     fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {
         let block_top = self.block_top_on_screen(position.block)?;
         let rect = self.layouts.get(&position.block)?.caret_rect(position);
-        let text_left = geometry::pixels_from_whole(self.picture(self.host_state?).text_left);
+        let text_left =
+            geometry::pixels_from_whole(self.picture(self.host_state.as_ref()?).text_left);
         Some(Rect::new(
             Point::new(rect.origin.x + text_left, rect.origin.y + block_top),
             rect.size,
@@ -367,7 +372,7 @@ impl NotebookShell {
                 Size::new(right - start.origin.x, bottom - start.origin.y),
             ));
         }
-        let picture = self.picture(self.host_state?);
+        let picture = self.picture(self.host_state.as_ref()?);
         Some(Rect::new(
             Point::new(
                 geometry::pixels_from_whole(picture.text_left),
@@ -378,20 +383,20 @@ impl NotebookShell {
     }
 }
 
-const fn bar_motion_for(state: HostState) -> BarMotion {
+const fn bar_motion_for(state: &HostState) -> BarMotion {
     theme_for(state)
         .for_pointer(state.abilities.primary_pointer)
         .bar_motion
 }
 
-pub(super) const fn theme_for(state: HostState) -> Theme {
+pub(super) const fn theme_for(state: &HostState) -> Theme {
     match state.preferences.appearance {
         Appearance::Light => Theme::LIGHT,
         Appearance::Dark => Theme::DARK,
     }
 }
 
-const fn input_room(state: HostState) -> ToolbarRoom {
+const fn input_room(state: &HostState) -> ToolbarRoom {
     ToolbarRoom {
         area: state.area.size,
         covered: state.area.covered,

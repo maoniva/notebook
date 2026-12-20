@@ -60,6 +60,7 @@ impl NotebookShell {
     pub(super) fn close_engine_where_no_secrets_are_kept(&mut self) {
         let keeps_no_secrets = self
             .host_state
+            .as_ref()
             .is_some_and(|state| state.abilities.secrets == Secrets::Unavailable);
         if keeps_no_secrets {
             self.tell_engine(ToEngine::Close);

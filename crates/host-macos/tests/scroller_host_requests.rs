@@ -34,13 +34,16 @@ const WINDOW: ViewSize = ViewSize {
     },
 };
 
-const FALLBACK_PREFERENCES: Preferences = Preferences {
-    appearance: Appearance::Light,
-    double_click_interval: Duration::from_millis(500),
-    caret_blink_interval: Some(Duration::from_millis(500)),
-    reduce_motion: false,
-    body_text_size: 13,
-};
+fn fallback_preferences() -> Preferences {
+    Preferences {
+        appearance: Appearance::Light,
+        double_click_interval: Duration::from_millis(500),
+        caret_blink_interval: Some(Duration::from_millis(500)),
+        reduce_motion: false,
+        body_text_size: 13,
+        time_zone: host_contract::TimeZoneOffsets::utc(),
+    }
+}
 
 fn asking(
     requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
@@ -50,7 +53,7 @@ fn asking(
         StartingState {
             view: WINDOW,
             abilities: MACOS_ABILITIES,
-            preferences: FALLBACK_PREFERENCES,
+            preferences: fallback_preferences(),
             window_focused: false,
         },
         AT_START,
