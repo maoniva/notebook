@@ -28,6 +28,7 @@ pub use kit_app::{KitApp, KitParts};
 pub use layer::{GroupNumbers, LayerKind};
 pub use leaf::with_kit_fonts;
 pub use leaf::{DrawContext, Leaf, TextLook};
+pub use leaf::{draw_line, lay_out_line, line_size};
 pub use leaf_context::LeafContext;
 pub use leaf_shared_state::LeafSharedState;
 pub use list::{ListLook, ListRooms, ListRows, RowGlide, RowReveal, list};

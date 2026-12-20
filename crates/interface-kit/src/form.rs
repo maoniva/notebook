@@ -1,76 +1,87 @@
 use drawing::DisplayList;
-use geometry::{Insets, Point, Size, pixels_from_whole_u32};
+use geometry::{Insets, Point, Size};
 use host_contract::HostState;
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
-use text_layout::{Paragraph, ParagraphLayout, TextColours};
+use text_layout::ParagraphLayout;
 
 use crate::describing::Role;
 use crate::theme::Theme;
 use crate::view_tree::{
-    Alignment, Children, DrawContext, Leaf, Length, Placing, Style, View, column, leaf, row,
-    with_kit_fonts,
+    Alignment, Children, DrawContext, Leaf, Length, Placing, Style, TextLook, View, column, leaf,
+    row,
 };
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum FormWordsKind {
-    GroupTitle,
-    RowLabel,
-}
+use crate::view_tree::{draw_line, lay_out_line, line_size};
 
 struct FormWords {
     laid_out: Derived<ParagraphLayout>,
-    theme: Reactive<Theme>,
-    kind: FormWordsKind,
+    look: Derived<TextLook>,
 }
 
 impl FormWords {
-    fn new(words: String, kind: FormWordsKind, theme: Reactive<Theme>) -> Self {
+    fn new(words: String, look: fn(&Theme) -> TextLook, theme: Reactive<Theme>) -> Self {
+        let look = derived_for_kit("form words look", move || theme.with(look));
         Self {
             laid_out: derived_for_kit("form words layout", move || {
-                let paragraph = theme.with(|theme| match kind {
-                    FormWordsKind::GroupTitle => theme.sizes.words,
-                    FormWordsKind::RowLabel => theme.sizes.label,
-                });
-                with_kit_fonts(|fonts| {
-                    fonts.lay_out_paragraph(Paragraph::plain(&words, paragraph), u16::MAX)
-                })
+                look.with(|look| lay_out_line(&words, look.paragraph))
             }),
-            theme,
-            kind,
+            look,
         }
     }
 }
 
 impl<A> Leaf<A> for FormWords {
     fn measure(&self) -> Size {
-        self.laid_out.with(|layout| {
-            Size::new(
-                layout.width().ceil(),
-                pixels_from_whole_u32(layout.height()),
-            )
-        })
+        self.laid_out.with(line_size)
     }
 
     fn draw(&self, _: &DrawContext, display_list: &mut DisplayList) {
-        let ink = self.theme.with(|theme| match self.kind {
-            FormWordsKind::GroupTitle => theme.secondary_ink,
-            FormWordsKind::RowLabel => theme.ink,
-        });
-        let colours = TextColours {
-            ink,
-            highlight: ink,
-        };
+        let ink = self.look.with(|look| look.ink);
         self.laid_out
-            .with(|layout| layout.draw(Point::new(0.0, 0.0), colours, display_list));
+            .with(|layout| draw_line(layout, ink, display_list));
     }
+}
+
+const fn group_title_look(theme: &Theme) -> TextLook {
+    TextLook {
+        paragraph: theme.sizes.words,
+        ink: theme.secondary_ink,
+    }
+}
+
+const fn row_label_look(theme: &Theme) -> TextLook {
+    TextLook {
+        paragraph: theme.sizes.label,
+        ink: theme.ink,
+    }
+}
+
+fn form_words<A>(words: &str, look: fn(&Theme) -> TextLook, theme: Reactive<Theme>) -> View<A> {
+    leaf("form words", FormWords::new(words.to_owned(), look, theme))
+}
+
+struct ThemeFollower {
+    theme: Reactive<Theme>,
+}
+
+impl<A> Leaf<A> for ThemeFollower {
+    fn measure(&self) -> Size {
+        Size::new(0.0, 0.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
 
     fn follow_host(&self, state: &HostState) {
         self.theme.set(Theme::for_host(state));
     }
 }
 
-fn form_words<A>(words: &str, kind: FormWordsKind, theme: Reactive<Theme>) -> View<A> {
-    leaf("form words", FormWords::new(words.to_owned(), kind, theme))
+fn host_theme_follower<A>(theme: Reactive<Theme>) -> View<A> {
+    leaf("host theme follower", ThemeFollower { theme }).style(Style {
+        placing: Placing::At(Point::new(0.0, 0.0)),
+        width: Length::Fixed(0.0),
+        height: Length::Fixed(0.0),
+        ..Style::COLUMN
+    })
 }
 
 fn side_room(theme: &Theme) -> f32 {
@@ -133,30 +144,32 @@ pub fn form<A>(groups: impl Children<A>) -> View<A> {
 
 /// A group of a form: its title above its rows, each a [`form_row`] or a [`form_row_across`].
 ///
-/// It is described as a group labelled by its title and named by it, so that no other view of the app is named
-/// `title`. A row that shows only while a property is true is a [`crate::shown_when`] that sets up one,
-/// which takes no room and is not described while hidden.
+/// It is described as a group labelled by its title. Its view is named by the title, since a control's id is its
+/// view's name, so no other described view of the app takes the title as its name. A row that shows only while a
+/// property is true is a [`crate::shown_when`] that sets up one, which takes no room and is not described while
+/// hidden.
 #[must_use]
 pub fn form_group<A>(title: &'static str, rows: impl Children<A>) -> View<A> {
     let theme = Reactive::new_for_kit("form group theme", Theme::LIGHT);
-    let title_view = column((form_words(title, FormWordsKind::GroupTitle, theme),))
-        .style_from(theme, title_style);
-    let mut children = vec![title_view];
+    let title_view =
+        column((form_words(title, group_title_look, theme),)).style_from(theme, title_style);
+    let mut children = vec![host_theme_follower(theme), title_view];
     children.extend(rows.into_views());
     column(children).named(title).describe(Role::Group, title)
 }
 
 /// A row of a form: `label` at the leading side and `view` at the trailing side.
 ///
-/// The label is described as words and named by them, so that no other view of the app is named `label`. The row is a
-/// line
-/// [`crate::ControlSizes::form_row_height`] tall with [`crate::ControlSizes::form_side_room`] at each side. A view
-/// that does not fit beside its label goes below it, at the leading side.
+/// The label is described as words. Its view is named by them, since a control's id is its view's name, so no other
+/// described view of the app takes the label as its name. The row is a line [`crate::ControlSizes::form_row_height`]
+/// tall with [`crate::ControlSizes::form_side_room`] at each side. A view that does not fit beside its label goes
+/// below it, at the leading side, and a label wider than the room runs past it (`docs/not-yet.md`).
 #[must_use]
 pub fn form_row<A>(label: &'static str, view: View<A>) -> View<A> {
     let theme = Reactive::new_for_kit("form row theme", Theme::LIGHT);
     row((
-        column((form_words(label, FormWordsKind::RowLabel, theme)
+        host_theme_follower(theme),
+        column((form_words(label, row_label_look, theme)
             .named(label)
             .describe(Role::Text, label),))
         .style_from(theme, label_line_style),
@@ -169,15 +182,6 @@ pub fn form_row<A>(label: &'static str, view: View<A>) -> View<A> {
 /// such as a slider.
 #[must_use]
 pub fn form_row_across<A>(view: View<A>) -> View<A> {
-    let theme = Reactive::new_for_kit("form row theme", Theme::LIGHT);
-    column((
-        form_words("", FormWordsKind::RowLabel, theme).style(Style {
-            placing: Placing::At(Point::new(0.0, 0.0)),
-            width: Length::Fixed(0.0),
-            height: Length::Fixed(0.0),
-            ..Style::COLUMN
-        }),
-        view,
-    ))
-    .style_from(theme, row_across_style)
+    let theme = Reactive::new_for_kit("form row across theme", Theme::LIGHT);
+    column((host_theme_follower(theme), view)).style_from(theme, row_across_style)
 }

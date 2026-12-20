@@ -1482,9 +1482,10 @@ four functions on the kit's views, in `form.rs`:
 - `form_row_across(view)`, one view as wide as the row between the side rooms, centred on a line as tall as a row.
 
 The sizes are the theme's `form_row_height`, 36 / 48, `form_side_room`, 16 / 20, `form_label_gap`, 8, and
-`form_title_gap`, 4, mouse / finger. Views that are not leaves cannot read the host, so the words of a group's title
-and of each row's label are a leaf that follows the host's theme and hands it to its group or row through a reactive
-value their styles are read from; a row across holds such a leaf with no words, laid out at its corner with no size.
+`form_title_gap`, 4, mouse / finger. Views that are not leaves cannot read the host, so each group and row holds a leaf
+with no size, laid out at its corner, that follows the host's theme and hands it through a reactive value to the
+group's or row's styles and to the words of its title or label. Those words share their layout, measure and drawing
+with the kit's `text` view (`view_tree/leaf.rs`), at a look read from the theme.
 
 A row that shows only while a property is true is a `shown_when` that sets up a `form_row`: hidden, it takes no room
 and is not described. The form keeps no focus of its own: its rows' views are views of the tree, so they take events,

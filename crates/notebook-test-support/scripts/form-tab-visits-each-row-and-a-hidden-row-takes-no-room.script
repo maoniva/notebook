@@ -36,9 +36,16 @@ press key shift tab
 expect focus on text field "Nickname"
 press key shift tab
 expect focus on button "Hide Nickname"
+press key shift tab
+expect focus on text field "Name"
 press key tab
+expect focus on button "Hide Nickname"
+press key tab
+expect focus on text field "Nickname"
 press key tab
 expect focus on button "Wide"
+press key tab
+expect focus on button "Across"
 
 click button "Hide Nickname"
 refresh

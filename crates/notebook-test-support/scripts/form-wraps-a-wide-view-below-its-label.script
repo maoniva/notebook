@@ -1,8 +1,7 @@
 # The kit's form lays out titled groups of rows. Under a mouse a row is 36 tall, its label at the leading side and
 # its view at the trailing side, with 16 at each side, and a group's title stands above its rows, 16 below the group's
-# top and 4 above its first row. A view that does not
-# fit beside its label goes below it, and comes back beside it when the room grows again. A row across the whole width
-# holds its view between the side rooms.
+# top and 4 above its first row. A view that does not fit beside its label goes below it, and comes back beside it when
+# the room grows again. A row across the whole width holds its view between the side rooms.
 controls form
 host linux desktop
 app area 600 by 400

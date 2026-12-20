@@ -290,8 +290,23 @@ pub fn with_kit_fonts<R>(work: impl FnOnce(&mut Fonts) -> R) -> R {
     KIT_FONTS.with(|fonts| work(fonts.borrow_mut().get_or_insert_with(Fonts::bundled)))
 }
 
-fn lay_out_line(text: &str, style: ParagraphStyle) -> ParagraphLayout {
+pub fn lay_out_line(text: &str, style: ParagraphStyle) -> ParagraphLayout {
     with_kit_fonts(|fonts| fonts.lay_out_paragraph(Paragraph::plain(text, style), u16::MAX))
+}
+
+pub fn line_size(layout: &ParagraphLayout) -> Size {
+    Size::new(
+        layout.width().ceil(),
+        pixels_from_whole_u32(layout.height()),
+    )
+}
+
+pub fn draw_line(layout: &ParagraphLayout, ink: Colour, display_list: &mut DisplayList) {
+    let colours = TextColours {
+        ink,
+        highlight: ink,
+    };
+    layout.draw(Point::new(0.0, 0.0), colours, display_list);
 }
 
 /// How a text view's words look.
@@ -335,21 +350,12 @@ impl TextLeaf {
 
 impl<A> Leaf<A> for TextLeaf {
     fn measure(&self) -> Size {
-        self.laid_out.with(|layout| {
-            Size::new(
-                layout.width().ceil(),
-                pixels_from_whole_u32(layout.height()),
-            )
-        })
+        self.laid_out.with(line_size)
     }
 
     fn draw(&self, _: &DrawContext, display_list: &mut DisplayList) {
-        let colours = TextColours {
-            ink: self.ink,
-            highlight: self.ink,
-        };
         self.laid_out
-            .with(|layout| layout.draw(Point::new(0.0, 0.0), colours, display_list));
+            .with(|layout| draw_line(layout, self.ink, display_list));
     }
 }
 
