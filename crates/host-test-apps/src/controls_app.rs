@@ -122,7 +122,8 @@ pub enum ControlsPage {
     /// [`crate::OVERLAY_LINE_HEIGHT`] tall, and a button "Close", named `close button`, which shuts the overlay. Lines
     /// of words below the Open Overlay button say "Pressed" and the overlay's button pressed last, or "Nothing",
     /// "Over" and the overlay's button the mouse is over, or "Nothing", and "Scrolled" and how far the scroll view has
-    /// scrolled.
+    /// scrolled. Under where the overlay's panel lies, at the same place and 260 tall, is a list labelled "Rows" of the
+    /// list page's rows.
     Overlay,
 }
 
@@ -313,7 +314,10 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.calendar.open.set(model.calendar_open);
         }
         ControlsPage::Bar => values.bar.stamp(model.bar),
-        ControlsPage::Overlay => values.overlay.stamp(model.overlay),
+        ControlsPage::Overlay => {
+            values.overlay.stamp(model.overlay);
+            values.marked_row.set(model.marked_row);
+        }
     }
 }
 
@@ -383,7 +387,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Dialog => dialog_page(values.dialog),
         ControlsPage::Calendar => calendar_page(values.calendar),
         ControlsPage::Bar => bar_page(values.bar),
-        ControlsPage::Overlay => overlay_page(values.overlay),
+        ControlsPage::Overlay => overlay_page(values.overlay, values.rows, values.marked_row),
     }
 }
 

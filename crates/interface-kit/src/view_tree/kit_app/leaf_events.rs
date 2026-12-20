@@ -74,7 +74,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.follow_text_input();
         }
         if self.dragging.is_none()
-            && let Some(drag) = self.views_at(point).drag_at(point)
+            && let Some(drag) = self.tree_drag_at(point)
         {
             self.dragging = Some(Dragging::start(drag, pointer.pointer, point, time));
             return true;
@@ -82,7 +82,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if self.press_leaf_at(pointer, point, time) {
             return true;
         }
-        if pointer.button == Some(PointerButton::Primary) && self.hold_row(pointer, point, time) {
+        if pointer.button == Some(PointerButton::Primary)
+            && !self.overlay_of_views_holds(point)
+            && self.hold_row(pointer, point, time)
+        {
             return true;
         }
         self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer)
@@ -95,7 +98,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     ) {
         let pressing =
             self.release_press_held_by(pointer.pointer) && pointer.phase != PointerPhase::Up;
-        self.tree.show_views_of_hovered_row(
+        self.show_views_of_hovered_row(
             point.filter(|_| pointer.kind != PointerKind::Finger && !pressing),
         );
     }
@@ -229,9 +232,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn press_reaches_leaf(&self, leaf: &Rc<dyn Leaf<A>>, point: Point) -> bool {
-        let views = self.views_at(point);
-        (self.dragging.is_some() || views.drag_at(point).is_none())
-            && views
+        (self.dragging.is_some() || self.tree_drag_at(point).is_none())
+            && self
+                .views_at(point)
                 .leaf_at(point)
                 .is_some_and(|(pressed, _)| is_same_leaf(&pressed, leaf))
     }

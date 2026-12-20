@@ -7,9 +7,10 @@ use interface_kit::{
     DrawContext, Length, Placing, Role, ScrollViewOptions, Style, Theme, View, column, row,
     scroll_view, text,
 };
-use reactive_values::{Reactive, Readable, derived};
+use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
+use crate::list_page::{ListPageRow, rows_list};
 use crate::menu_page::{LABEL, WHOLE_AREA, fill_paper, page_button, page_line};
 
 /// Where the overlay page's Open Overlay button lies.
@@ -25,6 +26,9 @@ pub const OVERLAY_LINES: u16 = 10;
 pub const OVERLAY_LINE_HEIGHT: f32 = 20.0;
 
 const SCROLL_VIEW_HEIGHT: f32 = 100.0;
+const PANEL_PADDING: f32 = 10.0;
+const PANEL_CONTENT_WIDTH: f32 = OVERLAY_PANEL.size.width - PANEL_PADDING - PANEL_PADDING;
+const ROWS_UNDER_PANEL_HEIGHT: f32 = 260.0;
 const OVERLAY_BUTTON_SIZE: Size = Size::new(80.0, 28.0);
 const PRESSED_LINE: Point = Point::new(20.0, 64.0);
 const OVER_LINE: Point = Point::new(20.0, 88.0);
@@ -149,7 +153,7 @@ fn fill_panel(context: &DrawContext, display_list: &mut DisplayList) {
     });
 }
 
-const fn fixed(size: Size) -> Style {
+const fn overlay_button_style(size: Size) -> Style {
     Style {
         width: Length::Fixed(size.width),
         height: Length::Fixed(size.height),
@@ -165,7 +169,7 @@ fn overlay_button(
 ) -> View<ControlsAction> {
     column((text(LABEL, label),))
         .named(name)
-        .style(fixed(OVERLAY_BUTTON_SIZE))
+        .style(overlay_button_style(OVERLAY_BUTTON_SIZE))
         .draw(fill_overlay_button)
         .hit_kind(HitKind::Control)
         .describe(Role::Button, label)
@@ -180,7 +184,7 @@ const fn over_second(pointer: PointerEvent, _: HostTime) -> ControlsAction {
     ControlsAction::Overlay(OverlayAction::Pointer(OverlayButton::Second, pointer.phase))
 }
 
-fn followed(
+fn followed_while_hovered(
     view: View<ControlsAction>,
     on_pointer: fn(PointerEvent, HostTime) -> ControlsAction,
 ) -> View<ControlsAction> {
@@ -190,10 +194,13 @@ fn followed(
 fn scrolled_lines(scrolled: Reactive<f64>) -> View<ControlsAction> {
     let lines: Vec<View<ControlsAction>> = (1..=OVERLAY_LINES)
         .map(|line| {
-            column((text(LABEL, format!("Line {line}")),)).style(Style {
-                height: Length::Fixed(OVERLAY_LINE_HEIGHT),
-                ..Style::COLUMN
-            })
+            let words = format!("Line {line}");
+            column((text(LABEL, words.clone()),))
+                .describe(Role::Text, words)
+                .style(Style {
+                    height: Length::Fixed(OVERLAY_LINE_HEIGHT),
+                    ..Style::COLUMN
+                })
         })
         .collect();
     let options = ScrollViewOptions {
@@ -205,7 +212,7 @@ fn scrolled_lines(scrolled: Reactive<f64>) -> View<ControlsAction> {
     scroll_view(options, column(lines))
         .named("overlay lines")
         .style(Style {
-            width: Length::Fixed(OVERLAY_PANEL.size.width - 20.0),
+            width: Length::Fixed(PANEL_CONTENT_WIDTH),
             height: Length::Fixed(SCROLL_VIEW_HEIGHT),
             ..Style::COLUMN
         })
@@ -216,7 +223,7 @@ fn scrolled_lines(scrolled: Reactive<f64>) -> View<ControlsAction> {
 fn views_overlay(scrolled: Reactive<f64>) -> View<ControlsAction> {
     let panel = column((
         row((
-            followed(
+            followed_while_hovered(
                 overlay_button(
                     "first button",
                     "First",
@@ -224,7 +231,7 @@ fn views_overlay(scrolled: Reactive<f64>) -> View<ControlsAction> {
                 ),
                 over_first,
             ),
-            followed(
+            followed_while_hovered(
                 overlay_button(
                     "second button",
                     "Second",
@@ -245,7 +252,7 @@ fn views_overlay(scrolled: Reactive<f64>) -> View<ControlsAction> {
         placing: Placing::At(OVERLAY_PANEL.origin),
         width: Length::Fixed(OVERLAY_PANEL.size.width),
         height: Length::Fixed(OVERLAY_PANEL.size.height),
-        padding: Insets::new(10.0, 10.0, 10.0, 10.0),
+        padding: Insets::new(PANEL_PADDING, PANEL_PADDING, PANEL_PADDING, PANEL_PADDING),
         gap: 8.0,
         ..Style::COLUMN
     })
@@ -253,9 +260,30 @@ fn views_overlay(scrolled: Reactive<f64>) -> View<ControlsAction> {
     column((panel,)).named("views overlay").style(WHOLE_AREA)
 }
 
-/// The overlay page: a button "Open Overlay" whose overlay holds a panel of views, and three lines of words, the
-/// button of the overlay pressed last, the one under the mouse and how far the overlay's scroll view has scrolled.
-pub fn overlay_page(values: OverlayPageValues) -> View<ControlsAction> {
+fn rows_under_panel(
+    rows: Derived<Vec<ListPageRow>>,
+    marked: Reactive<Option<u64>>,
+) -> View<ControlsAction> {
+    rows_list(rows, marked)
+        .named("rows under the overlay")
+        .style(Style {
+            placing: Placing::At(OVERLAY_PANEL.origin),
+            width: Length::Fixed(OVERLAY_PANEL.size.width),
+            height: Length::Fixed(ROWS_UNDER_PANEL_HEIGHT),
+            ..Style::COLUMN
+        })
+        .describe(Role::List, "Rows")
+        .marked_row(marked)
+}
+
+/// The overlay page: a button "Open Overlay" whose overlay holds a panel of views, three lines of words, the button of
+/// the overlay pressed last, the one under the mouse and how far the overlay's scroll view has scrolled, and a list of
+/// `rows`, marked as `marked` says, under where the overlay's panel lies.
+pub fn overlay_page(
+    values: OverlayPageValues,
+    rows: Derived<Vec<ListPageRow>>,
+    marked: Reactive<Option<u64>>,
+) -> View<ControlsAction> {
     let OverlayPageValues {
         open,
         pressed,
@@ -272,6 +300,7 @@ pub fn overlay_page(values: OverlayPageValues) -> View<ControlsAction> {
         format!("Scrolled {}", scrolled.get())
     });
     column((
+        rows_under_panel(rows, marked),
         page_button("open overlay button", "Open Overlay", OPEN_OVERLAY_BUTTON)
             .describe(Role::Button, "Open Overlay")
             .on_press(ControlsAction::Overlay(OverlayAction::Open))

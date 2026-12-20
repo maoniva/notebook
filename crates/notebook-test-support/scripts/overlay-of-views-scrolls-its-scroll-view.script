@@ -1,5 +1,5 @@
-# A scroll over the scroll view inside an overlay of several views scrolls it, and the page shows how far: two lines of
-# the wheel move it two of its lines, 40 pixels, and a scroll past its end stops at its end, its 200 pixels of lines
+# A scroll over the scroll view inside an overlay of several views scrolls it, and the page shows how far: two lines
+# of the wheel move it and its lines 40 pixels, and a scroll past its end stops at its end, its 200 pixels of lines
 # less its 100 tall.
 controls overlay
 host linux desktop
@@ -9,10 +9,12 @@ refresh
 click button "Open Overlay"
 refresh
 expect text "Scrolled 0" is plain
+expect text "Line 3" at 190 106, 180 by 20
 scroll 2 lines down at 280 100
 expect handled
 refresh
 expect text "Scrolled 40" is plain
+expect text "Line 3" at 190 66, 180 by 20
 scroll 20 lines down at 280 100
 refresh
 expect text "Scrolled 100" is plain

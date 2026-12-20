@@ -1,8 +1,9 @@
 use geometry::Point;
-use host_contract::{HostEvent, HostEventKind, PointerKind};
+use host_contract::{HostEvent, HostEventKind, PointerKind, PointerPhase};
 
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::node::Node;
+use crate::view_tree::node::{Node, reaches_every_scroll_view};
+use crate::view_tree::view::Drag;
 
 /// The open overlay of views in `tree`, looked for only when one was mounted at the last layout.
 pub fn open_overlay_of_views<A: Clone + 'static>(
@@ -61,20 +62,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
         match &event.kind {
-            HostEventKind::Pointer(pointer) => {
+            HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down => {
                 self.views_at(pointer.position).offer_to_scrollers(event)
+            }
+            HostEventKind::Pointer(pointer) => {
+                self.offer_to_the_scrollers_at_first(pointer.position, event)
             }
             HostEventKind::Scroll(scroll) => {
                 self.views_at(scroll.position).offer_to_scrollers(event)
             }
-            HostEventKind::Started(_)
-            | HostEventKind::StateChanged(_)
-            | HostEventKind::Lifecycle(_)
-            | HostEventKind::WindowFocus(_)
-            | HostEventKind::Wake
-            | HostEventKind::WokenByThread
-            | HostEventKind::WindowPlaced(_)
-            | HostEventKind::ScrollerMoved { .. } => {
+            HostEventKind::ScrollerMoved { .. } => {
+                self.offer_to_the_scrollers_at_first(Point::new(0.0, 0.0), event)
+            }
+            _ if reaches_every_scroll_view(event) => {
                 let overlay_took = self
                     .open_overlay_of_views()
                     .is_some_and(|overlay| overlay.offer_to_scrollers(event));
@@ -82,5 +82,29 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             }
             _ => self.tree.offer_to_scrollers(event),
         }
+    }
+
+    fn offer_to_the_scrollers_at_first(&self, point: Point, event: &HostEvent) -> bool {
+        let Some(overlay) = self.open_overlay_of_views() else {
+            return self.tree.offer_to_scrollers(event);
+        };
+        let (first, then) = if overlay.has_view_at(point) {
+            (overlay, &self.tree)
+        } else {
+            (&self.tree, overlay)
+        };
+        first.offer_to_scrollers(event) || then.offer_to_scrollers(event)
+    }
+
+    pub(super) fn tree_drag_at(&self, point: Point) -> Option<&Drag<A>> {
+        if self.overlay_of_views_holds(point) {
+            return None;
+        }
+        self.tree.drag_at(point)
+    }
+
+    pub(super) fn show_views_of_hovered_row(&self, point: Option<Point>) {
+        self.tree
+            .show_views_of_hovered_row(point.filter(|point| !self.overlay_of_views_holds(*point)));
     }
 }

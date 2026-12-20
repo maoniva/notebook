@@ -1,5 +1,6 @@
 # Each button inside an overlay of several views takes the mouse as the views of the page do: the mouse over it is
-# followed, a press on it sends its action, and it shows the held fill while the press holds it.
+# followed, a press on it sends its action, and it shows the held fill while the press holds it. The list under the
+# overlay's panel takes none of it: no row under the mouse shows its Remove action, and no row is held or marked.
 controls overlay
 host linux desktop
 app area 400 by 300
@@ -14,6 +15,7 @@ expect text "Over Nothing" is plain
 move pointer to button "First"
 refresh
 expect text "Over First" is plain
+expect no button "Remove"
 move pointer to button "Second"
 refresh
 expect text "Over Second" is plain
@@ -28,6 +30,7 @@ expect text "Pressed First" is plain
 expect drawn in 190 30 80 by 28 rounded rect held fill 190 30 80 by 28 radius 5
 release on button "First"
 refresh
+expect list row "Row 1" is plain
 expect drawn in 190 30 80 by 28 rounded rect on fill 190 30 80 by 28 radius 5
 
 press button "Second"
@@ -38,3 +41,8 @@ expect drawn in 278 30 80 by 28 rounded rect held fill 278 30 80 by 28 radius 5
 release on button "Second"
 refresh
 expect drawn in 278 30 80 by 28 rounded rect on fill 278 30 80 by 28 radius 5
+
+press at 300 250
+release at 300 250
+refresh
+expect list row "Row 1" is plain

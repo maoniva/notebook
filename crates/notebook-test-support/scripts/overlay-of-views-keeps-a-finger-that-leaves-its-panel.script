@@ -1,0 +1,22 @@
+# A finger dragging the scroll view inside an overlay of several views keeps scrolling it when it moves on past the
+# panel's edge, and a scroll over the panel where no scroll view lies, such as over its Close button, scrolls neither the
+# overlay nor the list under the panel.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Open Overlay"
+refresh
+finger down at 280 120
+finger moves to 280 100
+finger moves to 280 80
+refresh
+expect text "Scrolled 40" is plain
+finger moves to 100 60
+refresh
+expect text "Scrolled 60" is plain
+finger up at 100 60
+refresh
+scroll 2 lines down at 230 188
+expect ignored

@@ -232,6 +232,11 @@ impl<A: Clone + 'static> Node<A> {
     }
 }
 
+/// Whether `event` is offered to every scroll view, as an event about the app is, rather than until one takes it.
+pub const fn reaches_every_scroll_view(event: &HostEvent) -> bool {
+    matches!(event_reach(event), EventReach::EveryScrollView)
+}
+
 #[derive(PartialEq, Eq)]
 enum EventReach {
     EveryScrollView,
