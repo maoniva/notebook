@@ -1,0 +1,22 @@
+[package]
+name = "notebook-settings"
+description = "Which settings exist, the values a library file holds of them, the lookup of a value in effect, the reading into range, and what a change writes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-settings"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+notebook-model = { path = "../notebook-model" }

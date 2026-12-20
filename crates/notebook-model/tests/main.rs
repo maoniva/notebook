@@ -10,3 +10,4 @@ mod note_previews;
 mod notebook_names;
 mod order_keys;
 mod selections;
+mod synced_settings;
