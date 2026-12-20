@@ -14,6 +14,8 @@ pub enum Kind {
     SmallHeading,
     /// A bullet list item.
     Bullet,
+    /// A dash list item, drawn with "–" where a bullet is drawn.
+    Dash,
     /// A numbered list item, whose number comes from its place in the list.
     Numbered,
     /// A checkbox list item, and whether it is checked.
@@ -24,10 +26,13 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// Whether a block of this kind is a list item: a bullet, a numbered item or a checkbox.
+    /// Whether a block of this kind is a list item: a bullet, a dash, a numbered item or a checkbox.
     #[must_use]
     pub const fn is_list_item(self) -> bool {
-        matches!(self, Self::Bullet | Self::Numbered | Self::Checkbox { .. })
+        matches!(
+            self,
+            Self::Bullet | Self::Dash | Self::Numbered | Self::Checkbox { .. }
+        )
     }
 
     /// The kind with a checkbox's check mark left out, so that a checked and an unchecked checkbox compare as one
@@ -40,7 +45,7 @@ impl Kind {
         }
     }
 
-    /// The pair of numbers storage and the sync payload keep for the kind: the kind's number, 0 to 5, and whether
+    /// The pair of numbers storage and the sync payload keep for the kind: the kind's number, 0 to 6, and whether
     /// a checkbox is checked, 0 or 1, which is 0 for every other kind.
     #[must_use]
     pub const fn stored_numbers(self) -> (u8, u8) {
@@ -51,6 +56,7 @@ impl Kind {
             Self::Bullet => (3, 0),
             Self::Numbered => (4, 0),
             Self::Checkbox { checked } => (5, checked as u8),
+            Self::Dash => (6, 0),
         }
     }
 
@@ -66,6 +72,7 @@ impl Kind {
             (5, 0 | 1) => Some(Self::Checkbox {
                 checked: checked == 1,
             }),
+            (6, 0) => Some(Self::Dash),
             _ => None,
         }
     }

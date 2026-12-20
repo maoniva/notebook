@@ -22,6 +22,7 @@ fn kind_names(content: &Save) -> BTreeSet<&'static str> {
             Kind::LargeHeading => "large heading",
             Kind::SmallHeading => "small heading",
             Kind::Bullet => "bullet",
+            Kind::Dash => "dash",
             Kind::Numbered => "numbered",
             Kind::Checkbox { checked: false } => "unchecked checkbox",
             Kind::Checkbox { checked: true } => "checked checkbox",

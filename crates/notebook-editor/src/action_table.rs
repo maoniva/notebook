@@ -63,6 +63,7 @@ const L: KeyChord = KeyChord::letter('l');
 const ZERO: KeyChord = KeyChord::digit('0');
 const ONE: KeyChord = KeyChord::digit('1');
 const TWO: KeyChord = KeyChord::digit('2');
+const SEVEN: KeyChord = KeyChord::digit('7');
 const EIGHT: KeyChord = KeyChord::digit('8');
 const NINE: KeyChord = KeyChord::digit('9');
 const Y: KeyChord = KeyChord::letter('y');
@@ -275,6 +276,12 @@ pub const ACTIONS: &[ActionRow] = &[
         "bullet",
         &[shift(control(EIGHT))],
         &[shift(command(EIGHT))],
+    ),
+    row(
+        ToggleListKind(Kind::Dash),
+        "dash",
+        &[shift(control(SEVEN))],
+        &[shift(command(SEVEN))],
     ),
     row(
         ToggleListKind(Kind::Numbered),

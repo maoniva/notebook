@@ -282,10 +282,11 @@ From the leading end, with dividers (`|`) between groups:
   and goes with it. A mouse's toolbar has none of them: the keys and the platform's menus do that work there.
 - **Highlight** has no control, as on the Swift toolbar: the owner took it off on 21 November 2026, for now
   (`docs/not-yet.md`). Its keys still highlight.
-- **The list control** is one control that shows the list kind a press gives next, in the order bullet, numbered,
-  checkbox, none: bullet when the blocks the selection touches are not all one list kind, numbered when they are all
-  bullets, checkbox when they are all numbered, and none when they are all checkboxes. A press runs `bullet`,
-  `numbered`, `checkbox` or `body`. It is never shown on.
+- **The list control** is one control that shows the list kind a press gives next, in the order bullet, dash,
+  numbered, checkbox, none: bullet when the blocks the selection touches are not all one list kind, dash when they are
+  all bullets, numbered when they are all dashes, checkbox when they are all numbered, and none when they are all
+  checkboxes. A press runs `bullet`, `dash`, `numbered`, `checkbox` or `body`. It is never shown on. Its picture for
+  the dash is three short lines, each before a line.
 - **The headings** are one segmented control of three segments, large heading, small heading and body, on a shared
   track. The segment of the kind every block the selection touches has is drawn raised; none is when they differ. A
   press on a segment runs its action.

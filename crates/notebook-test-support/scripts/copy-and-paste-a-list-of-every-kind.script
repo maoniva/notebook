@@ -1,0 +1,41 @@
+# A list of every kind copied and pasted through the app's own format comes back as it was, its formats with it. The
+# plain text beside it, pasted alone as from another app, gives every kind too, without the formats. When the app's own
+# format holds bytes this build does not read, as a newer build's might, the plain text is pasted instead.
+
+note
+  bullet "Bread"
+  dash "Butter"
+  dash indent 1 "Salted" bold 0 to 6
+  numbered "Call Sam"
+  checkbox unchecked "Eggs"
+  checkbox checked "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for select all
+press keys for copy
+clipboard answers
+expect clipboard plain text "• Bread\n- Butter\n\t- Salted\n1. Call Sam\n[ ] Eggs\n[x] Milk"
+press keys for delete backward
+expect note 1 blocks bullet ""
+press keys for paste
+clipboard answers
+expect note 1 blocks bullet "Bread", dash "Butter", dash indent 1 "Salted" bold 0 to 6, numbered "Call Sam", checkbox unchecked "Eggs", checkbox checked "Milk"
+
+press keys for select all
+press keys for delete backward
+clipboard holds plain text "• Bread\n- Butter\n\t- Salted\n1. Call Sam\n[ ] Eggs\n[x] Milk"
+press keys for paste
+clipboard answers
+expect note 1 blocks bullet "Bread", dash "Butter", dash indent 1 "Salted", numbered "Call Sam", checkbox unchecked "Eggs", checkbox checked "Milk"
+
+press keys for select all
+press keys for delete backward
+clipboard holds plain text "* Bread\n- Butter" beside "com.maoniva.notebook.fragment" holding "Not read"
+press keys for paste
+clipboard answers
+expect note 1 blocks bullet "Bread", dash "Butter"
+refresh
+expect frame

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use notebook_model::NoteOrder;
+use notebook_model::{Block, Kind, NoteOrder};
 use notebook_store::{
     ChangeNumber, ContentId, NotePart, NoteRequest, Save, SearchRequest, StorageAnswer,
     StorageRequest, StoreError,
@@ -12,7 +12,8 @@ use crate::library_file::{
 };
 use crate::saved_heights::saved_heights;
 use crate::support::{
-    Asker, ScratchLibrary, new_library, note_blocks, note_id, notebook_id, notebook_to_put,
+    Asker, ScratchLibrary, block_id, new_library, note_blocks, note_id, notebook_id,
+    notebook_to_put,
 };
 
 const VERSION_4: &[u8] = include_bytes!("library-files/version-4.sqlite");
@@ -25,6 +26,7 @@ const VERSION_10: &[u8] = include_bytes!("library-files/version-10.sqlite");
 const VERSION_11: &[u8] = include_bytes!("library-files/version-11.sqlite");
 const VERSION_12: &[u8] = include_bytes!("library-files/version-12.sqlite");
 const VERSION_13: &[u8] = include_bytes!("library-files/version-13.sqlite");
+const VERSION_14: &[u8] = include_bytes!("library-files/version-14.sqlite");
 
 fn library_from(saved: &[u8]) -> ScratchLibrary {
     let path = new_library();
@@ -96,7 +98,7 @@ fn copy_beside(path: &Path, version: i64) -> std::path::PathBuf {
 fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_file() {
     for saved in [
         VERSION_4, VERSION_5, VERSION_6, VERSION_7, VERSION_8, VERSION_9, VERSION_10, VERSION_11,
-        VERSION_12, VERSION_13,
+        VERSION_12, VERSION_13, VERSION_14,
     ] {
         let path = library_from(saved);
         let mut asker = Asker::open(&path);
@@ -110,7 +112,7 @@ fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_fil
         );
         assert_eq!(notes_found(&mut asker, "blo 2"), 2);
         asker.close();
-        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 14));
+        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 15));
         assert_eq!(schema_text(&path), new_library_schema());
         assert_eq!(
             previews(&path),
@@ -195,12 +197,12 @@ fn an_upgrade_that_fails_leaves_the_file_as_it_was_and_the_library_refused() {
 #[test]
 fn a_library_file_of_a_newer_version_is_refused_naming_both_versions() {
     let path = new_library();
-    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 15);
+    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 16);
     let refusal = open(&path);
-    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 15 }));
+    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 16 }));
     assert_eq!(
         refusal.unwrap_err().to_string(),
-        "the library file is version 15, newer than version 14, the newest this app reads"
+        "the library file is version 16, newer than version 15, the newest this app reads"
     );
 }
 
@@ -267,4 +269,135 @@ fn the_upgrade_from_version_13_keeps_the_saved_heights_and_a_changed_block_still
     );
     assert_eq!(saved_heights(&mut asker), (vec![Some(44), None], None));
     asker.close();
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct StoredBlock {
+    block_row: i64,
+    id: Vec<u8>,
+    note_row: i64,
+    order_key: Vec<u8>,
+    kind: i64,
+    checkbox_checked: i64,
+    indent: i64,
+    text: String,
+    spans: Vec<u8>,
+}
+
+fn block_rows(path: &Path) -> Vec<StoredBlock> {
+    let connection = Connection::open(path).expect("the file opens");
+    let mut statement = connection
+        .prepare(
+            "SELECT block_row, id, note_row, order_key, kind, checkbox_checked, indent, text, spans \
+             FROM blocks ORDER BY block_row",
+        )
+        .expect("prepared");
+    statement
+        .query_map([], |row| {
+            Ok(StoredBlock {
+                block_row: row.get("block_row")?,
+                id: row.get("id")?,
+                note_row: row.get("note_row")?,
+                order_key: row.get("order_key")?,
+                kind: row.get("kind")?,
+                checkbox_checked: row.get("checkbox_checked")?,
+                indent: row.get("indent")?,
+                text: row.get("text")?,
+                spans: row.get("spans")?,
+            })
+        })
+        .expect("read")
+        .collect::<Result<_, _>>()
+        .expect("rows")
+}
+
+#[test]
+fn the_upgrade_from_version_14_keeps_every_block_as_it_was() {
+    let path = library_from(VERSION_14);
+    let mut asker = Asker::open(&path);
+    assert_eq!(
+        saved_heights(&mut asker),
+        (vec![Some(44), Some(66)], Some(22))
+    );
+    asker.close();
+    let body = |number: u32, note_row, order_key, text: &str| StoredBlock {
+        block_row: i64::from(number) + 1,
+        id: block_id(number).id().to_bytes().to_vec(),
+        note_row,
+        order_key: vec![order_key],
+        kind: 0,
+        checkbox_checked: 0,
+        indent: 0,
+        text: text.to_owned(),
+        spans: vec![],
+    };
+    assert_eq!(
+        block_rows(&path),
+        [
+            StoredBlock {
+                kind: 1,
+                ..body(0, 1, 0x80, "note 0 block 0")
+            },
+            StoredBlock {
+                kind: 3,
+                indent: 1,
+                spans: vec![0, 0, 0, 0, 4, 0, 0, 0, 1],
+                ..body(1, 1, 0x81, "note 0 block 1")
+            },
+            StoredBlock {
+                kind: 5,
+                checkbox_checked: 1,
+                indent: 8,
+                ..body(2, 1, 0x82, "note 0 block 2")
+            },
+            StoredBlock {
+                kind: 2,
+                ..body(3, 2, 0x80, "note 1 block 0")
+            },
+            StoredBlock {
+                kind: 4,
+                indent: 2,
+                ..body(4, 2, 0x81, "note 1 block 1")
+            },
+            StoredBlock {
+                kind: 5,
+                ..body(5, 2, 0x82, "note 1 block 2")
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_library_upgraded_from_version_14_takes_a_dash_and_queues_only_its_block() {
+    let path = library_from(VERSION_14);
+    let mut asker = Asker::open(&path);
+    let mut dash = note_blocks(1, &["a dash"], 3).remove(0);
+    let mut parts = dash.block.into_parts();
+    parts.kind = Kind::Dash;
+    dash.block = Block::new(parts).expect("a block");
+    let save = Save {
+        blocks: vec![dash.clone()],
+        ..Save::default()
+    };
+    assert_eq!(
+        asker.ask(StorageRequest::Save(Box::new(save))),
+        Ok(StorageAnswer::Saved)
+    );
+    let request = NoteRequest {
+        note: note_id(1),
+        part: NotePart::Whole,
+    };
+    let Ok(StorageAnswer::Blocks(read)) = asker.ask(StorageRequest::ReadNote(request)) else {
+        panic!("the note's blocks are read");
+    };
+    assert_eq!(read.blocks[0], dash);
+    let queued: Vec<_> = asker
+        .in_part_work(|transaction| transaction.read_change_queue(ChangeNumber(9), 100))
+        .expect("the change queue is read")
+        .into_iter()
+        .map(|change| change.id)
+        .collect();
+    assert_eq!(queued, [ContentId::Block(block_id(3))]);
+    asker.close();
+    assert_eq!(block_rows(&path)[3].kind, 6);
 }

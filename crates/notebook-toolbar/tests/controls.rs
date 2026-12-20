@@ -140,12 +140,13 @@ fn a_finger_has_the_clipboard_words_while_they_apply_undo_redo_and_more() {
 }
 
 #[test]
-fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
+fn the_list_control_gives_bullet_dash_numbered_checkbox_and_none_in_turn() {
     let (mut toolbar, mut fonts) = toolbar_for(PointerKind::Mouse, EditMenu::None, 800.0);
     let mut given = Vec::new();
     for kind in [
         Some(Kind::Body),
         Some(Kind::Bullet),
+        Some(Kind::Dash),
         Some(Kind::Numbered),
         Some(Kind::Checkbox { checked: true }),
         None,
@@ -166,6 +167,10 @@ fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
             (
                 "list next bullet".to_owned(),
                 Some(NamedAction::ToggleListKind(Kind::Bullet))
+            ),
+            (
+                "list next dash".to_owned(),
+                Some(NamedAction::ToggleListKind(Kind::Dash))
             ),
             (
                 "list next numbered".to_owned(),

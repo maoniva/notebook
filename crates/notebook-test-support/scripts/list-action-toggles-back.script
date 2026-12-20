@@ -1,4 +1,4 @@
-# The actions for bullet, numbered and checkbox make every block the selection touches a list item of their kind,
+# The actions for bullet, dash, numbered and checkbox make every block the selection touches a list item of their kind,
 # and the same action again, when every block touched has that kind, turns them back to body. A block keeps its
 # indent, though as a list item it is more than one deeper than the block before it.
 
@@ -28,6 +28,11 @@ expect list numbers 1 1
 # Numbered items are not all bullets, so the bullet action makes them bullets rather than body.
 press keys for bullet
 expect note 1 blocks body "Packing", bullet indent 2 "Socks", bullet "Shirts"
+
+press keys for dash
+expect note 1 blocks body "Packing", dash indent 2 "Socks", dash "Shirts"
+press keys for dash
+expect note 1 blocks body "Packing", body indent 2 "Socks", body "Shirts"
 
 press keys for checkbox
 expect note 1 blocks body "Packing", checkbox unchecked indent 2 "Socks", checkbox unchecked "Shirts"

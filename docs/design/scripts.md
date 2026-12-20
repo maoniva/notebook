@@ -98,9 +98,9 @@ note
   body "***"
 ```
 
-A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `numbered`, `checkbox checked` or
-`checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes, then its spans, if any, in
-order. A span is its formats (`bold`, `italic`, `underline`, `strikethrough` and `highlight`, as many as it carries),
+A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `dash`, `numbered`,
+`checkbox checked` or `checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes, then
+its spans, if any, in order. A span is its formats (`bold`, `italic`, `underline`, `strikethrough` and `highlight`, as many as it carries),
 then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 0 to 4 bold italic 9 to 14`. The
 notes are created an hour apart, in the order written, from 2026-01-01 00:00:00 in UTC, and every id and order key
 is fixed, so a written library is the same on every run. A note is modified when it was created, and has no written
