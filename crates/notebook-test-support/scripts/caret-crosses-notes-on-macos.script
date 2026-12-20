@@ -1,7 +1,7 @@
 # The caret moves from the last block of one note into the first block of the next, and back, by character and by
 # line. Each note view is at least as tall as the viewport, so each crossing moves the viewport to show the caret.
 #
-# This is `caret-crosses-notes` on macOS, whose title bar covers a band 32 pixels tall at the top of the app area: a
+# This is `caret-crosses-notes` on macOS, whose title bar covers a band 66 pixels tall at the top of the app area: a
 # caret revealed at the viewport's top shows below the band, so the viewport offsets after such a move are less.
 
 note
@@ -32,9 +32,9 @@ expect caret drawn at 127 574
 
 press keys for move left
 expect caret at note 1 block 2 offset 13
-expect viewport offset 269
+expect viewport offset 235
 refresh
-expect caret drawn at 239 32
+expect caret drawn at 239 66
 
 press keys for move down
 expect caret at note 2 block 1 offset 13
@@ -43,6 +43,13 @@ expect caret at note 2 block 2 offset 13
 press keys for move up
 press keys for move up
 expect caret at note 1 block 2 offset 13
-expect viewport offset 269
+expect viewport offset 235
 refresh
 expect frame
+
+# Text scrolled under the title bar is drawn whole up to the top of the app area: the Mac has no fade there, however
+# tall the title bar is.
+scroll 40 pixels down at 400 300
+refresh
+expect viewport offset 275
+expect drawn in 120 0 100 by 66 fill paper 0 0 800 by 600, text ink 129.55 0 119.74 by 12.3 "Inter Regular" opsz 14 wght 650 size 26 baseline 12, text ink 129.49 32.23 110.33 by 16.44 "Inter Regular" size 17 baseline 45 and no others

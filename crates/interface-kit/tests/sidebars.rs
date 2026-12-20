@@ -384,7 +384,7 @@ fn the_panels_put_back_to_a_moment_lie_and_ask_as_they_did_then() {
 }
 
 #[test]
-fn the_buttons_sit_level_with_the_window_buttons_where_the_platform_draws_them_the_left_one_beside_them()
+fn the_buttons_sit_level_with_the_window_buttons_the_left_one_beside_them_and_the_right_one_as_far_in_as_they_are()
  {
     let sidebars = panels_in(
         NONE_OPEN,
@@ -399,7 +399,7 @@ fn the_buttons_sit_level_with_the_window_buttons_where_the_platform_draws_them_t
     );
     assert_eq!(
         sidebars.place.button_place(SidebarSide::Right),
-        Rect::new(Point::new(1160.0, 1.0), Size::new(28.0, 26.0))
+        Rect::new(Point::new(1165.0, 1.0), Size::new(28.0, 26.0))
     );
 }
 

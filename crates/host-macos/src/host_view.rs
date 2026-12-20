@@ -101,6 +101,11 @@ define_class!(
             true
         }
 
+        #[unsafe(method(mouseDownCanMoveWindow))]
+        fn mouse_down_can_move_window(&self) -> bool {
+            false
+        }
+
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
             self.press_key(event);
@@ -113,17 +118,17 @@ define_class!(
 
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
-            self.send_mouse(event, PointerPhase::Down, Some(PointerButton::Primary));
+            self.press_mouse(event);
         }
 
         #[unsafe(method(mouseDragged:))]
         fn mouse_dragged(&self, event: &NSEvent) {
-            self.send_mouse(event, PointerPhase::Move, None);
+            self.drag_mouse(event);
         }
 
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
-            self.send_mouse(event, PointerPhase::Up, Some(PointerButton::Primary));
+            self.release_mouse(event);
         }
 
         #[unsafe(method(rightMouseDown:))]
@@ -385,14 +390,6 @@ impl HostContentView {
         self.follow_app();
         if wants_close {
             self.end_program();
-        }
-    }
-
-    fn note_happening(&self, happening: &str, details: &str) {
-        if let Ok(running) = self.ivars().running.try_borrow()
-            && let Some(frame_log) = running.timing.frame_log.as_ref()
-        {
-            frame_log.happening(happening, details);
         }
     }
 

@@ -159,8 +159,10 @@ as the Mac.
 - **The buttons** sit at the top of the app area, the notes sidebar's 12 from the left edge and the info sidebar's
   12 from the right, each 12 from the top, and do not move with the sidebars. Where the platform draws the
   window's own buttons over the app area, the host reports their rectangle (`AppArea::window_buttons`, below), and
-  both buttons sit level with them, centred on their height, the notes sidebar's 8 to the right of them (#139). In
-  full screen the window's buttons are gone, the host reports none, and the buttons go back to 12 from the top. Their labels are "Show Notes
+  both buttons sit level with them, centred on their height, the notes sidebar's 8 to the right of them (#139) and
+  the info sidebar's as far from the right edge as the close button is from the left (#688): on the Mac at 87 13, and
+  19 from the right. In full screen the window's buttons are gone, the host reports none, and the buttons go back to
+  12 from the top and from each edge. Their labels are "Show Notes
   Sidebar" and "Show Info Sidebar", and the sidebars' own are "Notes Sidebar" and "Info Sidebar"; the roles are
   `docs/design/components.md`'s.
 - **The window never shrinks by itself.** Closing a sidebar lowers the least width and leaves the window as it is
@@ -611,7 +613,7 @@ least size and growing it", "What no scroller takes reaches the app", and the ro
 | A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum (#139) | none: no trackpad | sent on to the app, by the nesting rule it already plays, for a wheel and for the fingers alike |
 | `HostRequest::SetMenuBar` | ignored (`docs/not-yet.md`) | the menus after the application menu (#139) | ignored | kept for a script |
 | A finger's pan across the axis of the scroller under it, with no parent to take it | no fingers yet (`docs/not-yet.md`) | none | the scroller's pan does not begin, so the touch goes on as `PointerEvent`s | as iOS |
-| `AppArea::window_buttons` | `None` | the rectangle of the three window buttons; `None` in full screen | `None` | under `macos desktop`, the macOS host's for a window with the standard title bar, 9 9, 60 by 14; otherwise `None` |
+| `AppArea::window_buttons` | `None` | the rectangle of the three window buttons; `None` in full screen | `None` | under `macos desktop`, the macOS host's for its window with an empty toolbar, 19 19, 60 by 14; otherwise `None` |
 | `PointerShape::ResizeSideways` | winit's `EwResize` | `NSCursor`'s left and right resize cursor | ignored | recorded |
 
 - **Why the swipe is not a host event of its own.** With one rule in the contract, that scrolling input no

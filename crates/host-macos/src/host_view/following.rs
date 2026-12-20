@@ -4,23 +4,24 @@ use host_contract::{HostTime, PointerShape, TextInputRequest, WindowGrowthMotion
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{AnyThread, DefinedClass, MainThreadOnly, sel};
-use objc2_app_kit::{NSCursor, NSTrackingArea, NSTrackingAreaOptions, NSWindow};
+use objc2_app_kit::{NSCursor, NSEvent, NSTrackingArea, NSTrackingAreaOptions, NSWindow};
 use objc2_foundation::{NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSTimer};
 
-use crate::WindowGrowing;
 use crate::menu_bar::set_app_menus;
+use crate::{WindowGrowing, WindowMovingPress};
 
 use super::HostContentView;
 use super::input::unmark;
 use host_apple::{ScrollerHost, WakeTimer, WindowChange};
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
-/// that wakes the app and the pointer's shape, with the window's place before it was zoomed, and a growth of the
-/// window under way with the timer that steps it.
+/// that wakes the app and the pointer's shape, with the window's place before it was zoomed, a press held
+/// back to move the window, and a growth of the window under way with the timer that steps it.
 #[derive(Debug, Default)]
 pub struct Following {
     pub text_input_started: bool,
     pub before_zoomed: Option<WindowPlace>,
+    pub window_moving_press: Option<(WindowMovingPress, Retained<NSEvent>)>,
     wake_timer: WakeTimer,
     pointer_shape: Option<PointerShape>,
     growing: Option<(WindowGrowing, Instant)>,
@@ -175,6 +176,14 @@ impl HostContentView {
             )
         };
         self.addTrackingArea(&area);
+    }
+
+    pub(super) fn note_happening(&self, happening: &str, details: &str) {
+        if let Ok(running) = self.ivars().running.try_borrow()
+            && let Some(frame_log) = running.timing.frame_log.as_ref()
+        {
+            frame_log.happening(happening, details);
+        }
     }
 
     pub(super) fn note_key_pressed(&self, arrived: Instant) {

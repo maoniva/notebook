@@ -1215,6 +1215,20 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   transparent title bar and its title hidden. The content reaches the top of the window, and the window's three
   buttons sit over it. The band they sit in is reported as `covered.top`, and its height comes from AppKit (the
   content view's height less that of `contentLayoutRect`), not from a number in the host.
+- **The window's corners** (#688). An empty `NSToolbar` in the `Unified` style, with no separator and nothing to
+  customise, gives the window the larger corners of current Mac apps. On macOS 26.6 it moves the window's own buttons
+  from 9 to 19 points in from the left and the top, and the band from 32 to 66
+  (`docs/research/macos-window-edge-and-system-font.md`). The host takes the toolbar away before the window goes into
+  full screen, so no strip of it shows there, and gives it back once the window is out, or could not go in: given
+  back while the window is still leaving, AppKit lays the title bar out as if there were none. The app draws no fade
+  under the band, as before.
+- **Moving the window.** AppKit moves a window dragged by any view in the title bar's height whose
+  `mouseDownCanMoveWindow` is true, which with the taller title bar would take every drag in the top 66 points from
+  the text. The host's views answer false, and the host starts the window's move itself, with
+  `performWindowDragWithEvent:`, for a drag of 3 points or more from a press in the top 32 points where `hit_kind`
+  answers `Background`. That press is held back from the app until the mouse is let go, and reaches it then, unless
+  the window moved. Every press and drag on text or a control reaches the app, and so does every one lower than 32
+  points. In full screen the app gets them all.
 - **The scroll view.** The window's content view holds a view the frames are drawn into, a layer the host owns, and
   over it a transparent `NSScrollView` that takes the person's scrolling. This is the notebook's scroller; with named
   scrollers each scroller is such a scroll view, with its bar and its elasticity on its own axis, and a child hands

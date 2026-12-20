@@ -6,7 +6,7 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSEvent, NSEventPhase, NSResponder, NSScrollElasticity, NSScrollView,
+    NSClipView, NSEvent, NSEventPhase, NSResponder, NSScrollElasticity, NSScrollView,
     NSScrollViewDidEndLiveScrollNotification, NSView, NSViewBoundsDidChangeNotification,
 };
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSPoint, NSRect, NSSize};
@@ -53,6 +53,11 @@ define_class!(
             let () = unsafe { msg_send![super(self), scrollWheel: event] };
         }
 
+        #[unsafe(method(mouseDownCanMoveWindow))]
+        fn mouse_down_can_move_window(&self) -> bool {
+            false
+        }
+
         #[unsafe(method(liveScrollDidEnd:))]
         fn live_scroll_did_end(&self, _notification: &NSNotification) {
             self.note_live_scroll_ended();
@@ -73,9 +78,28 @@ define_class!(
     pub struct HostDocumentView;
 
     impl HostDocumentView {
+        #[unsafe(method(mouseDownCanMoveWindow))]
+        fn mouse_down_can_move_window(&self) -> bool {
+            false
+        }
+
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
+        }
+    }
+);
+
+define_class!(
+    #[unsafe(super(NSClipView, NSView, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "HostClipView"]
+    struct HostClipView;
+
+    impl HostClipView {
+        #[unsafe(method(mouseDownCanMoveWindow))]
+        fn mouse_down_can_move_window(&self) -> bool {
+            false
         }
     }
 );
@@ -123,6 +147,7 @@ impl HostScrollView {
             ScrollAxis::Vertical => (NSScrollElasticity::Allowed, NSScrollElasticity::None),
             ScrollAxis::Horizontal => (NSScrollElasticity::None, NSScrollElasticity::Allowed),
         };
+        scroll_view.setContentView(&HostClipView::new(mtm, frame));
         scroll_view.setDrawsBackground(false);
         scroll_view.setHasVerticalScroller(bar && axis == ScrollAxis::Vertical);
         scroll_view.setHasHorizontalScroller(bar && axis == ScrollAxis::Horizontal);
@@ -282,6 +307,14 @@ impl HostScrollView {
         motion.live_scroll_ended();
         self.ivars().motion.set(motion);
         mark_content_view(self);
+    }
+}
+
+impl HostClipView {
+    fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: `initWithFrame:` is NSView's designated initialiser, and takes a rectangle.
+        unsafe { msg_send![super(this), initWithFrame: frame] }
     }
 }
 
