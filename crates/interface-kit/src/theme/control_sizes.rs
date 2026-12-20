@@ -184,6 +184,10 @@ impl ControlSizes {
             weight: 400,
             bold_weight: 600,
         },
+        form_row_height: 36,
+        form_side_room: 16,
+        form_label_gap: 8,
+        form_title_gap: 4,
     };
 
     /// The sizes for a finger.
@@ -366,6 +370,10 @@ impl ControlSizes {
             weight: 400,
             bold_weight: 600,
         },
+        form_row_height: 48,
+        form_side_room: 20,
+        form_label_gap: 8,
+        form_title_gap: 4,
     };
 
     /// The sizes for `pointer`.
