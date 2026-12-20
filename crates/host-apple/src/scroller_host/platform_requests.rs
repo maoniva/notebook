@@ -24,8 +24,14 @@ pub(super) struct PlatformRequests {
     pub(super) paste_control: Option<host_contract::PlatformPasteControl>,
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
-    pub(super) window_changes: Vec<WindowChange>,
+    window_changes: Vec<WindowChange>,
     pub(super) menu_bar: Option<Vec<host_contract::MenuBarMenu>>,
+}
+
+impl PlatformRequests {
+    pub(super) fn change_window(&mut self, change: WindowChange) {
+        self.window_changes.push(change);
+    }
 }
 
 /// A change to the window that the app asked for, in points, which the caller makes to a window of its own and a host

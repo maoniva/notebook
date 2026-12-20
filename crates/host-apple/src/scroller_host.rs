@@ -396,25 +396,23 @@ impl<A: App> ScrollerHost<A> {
                 HostRequest::PointerShape(shape) => self.platform.pointer_shape = Some(shape),
                 HostRequest::ShowEditMenu => self.platform.edit_menu_wanted = true,
                 HostRequest::SetMinimumWindowSize(size) => {
-                    self.platform
-                        .window_changes
-                        .push(WindowChange::LeastSize(size));
+                    self.platform.change_window(WindowChange::LeastSize(size));
                 }
                 HostRequest::GrowWindow {
                     left,
                     right,
                     motion,
                 } => {
-                    self.platform.window_changes.push(WindowChange::Grow {
+                    self.platform.change_window(WindowChange::Grow {
                         left,
                         right,
                         motion,
                     });
                 }
-                HostRequest::SetWindowChromeOpacity(opacity) => self
-                    .platform
-                    .window_changes
-                    .push(WindowChange::ChromeOpacity(opacity)),
+                HostRequest::SetWindowChromeOpacity(opacity) => {
+                    self.platform
+                        .change_window(WindowChange::ChromeOpacity(opacity));
+                }
                 HostRequest::SetMenuBar(menus) => self.platform.menu_bar = Some(menus),
             }
         }

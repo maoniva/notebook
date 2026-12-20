@@ -21,10 +21,6 @@ pub struct HostWindowIvars {
 }
 
 define_class!(
-    /// The host's window, whose own buttons and edge are drawn as opaque as the app asks.
-    ///
-    /// The edge rests on two private parts of `AppKit`: the method `shadowParameters` of a window, for its four sides,
-    /// and the view that draws the line along the top. Where either is missing, that part stays as the system draws it.
     #[unsafe(super(NSWindow, NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "HostWindow"]
@@ -43,7 +39,11 @@ define_class!(
 );
 
 impl HostWindow {
-    /// A window whose inside lies at `frame`, not shown yet.
+    /// The host's window, whose inside lies at `frame`, not shown yet, with its own buttons and its edge at full
+    /// strength.
+    ///
+    /// The edge rests on two private parts of `AppKit`: the method `shadowParameters` of a window, for its four sides,
+    /// and the view that draws the line along the top. Where either is missing, that part stays as the system draws it.
     pub fn new(mtm: MainThreadMarker, frame: NSRect, style: NSWindowStyleMask) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(HostWindowIvars::default());
         // SAFETY: this is NSWindow's designated initialiser, which takes a rectangle, a style made of AppKit's own

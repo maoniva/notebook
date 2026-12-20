@@ -26,7 +26,7 @@ mod window_sizing;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
-use window_sizing::WindowSizing;
+use window_sizing::{WindowSizing, check_window_chrome_opacity};
 
 const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
 const THREAD_WAKES_IN_A_ROW_LIMIT: usize = 100;
@@ -466,10 +466,7 @@ impl<A: App> TestHost<A> {
                 "the app reported a change made through the text input document back with Changed({changes:?})"
             ),
             HostRequest::PointerShape(_) => {}
-            HostRequest::SetWindowChromeOpacity(opacity) => assert!(
-                (0.0..=1.0).contains(opacity),
-                "the app asked for the window's own buttons at an opacity of {opacity}, outside 0 to 1"
-            ),
+            HostRequest::SetWindowChromeOpacity(opacity) => check_window_chrome_opacity(*opacity),
             HostRequest::SetMinimumWindowSize(size) => self.keep_least_window_size(*size),
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
             HostRequest::SetMenuBar(menus) => self.menu_bar.clone_from(menus),
