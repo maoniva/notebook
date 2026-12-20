@@ -44,6 +44,7 @@ mod reach;
 mod row_gestures;
 mod rows;
 mod scrolling;
+pub use scrolling::reaches_every_scroll_view;
 mod still_looks;
 mod views_followers;
 mod views_held;

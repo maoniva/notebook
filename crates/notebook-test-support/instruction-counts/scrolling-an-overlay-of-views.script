@@ -1,0 +1,15 @@
+# Two lines of the wheel over the scroll view inside the overlay page's overlay of several views, with the frame that
+# shows it scrolled.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click at 80 34
+refresh
+scroll 1 lines down at 280 100
+refresh
+count instructions from here
+scroll 2 lines down at 280 100
+refresh
+expect frame

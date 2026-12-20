@@ -51,7 +51,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if pointer.phase != PointerPhase::Down || pointer.button != Some(PointerButton::Primary) {
             return false;
         }
-        let Some(on_pointer) = self.tree.follower_at(pointer.position) else {
+        let Some(on_pointer) = self
+            .views_at(pointer.position)
+            .follower_at(pointer.position)
+        else {
             return false;
         };
         self.focus.pointer_pressed();
@@ -67,7 +70,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         let mut over = Vec::new();
         if moving {
-            self.tree.followers_under(pointer.position, &mut over);
+            self.views_at(pointer.position)
+                .followers_under(pointer.position, &mut over);
         }
         let leave = leave_of(pointer);
         for (path, on_pointer) in &self.following.over {

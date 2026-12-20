@@ -196,10 +196,19 @@ own result. It holds exactly what its view shows.
   after the tree inside the control its opener is described in, and its leaves are told to close once `shown` turns
   false; it is dropped once they are still. A view may own several overlays, such as a button's menu and the dialog one
   of its items opens; of those open, the last in the order the view declares them lies on top, and only its first leaf
-  is offered events. The kit offers it pointers, keys, scrolls, text commands and the platform's edit menu and paste
-  control; any other event, such as a menu bar item chosen, a drag of the platform's selection handles or the keyboard's
-  caret floating, goes past it to what is under it (`docs/not-yet.md`). A menu or a calendar passes on what it does not
-  take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is
+  is offered events. The kit offers a one-leaf overlay's leaf, such as a menu's, a dialog's or a calendar's, pointers,
+  keys, scrolls, text commands and the platform's edit menu and paste control; any other event, such as a menu bar item
+  chosen, a drag of the platform's selection handles or the keyboard's caret floating, goes past it to what is under it
+  (`docs/not-yet.md`). An overlay whose own view is not a leaf is an overlay of views (#757): while it is the topmost
+  open one, a pointer or a scroll at a point where one of its views lies goes to its views by the rules the views of the
+  tree follow, hit by place, followed for hovering, held while pressed and scrolled by its scroll views, and one
+  anywhere else goes to the tree as before. Its views lie over the tree's: where they lie, no row of the tree is hovered
+  or held, no panes take a finger and a scroll no view of the overlay takes is taken by nothing. Its scroll views are
+  offered the events about the app and the host's scrollers beside the tree's, and moved on and drained with them, and a
+  finger one of them follows stays its own when it leaves the overlay's views. A press in it moves no focus and starts
+  no drag, and keys and text commands go past it, as Tab and the focus among its views are still to come
+  (`docs/not-yet.md`). A menu or a calendar passes on what it does not take, such as Backspace or a paste, so the views
+  and the shell under it may act on it (`docs/not-yet.md`). A dialog is
   modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
   and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the
   control it names; a view that describes itself, such as the

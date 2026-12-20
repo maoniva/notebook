@@ -1,0 +1,16 @@
+# A press on the Close button inside an overlay of several views shuts the overlay, and its views are gone.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Open Overlay"
+refresh
+expect button "Close" is plain
+click button "Close"
+expect handled
+refresh
+wait 300 ms
+refresh
+expect no button "Close"
+expect no button "First"

@@ -3,8 +3,8 @@ use std::rc::Rc;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerId, RequestId,
-    ServiceResult, TextInputDocument, ThreadWaker,
+    HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerId, TextInputDocument,
+    ThreadWaker,
 };
 use part_timing::{time_part, time_part_and_its_steps, time_step};
 use reactive_values::{
@@ -20,7 +20,7 @@ use crate::theme::Theme;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::layer::{LayerKind, ROOT_PATH};
 use crate::view_tree::leaf::{FrameValues, Leaf};
-use crate::view_tree::leaf_context::{KitRequests, LeafContext};
+use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::leaf_document::LeafDocument;
 use crate::view_tree::node::{
     HostStateSeen, KeyTaken, Layouts, Mounting, Node, ParentPlace, compute_layout,
@@ -43,6 +43,9 @@ mod hit_kinds;
 mod leaf_events;
 mod leaf_hover;
 mod overlay_events;
+mod overlay_views;
+
+use overlay_views::views_at;
 mod panes_fingers;
 mod readers;
 mod routing;
@@ -140,6 +143,7 @@ pub struct KitApp<M, V, A> {
     requests: KitRequests<A>,
     leaf_hold: Option<LeafHold<A>>,
     hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
+    overlay_of_views_mounted: bool,
     held_press: Option<held_presses::HeldPress>,
     release_press: Option<held_presses::ReleasePress<A>>,
     text_input_taker: Option<leaf_events::TextInputTaker>,
@@ -197,8 +201,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             (values, frame, (tree, every_pointer))
         });
         let (tree, every_pointer) = tree;
-        let mut layouts = TaffyTree::new();
-        layouts.disable_rounding();
         let focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
         Self {
             model: Some(model),
@@ -209,7 +211,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             keeps_last_frame,
             last_frame: None,
             tree,
-            layouts,
+            layouts: unrounded_layouts(),
             laid_out_area: None,
             frame,
             now: HostTime::default(),
@@ -219,6 +221,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             requests: KitRequests::new(),
             leaf_hold: None,
             hovered_leaf: None,
+            overlay_of_views_mounted: false,
             held_press: None,
             release_press: None,
             text_input_taker: None,
@@ -284,40 +287,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    fn take_reply_of_a_leaf(&mut self, event: &HostEvent) -> bool {
-        let HostEventKind::ServiceReply { id, result } = &event.kind else {
-            return false;
-        };
-        if !KitRequests::<A>::is_kit_request(*id) {
-            return self.take_drained_reply(*id, result);
-        }
-        if let Some((leaf, place)) = self.requests.take_asker(*id) {
-            leaf.reply(
-                *id,
-                result,
-                &mut LeafContext::new(&mut self.requests, &leaf, place),
-            );
-        }
-        true
-    }
-
-    fn take_drained_reply(&mut self, id: RequestId, result: &ServiceResult) -> bool {
-        let Some((leaf, place)) = self.requests.take_drainer(id) else {
-            return false;
-        };
-        leaf.reply_to_drained(
-            id,
-            result,
-            &mut LeafContext::new(&mut self.requests, &leaf, place),
-        ) == EventOutcome::Handled
-    }
-
     fn route_to_views(&mut self, event: &HostEvent) -> bool {
         match &event.kind {
             HostEventKind::Pointer(pointer) => self.route_pointer(pointer, event.time),
             HostEventKind::TextCommand(command) => self.route_text_command(*command),
             HostEventKind::Key(key) => self.route_key(key),
-            HostEventKind::Scroll(scroll) => self.tree.scroll_at(scroll, &mut self.requests),
+            HostEventKind::Scroll(scroll) => {
+                let views = views_at(&self.tree, self.overlay_of_views_mounted, scroll.position);
+                views.scroll_at(scroll, &mut self.requests)
+            }
             _ if is_platform_editing_or_menu_bar_choice(event) => self.route_platform_event(event),
             _ => false,
         }
@@ -369,8 +347,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             out_of_reach: false,
         };
         self.tree.read_layout(&mut self.layouts, place);
+        self.overlay_of_views_mounted = false;
         for overlay in self.tree.overlays_mut() {
             overlay.lay_out_overlay(&mut self.layouts, area, place);
+            self.overlay_of_views_mounted |= !overlay.is_one_leaf();
         }
     }
 
@@ -493,4 +473,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> DescribesControls
     fn control_descriptions(&self) -> ControlDescriptions {
         self.describe_tree_and_overlays()
     }
+}
+
+fn unrounded_layouts() -> Layouts {
+    let mut layouts = TaffyTree::new();
+    layouts.disable_rounding();
+    layouts
 }

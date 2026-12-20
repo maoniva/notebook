@@ -15,6 +15,7 @@ mod drawn_in_steps;
 mod driven_place;
 mod expectations;
 mod focus_ring_checks;
+mod frame_checks;
 mod generated_run;
 mod generated_undo_run;
 mod haptic_steps;

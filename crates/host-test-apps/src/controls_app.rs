@@ -14,13 +14,17 @@ use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, an
 use crate::bar_page::{BarPageButton, BarPageModel, BarPageValues, bar_page};
 use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
 use crate::controls_page::ControlsPage;
-use crate::dialog_page::{Asking, DialogPageValues, answered, dialog_page};
+use crate::dialog_page::{Asking, DialogPageValues, dialog_page};
 use crate::field_page::{field_page, finish_words_for};
 use crate::form_page::form_page;
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
+mod applying_overlay_pages;
+
+use crate::overlay_page::{OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page};
 use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
+use applying_overlay_pages::apply_to_overlay_pages;
 
 /// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
 /// mouse.
@@ -84,6 +88,8 @@ pub enum ControlsAction {
     DaySet(CalendarDay),
     /// The calendar page's calendar was cancelled.
     CalendarClosed,
+    /// Something on the overlay page.
+    Overlay(OverlayAction),
     /// The app area is this tall.
     AreaSized(f32),
     /// The store page's form was done with this name and step, as its store sent up.
@@ -116,6 +122,7 @@ struct ControlsModel {
     day: CalendarDay,
     calendar_open: Option<bool>,
     bar: BarPageModel,
+    overlay: OverlayPageModel,
     nickname_shown: bool,
     size_chosen: usize,
 }
@@ -137,6 +144,7 @@ struct ControlsValues {
     dialog: DialogPageValues,
     calendar: CalendarPageValues,
     bar: BarPageValues,
+    overlay: OverlayPageValues,
     nickname_shown: Reactive<bool>,
     size_chosen: Reactive<usize>,
 }
@@ -175,6 +183,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
             open: Reactive::new("calendar open", model.calendar_open),
         },
         bar: BarPageValues::new(model.bar),
+        overlay: OverlayPageValues::new(model.overlay),
         nickname_shown: Reactive::new("nickname shown", model.nickname_shown),
         size_chosen: Reactive::new("size chosen", model.size_chosen),
     }
@@ -209,6 +218,10 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.calendar.open.set(model.calendar_open);
         }
         ControlsPage::Bar => values.bar.stamp(model.bar),
+        ControlsPage::Overlay => {
+            values.overlay.stamp(model.overlay);
+            values.marked_row.set(model.marked_row);
+        }
         ControlsPage::Form => {
             values.nickname_shown.set(model.nickname_shown);
             values.size_chosen.set(model.size_chosen);
@@ -257,33 +270,6 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
     model
 }
 
-fn apply_to_overlay_pages(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
-    match action {
-        ControlsAction::MenuOpened(open) => model.open_menu = Some(open),
-        ControlsAction::MenuChose(chosen) => model.chosen = Some(chosen),
-        ControlsAction::MenuClosed => model.open_menu = None,
-        ControlsAction::DialogAsked(asking) if model.fruit_name.is_some() => {
-            model.asking = Some(asking);
-        }
-        ControlsAction::DialogAnswered(asking, answer) => {
-            let (name, closes) = answered(model.fruit_name.take(), asking, &answer);
-            model.fruit_name = name;
-            if closes {
-                model.asking = None;
-            }
-        }
-        ControlsAction::CalendarOpened { by_key } => model.calendar_open = Some(by_key),
-        ControlsAction::DaySet(day) => {
-            model.day = day;
-            model.calendar_open = None;
-        }
-        ControlsAction::CalendarClosed => model.calendar_open = None,
-        ControlsAction::AreaSized(height) => model.area_height = height,
-        _ => {}
-    }
-    model
-}
-
 fn area_sized(model: &ControlsModel, event: &HostEvent) -> Option<ControlsAction> {
     match &event.kind {
         HostEventKind::Started(state) | HostEventKind::StateChanged(state)
@@ -311,6 +297,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Dialog => dialog_page(values.dialog),
         ControlsPage::Calendar => calendar_page(values.calendar),
         ControlsPage::Bar => bar_page(values.bar),
+        ControlsPage::Overlay => overlay_page(values.overlay, values.rows, values.marked_row),
         ControlsPage::Form => form_page(values.nickname_shown, values.size_chosen),
     }
 }
@@ -352,6 +339,7 @@ impl ControlsApp {
                     day: FIRST_CHOSEN,
                     calendar_open: None,
                     bar: BarPageModel::default(),
+                    overlay: OverlayPageModel::default(),
                     nickname_shown: false,
                     size_chosen: 1,
                 },
