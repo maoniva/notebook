@@ -3,14 +3,14 @@ use host_contract::{
     ServiceResult,
 };
 use notebook_editing::{FRAGMENT_FORMAT, fragment_from_bytes, fragment_from_plain_text};
-use notebook_editor::Action;
+use notebook_editor::{Action, PasteStyle, Pasted};
 use notebook_model::{Fragment, Selection};
 
 use super::NotebookShell;
 
 #[derive(Debug, Default)]
 pub struct ClipboardRequests {
-    paste: Option<RequestId>,
+    paste: Option<(RequestId, PasteStyle)>,
     cut: Option<(RequestId, Selection)>,
 }
 
@@ -23,11 +23,11 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn read_clipboard(&mut self) {
+    pub(super) fn read_clipboard(&mut self, style: PasteStyle) {
         let id = self.ask_for_service(ServiceRequest::ReadClipboard {
-            formats: vec![FRAGMENT_FORMAT.to_owned(), PLAIN_TEXT_FORMAT.to_owned()],
+            formats: formats_pasted(style),
         });
-        self.clipboard.paste = Some(id);
+        self.clipboard.paste = Some((id, style));
     }
 
     fn finish_cut(&mut self, id: RequestId, result: &ServiceResult, time: HostTime) -> bool {
@@ -52,23 +52,39 @@ impl NotebookShell {
         if self.take_key_store_reply(id, &result) {
             return EventOutcome::Handled;
         }
-        if self.take_clipboard_check(id, &result)
-            || self.finish_cut(id, &result, time)
-            || self.clipboard.paste != Some(id)
-        {
+        if self.take_clipboard_check(id, &result) || self.finish_cut(id, &result, time) {
             return EventOutcome::Handled;
         }
-        self.clipboard.paste = None;
+        let Some((_, style)) = self.clipboard.paste.take_if(|(paste, _)| *paste == id) else {
+            return EventOutcome::Handled;
+        };
         let ServiceResult::ClipboardRead(content) = result else {
             return EventOutcome::Handled;
         };
-        let Some(fragment) = pasted_fragment(&content) else {
+        let Some(pasted) = pasted_in(&content, style) else {
             return EventOutcome::Handled;
         };
         self.bring_view_up_to_date();
         self.end_composition_for_own_change();
-        self.apply_action(Action::PasteArrived(fragment), time);
+        self.apply_action(Action::PasteArrived(pasted), time);
         EventOutcome::Handled
+    }
+}
+
+/// The formats a paste in `style` reads the clipboard in, most wanted first.
+pub fn formats_pasted(style: PasteStyle) -> Vec<String> {
+    match style {
+        PasteStyle::Copied => vec![FRAGMENT_FORMAT.to_owned(), PLAIN_TEXT_FORMAT.to_owned()],
+        PasteStyle::AtTheCaret => vec![PLAIN_TEXT_FORMAT.to_owned()],
+    }
+}
+
+fn pasted_in(content: &ClipboardContent, style: PasteStyle) -> Option<Pasted> {
+    match style {
+        PasteStyle::Copied => pasted_fragment(content).map(Pasted::Fragment),
+        PasteStyle::AtTheCaret => content
+            .plain_text()
+            .map(|text| Pasted::Text(text.to_owned())),
     }
 }
 

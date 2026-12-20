@@ -411,7 +411,7 @@ impl<A: App> ScrollerHost<A> {
                         motion,
                     });
                 }
-                HostRequest::SetMenuBar(menus) => self.platform.menu_bar = Some(menus),
+                HostRequest::SetMenuBar(menus) => self.platform.set_menu_bar(menus),
             }
         }
     }

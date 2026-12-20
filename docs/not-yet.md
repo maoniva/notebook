@@ -53,8 +53,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Reading the platform's settings. Linux reports fixed fallbacks for the double click time, the caret blink, dark mode and reduced motion; iOS for reduced motion and the double tap interval; macOS for the caret blink, which `AppKit` has no API for. | each host |
 | The person's preferred text size, such as Dynamic Type. The iOS host reports 17 and the desktop hosts 13, whatever the setting. | each host (`Preferences::body_text_size`) |
 | The person's time zone, language and first day of the week. The note list and the info sidebar write dates in English with a 12-hour clock and count days in UTC, and the calendar is in English with the week starting on Sunday. | `host-contract` (`Preferences`), `notebook-notes-sidebar`, `notebook-info-sidebar` (`date_words`), `notebook-app` |
-| The platform's edit and context menus beyond iOS's, and the macOS menu bar beyond Quit, New Note and the two sidebar items. A mouse's toolbar has no more control. | `host-contract`, each host |
+| The platform's edit and context menus beyond iOS's, and the macOS menu bar beyond Quit, New Note, the Edit menu and the two sidebar items. A mouse's toolbar has no more control. | `host-contract`, each host |
 | A menu bar on Linux. The Linux host ignores `SetMenuBar`; the keys reach the same actions. | `host-linux` |
+| Copy as Markdown disabled in the menu bar's Edit menu over a selection whose Markdown is empty, as of spaces or blank body blocks alone. The item stays enabled there and does nothing, since telling would mean writing the Markdown each time the selection changes. | `notebook-app` (`shell/menu_bar.rs`) |
 | Host services beyond the clipboard and haptics: opening a link, and the primary selection on Linux. | `host-contract`, each host |
 | Haptics on the Mac for `Armed`, `Disarmed` and `Lifted`. Only `PlaceChanged` plays. | `host-macos` |
 | The middle, back and forward mouse buttons and a Force Touch trackpad's pressure on the Mac. | `host-macos` |

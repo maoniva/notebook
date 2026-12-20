@@ -1,7 +1,7 @@
 use host_contract::{ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
 use notebook_model::{
-    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
+    Block, BlockId, Formats, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
     TextOffset, TextPosition,
 };
 
@@ -35,7 +35,7 @@ mod window_focus;
 mod written_day;
 
 use applying::Applying;
-pub use ask::{Ask, TextInputChange};
+pub use ask::{Ask, PasteStyle, Pasted, TextInputChange};
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use fields::InterfaceFields;
@@ -169,8 +169,8 @@ pub enum Action {
     EndComposing,
     /// The app ends the composition, keeping its text, before a change of its own, and tells the platform.
     FinishComposing,
-    /// The clipboard's reply to a paste holds a fragment, to put in place of the selection.
-    PasteArrived(Fragment),
+    /// The clipboard's reply to a paste holds this, to put in place of the selection.
+    PasteArrived(Pasted),
     /// The clipboard says the content of a cut of `Selection` is written, so the selection can be deleted.
     CutWritten(Selection),
     /// The platform would show its own edit menu, as when the person selects text or taps the caret where it
@@ -461,7 +461,7 @@ impl InterfaceModel {
             }
             Action::EndComposing => changed.end_composition(&mut applying)?,
             Action::FinishComposing => changed.finish_composition(&mut applying)?,
-            Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
+            Action::PasteArrived(pasted) => changed.put_pasted(pasted, &mut applying)?,
             Action::CutWritten(cut) => changed.delete_cut(cut, &mut applying)?,
             Action::EditMenuWanted { after_tap_in_place } => {
                 changed.edit_menu_wanted(after_tap_in_place)

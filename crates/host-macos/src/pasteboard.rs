@@ -1,7 +1,7 @@
 use host_contract::{ClipboardContent, ClipboardRepresentation, ServiceFailure};
 use objc2::rc::Retained;
 use objc2_app_kit::NSPasteboard;
-use objc2_foundation::{NSData, NSString};
+use objc2_foundation::{NSArray, NSData, NSString};
 
 use host_apple::pasteboard_type;
 use host_shared::PlatformClipboard;
@@ -61,5 +61,16 @@ impl PlatformClipboard for Pasteboard {
             })
             .collect();
         Ok(ClipboardContent { representations })
+    }
+
+    fn holds(&mut self, formats: &[String]) -> Result<bool, ServiceFailure> {
+        let types: Vec<_> = formats
+            .iter()
+            .map(|format| pasteboard_type(format))
+            .collect();
+        let held = self
+            .pasteboard
+            .availableTypeFromArray(&NSArray::from_retained_slice(&types));
+        Ok(held.is_some())
     }
 }

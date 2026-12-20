@@ -1,3 +1,5 @@
+use host_contract::MenuBarMenu;
+
 use super::ScriptRun;
 use crate::script::menu_bar_steps::{MenuBarStep, menu_words};
 
@@ -5,31 +7,69 @@ impl ScriptRun {
     pub(super) fn take_menu_bar_step(&mut self, step: &MenuBarStep) -> Result<(), String> {
         match step {
             MenuBarStep::Choose(label) => {
+                self.check_menu_bar_item_enabled(label, true)?;
                 let outcome = self.host.choose_menu_bar_item(label)?;
                 self.last_outcome = Some(outcome);
                 Ok(())
             }
-            MenuBarStep::ExpectMenu(expected) => {
-                let menus = &self.menu_bar;
-                let found = menus.iter().find(|menu| menu.title == expected.title);
-                match found {
-                    Some(menu) if menu == expected => Ok(()),
-                    Some(menu) => Err(format!(
-                        "expected the menu bar menu {}, but it is {}",
-                        menu_words(expected),
-                        menu_words(menu)
-                    )),
-                    None => Err(format!(
-                        "expected the menu bar menu {}, but the menu bar holds {}",
-                        menu_words(expected),
-                        menus
-                            .iter()
-                            .map(|menu| format!("\"{}\"", menu.title))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )),
+            MenuBarStep::ExpectMenu(expected) => self.check_menu_bar_menu(expected),
+            MenuBarStep::ExpectItems { labels, enabled } => labels
+                .iter()
+                .try_for_each(|label| self.check_menu_bar_item_enabled(label, *enabled)),
+            MenuBarStep::ExpectAskedFor(expected) => {
+                let asked = std::mem::take(&mut self.menu_bar_asked_for);
+                match (expected, asked) {
+                    (true, false) => {
+                        Err("expected the app to ask for a menu bar, but it did not".to_owned())
+                    }
+                    (false, true) => {
+                        Err("expected the app to ask for no menu bar, but it did".to_owned())
+                    }
+                    _ => Ok(()),
                 }
             }
+        }
+    }
+
+    fn check_menu_bar_item_enabled(&self, label: &str, expected: bool) -> Result<(), String> {
+        let item = self
+            .menu_bar
+            .iter()
+            .flat_map(MenuBarMenu::items)
+            .find(|item| item.label == label)
+            .ok_or_else(|| format!("no item of the menu bar reads \"{label}\""))?;
+        let enabled = item
+            .enabled
+            .is_enabled_now(|formats| self.clipboard.holds(formats));
+        if enabled == expected {
+            return Ok(());
+        }
+        let words = |enabled| if enabled { "enabled" } else { "disabled" };
+        Err(format!(
+            "expected the menu bar item \"{label}\" to be {}, but it is {}",
+            words(expected),
+            words(enabled)
+        ))
+    }
+
+    fn check_menu_bar_menu(&self, expected: &MenuBarMenu) -> Result<(), String> {
+        let menus = &self.menu_bar;
+        match menus.iter().find(|menu| menu.title == expected.title) {
+            Some(menu) if menu == expected => Ok(()),
+            Some(menu) => Err(format!(
+                "expected the menu bar menu {}, but it is {}",
+                menu_words(expected),
+                menu_words(menu)
+            )),
+            None => Err(format!(
+                "expected the menu bar menu {}, but the menu bar holds {}",
+                menu_words(expected),
+                menus
+                    .iter()
+                    .map(|menu| format!("\"{}\"", menu.title))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
         }
     }
 }

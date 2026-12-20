@@ -678,7 +678,7 @@ Named actions join the action table in `notebook-editor`, so keys, controls, the
 name them. Keys are given as on the Mac and, after the stroke, as on Linux.
 
 **The menu bar** (#139, `docs/design/host-contract.md`, "The menu bar") holds, after the application menu, File with
-New Note (⌘N, `"new note"`) and View with Show Notes List or Hide Notes List (⌘1) and Show Note Info or Hide Note
+New Note (⌘N, `"new note"`), Edit (#700) and View with Show Notes List or Hide Notes List (⌘1) and Show Note Info or Hide Note
 Info (⌘2), naming `ToggleSidebar`. An item reads Hide while its sidebar is open and shown in full, which is when
 the action closes it, as in the Swift app, and Show otherwise; the app sends the menu bar again when a label
 changes. The spec's "Show or Hide Notes List" is this pair of labels.

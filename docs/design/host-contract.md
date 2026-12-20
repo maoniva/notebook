@@ -910,8 +910,11 @@ Ticket #139 adds the platform's menu bar, which the Mac has and the other platfo
 
 ```
 HostRequest::SetMenuBar(Vec<MenuBarMenu>)
-MenuBarMenu { title: String, items: Vec<MenuBarItem> }
-MenuBarItem { label: String, key: Option<char>, action: String }
+MenuBarMenu { title: String, entries: Vec<MenuBarEntry> }
+MenuBarEntry::Item(MenuBarItem) | Separator
+MenuBarItem { label: String, key: Option<MenuBarKey>, action: String, enabled: MenuBarItemEnabled }
+MenuBarKey { character: char, shift: bool, alt: bool }
+MenuBarItemEnabled::Always | Never | WhileClipboardHolds(Vec<String>)
 HostEventKind::MenuBarItemChosen { action: String }
 ```
 
@@ -922,13 +925,25 @@ HostEventKind::MenuBarItemChosen { action: String }
   sidebar"`. Choosing it, by the pointer or by its key, sends `MenuBarItemChosen` with that name, and the app runs the
   action as a key naming it would, wherever the keyboard's focus is. The contract holds no Notebook type: the name
   is a string the app gave.
-- **`key`** is the key that chooses the item with the platform's command modifier held, `n` for ⌘N. On the Mac the
-  menu bar takes the key before the window does, so the app hears the choice and not the key; the action is the same.
+- **`key`** is the key that chooses the item with the platform's command modifier held, `n` for ⌘N, and with Shift or
+  Alt (Option on the Mac) where it says so. On the Mac the menu bar takes the key before the window does, so the app
+  hears the choice and not the key, and acts once; the action is the same.
+- **`enabled`** (#700) greys an item whose action can do nothing. The app knows its own steps and selection, and sends
+  the menus again when an item turns from `Always` to `Never` or back. It does not know the clipboard, which another app
+  can fill without Notebook hearing of it: an item that pastes names the formats it reads (`WhileClipboardHolds`), and
+  the host looks at which types the clipboard holds, not at its contents, as the menu opens and as the item's key
+  arrives. A clipboard that cannot tell leaves the item enabled, so no paste is refused on an older answer or a guess.
+- **The menu bar's Edit menu** (#700) holds Undo, Redo, Cut, Copy, Copy as Markdown, Paste, Paste and Match Style,
+  Select All and Find. They act on what holds the host's text input: the notebook view, or an open dialog or a text
+  field with the keyboard's focus, where the app takes a choice as a press of the item's key. Undo and Redo follow
+  `has_step_to_undo` and `has_step_to_redo` of the text input document, so the menu and the iPhone's undo gestures agree.
+  A field has no use for Undo, Redo, Copy as Markdown and Paste and Match Style, as it keeps no steps and holds plain
+  text; a dialog with no field focused has none for any of the items, and Find is disabled under any dialog.
 - **No reply.** A host with no menu bar ignores the request, and the app's keys reach the same actions there.
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view | ignored | kept for a script to read and choose from |
+| `SetMenuBar` | ignored: the window has no menu bar (`docs/not-yet.md`) | each menu an `NSMenu` after the application menu, each item an `NSMenuItem` with the key as its key equivalent and the action's name as its represented object, sending `menuBarItemChosen:` to the content view, which answers `validateMenuItem:` with whether it is enabled. Menus that hold the same entries as those shown are changed in place, so an open menu and the items `AppKit` adds to a menu titled Edit stay | ignored | kept for a script to read and choose from |
 
 ## What lies under a point
 

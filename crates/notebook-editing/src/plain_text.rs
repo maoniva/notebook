@@ -1,4 +1,4 @@
-use notebook_model::{Block, Fragment, FragmentBlock, Indent, Kind};
+use notebook_model::{Block, Formats, Fragment, FragmentBlock, Indent, Kind, Span, TextOffset};
 
 const TAB: char = '\t';
 
@@ -78,11 +78,7 @@ fn unnumbered_head(kind: Kind) -> &'static str {
 /// and nothing is formatted.
 #[must_use]
 pub fn fragment_from_plain_text(text: &str) -> Option<Fragment> {
-    let text = text.replace('\0', "");
-    if text.is_empty() {
-        return None;
-    }
-    let text = text.replace("\r\n", "\n");
+    let text = pasted_text(text)?;
     let lines: Vec<&str> = text.split(Block::LINE_BREAKS).collect();
     let blocks = if let [line] = lines.as_slice() {
         vec![block_of(Kind::Body, 0, line)]
@@ -90,6 +86,40 @@ pub fn fragment_from_plain_text(text: &str) -> Option<Fragment> {
         lines.iter().map(|line| line_block(line)).collect()
     };
     Fragment::new(blocks).ok()
+}
+
+/// The fragment plain text pastes as where it matches the text around it, or `None` for empty text.
+///
+/// Each line, split as [`fragment_from_plain_text`] splits them, is one body block holding the line as it is, with
+/// `formats` over all of it, so that no line starts a list. NUL characters are dropped.
+#[must_use]
+pub fn fragment_of_lines_in_formats(text: &str, formats: Formats) -> Option<Fragment> {
+    let blocks = pasted_text(text)?
+        .split(Block::LINE_BREAKS)
+        .map(|line| body_block_in_formats(line, formats))
+        .collect();
+    Fragment::new(blocks).ok()
+}
+
+fn pasted_text(text: &str) -> Option<String> {
+    let text = text.replace('\0', "").replace("\r\n", "\n");
+    (!text.is_empty()).then_some(text)
+}
+
+fn body_block_in_formats(line: &str, formats: Formats) -> FragmentBlock {
+    let spans = if line.is_empty() || formats.is_none() {
+        Vec::new()
+    } else {
+        vec![Span {
+            start: TextOffset::START,
+            end: TextOffset::end_of(line),
+            formats,
+        }]
+    };
+    let indent = Indent::new(0).expect("0 is an indent");
+    FragmentBlock::new(Kind::Body, indent, line.to_owned(), spans).expect(
+        "a line holds no NUL character or line break, and one span over all of it is canonical",
+    )
 }
 
 fn line_block(line: &str) -> FragmentBlock {

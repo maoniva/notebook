@@ -59,13 +59,15 @@ impl NamedAction {
         )
     }
 
-    /// Whether applying the action leaves the typing format as it was: formatting, showing the edit menu, and the
-    /// actions of the sidebars, which do not touch the text.
+    /// Whether applying the action leaves the typing format as it was: formatting, showing the edit menu, the actions
+    /// of the sidebars, which do not touch the text, and the paste that takes the typing format once the clipboard
+    /// answers.
     #[must_use]
     pub const fn keeps_typing_format(self) -> bool {
         matches!(
             self,
             Self::ToggleFormat(_)
+                | Self::PasteAndMatchStyle
                 | Self::ShowEditMenu
                 | Self::ToggleSidebar(_)
                 | Self::ToggleRelativeDates

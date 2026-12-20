@@ -7,7 +7,7 @@ use objc2::{AnyThread, DefinedClass, MainThreadOnly, sel};
 use objc2_app_kit::{NSCursor, NSEvent, NSTrackingArea, NSTrackingAreaOptions, NSWindow};
 use objc2_foundation::{NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSTimer};
 
-use crate::menu_bar::set_app_menus;
+use crate::menu_bar::show_app_menus;
 use crate::{WindowGrowing, WindowMoving};
 
 use super::HostContentView;
@@ -41,9 +41,9 @@ impl HostContentView {
         };
         if let Some(menus) = menu_bar {
             let target: &AnyObject = self.as_ref();
-            // SAFETY: the content view answers `menuBarItemChosen:` with the item as its one argument on the main
-            // thread, and lives as long as the program's one window, whose menus these are.
-            unsafe { set_app_menus(self.mtm(), &menus, target) };
+            // SAFETY: the content view answers `menuBarItemChosen:` and `validateMenuItem:` with the item as their one
+            // argument on the main thread, and lives as long as the program's one window, whose menus these are.
+            unsafe { show_app_menus(self.mtm(), &menus, target) };
         }
         for request in requests {
             self.follow_text_input(request);
@@ -185,6 +185,13 @@ impl HostContentView {
             && let Some(frame_log) = running.timing.frame_log.as_ref()
         {
             frame_log.happening(happening, details);
+        }
+    }
+
+    /// Writes the moment the window is made to the frame log, if there is one.
+    pub fn note_window_opened(&self) {
+        if let Some(frame_log) = self.ivars().running.borrow().timing.frame_log.as_ref() {
+            frame_log.window_opened();
         }
     }
 

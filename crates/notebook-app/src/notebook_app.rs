@@ -386,6 +386,10 @@ impl NotebookApp {
 
 impl App for NotebookApp {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        let event = self
+            .shell()
+            .key_in_place_of_menu_bar_choice(&event, self.kit.focused_field_selection().is_some())
+            .unwrap_or(event);
         self.kit.handle_event(event)
     }
 
@@ -421,6 +425,10 @@ impl App for NotebookApp {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        let field_selection = self.kit.focused_field_selection();
+        self.shell
+            .borrow_mut()
+            .follow_text_field_for_menu_bar(field_selection);
         self.kit.drain_requests(requests);
     }
 

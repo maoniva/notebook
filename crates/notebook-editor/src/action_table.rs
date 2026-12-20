@@ -222,6 +222,12 @@ pub const ACTIONS: &[ActionRow] = &[
         &[alt(command(C))],
     ),
     row(NamedAction::Paste, "paste", &[control(V)], &[command(V)]),
+    row(
+        NamedAction::PasteAndMatchStyle,
+        "paste and match style",
+        &[shift(control(V))],
+        &[shift(alt(command(V)))],
+    ),
     row(Undo, "undo", &[control(Z)], &[command(Z)]),
     row(
         Redo,

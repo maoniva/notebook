@@ -409,11 +409,13 @@ drawing every image again leaves each behaviour checked.
 
 | Step | Meaning |
 |---|---|
-| `choose menu bar item "<label>"` | The person chooses the item of the menu bar that reads `label`, by the pointer or its key: a `MenuBarItemChosen` with the action the app gave the item. Only the test host can (`docs/not-yet.md`). |
+| `choose menu bar item "<label>"` | The person chooses the item of the menu bar that reads `label`, by the pointer or its key: a `MenuBarItemChosen` with the action the app gave the item. It fails while the item is disabled. Only the test host can (`docs/not-yet.md`). |
 
 | Expectation | What it checks |
 |---|---|
-| `expect menu bar menu "<title>" holds "<label>" key <k> for "<action>", ...` | The menu of that title in the menu bar the app last asked for (`SetMenuBar`), with every item in order: what it reads, its key with the command modifier, or `none`, and the name of the action it sends |
+| `expect menu bar items enabled "<label>", ...`, `expect menu bar items disabled "<label>", ...` | Whether the person could choose each item now, where an item that turns on the clipboard is looked up in what the script's clipboard holds |
+| `expect menu bar asked for`, `expect menu bar not asked for` | Whether the app asked for a menu bar (`SetMenuBar`) since the last such expectation, or since the start |
+| `expect menu bar menu "<title>" holds "<label>" key <k> for "<action>", ...` | The menu of that title in the menu bar the app last asked for (`SetMenuBar`), with every item in order: what it reads, its key with the command modifier, or `none`, and the name of the action it sends. `alt`, `shift` or both stand before a key held with them. After the action, `disabled` is an item that cannot be chosen, and `while clipboard holds "<format>" or "<format>"` one that can while the clipboard holds one of those formats. `separator` in place of an item is a separator |
 
 The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as
 `button "Show Notes Sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is

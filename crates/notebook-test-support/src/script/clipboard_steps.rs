@@ -119,7 +119,7 @@ impl ScriptClipboard {
                 ServiceResult::ClipboardRead(self.read(&formats))
             }
             ServiceRequest::CheckClipboard { formats } => {
-                ServiceResult::ClipboardChecked(!self.read(&formats).representations.is_empty())
+                ServiceResult::ClipboardChecked(self.holds(&formats))
             }
             ServiceRequest::PlayHaptic(_)
             | ServiceRequest::ReadSecrets { .. }
@@ -129,6 +129,11 @@ impl ScriptClipboard {
             }
         };
         Ok((id, result))
+    }
+
+    /// Whether the clipboard holds any of `formats`.
+    pub fn holds(&self, formats: &[String]) -> bool {
+        !self.read(formats).representations.is_empty()
     }
 
     fn read(&self, formats: &[String]) -> ClipboardContent {

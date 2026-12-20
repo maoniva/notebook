@@ -344,7 +344,8 @@ first leaf is offered the edit menu wanted and the paste control pressed first, 
 an overlay did not settle goes to that leaf through `platform_event`: the edit menu wanted, the
 platform's selection drag started and ended, the keyboard caret float started and ended, the paste control
 pressed and a menu bar item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`;
-the notebook view's leaf ignores every menu bar item chosen, which the app's `other_events` take ("The notebook view's
+the notebook view's leaf ignores every menu bar item chosen, which the app's `other_events` take, but for an item of
+the Edit menu chosen while a dialog is open or a text field has the focus, which the app hands the kit as its key ("The notebook view's
 leaf").
 The rule follows the text input because each of these events is about the text the host edits, and the menu bar's
 choices, such as Bold or Paste, act on it too; it skips the overlays so that a menu bar's choice, a selection drag and
