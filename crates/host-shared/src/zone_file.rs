@@ -8,8 +8,7 @@ mod zone_file_blocks;
 use footer_rule::FooterRule;
 use zone_file_blocks::ZoneFileBlock;
 
-/// The start of 2100, in seconds since the Unix epoch: the offsets a zone file gives stop before it.
-pub const OFFSETS_END_UNIX_SECONDS: i64 = 4_102_444_800;
+const OFFSETS_END_UNIX_SECONDS: i64 = 4_102_444_800;
 
 /// Why the bytes given for a zone file do not read as one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,7 +26,8 @@ pub enum ZoneFileProblem {
 /// The offsets from UTC a compiled zone file (`TZif`, RFC 8536) gives from 1970 to 2100: the changes it lists, then
 /// its footer rule carried on to 2100.
 ///
-/// A change to the same offset, such as a new name for the same time, is left out.
+/// A change to the same offset, such as a new name for the same time, is left out, and of two changes at the same
+/// time only the later in the file holds.
 ///
 /// # Errors
 ///
@@ -36,24 +36,35 @@ pub fn time_zone_offsets_from_zone_file(bytes: &[u8]) -> Result<TimeZoneOffsets,
     let (block, footer) = ZoneFileBlock::read_latest(bytes)?;
     let footer_rule = footer.map(FooterRule::read).transpose()?;
     let listed = block.listed_changes()?;
-    let first_offset_seconds = listed
-        .iter()
-        .take_while(|change| change.at_unix_seconds <= 0)
-        .last()
-        .map_or(block.first_offset_seconds()?, |change| {
-            change.offset_seconds
-        });
     let last_listed = listed.last().map_or(0, |change| change.at_unix_seconds);
+    let first_offset_seconds = match footer_rule {
+        Some(rule) if last_listed <= 0 => rule.offset_seconds_at(0),
+        _ => listed
+            .iter()
+            .take_while(|change| change.at_unix_seconds <= 0)
+            .last()
+            .map_or(block.first_offset_seconds()?, |change| {
+                change.offset_seconds
+            }),
+    };
     let carried_on = footer_rule
-        .map(|rule| rule.changes_between(last_listed, OFFSETS_END_UNIX_SECONDS))
+        .map(|rule| rule.changes_between(last_listed.max(0), OFFSETS_END_UNIX_SECONDS))
         .unwrap_or_default();
+    let in_range = |change: &TimeZoneOffsetChange| {
+        change.at_unix_seconds > 0 && change.at_unix_seconds < OFFSETS_END_UNIX_SECONDS
+    };
     let mut changes: Vec<TimeZoneOffsetChange> = Vec::new();
-    let mut offset_seconds = first_offset_seconds;
-    for change in listed.into_iter().chain(carried_on) {
-        let in_range =
-            change.at_unix_seconds > 0 && change.at_unix_seconds < OFFSETS_END_UNIX_SECONDS;
-        if in_range && change.offset_seconds != offset_seconds {
-            offset_seconds = change.offset_seconds;
+    for change in listed.into_iter().chain(carried_on).filter(in_range) {
+        if changes
+            .last()
+            .is_some_and(|last| last.at_unix_seconds == change.at_unix_seconds)
+        {
+            changes.pop();
+        }
+        let offset_seconds = changes
+            .last()
+            .map_or(first_offset_seconds, |last| last.offset_seconds);
+        if change.offset_seconds != offset_seconds {
             changes.push(change);
         }
     }

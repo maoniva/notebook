@@ -4,12 +4,13 @@ use super::ZoneFileProblem;
 
 const MAGIC: &[u8] = b"TZif";
 const HEADER_LEN: usize = 44;
+const HEADER_COUNTS_START: usize = 20;
 const TIME_TYPE_LEN: usize = 6;
 
 #[derive(Clone, Copy)]
 struct BlockCounts {
-    is_utc: usize,
-    is_standard: usize,
+    utc_marker_count: usize,
+    standard_marker_count: usize,
     leap_seconds: usize,
     changes: usize,
     time_types: usize,
@@ -20,13 +21,13 @@ impl BlockCounts {
     fn read(header: &[u8]) -> Self {
         let count = |place: usize| {
             header
-                .get(20 + place * 4..24 + place * 4)
+                .get(HEADER_COUNTS_START + place * 4..HEADER_COUNTS_START + place * 4 + 4)
                 .and_then(|word| word.try_into().ok())
                 .map_or(0, |word| u32::from_be_bytes(word) as usize)
         };
         Self {
-            is_utc: count(0),
-            is_standard: count(1),
+            utc_marker_count: count(0),
+            standard_marker_count: count(1),
             leap_seconds: count(2),
             changes: count(3),
             time_types: count(4),
@@ -39,8 +40,8 @@ impl BlockCounts {
             + self.time_types * TIME_TYPE_LEN
             + self.name_bytes
             + self.leap_seconds * (time_len + 4)
-            + self.is_standard
-            + self.is_utc
+            + self.standard_marker_count
+            + self.utc_marker_count
     }
 }
 
@@ -65,8 +66,13 @@ impl<'file> ZoneFileBlock<'file> {
         let footer = file
             .get(footer_start..)
             .and_then(|rest| rest.strip_prefix(b"\n"))
-            .and_then(|rest| rest.split(|byte| *byte == b'\n').next())
-            .filter(|text| !text.is_empty());
+            .and_then(|rest| {
+                rest.iter()
+                    .position(|byte| *byte == b'\n')
+                    .map(|end| &rest[..end])
+            })
+            .ok_or(ZoneFileProblem::CutShort)?;
+        let footer = (!footer.is_empty()).then_some(footer);
         Ok((second, footer))
     }
 

@@ -1,17 +1,62 @@
 use host_contract::{TimeZoneOffsetChange, TimeZoneOffsets};
 use host_shared::zone_file::{ZoneFileProblem, time_zone_offsets_from_zone_file};
 
-const EASTERN_STANDARD: i32 = -5 * 3600;
-const EASTERN_SUMMER: i32 = -4 * 3600;
-const SYDNEY_STANDARD: i32 = 10 * 3600;
-const SYDNEY_SUMMER: i32 = 11 * 3600;
+const EASTERN_STANDARD: i32 = -18_000;
+const EASTERN_SUMMER: i32 = -14_400;
+const SYDNEY_STANDARD: i32 = 36_000;
+const SYDNEY_SUMMER: i32 = 39_600;
+const JAPAN_STANDARD: i32 = 32_400;
 
-fn offsets_of(file_name: &str) -> TimeZoneOffsets {
+fn zone_file_bytes(file_name: &str) -> Vec<u8> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/zone-files")
         .join(file_name);
-    let bytes = std::fs::read(path).expect("the zone file is there");
-    time_zone_offsets_from_zone_file(&bytes).expect("the zone file reads")
+    std::fs::read(path).expect("the zone file is there")
+}
+
+fn offsets_of(file_name: &str) -> TimeZoneOffsets {
+    time_zone_offsets_from_zone_file(&zone_file_bytes(file_name)).expect("the zone file reads")
+}
+
+fn version_2_zone_file_with_an_empty_version_1_block(
+    first_offset: i32,
+    changes: &[(i64, i32)],
+    footer: &str,
+) -> Vec<u8> {
+    let mut offsets = vec![first_offset];
+    for (_, offset) in changes {
+        if !offsets.contains(offset) {
+            offsets.push(*offset);
+        }
+    }
+    let header = |changes: usize, time_types: usize| {
+        let mut header = b"TZif2".to_vec();
+        header.extend([0; 15]);
+        for count in [0, 0, 0, changes, time_types, 0] {
+            header.extend(u32::try_from(count).expect("a small count").to_be_bytes());
+        }
+        header
+    };
+    let mut bytes = header(0, 0);
+    bytes.extend(header(changes.len(), offsets.len()));
+    for (at, _) in changes {
+        bytes.extend(at.to_be_bytes());
+    }
+    for (_, offset) in changes {
+        let time_type = offsets
+            .iter()
+            .position(|kept| kept == offset)
+            .expect("kept");
+        bytes.push(u8::try_from(time_type).expect("few offsets"));
+    }
+    for offset in &offsets {
+        bytes.extend(offset.to_be_bytes());
+        bytes.extend([0, 0]);
+    }
+    bytes.push(b'\n');
+    bytes.extend(footer.as_bytes());
+    bytes.push(b'\n');
+    bytes
 }
 
 const fn change(at_unix_seconds: i64, offset_seconds: i32) -> TimeZoneOffsetChange {
@@ -83,7 +128,7 @@ fn sydney_whose_summer_spans_the_new_year_changes_in_october_and_april() {
 fn tokyo_has_had_no_summer_time_since_1970() {
     let tokyo = offsets_of("Asia-Tokyo");
 
-    assert_eq!(tokyo.first_offset_seconds, 9 * 3600);
+    assert_eq!(tokyo.first_offset_seconds, JAPAN_STANDARD);
     assert_eq!(tokyo.changes.len(), 0);
 }
 
@@ -93,17 +138,134 @@ fn utc_is_the_zone_with_no_offset() {
 }
 
 #[test]
+fn a_file_whose_listed_changes_stop_before_1970_takes_the_offset_at_1970_from_its_footer_rule() {
+    let file = version_2_zone_file_with_an_empty_version_1_block(
+        EASTERN_STANDARD,
+        &[(-622_839_600, EASTERN_SUMMER)],
+        "EST5EDT,M3.2.0,M11.1.0",
+    );
+
+    let offsets = time_zone_offsets_from_zone_file(&file).expect("the zone file reads");
+
+    assert_eq!(offsets.first_offset_seconds, EASTERN_STANDARD);
+    assert_eq!(offsets.changes.len(), 260);
+    assert_eq!(offsets.changes[0], change(5_727_600, EASTERN_SUMMER));
+}
+
+#[test]
+fn a_southern_rule_in_summer_time_on_new_year_1970_starts_on_summer_time() {
+    let file = version_2_zone_file_with_an_empty_version_1_block(
+        SYDNEY_STANDARD,
+        &[(-1_000_000_000, SYDNEY_STANDARD)],
+        "AEST-10AEDT,M10.1.0,M4.1.0/3",
+    );
+
+    let offsets = time_zone_offsets_from_zone_file(&file).expect("the zone file reads");
+
+    assert_eq!(offsets.first_offset_seconds, SYDNEY_SUMMER);
+    assert_eq!(offsets.changes[0], change(8_092_800, SYDNEY_STANDARD));
+}
+
+#[test]
+fn a_file_listing_only_the_first_time_there_is_reads_at_once() {
+    for first_time in [-(1_i64 << 59), i64::MIN] {
+        let file = version_2_zone_file_with_an_empty_version_1_block(
+            EASTERN_STANDARD,
+            &[(first_time, EASTERN_STANDARD)],
+            "EST5EDT,M3.2.0,M11.1.0",
+        );
+
+        let offsets = time_zone_offsets_from_zone_file(&file).expect("the zone file reads");
+
+        assert_eq!(offsets.first_offset_seconds, EASTERN_STANDARD);
+        assert_eq!(offsets.changes.len(), 260);
+    }
+}
+
+#[test]
+fn a_footer_rule_kept_in_summer_time_all_year_changes_nothing() {
+    let file = version_2_zone_file_with_an_empty_version_1_block(
+        EASTERN_SUMMER,
+        &[],
+        "XXX3EDT4,0/0,J365/23",
+    );
+
+    let offsets = time_zone_offsets_from_zone_file(&file).expect("the zone file reads");
+
+    assert_eq!(offsets.first_offset_seconds, EASTERN_SUMMER);
+    assert_eq!(offsets.changes.len(), 0);
+}
+
+#[test]
+fn a_footer_rule_reads_bracketed_names_and_days_counted_either_way() {
+    let istanbul = version_2_zone_file_with_an_empty_version_1_block(0, &[], "<+03>-3");
+    let counted = version_2_zone_file_with_an_empty_version_1_block(0, &[], "AAA0BBB,J60/0,300/0");
+
+    let istanbul = time_zone_offsets_from_zone_file(&istanbul).expect("the zone file reads");
+    let counted = time_zone_offsets_from_zone_file(&counted).expect("the zone file reads");
+
+    assert_eq!(istanbul.first_offset_seconds, 10_800);
+    assert_eq!(
+        counted.changes[..2],
+        [change(5_097_600, 3_600), change(25_916_400, 0)]
+    );
+}
+
+#[test]
+fn a_footer_rule_with_hours_or_days_out_of_range_does_not_read() {
+    for footer in [
+        "EST999999999",
+        "XXX-2147483647",
+        "<X>999999",
+        "EST5EDT,M3.2.0/596524,M11.1.0",
+        "EST5EDT,M3.2.0/999999,M11.1.0",
+        "EST5EDT,J0,J365",
+        "EST5EDT,J1,J366",
+        "EST5EDT,0,366",
+        "EST5EDT,M13.1.0,M11.1.0",
+    ] {
+        assert_eq!(
+            time_zone_offsets_from_zone_file(&version_2_zone_file_with_an_empty_version_1_block(
+                0,
+                &[],
+                footer
+            )),
+            Err(ZoneFileProblem::FooterRuleDoesNotRead),
+            "{footer}"
+        );
+    }
+}
+
+#[test]
 fn a_file_that_is_not_a_zone_file_does_not_read() {
     assert_eq!(
         time_zone_offsets_from_zone_file(b"not a zone file"),
         Err(ZoneFileProblem::NotAZoneFile)
     );
-    let new_york = std::fs::read(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/zone-files/America-New_York"),
-    )
-    .expect("the zone file is there");
+}
+
+#[test]
+fn a_zone_file_cut_short_does_not_read() {
+    let new_york = zone_file_bytes("America-New_York");
+    let footer_start = new_york.len() - b"\nEST5EDT,M3.2.0,M11.1.0\n".len();
+
+    for cut in [200, footer_start, footer_start + 4] {
+        assert_eq!(
+            time_zone_offsets_from_zone_file(&new_york[..cut]),
+            Err(ZoneFileProblem::CutShort),
+            "cut at {cut}"
+        );
+    }
+}
+
+#[test]
+fn a_change_to_an_offset_the_file_does_not_hold_does_not_read() {
+    let mut file = version_2_zone_file_with_an_empty_version_1_block(0, &[(1_000, 3_600)], "");
+    let time_type_place = 44 + 44 + 8;
+    file[time_type_place] = 7;
+
     assert_eq!(
-        time_zone_offsets_from_zone_file(&new_york[..200]),
-        Err(ZoneFileProblem::CutShort)
+        time_zone_offsets_from_zone_file(&file),
+        Err(ZoneFileProblem::NoSuchOffset)
     );
 }
