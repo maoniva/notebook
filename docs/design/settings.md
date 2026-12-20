@@ -132,16 +132,18 @@ and rounded once, at the end:
 |---|---|
 | A kind's font size | the text size / 17 |
 | A kind's line height | the text size / 17, and `line_height` / 15294 |
-| Body text's space below, after a block that is not a list item followed by one | the text size / 17, `line_height` / 15294, and `block_spacing` / 3077 |
-| Body text's space below, between two list items that follow one another | the text size / 17, `line_height` / 15294, and `list_item_spacing` / 3077 |
+| Body text's space below, after a block that is not a list item followed by one | a line, as defined below, × `block_spacing` / 10000 |
+| Body text's space below, between two list items that follow one another | a line × `list_item_spacing` / 10000 |
 | A heading's space above and below, a section break, the indent step, the marker gap, the checkbox | the text size / 17 |
 
-- **At its default a factor is exactly 1**, so the defaults give today's pixels at every text size whatever the
-  rounding.
-- **A line**, wherever the note counts in lines, is body text's line height in effect before rounding: the text size
-  × `line_height` / 10000. A whole line, 10000, of either spacing is 8 × 10000 / 3077 = 26 pixels of the table scaled
-  by the same factors as body text's line height, so it is a line at every line height. The note date's space below
-  and note spacing's one line at 0 count the same line.
+- **At its default a factor is exactly 1**, so the defaults give today's line heights and sizes at every text size
+  whatever the rounding. The spacings' default of 3077 gives 26 × 0.3077 = 8.0002 pixels of the table, so today's
+  space of 8 at every text size up to 32, where 8.0002 × 32 / 17 is still 15.06.
+- **A line**, wherever the note counts in lines, is body text's line height of the table, 26, scaled by the text
+  size / 17 and `line_height` / 15294, before rounding: the very number body text's drawn line height is rounded from.
+  A whole line, 10000, of either spacing is a line by this one definition, since a spacing's pixels are worked out as
+  that line × the spacing / 10000 and rounded once; the table's space of 8 is what 3077 of a line gives at the
+  defaults. The note date's space below and note spacing's one line at 0 count the same line.
 - **Headings keep their proportions to body text** in size and in line height, since the same factors scale them.
   The space above and below a heading stays as it is: it sets a heading apart and is not the gap between blocks.
 - **List item spacing** is the space between two list items that follow one another, child blocks between them
@@ -189,7 +191,8 @@ pub enum SettingsHolder { Library, Notebook(NotebookId) }
 
 /// What the host says of the device: the settings platform and the defaults that differ by platform.
 pub struct SettingsDeviceFacts { pub settings_platform: SettingsPlatform, pub body_text_size: u16 }
-/// The settings platform, a name such as `macos` that no shared code compares with a literal.
+/// The settings platform, a name such as `macos` that no shared code compares with a literal. A stored row's
+/// platform stays text, any platform's, and is compared with this device's only through `SettingsPlatform::names`.
 pub struct SettingsPlatform(&'static str);
 
 /// Every value a library file holds, as read at launch.
@@ -428,7 +431,8 @@ the entry whose `changed` is later; when the times are equal, the server's.
 A setting changes only by an action (ADR 0014), and the change lands in the open library as an edit does
 (`docs/architecture.md`, "How a change flows").
 
-1. A row of the pane, a key or a script gives an action: `SetSetting`, `ResetAppearance` or `ChangeTextSize`.
+1. A row of the pane or a key gives an action, also when a script presses them: `SetSetting`, `ResetAppearance` or
+   `ChangeTextSize`.
 2. `InterfaceModel::apply` gives back a `SettingChange` among what it gives back. `ChangeTextSize` becomes a change to
    the current notebook's `text_size` when the notebook holds one, and to the library's otherwise.
 3. `notebook-app` carries it out: `OpenLibrary` makes the change on its `Settings` at the time passed in. A settled
@@ -549,10 +553,9 @@ The stepper, the switch and the swatch of the November note are not built; the p
 
 ## The settings pane
 
-`notebook-settings-pane`, a screen crate under rule 27, on screen code, and rule 28, on blocking
-work, of `docs/architecture.md`: a set-up function that returns the
-kit's panel titled "Appearance", holding one form. `notebook-app` sets it up in the root's scope, hands it the settings
-in effect, and applies the actions it names.
+`notebook-settings-pane`, a screen crate under rule 27, on screen code, and rule 28, on blocking work, of
+`docs/architecture.md`: a set-up function that returns the kit's panel titled "Appearance", holding one form.
+`notebook-app` sets it up in the root's scope, hands it the settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
   Appearance at the end. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows
@@ -587,8 +590,9 @@ in effect, and applies the actions it names.
 | `ChangeTextSize(change)` | as now | as now | "How a change flows" |
 
 No action sets a notebook's value or keeps a setting on this device: no interface does, and scripts send no actions
-(ADR 0014). `SettingChange` holds the holder and the flag, so the interface for them, when it comes, adds its actions
-and nothing beneath them.
+(ADR 0014). `SettingChange` still holds a notebook holder, `Clear` and `KeepOnThisDevice`, on purpose: they are the
+model the spec asks for, reached today by `notebook-settings`' own tests and by the scene lines that store rows, and
+the interface for them, when it comes, adds its actions and nothing beneath them.
 
 - **The button** with a finger is a header button labelled "Appearance" in the notes sidebar's header. Under a mouse
   there is none.
@@ -642,8 +646,10 @@ before every text position of its own note. In `notebook-model`, `Selection`'s a
   first copied block; in Markdown it is a paragraph of its own. The app's own clipboard format does not carry it, so a
   paste into Notebook leaves it out.
 - **When the date stops showing**, by a setting or a remote change, a selection end at the start of a date is read
-  as its note's first text position, and nothing changes the selection: the model changes only when an action is
-  applied (ADR 0014), and the next action that sets the selection replaces the end.
+  as its note's first text position by `SelectionEnd::text_position`, the one function every reader of an end goes
+  through, for drawing, comparing two ends, the text range told to the platform and copies. Nothing changes the
+  selection: the model changes only when an action is applied (ADR 0014), and the next action that sets the
+  selection replaces the end.
 - **`GLOSSARY.md`'s selection** holds the selection end: a selection lies between two selection ends, its anchor and
   its head, and an end is a text position or the start of a note's date ("Selection end").
 
@@ -654,15 +660,18 @@ Every date the app shows is the day and hour it was where the person is (#705). 
 
 - **Where.** The note date, the note list, the info sidebar's dates, Note Actions' Created and Edited, the
   calendar's today, and the day shown for a note with no written day. The two ways of writing a date that exist,
-  `notebook-info-sidebar`'s `dates.rs` and the note list's, become one.
+  `notebook-info-sidebar`'s `dates.rs` and the note list's, become one, in `notebook-model`, at layer 0, as pure
+  functions of a time, a time zone and a pattern, so that `notebook-drawing` and both sidebars reach it.
 - **The stored note order is unchanged.** A note with no written day is still placed by its created day in UTC
   (`docs/design/storage.md`, "The note order"), so no row of a library file moves, and the row of `docs/not-yet.md`
   for the written order's day stays. A written day a person set is a day, not a time, and reads the same in every
   zone.
 - **A custom pattern** (#707) is read by Unicode's rules for the codes it offers: the spec's `EEEE`, `EEE`, `d`,
   `MMMM`, `MMM`, `M`, `yy` and `yyyy`, and `MM` and `dd` ("The settings"). Words go in single quotes, as `'on' MMMM
-  d`, and two single quotes are one. Any other character but a letter stands for itself. A letter outside quotes that
-  is not a code, or a quote left open, makes the pattern one that does not read: it changes nothing, marks the field
+  d`, and two single quotes are one. Any character but a letter stands for itself. Outside quotes a run of one
+  letter is read whole, and reads as a code only when the whole run is one of the ten, so `MMMMM`, `EE`, `y`, `yyy`
+  and `ddd` do not read. Any other letter outside quotes, ASCII or not, or a quote left open, makes the pattern one
+  that does not read: it changes nothing, marks the field
   with the reason, and a stored one reads as the default pattern.
 
 ## The platform's font
@@ -742,17 +751,23 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 
 ## Scripts
 
-`docs/design/scripts.md` gains these with the tickets that need them. No step sends an action (ADR 0014): a script
-changes a setting through the pane's views by the pointer, finger and key steps it has, and gives what no interface
-sets as scene lines that write rows into the library file before launch, as a library's notes are given today.
+`docs/design/scripts.md` gains these with the tickets that need them. No step sends an action (ADR 0014), so ADR 0014
+stands with no new record: a script changes a setting through the keys and, from #199, the pane's views, by the
+pointer, finger and key steps it has; it gives what no interface sets as scene lines that write rows into a device's
+library file before launch, as a library's notes are given today; and on another device a value changes mid-run by a
+remote change, synced from a device whose library file held it.
+
+The scene lines store their rows by calling `Settings::change`, the same change the app makes, at the time they give,
+and write what it says, so the runner holds no rule of the lookup or of keeping a setting. In a scene of several
+devices each takes `on <name>`, as every step there does, and writes only that device's file.
 
 | Line or step | Meaning |
 |---|---|
 | `host of <name> <host>`, `app area of <name> <w> by <h>` | Scene lines after `devices`: that device reports another host, or has another app area, than the scene's |
 | `time zone <zone>` | The test host's time zone, a scene line and a step |
-| `setting <name> <value>` | A scene line: the library's synced value, or device value for a setting on this device alone, a number or text in quotes, stored before launch |
-| `setting <name> of notebook "<notebook>" <value>` | A scene line: a notebook's synced value, stored before launch |
-| `setting <name> kept on this device` | A scene line: the flag, with the setting's values in effect copied into device values, as a change that keeps it would |
+| `setting <name> <value> [changed at <time>] [on <device>]` | A scene line: the library's value, a number or text in quotes, or `none` for a cleared value; a synced value at the time given, the launch time when none is, or a device value for a setting on this device alone |
+| `setting <name> of notebook "<notebook>" <value> [changed at <time>] [on <device>]` | A scene line: a notebook's synced value, or `none` for a cleared one |
+| `setting <name> kept on this device [on <device>]` | A scene line: the flag, by `SettingChange::KeepOnThisDevice`, before the rows of the lines after it |
 | `expect setting <name> <value>` | The value in effect in the current notebook |
 | `expect library setting <name> <value>` | The library's own value |
 | `expect synced settings <holder>: <name> [on <platform>] <value> at <time>, ...` | The rows of `synced_settings` for the library or a notebook, as stored, a cleared value written `none`; `expect synced settings <holder>: none` |
@@ -780,10 +795,25 @@ By the spec's testing decisions, through the highest seam that shows each:
 - **Scripts**: each setting changed, with block tops, line heights, margins and colours as literals and the viewport
   anchor's block unmoved; every setting at its default laid out as before this phase; the note date's place, its
   selection and its copies; the time zone a fixed one, with a case on each side of midnight in UTC.
-- **The multi-device harness**: a font, a spacing and a note date set on A drawn on B; a weight set on an iOS device
-  leaving a macOS device's alone and reaching a second iOS device; a text size and a mode never leaving a device; two
-  devices setting one value, the later winning whichever syncs first; a kept setting staying while the other device's
-  value arrives; a record from a build that knows a setting this one does not, kept and pushed back whole.
+- **The multi-device harness**: a font, a spacing and a note date set on A drawn on B; a weight stored on an iOS
+  device leaving a macOS device's alone and reaching a second iOS device; a text size and a mode never leaving a
+  device; one value stored on two devices at different times, the later winning whichever syncs first; a kept
+  setting on B staying while A's value arrives; a record from a build that knows a setting this one does not, kept and
+  pushed back whole.
+
+### Where #195's and #196's criteria are checked
+
+Scripts send no actions, so what only an action no interface sends could show is checked a seam lower, and the note
+wins over the tickets' words:
+
+| Criterion | Where it is checked |
+|---|---|
+| #195: keeping a setting shows its value unchanged; lifting the flag shows the synced value | `notebook-settings`' tests for both, and a script for keeping, by the scene line; lifting it waits for its interface |
+| #195: the library's text size changed while the current notebook holds its own draws nothing again | `notebook-settings`' tests for the lookup, and a script in #199, whose pane changes the library's value |
+| #195: setting and clearing a holder's value | `notebook-settings`' and storage's tests; scripts store both by scene lines, and Reset Appearance clears from #199 |
+| #196: the later of two values wins, whichever syncs first | The harness, with values stored on each device at different times by scene lines |
+| #196: a kept setting on B, A's value arriving, and lifting the flag | The harness for the arrival; lifting, as above, in `notebook-settings`' tests |
+| #196: a weight of the reach each platform | The harness, with the weight stored on the iOS devices by scene lines |
 - **`livetree task speed`** and **`livetree task end-to-end`**, as the spec says. The Mac and the simulator run the
   scripts when the Mac is free.
 
@@ -836,8 +866,8 @@ Each is added by the ticket that leaves it out.
 | Ticket | Its subject | What it takes from this note |
 |---|---|---|
 | #702 | This note, in line with the spec | All of it, the glossary's words and the open question |
-| #195 | The model of settings, with the text size as its first setting | "The settings", "The crate", "Looking a value up", "Tables", "How a change flows", "How the settings reach the views", the script steps that set and read a value |
-| #196 | Settings sync by their reach | "Records", "The merge rule", `settings_platform`, the scene lines for a device's host |
+| #195 | The model of settings, with the text size as its first setting | "The settings", "The crate", "Looking a value up", "Tables", "How a change flows", "How the settings reach the views", the scene lines that store a value and the expectations that read one, "Where #195's and #196's criteria are checked" |
+| #196 | Settings sync by their reach | "Records", "The merge rule", `settings_platform`, the scene lines for a device's host and their `changed at` and `on`, "Where #195's and #196's criteria are checked" |
 | #720 | Overlays of several views | "An overlay of several views", the page `overlay` |
 | #197 | The kit's panel | `panel`, the page `panel` |
 | #198 | The kit's form and choice | `form`, `choice`, the marked field, the page `form` |
