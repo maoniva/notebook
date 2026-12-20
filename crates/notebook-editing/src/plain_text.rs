@@ -28,8 +28,8 @@ const LIST_MARKERS_TYPED: [(&str, Kind); 6] = [
 
 /// The kind of list item that `typed`, a list marker and the space after it typed at a block's start, asks for.
 ///
-/// `- ` asks for a dash, `• ` and `* ` for a bullet, `1. ` for a numbered item, and `[ ] ` and `[x] ` for a checkbox list
-/// item, unchecked or checked. It is `None` for any other text, such as another number.
+/// `- ` asks for a dash, `• ` and `* ` for a bullet, `1. ` for a numbered item, and `[ ] ` and `[x] ` for a checkbox
+/// list item, unchecked or checked. It is `None` for any other text, such as another number.
 #[must_use]
 pub fn kind_of_typed_list_marker(typed: &str) -> Option<Kind> {
     LIST_MARKERS_TYPED
@@ -70,12 +70,12 @@ fn unnumbered_head(kind: Kind) -> &'static str {
 
 /// The fragment that plain text from another app pastes as, or `None` for empty text.
 ///
-/// Text of one line is one body block holding the line as it is. Text of more lines, split at `\r\n` and at each
-/// of [`Block::LINE_BREAKS`], is one block for each line, a line break at the end making an empty block after the last line. Each tab at
-/// a line's start is a step of the block's indent, up to the deepest, and a head after the tabs makes the block a
-/// list item and is not kept in its text: `- ` a dash, `* ` or `• ` a bullet, a number and `. ` a numbered item, and
-/// `[ ] ` or `[x] ` a checkbox list item, unchecked or checked. A line with no head is body text. NUL characters are dropped,
-/// and nothing is formatted.
+/// Text of one line is one body block holding the line as it is. Text of more lines, split at `\r\n` and at each of
+/// [`Block::LINE_BREAKS`], is one block for each line, a line break at the end making an empty block after the last
+/// line. Each tab at a line's start is a step of the block's indent, up to the deepest, and a head after the tabs makes
+/// the block a list item and is not kept in its text: `- ` a dash, `* ` or `• ` a bullet, a number and `. ` a numbered
+/// item, and `[ ] ` or `[x] ` a checkbox list item, unchecked or checked. A line with no head is body text. NUL
+/// characters are dropped, and nothing is formatted.
 #[must_use]
 pub fn fragment_from_plain_text(text: &str) -> Option<Fragment> {
     let text = pasted_text(text)?;

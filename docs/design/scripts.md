@@ -19,19 +19,17 @@ ticket extends this one format with the steps and expectations it needs. The run
 - Each run makes a new library file under `/var/tmp/notebook-rust/worktrees/<worktree>/scripts/`, so scripts never
   share a library. A run that passes removes it; one that fails keeps it and says where.
 - The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
-- The same scripts run against the real program through the script driver, `notebook-script-driver`, which drives a
-  real window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers
-  a driven window. `livetree task drive` runs every script on
-  Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
-  abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
-  such as `appearance changes to dark`, `window grows never`, `window enters full screen` or `platform starts dragging the selection`, nor a
-  script whose scene asks for `reduced motion`, since a real window's platform decides those itself, nor one whose
-  scene says `test host only`. A script on a
-  page of the kit's controls and a script of several devices run only on the test host too; `run_script_on` says
-  which of the two passed a script over, and `drive` reports a script of several devices with its own reason. `drive`
-  fails when more scripts are not run than the numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`), and
-  `precheck` counts them without running any when a script changes. Each
-  script's saved frames, frame log and report go to
+- The same scripts run against the real program through the script driver, `notebook-script-driver`, which drives a real
+  window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers a
+  driven window. `livetree task drive` runs every script on Linux under a virtual screen, and `livetree task drive --
+  <name> ...` runs the ones named. A script whose host abilities are another platform's is not run there, and nor is a
+  script with a step only the test host can take, such as `appearance changes to dark`, `window grows never`, `window
+  enters full screen` or `platform starts dragging the selection`, nor a script whose scene asks for `reduced motion`,
+  since a real window's platform decides those itself, nor one whose scene says `test host only`. A script on a page of
+  the kit's controls and a script of several devices run only on the test host too; `run_script_on` says which of the
+  two passed a script over, and `drive` reports a script of several devices with its own reason. `drive` fails when more
+  scripts are not run than the numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`), and `precheck` counts them
+  without running any when a script changes. Each script's saved frames, frame log and report go to
   `/var/tmp/notebook-rust/worktrees/<worktree>/driven/<time>-<process>/<name>/`, a folder of its own for each run of
   `drive`.
 
@@ -98,15 +96,15 @@ note
   body "***"
 ```
 
-A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `dash`, `numbered`,
-`checkbox checked` or `checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes, then
-its spans, if any, in order. A span is its formats (`bold`, `italic`, `underline`, `strikethrough` and `highlight`, as many as it carries),
-then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 0 to 4 bold italic 9 to 14`. The
-notes are created an hour apart, in the order written, from 2026-01-01 00:00:00 in UTC, and every id and order key
-is fixed, so a written library is the same on every run. A note is modified when it was created, and has no written
-day, unless its line says otherwise: `note written <yyyy-mm-dd>` gives it that written day, and
-`note modified at <yyyy-mm-dd> <hh:mm:ss>` that modified time, in UTC, and both may follow `note` in that order, as
-in `note written 2025-12-20 modified at 2026-01-05 09:00:00`.
+A block line is a kind (`body`, `large heading`, `small heading`, `bullet`, `dash`, `numbered`, `checkbox checked` or
+`checkbox unchecked`), then optionally `indent <0 to 8>`, then the block's text in quotes, then its spans, if any, in
+order. A span is its formats (`bold`, `italic`, `underline`, `strikethrough` and `highlight`, as many as it carries),
+then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 0 to 4 bold italic 9 to 14`. The notes
+are created an hour apart, in the order written, from 2026-01-01 00:00:00 in UTC, and every id and order key is fixed,
+so a written library is the same on every run. A note is modified when it was created, and has no written day, unless
+its line says otherwise: `note written <yyyy-mm-dd>` gives it that written day, and `note modified at <yyyy-mm-dd>
+<hh:mm:ss>` that modified time, in UTC, and both may follow `note` in that order, as in `note written 2025-12-20
+modified at 2026-01-05 09:00:00`.
 
 The notes belong to one notebook named "Notebook written in a script" unless the script names notebooks: each
 `notebook "<name>"` line starts a notebook, and the notes after it, up to the next, are its own. Notes before the

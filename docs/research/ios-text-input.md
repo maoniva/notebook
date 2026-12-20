@@ -39,9 +39,9 @@ Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, i
 That was the rule of the time: the owner has since replaced what ends an undo step (#690,
 `undo-steps-in-uitextview.md`), so the app's steps are now shorter than `UITextView`'s.
 
-The platform's own undo, s27, ran on 20 December 2026 in the iOS 26.5 simulator, three times in a row, all as
-expected. It has no reference run. The runs came before composing text counted as a step to undo, which s27 does not try.
-Its checks:
+The platform's own undo, s27, ran on 20 December 2026 in the iOS 26.5 simulator, three times in a row, all as expected.
+It has no reference run. The runs came before composing text counted as a step to undo, which s27 does not try. Its
+checks:
 
 - both words are typed: `alpha beta `
 - one Command-Z takes back one step: `alpha `

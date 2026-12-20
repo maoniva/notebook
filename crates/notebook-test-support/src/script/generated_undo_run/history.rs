@@ -211,8 +211,8 @@ impl History {
         self.cut = true;
     }
 
-    /// Takes it that a blank note went with no undo step. A step may have been made with the caret in it, and leads back
-    /// to a caret elsewhere, so what Undo and Redo select is no longer checked.
+    /// Takes it that a blank note went with no undo step. A step may have been made with the caret in it, and leads
+    /// back to a caret elsewhere, so what Undo and Redo select is no longer checked.
     pub const fn blank_note_went(&mut self) {
         self.a_blank_note_went = true;
     }
