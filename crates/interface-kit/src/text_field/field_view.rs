@@ -7,12 +7,12 @@ use host_contract::{
     HostTime, InputChanges, InputContentType, KeyEvent, PLAIN_TEXT_FORMAT, PointerEvent, RequestId,
     ServiceRequest, ServiceResult, TextCommand, TextInputDocument, TextInputRequest,
 };
-use reactive_values::{Reactive, Readable};
+use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
 use super::{FieldClipboard, FieldEnd, FieldHost, TextField, TextFieldLook, TextFieldResponse};
 use crate::describing::{ControlDescriptions, ControlId};
 use crate::theme::Theme;
-use crate::view_tree::{DrawContext, Leaf, LeafContext, View, leaf, with_kit_fonts};
+use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
 
 /// The plain functions that make a text field's actions: one of its text after each edit, and one of how its user
 /// was asked to finish.
@@ -41,6 +41,7 @@ const EVERY_INPUT_CHANGE: InputChanges = InputChanges {
 struct TextFieldLeaf<A> {
     field: RefCell<TextField>,
     followed: Option<Reactive<String>>,
+    problem: Option<Derived<Option<String>>>,
     changed_outside_an_event: Cell<bool>,
     theme: Reactive<Theme>,
     drawn_changes: Reactive<u64>,
@@ -61,7 +62,24 @@ pub fn text_field<A: 'static>(
     look: TextFieldLook,
     events: TextFieldEvents<A>,
 ) -> View<A> {
-    field_view(name, label, look, events, None)
+    field_view(name, label, look, events, None, None)
+}
+
+/// A text field, as [`text_field`] makes one, marked while `problem` holds the words of what is wrong with its text:
+/// drawn with its hairline in the destructive colour and described with those words. With no problem, it is drawn
+/// and described as a field with nothing wrong.
+#[must_use]
+pub fn text_field_marked<A: 'static>(
+    name: &'static str,
+    label: &str,
+    look: TextFieldLook,
+    events: TextFieldEvents<A>,
+    problem: impl Property<Option<String>>,
+) -> View<A> {
+    let problem = derived_for_kit("text field problem", move || {
+        problem.read_with(Clone::clone)
+    });
+    field_view(name, label, look, events, None, Some(problem))
 }
 
 /// A text field, as [`text_field`] makes one, whose text follows the value `text`, such as an app's search text.
@@ -76,7 +94,7 @@ pub fn text_field_following<A: 'static>(
     events: TextFieldEvents<A>,
     text: Reactive<String>,
 ) -> View<A> {
-    field_view(name, label, look, events, Some(text))
+    field_view(name, label, look, events, Some(text), None)
 }
 
 fn field_view<A: 'static>(
@@ -85,6 +103,7 @@ fn field_view<A: 'static>(
     look: TextFieldLook,
     events: TextFieldEvents<A>,
     followed: Option<Reactive<String>>,
+    problem: Option<Derived<Option<String>>>,
 ) -> View<A> {
     let mut field = TextField::new(ControlId::new(name, 0), label, look, &Theme::LIGHT);
     let sent_text = followed.map_or_else(String::new, |text| text.get_untracked_for_kit());
@@ -94,6 +113,7 @@ fn field_view<A: 'static>(
         TextFieldLeaf {
             field: RefCell::new(field),
             followed,
+            problem,
             changed_outside_an_event: Cell::new(false),
             theme: Reactive::new_for_kit("text field theme", Theme::LIGHT),
             drawn_changes: Reactive::new_for_kit("text field drawn changes", 0),
@@ -213,7 +233,11 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
         {
             self.changed_outside_an_event.set(true);
         }
+        let has_problem = self
+            .problem
+            .is_some_and(|problem| problem.with(Option::is_some));
         let mut field = self.field.borrow_mut();
+        field.set_has_problem(has_problem);
         field.set_focused(context.focused());
         field.place(Rect::new(Point::new(0.0, 0.0), context.size()));
         with_kit_fonts(|fonts| field.lay_out(fonts));
@@ -300,8 +324,9 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
+        let problem = self.problem.and_then(|problem| problem.with(Clone::clone));
         self.field
             .borrow()
-            .describe_focused(None, None, false, descriptions);
+            .describe_focused(None, problem.as_deref(), false, descriptions);
     }
 }
