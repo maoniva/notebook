@@ -174,3 +174,8 @@ press keys for copy
 clipboard answers
 expect clipboard plain text "147. Item 147\n148. Item 148\n\t1. Nested\n149. "
 refresh
+
+# Copy as Markdown takes the same numbers.
+press keys for copy as markdown
+clipboard answers
+expect clipboard plain text "147. Item 147\n148. Item 148\n     1. Nested\n149."

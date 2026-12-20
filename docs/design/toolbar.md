@@ -242,6 +242,32 @@ for cut, copy and paste are not presses on the toolbar, and leave a shown toolba
 platform's paste control from the platform's paste command, the host sends a press on the control as
 `HostEventKind::PlatformPasteControlPressed`, not as `TextCommand::Paste`.
 
+## Copy as Markdown
+
+Copy as Markdown (#699) has no control on the toolbar. Its keys are ⌥⌘C on the Mac and on an iPhone's hardware
+keyboard, and Ctrl+Alt+C on Linux, and a shown toolbar stays shown, as for Copy's keys. With no selection it does
+nothing. The clipboard then holds the Markdown in plain text alone, so a paste into Notebook puts that text in;
+Copy writes what it always has. `lift_markdown` in `notebook-editing` writes it:
+
+- A large heading starts with `# ` and a small one with `## `; a bullet and a dash with `- `; a numbered item with the
+  number drawn beside it, as Copy's plain text has it; a checkbox list item with `- [ ] ` or `- [x] `. A section break
+  is `***`, whichever way it was typed, and `---` stands between two notes.
+- A blank line stands around every block but between list items. Blank body blocks and the spaces at a block's ends,
+  which Markdown does not read, are left out, and an empty list item right under its parent has a blank line before
+  it, since a lone `-` under a line of text makes that line a heading. A block right under an empty list item has none
+  before it, since a blank line there would put it outside the list.
+- A block under a list item starts where that item's text does: two columns in for `- `, three for `1. `, four for
+  `10. `. Markdown has no deeper nesting than one step at a time, so an item two steps in from the one above nests
+  one step.
+- Part of one block is its text and formats alone; the whole of one block has what its kind starts with.
+- Bold is `**`, italic `*`, strikethrough `~~`, highlight `==` and underline `<u>`. Marks leave out the spaces at a
+  format's ends. Formats that overlap are closed and opened again, so that each lies inside another.
+- A reader takes marks for text in places, such as in the middle of a word beside punctuation, or where one format
+  ends and another starts with no space between. A format there is written `<b>`, `<i>`, `<s>` or `<mark>`, as in
+  `f<b>(x)</b>y`.
+- A character that Markdown would read as a mark where it stands has a `\` before it: `2 \* 3`, `1\. One` at a
+  block's start. One it would not, as in `snake_case` or `1.5`, has none.
+
 ## One bar, one row
 
 The toolbar is **one bar with fully rounded ends, holding one row of controls**. It never wraps onto a second row.
