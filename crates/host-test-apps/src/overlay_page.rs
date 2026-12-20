@@ -1,14 +1,15 @@
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Insets, Point, Rect, Size, Vector, pixels_from_f64};
+use geometry::{Insets, Point, Rect, Size};
 use host_contract::{
     HitKind, HostTime, PointerEvent, PointerPhase, ScrollAxis, ScrollBar, ScrollerName,
 };
 use interface_kit::{
-    DragAxis, DragRelease, DrawContext, Goal, GroupNumbers, Length, Motion, Placing, Role,
-    ScrollViewOptions, Style, Theme, View, animated, animation, column, row, scroll_view, text,
+    DragAxis, DragRelease, DrawContext, Goal, Length, Motion, Placing, Role, ScrollViewOptions,
+    Style, Theme, View, animated, animation, column, row, scroll_view, text,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
+use crate::animation_page::offset_across;
 use crate::controls_app::ControlsAction;
 use crate::list_page::{ListPageRow, rows_list};
 use crate::menu_page::{LABEL, WHOLE_AREA, fill_paper, page_button, page_line};
@@ -241,13 +242,6 @@ fn scrolled_lines(scrolled: Reactive<f64>) -> View<ControlsAction> {
         .offset_kept_in(scrolled)
 }
 
-fn offset_across(place: f64) -> GroupNumbers {
-    GroupNumbers {
-        offset: Vector::new(pixels_from_f64(place), 0.0),
-        ..GroupNumbers::NONE
-    }
-}
-
 fn dragged_handle(goal: Reactive<Goal>) -> View<ControlsAction> {
     let place = animated("overlay handle place", goal, HANDLE_RESTS_WITHIN);
     let handle = column(())
@@ -328,8 +322,7 @@ fn rows_under_panel(
 
 /// The overlay page: a button "Open Overlay" whose overlay holds a panel of views, four lines of words, the button of
 /// the overlay pressed last, the one under the mouse, how far the overlay's scroll view has scrolled and where its
-/// handle rests, and a list of
-/// `rows`, marked as `marked` says, under where the overlay's panel lies.
+/// handle rests, and a list of `rows`, marked as `marked` says, under where the overlay's panel lies.
 pub fn overlay_page(
     values: OverlayPageValues,
     rows: Derived<Vec<ListPageRow>>,
