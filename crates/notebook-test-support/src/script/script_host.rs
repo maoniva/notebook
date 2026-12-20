@@ -284,6 +284,24 @@ pub trait ScriptHost {
         ))
     }
 
+    /// Puts the window into full screen, at the size it has.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one whose window has no buttons over the app area to take away.
+    fn enter_full_screen(&mut self) -> Result<EventOutcome, String> {
+        Err("only the test host's Mac goes into full screen".to_owned())
+    }
+
+    /// Takes the window out of full screen.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a window that is not in full screen.
+    fn leave_full_screen(&mut self) -> Result<EventOutcome, String> {
+        Err("only the test host's Mac comes out of full screen".to_owned())
+    }
+
     /// Chooses the item of the menu bar that reads `label`, as the person does.
     ///
     /// # Errors

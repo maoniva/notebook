@@ -1,6 +1,7 @@
 use notebook_editor::{
-    Action, Ask, BlockInNote, DatesRead, InterfaceModel, NamedAction, OpenSidebars, ReadFirst,
-    SearchHitPlace, Sidebar, SidebarArrangement, ToolbarShowing,
+    Action, Ask, BlockInNote, ChromeLevel, ChromeRegion, ChromeRegionSight, DatesRead,
+    InterfaceModel, NamedAction, OpenSidebars, ReadFirst, SearchHitPlace, Sidebar,
+    SidebarArrangement, ToolbarShowing,
 };
 
 use notebook_model::{NoteOrder, Selection};
@@ -272,4 +273,29 @@ fn notes_are_in_written_order_until_an_order_is_chosen_and_each_choice_sets_its_
 fn the_note_order_a_device_kept_replaces_the_written_order_of_a_first_launch() {
     let model = InterfaceModel::new(13, STEPS).with_note_order(NoteOrder::Created);
     assert_eq!(model.note_order(), NoteOrder::Created);
+}
+
+#[test]
+fn the_window_chrome_is_full_where_it_does_not_show_and_a_sidebar_s_button_follows_the_rules_there()
+{
+    let mut model = InterfaceModel::new(13, STEPS);
+    model
+        .apply(Action::RestChrome, &mut FixedNotebook::of(&[]))
+        .expect("resting the chrome reads nothing");
+    let chrome = model.chrome();
+    assert_eq!(
+        chrome.level(ChromeRegion::WindowChrome, ChromeRegionSight::Unseen),
+        ChromeLevel::Full
+    );
+    assert_eq!(
+        chrome.level(ChromeRegion::WindowChrome, ChromeRegionSight::UnderPointer),
+        ChromeLevel::Resting
+    );
+    assert_eq!(
+        chrome.level(
+            ChromeRegion::SidebarButton(Sidebar::Notes),
+            ChromeRegionSight::Unseen
+        ),
+        ChromeLevel::Resting
+    );
 }

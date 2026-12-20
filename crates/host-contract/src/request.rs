@@ -49,6 +49,10 @@ pub enum HostRequest {
         /// How the app would like the growth made.
         motion: WindowGrowthMotion,
     },
+    /// How opaque the window's own buttons and its edge are drawn from now on, from 0 to 1, where the platform draws
+    /// them. They are at 1 until the first, and the host may draw them at 1 whatever was asked, as for a person who
+    /// uses a screen reader. A host whose window has no buttons over the app area ignores it.
+    SetWindowChromeOpacity(f32),
     /// The menus the app puts in the platform's menu bar, after the platform's own, in place of the ones before. A
     /// host with no menu bar ignores it. Choosing an item sends
     /// [`HostEventKind::MenuBarItemChosen`](crate::HostEventKind::MenuBarItemChosen) with its action.

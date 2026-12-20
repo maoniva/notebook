@@ -321,6 +321,16 @@ bar's Edit menu and the items that show or hide each sidebar there, each naming 
 the window is a menu, not the menu bar.
 _Avoid_: Main menu, app menu (for the whole bar), commands
 
+**Chrome**:
+The parts around the notebook view that fade while the person types, scrolls or moves the pointer away: the sidebars
+with their headers, the buttons that open them, and the window chrome. The toolbar is not part of it.
+_Avoid_: Interface, controls (for these parts)
+
+**Window chrome**:
+The window's own buttons, which the platform draws over the app area, and the window's bright edge, which fade together
+by the rules of the buttons that open the sidebars. The Mac has both.
+_Avoid_: Traffic lights, title bar, window controls
+
 **New note control**:
 The control at the end of a notebook view that makes a new note. Under a mouse it shows inside the last note's
 bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook

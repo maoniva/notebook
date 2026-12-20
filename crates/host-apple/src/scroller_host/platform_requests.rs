@@ -24,7 +24,7 @@ pub(super) struct PlatformRequests {
     pub(super) paste_control: Option<host_contract::PlatformPasteControl>,
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
-    pub(super) window_changes: Vec<WindowChange>,
+    window_changes: Vec<WindowChange>,
     menu_bar: Vec<MenuBarMenu>,
     menu_bar_changed: bool,
 }
@@ -33,6 +33,14 @@ impl PlatformRequests {
     pub(super) fn set_menu_bar(&mut self, menus: Vec<MenuBarMenu>) {
         self.menu_bar = menus;
         self.menu_bar_changed = true;
+    }
+
+    pub(super) fn change_window(&mut self, change: WindowChange) {
+        self.window_changes.push(change);
+    }
+
+    pub(super) fn fade_chrome(&mut self, opacity: f32) {
+        self.change_window(WindowChange::ChromeOpacity(opacity));
     }
 }
 
@@ -52,6 +60,8 @@ pub enum WindowChange {
         /// How the app would like it made: at once, or along a spring.
         motion: host_contract::WindowGrowthMotion,
     },
+    /// Draw the window's own buttons and its edge this opaque, from 0 to 1.
+    ChromeOpacity(f32),
 }
 
 impl<A: App> ScrollerHost<A> {

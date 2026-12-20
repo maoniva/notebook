@@ -133,6 +133,25 @@ impl<'w> Values<'w> {
         self.one_of(&format!("\"{word}\""), &[(word, ())])
     }
 
+    /// What `read` reads, once for each part of a list divided by commas, or nothing for the word "none".
+    pub fn list_or_none<T>(
+        &mut self,
+        mut read: impl FnMut(&mut Self) -> Result<T, String>,
+    ) -> Result<Vec<T>, String> {
+        let mut list = Vec::new();
+        if self.next_is("none") {
+            self.exactly("none")?;
+            return Ok(list);
+        }
+        loop {
+            list.push(read(self)?);
+            if !self.next_is(",") {
+                return Ok(list);
+            }
+            self.exactly(",")?;
+        }
+    }
+
     pub const fn peek(&self) -> Option<&'w Word> {
         self.words.first()
     }

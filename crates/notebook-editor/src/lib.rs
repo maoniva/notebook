@@ -65,11 +65,11 @@ pub use drag_scrolling::{
 pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{
-    Action, Applied, Ask, BlockInNote, ChromeLevel, ChromeRegion, ChromeShowing, Composition,
-    ContentChange, DatesRead, InterfaceFields, InterfaceModel, LoadedNotebook, NamedActionReads,
-    NoteBlockCount, NoteListShows, OpenSidebars, PasteStyle, Pasted, PlatformSelectionDrag,
-    ReadFirst, SearchHitPlace, SidebarArrangement, StepPatch, TextInputChange, TextRange,
-    ToolbarShowing, TypingFormat, WindowFocus,
+    Action, Applied, Ask, BlockInNote, ChromeLevel, ChromeRegion, ChromeRegionSight, ChromeShowing,
+    Composition, ContentChange, DatesRead, InterfaceFields, InterfaceModel, LoadedNotebook,
+    NamedActionReads, NoteBlockCount, NoteListShows, OpenSidebars, PasteStyle, Pasted,
+    PlatformSelectionDrag, ReadFirst, SearchHitPlace, SidebarArrangement, StepPatch,
+    TextInputChange, TextRange, ToolbarShowing, TypingFormat, WindowFocus,
 };
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};

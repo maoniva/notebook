@@ -1,22 +1,27 @@
 use std::cell::{OnceCell, RefCell};
+use std::ffi::c_void;
 use std::time::Instant;
 
 use drawing_skia::RendererPreparation;
 use host_contract::{App, ScreenPosition};
 use objc2::rc::Retained;
-use objc2::runtime::ProtocolObject;
+use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
-    NSApplicationTerminateReply, NSBackingStoreType, NSEvent, NSEventModifierFlags, NSEventType,
-    NSMenu, NSMenuItem, NSScreen, NSTitlebarSeparatorStyle, NSToolbar, NSWindow, NSWindowDelegate,
+    NSApplicationTerminateReply, NSEvent, NSEventModifierFlags, NSEventType, NSMenu, NSMenuItem,
+    NSScreen, NSTitlebarSeparatorStyle, NSToolbar, NSWindow, NSWindowDelegate,
     NSWindowOcclusionState, NSWindowStyleMask, NSWindowTitleVisibility, NSWindowToolbarStyle,
+    NSWorkspace,
 };
 use objc2_foundation::{
-    NSIntersectsRect, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+    NSDictionary, NSIntersectsRect, NSKeyValueObservingOptions, NSNotification, NSObject,
+    NSObjectNSKeyValueObserverRegistration, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+    ns_string,
 };
 
 use super::host_view::{HostContentView, Starting, Timing};
+use super::host_window::HostWindow;
 use super::window_placing::frame_top_left;
 use super::window_watcher::tell_watcher;
 use super::{RunError, ScreenRegion, WINDOW_REGION_VARIABLE, WindowOptions};
@@ -35,7 +40,7 @@ struct Launch {
 pub struct AppDelegateIvars {
     launch: RefCell<Option<Launch>>,
     graphics_card_unavailable: RefCell<Option<String>>,
-    window: OnceCell<Retained<NSWindow>>,
+    window: OnceCell<Retained<HostWindow>>,
     content_view: OnceCell<Retained<HostContentView>>,
 }
 
@@ -47,6 +52,21 @@ define_class!(
     struct AppDelegate;
 
     unsafe impl NSObjectProtocol for AppDelegate {}
+
+    impl AppDelegate {
+        #[unsafe(method(observeValueForKeyPath:ofObject:change:context:))]
+        fn observe_voiceover(
+            &self,
+            _key_path: Option<&NSString>,
+            _object: Option<&AnyObject>,
+            _change: Option<&NSDictionary>,
+            _context: *mut c_void,
+        ) {
+            if let Some(window) = self.ivars().window.get() {
+                window.follow_voiceover();
+            }
+        }
+    }
 
     unsafe impl NSApplicationDelegate for AppDelegate {
         #[unsafe(method(applicationDidFinishLaunching:))]
@@ -89,6 +109,14 @@ define_class!(
         fn window_will_enter_full_screen(&self, _notification: &NSNotification) {
             if let Some(window) = self.ivars().window.get() {
                 window.setToolbar(None);
+                window.apply_chrome_opacity_again();
+            }
+        }
+
+        #[unsafe(method(windowDidEnterFullScreen:))]
+        fn window_did_enter_full_screen(&self, _notification: &NSNotification) {
+            if let Some(window) = self.ivars().window.get() {
+                window.apply_chrome_opacity_again();
             }
         }
 
@@ -143,6 +171,7 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
     application.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     application.setMainMenu(Some(&main_menu(mtm, &quit_title)));
     application.run();
+    delegate.stop_watching_voiceover();
     delegate
         .ivars()
         .graphics_card_unavailable
@@ -157,24 +186,14 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
 /// It is centred on the screen, or at the top left corner of the region `HOST_WINDOW_REGION` names and fitted into
 /// it, when it names one.
 #[must_use]
-pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained<NSWindow> {
+pub fn make_window(mtm: MainThreadMarker, title: &str, size: NSSize) -> Retained<HostWindow> {
     let style = NSWindowStyleMask::Titled
         | NSWindowStyleMask::Closable
         | NSWindowStyleMask::Miniaturizable
         | NSWindowStyleMask::Resizable
         | NSWindowStyleMask::FullSizeContentView;
     let frame = NSRect::new(NSPoint::ZERO, size);
-    // SAFETY: the window is made on the main thread with a rectangle, a style made of AppKit's own flags, a
-    // buffered backing store and no deferring, which is what the initialiser takes.
-    let window = unsafe {
-        NSWindow::initWithContentRect_styleMask_backing_defer(
-            NSWindow::alloc(mtm),
-            frame,
-            style,
-            NSBackingStoreType::Buffered,
-            false,
-        )
-    };
+    let window = HostWindow::new(mtm, frame, style);
     // SAFETY: whoever makes the window keeps it for as long as the program runs, so AppKit must not also release
     // it when it closes.
     unsafe { window.setReleasedWhenClosed(false) };
@@ -320,11 +339,39 @@ impl AppDelegate {
         tell_watcher(|watcher| watcher.window_opened(&window, &content_view.scroll_view()));
         let _ = self.ivars().window.set(window);
         let _ = self.ivars().content_view.set(content_view);
+        self.watch_voiceover();
+    }
+
+    fn watch_voiceover(&self) {
+        // SAFETY: the delegate answers `observeValueForKeyPath:ofObject:change:context:`, observes nothing else, and
+        // the context is null. `run` keeps it until it has called `stop_watching_voiceover`, or until the process ends
+        // where Quit ends it inside the event loop.
+        unsafe {
+            NSWorkspace::sharedWorkspace().addObserver_forKeyPath_options_context(
+                self,
+                ns_string!("voiceOverEnabled"),
+                NSKeyValueObservingOptions::Initial,
+                std::ptr::null_mut(),
+            );
+        }
+    }
+
+    fn stop_watching_voiceover(&self) {
+        if self.ivars().window.get().is_none() {
+            return;
+        }
+        // SAFETY: a delegate that holds its window began observing this key path as it opened the window, with no
+        // context, and stops once, after the event loop has ended.
+        unsafe {
+            NSWorkspace::sharedWorkspace()
+                .removeObserver_forKeyPath(self, ns_string!("voiceOverEnabled"));
+        }
     }
 
     fn show_empty_window_toolbar_again(&self) {
         if let Some(window) = self.ivars().window.get() {
             show_empty_window_toolbar(window, self.mtm());
+            window.apply_chrome_opacity_again();
         }
     }
 
