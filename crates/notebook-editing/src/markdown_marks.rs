@@ -9,7 +9,7 @@ use notebook_model::Formats;
 #[derive(Default)]
 pub struct MarkedText {
     pieces: Vec<Piece>,
-    stretches: Vec<Stretch>,
+    stretches: Vec<MarkdownFormat>,
     open: Vec<usize>,
     star_stretches_inside_another: Vec<(usize, usize)>,
 }
@@ -20,51 +20,31 @@ enum Piece {
     Closing(usize),
 }
 
+/// How Markdown writes a format: with `marks`, when it has any, or else with the tag named `tag`.
 #[derive(Clone, Copy)]
-struct Stretch {
-    format: Formats,
-    notation: Notation,
+pub struct MarkdownFormat {
+    pub format: Formats,
+    marks: Option<&'static str>,
+    tag: &'static str,
 }
 
-#[derive(Clone, Copy)]
-enum Notation {
-    Marks(&'static str),
-    Tag(&'static str),
-}
-
-impl Stretch {
-    const fn new(format: Formats) -> Self {
-        let notation = match format {
-            Formats::BOLD => Notation::Marks("**"),
-            Formats::ITALIC => Notation::Marks("*"),
-            Formats::STRIKETHROUGH => Notation::Marks("~~"),
-            Formats::HIGHLIGHT => Notation::Marks("=="),
-            _ => Notation::Tag("u"),
-        };
-        Self { format, notation }
-    }
-
-    const fn with_tag(self) -> Self {
-        let tag = match self.format {
-            Formats::BOLD => "b",
-            Formats::ITALIC => "i",
-            Formats::STRIKETHROUGH => "s",
-            Formats::HIGHLIGHT => "mark",
-            _ => "u",
-        };
-        Self {
-            notation: Notation::Tag(tag),
-            ..self
-        }
+impl MarkdownFormat {
+    const fn new(format: Formats, marks: Option<&'static str>, tag: &'static str) -> Self {
+        Self { format, marks, tag }
     }
 
     fn mark(self) -> Option<char> {
-        match self.notation {
-            Notation::Marks(marks) => marks.chars().next(),
-            Notation::Tag(_) => None,
-        }
+        self.marks.and_then(|marks| marks.chars().next())
     }
 }
+
+pub const FORMATS_OUTERMOST_FIRST: [MarkdownFormat; 5] = [
+    MarkdownFormat::new(Formats::UNDERLINE, None, "u"),
+    MarkdownFormat::new(Formats::HIGHLIGHT, Some("=="), "mark"),
+    MarkdownFormat::new(Formats::STRIKETHROUGH, Some("~~"), "s"),
+    MarkdownFormat::new(Formats::BOLD, Some("**"), "b"),
+    MarkdownFormat::new(Formats::ITALIC, Some("*"), "i"),
+];
 
 impl MarkedText {
     /// Adds the text that `write` writes.
@@ -87,10 +67,9 @@ impl MarkedText {
     }
 
     /// Opens `format` inside every format that is open.
-    pub fn open(&mut self, format: Formats) {
+    pub fn open(&mut self, format: MarkdownFormat) {
         let opened = self.stretches.len();
-        let stretch = Stretch::new(format);
-        if stretch.mark() == Some('*') {
+        if format.mark() == Some('*') {
             let around = self
                 .open
                 .iter()
@@ -98,7 +77,7 @@ impl MarkedText {
             self.star_stretches_inside_another
                 .extend(around.map(|around| (*around, opened)));
         }
-        self.stretches.push(stretch);
+        self.stretches.push(format);
         self.open.push(opened);
         self.pieces.push(Piece::Opening(opened));
     }
@@ -122,7 +101,7 @@ impl MarkedText {
                 break;
             }
             for stretch in unread {
-                self.stretches[stretch] = self.stretches[stretch].with_tag();
+                self.stretches[stretch].marks = None;
             }
         }
         (0..self.pieces.len())
@@ -131,11 +110,11 @@ impl MarkedText {
     }
 
     fn stretches_with_marks_unread(&self) -> Vec<usize> {
-        let mut beside_another = vec![false; self.stretches.len()];
+        let mut nested_with_another = vec![false; self.stretches.len()];
         for (around, inside) in &self.star_stretches_inside_another {
             if self.stretches[*around].mark() == self.stretches[*inside].mark() {
-                beside_another[*around] = true;
-                beside_another[*inside] = true;
+                nested_with_another[*around] = true;
+                nested_with_another[*inside] = true;
             }
         }
         let mut unread = Vec::new();
@@ -149,13 +128,17 @@ impl MarkedText {
                 .take_while(|place| self.mark_at(*place) == Some(mark))
                 .count();
             let run = run_start..run_start + run_len;
-            unread.extend(self.unread_in_run(run.clone(), &beside_another));
+            unread.extend(self.unread_in_run(run.clone(), &nested_with_another));
             run_start = run.end;
         }
         unread
     }
 
-    fn unread_in_run(&self, run: std::ops::Range<usize>, beside_another: &[bool]) -> Vec<usize> {
+    fn unread_in_run(
+        &self,
+        run: std::ops::Range<usize>,
+        nested_with_another: &[bool],
+    ) -> Vec<usize> {
         let before = run
             .start
             .checked_sub(1)
@@ -179,8 +162,8 @@ impl MarkedText {
         stretches
             .into_iter()
             .filter(|stretch| match reading {
-                MarksReading::OneWay => false,
-                MarksReading::EitherWay => beside_another[*stretch],
+                MarksReading::AsMeant => false,
+                MarksReading::AsOpeningOrClosing => nested_with_another[*stretch],
                 MarksReading::AsText => true,
             })
             .collect()
@@ -194,25 +177,20 @@ impl MarkedText {
     }
 
     fn written(&self, place: usize) -> String {
-        let notation = |stretch: &usize| self.stretches[*stretch].notation;
-        match &self.pieces[place] {
-            Piece::Text(text) => text.clone(),
-            Piece::Opening(stretch) => match notation(stretch) {
-                Notation::Marks(marks) => marks.to_owned(),
-                Notation::Tag(tag) => format!("<{tag}>"),
-            },
-            Piece::Closing(stretch) => match notation(stretch) {
-                Notation::Marks(marks) => marks.to_owned(),
-                Notation::Tag(tag) => format!("</{tag}>"),
-            },
-        }
+        let (stretch, slash) = match &self.pieces[place] {
+            Piece::Text(text) => return text.clone(),
+            Piece::Opening(stretch) => (*stretch, ""),
+            Piece::Closing(stretch) => (*stretch, "/"),
+        };
+        let MarkdownFormat { marks, tag, .. } = self.stretches[stretch];
+        marks.map_or_else(|| format!("<{slash}{tag}>"), ToOwned::to_owned)
     }
 }
 
 #[derive(Clone, Copy)]
 enum MarksReading {
-    OneWay,
-    EitherWay,
+    AsMeant,
+    AsOpeningOrClosing,
     AsText,
 }
 
@@ -220,16 +198,16 @@ impl MarksReading {
     fn between(outside: Option<char>, inside: Option<char>) -> Self {
         let inside_a_word = inside.is_some_and(char::is_alphanumeric);
         match outside {
-            None => Self::OneWay,
-            Some(outside) if outside.is_whitespace() => Self::OneWay,
+            None => Self::AsMeant,
+            Some(outside) if outside.is_whitespace() => Self::AsMeant,
             Some(outside) if outside.is_ascii_punctuation() => {
                 if inside_a_word {
-                    Self::OneWay
+                    Self::AsMeant
                 } else {
-                    Self::EitherWay
+                    Self::AsOpeningOrClosing
                 }
             }
-            Some(_) if inside_a_word => Self::EitherWay,
+            Some(_) if inside_a_word => Self::AsOpeningOrClosing,
             Some(_) => Self::AsText,
         }
     }

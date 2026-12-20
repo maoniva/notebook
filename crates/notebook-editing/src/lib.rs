@@ -43,6 +43,7 @@ mod plain_text;
 mod plan;
 mod spans;
 mod undo_steps;
+mod written_text;
 
 pub use applying::apply_patch;
 pub use edit::{

@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::block::{check_spans, is_section_break};
+use crate::block::check_spans;
 use crate::{Block, BlockError, Indent, Kind, Span};
 
 /// One block of a [`Fragment`]: a kind, an indent, text and its spans, with no id and no place in a note.
@@ -67,12 +67,6 @@ impl FragmentBlock {
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
-    }
-
-    /// Whether it is a section break, as [`Block::is_section_break`] says of a block.
-    #[must_use]
-    pub fn is_section_break(&self) -> bool {
-        is_section_break(self.kind, &self.text)
     }
 
     /// The stretches of its text that carry formats, in order.

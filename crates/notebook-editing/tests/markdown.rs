@@ -1,10 +1,9 @@
 use notebook_editing::{Refusal, lift_markdown};
 use notebook_model::{Formats, Kind, ListNumbering, NoteBlock, Selection, TextPosition};
 
-use crate::support::{BODY, at, blocks, caret, span, whole_run, written};
-
-const UNCHECKED: Kind = Kind::Checkbox { checked: false };
-const CHECKED: Kind = Kind::Checkbox { checked: true };
+use crate::support::{
+    BODY, BOLD, CHECKED, ITALIC, UNCHECKED, at, blocks, caret, span, whole_run, written,
+};
 
 fn markdown_of_all(loaded: &[NoteBlock]) -> String {
     let (first, last) = (&loaded[0].block, &loaded[loaded.len() - 1].block);
@@ -62,7 +61,7 @@ fn a_block_under_a_list_item_starts_where_the_text_of_that_item_does() {
 }
 
 #[test]
-fn a_rule_stands_between_notes_and_neither_nests_nor_numbers_across_it() {
+fn three_dashes_stand_between_notes_and_neither_nesting_nor_numbers_go_on_across_them() {
     let loaded = blocks(&[
         written((1, 1, 0x10), Kind::Numbered, "Wake"),
         written((2, 2, 0x20), Kind::Bullet, "Wash").indented(1),
@@ -159,8 +158,6 @@ fn markdown_of_body(text: &'static str, spans: &[(usize, usize, Formats)]) -> St
     ]))
 }
 
-const BOLD: Formats = Formats::BOLD;
-const ITALIC: Formats = Formats::ITALIC;
 const BOLD_ITALIC: Formats = BOLD.with(ITALIC);
 
 #[test]
@@ -304,6 +301,8 @@ fn text_that_markdown_would_read_as_the_start_of_another_block_is_escaped() {
         ("+ One", r"\+ One"),
         ("-5 + 3 - 1", "-5 + 3 - 1"),
         ("---", r"\---"),
+        ("-- -", r"\-- -"),
+        ("--- ---", r"\--- ---"),
         ("> One > two", r"\> One > two"),
     ] {
         assert_eq!(markdown_of_body(text, &[]), markdown);
@@ -312,10 +311,11 @@ fn text_that_markdown_would_read_as_the_start_of_another_block_is_escaped() {
         written((1, 1, 0x10), Kind::LargeHeading, "Learn C ##"),
         written((1, 2, 0x20), Kind::Bullet, "[ ] 1. One"),
         written((1, 3, 0x30), Kind::Numbered, "1. One"),
+        written((1, 4, 0x40), Kind::Bullet, "-- -"),
     ]);
     assert_eq!(
         markdown_of_all(&loaded),
-        "# Learn C \\##\n\n- \\[ ] 1. One\n1. 1\\. One"
+        "# Learn C \\##\n\n- \\[ ] 1. One\n1. 1\\. One\n- \\-- -"
     );
 }
 
@@ -330,6 +330,20 @@ fn a_section_break_cut_out_of_a_longer_text_is_text() {
     assert_eq!(
         lift_markdown(whole_run(&loaded), part, ListNumbering::default()),
         Ok(r"\*\*\*".to_owned())
+    );
+
+    let loaded = blocks(&[
+        written((1, 1, 0x10), BODY, "wait..."),
+        written((1, 2, 0x20), BODY, "Next"),
+        written((1, 3, 0x30), BODY, "*** a"),
+    ]);
+    let part = Selection {
+        anchor: at(1, "wait...", 4),
+        head: at(3, "*** a", 3),
+    };
+    assert_eq!(
+        lift_markdown(whole_run(&loaded), part, ListNumbering::default()),
+        Ok("...\n\nNext\n\n\\*\\*\\*".to_owned())
     );
 }
 

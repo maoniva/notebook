@@ -61,7 +61,7 @@ pub fn lift_fragment_with_plain_text(
 /// A large heading starts with `#` and a small one with `##`. A bullet and a dash start with `-`, a numbered item with
 /// its number and `.`, and a checkbox list item with `- [ ]` or `- [x]`. A section break is `***`, and `---` stands
 /// between two notes. List items follow each other line by line, and a blank line stands before and after every other
-/// block, and before an empty list item right under its parent, which would otherwise underline the parent's text as a
+/// block, and before an empty list item right under its parent block, which would otherwise underline that block's text as a
 /// heading. A block right under an empty list item follows it with no blank line, which would put it outside the list.
 /// A block under a list item starts where that item's text does, which is what nests it. Spaces at a block's
 /// ends and blank body blocks, which Markdown does not read, are left out, and so is a note with nothing else selected.
@@ -96,6 +96,8 @@ pub fn lift_markdown(
             note: note_block.note,
             list_number,
             block,
+            is_section_break: note_block.block.is_section_break()
+                && block.text() == note_block.block.text(),
         },
     )))
 }

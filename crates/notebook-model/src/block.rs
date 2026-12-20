@@ -285,7 +285,7 @@ impl Block {
     /// Whether the block is a section break: a body block whose entire text is `***`, `...`, `•••` or `…`.
     #[must_use]
     pub fn is_section_break(&self) -> bool {
-        is_section_break(self.0.kind, &self.0.text)
+        self.0.kind == Kind::Body && SECTION_BREAK_TEXTS.contains(&self.0.text.as_str())
     }
 
     /// The same block under the id `id`: its order key, kind, indent, text and spans as they are.
@@ -307,10 +307,6 @@ impl Block {
     pub fn into_parts(self) -> BlockParts {
         self.0
     }
-}
-
-pub fn is_section_break(kind: Kind, text: &str) -> bool {
-    kind == Kind::Body && SECTION_BREAK_TEXTS.contains(&text)
 }
 
 pub fn check_spans(text: &str, spans: &[Span]) -> Result<(), BlockError> {

@@ -663,6 +663,20 @@ fn a_cut_asks_to_write_the_clipboard_and_names_the_selection_it_deletes() {
 }
 
 #[test]
+fn copying_as_markdown_what_markdown_does_not_read_leaves_the_clipboard_as_it_is() {
+    let mut notebook = FixedNotebook::of(&[(1, "a  b")]);
+    let mut model = model_with(Selection {
+        anchor: at(1, "a  b", 1),
+        head: at(1, "a  b", 3),
+    });
+
+    let applied = apply(&mut model, NamedAction::CopyAsMarkdown, &mut notebook).expect("loaded");
+
+    assert_eq!(applied.asks, []);
+    assert!(!applied.taken);
+}
+
+#[test]
 fn the_text_size_steps_through_the_sizes_and_stays_at_the_largest() {
     let mut notebook = FixedNotebook::of(&[]);
     let mut model = InterfaceModel::new(13, STEPS);

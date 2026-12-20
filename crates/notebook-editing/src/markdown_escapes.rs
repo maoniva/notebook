@@ -1,25 +1,20 @@
-use notebook_model::{Formats, FragmentBlock, Kind};
+use notebook_model::Formats;
+
+use crate::written_text::WrittenText;
 
 /// Finds the characters of a block's text that Markdown would read as marks and not as text.
 pub struct MarkdownEscapes<'a> {
-    block: &'a FragmentBlock,
-    written: &'a str,
-    written_start: usize,
+    written: &'a WrittenText<'a>,
 }
 
 impl<'a> MarkdownEscapes<'a> {
-    /// Looks at `written`, the part of the text of `block` from `written_start` on that is written.
-    pub const fn new(block: &'a FragmentBlock, written: &'a str, written_start: usize) -> Self {
-        Self {
-            block,
-            written,
-            written_start,
-        }
+    pub const fn new(written: &'a WrittenText<'a>) -> Self {
+        Self { written }
     }
 
-    /// Writes the text from `start` to `end`, in bytes of the written part, at the end of `markdown`.
+    /// Writes the text from `start` to `end`, at the end of `markdown`.
     pub fn write(&self, start: usize, end: usize, markdown: &mut String) {
-        for (place, character) in self.written[start..end].char_indices() {
+        for (place, character) in self.written.text()[start..end].char_indices() {
             if self.is_mark(start + place, character) {
                 markdown.push('\\');
             }
@@ -28,7 +23,7 @@ impl<'a> MarkdownEscapes<'a> {
     }
 
     fn is_mark(&self, at: usize, character: char) -> bool {
-        let (before, from) = self.written.split_at(at);
+        let (before, from) = self.written.text().split_at(at);
         let after = &from[character.len_utf8()..];
         let (previous, next) = (before.chars().next_back(), after.chars().next());
         match character {
@@ -37,51 +32,41 @@ impl<'a> MarkdownEscapes<'a> {
                 let inside_a_word = [previous, next]
                     .into_iter()
                     .all(|beside| beside.is_some_and(char::is_alphanumeric));
-                !inside_a_word || self.format_changes_beside(at, character)
+                !inside_a_word || self.format_changes_beside(at)
             }
             '=' => {
                 [previous, next].contains(&Some('='))
-                    || self.is_highlighted(at)
-                    || self.format_changes_beside(at, character)
+                    || self.written.formats_at(at).contains(Formats::HIGHLIGHT)
+                    || self.format_changes_beside(at)
             }
             '<' => next.is_some_and(|next| next.is_ascii_alphabetic() || "/!?".contains(next)),
             '&' => starts_an_entity(after),
             '>' => before.is_empty(),
             '#' => {
                 (before.is_empty() && ends_a_mark(after.trim_start_matches('#')))
-                    || (self.is_heading() && before.ends_with(BLANKS) && is_only(after, '#'))
+                    || (self.written.is_heading()
+                        && before.ends_with(BLANKS)
+                        && is_only(after, &['#']))
             }
-            '-' => before.is_empty() && (ends_a_mark(after) || is_only(after, '-')),
+            '-' => before.is_empty() && (ends_a_mark(after) || is_only(after, &['-', ' ', '\t'])),
             '+' => before.is_empty() && ends_a_mark(after),
             '.' | ')' => !before.is_empty() && is_number(before) && ends_a_mark(after),
             _ => false,
         }
     }
 
-    const fn is_heading(&self) -> bool {
-        matches!(self.block.kind(), Kind::LargeHeading | Kind::SmallHeading)
-    }
-
-    fn is_highlighted(&self, at: usize) -> bool {
-        let in_text = self.written_start + at;
-        let spans = self.block.spans();
-        spans
-            .get(spans.partition_point(|span| span.end.get() <= in_text))
-            .is_some_and(|span| {
-                span.start.get() <= in_text && span.formats.contains(Formats::HIGHLIGHT)
-            })
-    }
-
-    fn format_changes_beside(&self, at: usize, character: char) -> bool {
-        let start = self.written_start + at;
-        let end = start + character.len_utf8();
-        let spans = self.block.spans();
-        let next_span = spans.partition_point(|span| span.end.get() < start);
-        spans[next_span..]
-            .iter()
-            .take_while(|span| span.start.get() <= end)
-            .flat_map(|span| [span.start.get(), span.end.get()])
-            .any(|edge| edge == start || edge == end)
+    fn format_changes_beside(&self, at: usize) -> bool {
+        let (before, from) = self.written.text().split_at(at);
+        let formats = self.written.formats_at(at);
+        let mut characters = from.char_indices();
+        characters.next();
+        before
+            .char_indices()
+            .next_back()
+            .map(|(place, _)| place)
+            .into_iter()
+            .chain(characters.next().map(|(place, _)| at + place))
+            .any(|beside| self.written.formats_at(beside) != formats)
     }
 }
 
@@ -91,8 +76,9 @@ fn ends_a_mark(after: &str) -> bool {
     after.is_empty() || after.starts_with(BLANKS)
 }
 
-fn is_only(text: &str, character: char) -> bool {
-    text.chars().all(|other| other == character)
+fn is_only(text: &str, characters: &[char]) -> bool {
+    text.chars()
+        .all(|character| characters.contains(&character))
 }
 
 fn is_number(text: &str) -> bool {

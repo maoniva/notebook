@@ -5,12 +5,14 @@ use crate::markdown_text::markdown_text;
 const SECTION_BREAK: &str = "***";
 const BETWEEN_NOTES: &str = "\n\n---\n\n";
 
-/// A block to write as Markdown, with the note it was lifted from and its number when it is a numbered item.
+/// A block to write as Markdown, with the note it was lifted from, its number when it is a numbered item, and whether
+/// it is the whole of a section break, which part of another block with the same text is not.
 #[derive(Clone, Copy)]
 pub struct MarkdownBlock<'a> {
     pub note: NoteId,
     pub list_number: Option<u32>,
     pub block: &'a FragmentBlock,
+    pub is_section_break: bool,
 }
 
 pub fn markdown_of<'a>(blocks: impl Iterator<Item = MarkdownBlock<'a>>) -> String {
@@ -33,7 +35,7 @@ pub fn markdown_of<'a>(blocks: impl Iterator<Item = MarkdownBlock<'a>>) -> Strin
         .join(BETWEEN_NOTES)
 }
 
-struct ListItemAbove {
+struct ParentBlock {
     indent: Indent,
     text_column: usize,
 }
@@ -48,17 +50,20 @@ enum LineAbove {
 #[derive(Default)]
 struct NoteMarkdown {
     markdown: String,
-    parents: Vec<ListItemAbove>,
+    parent_blocks: Vec<ParentBlock>,
     line_above: Option<LineAbove>,
 }
 
 impl NoteMarkdown {
     fn push(&mut self, markdown_block: MarkdownBlock<'_>) {
         let MarkdownBlock {
-            list_number, block, ..
+            list_number,
+            block,
+            is_section_break,
+            ..
         } = markdown_block;
         let (kind, indent) = (block.kind(), block.indent());
-        let text = if block.is_section_break() {
+        let text = if is_section_break {
             SECTION_BREAK.to_owned()
         } else {
             markdown_text(block)
@@ -66,15 +71,19 @@ impl NoteMarkdown {
         if kind == Kind::Body && text.is_empty() {
             return;
         }
-        self.parents.retain(|parent| parent.indent < indent);
-        let column = self.parents.last().map_or(0, |parent| parent.text_column);
-        let mark = mark_of(kind, list_number);
+        self.parent_blocks
+            .retain(|parent_block| parent_block.indent < indent);
+        let column = self
+            .parent_blocks
+            .last()
+            .map_or(0, |parent_block| parent_block.text_column);
+        let prefix = block_prefix(kind, list_number);
         let line = match kind {
-            Kind::Checkbox { checked: false } => format!("{mark}[ ] {text}"),
-            Kind::Checkbox { checked: true } => format!("{mark}[x] {text}"),
-            _ => format!("{mark}{text}"),
+            Kind::Checkbox { checked: false } => format!("{prefix}[ ] {text}"),
+            Kind::Checkbox { checked: true } => format!("{prefix}[x] {text}"),
+            _ => format!("{prefix}{text}"),
         };
-        let is_empty_item = kind.is_list_item() && line.len() == mark.len();
+        let is_empty_item = kind.is_list_item() && line.len() == prefix.len();
         self.separate(kind, indent, is_empty_item);
         self.markdown.push_str(&" ".repeat(column));
         self.markdown.push_str(line.trim_end());
@@ -84,9 +93,9 @@ impl NoteMarkdown {
             (false, _) => LineAbove::NotAListItem,
         });
         if kind.is_list_item() {
-            self.parents.push(ListItemAbove {
+            self.parent_blocks.push(ParentBlock {
                 indent,
-                text_column: column + mark.len(),
+                text_column: column + prefix.len(),
             });
         }
     }
@@ -105,7 +114,7 @@ impl NoteMarkdown {
     }
 }
 
-fn mark_of(kind: Kind, list_number: Option<u32>) -> String {
+fn block_prefix(kind: Kind, list_number: Option<u32>) -> String {
     if let Some(list_number) = list_number {
         return format!("{list_number}. ");
     }

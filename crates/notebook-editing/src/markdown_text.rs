@@ -3,61 +3,49 @@ use std::cmp::Reverse;
 use notebook_model::{Formats, FragmentBlock};
 
 use crate::markdown_escapes::MarkdownEscapes;
-use crate::markdown_marks::MarkedText;
-
-const OUTERMOST_FIRST: [Formats; 5] = [
-    Formats::UNDERLINE,
-    Formats::HIGHLIGHT,
-    Formats::STRIKETHROUGH,
-    Formats::BOLD,
-    Formats::ITALIC,
-];
+use crate::markdown_marks::{FORMATS_OUTERMOST_FIRST, MarkdownFormat, MarkedText};
+use crate::written_text::WrittenText;
 
 /// The text of `block` and its formats as Markdown, without what its kind starts with.
 pub fn markdown_text(block: &FragmentBlock) -> String {
-    let written = block.text().trim();
-    let written_start = block.text().len() - block.text().trim_start().len();
-    let escapes = MarkdownEscapes::new(block, written, written_start);
-    let words = words_of(block, written, written_start);
+    let written = WrittenText::of(block);
+    let escapes = MarkdownEscapes::new(&written);
+    let stretches = unspaced_stretches_of(&written);
     let mut marked = MarkedText::default();
     let mut written_to = 0;
-    for (word, last_words) in words.iter().zip(last_words_of(&words)) {
-        marked.close_all_but(word.carried_on);
-        marked.write(|markdown| escapes.write(written_to, word.start, markdown));
-        let mut opening: Vec<(Formats, usize)> = OUTERMOST_FIRST
+    for (stretch, last_places) in stretches.iter().zip(last_places_reached(&stretches)) {
+        marked.close_all_but(stretch.kept_from_before);
+        marked.write(|markdown| escapes.write(written_to, stretch.start, markdown));
+        let mut opening: Vec<(MarkdownFormat, usize)> = FORMATS_OUTERMOST_FIRST
             .into_iter()
-            .zip(last_words)
-            .filter(|(format, _)| word.formats.contains(*format) && !marked.has_open(*format))
+            .zip(last_places)
+            .filter(|(format, _)| {
+                stretch.formats.contains(format.format) && !marked.has_open(format.format)
+            })
             .collect();
-        opening.sort_by_key(|(_, last_word)| Reverse(*last_word));
+        opening.sort_by_key(|(_, last_place)| Reverse(*last_place));
         for (format, _) in opening {
             marked.open(format);
         }
-        marked.write(|markdown| escapes.write(word.start, word.end, markdown));
-        written_to = word.end;
+        marked.write(|markdown| escapes.write(stretch.start, stretch.end, markdown));
+        written_to = stretch.end;
     }
     marked.close_all_but(Formats::NONE);
     marked.into_markdown()
 }
 
-struct WordInOneFormat {
+struct UnspacedStretch {
     start: usize,
     end: usize,
     formats: Formats,
-    carried_on: Formats,
+    kept_from_before: Formats,
 }
 
-fn words_of(block: &FragmentBlock, written: &str, written_start: usize) -> Vec<WordInOneFormat> {
-    let mut spans = block.spans().iter().peekable();
-    let mut words: Vec<WordInOneFormat> = Vec::new();
+fn unspaced_stretches_of(written: &WrittenText<'_>) -> Vec<UnspacedStretch> {
+    let mut stretches: Vec<UnspacedStretch> = Vec::new();
     let mut formats_of_space: Option<Formats> = None;
-    for (start, character) in written.char_indices() {
-        let in_text = written_start + start;
-        while spans.next_if(|span| span.end.get() <= in_text).is_some() {}
-        let formats = spans
-            .peek()
-            .filter(|span| span.start.get() <= in_text)
-            .map_or(Formats::NONE, |span| span.formats);
+    for (start, character) in written.text().char_indices() {
+        let formats = written.formats_at(start);
         if character.is_whitespace() {
             formats_of_space =
                 Some(formats_of_space.map_or(formats, |of_space| of_space.shared_with(formats)));
@@ -65,37 +53,39 @@ fn words_of(block: &FragmentBlock, written: &str, written_start: usize) -> Vec<W
         }
         let end = start + character.len_utf8();
         let of_space = formats_of_space.take();
-        match words.last_mut() {
-            Some(word) if of_space.is_none() && word.formats == formats => word.end = end,
+        match stretches.last_mut() {
+            Some(stretch) if of_space.is_none() && stretch.formats == formats => stretch.end = end,
             last => {
-                let carried_on = last.map_or(Formats::NONE, |word| {
-                    let shared = word.formats.shared_with(formats);
+                let kept_from_before = last.map_or(Formats::NONE, |stretch| {
+                    let shared = stretch.formats.shared_with(formats);
                     of_space.map_or(shared, |of_space| shared.shared_with(of_space))
                 });
-                words.push(WordInOneFormat {
+                stretches.push(UnspacedStretch {
                     start,
                     end,
                     formats,
-                    carried_on,
+                    kept_from_before,
                 });
             }
         }
     }
-    words
+    stretches
 }
 
-fn last_words_of(words: &[WordInOneFormat]) -> Vec<[usize; OUTERMOST_FIRST.len()]> {
-    let mut last_words = vec![[0; OUTERMOST_FIRST.len()]; words.len()];
-    let mut carried_on = Formats::NONE;
-    for (place, word) in words.iter().enumerate().rev() {
-        for (number, format) in OUTERMOST_FIRST.into_iter().enumerate() {
-            last_words[place][number] = if carried_on.contains(format) {
-                last_words[place + 1][number]
+fn last_places_reached(
+    stretches: &[UnspacedStretch],
+) -> Vec<[usize; FORMATS_OUTERMOST_FIRST.len()]> {
+    let mut last_places = vec![[0; FORMATS_OUTERMOST_FIRST.len()]; stretches.len()];
+    let mut kept_from_before = Formats::NONE;
+    for (place, stretch) in stretches.iter().enumerate().rev() {
+        for (number, format) in FORMATS_OUTERMOST_FIRST.into_iter().enumerate() {
+            last_places[place][number] = if kept_from_before.contains(format.format) {
+                last_places[place + 1][number]
             } else {
                 place
             };
         }
-        carried_on = word.carried_on;
+        kept_from_before = stretch.kept_from_before;
     }
-    last_words
+    last_places
 }

@@ -107,7 +107,7 @@ impl InterfaceModel {
     ) -> Result<bool, ReadFirst> {
         if matches!(
             action,
-            NamedAction::Cut | NamedAction::Copy | NamedAction::CopyAsMarkdown | NamedAction::Paste
+            NamedAction::Cut | NamedAction::Copy | NamedAction::Paste
         ) {
             self.toolbar = ToolbarShowing::Hidden;
         }
@@ -301,6 +301,9 @@ impl InterfaceModel {
         let Ok(markdown) = lift_markdown(applying.run(), selection, numbering_before_run) else {
             return false;
         };
+        if markdown.is_empty() {
+            return false;
+        }
         applying.ask(Ask::WriteClipboard {
             content: ClipboardContent {
                 representations: vec![ClipboardRepresentation::plain_text(&markdown)],
