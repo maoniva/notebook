@@ -327,7 +327,7 @@ impl<A: Clone + 'static> Node<A> {
         let mounting = Mounting {
             frame: self.frame,
             time: self.frame.time.get_untracked_for_kit(),
-            host_state: inside.host_state.shared_state(),
+            host_state: inside.host_state.kept_state(),
         };
         let mut kept: HashMap<u64, Self> = self
             .children

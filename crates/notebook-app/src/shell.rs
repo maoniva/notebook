@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use geometry::whole_pixels_covering;
 use host_contract::{
@@ -109,7 +110,7 @@ pub struct NotebookShell {
     wall_clock: saving::WallClock,
     new_ids: NewIds,
     last_event_time: HostTime,
-    host_state: Option<HostState>,
+    host_state: Option<Rc<HostState>>,
     model: InterfaceModel,
     chosen_default_text_size: Option<u16>,
     launch_environment: Option<TextLayoutEnvironment>,
@@ -286,7 +287,7 @@ impl NotebookShell {
     }
 
     fn start(&mut self, state: &HostState) {
-        self.host_state = Some(state.clone());
+        self.host_state = Some(Rc::new(state.clone()));
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
         let default_text_size = self.default_text_size_on(state);
         let text_size = self.text_size_at_start(default_text_size);
@@ -314,7 +315,7 @@ impl NotebookShell {
     }
 
     fn change_state(&mut self, state: &HostState, time: HostTime) {
-        let before = self.host_state.replace(state.clone());
+        let before = self.host_state.replace(Rc::new(state.clone()));
         self.caret_blink
             .set_interval(state.preferences.caret_blink_interval);
         self.follow_room_with_sidebars(state, time);
@@ -325,15 +326,15 @@ impl NotebookShell {
             self.lay_out_anew(viewport_anchor);
             self.note_text_column_laid_out(state);
         }
-        self.follow_appearance(before.as_ref(), state);
-        self.follow_keyboard(before.as_ref(), state);
+        self.follow_appearance(before.as_deref(), state);
+        self.follow_keyboard(before.as_deref(), state);
         self.requests.push(HostRequest::Frame);
     }
 
     /// The host's state, or `None` before its first.
     #[must_use]
-    pub const fn host_state(&self) -> Option<&HostState> {
-        self.host_state.as_ref()
+    pub fn host_state(&self) -> Option<&HostState> {
+        self.host_state.as_deref()
     }
 
     fn viewport_height(&self) -> u32 {

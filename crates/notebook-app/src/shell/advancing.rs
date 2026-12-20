@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use host_contract::HostTime;
 
 use super::NotebookShell;
@@ -18,7 +20,7 @@ impl NotebookShell {
         self.keep_scrolling_while_selecting();
         self.place_notebook_view_scrolling();
         part_timing::time_step(PLACE_NOTE_LIST, || self.advance_note_list(time));
-        let state = &self.started_state().clone();
+        let state = &Rc::clone(self.started_state());
         if self.keep_frame_while_far_place_is_brought_in(state) {
             return;
         }

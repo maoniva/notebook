@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, HostState, HostTime};
@@ -130,10 +132,9 @@ impl NotebookShell {
         let Some(state) = self.host_state.clone() else {
             return;
         };
-        let state = &state;
         let mut drawn = DisplayList::new();
-        self.draw_notebook_view(state, &mut drawn);
-        if self.notebook_view_out_of_sight(state) {
+        self.draw_notebook_view(&state, &mut drawn);
+        if self.notebook_view_out_of_sight(&state) {
             self.last_frame = LastFrame {
                 scrolled_distance: self.last_frame.scrolled_distance,
                 viewport_offset: self.last_frame.viewport_offset,
@@ -265,7 +266,7 @@ impl NotebookShell {
         })
     }
 
-    pub(super) const fn started_state(&self) -> &HostState {
+    pub(super) const fn started_state(&self) -> &Rc<HostState> {
         self.host_state
             .as_ref()
             .expect("a host draws a frame only after it has started the app")

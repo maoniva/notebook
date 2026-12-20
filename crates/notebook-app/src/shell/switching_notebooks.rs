@@ -9,9 +9,8 @@ impl NotebookShell {
         let Some(state) = self.host_state.clone() else {
             return;
         };
-        let state = &state;
         self.save(self.last_event_time);
-        let environment = self.text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(&state, self.model.text_size());
         let blocks_per_screen = self.blocks_per_screen();
         let request = LaunchRequest {
             notebook: Some(notebook),

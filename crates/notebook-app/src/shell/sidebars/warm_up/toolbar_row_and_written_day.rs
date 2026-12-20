@@ -91,13 +91,12 @@ impl NotebookShell {
         let Some(state) = self.host_state.clone() else {
             return;
         };
-        let state = &state;
         if state.abilities.primary_pointer == PointerKind::Finger {
             self.open_written_date_dialog_for_warm_up(time);
             return;
         }
         if self.header_with_note_actions().is_none() {
-            self.place_a_sample_notes_header(state, time);
+            self.place_a_sample_notes_header(&state, time);
         }
         let Some((header, from)) = self.header_with_note_actions() else {
             return;

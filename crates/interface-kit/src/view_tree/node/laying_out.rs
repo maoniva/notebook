@@ -27,8 +27,6 @@ pub struct ParentPlace {
 }
 
 /// The host's state, once the host has started the app, and how many times it has changed, which tells two apart.
-///
-/// Each view's place holds it, so it is shared rather than copied.
 #[derive(Clone, Debug, Default)]
 pub struct HostStateSeen {
     state: Option<Rc<HostState>>,
@@ -50,7 +48,7 @@ impl HostStateSeen {
         self.state().map(|state| state.area)
     }
 
-    pub fn shared_state(&self) -> Option<Rc<HostState>> {
+    pub fn kept_state(&self) -> Option<Rc<HostState>> {
         self.state.clone()
     }
 

@@ -318,7 +318,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mounting = Mounting {
             frame: self.frame,
             time: self.now,
-            host_state: self.host_state.shared_state(),
+            host_state: self.host_state.kept_state(),
         };
         let root = time_part(VIEW_TREE_UPDATE, || {
             self.tree.update_layout_tree(&mut self.layouts, &mounting)
