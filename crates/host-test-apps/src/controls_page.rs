@@ -76,11 +76,12 @@ pub enum ControlsPage {
     /// `underline button` and so on, sideways, in the scroller `narrow bar` on a host with
     /// scrollers.
     Bar,
-    /// The kit's form (`interface_kit::form`, not the store page's view named `form`), across the app area: a group "Profile" holding a row "Name" with a rounded text field labelled
-    /// "Name", [`crate::FORM_FIELD_WIDTH`] wide, and a row "More" with a button "Show Nickname", which shows a row
-    /// "Nickname" below it with a text field labelled "Nickname" and reads "Hide Nickname" while it shows, and hides
-    /// it again; and a group "Layout" holding a row "Wide" with a button "Wide", [`crate::FORM_WIDE_VIEW_WIDTH`] by
-    /// 28, which goes below its label in a narrow room, and a button "Across", 28 tall, across the whole width.
+    /// The kit's form (`interface_kit::form`, not the store page's view named `form`), across the app area: a group
+    /// "Profile" holding a row "Name" with a rounded text field labelled "Name", [`crate::FORM_FIELD_WIDTH`] wide, and
+    /// a row "More" with a button "Show Nickname", which shows a row "Nickname" below it with a text field labelled
+    /// "Nickname" and reads "Hide Nickname" while it shows, and hides it again; and a group "Layout" holding a row
+    /// "Wide" with a button "Wide", [`crate::FORM_WIDE_VIEW_WIDTH`] by 28, which goes below its label in a narrow
+    /// room, and a button "Across", 28 tall, across the whole width.
     Form,
 }
 

@@ -290,10 +290,12 @@ pub fn with_kit_fonts<R>(work: impl FnOnce(&mut Fonts) -> R) -> R {
     KIT_FONTS.with(|fonts| work(fonts.borrow_mut().get_or_insert_with(Fonts::bundled)))
 }
 
+/// One line of `text` in `style`, laid out with no limit on its width, so it never wraps.
 pub fn lay_out_line(text: &str, style: ParagraphStyle) -> ParagraphLayout {
     with_kit_fonts(|fonts| fonts.lay_out_paragraph(Paragraph::plain(text, style), u16::MAX))
 }
 
+/// The room a line takes: its width rounded up to a whole pixel, and its height.
 pub fn line_size(layout: &ParagraphLayout) -> Size {
     Size::new(
         layout.width().ceil(),
@@ -301,6 +303,7 @@ pub fn line_size(layout: &ParagraphLayout) -> Size {
     )
 }
 
+/// Draws a line at the leaf's top left corner, its glyphs and its highlight in `ink`.
 pub fn draw_line(layout: &ParagraphLayout, ink: Colour, display_list: &mut DisplayList) {
     let colours = TextColours {
         ink,

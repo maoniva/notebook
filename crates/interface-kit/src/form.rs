@@ -75,6 +75,11 @@ impl<A> Leaf<A> for ThemeFollower {
     }
 }
 
+fn host_theme<A>(name: &'static str) -> (Reactive<Theme>, View<A>) {
+    let theme = Reactive::new_for_kit(name, Theme::LIGHT);
+    (theme, host_theme_follower(theme))
+}
+
 fn host_theme_follower<A>(theme: Reactive<Theme>) -> View<A> {
     leaf("host theme follower", ThemeFollower { theme }).style(Style {
         placing: Placing::At(Point::new(0.0, 0.0)),
@@ -150,10 +155,10 @@ pub fn form<A>(groups: impl Children<A>) -> View<A> {
 /// hidden.
 #[must_use]
 pub fn form_group<A>(title: &'static str, rows: impl Children<A>) -> View<A> {
-    let theme = Reactive::new_for_kit("form group theme", Theme::LIGHT);
+    let (theme, follower) = host_theme("form group theme");
     let title_view =
         column((form_words(title, group_title_look, theme),)).style_from(theme, title_style);
-    let mut children = vec![host_theme_follower(theme), title_view];
+    let mut children = vec![follower, title_view];
     children.extend(rows.into_views());
     column(children).named(title).describe(Role::Group, title)
 }
@@ -166,9 +171,9 @@ pub fn form_group<A>(title: &'static str, rows: impl Children<A>) -> View<A> {
 /// below it, at the leading side, and a label wider than the room runs past it (`docs/not-yet.md`).
 #[must_use]
 pub fn form_row<A>(label: &'static str, view: View<A>) -> View<A> {
-    let theme = Reactive::new_for_kit("form row theme", Theme::LIGHT);
+    let (theme, follower) = host_theme("form row theme");
     row((
-        host_theme_follower(theme),
+        follower,
         column((form_words(label, row_label_look, theme)
             .named(label)
             .describe(Role::Text, label),))
@@ -182,6 +187,6 @@ pub fn form_row<A>(label: &'static str, view: View<A>) -> View<A> {
 /// such as a slider.
 #[must_use]
 pub fn form_row_across<A>(view: View<A>) -> View<A> {
-    let theme = Reactive::new_for_kit("form row across theme", Theme::LIGHT);
-    column((host_theme_follower(theme), view)).style_from(theme, row_across_style)
+    let (theme, follower) = host_theme("form row across theme");
+    column((follower, view)).style_from(theme, row_across_style)
 }
