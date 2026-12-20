@@ -40,7 +40,7 @@ pub struct DrivenScript<'a> {
 /// Opens the platform's host's driven window for the scene's `state` as a script host, for `driven`.
 pub fn open_driven_host(
     app: NotebookApp,
-    state: HostState,
+    state: &HostState,
     driven: &DrivenScript<'_>,
 ) -> Result<Box<dyn ScriptHost>, String> {
     let mut host = DrivenHost::open(app, state, driven.script, driven.output_folder)?;
@@ -68,7 +68,7 @@ impl DrivenHost {
     /// `output_folder`.
     pub fn open(
         app: NotebookApp,
-        state: HostState,
+        state: &HostState,
         script: &Path,
         output_folder: &Path,
     ) -> Result<Self, String> {
