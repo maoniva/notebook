@@ -173,6 +173,9 @@ pub enum Ask {
     EndPlatformComposing,
     /// Tell the platform's text input that the selection changed, or the text and the selection.
     TellTextInput(TextInputChange),
+    /// Tell the platform's text input, once it has finished the typing it is making, that the app changed the text and
+    /// the selection further, as when a typed list marker starts a list.
+    TellTextInputAfterTyping,
     /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
     RaiseKeyboard,
     /// Give the keyboard's focus to the notebook view.
@@ -345,6 +348,13 @@ text goes in with `EndUndoStep` before and after it, and `JoinLatestUndoSteps` a
 deletion; when `over` lies beside it in its block, the text goes in and the composition opens again over the same
 text; otherwise the composition ends first. It asks `Reveal` of the head and hides the toolbar. The platform made the
 change, so it asks no `TellTextInput`.
+
+With no composition open, text that ends with a space and leaves exactly a list marker and that space between a body
+block's start and the caret starts a list (#697): `SetKind`, to the kind `kind_of_typed_list_marker` gives, and a
+`ReplaceText` that takes the marker out follow as `Alone` edits joined with `JoinLatestUndoSteps`, so one Undo gives
+the marker and its space back as body text. Text with a line break starts none. The app made this change and not the
+platform, so it asks `TellTextInputAfterTyping`, which the shell carries out with the next frame, once the platform's
+call has returned.
 
 **`Compose { over, text, selection_in_text, clauses }`** opens or changes the composition. Line breaks are taken out
 of the text. Empty text over a range deletes the range; empty text with a composition open puts the caret at the

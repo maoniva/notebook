@@ -29,6 +29,9 @@ pub enum Ask {
     EndPlatformComposing,
     /// Tell the platform's text input that the selection changed, or the text and the selection.
     TellTextInput(TextInputChange),
+    /// Tell the platform's text input, once it has finished the typing it is making, that the app changed the text and
+    /// the selection further, as when a typed list marker starts a list.
+    TellTextInputAfterTyping,
     /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
     RaiseKeyboard,
     /// Give the keyboard's focus to the notes sidebar's search field.

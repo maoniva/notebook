@@ -570,3 +570,36 @@ fn a_platform_selection_ends_the_undo_step_only_when_it_moves_the_caret() {
     assert_eq!(repeated.changes, []);
     assert_eq!(described(&moved.changes), ["EndUndoStep"]);
 }
+
+#[test]
+fn a_list_marker_typed_in_a_chosen_format_goes_and_the_list_item_s_text_takes_the_format() {
+    let mut notebook = FixedNotebook::of(&[(1, "-")]);
+    let mut model = model_with(caret(1, "-", 1));
+    applied(
+        &mut model,
+        Action::Named(NamedAction::ToggleFormat(Formats::BOLD)),
+        &mut notebook,
+    );
+
+    let started = applied(
+        &mut model,
+        typed(at(1, "-", 1), at(1, "-", 1), " "),
+        &mut notebook,
+    );
+
+    assert_eq!(
+        described(&started.changes),
+        [
+            "Typing edit putting \"- \"",
+            "Alone edit putting \"- \"",
+            "Alone edit putting \"\"",
+            "JoinLatestUndoSteps"
+        ]
+    );
+    assert_eq!(model.selection(), Some(caret(1, "", 0)));
+    assert_eq!(started.asks.last(), Some(&Ask::TellTextInputAfterTyping));
+    assert_eq!(
+        typed_formats(&model, caret(1, "", 0), &notebook),
+        Formats::BOLD
+    );
+}

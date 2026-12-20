@@ -89,6 +89,7 @@ impl NotebookShell {
             .map(|view| (view.viewport_offset(), shift));
         let moved_on_screen = viewport_place != self.input_viewport_place;
         self.input_viewport_place = viewport_place;
+        let changed_after_typing = std::mem::take(&mut self.text_changed_after_typing);
         if !self.text_input_started {
             return;
         }
@@ -102,12 +103,13 @@ impl NotebookShell {
         if text_moved {
             self.input_stretch = stretch;
         }
-        if text_moved || moved_on_screen {
+        let text_changed = text_moved || changed_after_typing;
+        if text_changed || moved_on_screen {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(
                     InputChanges {
-                        text: text_moved,
-                        selection: text_moved,
+                        text: text_changed,
+                        selection: text_changed,
                         geometry: true,
                     },
                 )));

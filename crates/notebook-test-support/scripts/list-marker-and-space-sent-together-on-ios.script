@@ -1,0 +1,36 @@
+# The iPhone may send a list marker and the space after it as one piece of text, and that starts the list as typing
+# them apart does, with the platform told that the text changed again. One Undo gives both back as body text.
+
+note
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 0
+refresh
+expect text input requests start, changed geometry
+input method commits "1. "
+expect note 1 blocks numbered "Milk"
+expect caret at note 1 block 1 offset 0
+refresh
+expect text input requests changed text and selection and geometry
+press keys for undo
+expect note 1 blocks body "1. Milk"
+expect caret at note 1 block 1 offset 3
+press keys for undo
+expect note 1 blocks body "Milk"
+
+input method commits "-"
+input method replaces 0 to 1 with "- "
+expect note 1 blocks dash "Milk"
+expect caret at note 1 block 1 offset 0
+press keys for undo
+expect note 1 blocks body "- Milk"
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

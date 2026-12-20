@@ -1,0 +1,58 @@
+# A list marker and a space typed stay text in a heading, in a list item and away from the block's start, and so does
+# a number other than 1. A marker an input method composes or commits stays text too, and so does a pasted one.
+
+note
+  large heading ""
+  small heading ""
+  bullet ""
+  body "Milk"
+  body ""
+host linux desktop, macos desktop, ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+press keys for move to note start
+type "- "
+press keys for move right
+type "1. "
+press keys for move right
+type "[ ] "
+press keys for move right
+press keys for move to line end
+type " - "
+expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", body "Milk - ", body ""
+
+press keys for move right
+type "2. "
+expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", body "Milk - ", body "2. "
+press keys for delete word backward
+press keys for delete to line start
+type "11. "
+expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", body "Milk - ", body "11. "
+press keys for delete to line start
+type " - "
+expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", body "Milk - ", body " - "
+press keys for delete to line start
+
+# While composing.
+input method composes "- "
+expect input text "- \n1. \n[ ] \nMilk - \n- "
+expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", body "Milk - ", body ""
+input method commits "- "
+expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", body "Milk - ", body "- "
+press keys for delete to line start
+
+# Pasted text.
+clipboard holds plain text "- "
+press keys for paste
+clipboard answers
+expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", body "Milk - ", body "- "
+type "Jam"
+expect note 1 blocks large heading "- ", small heading "1. ", bullet "[ ] ", body "Milk - ", body "- Jam"
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
