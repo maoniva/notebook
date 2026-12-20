@@ -335,10 +335,10 @@ impl UndoSteps {
 
     fn let_go_of_done_and_undone(
         &mut self,
-        steps_let_go: impl Fn(UndoOrRedo) -> StepsLetGo,
+        steps_let_go_for: impl Fn(UndoOrRedo) -> StepsLetGo,
     ) -> bool {
-        let lets_go_of_latest = self.let_go_of_done(steps_let_go(UndoOrRedo::Undo));
-        let_go_of_redo(&mut self.undone, steps_let_go(UndoOrRedo::Redo));
+        let lets_go_of_latest = self.let_go_of_done(steps_let_go_for(UndoOrRedo::Undo));
+        let_go_of_redo(&mut self.undone, steps_let_go_for(UndoOrRedo::Redo));
         lets_go_of_latest
     }
 
@@ -355,11 +355,12 @@ impl UndoSteps {
         lets_go_of_latest
     }
 
-    /// Cuts the history where a change from another device wrote the blocks `written` and took away or brought in `notes`, since a
-    /// step that names one of them was planned against what the change replaced: the newest step to undo that names
-    /// one goes, with every older step, and the step to redo that names one goes, with every step that would be
-    /// redone after it. Steps newer than the cut name none of them, so they stay whole. The steps to redo that come
-    /// back if the latest step is cancelled are cut as the steps to redo are, which alone does not end the open step.
+    /// Cuts the history where a change from another device wrote the blocks `written` and took away or brought in
+    /// `notes`, since a step that names one of them was planned against what the change replaced: the newest step to
+    /// undo that names one goes, with every older step, and the step to redo that names one goes, with every step that
+    /// would be redone after it. Steps newer than the cut name none of them, so they stay whole. The steps to redo that
+    /// come back if the latest step is cancelled are cut as the steps to redo are, which alone does not end the open
+    /// step.
     ///
     /// A step that makes or removes a note is touched by any block put in that note, since it would remove the note
     /// with the block, or make a note that is there.

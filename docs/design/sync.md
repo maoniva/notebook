@@ -1111,8 +1111,8 @@ An edit after an Undo leaves nothing to redo, but the steps that could be redone
 cancelled, as when it typed a character that is then deleted ("Every action" in `docs/design/interface-model.md`). While they wait they are read and cut in the same
 way: a block none of the other steps names is compared with what the soonest of them expects, and a change that
 touches one drops it and every one after it. One that would leave a note with no block is let go of as above, by how
-many blocks each note would hold with the latest step cancelled. When the latest step itself is let go of, they all go,
-since it can no longer be cancelled.
+many blocks each note would hold with the latest step cancelled. When the latest step itself is cut or let go of,
+they all go, since it can no longer be cancelled.
 
 The cut is the library's, made by `OpenLibrary::apply_remote` through `UndoSteps::cut_at_remote_change`, so it knows
 nothing of the engine and happens whatever sent the change. A cut that drops a step to undo or to redo also ends the
@@ -1125,8 +1125,8 @@ show it with a scripted sync engine, and `undo-and-redo-outlive-a-push-coming-ba
 **Why cut instead of rebase.** An undo step's inverse patch was planned against the blocks as they were. After another
 device changed one of them, applying it would write over that change. Rebasing each step through the merge would keep
 more history, but its rules would be a second merge to get right, for a case that needs two people at once on one
-block. Steps that name only untouched blocks stay valid, since a patch names blocks by id (ADR 0003), unless making
-one would leave a note with no block, or it meets one let go of for that.
+block. Steps newer than the cut name only untouched blocks and stay valid, since a patch names blocks by
+id (ADR 0003), unless making one would leave a note with no block, or it meets one let go of for that.
 
 ## Joining
 

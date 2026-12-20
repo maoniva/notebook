@@ -51,16 +51,19 @@ impl StepsLetGo {
     }
 
     /// For the steps to redo that come back if `latest`, the latest undo step, is cancelled. `note_block_counts` says
-    /// how many blocks each note holds now, with `latest` made.
+    /// how many blocks each note holds now, with `latest` made. `latest` must be a step kept by those counts, one that
+    /// leaves no note without a block when it is undone.
     pub fn to_redo_once_cancelled(
         latest: &UndoStep,
         note_block_counts: &HashMap<NoteId, u64>,
     ) -> Self {
-        let with_latest = Self::with_note_block_counts(UndoOrRedo::Undo, note_block_counts);
-        let counts_once_cancelled = with_latest.note_block_counts_after(latest);
-        let mut once_cancelled = Self::with_note_block_counts(UndoOrRedo::Redo, note_block_counts);
-        (once_cancelled.note_block_counts).extend(counts_once_cancelled.unwrap_or_default());
-        once_cancelled
+        let mut steps_let_go = Self::with_note_block_counts(UndoOrRedo::Undo, note_block_counts);
+        let counts_once_cancelled = steps_let_go.note_block_counts_after(latest);
+        (steps_let_go.note_block_counts).extend(counts_once_cancelled.unwrap_or_default());
+        Self {
+            undo_or_redo: UndoOrRedo::Redo,
+            ..steps_let_go
+        }
     }
 
     /// The steps kept of `steps`, both from the next that would be made. `undo_step_of` gives the undo step of one.

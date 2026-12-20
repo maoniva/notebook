@@ -21,5 +21,5 @@ them in now costs little; adding them later would mean rewriting storage and und
 - An edit is planned by a pure function: the same edit on the same blocks always gives the same patch. That makes
   edits cheap to test with generated input.
 - A patch names blocks by id, so an undo step stays valid when blocks around it change, unless making it would
-  leave a note with no block (`docs/design/sync.md`, "Undo").
+  leave a note with no block, or it meets one let go of for that (`docs/design/sync.md`, "Undo").
 - The database may still keep a small number per row for its own speed. It never leaves the storage crate.
