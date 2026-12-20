@@ -6,4 +6,6 @@ mod apple_key_rule;
 mod continuous_corner;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod layer_drawing;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod layer_drawing_support;
 mod utf16_document;

@@ -411,9 +411,9 @@ impl OpenLibrary {
     }
 
     /// Saves at `now` what is unsaved, with what `view` holds that is not saved yet, and waits for storage to answer.
-    /// Says whether a save was sent; [`Self::take_save_written`] says whether storage wrote one. A save storage refuses leaves the blocks unsaved, to be tried again later. After
-    /// a failure ([`Self::failure`]) it sends nothing, leaves what is unsaved unsaved and due again when a refused
-    /// save would be tried again, and says so.
+    /// Says whether a save was sent; [`Self::take_save_written`] says whether storage wrote one. A save storage refuses
+    /// leaves the blocks unsaved, to be tried again later. After a failure ([`Self::failure`]) it sends nothing, leaves
+    /// what is unsaved unsaved and due again when a refused save would be tried again, and says so.
     pub fn save(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
         if !self.send_save(view, now) {
             return false;

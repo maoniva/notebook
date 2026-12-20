@@ -66,11 +66,12 @@ pub struct NotesGoneOrCome<'a> {
 /// [`UndoSteps::KEPT`] steps.
 ///
 /// A step whose edits cancel out is dropped, and the steps that could be redone before it are back. So are the two
-/// steps of a single character put in and then deleted, typed, composed or pasted, a letter with its accents or an emoji
-/// of several code points among them, unless cancelling a later step, Undo or Redo made the character's step the latest
-/// again. Longer text typed in one step and then deleted stays two steps, since Undo brings the text back. Of letters typed as
-/// steps of their own and then deleted, Undo brings back all but the last. A Return taken back and a character deleted
-/// and then typed again stay two steps.
+/// steps of a single character put in and then deleted, whether typed, composed or pasted, a letter with its accents or
+/// an emoji of several code points among them. Both stay when the first left the caret anywhere but after the
+/// character, or when cancelling a later step, Undo or Redo made it the latest step again. Longer text typed in one
+/// step and then deleted stays two steps, since Undo brings the text back. Of letters typed as steps of their own and
+/// then deleted, Undo brings back all but the last. A Return taken back and a character deleted and then typed again
+/// stay two steps.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UndoSteps {
     done: VecDeque<DoneStep>,

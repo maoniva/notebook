@@ -2,8 +2,8 @@
 # A list marker typed on the on-screen keyboard at the start of a paragraph starts a list, and the platform's keyboard
 # goes on typing in the list item: the marker and its space leave the text, letters typed next go in the item, and
 # undoing gives the marker back as text. A dash and a numbered item are each tried. Only the app runs it, on a library
-# made by `generate-library --text short-note.txt`. The last line says whether every check is as expected. dash.png and
-# numbered.png, the two list items, are for looking at.
+# made by `generate-library --text short-note.txt`. The last line says whether every check is as expected. The checks
+# read the text alone, in small letters: dash.png and numbered.png are for seeing the list items and the capital.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"

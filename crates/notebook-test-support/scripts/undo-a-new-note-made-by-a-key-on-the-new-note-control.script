@@ -1,5 +1,5 @@
-# Return on the new note control makes a note and leaves the keyboard's focus on the control. Undo's keys take the
-# note back from there, with the caret where it was before, and Redo's bring it back.
+# Return or Space on the new note control makes a note and leaves the keyboard's focus on the control. Undo's keys take
+# the note back from there, with the caret where it was before, and Redo's bring it back.
 
 note
   body "The oldest note."
@@ -38,6 +38,17 @@ press keys for redo
 expect note count 3
 expect note 3 blocks body ""
 expect caret at note 3 block 1 offset 0
+
+press keys for undo
+refresh
+expect note count 2
+expect button "New Note" is focused
+press key space
+expect note count 3
+refresh
+press keys for undo
+expect note count 2
+expect caret at note 2 block 2 offset 3
 
 # The chrome finishes fading, so that the script ends with the app at rest.
 refresh

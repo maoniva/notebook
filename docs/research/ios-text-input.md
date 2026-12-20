@@ -231,8 +231,10 @@ keyboard, is new with it.
 
 - **s4 differs from `UITextView` on purpose now.** After "teh " became "the ", `UITextView` takes the whole word away in
   one Undo. The app takes back the space, then the correction, so that "teh" is there again, then the word.
-- **s28** types "- " and "1. " at the start of a paragraph. Each marker leaves the text, the keyboard goes on with a
-  capital and its suggestions as at the start of a sentence, and Undo gives the marker and its space back.
+- **s28** types "- " and "1. " at the start of a paragraph. It checks that each marker leaves the text,
+  that letters typed next go in the paragraph, and that Undo gives the marker and its space back. It reads no block's
+  kind and no letter's case: that the paragraph is a list item, and that the keyboard goes on with a capital and its
+  suggestions, was seen in its pictures, `dash.png` and `numbered.png`.
 
 ## Versions
 

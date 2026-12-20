@@ -10,19 +10,13 @@ use host_shared::FrameLog;
 use objc2_metal::MTLPixelFormat;
 use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, TextColours};
 
+use crate::layer_drawing_support::{layer_drawing, read_back};
+
 const APPLE_COLOR_EMOJI: &str = "/System/Library/Fonts/Apple Color Emoji.ttc";
 const SIZE: FrameSize = FrameSize {
     width: 40,
     height: 20,
 };
-
-fn layer_drawing() -> LayerDrawing {
-    LayerDrawing::new(
-        RendererPreparation::start()
-            .finish()
-            .expect("the Mac's graphics card draws"),
-    )
-}
 
 const fn frame(display_list: DisplayList) -> Frame {
     Frame {
@@ -33,12 +27,7 @@ const fn frame(display_list: DisplayList) -> Frame {
 }
 
 fn last_frame_drawn(display_list: DisplayList) -> Image {
-    let mut drawing = layer_drawing();
-    drawing.keep_frames_readable();
-    drawing
-        .draw(&frame(display_list), SIZE)
-        .expect("the frame is presented");
-    drawing.last_frame().expect("the frame is read back")
+    read_back(&frame(display_list), SIZE)
 }
 
 fn pixel(image: &Image, x: usize, y: usize) -> [u8; 4] {
