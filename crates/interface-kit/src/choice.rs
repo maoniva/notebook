@@ -5,7 +5,7 @@ use crate::BarButtonContent;
 use crate::bar_segments::segmented_control;
 use crate::bar_views::bar_button;
 use crate::describing::Role;
-use crate::form::host_theme;
+use crate::form::host_theme_at_form_row_sizes;
 use crate::theme::Theme;
 use crate::view_tree::{Property, View, column, with_kit_fonts};
 
@@ -36,10 +36,7 @@ pub fn choice<A: Clone + 'static>(
     chosen: impl Property<usize> + Copy,
     segments: Vec<ChoiceSegment<A>>,
 ) -> View<A> {
-    let (host_theme, follower) = host_theme("choice theme");
-    let theme = derived_for_kit("choice segment theme", move || {
-        host_theme.with(theme_at_choice_sizes)
-    });
+    let (theme, follower) = host_theme_at_form_row_sizes("choice theme");
     let chosen_index = derived_for_kit("chosen choice", move || {
         chosen.read_with(|chosen| Some(*chosen))
     });
@@ -90,15 +87,4 @@ fn next_chosen(key: &KeyEvent, chosen: usize) -> Option<usize> {
         Key::Named(NamedKey::ArrowRight) => chosen.checked_add(1),
         _ => None,
     }
-}
-
-pub const fn theme_at_choice_sizes(theme: &Theme) -> Theme {
-    let mut at_choice_sizes = *theme;
-    let sizes = &mut at_choice_sizes.sizes;
-    sizes.control_size = theme.sizes.choice_height;
-    sizes.segment_track_height = theme.sizes.choice_height;
-    sizes.segment_width = theme.sizes.choice_segment_width;
-    sizes.segment_lead = 0;
-    sizes.segment_label = theme.sizes.words;
-    at_choice_sizes
 }

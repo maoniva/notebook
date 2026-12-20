@@ -1,5 +1,6 @@
-# With the focus on the form page's menu row "Colour", Down opens its menu with the first item highlighted, and the
-# keys move among its items and choose one; Return and Space open it too. The menu takes no focus, which stays on the
+# With the focus on the form page's menu row "Colour", Down opens its menu with the first item highlighted, not the
+# chosen one, as any menu a key opens does, and the keys move among its items and choose one; Return, Space and Up open
+# it too. The menu takes no focus, which stays on the
 # row, and the words below the form read back the value chosen. Escape closes the menu and leaves the value as it was.
 controls form
 host linux desktop
@@ -44,3 +45,10 @@ expect no menu "Colour"
 expect menu button "Colour" is focused
 expect text "Colour Purple" is plain
 expect focus on menu button "Colour"
+
+press key up
+refresh
+expect menu item "Red" is focused
+press key escape
+refresh
+expect no menu "Colour"

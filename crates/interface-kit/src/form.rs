@@ -80,6 +80,25 @@ pub fn host_theme<A>(name: &'static str) -> (Reactive<Theme>, View<A>) {
     (theme, host_theme_follower(theme))
 }
 
+pub fn host_theme_at_form_row_sizes<A>(name: &'static str) -> (Derived<Theme>, View<A>) {
+    let (theme, follower) = host_theme(name);
+    let at_form_row_sizes = derived_for_kit("theme at a form row's sizes", move || {
+        theme.with(theme_at_form_row_sizes)
+    });
+    (at_form_row_sizes, follower)
+}
+
+const fn theme_at_form_row_sizes(theme: &Theme) -> Theme {
+    let mut at_form_row_sizes = *theme;
+    let sizes = &mut at_form_row_sizes.sizes;
+    sizes.control_size = theme.sizes.choice_height;
+    sizes.segment_track_height = theme.sizes.choice_height;
+    sizes.segment_width = theme.sizes.choice_segment_width;
+    sizes.segment_lead = 0;
+    sizes.segment_label = theme.sizes.words;
+    at_form_row_sizes
+}
+
 fn host_theme_follower<A>(theme: Reactive<Theme>) -> View<A> {
     leaf("host theme follower", ThemeFollower { theme }).style(Style {
         placing: Placing::At(Point::new(0.0, 0.0)),

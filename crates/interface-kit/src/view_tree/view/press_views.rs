@@ -74,12 +74,8 @@ impl PressTaking {
 impl<A> View<A> {
     /// The view sending `action` when pressed, unless a view over it takes the press first.
     #[must_use]
-    pub fn on_press(mut self, action: A) -> Self {
-        self.press = Some(ViewPressParts {
-            action: Sent::Action(action),
-            sends_when: PressSends::OnDown,
-        });
-        self
+    pub fn on_press(self, action: A) -> Self {
+        self.on_press_sent(Sent::Action(action))
     }
 
     #[must_use]

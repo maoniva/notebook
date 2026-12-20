@@ -25,14 +25,11 @@ impl<A: 'static> View<A> {
     /// press by Return or Space, such as a menu button's keys that open its menu. A view has one function for its keys:
     /// this one takes the place of an `on_key` set before, and a later `on_key` takes its place.
     #[must_use]
-    pub fn on_keys(mut self, keys: fn(&KeyEvent) -> bool, action: A) -> Self
+    pub fn on_keys(self, keys: fn(&KeyEvent) -> bool, action: A) -> Self
     where
         A: Clone,
     {
-        self.on_key = Some(Rc::new(move |key| {
-            keys(key).then(|| Sent::Action(action.clone()))
-        }));
-        self
+        self.on_keys_sent(keys, Sent::Action(action))
     }
 
     #[must_use]

@@ -1542,23 +1542,29 @@ choice of more than four values, such as the note date's Format: a button showin
 opens the kit's menu of the values. Each `MenuRowValue` gives the key that answers it and its words; `choose` turns the
 key of the item chosen into the row's action.
 
-- **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the choice's
-  theme, so `choice_height`, 28 / 36, tall, in the host's theme.
+- **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the theme of a
+  form row's sizes it shares with the choice (`host_theme_at_form_row_sizes` in `form.rs`), so `choice_height`,
+  28 / 36, tall, in the host's theme.
 - **Its menu** is the kit's `menu`, an overlay of the button set up in the row's scope, labelled by the row's label,
   its check mark on the value chosen. It opens from where the button lies, below it or above it where there is no room
-  below. A press on the button opens it, and so do the keys of `opens_menu`, Down, Up, Return and Space, while the
-  button has the focus, through `on_keys`, before Return and Space would press it; a key opens it with its first item
-  highlighted. Choosing an item sends `choose` with its key, and the menu takes no focus, which stays on the row.
+  below. A press on the button opens it as the press goes down, as the menu page's menu buttons do, where other
+  buttons send on release, and so do the keys of `opens_menu`, Down, Up, Return and Space, while the button has the
+  focus, before Return and Space would press it. A key opens it with its first item highlighted, as any menu a key
+  opens does, not the chosen one; a row that should open on its chosen value would need the menu to start its
+  highlight on a given item. Choosing an item sends `choose` with its key, and the menu takes no focus, which stays on
+  the row. A press on the button while its menu is open, a press outside it and Tab close it and choose nothing.
 - **Its own state.** Whether the menu is open, and by what, is a value of the kit's in the row's scope, which the
   button's press and keys and the menu's closing set as an action to a store does (`Sent::ToStore`), so the row's user
-  keeps only the value chosen. Where the button lies comes from the layout: a view of the kit can ask the layout to
+  keeps only the value chosen. The builders `on_press_sent` and `on_keys_sent`, which `on_press` and `on_keys` call
+  with an action, take a `Sent`, so a view of the kit can set its own state. Where the button lies comes from the layout: a view of the kit can ask the layout to
   write its place in the app area into a value (`View::placed_into`), which the menu reads as it opens.
 - **Described** as a `MenuButton` labelled by the row's label and named by the row's name, with the chosen value's words
   as its value, and `Expanded` while its menu is open; it is one Tab stop.
 
 The page `form` holds a row "Colour" in the group "Choice", a menu row of six colours, with words below the form that
 read back the colour chosen. The scripts `form-menu-row-chosen-by-a-press` and `form-menu-row-chosen-by-keys` check
-it, and `form-choice-is-one-tab-stop` that it is one Tab stop after the choice.
+it, and `form-choice-is-one-tab-stop` that it is one Tab stop after the choice, and `form-rows-at-a-finger-s-sizes` its
+finger's size.
 
 ## The calendar
 
