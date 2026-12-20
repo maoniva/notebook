@@ -55,11 +55,9 @@ impl InterfaceModel {
                     .let_go_of_composition()
                     .is_some_and(|composition| composition.finishes_deletion);
                 applying.change(ContentChange::EndUndoStep);
-                let edits_before = applying.edits_made();
-                self.replace_range(over, text, applying)?;
-                if finishes_deletion && applying.edits_made() > edits_before {
-                    applying.change(ContentChange::JoinLatestUndoSteps);
-                }
+                applying.finishing_deletion(finishes_deletion, |applying| {
+                    self.replace_range(over, text, applying)
+                })?;
                 applying.change(ContentChange::EndUndoStep);
                 return Ok(true);
             }
@@ -87,7 +85,31 @@ impl InterfaceModel {
             applying.start_undo_step_with_next_edit();
         }
         self.select_from_to(range);
-        applying.undo_next_edit_to(before);
+        let edited = applying.undoing_first_edit_to(before, |applying| {
+            self.type_over_range(range, text, joining, applying)
+        })?;
+        let Some(edited) = edited else {
+            if let Some(before) = before {
+                self.set_selection(before);
+            }
+            return Ok(false);
+        };
+        if own_step && edited {
+            applying.change(ContentChange::EndUndoStep);
+        }
+        if let Some(selection) = self.selection() {
+            applying.ask(super::Ask::Reveal(selection.head));
+        }
+        Ok(edited)
+    }
+
+    fn type_over_range(
+        &mut self,
+        range: TextRange,
+        text: &str,
+        joining: StepJoining,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<Option<bool>, ReadFirst> {
         let joined = is_one_line_break(applying.run(), range);
         if joined {
             let join = Edit::JoinBlock {
@@ -98,11 +120,7 @@ impl InterfaceModel {
                 None => None,
             };
             let Some(after) = after else {
-                applying.undo_next_edit_to(None);
-                if let Some(before) = before {
-                    self.set_selection(before);
-                }
-                return Ok(false);
+                return Ok(None);
             };
             self.set_selection(after);
         }
@@ -111,14 +129,7 @@ impl InterfaceModel {
             pieces.push(TypedPiece::Text(String::new()));
         }
         let typed = self.type_pieces(&pieces, joining, applying)?;
-        applying.undo_next_edit_to(None);
-        if own_step && (joined || typed) {
-            applying.change(ContentChange::EndUndoStep);
-        }
-        if let Some(selection) = self.selection() {
-            applying.ask(super::Ask::Reveal(selection.head));
-        }
-        Ok(joined || typed)
+        Ok(Some(joined || typed))
     }
 
     fn type_pieces(

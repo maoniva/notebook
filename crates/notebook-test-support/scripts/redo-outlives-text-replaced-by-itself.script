@@ -1,16 +1,19 @@
 # Replacing text with the same text is no edit, whether the platform replaces a range with it or it is typed over the
-# selection: it records no undo step and keeps Redo. The caret still goes after the replacement.
+# selection: it records no undo step and keeps Redo. The caret still goes after the replacement. The same text in other
+# formats is an edit: a bold word that turns plain is an undo step and drops Redo.
 
 note
   body "Milk and jam"
+  body "red tea" bold 4 to 7
 host macos desktop
 app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
+platform selects 12 to 12
 type "s"
 press keys for undo
-expect note 1 blocks body "Milk and jam"
+expect note 1 blocks body "Milk and jam", body "red tea" bold 4 to 7
 expect caret at note 1 block 1 offset 12
 
 input method replaces 0 to 4 with "Milk"
@@ -18,14 +21,23 @@ expect caret at note 1 block 1 offset 4
 platform selects 5 to 8
 type "and"
 expect caret at note 1 block 1 offset 8
-expect note 1 blocks body "Milk and jam"
+expect note 1 blocks body "Milk and jam", body "red tea" bold 4 to 7
 
 press keys for undo
 expect ignored
 press keys for redo
 expect handled
-expect note 1 blocks body "Milk and jams"
+expect note 1 blocks body "Milk and jams", body "red tea" bold 4 to 7
 expect caret at note 1 block 1 offset 13
+press keys for undo
+
+input method replaces 17 to 20 with "tea"
+expect note 1 blocks body "Milk and jam", body "red tea"
+press keys for redo
+expect ignored
+press keys for undo
+expect note 1 blocks body "Milk and jam", body "red tea" bold 4 to 7
+expect caret at note 1 block 1 offset 12
 refresh
 expect frame
 

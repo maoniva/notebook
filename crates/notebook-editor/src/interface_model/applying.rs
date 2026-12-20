@@ -191,13 +191,34 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         self.next_edit_starts_a_step = true;
     }
 
-    /// Has the undo of the action's next edit put `selection` back, in place of the one the edit is planned over.
-    pub const fn undo_next_edit_to(&mut self, selection: Option<Selection>) {
+    /// Makes `edits`, and has the undo of the first of them put `selection` back, in place of the one it is planned
+    /// over.
+    pub fn undoing_first_edit_to<T>(
+        &mut self,
+        selection: Option<Selection>,
+        edits: impl FnOnce(&mut Self) -> T,
+    ) -> T {
         self.next_edit_undoes_to = selection;
+        let made = edits(self);
+        self.next_edit_undoes_to = None;
+        made
     }
 
-    /// How many edits the action has recorded so far.
-    pub fn edits_made(&self) -> usize {
+    /// Makes `edit`, and joins its undo step to the one before it when it `finishes_deletion` and recorded a step.
+    pub fn finishing_deletion<T>(
+        &mut self,
+        finishes_deletion: bool,
+        edit: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let steps_before = self.steps_recorded();
+        let made = edit(self);
+        if finishes_deletion && self.steps_recorded() > steps_before {
+            self.change(ContentChange::JoinLatestUndoSteps);
+        }
+        made
+    }
+
+    fn steps_recorded(&self) -> usize {
         self.changes
             .iter()
             .filter(|change| matches!(change, ContentChange::Edit { .. }))

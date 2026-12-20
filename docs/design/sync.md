@@ -1097,7 +1097,7 @@ A remote change touches each block storage wrote of it, put or removed, that dif
 there, and each note it takes out of the open notebook, whose blocks go with it; an item storage refused touches
 nothing. A block written exactly as it is here cuts nothing, since every step still fits it: another device made the
 same change, or this device's own push came back after its reply was lost. What the block is here is read from the
-newest step done that names it, or from the next step to redo, so the block need not be loaded. The whole block is
+newest step done that names it, or from the next step to redo when none does, so the block need not be loaded. The whole block is
 compared: its note, order key, kind, indent, text and formats. The cut is the library's, made by
 `OpenLibrary::apply_remote` through `UndoSteps::cut_at_remote_change`, so it knows nothing of the engine and happens
 whatever sent the change. A cut also ends the open undo step, so typing after it starts a new one. The scripts

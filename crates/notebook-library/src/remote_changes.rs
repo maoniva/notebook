@@ -196,13 +196,10 @@ impl OpenLibrary {
         };
         let written_blocks: Vec<WrittenBlock<'_>> = (written.written.iter())
             .filter_map(|item| match item.id {
-                ContentId::Block(block) => Some((
-                    block,
-                    match &item.value {
-                        Some(Content::Block(note_block)) => Some(note_block),
-                        _ => None,
-                    },
-                )),
+                ContentId::Block(block) => Some(match &item.value {
+                    Some(Content::Block(note_block)) => WrittenBlock::Put(note_block),
+                    _ => WrittenBlock::Removed(block),
+                }),
                 ContentId::Notebook(_) | ContentId::Note(_) => None,
             })
             .collect();

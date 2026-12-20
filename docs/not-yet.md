@@ -24,6 +24,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Stating the cause of a change on Wayland (`set_text_change_cause`), which winit never sends. | `host-linux` |
 | One undo step for a word a Linux input method corrects by deleting around the caret and then committing. The deletion and the commit are a step each, and typing right after the commit joins it. | `notebook-editor` (`undo_step_ends`), `host-linux` (`delete_surrounding`) |
 | Replacing text that runs over several blocks with the same text taken for no edit. The blocks after the first are made anew, with ids of their own, so it records an undo step and drops Redo. | `notebook-editor` (`replace_range`) |
+| A formatted word replaced with itself taken for no edit. The word takes the formats typing has at its start, so a bold word after plain text turns plain, as any text put over it does, which records an undo step and drops Redo. | `notebook-editor` (`typing_formats`) |
 | Dictation placeholders on iOS (`insertTextPlaceholderWithSize:`). | `host-contract`, as a document call; `host-ios` |
 | Sentence boundaries. `UnitBoundaries::boundary` takes `TextUnit::Sentence` as a block. | `text-layout`, `notebook-editor` |
 | Right-to-left text, and Chinese, Japanese, Indic and Thai layout and line breaks. | `text-layout` |
