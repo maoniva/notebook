@@ -173,14 +173,23 @@ fn setting_clearing_and_keeping_a_setting_on_this_device_are_changes_as_given() 
 }
 
 #[test]
-fn a_host_default_past_the_range_steps_from_the_nearest_end() {
+fn a_host_default_past_the_range_steps_smaller_from_the_nearest_end_and_no_larger() {
     let facts = SettingsDeviceFacts {
         body_text_size: 40,
         ..BODY_TEXT_13
     };
     let settings = Settings::from_stored(StoredSettings::default(), facts);
 
-    let changes = text_size_changes_of(TextSizeChange::Smaller, settings);
+    let smaller = text_size_changes_of(TextSizeChange::Smaller, settings.clone());
+    let larger = text_size_changes_of(TextSizeChange::Larger, settings);
 
-    assert_eq!(changes, [set_text_size(SettingsHolder::Library, 31)]);
+    assert_eq!(smaller, [set_text_size(SettingsHolder::Library, 31)]);
+    assert_eq!(larger, []);
+}
+
+#[test]
+fn the_key_for_the_default_text_size_gives_no_change_where_nothing_holds_one() {
+    let changes = text_size_changes_of(TextSizeChange::Default, settings_holding(&[]));
+
+    assert_eq!(changes, []);
 }

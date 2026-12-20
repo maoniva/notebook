@@ -47,28 +47,25 @@ impl InterfaceModel {
         let holder = notebook_holder
             .filter(|&holder| settings.holds_value(holder, &TEXT_SIZE))
             .unwrap_or(SettingsHolder::Library);
-        let range = TEXT_SIZE.number_range().unwrap_or(i64::MIN..=i64::MAX);
-        let text_size = i64::from(settings.in_effect_in(self.current_notebook).text_size)
-            .clamp(*range.start(), *range.end());
         let setting_change = match change {
-            TextSizeChange::Larger => Some(text_size + 1),
-            TextSizeChange::Smaller => Some(text_size - 1),
-            TextSizeChange::Default => None,
-        }
-        .map_or(
-            Some(SettingChange::Clear {
-                holder,
-                setting: &TEXT_SIZE,
-            }),
-            |stepped| {
-                range.contains(&stepped).then_some(SettingChange::Set {
+            TextSizeChange::Larger | TextSizeChange::Smaller => {
+                let text_size = settings.in_effect_in(self.current_notebook).text_size;
+                stepped_text_size(text_size, change).map(|stepped| SettingChange::Set {
                     holder,
                     setting: &TEXT_SIZE,
                     value: SettingValue::Number(stepped),
                     settled: true,
                 })
-            },
-        );
+            }
+            TextSizeChange::Default => {
+                settings
+                    .holds_value(holder, &TEXT_SIZE)
+                    .then_some(SettingChange::Clear {
+                        holder,
+                        setting: &TEXT_SIZE,
+                    })
+            }
+        };
         if let Some(setting_change) = setting_change {
             self.selection = self
                 .selection
@@ -77,4 +74,15 @@ impl InterfaceModel {
         }
         true
     }
+}
+
+fn stepped_text_size(text_size: u16, change: TextSizeChange) -> Option<i64> {
+    let range = TEXT_SIZE.number_range()?;
+    let text_size = i64::from(text_size).clamp(*range.start(), *range.end());
+    let stepped = if change == TextSizeChange::Larger {
+        text_size + 1
+    } else {
+        text_size - 1
+    };
+    range.contains(&stepped).then_some(stepped)
 }
