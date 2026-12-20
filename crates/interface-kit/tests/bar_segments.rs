@@ -300,22 +300,18 @@ fn a_fill_raised_at_once_is_in_place_in_a_frame_timed_before_the_choice() {
 }
 
 #[test]
-fn a_hovered_segment_fills_unless_it_is_chosen_and_a_held_one_fills_while_the_press_is_over_it() {
+fn a_held_segment_fills_while_the_press_is_over_it_and_one_under_the_mouse_does_not() {
     let mut app = app_with(Some(0));
     let mut segment_fills_after = |millis, phase, x| {
         app.handle_event(at(millis, HostEventKind::Pointer(mouse(phase, x, 68.0))));
         let frame = app.draw_frame(frame_at(millis));
-        let fills = |colour| -> Vec<f32> {
-            let rects = fills_in(&frame, colour);
-            let segments = rects.iter().filter(|rect| rect.size == raised_at(0.0).size);
-            segments.map(|rect| rect.origin.x).collect()
-        };
-        (
-            fills(Theme::LIGHT.hovered_fill),
-            fills(Theme::LIGHT.held_fill),
-        )
+        fills_in(&frame, Theme::LIGHT.held_fill)
+            .iter()
+            .filter(|rect| rect.size == raised_at(0.0).size)
+            .map(|rect| rect.origin.x)
+            .collect::<Vec<f32>>()
     };
-    let nothing = || (vec![], vec![]);
+    let nothing = Vec::<f32>::new;
 
     assert_eq!(
         segment_fills_after(10, PointerPhase::Move, 151.0),
@@ -323,16 +319,16 @@ fn a_hovered_segment_fills_unless_it_is_chosen_and_a_held_one_fills_while_the_pr
     );
     assert_eq!(
         segment_fills_after(20, PointerPhase::Down, 151.0),
-        (vec![], vec![138.0])
+        vec![138.0]
     );
     assert_eq!(segment_fills_after(30, PointerPhase::Up, 151.0), nothing());
     assert_eq!(
         segment_fills_after(40, PointerPhase::Move, 181.0),
-        (vec![168.0], vec![])
+        nothing()
     );
     assert_eq!(
         segment_fills_after(50, PointerPhase::Down, 181.0),
-        (vec![], vec![168.0])
+        vec![168.0]
     );
     assert_eq!(
         segment_fills_after(60, PointerPhase::Move, 300.0),

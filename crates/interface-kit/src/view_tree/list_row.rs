@@ -92,30 +92,22 @@ pub struct ListRowLook<'a> {
     pub lines: &'a ListRowLines,
     /// Whether it is the marked row, which lies on a fill with continuous corners and has its first line in bold.
     pub marked: bool,
-    /// Whether the pointer is over it, which fills it.
-    pub hovered: bool,
     /// The theme.
     pub theme: &'a Theme,
 }
 
 impl ListRowLook<'_> {
-    /// Adds the row, of `size`, to a display list at its own origin: the marked row's fill, or the fill while
-    /// the pointer is over it, then its lines. The actions are left to views of their own, at [`list_row_action_places`].
+    /// Adds the row, of `size`, to a display list at its own origin: the marked row's fill, then its lines. The
+    /// actions are left to views of their own, at [`list_row_action_places`].
     pub fn draw(&self, size: Size, display_list: &mut DisplayList) {
         let theme = self.theme;
         let sizes = theme.sizes;
         let rect = Rect::new(Point::new(0.0, 0.0), size);
-        let radius = f32::from(sizes.list_marked_corner_radius);
         if self.marked {
+            let radius = f32::from(sizes.list_marked_corner_radius);
             display_list.push(DisplayItem::FillPath {
                 path: continuous_corner_path(rect, radius),
                 colour: theme.marked_row_fill,
-            });
-        } else if self.hovered {
-            display_list.push(DisplayItem::FillRoundedRect {
-                rect,
-                corner_radius: radius,
-                colour: theme.hovered_fill,
             });
         }
         let colours = |ink| TextColours {
@@ -190,20 +182,20 @@ pub fn list_row_action_places(
     places
 }
 
-/// Adds a row's action, of `size`, to a display list at its own origin: a circle filled while the pointer is over it,
+/// Adds a row's action, of `size`, to a display list at its own origin: a circle filled while a press holds it,
 /// under its picture, in the destructive colour for an action that destroys something.
 pub fn draw_list_row_action(
     action: &RowAction,
     size: Size,
-    hovered: bool,
+    held: bool,
     theme: &Theme,
     display_list: &mut DisplayList,
 ) {
-    if hovered {
+    if held {
         display_list.push(DisplayItem::FillRoundedRect {
             rect: Rect::new(Point::new(0.0, 0.0), size),
             corner_radius: size.width / 2.0,
-            colour: theme.hovered_fill,
+            colour: theme.held_fill,
         });
     }
     let picture_side = f32::from(match action.shows {

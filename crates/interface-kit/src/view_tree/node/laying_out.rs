@@ -77,7 +77,6 @@ impl<A: Clone + 'static> Node<A> {
                 child.follow_host(state);
             }
             self.children.push(child);
-            self.set_awaits_hover(true);
         } else if !shown && let Some(child) = self.children.pop() {
             child.forget_layout(layouts, &mut self.removed_scroller_requests);
         }
@@ -206,7 +205,7 @@ impl<A: Clone + 'static> Node<A> {
             in_layer.rounded_to_device_pixels(parent.scale),
         );
         let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
-        let out_of_reach = self.unhover_if_out_of_reach() || parent.out_of_reach;
+        let out_of_reach = self.hide_views_of_hovered_row_if_out_of_reach() || parent.out_of_reach;
         self.lay_out_scroller(layouts, parent, out_of_reach);
         let inside = ParentPlace {
             origin: self.rect.origin,

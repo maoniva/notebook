@@ -10,7 +10,7 @@ expect frame
 expect drawn in 0 60 400 by 80 fill row fill 20 60 160 by 80, text ink 33.14 76.54 29.29 by 9.62 "Inter Regular" opsz 14 wght 500 size 13 baseline 86 and no others
 move pointer to 70 34
 refresh
-expect drawn again move button
+expect no frame
 click at 70 34
 expect handled
 refresh

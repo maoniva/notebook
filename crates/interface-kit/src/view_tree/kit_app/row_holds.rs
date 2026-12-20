@@ -1,15 +1,22 @@
 use std::time::Duration;
 
 use geometry::Point;
-use host_contract::{HostRequest, HostTime, PointerEvent, PointerId, PointerKind, PointerPhase};
+use host_contract::{
+    HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent, PointerId, PointerKind,
+    PointerPhase,
+};
+use reactive_values::Reactive;
 
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::held_presses::show_held;
+use crate::view_tree::kit_app::routing::cancelled;
 
 const FINGER_HELD_FOR_MENU: Duration = Duration::from_millis(500);
 const FINGER_STILL_DISTANCE: f32 = 10.0;
 
 /// A press held on a list's row: it goes to the view it went down on when it is let go over that view, and a finger
-/// held still on the row for 500 ms asks for the row's menu where it went down.
+/// held still on the row for 500 ms asks for the row's menu where it went down. An action of the row's shows held while
+/// the press on it is over it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RowHold {
     pointer: PointerId,
@@ -17,12 +24,19 @@ pub struct RowHold {
     key: u64,
     target: Option<u64>,
     over: bool,
+    held_action: Option<Reactive<bool>>,
     finger_still: Option<(Point, HostTime)>,
 }
 
 impl RowHold {
     pub fn holds(&self, pointer: PointerId) -> bool {
         self.pointer == pointer
+    }
+
+    fn show_action_held(&self, shown: bool) {
+        if let Some(held) = self.held_action {
+            show_held(held, shown);
+        }
     }
 }
 
@@ -53,6 +67,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return false;
         }
         let on_the_row_itself = target.as_ref().is_none_or(|target| target.is_row);
+        let held_action = target
+            .as_ref()
+            .filter(|target| !target.is_row)
+            .and_then(|target| target.held);
         let target = target.map(|target| target.path);
         let finger = pointer.kind == PointerKind::Finger;
         if let Some(node_list) = self.tree.list_of_path(list) {
@@ -61,14 +79,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 node_list.begin_swipe(key, pointer);
             }
         }
-        self.row_hold = Some(RowHold {
+        self.take_row_hold();
+        let hold = RowHold {
             pointer: pointer.pointer,
             list,
             key,
             target,
             over: true,
+            held_action,
             finger_still: finger.then_some((point, time)),
-        });
+        };
+        hold.show_action_held(true);
+        self.row_hold = Some(hold);
         if finger {
             self.requests
                 .request(HostRequest::WakeAt(HostTime(time.0 + FINGER_HELD_FOR_MENU)));
@@ -89,6 +111,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     if list.swiping().swipes() {
                         hold.finger_still = None;
                         hold.over = false;
+                        hold.show_action_held(false);
                         self.row_hold = Some(hold);
                         return true;
                     }
@@ -99,6 +122,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     .map(|target| target.path);
                 hold.over = self.tree.list_row_at(pointer.position) == Some((hold.list, hold.key))
                     && target == hold.target;
+                hold.show_action_held(hold.over);
                 hold.finger_still = hold.finger_still.filter(|(down_at, _)| {
                     (pointer.position.x - down_at.x).hypot(pointer.position.y - down_at.y)
                         <= FINGER_STILL_DISTANCE
@@ -107,30 +131,52 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 true
             }
             PointerPhase::Up | PointerPhase::Cancel => {
-                self.row_hold = None;
-                let lifted = pointer.phase == PointerPhase::Up;
-                if let Some(list) = self.tree.list_of_path(hold.list) {
-                    if list.swiping().swipes() {
-                        let acts = list.swiping().end(pointer, lifted, time);
-                        if let Some(action) = acts.and_then(|key| list.swipe_action(key)) {
-                            self.requests.send(action);
-                        }
-                        return true;
-                    }
-                    list.swiping().forget_unstarted();
-                }
-                if lifted
-                    && hold.over
-                    && let Some(target) = self
-                        .tree
-                        .press_target_at(pointer.position)
-                        .filter(|target| Some(target.path) == hold.target)
-                {
-                    self.requests.press(target.action.clone(), target.haptic);
-                }
+                self.end_row_hold(&hold, pointer, time);
                 true
             }
-            PointerPhase::Down | PointerPhase::Leave => false,
+            PointerPhase::Leave => {
+                hold.show_action_held(false);
+                false
+            }
+            PointerPhase::Down => false,
+        }
+    }
+
+    fn end_row_hold(&mut self, hold: &RowHold, pointer: &PointerEvent, time: HostTime) {
+        self.take_row_hold();
+        let lifted = pointer.phase == PointerPhase::Up;
+        if let Some(list) = self.tree.list_of_path(hold.list) {
+            if list.swiping().swipes() {
+                let acts = list.swiping().end(pointer, lifted, time);
+                if let Some(action) = acts.and_then(|key| list.swipe_action(key)) {
+                    self.requests.send(action);
+                }
+                return;
+            }
+            list.swiping().forget_unstarted();
+        }
+        if lifted
+            && hold.over
+            && let Some(target) = self
+                .tree
+                .press_target_at(pointer.position)
+                .filter(|target| Some(target.path) == hold.target)
+        {
+            self.requests.press(target.action.clone(), target.haptic);
+        }
+    }
+
+    fn take_row_hold(&mut self) {
+        if let Some(hold) = self.row_hold.take() {
+            hold.show_action_held(false);
+        }
+    }
+
+    pub(super) fn cancel_row_hold_whose_pointer_lifts(&mut self, event: &HostEvent) {
+        if let HostEventKind::Pointer(pointer) = &event.kind
+            && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
+        {
+            self.follow_row_hold(&cancelled(pointer), event.time);
         }
     }
 
@@ -144,7 +190,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if since.0 + FINGER_HELD_FOR_MENU > time.0 {
             return;
         }
-        self.row_hold = None;
+        self.take_row_hold();
         if let Some(list) = self.tree.list_of_path(hold.list) {
             list.swiping().forget_unstarted();
             if let Some(action) = list.menu(hold.key, at) {

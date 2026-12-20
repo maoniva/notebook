@@ -234,7 +234,6 @@ fn draw_note_row(shown: &RowShown, context: &DrawContext, display_list: &mut Dis
     ListRowLook {
         lines: shown.row.lines(),
         marked: shown.marked,
-        hovered: context.hovered(),
         theme: &shown.theme,
     }
     .draw(context.size(), display_list);
@@ -389,7 +388,7 @@ fn draw_row_action(shown: &ActionShown, context: &DrawContext, display_list: &mu
         draw_list_row_action(
             action,
             context.size(),
-            context.hovered(),
+            context.held(),
             &shown.theme,
             display_list,
         );
