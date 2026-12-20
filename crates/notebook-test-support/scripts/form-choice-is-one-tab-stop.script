@@ -1,0 +1,24 @@
+# The form page's choice "Size" is one Tab stop among the form's rows, after the row across the width of the group
+# above it, holding all its segments: Tab from it goes round to the first row, and Shift-Tab comes back to it.
+controls form
+host linux desktop
+app area 600 by 400
+
+refresh
+press key tab
+expect focus on text field "Name"
+press key tab
+expect focus on button "Show Nickname"
+press key tab
+expect focus on button "Wide"
+press key tab
+expect focus on button "Across"
+press key tab
+expect focus on group "Size"
+press key tab
+expect focus on text field "Name"
+press key shift tab
+expect focus on group "Size"
+press key shift tab
+expect focus on button "Across"
+refresh
