@@ -72,7 +72,7 @@ pub struct Saving {
     saved_sidebars: Option<SavedSidebars>,
     choices: Option<SavedChoices>,
     saved_choices: Option<SavedChoices>,
-    pub save_written: bool,
+    save_written: bool,
 }
 
 impl Saving {
@@ -95,6 +95,10 @@ impl Saving {
                 height_above_in_note: anchor.height_above_in_note,
             })
         });
+    }
+
+    pub const fn take_save_written(&mut self) -> bool {
+        std::mem::replace(&mut self.save_written, false)
     }
 
     pub const fn take_in_window_place(&mut self, place: Option<SavedWindowPlace>) {

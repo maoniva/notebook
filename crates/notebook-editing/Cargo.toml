@@ -19,7 +19,7 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
-icu_segmenter = { version = "2.3.0", default-features = false, features = ["compiled_data"] }
+icu_segmenter = { version = "~2.3.0", default-features = false, features = ["compiled_data"] }
 notebook-model = { path = "../notebook-model" }
 
 [dev-dependencies]

@@ -497,6 +497,20 @@ fn a_character_composed_and_then_deleted_leaves_no_step() {
 }
 
 #[test]
+fn a_character_put_in_with_the_caret_left_before_it_can_be_undone_once_deleted() {
+    let mut steps = UndoSteps::default();
+    let mut put_in = changed(1, "ab", "abx");
+    put_in.patch.selection = caret(1, "abx", 0);
+    steps.record(put_in, StepJoining::Alone, at(0));
+    steps.record(changed(1, "abx", "ab"), StepJoining::Deleting, at(0));
+
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [[(id(1), "ab".to_owned())], [(id(1), "abx".to_owned())]]
+    );
+}
+
+#[test]
 fn what_a_replacement_put_before_the_text_it_kept_can_be_undone_once_deleted() {
     let mut steps = UndoSteps::default();
     steps.record(changed(1, "à", "l'à"), StepJoining::Typing, at(0));

@@ -259,6 +259,9 @@ none of which is on an `ssh` command's `PATH`.
 
 - `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
   Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
+- `livetree simulator run` takes `--light`: without it the job waits for more memory than the Mac has free while the
+  owner's apps run. Its lease ends 20 minutes after the last `livetree simulator` action, whatever `simctl` and `idb`
+  do meanwhile, and stops the command: give each run of scenarios a lease of its own, about 8 scenarios at most.
 - `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
 - `simctl launch --stderr=<path>` adds to a file already at `<path>` rather than starting it again: remove it before a
   launch whose frame log is read alone, or the lines of earlier launches come first.

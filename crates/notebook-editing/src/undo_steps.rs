@@ -66,9 +66,9 @@ pub struct NotesGoneOrCome<'a> {
 /// [`UndoSteps::KEPT`] steps.
 ///
 /// A step whose edits cancel out is dropped, and the steps that could be redone before it are back. So are the two
-/// steps of a single character typed or composed and then deleted, a letter with its accents or an emoji of several
-/// code points among them, unless cancelling a later step, Undo or Redo made the character's step the latest again.
-/// Longer text typed in one step and then deleted stays two steps, since Undo brings the text back. Of letters typed as
+/// steps of a single character put in and then deleted, typed, composed or pasted, a letter with its accents or an emoji
+/// of several code points among them, unless cancelling a later step, Undo or Redo made the character's step the latest
+/// again. Longer text typed in one step and then deleted stays two steps, since Undo brings the text back. Of letters typed as
 /// steps of their own and then deleted, Undo brings back all but the last. A Return taken back and a character deleted
 /// and then typed again stay two steps.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -85,7 +85,7 @@ impl UndoSteps {
 
     /// Records a planned edit that was applied at `time`, joining it to the open undo step or starting a new one, and
     /// drops the steps that could be redone. When the edit cancels the open step out, or deletes the one character
-    /// the latest step typed, it records nothing: the latest step goes, and the steps that could be redone before it
+    /// the latest step put in, it records nothing: the latest step goes, and the steps that could be redone before it
     /// are back. A step that cancelling a later one, Undo or Redo made the latest again is not dropped for its
     /// character.
     pub fn record(&mut self, planned: PlannedEdit, joining: StepJoining, time: Time) {
@@ -166,11 +166,11 @@ impl UndoSteps {
         let Some(latest) = self.done.back() else {
             return false;
         };
-        let deletes_the_character_typed = joining == StepJoining::Deleting
+        let deletes_the_character_put_in = joining == StepJoining::Deleting
             && !latest.made_latest_again
             && !latest.step.adds_or_removes_notes()
             && latest.step.puts_in_one_character();
-        if !(joins_open_step || deletes_the_character_typed)
+        if !(joins_open_step || deletes_the_character_put_in)
             || !latest.step.joined(step).changes_nothing()
         {
             return false;

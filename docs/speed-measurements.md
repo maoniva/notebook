@@ -1081,6 +1081,22 @@ Every interaction of the instruction counts fell with it but the launch, by 1.7 
 this ticket merged, are from before it. What else was found and left: about an eighth of a press's instructions are
 its event's own layout of the page, which the frame lays out again at its own time.
 
+### With the polish spec built
+
+Measured on 20 December 2026 for #701 on the branch of the polish spec (#684), at `7c106b2a` with changes to tests,
+docs and the form of the code alone, on the Linux machine, one run of each command. Every budget held.
+
+| What | Measured | Budget |
+|---|---|---|
+| The work for one keystroke, 95 in 100 within | 2.75 ms | 3 ms |
+| A key press to its frame, 99 in 100 within | 16.12 ms | 20 ms |
+| Scrolling fast, frames over 16.7 ms in 100, in the written, created and edited order | 3.55, 3.62 and 3.22 | 5 |
+| Scrolling fast, the app's part of a frame at the longest | 20.7 ms | 24 ms |
+| Scrolling fast, drift and paper in place of blocks | none | none |
+| A sidebar's slide and fade, the app's part of a frame, 99 in 100 within | 0.86 ms | 2 ms |
+
+A second run of typing gave 2.58 and 16.17 ms. The Mac's own budgets were not measured, as its screen was locked.
+
 ## Instruction counts on the test host
 
 `cargo xtask instruction-counts` counts the instructions of each user interaction on the test host under Valgrind

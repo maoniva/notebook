@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use host_contract::{HostRequest, Key, KeyEvent, KeyState, Modifiers, NamedKey};
+use host_contract::{HostRequest, NamedKey};
 use host_test::{TestHost, macos_desktop_state};
 use interface_kit::{ControlState, DescribesControls};
 use notebook_app::NotebookApp;
 
-use crate::support::{WIDE_WINDOW, open_small_library_on};
+use crate::support::{WIDE_WINDOW, open_small_library_on, tap_named_key};
 
 fn label_with_the_focus(host: &TestHost<NotebookApp>) -> Option<String> {
     host.app()
@@ -27,25 +27,18 @@ fn cut_and_paste_the_host_sends_with_the_focus_on_the_note_list_do_nothing() {
     host.advance_time(Duration::from_millis(600));
     host.refresh();
     assert_eq!(label_with_the_focus(&host).as_deref(), Some("Search"));
-    for state in [KeyState::Pressed, KeyState::Released] {
-        host.send_key(KeyEvent {
-            key: Key::Named(NamedKey::Tab),
-            state,
-            repeat: false,
-            modifiers: Modifiers::NONE,
-            text: None,
-        });
-    }
-    host.refresh();
+    tap_named_key(&mut host, NamedKey::Tab);
     assert_eq!(label_with_the_focus(&host).as_deref(), Some("Note List"));
     let selected = host.app().selection();
     assert!(selected.is_some_and(|selection| !selection.is_caret()));
     host.take_requests();
+    let drawn = host.force_frame().display_list.clone();
 
     host.choose_menu_bar_item("Cut");
     host.choose_menu_bar_item("Paste");
 
     assert_eq!(host.app().selection(), selected);
+    assert_eq!(host.force_frame().display_list, drawn);
     assert!(
         !host
             .take_requests()

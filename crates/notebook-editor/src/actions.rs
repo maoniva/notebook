@@ -11,8 +11,8 @@ pub use crate::text_size::TextSizeChange;
 
 mod what_actions_reach;
 
-/// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
-/// all name actions from [`ACTIONS`].
+/// Something a person can ask the app to do by name. Keys, the toolbar, the menu bar, the platform's text commands and
+/// scripts all name actions from [`ACTIONS`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NamedAction {
     /// Moves the caret, making the selection a caret wherever it was.
