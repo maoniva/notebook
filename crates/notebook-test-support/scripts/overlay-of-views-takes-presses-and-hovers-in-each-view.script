@@ -42,7 +42,7 @@ release on button "Second"
 refresh
 expect drawn in 278 30 80 by 28 rounded rect on fill 278 30 80 by 28 radius 5
 
-press at 300 250
-release at 300 250
+press at 185 44
+release at 185 44
 refresh
 expect list row "Row 1" is plain

@@ -272,8 +272,6 @@ fn rows_under_panel(
             height: Length::Fixed(ROWS_UNDER_PANEL_HEIGHT),
             ..Style::COLUMN
         })
-        .describe(Role::List, "Rows")
-        .marked_row(marked)
 }
 
 /// The overlay page: a button "Open Overlay" whose overlay holds a panel of views, three lines of words, the button of

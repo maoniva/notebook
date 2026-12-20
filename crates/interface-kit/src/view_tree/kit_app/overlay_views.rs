@@ -72,7 +72,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 self.views_at(scroll.position).offer_to_scrollers(event)
             }
             HostEventKind::ScrollerMoved { .. } => {
-                self.offer_to_the_scrollers_at_first(Point::new(0.0, 0.0), event)
+                self.tree.offer_to_scrollers(event)
+                    || self
+                        .open_overlay_of_views()
+                        .is_some_and(|overlay| overlay.offer_to_scrollers(event))
             }
             _ if reaches_every_scroll_view(event) => {
                 let overlay_took = self

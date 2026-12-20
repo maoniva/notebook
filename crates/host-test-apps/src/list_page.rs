@@ -265,8 +265,9 @@ fn draw_page(context: &DrawContext, display_list: &mut DisplayList) {
     });
 }
 
-/// A list of `rows`, each drawn marked while `marked` names it, whose press on a row sends
-/// [`ControlsAction::RowPressed`], and whose rows show a Remove action while hovered.
+/// A list labelled "Rows" of `rows`, the row `marked` names marked, whose press on a row sends
+/// [`ControlsAction::RowPressed`] and secondary press [`ControlsAction::RowMenuWanted`], and whose rows show a Remove
+/// action while hovered.
 pub fn rows_list(
     rows: Derived<Vec<ListPageRow>>,
     marked: Reactive<Option<u64>>,
@@ -288,6 +289,8 @@ pub fn rows_list(
             sizes: interface_kit::ControlSizes::MOUSE,
         },
     )
+    .describe(Role::List, "Rows")
+    .marked_row(marked)
 }
 
 /// The list page: a list labelled "Rows" down the app area's left side, with the keyboard's focus, whose press or
@@ -303,7 +306,6 @@ pub fn list_page(
             height: Length::Fill,
             ..Style::COLUMN
         })
-        .describe(Role::List, "Rows")
         .row_swipe(
             RowSwipe {
                 label: "Swipe",
@@ -313,7 +315,6 @@ pub fn list_page(
             true,
         )
         .focused_at_start()
-        .marked_row(marked)
         .revealed_row(revealed),))
     .named("list page")
     .draw(draw_page)
