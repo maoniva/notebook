@@ -1,15 +1,14 @@
+use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostTime, TextInputDocument,
 };
-use std::collections::BTreeMap;
-
-use geometry::Point;
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
     RowReveal, View,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
+use std::collections::BTreeMap;
 
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
 use crate::bar_page::{BarPageButton, BarPageModel, BarPageValues, bar_page};
@@ -483,6 +482,10 @@ impl App for ControlsApp {
 
     fn hit_kind(&self, point: geometry::Point) -> HitKind {
         self.kit.hit_kind(point)
+    }
+
+    fn is_bare_paper(&self, point: geometry::Point) -> bool {
+        self.kit.is_bare_paper(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

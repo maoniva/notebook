@@ -134,7 +134,7 @@ define_class!(
 
         #[unsafe(method(rightMouseDown:))]
         fn right_mouse_down(&self, event: &NSEvent) {
-            self.send_mouse(event, PointerPhase::Down, Some(PointerButton::Secondary));
+            self.press_secondary_button(event);
         }
 
         #[unsafe(method(rightMouseUp:))]

@@ -45,6 +45,19 @@ impl HostContentView {
         }
     }
 
+    pub(super) fn press_secondary_button(&self, event: &NSEvent) {
+        let held = self
+            .ivars()
+            .following
+            .borrow_mut()
+            .window_moving
+            .other_button_pressed();
+        if let Some(press) = held {
+            self.send_mouse(&press, PointerPhase::Down, Some(PointerButton::Primary));
+        }
+        self.send_mouse(event, PointerPhase::Down, Some(PointerButton::Secondary));
+    }
+
     pub(super) fn drag_mouse(&self, event: &NSEvent) {
         let position = app_point_from_window(self, event.locationInWindow());
         let goes = self

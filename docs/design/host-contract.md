@@ -1239,7 +1239,9 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   one. Every press and drag on text or a control reaches the app, and so does every one lower than 32 points. In full
   screen the app gets them all.
   - A press that may move the window is held back from the app until the mouse is let go, and reaches it then, unless
-    the window moved. When it did, neither the press, nor the rest of the drag, nor the release reaches the app.
+    the window moved. When it did, neither the press, nor the rest of the drag, nor the release reaches the app. A
+    press of the other button meanwhile sends the held press on first, so the app hears of both in order, and the
+    drag no longer moves the window.
   - An inactive window's first press moves it too, as a title bar's does: the host's views answer `acceptsFirstMouse:`
     true where the press would be held, and false anywhere else, so a first press on text only activates the window. A
     first press that is held and moves nothing only activates the window as well.

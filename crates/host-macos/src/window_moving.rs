@@ -109,6 +109,18 @@ impl<E> WindowMoving<E> {
         }
     }
 
+    /// Takes a press of another button, and gives the held press the app is to be told of before it. One that activated
+    /// the window stays held.
+    pub fn other_button_pressed(&mut self) -> Option<E> {
+        match std::mem::replace(&mut self.last_press, LastPress::Apps) {
+            LastPress::Held { event, place } if !place.activates_window => Some(event),
+            kept => {
+                self.last_press = kept;
+                None
+            }
+        }
+    }
+
     /// Takes the button's release. A held press that activated the window has done all it does.
     pub fn release(&mut self) -> ReleaseGoes<E> {
         match std::mem::replace(&mut self.last_press, LastPress::Apps) {

@@ -96,10 +96,39 @@ fn a_first_press_on_an_inactive_window_moves_it_or_else_only_activates_it() {
 
 #[test]
 fn an_inactive_window_takes_its_first_press_only_where_a_drag_would_move_it() {
-    assert!(BARE_PAPER_AT_THE_TOP.may_move_window());
-    let on_text = PressPlace {
-        on_bare_paper: false,
+    let on_bare_paper = PressPlace {
+        activates_window: true,
         ..BARE_PAPER_AT_THE_TOP
     };
+    let on_text = PressPlace {
+        on_bare_paper: false,
+        ..on_bare_paper
+    };
+    assert!(on_bare_paper.may_move_window());
     assert!(!on_text.may_move_window());
+}
+
+#[test]
+fn a_held_press_goes_to_the_app_before_a_press_of_the_other_button_and_the_rest_follows_as_it_comes()
+ {
+    let mut moving = pressed(BARE_PAPER_AT_THE_TOP);
+    assert_eq!(moving.other_button_pressed(), Some("the press"));
+    assert_eq!(moving.other_button_pressed(), None);
+    assert_eq!(moving.drag(FURTHER_AWAY), DragGoes::ToApp);
+    assert_eq!(moving.release(), ReleaseGoes::ToApp);
+}
+
+#[test]
+fn a_press_of_the_other_button_sends_on_no_press_that_activated_or_moved_the_window() {
+    let mut activating = pressed(PressPlace {
+        activates_window: true,
+        ..BARE_PAPER_AT_THE_TOP
+    });
+    assert_eq!(activating.other_button_pressed(), None);
+    assert_eq!(activating.release(), ReleaseGoes::Nowhere);
+
+    let mut moved = pressed(BARE_PAPER_AT_THE_TOP);
+    let _ = moved.drag(FURTHER_AWAY);
+    assert_eq!(moved.other_button_pressed(), None);
+    assert_eq!(moved.release(), ReleaseGoes::Nowhere);
 }
