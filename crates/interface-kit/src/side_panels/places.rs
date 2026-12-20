@@ -63,7 +63,8 @@ pub struct SidePanelsRoom {
     pub window_growth: WindowGrowth,
     /// Whether the person asked for less motion, so that a sidebar opens and closes at once.
     pub reduce_motion: bool,
-    /// Where the platform draws the window's own buttons over the area, which the left sidebar's button sits beside.
+    /// Where the platform draws the window's own buttons over the area. The left sidebar's button sits beside them, and
+    /// the right one's as far from the right edge as they are from the left.
     pub window_buttons: Option<Rect>,
     /// The screen's density, to whose device pixels a sidebar's shown edge is rounded on each frame.
     pub scale: Scale,

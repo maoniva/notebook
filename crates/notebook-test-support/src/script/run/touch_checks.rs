@@ -31,6 +31,16 @@ impl ScriptRun {
                     hit_kind_words(kind)
                 ));
             }
+            TouchStep::ExpectBarePaper(at, expected) => {
+                if self.host.app().is_bare_paper(at) == expected {
+                    return Ok(());
+                }
+                let found = if expected { "more than" } else { "only" };
+                return Err(format!(
+                    "the app said {found} bare paper lies at {} {}",
+                    at.x, at.y
+                ));
+            }
             TouchStep::ExpectTextInputRequests(ref expected) => {
                 return self.check_text_input_requests(expected);
             }

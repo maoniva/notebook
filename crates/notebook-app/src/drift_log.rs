@@ -190,6 +190,10 @@ impl App for DriftLog {
         self.app.hit_kind(point)
     }
 
+    fn is_bare_paper(&self, point: Point) -> bool {
+        self.app.is_bare_paper(point)
+    }
+
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.app.drain_requests(requests);
     }

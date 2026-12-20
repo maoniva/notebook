@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{HitKind, HostRequest, HostState, HostTime};
+use host_contract::{HostRequest, HostState, HostTime};
 use part_timing::{time_part_and_its_steps, time_step};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
@@ -18,7 +18,7 @@ use crate::view_tree::leaf::{DrawContext, FrameValues, Leaf};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedFocus, DescribedPlace, Look, OnKey, OnPointer, OnSecondaryPress,
+    Clipping, DescribedFocus, DescribedPlace, HitAnswers, Look, OnKey, OnPointer, OnSecondaryPress,
     PasteControlLook, PressTaking, ShownWhen, View, ViewDescription, ViewMotion, ViewPressParts,
     VisitTiming,
 };
@@ -27,6 +27,7 @@ mod described_controls;
 mod drag_handles;
 mod focus_and_keys;
 mod following;
+mod hit_kinds;
 mod hovering;
 mod kept_branches;
 mod keyed_views;
@@ -97,8 +98,7 @@ pub struct Node<A> {
     on_secondary_press: Option<OnSecondaryPress<A>>,
     description: Option<ViewDescription>,
     described_place: DescribedPlace,
-    hit_kind: Option<HitKind>,
-    hit_kind_throughout: Option<HitKind>,
+    hit: HitAnswers,
     reach: NodeReach,
     paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     shown_when: Option<ShownWhen<A>>,
@@ -293,8 +293,7 @@ impl<A: Clone + 'static> Node<A> {
             on_secondary_press: view.on_secondary_press,
             description: view.description,
             described_place: view.described_place,
-            hit_kind: view.hit_kind,
-            hit_kind_throughout: view.hit_kind_throughout,
+            hit: view.hit,
             reach: NodeReach::new(view.out_of_reach),
             paste_control_look: view.paste_control_look,
             shown_when: view.shown_when,
@@ -352,24 +351,6 @@ impl<A: Clone + 'static> Node<A> {
         {
             mounted.gather_drawn_again(drawn_again);
         }
-    }
-
-    /// What the topmost view under `point` that gives a hit kind says lies there.
-    pub fn hit_kind_at(&self, point: Point) -> Option<HitKind> {
-        if self.is_hidden() || !self.rect.contains(point) {
-            return None;
-        }
-        self.children
-            .iter()
-            .rev()
-            .find_map(|child| child.hit_kind_at(point))
-            .or_else(|| {
-                self.leaf
-                    .as_ref()
-                    .and_then(|leaf| leaf.hit_kind(self.in_own_coordinates(point)))
-            })
-            .or(self.hit_kind)
-            .map(|kind| self.hit_kind_throughout.unwrap_or(kind))
     }
 
     /// The name a script and a failing check give the view.

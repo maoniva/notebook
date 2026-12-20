@@ -191,6 +191,7 @@ fn described_sidebar(sidebar: Sidebar, sidebar_views: View<AppNews>) -> View<App
         .named(name)
         .style(WHOLE_AREA)
         .hit_kind(HitKind::Control)
+        .bare_paper()
         .describe(Role::Group, label)
         .described_where_shown()
 }

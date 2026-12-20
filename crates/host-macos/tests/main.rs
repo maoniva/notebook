@@ -6,5 +6,6 @@ mod macos_keys;
 mod macos_pasteboard;
 mod macos_scroll_passing;
 mod macos_window_growing;
+mod macos_window_moving;
 mod scroller_host_requests;
 mod scroller_warm_up;

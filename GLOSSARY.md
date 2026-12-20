@@ -263,6 +263,12 @@ note, and any room kept below the last note for an on-screen keyboard.
 _Avoid_: Spine, height map
 _Not in code_: spine, height map
 
+**Bare paper**:
+A place in the app's window where nothing but paper is drawn: the paper beside the text and between notes, a sidebar's
+own surface, and what a dialog dims around its panel. On the Mac the window is moved by a drag from it at the window's
+top. A click there may still do something, as one beside the text places the caret.
+_Avoid_: Background, empty space
+
 **Viewport offset**:
 How far the top edge of the viewport is from the top of the notebook view: how far a notebook is scrolled.
 _Avoid_: Scroll offset, scroll position, viewport top
