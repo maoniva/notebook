@@ -3,7 +3,9 @@ use notebook_model::Formats;
 /// Text written as Markdown with the formats in it, each format's marks lying inside those opened before it.
 ///
 /// A format is written with its marks where a Markdown reader reads them, by the rules of `CommonMark` for emphasis,
-/// which readers of `~~` and `==` follow too, and with its tag elsewhere.
+/// which readers of `~~` and `==` follow too, and with its tag elsewhere. Those rules read marks by the characters on
+/// their two sides. One that is neither a letter, a digit, whitespace nor ASCII punctuation, such as an emoji, is
+/// punctuation to some readers only, so marks beside it are kept only where both kinds of reader read them.
 #[derive(Default)]
 pub struct MarkedText {
     pieces: Vec<Piece>,
@@ -207,7 +209,6 @@ impl MarkedText {
     }
 }
 
-/// How a Markdown reader reads a run of marks from the characters on its two sides.
 #[derive(Clone, Copy)]
 enum MarksReading {
     OneWay,
@@ -216,9 +217,6 @@ enum MarksReading {
 }
 
 impl MarksReading {
-    /// How marks read that lie between a character `outside` the format, or none at an end of the text, and one
-    /// `inside` it. A character that is neither a letter, a digit, whitespace nor ASCII punctuation, such as an emoji,
-    /// is punctuation to some readers only, and is read so that the marks stand for both.
     fn between(outside: Option<char>, inside: Option<char>) -> Self {
         let inside_a_word = inside.is_some_and(char::is_alphanumeric);
         match outside {

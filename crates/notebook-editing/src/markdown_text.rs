@@ -40,17 +40,16 @@ pub fn markdown_text(block: &FragmentBlock) -> String {
     marked.into_markdown()
 }
 
-/// A stretch of text with no whitespace in it and the same formats throughout.
-struct Word {
+struct WordInOneFormat {
     start: usize,
     end: usize,
     formats: Formats,
     carried_on: Formats,
 }
 
-fn words_of(block: &FragmentBlock, written: &str, written_start: usize) -> Vec<Word> {
+fn words_of(block: &FragmentBlock, written: &str, written_start: usize) -> Vec<WordInOneFormat> {
     let mut spans = block.spans().iter().peekable();
-    let mut words: Vec<Word> = Vec::new();
+    let mut words: Vec<WordInOneFormat> = Vec::new();
     let mut formats_of_space: Option<Formats> = None;
     for (start, character) in written.char_indices() {
         let in_text = written_start + start;
@@ -73,7 +72,7 @@ fn words_of(block: &FragmentBlock, written: &str, written_start: usize) -> Vec<W
                     let shared = word.formats.shared_with(formats);
                     of_space.map_or(shared, |of_space| shared.shared_with(of_space))
                 });
-                words.push(Word {
+                words.push(WordInOneFormat {
                     start,
                     end,
                     formats,
@@ -85,7 +84,7 @@ fn words_of(block: &FragmentBlock, written: &str, written_start: usize) -> Vec<W
     words
 }
 
-fn last_words_of(words: &[Word]) -> Vec<[usize; OUTERMOST_FIRST.len()]> {
+fn last_words_of(words: &[WordInOneFormat]) -> Vec<[usize; OUTERMOST_FIRST.len()]> {
     let mut last_words = vec![[0; OUTERMOST_FIRST.len()]; words.len()];
     let mut carried_on = Formats::NONE;
     for (place, word) in words.iter().enumerate().rev() {

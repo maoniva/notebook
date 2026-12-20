@@ -242,6 +242,7 @@ fn a_format_whose_marks_would_not_be_read_beside_the_text_has_its_tag() {
         "un**believ**able"
     );
     assert_eq!(markdown_of_body("f(x)y", &[(1, 4, BOLD)]), "f<b>(x)</b>y");
+    assert_eq!(markdown_of_body("a😀b", &[(1, 5, BOLD)]), "a<b>😀</b>b");
     assert_eq!(
         markdown_of_body("f(x)y", &[(1, 4, Formats::HIGHLIGHT)]),
         "f<mark>(x)</mark>y"
