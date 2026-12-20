@@ -547,7 +547,9 @@ def read_saved_choices(library):
 def read_saved_text_size(library):
     connection = sqlite3.connect("file:%s?mode=ro" % library, uri=True)
     try:
-        row = connection.execute("SELECT text_size FROM saved_text_size").fetchone()
+        row = connection.execute(
+            "SELECT value FROM device_settings WHERE notebook_row IS NULL AND setting = 'text_size'"
+        ).fetchone()
         return row[0] if row else None
     except sqlite3.Error as error:
         return "the library file could not be read: %s" % error
