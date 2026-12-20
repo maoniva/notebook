@@ -711,17 +711,20 @@ file, once the app has saved, around each Undo and Redo.
 - At the end, undoing everything gives the library as it was at the start, and redoing everything leads back through
   the same states to the end. Both are done twice, and select the same both times.
 - The caret is in a loaded block after each Undo and Redo, and at the end it takes typing, once with everything redone
-  and once with everything undone. The library file holds what was typed, and the app shows it when it is launched
-  again.
+  and once with everything undone. The library file holds what was typed each time, and the app shows it when it is
+  launched again after the second.
 
 In the third of the seeds whose library is not loaded whole, the second check is left out (`docs/not-yet.md`). What the
 notebook holds can be read there only from the library file, after the 800 ms that bring a save, and that wait would end
-the undo step under way, so the runs do not see the states between their steps. The other checks are all made there.
+the undo step under way, so the runs do not see the states between their steps. The other checks are all made there,
+but any blank note that goes when the caret leaves it ends those that need every step, since the runs cannot see that
+no older step went with it.
 
 Where the rules let go of undo steps, the checks that need every step are left out for the rest of the run: after a
 change from B, after the caret leaves a blank note that takes older steps with it, and after Undo brings a deleted
-note back in place of the notebook's only blank one, which then stays (`docs/not-yet.md`). What is selected is not
-checked once a blank note went, since its caret cannot come back. A blank note is compared by its
+note back in place of the notebook's only blank one, which then stays (`docs/not-yet.md`). What each Undo
+and Redo selects is not checked once a blank note went, since its caret cannot come back; the end still checks that
+undoing and redoing everything twice selects the same both times. A blank note is compared by its
 blocks and not its id, since the app makes a new one each time the last note goes.
 
 **A failure** prints its seed, what is wrong and the steps of the shortest run that still fails, found by leaving out

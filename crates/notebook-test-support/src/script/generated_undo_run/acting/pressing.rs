@@ -48,7 +48,7 @@ impl Acting {
         if !taken {
             return self.check_nothing_was_left(press, &before.content, &after.content);
         }
-        if before.content.holds_the_same_blocks(&after.content) {
+        if before.content == after.content {
             return Err(failed("the notebook holds what it held".to_owned()));
         }
         self.step_ends();
@@ -111,7 +111,7 @@ impl Acting {
 
     pub(super) fn check_is_at_the_start(&self, content: &Content) -> Result<(), String> {
         match &self.start {
-            Some(start) if start != content => Err(format!(
+            Some(start) if !start.reads_the_same(content) => Err(format!(
                 "with everything undone the notebook is not as it was at the start: {}",
                 start.difference_from(content)
             )),
@@ -166,7 +166,7 @@ impl Acting {
         self.check_goes_back_through(&undone, &redone_again, Press::Redo)?;
         check_selects_the_same(&redone, &redone_again, Press::Redo)?;
         self.check_takes_typing()?;
-        self.step_ends();
+        self.check_library_file_holds_the_same()?;
         self.press_until_none_is_left(Press::Undo)?;
         self.check_takes_typing()?;
         self.check_a_launch_changes_nothing()
@@ -193,7 +193,7 @@ impl Acting {
             ));
         }
         let alike = |expected: &Content, held: &Content| {
-            expected == held
+            expected.reads_the_same(held)
                 || (!self.history.is_whole() && expected.reads_the_same_without_blank_notes(held))
         };
         let differing = (0..)
@@ -206,15 +206,7 @@ impl Acting {
     }
 
     pub(super) fn check_a_launch_changes_nothing(&mut self) -> Result<(), String> {
-        let held = self.content()?;
-        self.wait(WAIT_FOR_A_SAVE_MS)?;
-        let saved = Content::saved_by(self.app(), &self.run.device_rows(DEVICE_WITH_UNDO)?)?;
-        if held != saved {
-            let difference = held.difference_from(&saved);
-            return Err(format!(
-                "the library file holds something else: {difference}"
-            ));
-        }
+        let held = self.check_library_file_holds_the_same()?;
         for step in ["launch again", "refresh", "wait 400 ms"] {
             self.input(step)?;
         }
@@ -226,6 +218,19 @@ impl Acting {
         self.input_on(OTHER_DEVICE, "wait 400 ms")?;
         self.run.finish()
     }
+
+    fn check_library_file_holds_the_same(&mut self) -> Result<Content, String> {
+        let held = self.content()?;
+        self.wait(WAIT_FOR_A_SAVE_MS)?;
+        let saved = Content::saved_by(self.app(), &self.run.device_rows(DEVICE_WITH_UNDO)?)?;
+        if held != saved {
+            let difference = held.difference_from(&saved);
+            return Err(format!(
+                "the library file holds something else: {difference}"
+            ));
+        }
+        Ok(held)
+    }
 }
 
 fn check_selects_the_same(first: &[Seen], again: &[Seen], press: Press) -> Result<(), String> {
@@ -236,7 +241,7 @@ fn check_selects_the_same(first: &[Seen], again: &[Seen], press: Press) -> Resul
     };
     let differing = (1..)
         .zip(first.iter().zip(again).skip(1))
-        .filter(|(_, (first, again))| first.content == again.content)
+        .filter(|(_, (first, again))| first.content.reads_the_same(&again.content))
         .find(|(_, (first, again))| {
             first.selected != again.selected
                 && !is_head_of(first.selected, again.selected)

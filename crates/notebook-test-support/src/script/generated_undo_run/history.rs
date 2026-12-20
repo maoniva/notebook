@@ -4,21 +4,12 @@ use notebook_model::{Block, BlockId, NoteId, TextPosition, Time};
 use crate::LibraryRows;
 use crate::script::block_lines::{BlockLine, SpanLine};
 
-/// What the notebook holds: each note in order. Two are equal when their notes read the same, whichever blocks hold
-/// the text.
-#[derive(Clone, Debug)]
+/// What the notebook holds: each note in order, and which blocks hold them.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     notes: Vec<NoteHeld>,
     block_order: Vec<BlockId>,
 }
-
-impl PartialEq for Content {
-    fn eq(&self, other: &Self) -> bool {
-        self.notes == other.notes
-    }
-}
-
-impl Eq for Content {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct NoteHeld {
@@ -53,7 +44,7 @@ pub struct Selected {
 }
 
 /// The notebook at one time: what it holds, and what is selected in it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct Seen {
     pub content: Content,
     pub selected: Option<Selected>,
@@ -117,9 +108,9 @@ impl Content {
         written(self) == written(other)
     }
 
-    /// Whether this and `other` read the same and hold the same blocks in the same order.
-    pub fn holds_the_same_blocks(&self, other: &Self) -> bool {
-        self == other && self.block_order == other.block_order
+    /// Whether the notes of this and `other` read the same, whichever blocks hold the text.
+    pub fn reads_the_same(&self, other: &Self) -> bool {
+        self.notes == other.notes
     }
 
     /// Whether the notebook holds one blank note and no other, as the app leaves it once its last note goes.
@@ -197,14 +188,22 @@ pub struct History {
 impl History {
     /// Keeps `seen` as a state a step may start or end at.
     pub fn saw(&mut self, seen: Seen) {
-        if !self.seen.contains(&seen) {
+        if !self.was_seen(&seen) {
             self.seen.push(seen);
         }
     }
 
+    fn was_seen(&self, reached: &Seen) -> bool {
+        (self.seen.iter()).any(|seen| {
+            seen.content.reads_the_same(&reached.content) && seen.selected == reached.selected
+        })
+    }
+
     /// Whether the notebook was seen holding `content`.
     pub fn held(&self, content: &Content) -> bool {
-        self.seen.iter().any(|seen| seen.content == *content)
+        self.seen
+            .iter()
+            .any(|seen| seen.content.reads_the_same(content))
     }
 
     /// Takes it that undo steps were let go of, so that Undo may lead to a state never seen.
@@ -225,7 +224,7 @@ impl History {
 
     /// Checks that Undo or Redo led back to a state seen before, with what was selected in it then.
     pub fn check_led_back_to(&self, reached: &Seen) -> Result<(), String> {
-        if self.cut || self.seen.contains(reached) {
+        if self.cut || self.was_seen(reached) {
             return Ok(());
         }
         if !self.held(&reached.content) {
@@ -235,7 +234,7 @@ impl History {
             return Ok(());
         }
         let selections: Vec<_> = (self.seen.iter())
-            .filter(|seen| seen.content == reached.content)
+            .filter(|seen| seen.content.reads_the_same(&reached.content))
             .map(|seen| seen.selected)
             .collect();
         Err(format!(
@@ -276,7 +275,7 @@ impl Timeline {
     pub fn is_changed_by(&self, content: &Content) -> bool {
         self.0
             .last()
-            .is_none_or(|latest| latest.content != *content)
+            .is_none_or(|latest| !latest.content.reads_the_same(content))
     }
 
     /// Takes it that an edit left `content`. Back at an earlier state, the ones between are forgotten.
@@ -312,6 +311,8 @@ impl Timeline {
     }
 
     fn place_of(&self, content: &Content) -> Option<usize> {
-        self.0.iter().rposition(|state| state.content == *content)
+        self.0
+            .iter()
+            .rposition(|state| state.content.reads_the_same(content))
     }
 }

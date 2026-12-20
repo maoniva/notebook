@@ -111,9 +111,12 @@ impl Acting {
     }
 
     fn input_on(&mut self, device: usize, step: &str) -> Result<(), String> {
-        let name = DEVICE_NAMES[device];
-        self.take(&format!("on {name}: {step}"))?;
-        self.take(&format!("on {name}: refresh"))
+        self.take(&format!("on {}: {step}", DEVICE_NAMES[device]))?;
+        self.refresh(device)
+    }
+
+    fn refresh(&mut self, device: usize) -> Result<(), String> {
+        self.take(&format!("on {}: refresh", DEVICE_NAMES[device]))
     }
 
     fn app(&self) -> &NotebookApp {

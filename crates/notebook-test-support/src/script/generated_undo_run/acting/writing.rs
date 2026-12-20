@@ -206,7 +206,7 @@ impl Acting {
         self.follow(Effect::Edits(Burst::Deleting), true)?;
         self.press(Press::Undo)?;
         let held = self.content()?;
-        if held != all_but_the_last {
+        if !held.reads_the_same(&all_but_the_last) {
             let difference = all_but_the_last.difference_from(&held);
             return Err(format!(
                 "Undo did not bring back the deleted letters but the last: {difference}"

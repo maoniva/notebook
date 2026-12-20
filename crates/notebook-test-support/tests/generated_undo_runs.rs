@@ -56,6 +56,7 @@ fn a_failing_run_prints_its_seed_and_the_shortest_steps_that_fail() {
             "on A: press keys for redo",
             "on A: type \" \"",
             "on A: type \"t1.\"",
+            "on A: wait 800 ms",
             "on A: press keys for undo",
             "on A: press keys for undo",
             "on A: press keys for undo",

@@ -71,7 +71,7 @@ impl Acting {
     pub(super) fn other_device_changes(&mut self, choice: usize) -> Result<(), String> {
         self.wait(WAIT_FOR_A_SAVE_MS)?;
         self.take("sync all")?;
-        self.take("on B: refresh")?;
+        self.refresh(OTHER_DEVICE)?;
         let notes = self.run.device_app(OTHER_DEVICE).notes().len();
         let Some((row, _)) = one_of(&self.rows_in_sight(OTHER_DEVICE), choice) else {
             return Ok(());
@@ -108,7 +108,7 @@ impl Acting {
         self.add_block()?;
         self.wait(WAIT_FOR_A_SAVE_MS)?;
         self.take("sync all")?;
-        self.take("on B: refresh")?;
+        self.refresh(OTHER_DEVICE)?;
         self.input_on(OTHER_DEVICE, "press keys for move to notebook end")?;
         for keys in KEYS_THAT_SELECT_ALL_BEFORE_THE_BLOCK {
             self.input_on(OTHER_DEVICE, keys)?;
