@@ -1,6 +1,6 @@
-# Moving the caret with the arrow keys does not end an undo step, as in `UITextView`, where the iOS experiment of
-# Phase 0 typed, moved with the arrow keys, deleted and split, and one Undo took all of it away (scenario s7). Undo
-# puts back the selection from before the step's first edit.
+# An arrow key that moves the caret ends the undo step, so each Undo takes back the typing at one place and puts the
+# caret back where it was before that typing. An arrow key that moves the caret away and another that moves it back
+# end the step too. One that cannot move the caret ends nothing.
 
 note
   body "Milk"
@@ -11,22 +11,28 @@ launched at 2026-11-19 09:00:00
 refresh
 expect caret at note 1 block 1 offset 4
 
-type " and jam"
-press keys for move word left
-press keys for move left
-press keys for extend selection left
-type "s"
-expect note 1 blocks body "Milk ans jam"
-press keys for move to line start
+type " and"
 press keys for move right
-type "i"
-expect note 1 blocks body "Miilk ans jam"
-expect caret at note 1 block 1 offset 2
+type " jam"
+press keys for move word left
+type "red "
+press keys for move left
+press keys for move right
+type "b"
+expect note 1 blocks body "Milk and red bjam"
 
 press keys for undo
 expect handled
+expect note 1 blocks body "Milk and red jam"
+expect caret at note 1 block 1 offset 13
+press keys for undo
+expect note 1 blocks body "Milk and jam"
+expect caret at note 1 block 1 offset 9
+press keys for undo
 expect note 1 blocks body "Milk"
 expect caret at note 1 block 1 offset 4
+press keys for undo
+expect ignored
 refresh
 expect frame
 

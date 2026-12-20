@@ -1,5 +1,6 @@
 use notebook_editing::apply_patch;
 use notebook_editing::{LoadedRun, StepJoining, UndoSteps, plan_edit};
+use notebook_model::Time;
 use proptest::prelude::*;
 
 use crate::patches::{
@@ -40,7 +41,7 @@ fn undoing_a_run_restores_the_blocks_and_redoing_it_makes_it_again(
         };
         if let Ok(planned) = plan_edit(&edit, run, selection) {
             apply_patch(&mut edited, &planned.patch);
-            steps.record(planned, joining(*alone));
+            steps.record(planned, joining(*alone), Time::from_unix_millis(0));
             if *ends_step {
                 steps.end_step();
             }

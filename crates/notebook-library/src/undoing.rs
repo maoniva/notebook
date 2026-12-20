@@ -17,7 +17,7 @@ impl OpenLibrary {
     /// step, joined to the open one as `joining` allows.
     pub fn apply_edit(&mut self, planned: PlannedEdit, joining: StepJoining, time: Time) {
         self.apply(&planned.patch, time);
-        self.undo_steps.record(planned, joining);
+        self.undo_steps.record(planned, joining, time);
     }
 
     /// Applies a planned edit's patch made at `time`, as [`OpenLibrary::apply`] does, with no undo step, for an edit

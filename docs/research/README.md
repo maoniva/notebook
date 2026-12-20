@@ -21,7 +21,7 @@ is a record of how something behaved or what was available. It is never a reason
 | `macos-scrolling.md` | Phase 1, ticket #74: scroll traces of the macOS host beside `NSTextView`, and what makes its frames late |
 | `ios-text-input.md` | Phase 1, ticket #54: the editor's text input in the iOS simulator against `UITextView`, scenario by scenario, and every difference |
 | `iphone-builds-without-the-mac.md` | Ticket #81: the two paths to iPhone builds without the Mac building them: everything on Linux, or compiling on Linux and finishing in Xcode Cloud |
-| `undo-steps-in-uitextview.md` | What ends an undo step in `UITextView`, read from the Phase 0 iOS experiment's reference dumps, and the rule Phase 1 takes from it |
+| `undo-steps-in-uitextview.md` | What ends an undo step in `UITextView`, read from the Phase 0 iOS experiment's reference dumps, and the rule Phase 1 took from it, since replaced |
 | `scroll-view-prototype.md` | Ticket #102: a sideways scroller over the notebook's on iOS and macOS, which pans each takes, whether its moves draw in the same commit, and moving its region every frame |
 | `edge-scrolling.md` | Ticket #105: how fast `NSTextView` and `UITextView` scroll while a selection is dragged past an edge, who scrolls on the iPhone, and how the app compares |
 | `iphone-scroll-smoothness.md` | Why the iPhone's scrolling jumped as it slowed down: the notes drawn at whole points, measured against `UITextView` per refresh and on video, before and after drawing them at device pixels |

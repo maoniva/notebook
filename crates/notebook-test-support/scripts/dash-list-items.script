@@ -57,6 +57,8 @@ expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool", dash in
 press keys for split block
 expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool", body indent 1 ""
 press keys for undo
+expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool", dash indent 1 ""
+press keys for undo
 expect note 1 blocks body "Packing", dash "Socks", dash indent 1 "Wool"
 
 # Backspace at a dash's start makes it body at the same indent.

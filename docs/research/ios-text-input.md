@@ -36,6 +36,8 @@ in s7 and the last two steps of s8 into agreement; the other counts did not chan
 
 Undo in s4 went through the app's own undo command, as the platform's undo manager is not wired (`docs/not-yet.md`).
 Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, including undoing an autocorrection.
+That was the rule of the time: the owner has since replaced what ends an undo step (#690,
+`undo-steps-in-uitextview.md`), so the app's steps are now shorter than `UITextView`'s.
 
 ## Every difference from `UITextView`
 

@@ -1,0 +1,32 @@
+# A composition is one undo step however long it takes, with pauses in it and words begun after ten seconds.
+
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type " "
+input method composes "and"
+wait 6000 ms
+input method composes "and red"
+wait 6000 ms
+input method composes "and red jam"
+input method commits "and red jam"
+type "s"
+expect note 1 blocks body "Milk and red jams"
+
+press keys for undo
+expect note 1 blocks body "Milk and red jam"
+press keys for undo
+expect note 1 blocks body "Milk "
+expect caret at note 1 block 1 offset 5
+press keys for undo
+expect note 1 blocks body "Milk"
+refresh
+expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
