@@ -311,8 +311,10 @@ cancel out, and the two steps of a single character typed or composed and then d
 was before (`UndoSteps::record`). A character is a grapheme cluster, such as a letter with its accents or an emoji of
 several code points. `notebook-editing` finds it in the text itself, since it knows no layout; Backspace deletes what
 the layout draws as one cluster (`character_before` in `text-layout`), which is the same unless fonts split one, and
-then both steps stay. Longer text typed and then deleted stays two steps, so that Undo can bring it back, and so do a
-Return taken back with Backspace and a character deleted and then typed again, where each Undo changes something
+then both steps stay. They also stay when cancelling a later step, Undo or Redo made the character's step the latest
+again, so that of letters typed as steps of their own and then deleted, Undo brings back all but the last (#732).
+Longer text typed in one step and then deleted stays two steps, so that Undo can bring it back, and so do a Return
+taken back with Backspace and a character deleted and then typed again, where each Undo changes something
 (#691).
 
 After every action but `Compose` that moved the selection and made no change to the content, `apply` makes an
