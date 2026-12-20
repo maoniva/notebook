@@ -3,7 +3,7 @@ use notebook_editing::{
 };
 use notebook_model::{Kind, NoteBlock};
 
-use crate::support::{BODY, blocks, caret, id, indent, whole_run, written};
+use crate::support::{BODY, CHECKED, UNCHECKED, blocks, caret, id, indent, whole_run, written};
 
 fn applied(before: &[NoteBlock], patch: &Patch) -> Vec<NoteBlock> {
     let mut after: Vec<NoteBlock> = before
@@ -18,8 +18,6 @@ fn applied(before: &[NoteBlock], patch: &Patch) -> Vec<NoteBlock> {
 
 const BULLET: Kind = Kind::Bullet;
 const NUMBERED: Kind = Kind::Numbered;
-const UNCHECKED: Kind = Kind::Checkbox { checked: false };
-const CHECKED: Kind = Kind::Checkbox { checked: true };
 
 fn tour() -> Vec<NoteBlock> {
     blocks(&[

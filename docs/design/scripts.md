@@ -224,7 +224,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect note <n> blocks <block line>, <block line>, ...` | The blocks of the note numbered `n`, from 1, are these, in order, each written as a block line of the scene is: a kind, an indent if it is not 0, the text in quotes and its spans. A note's blocks are named again after every step, so block numbers count the blocks an edit made and skip those it removed. |
 | `expect note <n> block ids "<id>", "<id>", ...` | The ids of the blocks of the note numbered `n`, in order, each written as a UUID. An edit's new block takes its id from the launch time plus the host's time, and from a random seed the runner fixes. |
 | `expect note <n> holds <count> blocks` | The note numbered `n` holds that many blocks |
-| `expect clipboard plain text "<text>"` | The plain text the clipboard holds, written beside the app's own format; a line break is written `\n` and a tab `\t` |
+| `expect clipboard plain text "<text>"` | The plain text the clipboard holds, beside the app's own format or, from Copy as Markdown, alone; a line break is written `\n` and a tab `\t` |
 | `expect unanswered clipboard requests <n>` | How many requests the app made of the clipboard that are not answered yet |
 | `expect note count <n>` | The notebook holds `n` notes. Notes are named again after every step too, so once an edit removes a note, the notes after it take the numbers before. |
 | `expect scroller <name> at <offset> of <extent>` | Where the host's scroller named `name` is now, with the extent the app last gave it |

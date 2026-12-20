@@ -1,6 +1,7 @@
 use host_contract::{ClipboardContent, ClipboardRepresentation};
 use notebook_editing::{
     FRAGMENT_FORMAT, LoadedRun, StepJoining, fragment_bytes, lift_fragment_with_plain_text,
+    lift_markdown,
 };
 use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
@@ -49,6 +50,7 @@ impl InterfaceModel {
             NamedAction::SplitBlock => self.split_block(applying),
             NamedAction::Delete(movement) => self.delete(movement, applying),
             NamedAction::Cut | NamedAction::Copy => Ok(self.copy(action, applying)),
+            NamedAction::CopyAsMarkdown => Ok(self.copy_as_markdown(applying)),
             NamedAction::Paste => Ok(self.ask_to_paste(applying)),
             NamedAction::Undo => self.step_through_undo(UndoOrRedo::Undo, applying),
             NamedAction::Redo => self.step_through_undo(UndoOrRedo::Redo, applying),
@@ -287,6 +289,26 @@ impl InterfaceModel {
         applying.ask(Ask::WriteClipboard {
             content,
             cut: (action == NamedAction::Cut).then_some(selection),
+        });
+        true
+    }
+
+    fn copy_as_markdown(&self, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
+        let Some(selection) = self.selection() else {
+            return false;
+        };
+        let numbering_before_run = applying.list_numbering_before_run();
+        let Ok(markdown) = lift_markdown(applying.run(), selection, numbering_before_run) else {
+            return false;
+        };
+        if markdown.is_empty() {
+            return false;
+        }
+        applying.ask(Ask::WriteClipboard {
+            content: ClipboardContent {
+                representations: vec![ClipboardRepresentation::plain_text(&markdown)],
+            },
+            cut: None,
         });
         true
     }

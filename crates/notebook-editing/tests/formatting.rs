@@ -1,10 +1,8 @@
 use notebook_editing::{Edit, Refusal, plan_edit};
 use notebook_model::{Formats, Selection, TextPosition};
 
-use crate::support::{BODY, at, blocks, id, note, span, whole_run, written};
+use crate::support::{BODY, BOLD, ITALIC, at, blocks, id, note, span, whole_run, written};
 
-const BOLD: Formats = Formats::BOLD;
-const ITALIC: Formats = Formats::ITALIC;
 const UNDERLINE: Formats = Formats::UNDERLINE;
 
 const fn formatted(start: TextPosition, end: TextPosition, format: Formats, on: bool) -> Edit {

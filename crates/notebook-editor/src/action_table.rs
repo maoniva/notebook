@@ -215,6 +215,12 @@ pub const ACTIONS: &[ActionRow] = &[
     ),
     row(NamedAction::Cut, "cut", &[control(X)], &[command(X)]),
     row(NamedAction::Copy, "copy", &[control(C)], &[command(C)]),
+    row(
+        NamedAction::CopyAsMarkdown,
+        "copy as markdown",
+        &[control(alt(C))],
+        &[alt(command(C))],
+    ),
     row(NamedAction::Paste, "paste", &[control(V)], &[command(V)]),
     row(Undo, "undo", &[control(Z)], &[command(Z)]),
     row(
