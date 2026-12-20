@@ -1,11 +1,11 @@
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Insets, Point, Rect, Size};
+use geometry::{Insets, Point, Rect, Size, Vector, pixels_from_f64};
 use host_contract::{
     HitKind, HostTime, PointerEvent, PointerPhase, ScrollAxis, ScrollBar, ScrollerName,
 };
 use interface_kit::{
-    DrawContext, Length, Placing, Role, ScrollViewOptions, Style, Theme, View, column, row,
-    scroll_view, text,
+    DragAxis, DragRelease, DrawContext, Goal, GroupNumbers, Length, Motion, Placing, Role,
+    ScrollViewOptions, Style, Theme, View, animated, animation, column, row, scroll_view, text,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -33,7 +33,11 @@ const OVERLAY_BUTTON_SIZE: Size = Size::new(80.0, 28.0);
 const PRESSED_LINE: Point = Point::new(20.0, 64.0);
 const OVER_LINE: Point = Point::new(20.0, 88.0);
 const SCROLLED_LINE: Point = Point::new(20.0, 112.0);
+const HANDLE_LINE: Point = Point::new(20.0, 136.0);
 const LINE_WIDTH: f32 = 150.0;
+const HANDLE_SIZE: Size = Size::new(40.0, 28.0);
+const HANDLE_TRAVEL: f64 = 140.0;
+const HANDLE_RESTS_WITHIN: f64 = 0.1;
 
 /// A button of the overlay page's overlay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,7 +49,7 @@ pub enum OverlayButton {
 }
 
 /// Something on the overlay page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum OverlayAction {
     /// The overlay opens.
     Open,
@@ -55,15 +59,18 @@ pub enum OverlayAction {
     Pressed(OverlayButton),
     /// The mouse moved onto or over a button of the overlay, by this phase, or left it.
     Pointer(OverlayButton, PointerPhase),
+    /// A drag let the overlay's handle go: it rests where it was let go, kept within its travel.
+    HandleReleased(DragRelease),
 }
 
-/// What the overlay page keeps: whether its overlay is open, the button of it pressed last and the one the mouse is
-/// over.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// What the overlay page keeps: whether its overlay is open, the button of it pressed last, the one the mouse is over
+/// and where the overlay's handle rests.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct OverlayPageModel {
     open: bool,
     pressed: Option<OverlayButton>,
     over: Option<OverlayButton>,
+    handle_place: f64,
 }
 
 impl OverlayPageModel {
@@ -91,18 +98,23 @@ impl OverlayPageModel {
                 Self { over: None, ..self }
             }
             OverlayAction::Pointer(..) => self,
+            OverlayAction::HandleReleased(release) => Self {
+                handle_place: release.place.clamp(0.0, HANDLE_TRAVEL),
+                ..self
+            },
         }
     }
 }
 
-/// The overlay page's values: whether its overlay is open, the button pressed last, the one under the mouse, and how
-/// far its scroll view has scrolled.
+/// The overlay page's values: whether its overlay is open, the button pressed last, the one under the mouse, how far
+/// its scroll view has scrolled, and the goal of its handle's place.
 #[derive(Clone, Copy, Debug)]
 pub struct OverlayPageValues {
     open: Reactive<bool>,
     pressed: Reactive<Option<OverlayButton>>,
     over: Reactive<Option<OverlayButton>>,
     scrolled: Reactive<f64>,
+    handle_goal: Reactive<Goal>,
 }
 
 impl OverlayPageValues {
@@ -114,6 +126,7 @@ impl OverlayPageValues {
             pressed: Reactive::new("overlay pressed", model.pressed),
             over: Reactive::new("overlay button under the mouse", model.over),
             scrolled: Reactive::new("overlay scrolled", 0.0),
+            handle_goal: Reactive::new("overlay handle goal", handle_goal(model.handle_place)),
         }
     }
 
@@ -122,6 +135,14 @@ impl OverlayPageValues {
         self.open.set(model.open);
         self.pressed.set(model.pressed);
         self.over.set(model.over);
+        self.handle_goal.set(handle_goal(model.handle_place));
+    }
+}
+
+const fn handle_goal(place: f64) -> Goal {
+    Goal {
+        place,
+        motion: Motion::Spring(Theme::LIGHT.panel_spring),
     }
 }
 
@@ -220,7 +241,37 @@ fn scrolled_lines(scrolled: Reactive<f64>) -> View<ControlsAction> {
         .offset_kept_in(scrolled)
 }
 
-fn views_overlay(scrolled: Reactive<f64>) -> View<ControlsAction> {
+fn offset_across(place: f64) -> GroupNumbers {
+    GroupNumbers {
+        offset: Vector::new(pixels_from_f64(place), 0.0),
+        ..GroupNumbers::NONE
+    }
+}
+
+fn dragged_handle(goal: Reactive<Goal>) -> View<ControlsAction> {
+    let place = animated("overlay handle place", goal, HANDLE_RESTS_WITHIN);
+    let handle = column(())
+        .named("overlay handle")
+        .style(overlay_button_style(HANDLE_SIZE))
+        .draw(fill_overlay_button);
+    animation(place, |place| offset_across(*place), handle)
+        .named("overlay handle animation")
+        .drag(place, DragAxis::X, |release| {
+            ControlsAction::Overlay(OverlayAction::HandleReleased(release))
+        })
+}
+
+#[derive(Clone, Copy)]
+struct OverlayViewsValues {
+    scrolled: Reactive<f64>,
+    handle_goal: Reactive<Goal>,
+}
+
+fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
+    let OverlayViewsValues {
+        scrolled,
+        handle_goal,
+    } = values;
     let panel = column((
         row((
             followed_while_hovered(
@@ -246,6 +297,7 @@ fn views_overlay(scrolled: Reactive<f64>) -> View<ControlsAction> {
         }),
         scrolled_lines(scrolled),
         overlay_button("close button", "Close", OverlayAction::Close),
+        dragged_handle(handle_goal),
     ))
     .named("overlay panel")
     .style(Style {
@@ -274,8 +326,9 @@ fn rows_under_panel(
         })
 }
 
-/// The overlay page: a button "Open Overlay" whose overlay holds a panel of views, three lines of words, the button of
-/// the overlay pressed last, the one under the mouse and how far the overlay's scroll view has scrolled, and a list of
+/// The overlay page: a button "Open Overlay" whose overlay holds a panel of views, four lines of words, the button of
+/// the overlay pressed last, the one under the mouse, how far the overlay's scroll view has scrolled and where its
+/// handle rests, and a list of
 /// `rows`, marked as `marked` says, under where the overlay's panel lies.
 pub fn overlay_page(
     values: OverlayPageValues,
@@ -287,6 +340,7 @@ pub fn overlay_page(
         pressed,
         over,
         scrolled,
+        handle_goal,
     } = values;
     let pressed_words = derived("overlay pressed words", move || {
         format!("Pressed {}", button_label(pressed.get()))
@@ -297,12 +351,23 @@ pub fn overlay_page(
     let scrolled_words = derived("overlay scrolled words", move || {
         format!("Scrolled {}", scrolled.get())
     });
+    let handle_words = derived("overlay handle words", move || {
+        format!("Handle at {}", handle_goal.get().place)
+    });
     column((
         rows_under_panel(rows, marked),
         page_button("open overlay button", "Open Overlay", OPEN_OVERLAY_BUTTON)
             .describe(Role::Button, "Open Overlay")
             .on_press(ControlsAction::Overlay(OverlayAction::Open))
-            .overlay(open, "views overlay", scrolled, views_overlay),
+            .overlay(
+                open,
+                "views overlay",
+                OverlayViewsValues {
+                    scrolled,
+                    handle_goal,
+                },
+                views_overlay,
+            ),
         page_line(
             "overlay pressed words",
             pressed_words,
@@ -314,6 +379,12 @@ pub fn overlay_page(
             "overlay scrolled words",
             scrolled_words,
             SCROLLED_LINE,
+            LINE_WIDTH,
+        ),
+        page_line(
+            "overlay handle words",
+            handle_words,
+            HANDLE_LINE,
             LINE_WIDTH,
         ),
     ))

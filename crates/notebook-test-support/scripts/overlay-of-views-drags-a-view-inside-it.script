@@ -1,0 +1,28 @@
+# A press on the drag handle inside an overlay of several views starts its drag, as on a handle of the tree: the
+# handle follows the pointer while the press holds it, and its release lets it go where it was dragged, 60 to the
+# right, which the page shows. The list under the overlay's panel, where the handle lies, takes none of it: no row is
+# held or marked.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Open Overlay"
+refresh
+expect text "Handle at 0" is plain
+expect drawn in 190 210 200 by 28 rounded rect on fill 190 210 40 by 28 radius 5
+press at 200 224
+expect handled
+wait 16 ms
+move pointer to 230 224
+refresh
+expect drawn in 190 210 200 by 28 rounded rect on fill 220 210 40 by 28 radius 5
+wait 16 ms
+move pointer to 260 224
+wait 16 ms
+release at 260 224
+expect handled
+repeat until no frame, wait 16 ms, refresh
+expect text "Handle at 60" is plain
+expect drawn in 190 210 200 by 28 rounded rect on fill 250 210 40 by 28 radius 5
+expect list row "Row 1" is plain

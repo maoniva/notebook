@@ -4,13 +4,14 @@ use crate::view_tree::kit_app::KitApp;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_drag(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
+        if (self.dragging.as_ref())
+            .is_some_and(|dragging| !self.views_hold_drag_of(dragging.value()))
+        {
+            self.dragging = None;
+        }
         let Some(dragging) = &mut self.dragging else {
             return false;
         };
-        if !self.tree.holds_drag_of(dragging.value()) {
-            self.dragging = None;
-            return false;
-        }
         if !dragging.is_followed(pointer.pointer) {
             return false;
         }
