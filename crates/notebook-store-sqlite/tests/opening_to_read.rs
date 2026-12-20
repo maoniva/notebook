@@ -103,7 +103,7 @@ fn a_library_of_an_older_version_is_refused_and_neither_upgraded_nor_copied() {
     assert_eq!(answer, Err(refusal.clone()));
     assert_eq!(
         refusal.to_string(),
-        "the library file is version 13, older than version 15, and a file opened only to read is not upgraded"
+        "the library file is version 13, older than version 16, and a file opened only to read is not upgraded"
     );
     reader.close();
 

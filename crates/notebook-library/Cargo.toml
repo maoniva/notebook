@@ -17,4 +17,5 @@ workspace = true
 [dependencies]
 notebook-editing = { path = "../notebook-editing" }
 notebook-model = { path = "../notebook-model" }
+notebook-settings = { path = "../notebook-settings" }
 notebook-store = { path = "../notebook-store" }

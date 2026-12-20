@@ -1,6 +1,9 @@
 use std::path::Path;
 
-use notebook_model::{Block, Kind, NoteOrder};
+use notebook_model::{
+    Block, DeviceSettingRow, Kind, NoteOrder, SettingValue, SettingWrites, SettingsHolder,
+    StoredSettings, SyncedEntry, SyncedSettingRow, Time,
+};
 use notebook_store::{
     ChangeNumber, ContentId, NotePart, NoteRequest, Save, SearchRequest, StorageAnswer,
     StorageRequest, StoreError,
@@ -11,9 +14,10 @@ use crate::library_file::{
     NOTEBOOK_RUST_APPLICATION_ID, header_numbers, open, schema_text, sqlite_file,
 };
 use crate::saved_heights::saved_heights;
+use crate::settings::queue_rows_by_kind_id_and_number;
 use crate::support::{
     Asker, ScratchLibrary, block_id, new_library, note_blocks, note_id, notebook_id,
-    notebook_to_put,
+    notebook_to_put, read_settings,
 };
 
 const VERSION_4: &[u8] = include_bytes!("library-files/version-4.sqlite");
@@ -27,6 +31,7 @@ const VERSION_11: &[u8] = include_bytes!("library-files/version-11.sqlite");
 const VERSION_12: &[u8] = include_bytes!("library-files/version-12.sqlite");
 const VERSION_13: &[u8] = include_bytes!("library-files/version-13.sqlite");
 const VERSION_14: &[u8] = include_bytes!("library-files/version-14.sqlite");
+const VERSION_15: &[u8] = include_bytes!("library-files/version-15.sqlite");
 
 fn library_from(saved: &[u8]) -> ScratchLibrary {
     let path = new_library();
@@ -98,7 +103,7 @@ fn copy_beside(path: &Path, version: i64) -> std::path::PathBuf {
 fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_file() {
     for saved in [
         VERSION_4, VERSION_5, VERSION_6, VERSION_7, VERSION_8, VERSION_9, VERSION_10, VERSION_11,
-        VERSION_12, VERSION_13, VERSION_14,
+        VERSION_12, VERSION_13, VERSION_14, VERSION_15,
     ] {
         let path = library_from(saved);
         let mut asker = Asker::open(&path);
@@ -112,7 +117,7 @@ fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_fil
         );
         assert_eq!(notes_found(&mut asker, "blo 2"), 2);
         asker.close();
-        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 15));
+        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 16));
         assert_eq!(schema_text(&path), new_library_schema());
         assert_eq!(
             previews(&path),
@@ -185,7 +190,7 @@ fn an_upgrade_that_fails_leaves_the_file_as_it_was_and_the_library_refused() {
         "the upgrade fails on the table in its way, not with {error}"
     );
     assert_eq!(
-        asker.ask(StorageRequest::ReadTextSize),
+        asker.ask(StorageRequest::ReadSettings),
         Err(StoreError::NotOpen)
     );
     asker.close();
@@ -197,12 +202,12 @@ fn an_upgrade_that_fails_leaves_the_file_as_it_was_and_the_library_refused() {
 #[test]
 fn a_library_file_of_a_newer_version_is_refused_naming_both_versions() {
     let path = new_library();
-    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 16);
+    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 17);
     let refusal = open(&path);
-    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 16 }));
+    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 17 }));
     assert_eq!(
         refusal.unwrap_err().to_string(),
-        "the library file is version 16, newer than version 15, the newest this app reads"
+        "the library file is version 17, newer than version 16, the newest this app reads"
     );
 }
 
@@ -400,4 +405,103 @@ fn a_library_upgraded_from_version_14_takes_a_dash_and_queues_only_its_block() {
     assert_eq!(queued, [ContentId::Block(block_id(3))]);
     asker.close();
     assert_eq!(block_rows(&path)[3].kind, 6);
+}
+
+#[test]
+fn the_upgrade_from_version_15_keeps_a_saved_text_size_as_the_librarys_device_value() {
+    let path = library_from(VERSION_15);
+    Connection::open(&path)
+        .expect("the file opens")
+        .execute_batch("INSERT INTO saved_text_size (only_row, text_size) VALUES (1, 19)")
+        .expect("a text size is saved");
+    let mut asker = Asker::open(&path);
+    assert_eq!(
+        read_settings(&mut asker),
+        StoredSettings {
+            device: vec![DeviceSettingRow {
+                holder: SettingsHolder::Library,
+                setting: "text_size".to_owned(),
+                value: SettingValue::Number(19),
+            }],
+            ..StoredSettings::default()
+        }
+    );
+    assert_eq!(
+        note_texts(&mut asker, 1),
+        ["note 1 block 0", "note 1 block 1", "note 1 block 2"]
+    );
+}
+
+#[test]
+fn the_upgrade_from_version_15_without_a_saved_text_size_holds_no_settings() {
+    let path = library_from(VERSION_15);
+    let mut asker = Asker::open(&path);
+    assert_eq!(read_settings(&mut asker), StoredSettings::default());
+    assert_eq!(
+        note_texts(&mut asker, 0),
+        ["note 0 block 0", "note 0 block 1", "note 0 block 2"]
+    );
+}
+
+fn queued_kinds_and_numbers(path: &Path) -> Vec<(i64, i64)> {
+    queue_rows_by_kind_id_and_number(path)
+        .into_iter()
+        .map(|(kind, _, number)| (kind, number))
+        .collect()
+}
+
+#[test]
+fn a_library_upgraded_from_version_15_keeps_its_queue_and_queues_the_librarys_settings_after_it() {
+    let path = library_from(VERSION_15);
+    let queued_before = queued_kinds_and_numbers(&path);
+    let mut asker = Asker::open(&path);
+    let save = Save {
+        settings: SettingWrites {
+            synced: vec![SyncedSettingRow {
+                holder: SettingsHolder::Library,
+                entry: SyncedEntry {
+                    setting: "font".to_owned(),
+                    platform: String::new(),
+                    value: None,
+                    changed: Time::from_unix_millis(5),
+                },
+            }],
+            ..SettingWrites::default()
+        },
+        ..Save::default()
+    };
+    assert_eq!(
+        asker.ask(StorageRequest::Save(Box::new(save))),
+        Ok(StorageAnswer::Saved)
+    );
+    asker.close();
+    assert_eq!(
+        queued_before,
+        [
+            (0, 1),
+            (1, 2),
+            (1, 3),
+            (2, 4),
+            (2, 5),
+            (2, 6),
+            (2, 7),
+            (2, 8),
+            (2, 9)
+        ]
+    );
+    assert_eq!(
+        queued_kinds_and_numbers(&path),
+        [
+            (0, 1),
+            (1, 2),
+            (1, 3),
+            (2, 4),
+            (2, 5),
+            (2, 6),
+            (2, 7),
+            (2, 8),
+            (2, 9),
+            (3, 10)
+        ]
+    );
 }

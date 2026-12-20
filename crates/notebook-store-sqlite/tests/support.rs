@@ -146,7 +146,7 @@ impl Asker {
 
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteId, NotebookId, OrderKey, Span,
-    TextOffset, Time,
+    StoredSettings, TextOffset, Time,
 };
 use notebook_store::{
     FingerprintedTextLayoutEnvironment, NoteBlock, NoteToPut, NotebookToPut, Save,
@@ -292,5 +292,12 @@ impl<T: Send> PartWork for TestPartWork<T> {
         answer
             .send(answered)
             .expect("the test waits for the answer");
+    }
+}
+
+pub fn read_settings(asker: &mut Asker) -> StoredSettings {
+    match asker.ask(StorageRequest::ReadSettings) {
+        Ok(StorageAnswer::Settings(stored)) => stored,
+        other => panic!("reading the settings answers with them, not {other:?}"),
     }
 }
