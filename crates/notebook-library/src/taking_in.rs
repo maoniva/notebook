@@ -141,8 +141,19 @@ impl OpenLibrary {
             Direction::Forward => self.stored_past_end,
             Direction::Backward => self.stored_past_start,
         };
-        past.filter(|past| past.edge == edge)
+        past.filter(|past| past.edge == edge && !self.saving.has_sent_removal(past.stored))
             .map_or(edge, |past| past.stored)
+    }
+
+    fn reads_on_from(&self, direction: Direction, from: BlockId) -> bool {
+        let (edge, past) = match direction {
+            Direction::Forward => (self.loaded_blocks.last(), self.stored_past_end),
+            Direction::Backward => (self.loaded_blocks.first(), self.stored_past_start),
+        };
+        edge.is_some_and(|edge| {
+            let edge = edge.block.id();
+            from == edge || past.is_some_and(|past| past.edge == edge && past.stored == from)
+        })
     }
 
     fn forget_stored_past_removed(&mut self) {
@@ -170,26 +181,22 @@ impl OpenLibrary {
                 stored,
             })
         };
+        if !self.reads_on_from(request.direction, request.from) {
+            return;
+        }
         match request.direction {
             Direction::Forward => {
-                let edge = self.loaded_blocks.last().map(|edge| edge.block.id());
-                if edge.map(|edge| self.read_from(Direction::Forward, edge)) == Some(request.from) {
-                    self.loaded_blocks.extend(blocks);
-                    self.reaches_end = reaches;
-                    self.stored_past_end = past(self.loaded_blocks.last());
-                }
+                self.loaded_blocks.extend(blocks);
+                self.reaches_end = reaches;
+                self.stored_past_end = past(self.loaded_blocks.last());
             }
             Direction::Backward => {
-                let edge = self.loaded_blocks.first().map(|edge| edge.block.id());
-                if edge.map(|edge| self.read_from(Direction::Backward, edge)) == Some(request.from)
-                {
-                    self.loaded_blocks.splice(..0, blocks);
-                    if let Some(list_numbering) = list_numbering {
-                        self.list_numbering_before_loaded = list_numbering;
-                    }
-                    self.reaches_start = reaches;
-                    self.stored_past_start = past(self.loaded_blocks.first());
+                self.loaded_blocks.splice(..0, blocks);
+                if let Some(list_numbering) = list_numbering {
+                    self.list_numbering_before_loaded = list_numbering;
                 }
+                self.reaches_start = reaches;
+                self.stored_past_start = past(self.loaded_blocks.first());
             }
         }
     }

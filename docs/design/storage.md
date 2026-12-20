@@ -1370,7 +1370,10 @@ reply in when it comes, and waits only where it cannot act until it has the answ
   blocks as they are, and before a read of more whose edge block is unsaved, such as a new note's, so that storage
   reads from a block it holds; its answer is taken in with the read's. Without it, a remote change that brought a
   note before a new note at the start of the loaded blocks led to a read from that note's block, which storage
-  answered as not in the library, and the open library stopped (#161).
+  answered as not in the library, and the open library stopped (#161). A read past blocks whose removal is unsaved
+  goes on from the last of them while storage holds it. Once a save that removes it is sent, the read goes from the
+  edge block again, so it waits for no answer: storage makes the save first, or refuses it and gives the removed
+  blocks again, which are left out as before (#694).
 - **At close.** At `CloseRequested` it saves and waits, and sends `Close` once the save is answered.
 - **Where a key or an edit needs a block before it can act**: a key that moves the caret past the last loaded block
   at either end reads one screen of blocks there and waits for it; the keys for the start and the end of the notebook
@@ -1380,7 +1383,9 @@ reply in when it comes, and waits only where it cannot act until it has the answ
 - **For a remote change**, where the interface thread takes one in from the sync engine: it waits for
   `ApplyRemoteChange`, and first for the save of any unsaved edit the change meets, so that no save is sent between
   writing the change and taking it into the open library ("Writing a remote change"; `docs/design/sync.md`,
-  "Applying a slice").
+  "Applying a slice"). Where the change removes every loaded block, it then reads the first screen of the note shown,
+  or of the first note when that one is gone, and waits for it, since there is no block left to draw or to hold the
+  caret. No scroll brings this on, so no frame of one waits.
 
 Everything else is taken in without waiting: a reply is taken in when it has come, at the next `WokenByThread`, frame,
 scroll or other event, whichever is first. A wait of the list above takes in the replies before it too.

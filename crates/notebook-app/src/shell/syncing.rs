@@ -141,7 +141,10 @@ impl NotebookShell {
             changed_notes: &taken.changed_notes,
         };
         self.lay_out_change(&laid_out, |library, _| library.apply_remote(&taken, kept));
-        self.read_note_where_none_is_loaded(note_shown);
+        let notes = self.notes();
+        let still_held = notes.iter().find(|note| Some(note.id) == note_shown);
+        let shown = still_held.or_else(|| notes.first()).map(|note| note.id);
+        self.read_where_no_block_is_loaded(shown);
         self.bring_view_up_to_date();
         self.keep_selection_within_its_blocks(time);
         self.requests.push(HostRequest::Frame);
@@ -152,13 +155,10 @@ impl NotebookShell {
         self.leave_a_notebook_that_is_gone(time);
     }
 
-    fn read_note_where_none_is_loaded(&mut self, note_shown: Option<NoteId>) {
-        if !self.library.loaded_blocks().is_empty() {
-            return;
-        }
-        let notes = self.notes();
-        let still_held = notes.iter().find(|note| Some(note.id) == note_shown);
-        if let Some(note) = still_held.or_else(|| notes.first()).map(|note| note.id) {
+    pub(super) fn read_where_no_block_is_loaded(&mut self, note: Option<NoteId>) {
+        if self.library.loaded_blocks().is_empty()
+            && let Some(note) = note
+        {
             self.take_in_note(note, NotePart::First(self.blocks_per_screen()));
         }
     }
