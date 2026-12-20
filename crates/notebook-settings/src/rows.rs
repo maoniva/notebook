@@ -17,9 +17,15 @@ pub enum SettingsHolder {
 pub struct SettingsPlatform(&'static str);
 
 impl SettingsPlatform {
-    /// The settings platform of a host, by the name it gives.
+    /// The settings platform of a host, by the name it gives, which is never empty: empty is the stored platform of a
+    /// value that goes to every device.
+    ///
+    /// # Panics
+    ///
+    /// When the name is empty.
     #[must_use]
     pub const fn new(name: &'static str) -> Self {
+        assert!(!name.is_empty(), "a settings platform has a name");
         Self(name)
     }
 

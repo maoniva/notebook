@@ -2,7 +2,7 @@ use notebook_model::{SettingValue, SyncedEntry, SyncedSettings, Time};
 
 fn entry(name: &str, platform: &str, value: Option<SettingValue>, changed: i64) -> SyncedEntry {
     SyncedEntry {
-        name: name.to_owned(),
+        setting: name.to_owned(),
         platform: platform.to_owned(),
         value,
         changed: Time::from_unix_millis(changed),

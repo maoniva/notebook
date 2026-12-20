@@ -144,6 +144,7 @@ fn a_notebook_with_no_value_follows_the_librarys_as_it_changes_each_setting_by_i
         vec![],
         &[],
     );
+    assert_eq!(settings.in_effect(notebook(1)).block_spacing, 3077);
     settings.change(
         SettingChange::Set {
             holder: SettingsHolder::Library,
@@ -271,4 +272,63 @@ fn a_remote_change_replaces_its_holders_synced_values() {
         ]),
     );
     assert_eq!(settings.in_effect(notebook(1)).text_width, 1000);
+}
+
+#[test]
+fn a_change_not_settled_is_read_only_in_the_notebook_it_names() {
+    let mut settings = settings_of(
+        vec![synced(
+            SettingsHolder::Library,
+            "text_width",
+            "",
+            number(800),
+            1,
+        )],
+        vec![],
+        &[],
+    );
+    settings.change(
+        SettingChange::Set {
+            holder: notebook_holder(1),
+            setting: &notebook_settings::TEXT_WIDTH,
+            value: SettingValue::Number(1000),
+            settled: false,
+        },
+        time(5),
+    );
+    assert_eq!(settings.in_effect(notebook(1)).text_width, 1000);
+    assert_eq!(settings.in_effect(notebook(2)).text_width, 800);
+    assert_eq!(
+        settings.library_value(&notebook_settings::TEXT_WIDTH),
+        Some(number(800))
+    );
+}
+
+#[test]
+fn the_library_value_of_a_kept_setting_is_its_device_value() {
+    let settings = settings_of(
+        vec![synced(
+            SettingsHolder::Library,
+            "text_width",
+            "",
+            number(1100),
+            1,
+        )],
+        vec![device(
+            SettingsHolder::Library,
+            "text_width",
+            SettingValue::Number(700),
+        )],
+        &["text_width"],
+    );
+    assert_eq!(
+        settings.library_value(&notebook_settings::TEXT_WIDTH),
+        Some(number(700))
+    );
+}
+
+#[test]
+#[should_panic(expected = "a settings platform has a name")]
+fn a_settings_platform_is_never_empty() {
+    let _ = notebook_settings::SettingsPlatform::new(String::new().leak());
 }

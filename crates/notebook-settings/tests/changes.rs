@@ -342,3 +342,50 @@ fn reset_appearance_leaves_a_notebooks_values_and_the_flags() {
     assert_eq!(in_other_notebook.text_width, 544);
     assert_eq!(in_other_notebook.font_weight, 400);
 }
+
+#[test]
+fn a_clear_is_never_earlier_than_one_millisecond_after_the_entry_it_replaces() {
+    let mut settings = settings_of(
+        vec![synced(
+            SettingsHolder::Library,
+            "text_width",
+            "",
+            number(600),
+            5000,
+        )],
+        vec![],
+        &[],
+    );
+    let writes = settings.change(
+        SettingChange::Clear {
+            holder: SettingsHolder::Library,
+            setting: &TEXT_WIDTH,
+        },
+        time(1000),
+    );
+    assert_eq!(
+        writes.synced,
+        [synced(
+            SettingsHolder::Library,
+            "text_width",
+            "",
+            None,
+            5001
+        )]
+    );
+}
+
+#[test]
+fn reset_appearance_drops_the_librarys_changes_not_settled() {
+    let mut settings = settings_of(vec![], vec![], &[]);
+    settings.change(
+        set_text_width(SettingsHolder::Library, 900, false),
+        time(100),
+    );
+    settings.change(set_text_width(notebook_holder(1), 1000, false), time(100));
+    let writes = settings.change(SettingChange::ResetAppearance, time(200));
+    assert_eq!(writes, SettingWrites::default());
+    assert_eq!(settings.library_value(&TEXT_WIDTH), None);
+    assert_eq!(settings.in_effect(notebook(2)).text_width, 544);
+    assert_eq!(settings.in_effect(notebook(1)).text_width, 1000);
+}

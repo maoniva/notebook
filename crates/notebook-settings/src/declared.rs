@@ -1,3 +1,5 @@
+use crate::in_effect::{APPEARANCE_MODE_NAMES, FONT_NAMES, NOTE_DATE_SHOWN_NAMES};
+
 /// How far a setting's value travels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Reach {
@@ -78,14 +80,14 @@ pub const APPEARANCE_MODE: Setting = Setting {
     name: "appearance_mode",
     reach: Reach::ThisDevice,
     default: SettingDefault::Text("system"),
-    range: SettingRange::Named(&["system", "light", "dark"]),
+    range: SettingRange::Named(&APPEARANCE_MODE_NAMES),
     notebook_may_hold: false,
 };
 /// The font of the text.
 pub const FONT: Setting = every_device(
     "font",
     SettingDefault::Text("inter"),
-    SettingRange::Named(&["inter", "system", "eb_garamond"]),
+    SettingRange::Named(&FONT_NAMES),
 );
 /// The weight of body text.
 pub const FONT_WEIGHT: Setting = Setting {
@@ -140,7 +142,7 @@ pub const NOTE_SEPARATOR_WIDTH: Setting = ten_thousandths("note_separator_width"
 pub const NOTE_DATE_SHOWN: Setting = every_device(
     "note_date_shown",
     SettingDefault::Text("none"),
-    SettingRange::Named(&["none", "written", "modified"]),
+    SettingRange::Named(&NOTE_DATE_SHOWN_NAMES),
 );
 /// The note date's pattern of Unicode's date codes.
 pub const NOTE_DATE_FORMAT: Setting = every_device(

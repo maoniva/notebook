@@ -13,7 +13,7 @@ pub enum SettingValue {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SyncedEntry {
     /// The setting's name, kept as it came even when this build does not know it.
-    pub name: String,
+    pub setting: String,
     /// The settings platform the value travels under, or empty for a value that goes to every device.
     pub platform: String,
     /// The value, or none for a value that was cleared.
@@ -22,7 +22,7 @@ pub struct SyncedEntry {
     pub changed: Time,
 }
 
-/// The synced entries of one holder, in their canonical order: by their name's bytes, then their platform's, each
+/// The synced entries of one holder, in their canonical order: by their setting's name's bytes, then their platform's, each
 /// pair once.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct SyncedSettings {
@@ -46,26 +46,26 @@ impl SyncedSettings {
         &self.entries
     }
 
-    /// The entry of a name and a platform, if there is one.
+    /// The entry of a setting's name and a platform, if there is one.
     #[must_use]
-    pub fn entry(&self, name: &str, platform: &str) -> Option<&SyncedEntry> {
-        self.position(name, platform)
+    pub fn entry(&self, setting: &str, platform: &str) -> Option<&SyncedEntry> {
+        self.position(setting, platform)
             .ok()
             .map(|index| &self.entries[index])
     }
 
     /// Puts an entry in its place, replacing the one of its name and platform.
     pub fn put(&mut self, entry: SyncedEntry) {
-        match self.position(&entry.name, &entry.platform) {
+        match self.position(&entry.setting, &entry.platform) {
             Ok(index) => self.entries[index] = entry,
             Err(index) => self.entries.insert(index, entry),
         }
     }
 
-    fn position(&self, name: &str, platform: &str) -> Result<usize, usize> {
+    fn position(&self, setting: &str, platform: &str) -> Result<usize, usize> {
         self.entries.binary_search_by(|entry| {
-            (entry.name.as_bytes(), entry.platform.as_bytes())
-                .cmp(&(name.as_bytes(), platform.as_bytes()))
+            (entry.setting.as_bytes(), entry.platform.as_bytes())
+                .cmp(&(setting.as_bytes(), platform.as_bytes()))
         })
     }
 }

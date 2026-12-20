@@ -178,3 +178,51 @@ fn keeping_a_setting_already_kept_writes_nothing() {
         SettingWrites::default()
     );
 }
+
+#[test]
+fn a_setting_of_the_reach_this_device_is_never_kept() {
+    let mut settings = settings_of(vec![], vec![], &[]);
+    let writes = settings.change(
+        SettingChange::KeepOnThisDevice {
+            setting: &notebook_settings::TEXT_SIZE,
+            kept: true,
+        },
+        time(1000),
+    );
+    assert_eq!(writes, SettingWrites::default());
+}
+
+#[test]
+fn keeping_a_setting_removes_a_leftover_device_value_of_a_holder_with_no_synced_value() {
+    let mut settings = settings_of(
+        vec![synced(
+            SettingsHolder::Library,
+            "text_width",
+            "",
+            number(700),
+            100,
+        )],
+        vec![device(
+            notebook_holder(1),
+            "text_width",
+            SettingValue::Number(1000),
+        )],
+        &[],
+    );
+    let writes = settings.change(keep_text_width(true), time(1000));
+    assert_eq!(
+        writes.device,
+        [
+            DeviceSettingWrite::Put(device(
+                SettingsHolder::Library,
+                "text_width",
+                SettingValue::Number(700)
+            )),
+            DeviceSettingWrite::Remove {
+                holder: notebook_holder(1),
+                setting: "text_width".to_owned()
+            },
+        ]
+    );
+    assert_eq!(settings.in_effect(notebook(1)).text_width, 700);
+}

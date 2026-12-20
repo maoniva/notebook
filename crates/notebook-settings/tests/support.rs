@@ -39,7 +39,7 @@ pub fn synced(
     SyncedSettingRow {
         holder,
         entry: SyncedEntry {
-            name: name.to_owned(),
+            setting: name.to_owned(),
             platform: platform.to_owned(),
             value: value.into(),
             changed: time(changed),

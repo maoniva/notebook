@@ -9,7 +9,7 @@ use crate::declared::{
     NOTE_DATE_SPACE_BELOW, NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Reach,
     Setting, TEXT_SIZE, TEXT_WIDTH, appearance_setting_named,
 };
-use crate::in_effect::{AppearanceMode, Font, NoteDateShown, SettingsInEffect};
+use crate::in_effect::{APPEARANCE_MODES, FONTS, NOTE_DATES_SHOWN, SettingsInEffect, choice_named};
 use crate::reading::read_into_range;
 use crate::rows::{
     DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsDeviceFacts,
@@ -43,8 +43,9 @@ pub enum SettingChange {
     /// Clears the library's value of every setting of the Appearance panel: the synced ones under no platform and
     /// under this device's settings platform, and the device ones. A notebook's values and the flags stay.
     ResetAppearance,
-    /// Keeps a setting on this device, copying its values in effect into device values, or lifts the flag,
-    /// removing them.
+    /// Keeps a setting on this device, copying each holder's stored synced value under this device's platform into a
+    /// device value as stored, so a value from a newer build survives, or lifts the flag, removing them. A change
+    /// not settled stays held and read first. A setting of the reach this device is never kept.
     KeepOnThisDevice {
         /// The setting.
         setting: &'static Setting,
@@ -107,8 +108,8 @@ impl Settings {
             SettingValue::Number(_) => String::new(),
         };
         SettingsInEffect {
-            appearance_mode: appearance_mode(&text(&APPEARANCE_MODE)),
-            font: font(&text(&FONT)),
+            appearance_mode: choice_named(&APPEARANCE_MODES, &text(&APPEARANCE_MODE)),
+            font: choice_named(&FONTS, &text(&FONT)),
             font_weight: whole(number(&FONT_WEIGHT)),
             text_size: whole(number(&TEXT_SIZE)),
             line_height: whole(number(&LINE_HEIGHT)),
@@ -119,7 +120,7 @@ impl Settings {
             note_spacing: whole(number(&NOTE_SPACING)),
             note_separator_opacity: whole(number(&NOTE_SEPARATOR_OPACITY)),
             note_separator_width: whole(number(&NOTE_SEPARATOR_WIDTH)),
-            note_date_shown: note_date_shown(&text(&NOTE_DATE_SHOWN)),
+            note_date_shown: choice_named(&NOTE_DATES_SHOWN, &text(&NOTE_DATE_SHOWN)),
             note_date_format: text(&NOTE_DATE_FORMAT),
             note_date_opacity: whole(number(&NOTE_DATE_OPACITY)),
             note_date_size: whole(number(&NOTE_DATE_SIZE)),
@@ -177,7 +178,8 @@ impl Settings {
         }
     }
 
-    /// Takes in a holder's synced entries as storage wrote them from another device, in place of those it held.
+    /// Takes in every synced entry of a holder, as storage wrote them from another device, in place of all those it
+    /// held: entries given are the holder's whole list, every platform's among them, not only the ones that changed.
     pub fn take_remote(&mut self, holder: SettingsHolder, entries: SyncedSettings) {
         self.synced.insert(holder, entries);
     }
@@ -213,19 +215,9 @@ impl Settings {
     }
 
     fn synced_entry(&self, holder: SettingsHolder, setting: &Setting) -> Option<&SyncedEntry> {
-        self.synced.get(&holder)?.entries().iter().find(|entry| {
-            entry.name == setting.name() && self.is_this_devices_platform(setting, &entry.platform)
-        })
-    }
-
-    fn is_this_devices_platform(&self, setting: &Setting, stored_platform: &str) -> bool {
-        match setting.reach() {
-            Reach::EachPlatform => self
-                .device_facts
-                .settings_platform
-                .is_named(stored_platform),
-            Reach::EveryDevice | Reach::ThisDevice => stored_platform.is_empty(),
-        }
+        self.synced
+            .get(&holder)?
+            .entry(setting.name(), self.synced_platform(setting))
     }
 
     const fn synced_platform(&self, setting: &Setting) -> &'static str {
@@ -255,7 +247,7 @@ impl Settings {
                 .synced_entry(holder, setting)
                 .map(|entry| entry.changed);
             let entry = SyncedEntry {
-                name: setting.name().to_owned(),
+                setting: setting.name().to_owned(),
                 platform: self.synced_platform(setting).to_owned(),
                 value,
                 changed: changed_time(time, replaced),
@@ -346,7 +338,7 @@ impl Settings {
     }
 
     fn is_reset_by_appearance(&self, entry: &SyncedEntry) -> bool {
-        appearance_setting_named(&entry.name).is_some()
+        appearance_setting_named(&entry.setting).is_some()
             && (entry.platform.is_empty()
                 || self
                     .device_facts
@@ -415,28 +407,4 @@ fn changed_time(time: Time, replaced: Option<Time>) -> Time {
 
 fn whole<T: TryFrom<i64> + Default>(number: i64) -> T {
     T::try_from(number).unwrap_or_default()
-}
-
-fn appearance_mode(name: &str) -> AppearanceMode {
-    match name {
-        "light" => AppearanceMode::Light,
-        "dark" => AppearanceMode::Dark,
-        _ => AppearanceMode::System,
-    }
-}
-
-fn font(name: &str) -> Font {
-    match name {
-        "system" => Font::System,
-        "eb_garamond" => Font::EbGaramond,
-        _ => Font::Inter,
-    }
-}
-
-fn note_date_shown(name: &str) -> NoteDateShown {
-    match name {
-        "written" => NoteDateShown::Written,
-        "modified" => NoteDateShown::Modified,
-        _ => NoteDateShown::None,
-    }
 }

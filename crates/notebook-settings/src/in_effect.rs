@@ -70,3 +70,42 @@ pub struct SettingsInEffect {
     /// `note_date_space_below`, in whole lines.
     pub note_date_space_below: u8,
 }
+
+pub const APPEARANCE_MODES: [(&str, AppearanceMode); 3] = [
+    ("system", AppearanceMode::System),
+    ("light", AppearanceMode::Light),
+    ("dark", AppearanceMode::Dark),
+];
+pub const FONTS: [(&str, Font); 3] = [
+    ("inter", Font::Inter),
+    ("system", Font::System),
+    ("eb_garamond", Font::EbGaramond),
+];
+pub const NOTE_DATES_SHOWN: [(&str, NoteDateShown); 3] = [
+    ("none", NoteDateShown::None),
+    ("written", NoteDateShown::Written),
+    ("modified", NoteDateShown::Modified),
+];
+
+pub const APPEARANCE_MODE_NAMES: [&str; 3] = stored_names(&APPEARANCE_MODES);
+pub const FONT_NAMES: [&str; 3] = stored_names(&FONTS);
+pub const NOTE_DATE_SHOWN_NAMES: [&str; 3] = stored_names(&NOTE_DATES_SHOWN);
+
+const fn stored_names<T: Copy, const N: usize>(
+    choices: &[(&'static str, T); N],
+) -> [&'static str; N] {
+    let mut names = [""; N];
+    let mut index = 0;
+    while index < N {
+        names[index] = choices[index].0;
+        index += 1;
+    }
+    names
+}
+
+pub fn choice_named<T: Copy, const N: usize>(choices: &[(&str, T); N], stored_name: &str) -> T {
+    choices
+        .iter()
+        .find(|(name, _)| *name == stored_name)
+        .map_or(choices[0].1, |&(_, choice)| choice)
+}
