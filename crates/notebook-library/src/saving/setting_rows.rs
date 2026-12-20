@@ -1,0 +1,144 @@
+use std::collections::BTreeMap;
+
+use notebook_model::{
+    DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder,
+    StoredSettings, SyncedSettingRow,
+};
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum SettingRowKey {
+    Synced {
+        holder: SettingsHolder,
+        setting: String,
+        platform: String,
+    },
+    Device {
+        holder: SettingsHolder,
+        setting: String,
+    },
+    KeptOnDevice {
+        setting: String,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum SettingRowWrite {
+    Synced(SyncedSettingRow),
+    Device(DeviceSettingWrite),
+    KeptOnDevice(KeptOnDeviceWrite),
+}
+
+impl SettingRowWrite {
+    fn key(&self) -> SettingRowKey {
+        match self {
+            Self::Synced(row) => SettingRowKey::Synced {
+                holder: row.holder,
+                setting: row.entry.setting.clone(),
+                platform: row.entry.platform.clone(),
+            },
+            Self::Device(DeviceSettingWrite::Put(row)) => SettingRowKey::Device {
+                holder: row.holder,
+                setting: row.setting.clone(),
+            },
+            Self::Device(DeviceSettingWrite::Remove { holder, setting }) => SettingRowKey::Device {
+                holder: *holder,
+                setting: setting.clone(),
+            },
+            Self::KeptOnDevice(write) => SettingRowKey::KeptOnDevice {
+                setting: write.setting.clone(),
+            },
+        }
+    }
+
+    const fn removes_the_row(&self) -> bool {
+        matches!(
+            self,
+            Self::Device(DeviceSettingWrite::Remove { .. })
+                | Self::KeptOnDevice(KeptOnDeviceWrite { kept: false, .. })
+        )
+    }
+}
+
+/// Writes to the rows of the settings' tables, the last write of each row kept: what is unsaved, what a save sent,
+/// or, as the writes that would make them, the rows the library file holds.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SettingRows {
+    writes: BTreeMap<SettingRowKey, SettingRowWrite>,
+}
+
+impl SettingRows {
+    pub fn stored(stored: &StoredSettings) -> Self {
+        let mut rows = Self::default();
+        rows.add(SettingWrites {
+            synced: stored.synced.clone(),
+            device: stored
+                .device
+                .iter()
+                .cloned()
+                .map(DeviceSettingWrite::Put)
+                .collect(),
+            kept_on_device: stored
+                .kept_on_device
+                .iter()
+                .map(|setting| KeptOnDeviceWrite {
+                    setting: setting.clone(),
+                    kept: true,
+                })
+                .collect(),
+        });
+        rows
+    }
+
+    pub fn add(&mut self, writes: SettingWrites) {
+        let SettingWrites {
+            synced,
+            device,
+            kept_on_device,
+        } = writes;
+        let all = synced
+            .into_iter()
+            .map(SettingRowWrite::Synced)
+            .chain(device.into_iter().map(SettingRowWrite::Device))
+            .chain(kept_on_device.into_iter().map(SettingRowWrite::KeptOnDevice));
+        for write in all {
+            self.writes.insert(write.key(), write);
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.writes.is_empty()
+    }
+
+    /// Takes in `newer`, whose writes replace these of the same rows.
+    pub fn put_under(&mut self, newer: Self) {
+        self.writes.extend(newer.writes);
+    }
+
+    /// Leaves out every write of a row `newer` writes too.
+    pub fn forget_what_is_in(&mut self, newer: &Self) {
+        self.writes.retain(|key, _| !newer.writes.contains_key(key));
+    }
+
+    /// Leaves out every write that would leave a row of `saved` as it is.
+    pub fn without_what_is_in(mut self, saved: &Self) -> Self {
+        self.writes
+            .retain(|key, write| match saved.writes.get(key) {
+                Some(saved_write) => saved_write != write,
+                None => !write.removes_the_row(),
+            });
+        self
+    }
+
+    pub fn into_writes(self) -> SettingWrites {
+        let mut writes = SettingWrites::default();
+        for write in self.writes.into_values() {
+            match write {
+                SettingRowWrite::Synced(row) => writes.synced.push(row),
+                SettingRowWrite::Device(write) => writes.device.push(write),
+                SettingRowWrite::KeptOnDevice(write) => writes.kept_on_device.push(write),
+            }
+        }
+        writes
+    }
+}
+

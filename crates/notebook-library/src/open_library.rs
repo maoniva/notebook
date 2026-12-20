@@ -4,7 +4,10 @@ use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
-use notebook_model::{BlockId, ListNumbering, NoteBlock, NoteOrder, NotebookId, Time};
+use notebook_model::{
+    BlockId, ListNumbering, NoteBlock, NoteOrder, NotebookId, SettingWrites, StoredSettings, Time,
+};
+use notebook_settings::{SettingChange, Settings, SettingsDeviceFacts};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
@@ -132,6 +135,8 @@ pub struct OpenLibrary {
     pub(crate) wanted_note_order: NoteOrder,
     pub(crate) remote_written: Option<crate::remote_changes::RemoteChangeAnswer>,
     pub(crate) searching: Searching,
+    pub(crate) stored_settings: Option<StoredSettings>,
+    settings: Option<Settings>,
 }
 
 impl OpenLibrary {
@@ -164,6 +169,8 @@ impl OpenLibrary {
             wanted_note_order: NoteOrder::Written,
             remote_written: None,
             searching: Searching::default(),
+            stored_settings: None,
+            settings: None,
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
@@ -441,17 +448,29 @@ impl OpenLibrary {
         true
     }
 
-    /// The text size the person chose on this device, in whole pixels: the one changed last, saved or not, or the
-    /// one read from the library file when it opened. `None` until that read is taken in, and when the person never
-    /// changed it.
-    #[must_use]
-    pub fn text_size(&self) -> Option<u32> {
-        self.saving.text_size()
+    /// Holds the settings the library file holds, made from its rows as read when it opened, or from none when that
+    /// read is not taken in, with the device's facts.
+    pub fn hold_settings(&mut self, device_facts: SettingsDeviceFacts) {
+        let stored = self.stored_settings.take().unwrap_or_default();
+        self.settings = Some(Settings::from_stored(stored, device_facts));
     }
 
-    /// Records that the person chose `text_size` at `time`, to be saved a short delay after, as an edit is.
-    pub const fn change_text_size(&mut self, text_size: u32, time: Time) {
-        self.saving.note_text_size(text_size, time);
+    /// The settings the library holds, once [`OpenLibrary::hold_settings`] made them.
+    #[must_use]
+    pub const fn settings(&self) -> Option<&Settings> {
+        self.settings.as_ref()
+    }
+
+    /// Makes one change of the settings at `time`. The rows a settled change writes are saved a short delay after, as
+    /// an edit is; no change is an undo step. Does nothing before [`OpenLibrary::hold_settings`].
+    pub fn change_setting(&mut self, change: SettingChange, time: Time) {
+        let Some(settings) = self.settings.as_mut() else {
+            return;
+        };
+        let writes = settings.change(change, time);
+        if writes != SettingWrites::default() {
+            self.saving.keep_setting_writes(writes, time);
+        }
     }
 
     /// Whether the first loaded block is the first of the notebook.
