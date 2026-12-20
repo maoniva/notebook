@@ -3,7 +3,7 @@ use crate::Sidebar;
 
 /// Whether typing or Escape hid the chrome, whether it rests after a scroll, and which sidebars show in full.
 ///
-/// The chrome is the sidebars, with their headers, and the two buttons that open them.
+/// The chrome is the sidebars, with their headers, the two buttons that open them, and the window's own buttons.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ChromeShowing {
     hidden: bool,
@@ -18,16 +18,8 @@ pub enum ChromeRegion {
     Sidebar(Sidebar),
     /// The button that opens and closes a sidebar.
     SidebarButton(Sidebar),
-}
-
-impl ChromeRegion {
-    /// The sidebar the region is part of or opens.
-    #[must_use]
-    pub const fn sidebar(self) -> Sidebar {
-        match self {
-            Self::Sidebar(sidebar) | Self::SidebarButton(sidebar) => sidebar,
-        }
-    }
+    /// The window's own buttons over the app area, as a group, with the window's edge, which the platform draws.
+    WindowButtons,
 }
 
 /// How much of a chrome region shows.

@@ -1,0 +1,85 @@
+# The Mac window's own buttons and its edge take the level of the sidebar buttons: hidden while typing, 0.3 at rest and
+# full with the pointer on the group of three, over 400 ms, easing in and out, so a fade asks for 0.0625, 0.5 and 0.9375
+# of the way at its quarters, and for nothing once it has ended.
+#
+# The buttons are at 19 19, 60 by 14, so 41 26 lies in the gap between the first two, 82 26 right of the group and below
+# it is 41 34. The notes sidebar's own button is at 87 13, 28 by 26.
+library small
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect window chrome opacities 0.3
+
+type "a"
+wait 100 ms
+refresh
+wait 100 ms
+refresh
+wait 100 ms
+refresh
+wait 100 ms
+refresh
+expect window chrome opacities 0.28, 0.15, 0.02, 0
+refresh
+expect no frame
+wait 400 ms
+refresh
+expect window chrome opacities none
+
+move pointer to 600 400
+wait 400 ms
+refresh
+expect window chrome opacities 0.3
+
+move pointer to 41 26
+wait 200 ms
+refresh
+wait 200 ms
+refresh
+expect window chrome opacities 0.65, 1
+expect opacity of notes sidebar button 0.3
+
+move pointer to 82 26
+wait 400 ms
+refresh
+expect window chrome opacities 0.3
+move pointer to 41 26
+wait 400 ms
+refresh
+expect window chrome opacities 1
+move pointer to 41 34
+wait 400 ms
+refresh
+expect window chrome opacities 0.3
+
+# A scroll after typing brings them back to 0.3, and one with the pointer on them rests them too.
+type "b"
+wait 400 ms
+refresh
+expect window chrome opacities 0
+move scroller notebook by 48 dragging
+wait 400 ms
+refresh
+expect window chrome opacities 0.3
+move pointer to 41 26
+wait 400 ms
+refresh
+expect window chrome opacities 1
+move scroller notebook by -48 dragging
+wait 400 ms
+refresh
+expect window chrome opacities 0.3
+
+# Escape with a sidebar open hides them, and the next press brings back the sidebars only.
+press keys for cancel
+wait 400 ms
+refresh
+expect window chrome opacities 0
+press keys for cancel
+wait 400 ms
+refresh
+expect opacity of notes sidebar 1, notes sidebar button 0
+expect window chrome opacities none

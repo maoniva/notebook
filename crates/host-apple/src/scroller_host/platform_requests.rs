@@ -44,6 +44,8 @@ pub enum WindowChange {
         /// How the app would like it made: at once, or along a spring.
         motion: host_contract::WindowGrowthMotion,
     },
+    /// Draw the window's own buttons and its edge this opaque, from 0 to 1.
+    ChromeOpacity(f32),
 }
 
 impl<A: App> ScrollerHost<A> {

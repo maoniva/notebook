@@ -11,6 +11,8 @@ use crate::script::words::Values;
 pub enum SidebarStep {
     /// The host reports that it can grow its window on these sides from now on.
     WindowGrowth(WindowGrowth),
+    /// The window goes into full screen, or out of it.
+    FullScreen(bool),
     /// The widest the app area may grow to when the app asks.
     WidestAppArea(f32),
     /// Where a sidebar shows and how far it is open.
@@ -28,6 +30,8 @@ pub enum SidebarStep {
     ExpectLeastWindowSize(Size),
     /// The growths of the window the app asked for since the last such expectation, each its left and its right.
     ExpectWindowGrowths(Vec<(f32, f32)>),
+    /// The opacities of the window's own buttons and edge the app asked for since the last such expectation.
+    ExpectWindowChromeOpacities(Vec<f32>),
     /// How opaque each named chrome region is drawn now.
     ExpectChromeOpacities(Vec<(ChromeRegion, f32)>),
 }
@@ -58,6 +62,12 @@ pub const SIDEBAR_STEPS: &[(&str, ReadStep)] = &[
         let growth = values.one_of("on either side, on the right only or never", GROWTHS)?;
         Ok(Step::Sidebar(SidebarStep::WindowGrowth(growth)))
     }),
+    ("window enters full screen", |_| {
+        Ok(Step::Sidebar(SidebarStep::FullScreen(true)))
+    }),
+    ("window leaves full screen", |_| {
+        Ok(Step::Sidebar(SidebarStep::FullScreen(false)))
+    }),
     ("widest app area", |values| {
         Ok(Step::Sidebar(SidebarStep::WidestAppArea(
             values.number("a width in pixels")?,
@@ -83,6 +93,10 @@ pub const SIDEBAR_STEPS: &[(&str, ReadStep)] = &[
         )))
     }),
     ("expect window growths", read_window_growths),
+    (
+        "expect window chrome opacities",
+        read_window_chrome_opacities,
+    ),
     ("expect opacity of", read_chrome_opacities),
 ];
 
@@ -97,6 +111,25 @@ fn read_chrome_opacities(values: &mut Values) -> Result<Step, String> {
         opacities.push((region, opacity));
         if !values.next_is(",") {
             return Ok(Step::Sidebar(SidebarStep::ExpectChromeOpacities(opacities)));
+        }
+        values.exactly(",")?;
+    }
+}
+
+fn read_window_chrome_opacities(values: &mut Values) -> Result<Step, String> {
+    let mut opacities = Vec::new();
+    if values.next_is("none") {
+        values.exactly("none")?;
+        return Ok(Step::Sidebar(SidebarStep::ExpectWindowChromeOpacities(
+            opacities,
+        )));
+    }
+    loop {
+        opacities.push(values.number("an opacity from 0 to 1")?);
+        if !values.next_is(",") {
+            return Ok(Step::Sidebar(SidebarStep::ExpectWindowChromeOpacities(
+                opacities,
+            )));
         }
         values.exactly(",")?;
     }

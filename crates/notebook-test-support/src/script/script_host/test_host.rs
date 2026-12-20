@@ -238,6 +238,18 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.set_state(state))
     }
 
+    fn set_full_screen(&mut self, entered: bool) -> Result<EventOutcome, String> {
+        if entered {
+            self.enter_full_screen().ok_or_else(|| {
+                "only a window with its own buttons over the app area, as the Mac's, goes into full screen"
+                    .to_owned()
+            })
+        } else {
+            self.leave_full_screen()
+                .ok_or_else(|| "the window is not in full screen".to_owned())
+        }
+    }
+
     fn choose_menu_bar_item(&mut self, label: &str) -> Result<EventOutcome, String> {
         Self::choose_menu_bar_item(self, label)
             .ok_or_else(|| format!("no item of the menu bar reads \"{label}\""))

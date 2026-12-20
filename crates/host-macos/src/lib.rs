@@ -16,6 +16,8 @@ mod host_input;
 mod host_view;
 #[cfg(target_os = "macos")]
 mod host_views;
+#[cfg(target_os = "macos")]
+mod host_window;
 mod key_presses;
 mod key_store_check;
 #[cfg(target_os = "macos")]
@@ -32,6 +34,7 @@ mod text_commands;
 mod text_input_client;
 #[cfg(target_os = "macos")]
 mod trackpad_haptics;
+mod window_chrome;
 mod window_growing;
 mod window_moving;
 mod window_placing;
@@ -72,6 +75,7 @@ pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
 pub use text_commands::{standard_selector, text_command_for_selector};
 #[cfg(target_os = "macos")]
 pub use trackpad_haptics::TrackpadHaptics;
+pub use window_chrome::{WindowChrome, WindowChromeChange, WindowEdgeParts, rim_density_scaled};
 pub use window_growing::WindowGrowing;
 pub use window_moving::{DragGoes, PressGoes, PressPlace, ReleaseGoes, WindowMoving};
 pub use window_placing::{AppKitWindowFrame, frame_top_left, window_place};

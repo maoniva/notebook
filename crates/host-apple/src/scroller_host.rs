@@ -411,6 +411,10 @@ impl<A: App> ScrollerHost<A> {
                         motion,
                     });
                 }
+                HostRequest::SetWindowChromeOpacity(opacity) => self
+                    .platform
+                    .window_changes
+                    .push(WindowChange::ChromeOpacity(opacity)),
                 HostRequest::SetMenuBar(menus) => self.platform.menu_bar = Some(menus),
             }
         }

@@ -38,7 +38,7 @@ impl<A: App> DrivenWindow<A> {
             .into_iter()
             .map(|change| match change {
                 WindowChange::Grow { left, right, .. } => left + right,
-                WindowChange::LeastSize(_) => 0.0,
+                WindowChange::LeastSize(_) | WindowChange::ChromeOpacity(_) => 0.0,
             })
             .sum();
         if widened_by <= 0.0 {

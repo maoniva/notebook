@@ -7,6 +7,7 @@ use objc2::{AnyThread, DefinedClass, MainThreadOnly, sel};
 use objc2_app_kit::{NSCursor, NSEvent, NSTrackingArea, NSTrackingAreaOptions, NSWindow};
 use objc2_foundation::{NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSTimer};
 
+use crate::host_window::HostWindow;
 use crate::menu_bar::set_app_menus;
 use crate::{WindowGrowing, WindowMoving};
 
@@ -72,6 +73,11 @@ impl HostContentView {
                 right,
                 motion,
             } => self.grow_window(window, (left, right), motion),
+            WindowChange::ChromeOpacity(opacity) => {
+                if let Some(window) = window.downcast_ref::<HostWindow>() {
+                    window.set_chrome_opacity(opacity);
+                }
+            }
         }
     }
 

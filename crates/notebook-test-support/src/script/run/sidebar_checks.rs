@@ -13,6 +13,11 @@ impl ScriptRun {
                 self.last_outcome = Some(outcome);
                 Ok(())
             }
+            SidebarStep::FullScreen(entered) => {
+                let outcome = self.host.set_full_screen(*entered)?;
+                self.last_outcome = Some(outcome);
+                Ok(())
+            }
             SidebarStep::WidestAppArea(widest) => self.host.set_widest_area(*widest),
             SidebarStep::ExpectSidebar {
                 sidebar,
@@ -51,6 +56,17 @@ impl ScriptRun {
             }
             SidebarStep::ExpectLeastWindowSize(expected) => self.check_least_window_size(*expected),
             SidebarStep::ExpectChromeOpacities(expected) => self.check_chrome_opacities(expected),
+            SidebarStep::ExpectWindowChromeOpacities(expected) => {
+                let asked = std::mem::take(&mut self.window_chrome_opacities);
+                if opacities_asked_words(&asked) == opacities_asked_words(expected) {
+                    return Ok(());
+                }
+                Err(format!(
+                    "expected the window chrome opacities {}, but the app asked for {}",
+                    opacities_asked_words(expected),
+                    opacities_asked_words(&asked)
+                ))
+            }
             SidebarStep::ExpectWindowGrowths(expected) => {
                 let asked = std::mem::take(&mut self.window_growths);
                 if growths_words(&asked) == growths_words(expected) {
@@ -145,6 +161,17 @@ fn growths_words(growths: &[(f32, f32)]) -> String {
     growths
         .iter()
         .map(|(left, right)| format!("{} left {} right", hundredths(*left), hundredths(*right)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn opacities_asked_words(opacities: &[f32]) -> String {
+    if opacities.is_empty() {
+        return "none".to_owned();
+    }
+    opacities
+        .iter()
+        .map(|opacity| hundredths(*opacity))
         .collect::<Vec<_>>()
         .join(", ")
 }

@@ -168,7 +168,7 @@ impl<A: App> DrivenWindow<A> {
         let host = start_host(app, &content_view, &taking, time)?;
         let mut driven = Self {
             mtm,
-            window,
+            window: window.into_super(),
             content_view,
             views,
             host,
