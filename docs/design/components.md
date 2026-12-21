@@ -999,7 +999,8 @@ to give it back.
 ## The kit's views
 
 A text leaf, buttons and rows, a scroll view (ADR 0015), a scrolled list of rows by key, a text field, a menu, a
-dialog, a calendar, panes panned between, side panels, an animation and a platform view slot. Each is described here
+dialog, a calendar, a form with its choice and menu row, panes panned between, side panels, an animation and a
+platform view slot. Each is described here
 by the ticket that builds it.
 
 - **The text** (#327): one line of a property's words in a `TextLook`, its paragraph style and its ink, measured by
@@ -1483,8 +1484,18 @@ A wheel or a trackpad over the scrim still scrolls the notebook on a host that o
 
 ## The form
 
-A form lays out titled groups of rows (`docs/design/settings.md`, "What the interface kit gains"). As built (#753) it is
-four functions on the kit's views, in `form.rs`:
+A form lays out titled groups of rows (`docs/design/settings.md`, "What the interface kit gains"). It and the views made
+for its rows are functions on the kit's views, and none keeps the value its row shows: the app does, handing it in as a
+property and changing it by the action a row's view sends. A row holds any view; the kit makes three for it, each under
+its own heading below:
+
+| The row's value | Its view |
+|---|---|
+| One of two to four | `choice` |
+| One of more than four | `menu_row`, a button that opens the kit's menu |
+| Words a person types, which can be refused | `text_field_marked`, the kit's text field with a problem |
+
+The form itself, as built (#753), is four functions in `form.rs`:
 
 - `form(groups)`, the groups one below another, as wide as it is given.
 - `form_group(title, rows)`, its title in the secondary ink and the words' type, `form_side_room` below the group's top
@@ -1508,8 +1519,10 @@ and Tab visits each in turn, as anywhere else. The titles and labels name views,
 two rows labelled alike in one app would share a control's id.
 
 The `ControlsApp` page `form` shows it, and the scripts `form-wraps-a-wide-view-below-its-label`,
-`form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. A marked
-field comes with the ticket after it.
+`form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. The page holds
+one of each of the views below too, and `form-with-one-of-each-under-a-mouse` and `form-with-one-of-each-with-a-finger`
+(#198) compare the whole page in a narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the
+choice and the menu row.
 
 ### The choice
 
@@ -1557,8 +1570,9 @@ key of the item chosen into the row's action.
 - **Its own state.** Whether the menu is open, and by what, is a value of the kit's in the row's scope, which the
   button's press and keys and the menu's closing set as an action to a store does (`Sent::ToStore`), so the row's user
   keeps only the value chosen. The builders `on_press_sent` and `on_keys_sent`, which `on_press` and `on_keys` call
-  with an action, take a `Sent`, so a view of the kit can set its own state. Where the button lies comes from the layout: a view of the kit can ask the layout to
-  write its place in the app area into a value (`View::placed_into`), which the menu reads as it opens.
+  with an action, take a `Sent`, so a view of the kit can set its own state. Where the button lies comes from the
+  layout: a view of the kit can ask the layout to write its place in the app area into a value (`View::placed_into`),
+  which the menu reads as it opens.
 - **Described** as a `MenuButton` labelled by the row's label and named by the row's name, with the chosen value's words
   as its value, and `Expanded` while its menu is open; it is one Tab stop.
 

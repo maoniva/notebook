@@ -126,6 +126,17 @@ fn a_frame_unlike_its_stored_image_names_both_images() {
     );
 }
 
+#[test]
+fn a_page_of_controls_with_no_frame_drawn_is_like_no_stored_image() {
+    let text =
+        "controls form\nhost linux desktop\napp area 340 by 420\nexpect frame like form-page\n";
+
+    assert_eq!(
+        failure_of("page-with-no-frame", text),
+        "4: expected a frame like form-page, but no frame has been drawn"
+    );
+}
+
 const FIRST_FRAME_STEPS: &str = "refresh\nexpect frame like small-library-first-frame\n";
 
 #[test]

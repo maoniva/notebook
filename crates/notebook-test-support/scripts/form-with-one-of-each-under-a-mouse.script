@@ -1,0 +1,15 @@
+# The form page in a narrow room under a mouse: the field "Name" marked while it is empty, the wide view below its label,
+# the choice with its raised fill on the segment chosen, and the menu row at the trailing side showing its value.
+controls form
+host linux desktop
+app area 340 by 420
+
+refresh
+expect text field "Name" has problem "A name is needed."
+expect drawn in 124 56 1 by 1 stroke destructive 124 42 200 by 28 width 1
+expect text "Wide" in group "Layout" at 16 157, 35 by 18
+expect button "Wide" at 16 192, 300 by 28
+expect drawn in 108 311 216 by 1 rounded rect segment track 108 298 216 by 28 radius 14, rounded rect paper 182 300 68 by 24 radius 12
+expect menu button "Colour" at 266 334, 58 by 28
+expect menu button "Colour" reads "Green"
+expect frame like form-with-one-of-each-under-a-mouse

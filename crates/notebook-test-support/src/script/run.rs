@@ -7,7 +7,7 @@ use host_contract::{
 };
 use notebook_editor::ActionRow;
 use notebook_store::Save;
-use stored_images::{DrawnImage, StoredImages};
+use stored_images::{DrawnImage, DrawnOn, StoredImages};
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
@@ -441,14 +441,11 @@ impl ScriptRun {
 
 impl ScriptRun {
     fn compare_with_stored_image(&self, name: &str, image: Image) -> Result<(), String> {
-        let png = image.into_png();
-        self.stored_images.compare(
-            DrawnImage {
-                name,
-                png: &png,
-                drawn_on: self.host.frames_drawn_on(),
-            },
-            &mut std::io::stderr(),
+        compare_with_stored_image(
+            &self.stored_images,
+            name,
+            image,
+            self.host.frames_drawn_on(),
         )
     }
 
@@ -472,6 +469,23 @@ impl ScriptRun {
             )),
         }
     }
+}
+
+pub(super) fn compare_with_stored_image(
+    stored_images: &StoredImages,
+    name: &str,
+    image: Image,
+    drawn_on: DrawnOn,
+) -> Result<(), String> {
+    let png = image.into_png();
+    stored_images.compare(
+        DrawnImage {
+            name,
+            png: &png,
+            drawn_on,
+        },
+        &mut std::io::stderr(),
+    )
 }
 
 pub(super) fn joined(values: impl Iterator<Item = impl ToString>) -> String {

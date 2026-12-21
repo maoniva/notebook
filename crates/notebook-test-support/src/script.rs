@@ -367,7 +367,7 @@ fn take_steps(
         return Ok(Some(passed_over));
     }
     if let SceneLibrary::Controls(page) = scene.library {
-        return take_steps_on_a_page(&scene, page, line, &steps)
+        return take_steps_on_a_page(&scene, page, stored_images, line, &steps)
             .map(|()| None)
             .map_err(FailedRun::from);
     }
@@ -427,12 +427,13 @@ fn take_steps_on_devices(
 fn take_steps_on_a_page(
     scene: &Scene,
     page: ControlsPage,
+    stored_images: &StoredImages,
     first_line: usize,
     steps: &[(usize, StepOrStart)],
 ) -> Result<(), Failure> {
     let several_hosts = scene.hosts.len() > 1;
     for host in &scene.hosts {
-        let mut run = ControlsRun::start(scene, page, *host);
+        let mut run = ControlsRun::start(scene, page, *host, stored_images);
         let mut last_line = first_line;
         let on_host = |message: String| {
             if several_hosts {
