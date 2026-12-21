@@ -159,7 +159,11 @@ impl KeyboardFocus {
     }
 
     pub(crate) fn is_off_main_and_start(&self) -> bool {
-        self.focused != self.main && Some(self.focused) != self.focused_at_start
+        self.is_neither_main_nor_start(self.focused)
+    }
+
+    pub(crate) fn is_neither_main_nor_start(&self, control: ControlId) -> bool {
+        control != self.main && Some(control) != self.focused_at_start
     }
 
     /// A press of the pointer gave `control` the focus, or the app or a key did.

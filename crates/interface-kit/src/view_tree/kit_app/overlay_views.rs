@@ -53,6 +53,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         &self,
         focused: ControlId,
     ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        if !self.focus.is_neither_main_nor_start(focused) {
+            return None;
+        }
         self.open_overlay_of_views()?.focused_leaf(focused)
     }
 

@@ -1,0 +1,225 @@
+use drawing::{DisplayItem, DisplayList};
+use geometry::{Insets, Point, Rect, Size};
+use host_contract::{HitKind, HostTime, PointerEvent, ScrollAxis, ScrollBar, ScrollerName};
+use interface_kit::{
+    Alignment, DragAxis, DrawContext, Goal, Length, Placing, Role, ScrollViewOptions, Style,
+    TextFieldEvents, TextFieldLook, TextFieldShape, Theme, View, animated, animation, column, row,
+    scroll_view, text, text_field,
+};
+use reactive_values::Reactive;
+
+use crate::animation_page::offset_across;
+use crate::controls_app::ControlsAction;
+use crate::menu_page::{LABEL, WHOLE_AREA};
+use crate::overlay_page::{
+    OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_PANEL, OverlayAction, OverlayButton, OverlayPanel,
+};
+
+const OVERLAY_LINE_NAMES: [&str; OVERLAY_LINES as usize] = [
+    "overlay line 1",
+    "overlay line 2",
+    "overlay line 3",
+    "overlay line 4",
+    "overlay line 5",
+    "overlay line 6",
+    "overlay line 7",
+    "overlay line 8",
+    "overlay line 9",
+    "overlay line 10",
+];
+const SCROLL_VIEW_HEIGHT: f32 = 100.0;
+const PANEL_PADDING: f32 = 10.0;
+const PANEL_CONTENT_WIDTH: f32 = OVERLAY_PANEL.size.width - PANEL_PADDING - PANEL_PADDING;
+const OVERLAY_BUTTON_SIZE: Size = Size::new(80.0, 28.0);
+const OVERLAY_FIELD_WIDTH: f32 = 92.0;
+const HANDLE_SIZE: Size = Size::new(40.0, 28.0);
+const HANDLE_RESTS_WITHIN: f64 = 0.1;
+
+fn fill_overlay_button(context: &DrawContext, display_list: &mut DisplayList) {
+    let theme = Theme::LIGHT;
+    display_list.push(DisplayItem::FillRoundedRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        corner_radius: f32::from(theme.sizes.menu_highlight_corner_radius),
+        colour: if context.held() {
+            theme.held_fill
+        } else {
+            theme.on_fill
+        },
+    });
+}
+
+fn fill_panel(context: &DrawContext, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        colour: Theme::LIGHT.row_fill,
+    });
+}
+
+const fn overlay_button_style(size: Size) -> Style {
+    Style {
+        width: Length::Fixed(size.width),
+        height: Length::Fixed(size.height),
+        padding: Insets::new(5.0, 10.0, 0.0, 10.0),
+        ..Style::COLUMN
+    }
+}
+
+fn overlay_button(
+    name: &'static str,
+    label: &'static str,
+    action: OverlayAction,
+) -> View<ControlsAction> {
+    column((text(LABEL, label),))
+        .named(name)
+        .style(overlay_button_style(OVERLAY_BUTTON_SIZE))
+        .draw(fill_overlay_button)
+        .hit_kind(HitKind::Control)
+        .describe(Role::Button, label)
+        .on_press(ControlsAction::Overlay(action))
+}
+
+const fn over_first(pointer: PointerEvent, _: HostTime) -> ControlsAction {
+    ControlsAction::Overlay(OverlayAction::Pointer(OverlayButton::First, pointer.phase))
+}
+
+const fn over_second(pointer: PointerEvent, _: HostTime) -> ControlsAction {
+    ControlsAction::Overlay(OverlayAction::Pointer(OverlayButton::Second, pointer.phase))
+}
+
+fn followed_while_hovered(
+    view: View<ControlsAction>,
+    on_pointer: fn(PointerEvent, HostTime) -> ControlsAction,
+) -> View<ControlsAction> {
+    column((view,)).on_pointer(on_pointer)
+}
+
+fn scrolled_lines(scrolled: Reactive<f64>) -> View<ControlsAction> {
+    let lines: Vec<View<ControlsAction>> = (1..=OVERLAY_LINES)
+        .zip(OVERLAY_LINE_NAMES)
+        .map(|(line, name)| {
+            let words = format!("Line {line}");
+            column((text(LABEL, words.clone()),))
+                .named(name)
+                .describe(Role::Text, words)
+                .style(Style {
+                    height: Length::Fixed(OVERLAY_LINE_HEIGHT),
+                    ..Style::COLUMN
+                })
+        })
+        .collect();
+    let options = ScrollViewOptions {
+        scroller: ScrollerName("overlay lines"),
+        axis: ScrollAxis::Vertical,
+        scroll_bar: ScrollBar::Shown,
+        line_length: OVERLAY_LINE_HEIGHT,
+    };
+    scroll_view(options, column(lines))
+        .named("overlay lines")
+        .style(Style {
+            width: Length::Fixed(PANEL_CONTENT_WIDTH),
+            height: Length::Fixed(SCROLL_VIEW_HEIGHT),
+            ..Style::COLUMN
+        })
+        .clips()
+        .offset_kept_in(scrolled)
+}
+
+fn dragged_handle(goal: Reactive<Goal>) -> View<ControlsAction> {
+    let place = animated("overlay handle place", goal, HANDLE_RESTS_WITHIN);
+    let handle = column(())
+        .named("overlay handle")
+        .style(overlay_button_style(HANDLE_SIZE))
+        .draw(fill_overlay_button);
+    animation(place, |place| offset_across(*place), handle)
+        .named("overlay handle animation")
+        .drag(place, DragAxis::X, |release| {
+            ControlsAction::Overlay(OverlayAction::HandleReleased(release))
+        })
+}
+
+fn overlay_field() -> View<ControlsAction> {
+    text_field(
+        "overlay field",
+        "Word",
+        TextFieldLook {
+            shape: TextFieldShape::Rounded,
+            leading: None,
+            placeholder: String::new(),
+        },
+        TextFieldEvents {
+            edited: |text| ControlsAction::Overlay(OverlayAction::FieldEdited(text)),
+            finished: |end| ControlsAction::Overlay(OverlayAction::FieldFinished(end)),
+        },
+    )
+    .style(Style {
+        width: Length::Fixed(OVERLAY_FIELD_WIDTH),
+        ..Style::COLUMN
+    })
+}
+
+fn close_button_and_field(panel: OverlayPanel) -> View<ControlsAction> {
+    let close = overlay_button("close button", "Close", OverlayAction::Close);
+    match panel {
+        OverlayPanel::WithoutField => close,
+        OverlayPanel::WithField => row((close, overlay_field())).style(Style {
+            gap: 8.0,
+            align_children: Alignment::Start,
+            ..Style::ROW
+        }),
+    }
+}
+
+/// What the panel holds, how far its scroll view has scrolled and the goal of its handle's place.
+#[derive(Clone, Copy)]
+pub struct OverlayViewsValues {
+    pub panel: OverlayPanel,
+    pub scrolled: Reactive<f64>,
+    pub handle_goal: Reactive<Goal>,
+}
+
+/// The overlay page's overlay: its panel of views.
+pub fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
+    let OverlayViewsValues {
+        panel: panel_holds,
+        scrolled,
+        handle_goal,
+    } = values;
+    let panel = column((
+        row((
+            followed_while_hovered(
+                overlay_button(
+                    "first button",
+                    "First",
+                    OverlayAction::Pressed(OverlayButton::First),
+                ),
+                over_first,
+            ),
+            followed_while_hovered(
+                overlay_button(
+                    "second button",
+                    "Second",
+                    OverlayAction::Pressed(OverlayButton::Second),
+                ),
+                over_second,
+            ),
+        ))
+        .style(Style {
+            gap: 8.0,
+            ..Style::ROW
+        }),
+        scrolled_lines(scrolled),
+        close_button_and_field(panel_holds),
+        dragged_handle(handle_goal),
+    ))
+    .named("overlay panel")
+    .style(Style {
+        placing: Placing::At(OVERLAY_PANEL.origin),
+        width: Length::Fixed(OVERLAY_PANEL.size.width),
+        height: Length::Fixed(OVERLAY_PANEL.size.height),
+        padding: Insets::new(PANEL_PADDING, PANEL_PADDING, PANEL_PADDING, PANEL_PADDING),
+        gap: 8.0,
+        ..Style::COLUMN
+    })
+    .draw(fill_panel);
+    column((panel,)).named("views overlay").style(WHOLE_AREA)
+}
