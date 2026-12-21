@@ -10,8 +10,8 @@ const PLATFORM_ZONE_FOLDER: &str = "/usr/share/zoneinfo";
 /// Where the Linux host reads the person's time zone, as the C library does: the zone the `TZ` variable names when
 /// it is set, or else the local time file.
 ///
-/// `TZ` names a compiled zone file by its whole path, or by its path in the zone folder, either after an optional
-/// `:`. An empty `TZ` is UTC, and so is a zone whose file does not read.
+/// `TZ` names a compiled zone file by its whole path, or by its path in the zone folder, which `TZDIR` chooses when it
+/// is set, either after an optional `:`. An empty `TZ` is UTC, and so is a zone whose file does not read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TimeZoneFiles {
     /// The `TZ` variable's value, when it is set.
