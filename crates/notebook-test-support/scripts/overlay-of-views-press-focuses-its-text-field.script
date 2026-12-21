@@ -1,0 +1,38 @@
+# A press on the text field inside an overlay of several views gives it the keyboard's focus, with no ring, and Tab and
+# Shift-Tab go on from it among the overlay's views, drawing the ring. A press on a button of the overlay sends its
+# press and leaves the focus in the field, as on the page.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Open With Field"
+refresh
+expect text field "Word" at 278 174, 92 by 28
+click text field "Word"
+expect handled
+refresh
+expect focus on text field "Word"
+expect focus on text field "Word" not drawn
+
+click button "First"
+expect handled
+refresh
+expect text "Pressed First" is plain
+expect focus on text field "Word"
+
+press key tab
+expect focus on button "First"
+press key shift tab
+expect focus on text field "Word"
+refresh
+expect focus on text field "Word" drawn
+press key shift tab
+expect focus on button "Close"
+press key tab
+expect focus on text field "Word"
+
+press at 230 224
+release at 230 224
+refresh
+expect focus on text field "Word" not drawn

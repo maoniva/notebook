@@ -134,16 +134,17 @@ pub trait Leaf<A>: 'static {
 
     /// Takes an event of the platform's editing or its menu bar: the edit menu wanted, the paste control pressed, the
     /// selection drag's start and end, the keyboard caret float's start and end, and a menu bar item chosen. An open
-    /// overlay's first leaf is offered the edit menu and the paste control; every kind that no overlay settled is
-    /// offered to the leaf outside the overlays that the kit lends the host's text input, or would while no overlay
-    /// holds it.
+    /// overlay's leaf, when the overlay is one leaf, is offered the edit menu and the paste control; every kind that no
+    /// overlay settled is offered to the focused leaf of an open overlay of views that holds a text input document,
+    /// then to the leaf outside the overlays that the kit lends the host's text input, or would while no overlay holds
+    /// it.
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (event, context);
         EventOutcome::Ignored
     }
 
-    /// Whether, as an open overlay's, it settles every input event, so that what it does not take goes back to the
-    /// host and reaches nothing under it, as a dialog does.
+    /// Whether, as the one leaf of an open overlay, it settles every input event, so that what it does not take goes
+    /// back to the host and reaches nothing under it, as a dialog does.
     fn is_modal(&self) -> bool {
         false
     }

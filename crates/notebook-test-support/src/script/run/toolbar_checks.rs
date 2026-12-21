@@ -25,6 +25,7 @@ impl ScriptRun {
                 self.host.cover_app_area(state.area.covered, keyboard)?
             }
             ToolbarStep::PlatformSelects(selection) => self.host.select_by_platform(selection)?,
+            ToolbarStep::PlatformSendsSelectAll => self.host.select_all_by_platform()?,
             ToolbarStep::PlatformAsksForEditMenu { after_tap_in_place } => {
                 self.host.ask_for_edit_menu(after_tap_in_place)?
             }
