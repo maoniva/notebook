@@ -35,6 +35,22 @@ impl SceneLibrary {
     }
 }
 
+/// The library of a scene whose `library` or `controls` line gives `named` and whose `notebook` and `note` lines
+/// give `written`.
+pub fn named_or_written_library(
+    named: Option<SceneLibrary>,
+    written: WrittenNotebooks,
+) -> Result<SceneLibrary, String> {
+    match (named, written.names.is_empty()) {
+        (Some(library), true) => Ok(library),
+        (None, false) => Ok(SceneLibrary::Written(written)),
+        (None, true) => Err("the scene names no library".to_owned()),
+        (Some(_), false) => {
+            Err("the scene names a library and writes notes, and a script does one".to_owned())
+        }
+    }
+}
+
 pub fn read_library(values: &mut Values<'_>) -> Result<SceneLibrary, String> {
     let name = values.word("the name of a recipe, empty, or file and a saved file's name")?;
     if name.text == "empty" {

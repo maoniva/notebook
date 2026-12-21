@@ -19,7 +19,7 @@ mod steps_ahead;
 pub use hosts::HostKind;
 use hosts::read_hosts;
 pub use library::SceneLibrary;
-use library::{read_library, read_page};
+use library::{named_or_written_library, read_library, read_page};
 
 /// Everything a script sets before its first step.
 #[derive(Clone, Debug, PartialEq)]
@@ -285,21 +285,12 @@ impl SceneLines {
                 message: "a note holds at least one block".to_owned(),
             });
         }
-        let library = match (self.named_library, self.notebooks.is_empty()) {
-            (Some(library), true) => library,
-            (None, false) => SceneLibrary::Written(WrittenNotebooks {
-                names: self.notebooks,
-                notes: self.notes,
-            }),
-            (None, true) => return Err(missing("library")),
-            (Some(_), false) => {
-                return Err(Failure {
-                    line,
-                    message: "the scene names a library and writes notes, and a script does one"
-                        .to_owned(),
-                });
-            }
+        let written = WrittenNotebooks {
+            names: self.notebooks,
+            notes: self.notes,
         };
+        let library = named_or_written_library(self.named_library, written)
+            .map_err(|message| Failure { line, message })?;
         if self.devices.is_some() && matches!(library, SceneLibrary::SavedFile(_)) {
             return Err(Failure {
                 line,
