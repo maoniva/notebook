@@ -1,0 +1,29 @@
+# The app reads its dates in UTC until the platform's time zone changes while it runs: then the note list's rows and
+# the info sidebar's dates follow the new zone, New York's and then Tokyo's.
+note
+  body "Lunch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect list row "Lunch" reads "12:00 AM"
+expect button "Created" in group "Note Dates" reads "Jan 1, 12:00 AM"
+
+time zone America/New_York
+expect handled
+refresh
+expect list row "Lunch" reads "Dec 31, 2025"
+expect button "Created" in group "Note Dates" reads "Dec 31, 2025 at 7:00 PM"
+
+time zone Asia/Tokyo
+refresh
+expect list row "Lunch" reads "9:00 AM"
+expect button "Created" in group "Note Dates" reads "Jan 1, 9:00 AM"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

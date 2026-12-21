@@ -52,6 +52,28 @@ fn a_script_with_reduced_motion_is_not_driven() {
 }
 
 #[test]
+fn a_script_whose_scene_names_a_time_zone_is_not_driven() {
+    assert_eq!(
+        place_on_linux(&script(
+            "time zone Asia/Tokyo\nhost linux desktop",
+            "refresh"
+        )),
+        Ok(DrivenPlace::NotThisWindow)
+    );
+}
+
+#[test]
+fn a_script_that_changes_the_time_zone_is_not_driven() {
+    assert_eq!(
+        place_on_linux(&script(
+            "host linux desktop",
+            "refresh\ntime zone Asia/Tokyo"
+        )),
+        Ok(DrivenPlace::NotThisWindow)
+    );
+}
+
+#[test]
 fn a_script_with_a_step_only_the_test_host_takes_is_not_driven() {
     assert_eq!(
         place_on_linux(&script(

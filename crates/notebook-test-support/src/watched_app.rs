@@ -154,6 +154,12 @@ pub fn why_a_driven_window_does_not_run(
                 .to_owned(),
         );
     }
+    if state.preferences.time_zone != host_contract::TimeZoneOffsets::utc() {
+        return Some(
+            "the script's scene names a time zone, which this host's preferences do not set"
+                .to_owned(),
+        );
+    }
     test_host_step
         .map(|step| format!("the script's step \"{step}\" is one only the test host can take"))
 }

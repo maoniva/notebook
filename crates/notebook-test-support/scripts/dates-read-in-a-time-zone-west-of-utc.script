@@ -1,0 +1,44 @@
+# In New York, five hours west of UTC in winter, a note made at midnight UTC was made at 7 PM the day before, and one
+# edited at 6:30 AM UTC was edited at 1:30 AM. The note list, the info sidebar, Note Actions' Created and Edited, and
+# the calendar's marked day and today all read the day and hour in New York.
+note
+  body "Evening"
+note modified at 2026-01-01 06:30:00
+  body "Morning"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+time zone America/New_York
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect list row "Evening" reads "Dec 31, 2025"
+expect list row "Morning" reads "Dec 31, 2025"
+expect button "Created" in group "Note Dates" reads "Dec 31, 2025 at 8:00 PM"
+expect button "Edited" in group "Note Dates" reads "Jan 1, 1:30 AM"
+
+move pointer to menu button "Note Actions" in group "Note Dates"
+click menu button "Note Actions" in group "Note Dates"
+refresh
+expect menu item "Created" reads "Dec 31, 2025 at 8:00 PM"
+expect menu item "Edited" reads "Jan 1, 2026 at 1:30 AM"
+
+click menu item "Set Written Date"
+refresh
+expect calendar "Written Date" in menu button "Note Actions" reads "December 2025"
+expect day "31 December 2025" is marked, focused
+click button "Next Month"
+refresh
+expect day "1 January 2026" is on
+press key escape
+refresh
+click list row "Evening"
+refresh
+expect button "Created" in group 1 "Note Dates" reads "Dec 31, 2025 at 7:00 PM"
+expect button "Edited" in group 1 "Note Dates" reads "Dec 31, 2025 at 7:00 PM"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -475,6 +475,16 @@ fn a_scene_asks_for_reduced_motion_once() {
 }
 
 #[test]
+fn a_time_zone_with_no_zone_file_fails_the_script_and_names_the_zone() {
+    let text = format!("{SCENE}refresh\ntime zone Mars/Olympus_Mons\n");
+
+    assert_eq!(
+        failure_of("unknown-time-zone", &text),
+        "6: there is no time zone Mars/Olympus_Mons: /usr/share/zoneinfo/Mars/Olympus_Mons: No such file or directory (os error 2)"
+    );
+}
+
+#[test]
 fn a_script_that_counts_instructions_takes_its_steps_as_one_that_does_not() {
     let steps = "refresh\nscroll 3 lines up\nrefresh\nexpect viewport offset 5615\n";
     let counted_from_a_step = format!("{SCENE}count instructions from here\n{steps}");

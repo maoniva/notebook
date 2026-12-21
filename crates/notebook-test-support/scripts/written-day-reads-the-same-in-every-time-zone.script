@@ -1,0 +1,45 @@
+# A written day a person set is a day, not a time, so it reads the same in UTC, in New York and in Tokyo. The stored
+# note order places a note with no written day by its created day in UTC, so the order stays as it is in every zone,
+# though "Alpha", made at midnight UTC, was made on December 31 in New York.
+note
+  body "Alpha"
+note written 2025-12-31
+  body "Bravo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+click list row "Bravo"
+refresh
+expect list "Note List" holds list row "Bravo" marked, list row "Alpha"
+expect list row "Bravo" reads "Dec 31, 2025"
+expect list row "Alpha" reads "12:00 AM"
+expect button "Written" in group "Note Dates" reads "Dec 31, 2025"
+expect note 1 blocks body "Bravo"
+expect note 2 blocks body "Alpha"
+
+time zone America/New_York
+refresh
+expect list "Note List" holds list row "Bravo" marked, list row "Alpha"
+expect list row "Bravo" reads "Dec 31, 2025"
+expect list row "Alpha" reads "Dec 31, 2025"
+expect button "Written" in group "Note Dates" reads "Dec 31, 2025"
+expect note 1 blocks body "Bravo"
+expect note 2 blocks body "Alpha"
+
+time zone Asia/Tokyo
+refresh
+expect list "Note List" holds list row "Bravo" marked, list row "Alpha"
+expect list row "Bravo" reads "Dec 31, 2025"
+expect list row "Alpha" reads "9:00 AM"
+expect button "Written" in group "Note Dates" reads "Dec 31, 2025"
+expect note 1 blocks body "Bravo"
+expect note 2 blocks body "Alpha"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

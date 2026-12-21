@@ -14,7 +14,9 @@ use notebook_app::NotebookApp;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
-use crate::script::platform_steps::{change_appearance, press_platform_paste_control};
+use crate::script::platform_steps::{
+    change_appearance, change_time_zone, press_platform_paste_control,
+};
 
 use super::ScriptHost;
 
@@ -227,6 +229,13 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn change_appearance(&mut self, appearance: Appearance) -> Result<EventOutcome, String> {
         Ok(change_appearance(self, appearance))
+    }
+
+    fn change_time_zone(
+        &mut self,
+        time_zone: &host_contract::TimeZoneOffsets,
+    ) -> Result<EventOutcome, String> {
+        Ok(change_time_zone(self, time_zone))
     }
 
     fn set_window_growth(
