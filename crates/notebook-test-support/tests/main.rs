@@ -18,6 +18,7 @@ mod records_against_frame;
 mod runner;
 mod saving_while_a_pull_is_applied;
 mod scratch_folders;
+mod setting_lines;
 mod small_library;
 mod stored_images;
 mod support;

@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use drawing_skia::Image;
 use geometry::Point;
@@ -30,9 +30,8 @@ pub use instruction_counting::CountingStart;
 pub(in crate::script) use instruction_counting::counted_step;
 use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
-use setting_checks::store_setting_lines;
 pub use sync_checks::DeviceStart;
-use sync_checks::prepared_library;
+use sync_checks::made_library;
 
 mod block_checks;
 mod clipboard_checks;
@@ -476,28 +475,6 @@ pub(super) fn joined(values: impl Iterator<Item = impl ToString>) -> String {
         .map(|value| value.to_string())
         .collect::<Vec<_>>()
         .join(" ")
-}
-
-/// Makes the scene's library file at `path` for the one device, or for `device` of several, and stores the values its
-/// `setting` lines give it.
-fn made_library(
-    scene: &Scene,
-    save: Save,
-    path: &Path,
-    host: HostKind,
-    device: Option<DeviceStart<'_>>,
-) -> Result<Option<DeviceSync>, Failure> {
-    let device_name = device.as_ref().map(|device| device.name);
-    let file_to_copy = scene.library.file_to_copy();
-    let sync =
-        prepared_library(save, file_to_copy.as_deref(), path, device).map_err(|message| {
-            Failure {
-                line: scene.first_step_line,
-                message,
-            }
-        })?;
-    store_setting_lines(scene, device_name, host, path)?;
-    Ok(sync)
 }
 
 fn scene_library_content(scene: &Scene) -> Result<Save, Failure> {

@@ -10,7 +10,10 @@ use notebook_store::Save;
 use notebook_sync_contract::ToApp;
 
 use crate::generated_library::{copy_library_file, make_library_file};
+use crate::script::Failure;
+use crate::script::run::setting_checks::store_setting_lines;
 use crate::script::run::{DeviceSync, ScriptRun};
+use crate::script::scene::{HostKind, Scene};
 use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::BlockName;
 use crate::script::sync_steps::SyncStep;
@@ -238,11 +241,33 @@ pub struct DeviceStart<'a> {
     pub apart: bool,
 }
 
-/// Makes the library file at `path`: the scene's, `save`, for a run of one device, for the device that holds it
-/// first, which then starts a library and pushes it, and for a device that starts apart, which syncs nothing before
-/// its app launches; a new file, which joins the library and pulls it, for every other device. The scene's library is
-/// a copy of `file_to_copy` when there is one: the saved file it names, or its recipe's made once for the run.
-pub fn prepared_library(
+/// Makes the library file at `path` and stores in it the values the scene's `setting` lines give it.
+///
+/// The file is the scene's, `save`, for a run of one device, for the device that holds it first, which then starts a
+/// library and pushes it, and for a device that starts apart, which syncs nothing before its app launches; it is a new
+/// file, which joins the library and pulls it, for every other device. The scene's library is a copy of
+/// `SceneLibrary::file_to_copy` when there is one: the saved file it names, or its recipe's made once for the run.
+pub fn made_library(
+    scene: &Scene,
+    save: Save,
+    path: &Path,
+    host: HostKind,
+    device: Option<DeviceStart<'_>>,
+) -> Result<Option<DeviceSync>, Failure> {
+    let device_name = device.as_ref().map(|device| device.name);
+    let file_to_copy = scene.library.file_to_copy();
+    let sync =
+        prepared_library(save, file_to_copy.as_deref(), path, device).map_err(|message| {
+            Failure {
+                line: scene.first_step_line,
+                message,
+            }
+        })?;
+    store_setting_lines(scene, device_name, host, path)?;
+    Ok(sync)
+}
+
+fn prepared_library(
     save: Save,
     file_to_copy: Option<&Path>,
     path: &Path,
