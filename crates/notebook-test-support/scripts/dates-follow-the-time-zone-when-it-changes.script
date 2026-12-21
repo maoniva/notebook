@@ -22,6 +22,8 @@ expect button "Created" in group "Note Dates" reads "Dec 31, 2025 at 7:00 PM"
 move pointer to menu button "Note Actions" in group "Note Dates"
 click menu button "Note Actions" in group "Note Dates"
 refresh
+expect menu item "Created" reads "Dec 31, 2025 at 7:00 PM"
+expect menu item "Edited" reads "Dec 31, 2025 at 7:00 PM"
 click menu item "Set Written Date"
 refresh
 expect calendar "Written Date" reads "December 2025"
