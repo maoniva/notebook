@@ -26,6 +26,18 @@ pub const OVERLAY_LINES: u16 = 10;
 /// How tall each line of the overlay's scroll view is.
 pub const OVERLAY_LINE_HEIGHT: f32 = 20.0;
 
+const OVERLAY_LINE_NAMES: [&str; OVERLAY_LINES as usize] = [
+    "overlay line 1",
+    "overlay line 2",
+    "overlay line 3",
+    "overlay line 4",
+    "overlay line 5",
+    "overlay line 6",
+    "overlay line 7",
+    "overlay line 8",
+    "overlay line 9",
+    "overlay line 10",
+];
 const SCROLL_VIEW_HEIGHT: f32 = 100.0;
 const PANEL_PADDING: f32 = 10.0;
 const PANEL_CONTENT_WIDTH: f32 = OVERLAY_PANEL.size.width - PANEL_PADDING - PANEL_PADDING;
@@ -215,9 +227,11 @@ fn followed_while_hovered(
 
 fn scrolled_lines(scrolled: Reactive<f64>) -> View<ControlsAction> {
     let lines: Vec<View<ControlsAction>> = (1..=OVERLAY_LINES)
-        .map(|line| {
+        .zip(OVERLAY_LINE_NAMES)
+        .map(|(line, name)| {
             let words = format!("Line {line}");
             column((text(LABEL, words.clone()),))
+                .named(name)
                 .describe(Role::Text, words)
                 .style(Style {
                     height: Length::Fixed(OVERLAY_LINE_HEIGHT),

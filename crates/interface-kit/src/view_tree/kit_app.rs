@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use geometry::{Point, Rect, Size};
@@ -45,7 +46,7 @@ mod leaf_hover;
 mod overlay_events;
 mod overlay_views;
 
-use overlay_views::views_at;
+use overlay_views::{open_overlay_of_views, views_at};
 mod panes_fingers;
 mod readers;
 mod routing;
@@ -144,6 +145,7 @@ pub struct KitApp<M, V, A> {
     leaf_hold: Option<LeafHold<A>>,
     hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
     overlay_of_views_mounted: bool,
+    overlay_may_show_focus: Cell<bool>,
     held_press: Option<held_presses::HeldPress>,
     release_press: Option<held_presses::ReleasePress<A>>,
     text_input_taker: Option<leaf_events::TextInputTaker>,
@@ -222,6 +224,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             leaf_hold: None,
             hovered_leaf: None,
             overlay_of_views_mounted: false,
+            overlay_may_show_focus: Cell::new(false),
             held_press: None,
             release_press: None,
             text_input_taker: None,
@@ -257,9 +260,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             }
             return false;
         }
-        let stops = self.views_descriptions();
-        self.focus.keep_among(&DescribedControls::of(&stops));
-        self.focus.handle_key(key, &stops)
+        let described = self.checked_descriptions();
+        self.focus.keep_among(&DescribedControls::of(&described));
+        let overlay_stops = KeyboardFocus::moves_among_stops(key)
+            .then(|| self.describe_open_overlay_of_views())
+            .flatten();
+        self.focus
+            .handle_key(key, overlay_stops.as_ref().unwrap_or(&described))
     }
 
     fn route_key(&mut self, key: &KeyEvent) -> bool {
@@ -271,10 +278,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn route_key_to_views(&mut self, key: &KeyEvent) -> bool {
-        match self
-            .tree
-            .offer_key(self.focus.focused(), key, &mut self.requests)
-        {
+        let focused = self.focus.focused();
+        let taken_in_overlay = open_overlay_of_views(&self.tree, self.overlay_of_views_mounted)
+            .map_or(KeyTaken::NotHere, |overlay| {
+                overlay.offer_key(focused, key, &mut self.requests)
+            });
+        let taken = match taken_in_overlay {
+            KeyTaken::NotHere | KeyTaken::Ignored => {
+                self.tree.offer_key(focused, key, &mut self.requests)
+            }
+            _ => taken_in_overlay,
+        };
+        match taken {
             KeyTaken::ByFocused => {
                 self.focus.key_used();
                 true
@@ -308,6 +323,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .map_or(Theme::LIGHT, Theme::for_host);
         self.tree
             .show_focus(self.focus.focused(), self.focus.ring_shows(), &ring_theme);
+        self.show_focus_in_overlay_of_views(&ring_theme);
     }
 
     fn lay_out(&mut self, area: Size, scale: f32) {
