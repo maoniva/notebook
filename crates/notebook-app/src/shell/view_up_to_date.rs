@@ -27,11 +27,12 @@ impl NotebookShell {
         let brought_blocks = self.library.take_in_ready_replies();
         self.follow_written_save();
         self.give_empty_library_its_first_note();
-        if self.host_state.is_some()
-            && self.view.is_none()
-            && self.take_settings_of_notebook_shown()
-        {
-            self.layouts.clear();
+        if self.host_state.is_some() && self.view.is_none() {
+            let text_size_before = self.text_size();
+            self.take_settings_of_notebook_shown();
+            if self.text_size() != text_size_before {
+                self.layouts.clear();
+            }
         }
         let Some(state) = &self.host_state else {
             return brought_blocks;

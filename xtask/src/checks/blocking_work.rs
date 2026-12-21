@@ -4,7 +4,7 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{Path, UseTree};
 
-use crate::checks::{Check, Violation, dependency_place, line_violation};
+use crate::checks::{Check, Violation, dependency_place, how_chain_reaches, line_violation};
 use crate::workspace::Workspace;
 
 pub const CHECK: Check = Check {
@@ -72,11 +72,7 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
 
 fn dependency_violation(chain: &[String]) -> Violation {
     let (member, reached) = (&chain[0], &chain[chain.len() - 1]);
-    let how = if chain.len() == 2 {
-        format!("{member} depends on {reached}")
-    } else {
-        format!("{member} reaches {reached} through {}", chain.join(" -> "))
-    };
+    let how = how_chain_reaches(chain);
     Violation {
         place: dependency_place(member, reached),
         message: format!("rule {RULE}: {how}, which does blocking work; {WAY_OUT}"),

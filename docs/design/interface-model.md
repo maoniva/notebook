@@ -555,7 +555,9 @@ fields' since #784 (`docs/design/settings.md`, "How the settings reach the views
   The shell takes it at start, when the notebook at launch is known, at a switch of notebooks and after a change of
   the settings (`NotebookShell::follow_changed_settings`, which a remote change will call with #196), so an event
   that does none of these reads no setting. The value compares before it takes a new one.
-- `text size` is derived from it. The notebook view's leaf reads it as it draws, so a change of another setting, or
+- `text size` is derived from it. The notebook view's leaf reads it as it draws, which
+  only marks the leaf to be drawn again: the shell lays the blocks out at the settings it holds itself, which every
+  stamp copies here, so the two agree in each frame. So a change of another setting, or
   a switch to a notebook with the same text size, does not mark the leaf dirty for the text size.
 
 A derive of our own could write the stamping; `docs/open-questions/0017-a-derive-for-the-stamping.md` weighs it.

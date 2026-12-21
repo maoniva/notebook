@@ -1,5 +1,7 @@
 # A change of the text size draws again only the views that read it: the notebook view, and not the sidebars beside
 # it. A key that asks for a text size past the end of its range changes nothing, so it draws nothing again.
+# The text itself changes with its size here; that the view reads the size is shown by
+# text-size-kept-by-a-switch-of-notebooks-draws-nothing-again-for-it, whose notes draw no glyphs.
 notebook "Journal"
 note
   body "Milk"

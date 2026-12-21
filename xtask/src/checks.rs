@@ -103,6 +103,16 @@ pub fn dependency_place(from: &str, to: &str) -> String {
     format!("{from} -> {to}")
 }
 
+/// How the first crate of a chain of dependencies comes to depend on the last, for a failure's message.
+pub fn how_chain_reaches(chain: &[String]) -> String {
+    let (member, reached) = (&chain[0], &chain[chain.len() - 1]);
+    if chain.len() == 2 {
+        format!("{member} depends on {reached}")
+    } else {
+        format!("{member} reaches {reached} through {}", chain.join(" -> "))
+    }
+}
+
 /// A violation at one line of a file. The place is the file, which stays the same when unrelated lines move, and
 /// the message starts with the rule and the file and line.
 pub fn line_violation(rule: u8, path: &str, line: usize, problem: &str) -> Violation {

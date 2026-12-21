@@ -37,8 +37,8 @@ fn a_crate_kept_from_the_settings_that_depends_on_them_fails_though_they_lie_in_
         outcome.output,
         "layer-order: ok\n\
          no-settings | notebook-view -> notebook-settings | rule 30: notebook-view depends on \
-         notebook-settings; layers.toml lists it under no-settings, so it takes values notebook-app makes \
-         from the settings in effect\n\
+         notebook-settings; layers.toml lists notebook-view under no-settings, so it takes values notebook-app \
+         makes from the settings in effect\n\
          no-settings: 1 failure\n"
             .to_owned()
             + ALLOW_HINT
@@ -52,10 +52,32 @@ fn a_crate_kept_from_the_settings_whose_tests_depend_on_them_fails() {
         .dev_dependency("drawing", "notebook-settings")
         .check(&["no-settings"]);
 
-    assert!(
-        outcome
-            .output
-            .starts_with("no-settings | drawing -> notebook-settings | rule 30:")
+    assert_eq!(
+        outcome.output,
+        "no-settings | drawing -> notebook-settings | rule 30: drawing depends on \
+         notebook-settings; layers.toml lists drawing under no-settings, so it takes values notebook-app \
+         makes from the settings in effect\n\
+         no-settings: 1 failure\n"
+            .to_owned()
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_crate_kept_from_the_settings_that_reaches_them_through_another_crate_fails_naming_the_chain() {
+    let outcome = workspace_with_crates_kept_from_the_settings("no_settings_through_another")
+        .dependency("notebook-model", "notebook-settings")
+        .check(&["no-settings"]);
+
+    assert_eq!(
+        outcome.output,
+        "no-settings | notebook-view -> notebook-settings | rule 30: notebook-view reaches \
+         notebook-settings through notebook-view -> notebook-model -> notebook-settings; layers.toml lists notebook-view under no-settings, so it takes values notebook-app \
+         makes from the settings in effect\n\
+         no-settings: 1 failure\n"
+            .to_owned()
+            + ALLOW_HINT
     );
     assert!(!outcome.succeeded);
 }
@@ -71,8 +93,12 @@ fn a_crate_kept_from_the_settings_that_is_not_in_the_workspace_fails_the_layers_
         .layers(&layers)
         .check(&["layers-file"]);
 
-    assert!(outcome.output.starts_with(
-        "layers-file | notebook-drawing | rule 1: layers.toml lists notebook-drawing, which is not a"
-    ));
+    assert_eq!(
+        outcome.output,
+        "layers-file | notebook-drawing | rule 1: layers.toml lists notebook-drawing, which is not a crate of \
+         the workspace\nlayers-file: 1 failure\n"
+            .to_owned()
+            + ALLOW_HINT
+    );
     assert!(!outcome.succeeded);
 }
