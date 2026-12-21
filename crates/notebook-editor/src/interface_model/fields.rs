@@ -5,7 +5,6 @@ use super::{
     PlatformSelectionDrag, SidebarArrangement, ToolbarShowing, TypingFormat,
 };
 use crate::caret_movement::SelectionWithCaretGoal;
-use crate::text_size::TextSizeSteps;
 
 impl InterfaceModel {
     /// Every field of the model, read at once.
@@ -19,8 +18,6 @@ impl InterfaceModel {
             dragged_list_item,
             platform_selection_drag,
             keyboard_caret_float,
-            text_size,
-            text_size_steps,
             window_focused,
             open_sidebars,
             current_notebook,
@@ -40,8 +37,6 @@ impl InterfaceModel {
             dragged_list_item,
             platform_selection_drag,
             keyboard_caret_float,
-            text_size,
-            text_size_steps,
             window_focused,
             open_sidebars,
             current_notebook,
@@ -76,10 +71,6 @@ pub struct InterfaceFields<'a> {
     pub platform_selection_drag: &'a Option<PlatformSelectionDrag>,
     /// Whether the keyboard floats the caret.
     pub keyboard_caret_float: &'a bool,
-    /// The text size, in whole pixels.
-    pub text_size: &'a u16,
-    /// The text sizes the keys step through.
-    pub text_size_steps: &'a TextSizeSteps,
     /// Whether the window has the keyboard's focus.
     pub window_focused: &'a bool,
     /// Which sidebars are open.

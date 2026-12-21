@@ -326,3 +326,47 @@ fn the_library_value_of_a_kept_setting_is_its_device_value() {
         Some(number(700))
     );
 }
+
+#[test]
+fn where_no_notebook_is_open_the_librarys_value_is_in_effect() {
+    let settings = settings_of(
+        vec![synced(notebook_holder(1), "text_width", "", number(900), 1)],
+        vec![device(
+            SettingsHolder::Library,
+            "text_size",
+            SettingValue::Number(40),
+        )],
+        &[],
+    );
+    let in_effect = settings.in_effect_in(None);
+    assert_eq!(in_effect.text_size, 32);
+    assert_eq!(in_effect.text_width, 544);
+}
+
+#[test]
+fn a_holder_holds_a_value_of_its_own_only_where_it_may_and_not_once_cleared() {
+    let settings = settings_of(
+        vec![
+            synced(notebook_holder(1), "text_width", "", number(900), 1),
+            synced(notebook_holder(2), "text_width", "", None, 2),
+        ],
+        vec![device(
+            notebook_holder(1),
+            "appearance_mode",
+            SettingValue::Text("light".to_owned()),
+        )],
+        &[],
+    );
+    let text_width = &notebook_settings::TEXT_WIDTH;
+    assert!(settings.holds_value(notebook_holder(1), text_width));
+    assert!(!settings.holds_value(notebook_holder(2), text_width));
+    assert!(!settings.holds_value(SettingsHolder::Library, text_width));
+    assert!(!settings.holds_value(notebook_holder(1), &notebook_settings::APPEARANCE_MODE));
+}
+
+#[test]
+fn a_setting_of_whole_numbers_between_two_ends_gives_its_range() {
+    assert_eq!(TEXT_SIZE.number_range(), Some(10..=32));
+    assert_eq!(FONT.number_range(), None);
+    assert_eq!(notebook_settings::FONT_WEIGHT.number_range(), None);
+}

@@ -1,5 +1,6 @@
 use notebook_editing::{LoadedRun, Patch};
 use notebook_model::{BlockId, ListNumbering, NoteId, Selection};
+use notebook_settings::Settings;
 
 use super::ReadFirst;
 use crate::caret_movement::CaretBlock;
@@ -20,6 +21,8 @@ pub trait LoadedNotebook {
     fn step_to_redo(&self) -> StepPatch<'_>;
     /// The reads already made for the action being applied.
     fn reads_made(&self) -> &[ReadFirst];
+    /// The settings the open library holds, once it holds them.
+    fn settings(&self) -> Option<&Settings>;
     /// An id for a block the action makes.
     fn new_block_id(&mut self) -> BlockId;
     /// An id for a note the action makes.

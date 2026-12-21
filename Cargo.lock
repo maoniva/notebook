@@ -1500,6 +1500,7 @@ dependencies = [
  "host-contract",
  "notebook-editing",
  "notebook-model",
+ "notebook-settings",
  "notebook-view",
  "text-layout",
 ]
