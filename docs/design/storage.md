@@ -1308,8 +1308,8 @@ waits on the storage thread except by choice (ADR 0008).
 
 The requests are: open a library file, open one only to read it, read the window's place, read the settings, read the
 sidebars, read the choices, the launch read, read blocks forward or backward from a block, read a note, read around a
-place in a note, read the deleted notes of a notebook, search, save, apply a remote change, and close. Part work is not a request: it comes on the same channel from the
-crate of a file part ("File parts and part work").
+place in a note, read the deleted notes of a notebook, search, save, apply a remote change, and close. Part work
+is not a request: it comes on the same channel from the crate of a file part ("File parts and part work").
 
 The caller's end, `Storage`, sends without waiting and gives the next reply either without waiting (`try_reply`,
 `None` when none has come) or by waiting for it (`wait_for_reply`). It can be given a function to call each time a
@@ -1348,7 +1348,8 @@ Only one connection writes, so a `TRUNCATE` checkpoint never waits for a reader.
 The launch read lays out in a text layout environment, and the text size is part of it, so the app needs the saved
 size before it can ask for the launch read. It asks for the settings right after opening the file, without waiting:
 `ReadSettings`, every row of the three tables of settings, tens of rows. The library's device value `text_size` is the
-size, unless the current notebook holds its own; with neither, the app uses its default.
+size the launch read is asked at, or the app's default when there is none. A notebook that holds a value of its own is
+laid out at that once the launch read is in.
 
 ### When the app waits
 

@@ -52,7 +52,8 @@ pub use window_focus::WindowFocus;
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
 /// The entry **Interface model** of `GLOSSARY.md` lists what it holds, from the selection to the search text. The
-/// settings, the text size among them, are the open library's. It changes only when an action is applied, through [`InterfaceModel::apply`].
+/// settings, the text size among them, are the open library's. It changes only when an action is applied, through
+/// [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
     selection: Option<SelectionWithCaretGoal>,

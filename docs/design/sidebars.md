@@ -658,8 +658,8 @@ least size and growing it", "What no scroller takes reaches the app", and the ro
 ## What joins the interface model
 
 Each is a field of `InterfaceModel` in `notebook-editor`, private as the others are, changed only by `apply`
-(ADR 0014). The shell follows a changed field so: it compares the model before and
-after an action. The ticket that adds a field adds it to the glossary's **Interface model**.
+(ADR 0014). The shell follows a changed field by comparing the model before and after an action. The ticket that adds a
+field adds it to the glossary's **Interface model**.
 
 | Field | Type | What it holds | Changed by | The shell follows a change by |
 |---|---|---|---|---|
