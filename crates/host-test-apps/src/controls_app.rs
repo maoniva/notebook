@@ -65,6 +65,8 @@ pub enum ControlsAction {
     Animation(AnimationAction),
     /// The store page's form opens, or closes, dropping its store.
     ToggleForm,
+    /// The form page's text field "Name" holds this text after an edit.
+    NameEdited(String),
     /// The form page's row "Nickname" shows, or hides.
     ToggleNickname,
     /// The form page's choice "Size" chose its segment of this index.
@@ -184,7 +186,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         },
         bar: BarPageValues::new(model.bar),
         overlay: OverlayPageValues::new(model.overlay),
-        form: FormPageValues::new(model.form),
+        form: FormPageValues::new(&model.form),
     }
 }
 
@@ -221,7 +223,7 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.overlay.stamp(model.overlay);
             values.marked_row.set(model.marked_row);
         }
-        ControlsPage::Form => values.form.stamp(model.form),
+        ControlsPage::Form => values.form.stamp(&model.form),
     }
 }
 
@@ -256,6 +258,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         }
         ControlsAction::Animation(action) => model.animation = model.animation.apply(action),
         ControlsAction::ToggleForm => model.form_open = !model.form_open,
+        ControlsAction::NameEdited(name) => model.form.name = name,
         ControlsAction::ToggleNickname => model.form.nickname_shown = !model.form.nickname_shown,
         ControlsAction::SizeChosen(index) => model.form.size_chosen = index,
         ControlsAction::ColourChosen(index) => model.form.colour_chosen = index,
