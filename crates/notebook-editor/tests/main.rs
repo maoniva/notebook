@@ -8,6 +8,7 @@ mod kinds;
 mod list_drag_place;
 mod list_dragging;
 mod pointer_selecting;
+mod setting_changes;
 mod sidebars;
 mod text_size_keys;
 mod typing;

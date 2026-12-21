@@ -53,6 +53,7 @@ fn a_press_over_characters_sets_the_selection_ends_the_undo_step_and_shows_no_to
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             asks: vec![Ask::TellTextInput(TextInputChange::Selection)],
         })
     );
@@ -128,6 +129,7 @@ fn a_right_click_press_puts_the_caret_there_and_shows_the_toolbar() {
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             asks: vec![Ask::TellTextInput(TextInputChange::Selection)],
         })
     );
@@ -178,6 +180,7 @@ fn a_drag_moves_the_selection_ends_the_undo_step_and_asks_nothing() {
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             ..Applied::default()
         })
     );
@@ -282,6 +285,7 @@ fn a_list_item_dropped_where_it_started_only_ends_the_undo_step_and_is_not_taken
         Ok(Applied {
             taken: false,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             asks: Vec::new(),
         })
     );

@@ -224,7 +224,7 @@ impl NotebookShell {
         let text = input.text();
         let start = range.start.0.min(text.len());
         let end = range.end.0.min(text.len());
-        let line_break_width = Typography::at_text_size(self.model.text_size()).line_break_width;
+        let line_break_width = Typography::at_text_size(self.text_size.in_effect).line_break_width;
         text[start..end]
             .char_indices()
             .filter_map(|(byte, character)| {

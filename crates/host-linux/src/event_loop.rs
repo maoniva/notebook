@@ -13,6 +13,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
 use super::file_key_store::FileKeyStore;
+use super::time_zone_files::TimeZoneFiles;
 use super::timed_parts::AFTER_EVENTS;
 use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{WheelDelta, WindowHost};
@@ -133,6 +134,7 @@ impl<A: App> DesktopLoop<A> {
             host.use_key_store(Box::new(FileKeyStore::in_data_folder(data_folder.clone())));
         }
         host.set_appearance(appearance(window.theme()), self.now());
+        host.read_time_zone_from(TimeZoneFiles::platform(), self.now());
         if let Some(place) = place_at_open {
             host.opened_at(place);
         }

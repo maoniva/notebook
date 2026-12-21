@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use crate::in_effect::{APPEARANCE_MODE_NAMES, FONT_NAMES, NOTE_DATE_SHOWN_NAMES};
 
 /// How far a setting's value travels.
@@ -54,6 +56,16 @@ impl Setting {
     #[must_use]
     pub const fn notebook_may_hold(&self) -> bool {
         self.notebook_may_hold
+    }
+
+    /// The lowest and the highest value of a setting whose values are the whole numbers between them, such as the
+    /// text size's 10 to 32; `None` for one that offers names, a few numbers or a date pattern.
+    #[must_use]
+    pub const fn number_range(&self) -> Option<RangeInclusive<i64>> {
+        match self.range {
+            SettingRange::Between { lowest, highest } => Some(RangeInclusive::new(lowest, highest)),
+            SettingRange::Named(_) | SettingRange::Offered(_) | SettingRange::DatePattern => None,
+        }
     }
 }
 

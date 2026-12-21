@@ -19,6 +19,7 @@ mod fallback_preferences;
 mod first_use;
 mod frame_log;
 mod key_store_check;
+mod offset_changes;
 mod platform_clipboard;
 mod platform_input;
 mod platform_key_store;
@@ -27,6 +28,8 @@ mod thread_working_time;
 mod warm_up;
 /// The offsets from UTC a compiled zone file of the platform's gives, from 1970 to 2100.
 pub mod zone_file;
+/// The offsets from UTC from 1970 to 2100 of a zone the platform answers one time at a time, as Apple's does.
+pub mod zone_walk;
 
 pub use fallback_preferences::fallback_preferences;
 pub use first_use::{FirstUse, FirstUseArrangement};

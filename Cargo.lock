@@ -856,6 +856,7 @@ dependencies = [
 name = "host-apple"
 version = "0.0.0"
 dependencies = [
+ "block2",
  "drawing",
  "drawing-skia",
  "geometry",
@@ -1499,6 +1500,7 @@ dependencies = [
  "host-contract",
  "notebook-editing",
  "notebook-model",
+ "notebook-settings",
  "notebook-view",
  "text-layout",
 ]

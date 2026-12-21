@@ -1,7 +1,8 @@
 //! What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, and how it draws.
 //!
-//! Drawing is on the graphics card onto a Metal layer ([`LayerDrawing`]). The data folder is here too, and the key
-//! store in the keychain ([`SyncedKeychain`]) with, on the Mac, whether the app is signed to reach it.
+//! Drawing is on the graphics card onto a Metal layer ([`LayerDrawing`]). The data folder is here too, the key
+//! store in the keychain ([`SyncedKeychain`]) with, on the Mac, whether the app is signed to reach it, and the
+//! offsets of the system's time zone.
 //!
 //! [`ScrollerHost`] is built on every platform, so that both hosts' rules are tested on Linux; the parts that talk to
 //! Apple's libraries are built for macOS and iOS alone.
@@ -19,6 +20,8 @@ mod pasteboard_types;
 mod scroller_host;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod synced_keychain;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod system_time_zone;
 mod utf16_document;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod wake_timer;
@@ -47,6 +50,8 @@ pub use scroller_host::{
 };
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use synced_keychain::SyncedKeychain;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub use system_time_zone::{system_time_zone_offsets, watch_system_time_zone};
 pub use utf16_document::{MarkedText, ParagraphLines, Utf16Clause};
 pub use utf16_document::{Utf16Document, Utf16Range, Utf16Rect};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
