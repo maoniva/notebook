@@ -3,9 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use host_contract::{
-    Appearance, HostEventKind, HostTime, TimeZoneOffsetChange, TimeZoneOffsets,
-};
+use host_contract::{Appearance, HostEventKind, HostTime, TimeZoneOffsetChange, TimeZoneOffsets};
 use host_linux::{SurfaceSize, TimeZoneFiles, WindowHost};
 use host_test_apps::RecordingApp;
 
@@ -52,8 +50,16 @@ fn files(tz_variable: Option<&str>, local_time_file: PathBuf) -> TimeZoneFiles {
 
 fn assert_is_new_york(offsets: &TimeZoneOffsets) {
     assert_eq!(offsets.first_offset_seconds, EASTERN_STANDARD);
-    assert!(offsets.changes.contains(&SUMMER_TIME_STARTS_IN_NEW_YORK_IN_2026));
-    assert!(offsets.changes.contains(&SUMMER_TIME_ENDS_IN_NEW_YORK_IN_2026));
+    assert!(
+        offsets
+            .changes
+            .contains(&SUMMER_TIME_STARTS_IN_NEW_YORK_IN_2026)
+    );
+    assert!(
+        offsets
+            .changes
+            .contains(&SUMMER_TIME_ENDS_IN_NEW_YORK_IN_2026)
+    );
 }
 
 fn japan() -> TimeZoneOffsets {
@@ -74,8 +80,14 @@ fn with_no_tz_variable_the_local_time_file_gives_the_zone_with_its_summer_time()
 fn a_tz_variable_naming_a_zone_reads_it_from_the_zone_folder_over_the_local_time_file() {
     let local_time_file = zone_folder().join("America-New_York");
 
-    assert_eq!(files(Some("Asia-Tokyo"), local_time_file.clone()).time_zone(), japan());
-    assert_eq!(files(Some(":Asia-Tokyo"), local_time_file).time_zone(), japan());
+    assert_eq!(
+        files(Some("Asia-Tokyo"), local_time_file.clone()).time_zone(),
+        japan()
+    );
+    assert_eq!(
+        files(Some(":Asia-Tokyo"), local_time_file).time_zone(),
+        japan()
+    );
 }
 
 #[test]
@@ -93,8 +105,14 @@ fn a_zone_that_does_not_read_is_utc() {
     let not_a_zone_file = folder.join("not-a-zone-file");
     fs::write(&not_a_zone_file, b"Europe/Paris\n").unwrap();
 
-    assert_eq!(files(None, folder.join("missing")).time_zone(), TimeZoneOffsets::utc());
-    assert_eq!(files(None, not_a_zone_file.clone()).time_zone(), TimeZoneOffsets::utc());
+    assert_eq!(
+        files(None, folder.join("missing")).time_zone(),
+        TimeZoneOffsets::utc()
+    );
+    assert_eq!(
+        files(None, not_a_zone_file.clone()).time_zone(),
+        TimeZoneOffsets::utc()
+    );
     assert_eq!(
         files(Some("No-Such_Zone"), not_a_zone_file).time_zone(),
         TimeZoneOffsets::utc()
