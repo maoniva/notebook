@@ -60,6 +60,8 @@ struct LayersFileText {
     #[serde(default)]
     blocking_work: Vec<String>,
     #[serde(default)]
+    no_settings: Vec<String>,
+    #[serde(default)]
     screen_crates: Vec<String>,
 }
 
@@ -86,6 +88,8 @@ pub struct Layers {
     pub no_blocking_work: Vec<String>,
     /// The crates that do blocking work: storage, files and the network.
     pub blocking_work: Vec<String>,
+    /// The crates given values made from the settings, which never depend on `notebook-settings`.
+    pub no_settings: Vec<String>,
     /// The crates of screen code, which keep a handle only in their own scope.
     pub screen_crates: Vec<String>,
     numbered: Vec<(u32, Vec<String>)>,
@@ -122,6 +126,7 @@ impl Layers {
             sync_engine: file.sync_engine,
             no_blocking_work: file.no_blocking_work,
             blocking_work: file.blocking_work,
+            no_settings: file.no_settings,
             screen_crates: file.screen_crates,
             numbered,
         })

@@ -15,6 +15,7 @@ mod layers_file;
 mod library_versions;
 mod lint_markers;
 mod named_dependencies;
+mod no_settings;
 mod not_yet_rows;
 mod part_timing_switch;
 mod platform_checks;
@@ -94,6 +95,7 @@ pub const ALL: &[Check] = &[
     not_yet_rows::CHECK,
     handle_escapes::CHECK,
     blocking_work::CHECK,
+    no_settings::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

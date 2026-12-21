@@ -1,24 +1,15 @@
 use host_contract::{HostRequest, HostState, HostTime};
 use notebook_drawing::{DEFAULT_TEXT_SIZE, caret_rect_in_viewport};
 use notebook_model::NotebookId;
-use notebook_settings::{SettingChange, SettingsDeviceFacts, SettingsPlatform};
+use notebook_settings::{SettingChange, SettingsDeviceFacts, SettingsInEffect, SettingsPlatform};
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
 
-#[derive(Clone, Copy, Debug)]
-pub(super) struct ShellTextSize {
-    pub(super) in_effect: u16,
-    pub(super) chosen_body_text_size: Option<u16>,
-}
-
-impl Default for ShellTextSize {
-    fn default() -> Self {
-        Self {
-            in_effect: DEFAULT_TEXT_SIZE,
-            chosen_body_text_size: None,
-        }
-    }
+#[derive(Clone, Debug, Default)]
+pub(super) struct ShellSettings {
+    in_effect: Option<SettingsInEffect>,
+    chosen_body_text_size: Option<u16>,
 }
 
 impl NotebookShell {
@@ -47,8 +38,15 @@ impl NotebookShell {
     ///
     /// A frame shows text as glyphs, so this is how a script sees which size the person chose.
     #[must_use]
-    pub const fn text_size(&self) -> u16 {
-        self.text_size.in_effect
+    pub fn text_size(&self) -> u16 {
+        self.settings
+            .in_effect
+            .as_ref()
+            .map_or(DEFAULT_TEXT_SIZE, |settings| settings.text_size)
+    }
+
+    pub(crate) const fn settings_in_effect(&self) -> Option<&SettingsInEffect> {
+        self.settings.in_effect.as_ref()
     }
 
     /// Reads `body_text_size` as the platform's size of body text, which a library or notebook with no text size of
@@ -58,7 +56,7 @@ impl NotebookShell {
     /// A script is written at the text size its literals were worked out at, so this is how it keeps them whatever
     /// the platform's size.
     pub const fn with_default_text_size(&mut self, body_text_size: u16) {
-        self.text_size.chosen_body_text_size = Some(body_text_size);
+        self.settings.chosen_body_text_size = Some(body_text_size);
     }
 
     pub(super) fn hold_settings_at_start(&mut self, state: &HostState) {
@@ -66,18 +64,33 @@ impl NotebookShell {
         self.library.hold_settings(SettingsDeviceFacts {
             settings_platform: SETTINGS_PLATFORM_OF_EVERY_HOST,
             body_text_size: self
-                .text_size
+                .settings
                 .chosen_body_text_size
                 .unwrap_or(state.preferences.body_text_size),
         });
-        self.text_size.in_effect = self.text_size_in_effect(None);
+        self.take_settings_in_effect(None);
     }
 
-    pub(super) fn text_size_in_effect(&self, notebook: Option<NotebookId>) -> u16 {
-        let Some(settings) = self.library.settings() else {
-            return self.text_size.in_effect;
-        };
-        settings.in_effect_in(notebook).text_size
+    pub(super) fn text_size_in(&self, notebook: NotebookId) -> u16 {
+        self.library.settings().map_or_else(
+            || self.text_size(),
+            |settings| settings.in_effect(notebook).text_size,
+        )
+    }
+
+    pub(super) fn take_settings_in_effect(&mut self, notebook: Option<NotebookId>) -> bool {
+        let text_size_before = self.text_size();
+        if let Some(settings) = self.library.settings() {
+            self.settings.in_effect = Some(settings.in_effect_in(notebook));
+        }
+        self.text_size() != text_size_before
+    }
+
+    pub(super) fn follow_changed_settings(&mut self, kept: Option<ViewportAnchor>) {
+        if self.take_settings_in_effect(self.model.current_notebook()) {
+            self.lay_out_anew(kept);
+            self.report_own_change(false);
+        }
     }
 
     pub(super) fn change_settings(
@@ -94,23 +107,15 @@ impl NotebookShell {
         }
         self.ask_for_the_save_wake();
         self.requests.push(HostRequest::Frame);
-        let text_size = self.text_size_in_effect(self.model.current_notebook());
-        if text_size != self.text_size.in_effect {
-            self.text_size.in_effect = text_size;
-            self.lay_out_anew(kept);
-            self.report_own_change(false);
-        }
+        self.follow_changed_settings(kept);
     }
 
-    pub(super) fn take_text_size_of_notebook_shown(&mut self) -> bool {
+    pub(super) fn take_settings_of_notebook_shown(&mut self) -> bool {
         let shown = self
             .model
             .current_notebook()
             .or_else(|| self.library.notebook().map(|notebook| notebook.id));
-        let text_size = self.text_size_in_effect(shown);
-        let differs = text_size != self.text_size.in_effect;
-        self.text_size.in_effect = text_size;
-        differs
+        self.take_settings_in_effect(shown)
     }
 
     pub(super) fn lay_out_anew(&mut self, kept: Option<ViewportAnchor>) {

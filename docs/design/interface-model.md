@@ -547,6 +547,17 @@ and written again after every event and before every frame. That writing is the 
   when they differ (#596). A value nothing in the tree reads asks for no frame. The app's views read them, as the
   sidebars' do; the notebook view's leaf reads the shell (`docs/not-yet.md`, "The interface kit").
 
+The settings in effect in the current notebook are not in the model, and are values in the root's scope beside its
+fields' since #784 (`docs/design/settings.md`, "How the settings reach the views"). `notebook-app`'s
+`notebook_app/settings_values.rs` makes and stamps them, called by the same two functions as the model's fields:
+
+- `settings in effect` is the `SettingsInEffect` the shell last took, `None` until the library's settings are held.
+  The shell takes it at start, when the notebook at launch is known, at a switch of notebooks and after a change of
+  the settings (`NotebookShell::follow_changed_settings`, which a remote change will call with #196), so an event
+  that does none of these reads no setting. The value compares before it takes a new one.
+- `text size` is derived from it. The notebook view's leaf reads it as it draws, so a change of another setting, or
+  a switch to a notebook with the same text size, does not mark the leaf dirty for the text size.
+
 A derive of our own could write the stamping; `docs/open-questions/0017-a-derive-for-the-stamping.md` weighs it.
 
 ## The step before drawing
@@ -755,8 +766,8 @@ Built in Phase 4.1 (#783), after `docs/design/settings.md`, "How a change flows"
   `SettingChange` they name, and `ChangeTextSize` gives one of `text_size` (the table of named actions above). `apply`
   gives them back in `Applied::setting_changes`, beside the content changes, and none is an undo step.
 - **The app makes them.** `notebook-app` makes each on the open library at the action's time, which saves a settled
-  one as an edit is saved, and reads the text size in effect in the current notebook (`Settings::in_effect`) again.
-  When it differs, the notebook view is laid out anew, keeping the caret's block or the viewport anchor in place, as
+  one as an edit is saved, and takes the settings in effect in the current notebook (`Settings::in_effect_in`) again.
+  When the text size differs, the notebook view is laid out anew, keeping the caret's block or the viewport anchor in place, as
   a change of the text size did before.
 - **The text size the app lays out at** is the shell's, the one in effect in the current notebook: taken when the
   settings are held at start, again before the first layout once the read at launch names the notebook, and for the

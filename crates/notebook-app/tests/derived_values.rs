@@ -14,6 +14,7 @@ use crate::support::{
     open_small_library_with,
 };
 
+const TEXT_SIZE: &str = "text size";
 const NOTE_ROWS: &str = "note rows";
 const NOTE_LIST_LOOK: &str = "note list look";
 const NOTES_SIDEBAR_LOOK: &str = "notes sidebar look";
@@ -305,4 +306,27 @@ fn answer_the_clipboard(host: &mut TestHost<NotebookApp>) {
     for id in host.unanswered_services().to_vec() {
         host.answer_service(id, ServiceResult::ClipboardChecked(true));
     }
+}
+
+#[test]
+fn the_text_size_runs_again_only_when_a_setting_in_effect_changes_counted_by_the_app_as_no_frame_shows_it()
+ {
+    let (mut host, _library_folder) = open_with_the_notes_sidebar();
+    let control = Modifiers::NONE.with(ModifierKey::Control);
+    let runs_at_the_start = host.app().derived_value_runs(TEXT_SIZE);
+
+    type_key(&mut host, "n", Modifiers::NONE);
+    type_key(&mut host, "0", control);
+    let runs_after_keys_that_change_no_setting = host.app().derived_value_runs(TEXT_SIZE);
+    type_key(&mut host, "=", control);
+
+    assert_eq!(
+        (
+            runs_at_the_start,
+            runs_after_keys_that_change_no_setting,
+            host.app().derived_value_runs(TEXT_SIZE),
+            host.app().text_size()
+        ),
+        (Some(1), Some(1), Some(2), 18)
+    );
 }

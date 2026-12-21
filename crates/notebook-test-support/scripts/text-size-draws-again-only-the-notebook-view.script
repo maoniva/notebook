@@ -1,0 +1,28 @@
+# A change of the text size draws again only the views that read it: the notebook view, and not the sidebars beside
+# it. A key that asks for a text size past the end of its range changes nothing, so it draws nothing again.
+notebook "Journal"
+note
+  body "Milk"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+default text size 31
+sidebars at first launch of the app
+
+refresh
+wait 1000 ms
+refresh
+expect text size 31
+
+press keys for larger text size
+refresh
+expect text size 32
+expect drawn again notebook view
+
+press keys for larger text size
+expect text size 32
+force frame
+expect nothing drawn again
+
+wait 1000 ms
+refresh
