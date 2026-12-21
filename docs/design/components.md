@@ -196,8 +196,8 @@ own result. It holds exactly what its view shows.
   of its own over the whole app area, drawn in a group of its own above everything (`LayerKind::Overlay`), described
   after the tree inside the control its opener is described in, and its leaves are told to close once `shown` turns
   false; it is dropped once they are still. A view may own several overlays, such as a button's menu and the dialog one
-  of its items opens; of those open, the last in the order the view declares them lies on top and is
-  offered events. The kit offers a one-leaf overlay's leaf, such as a menu's, a dialog's or a calendar's, pointers,
+  of its items opens; of those open, the last in the order the view declares them lies on top and is offered
+  events. The kit offers a one-leaf overlay's leaf, such as a menu's, a dialog's or a calendar's, pointers,
   keys, scrolls, text commands and the platform's edit menu and paste control; any other event, such as a menu bar item
   chosen, a drag of the platform's selection handles or the keyboard's caret floating, goes past it to what is under it
   (`docs/not-yet.md`). An overlay whose own view is not a leaf is an overlay of views (#757): while it is the topmost
@@ -216,8 +216,8 @@ own result. It holds exactly what its view shows.
   input document has the focus, wherever it lies among the views, the kit lends the host that document and offers it
   text commands and the platform's events first; what it does not take goes to the tree as before (#796). Escape that
   none of its views takes, and a press outside it, do not shut it yet (`docs/not-yet.md`). A menu or a calendar passes
-  on what it does not take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is modal: of
-  the events it is offered, it hands back to the host only a key that types text, for the host's text input,
+  on what it does not take, such as Backspace or a paste, so the views and the shell under it may act on it
+  (`docs/not-yet.md`). A dialog is modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
   and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the
   control it names; a view that describes itself, such as the
   info sidebar's Note Actions button since #565, has its overlays described inside its own control. While an overlay
@@ -1005,7 +1005,8 @@ to give it back.
 ## The kit's views
 
 A text leaf, buttons and rows, a scroll view (ADR 0015), a scrolled list of rows by key, a text field, a menu, a
-dialog, a calendar, panes panned between, side panels, an animation and a platform view slot. Each is described here
+dialog, a calendar, a form with its choice and menu row, panes panned between, side panels, an animation and a
+platform view slot. Each is described here
 by the ticket that builds it.
 
 - **The text** (#327): one line of a property's words in a `TextLook`, its paragraph style and its ink, measured by
@@ -1489,8 +1490,21 @@ A wheel or a trackpad over the scrim still scrolls the notebook on a host that o
 
 ## The form
 
-A form lays out titled groups of rows (`docs/design/settings.md`, "What the interface kit gains"). As built (#753) it is
-four functions on the kit's views, in `form.rs`:
+A form lays out titled groups of rows (`docs/design/settings.md`, "What the interface kit gains"). It and the views made
+for its rows are functions on the kit's views. A row holds any view; the kit makes three for it, each under its own
+heading below:
+
+| The row's value | Its view |
+|---|---|
+| One of two to four | `choice` |
+| One of more than four | `menu_row`, a button that opens the kit's menu |
+| Words a person types, which can be refused | `text_field_marked`, the kit's text field with a problem |
+
+The choice and the menu row do not keep the value they show: the app does, handing it in as a property and changing it
+by the action they send. The marked text field keeps its own text, which starts empty, and sends its edits to the app;
+it is handed only its problem, so it cannot show a stored value yet (`docs/not-yet.md`).
+
+The form itself, as built (#753), is four functions in `form.rs`:
 
 - `form(groups)`, the groups one below another, as wide as it is given.
 - `form_group(title, rows)`, its title in the secondary ink and the words' type, `form_side_room` below the group's top
@@ -1514,8 +1528,10 @@ and Tab visits each in turn, as anywhere else. The titles and labels name views,
 two rows labelled alike in one app would share a control's id.
 
 The `ControlsApp` page `form` shows it, and the scripts `form-wraps-a-wide-view-below-its-label`,
-`form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. A marked
-field comes with the ticket after it.
+`form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. The page holds
+one of each of the views below too, and `form-with-one-of-each-under-a-mouse` and `form-with-one-of-each-with-a-finger`
+(#198) compare the whole page in a narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the
+choice and the menu row.
 
 ### The choice
 
@@ -1563,8 +1579,9 @@ key of the item chosen into the row's action.
 - **Its own state.** Whether the menu is open, and by what, is a value of the kit's in the row's scope, which the
   button's press and keys and the menu's closing set as an action to a store does (`Sent::ToStore`), so the row's user
   keeps only the value chosen. The builders `on_press_sent` and `on_keys_sent`, which `on_press` and `on_keys` call
-  with an action, take a `Sent`, so a view of the kit can set its own state. Where the button lies comes from the layout: a view of the kit can ask the layout to
-  write its place in the app area into a value (`View::placed_into`), which the menu reads as it opens.
+  with an action, take a `Sent`, so a view of the kit can set its own state. Where the button lies comes from the
+  layout: a view of the kit can ask the layout to write its place in the app area into a value (`View::placed_into`),
+  which the menu reads as it opens.
 - **Described** as a `MenuButton` labelled by the row's label and named by the row's name, with the chosen value's words
   as its value, and `Expanded` while its menu is open; it is one Tab stop.
 

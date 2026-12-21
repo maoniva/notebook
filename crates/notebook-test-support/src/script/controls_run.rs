@@ -6,17 +6,19 @@ use host_contract::{
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
     ScrollPhase, Scrolling, ServiceRequest, ServiceResult, TextCommand,
 };
-use host_test::TestHost;
+use host_test::{TestHost, draw_image};
 use host_test_apps::{ControlsApp, ControlsPage};
 use interface_kit::DescribesControls;
 use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
+use stored_images::{DrawnOn, StoredImages};
 
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
 use crate::script::frame_checks::{
-    check_actions_applied, check_layer_groups_covering, said_drawn_again,
+    check_actions_applied, check_layer_groups_covering, compare_with_stored_image,
+    no_frame_to_compare, said_drawn_again,
 };
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
@@ -34,10 +36,11 @@ use crate::script::touch_steps::{Finger, TouchStep};
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
 /// It takes the steps a page of controls has: the screen, time, the app area, the mouse at a point or on a control,
-/// the wheel, keys, fingers, the haptics asked for, and what the app describes. The steps about notes fail. The reactive values' time limit reads a
-/// stopped clock, so a slow machine does not fail a script.
+/// the wheel, keys, fingers, the haptics asked for, what the app describes, and a frame's stored image. The steps
+/// about notes fail. The reactive values' time limit reads a stopped clock, so a slow machine does not fail a script.
 pub struct ControlsRun {
     host: TestHost<ControlsApp>,
+    stored_images: StoredImages,
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
     clipboard: Option<ClipboardContent>,
@@ -47,7 +50,12 @@ pub struct ControlsRun {
 
 impl ControlsRun {
     /// Starts the test app on the scene's page under `host`.
-    pub fn start(scene: &Scene, page: ControlsPage, host: HostKind) -> Self {
+    pub fn start(
+        scene: &Scene,
+        page: ControlsPage,
+        host: HostKind,
+        stored_images: &StoredImages,
+    ) -> Self {
         set_value_checks(scene.counting_start.check_switch());
         let state = scene.host_state(host);
         let host = scene
@@ -55,6 +63,7 @@ impl ControlsRun {
             .launch(|| TestHost::new(ControlsApp::new(page), state));
         let mut run = Self {
             host,
+            stored_images: stored_images.clone(),
             last_refresh_drew: None,
             last_outcome: None,
             clipboard: None,
@@ -208,6 +217,7 @@ impl ControlsRun {
                     None => Err("expected a refresh, but the script has not refreshed".to_owned()),
                 }
             }
+            Expectation::FrameLike(name) => self.check_frame_like(name),
             Expectation::DrawnIn(expected) => check_drawn_in(
                 self.host.last_frame(),
                 self.host.state().preferences.appearance,
@@ -246,6 +256,19 @@ impl ControlsRun {
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
             _ => Err(not_on_a_page()),
         }
+    }
+
+    fn check_frame_like(&self, name: &str) -> Result<(), String> {
+        let frame = self
+            .host
+            .last_frame()
+            .ok_or_else(|| no_frame_to_compare(name))?;
+        compare_with_stored_image(
+            &self.stored_images,
+            name,
+            draw_image(frame),
+            DrawnOn::Processor,
+        )
     }
 
     fn check_actions_applied(&self, expected: &[String]) -> Result<(), String> {
