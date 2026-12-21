@@ -32,6 +32,7 @@ mod note_list_values;
 mod notebook_view_leaf;
 mod notes_sidebar_values;
 mod readers;
+mod settings_values;
 mod sidebar_chrome;
 mod sidebar_views;
 mod stamping;
@@ -46,6 +47,7 @@ type SharedShell = Rc<RefCell<NotebookShell>>;
 #[derive(Clone, Copy, Debug)]
 struct RootValues {
     interface: InterfaceValues,
+    settings: settings_values::SettingsValues,
     notes_sidebar: notes_sidebar_values::NotesSidebarValues,
     note_list: note_list_values::NoteListValues,
     marked_note_row: Reactive<Option<u64>>,
@@ -104,6 +106,7 @@ enum AppNews {
 fn make_values(shell: &SharedShell) -> RootValues {
     let note_list_offset = shell.borrow_mut().keep_note_list_offset();
     let interface = make_interface_values(shell.borrow().interface_model());
+    let settings = settings_values::SettingsValues::of(&shell.borrow());
     let search_asked_again =
         Reactive::new("search asked again", shell.borrow().search_asked_again());
     let waiting = SearchRequestWaiting::default();
@@ -120,6 +123,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let note_list = note_list_values::NoteListValues::of(shell, interface.search_text, host, strip);
     RootValues {
         interface,
+        settings,
         notes_sidebar: notes_sidebar_values::NotesSidebarValues::of(shell, note_list, host, strip),
         note_list,
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
@@ -151,7 +155,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             },
         ),
         toolbar,
-        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell, host),
+        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell, host, settings),
         covered_top: covered_top_value::CoveredTopValue::of(host),
         new_note_control: new_note_control_view::NewNoteControlValues::of(&shell.borrow()),
     }

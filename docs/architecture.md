@@ -382,6 +382,10 @@ the sync engine.
     feature, which turns the switch on for every crate in the build. So no shipped build times a part, and with the
     switch off `time_part`, `time_part_and_its_steps` and `time_step` only call the part or the step. That no crate
     but these five has a feature that turns it on is left to review.
+30. A crate `layers.toml` lists under `no-settings`, `notebook-drawing`, `notebook-view` and `interface-kit`, never
+    depends on `notebook-settings`, directly or through another crate, in its tests too, though the layers would allow it. `notebook-app` turns the
+    settings in effect into the values those crates are given (`docs/design/settings.md`, "How the settings reach
+    the views").
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
