@@ -2,6 +2,7 @@ use geometry::Point;
 use host_contract::{HostEvent, HostEventKind, PointerKind, PointerPhase};
 
 use crate::animation::Animated;
+use crate::theme::Theme;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::node::{Node, reaches_every_scroll_view};
 use crate::view_tree::view::Drag;
@@ -40,7 +41,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         views_at(&self.tree, self.overlay_of_views_mounted, point)
     }
 
-    fn open_overlay_of_views(&self) -> Option<&Node<A>> {
+    pub(super) fn open_overlay_of_views(&self) -> Option<&Node<A>> {
         open_overlay_of_views(&self.tree, self.overlay_of_views_mounted)
     }
 
@@ -98,6 +99,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             (&self.tree, overlay)
         };
         first.offer_to_scrollers(event) || then.offer_to_scrollers(event)
+    }
+
+    pub(super) fn show_focus_in_overlay_of_views(&self, ring_theme: &Theme) {
+        let focused = self.focus.focused();
+        let may_be_in_overlay = self.focus.is_off_main_and_start();
+        if !may_be_in_overlay && !self.overlay_may_show_focus.get() {
+            return;
+        }
+        if let Some(overlay) = self.open_overlay_of_views() {
+            overlay.show_focus(focused, self.focus.ring_shows(), ring_theme);
+            self.overlay_may_show_focus.set(may_be_in_overlay);
+        }
     }
 
     pub(super) fn drag_at(&self, point: Point) -> Option<&Drag<A>> {

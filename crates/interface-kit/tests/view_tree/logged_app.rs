@@ -35,6 +35,10 @@ impl Log {
     pub const fn len(&self) -> usize {
         self.0.len()
     }
+
+    pub fn holds(&self, logged: &Logged) -> bool {
+        self.0.contains(logged)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
