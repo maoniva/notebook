@@ -1504,6 +1504,8 @@ The owner's library holds real notes, so a change to the tables upgrades a file 
   `notebook_save(2, 3)` writes them, closed so its log is empty, then `VACUUM`ed. The version 4 file was made that
   way from a file of version 5 with `saved_window_places` dropped, and its tables hash to version 4's line in the
   test that guards the number.
+  `version-15-with-a-saved-text-size.sqlite` is the version 15 file with a row in `saved_text_size` of 19. Scripts
+  open copies of these files, too (`docs/design/scripts.md`, `library file <name>`).
 
 ### Phase 2's upgrade steps
 
