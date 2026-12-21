@@ -14,6 +14,7 @@ use host_contract::{
 };
 
 use super::linux;
+use super::time_zone_files::TimeZoneFiles;
 use crate::timed_parts::TYPE_OVER_SELECTION;
 use part_timing::time_part;
 
@@ -83,6 +84,7 @@ pub struct WindowHost<A: App> {
     window_changes: Vec<WindowChange>,
     pub(crate) placing: WindowPlacing,
     thread_wakes: Arc<ThreadWakes>,
+    time_zone_files: Option<TimeZoneFiles>,
 }
 
 impl<A: App> WindowHost<A> {
@@ -129,6 +131,7 @@ impl<A: App> WindowHost<A> {
             window_changes: Vec::new(),
             placing: WindowPlacing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
+            time_zone_files: None,
         };
         offer_thread_working_time_to_time_limit();
         host.app.wake_from_threads_with(host.thread_wakes.waker());
@@ -240,7 +243,27 @@ impl<A: App> WindowHost<A> {
         if appearance == self.state.preferences.appearance {
             return;
         }
-        self.state.preferences = fallback_preferences(appearance);
+        self.state.preferences.appearance = appearance;
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
+    }
+
+    /// Reads the person's time zone from `time_zone_files` and sends the state when the zone differs from the one the
+    /// app has. The host reads it again each time the window gains the keyboard's focus, and sends a changed zone
+    /// before the focus. A host never told where to read gives UTC.
+    pub fn read_time_zone_from(&mut self, time_zone_files: TimeZoneFiles, now: HostTime) {
+        self.time_zone_files = Some(time_zone_files);
+        self.read_time_zone(now);
+    }
+
+    fn read_time_zone(&mut self, now: HostTime) {
+        let Some(time_zone_files) = &self.time_zone_files else {
+            return;
+        };
+        let time_zone = time_zone_files.read_time_zone();
+        if time_zone == self.state.preferences.time_zone {
+            return;
+        }
+        self.state.preferences.time_zone = time_zone;
         self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
     }
 
@@ -418,8 +441,12 @@ impl<A: App> WindowHost<A> {
         self.deliver(now, HostEventKind::ServiceReply { id, result })
     }
 
-    /// Tells the app the window gained or lost the keyboard's focus.
+    /// Tells the app the window gained or lost the keyboard's focus. On gaining it, the host first reads the time
+    /// zone again, and sends the state when the zone changed ([`Self::read_time_zone_from`]).
     pub fn set_focus(&mut self, focused: bool, now: HostTime) -> EventOutcome {
+        if focused {
+            self.read_time_zone(now);
+        }
         self.deliver(now, HostEventKind::WindowFocus(focused))
     }
 
