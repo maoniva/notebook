@@ -1,0 +1,40 @@
+# The form page's text field "Name" is marked while it is empty or holds the word "Nobody", which its page refuses:
+# described with its problem, and drawn with its hairline in the destructive colour. Typing a name into the
+# empty field clears the problem, and with it the mark, from its description and its hairline, and so does Backspace in
+# the word refused.
+controls form
+host linux desktop
+app area 600 by 400
+
+refresh
+expect text field "Name" reads ""
+expect text field "Name" has problem "A name is needed."
+expect drawn in 384 56 1 by 1 stroke destructive 384 42 200 by 28 width 1
+
+click text field "Name"
+type "Nobody"
+refresh
+expect text field "Name" reads "Nobody"
+expect text field "Name" has problem "Nobody is not a name."
+expect drawn in 384 56 1 by 1 stroke destructive 384 42 200 by 28 width 1
+
+press key backspace
+refresh
+expect text field "Name" reads "Nobod"
+expect text field "Name" has no problem
+expect drawn in 384 56 1 by 1 stroke row edge 384 42 200 by 28 width 1
+
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+refresh
+expect text field "Name" has problem "A name is needed."
+expect drawn in 384 56 1 by 1 stroke destructive 384 42 200 by 28 width 1
+
+type "Ada"
+refresh
+expect text field "Name" reads "Ada"
+expect text field "Name" has no problem
+expect drawn in 384 56 1 by 1 stroke row edge 384 42 200 by 28 width 1
