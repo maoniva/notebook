@@ -34,7 +34,7 @@ pub fn press_platform_paste_control(
 
 /// Changes the platform's appearance, as the person does in the platform's settings.
 pub fn change_appearance(host: &mut TestHost<NotebookApp>, appearance: Appearance) -> EventOutcome {
-    let mut state = host.state();
+    let mut state = host.state().clone();
     state.preferences.appearance = appearance;
     host.set_state(state)
 }

@@ -112,7 +112,7 @@ impl<A: App> ScrollerHost<A> {
             return;
         }
         self.state.abilities.window_growth = growth;
-        self.deliver(now, HostEventKind::StateChanged(self.state));
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
     }
 
     /// Passes the app scrolling input that no scroll view of the platform's took, such as a sideways swipe over a

@@ -11,8 +11,9 @@ impl NotebookShell {
         };
         let seen_height = self
             .host_state
-            .map_or(0, |state| self.height_seen_above_keyboard(state));
-        let covered_top = self.host_state.map_or(0, |state| {
+            .clone()
+            .map_or(0, |state| self.height_seen_above_keyboard(&state));
+        let covered_top = self.host_state.as_ref().map_or(0, |state| {
             u64::from(whole_pixels_covering(state.area.covered.top))
         });
         let Some(view) = self.view.as_mut() else {
@@ -33,7 +34,7 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn follow_keyboard(&mut self, before: Option<HostState>, state: HostState) {
+    pub(super) fn follow_keyboard(&mut self, before: Option<&HostState>, state: &HostState) {
         if before.map(|before| before.area.keyboard) == Some(state.area.keyboard) {
             return;
         }
@@ -64,7 +65,7 @@ impl NotebookShell {
         }
     }
 
-    fn caret_under_keyboard(&mut self, state: Option<HostState>) -> bool {
+    fn caret_under_keyboard(&mut self, state: Option<&HostState>) -> bool {
         let Some(state) = state.filter(|state| state.area.keyboard.is_some()) else {
             return false;
         };
@@ -84,7 +85,7 @@ impl NotebookShell {
         })
     }
 
-    fn height_seen_above_keyboard(&mut self, state: HostState) -> u64 {
+    fn height_seen_above_keyboard(&mut self, state: &HostState) -> u64 {
         let viewport_height = u64::from(self.viewport_height());
         state.area.keyboard.map_or(viewport_height, |keyboard| {
             let keyboard_top = u64::try_from(whole_pixels_at_most(keyboard.origin.y)).unwrap_or(0);
@@ -112,13 +113,13 @@ const fn caret_below_height_seen_above_keyboard(
     caret_bottom > viewport_offset + seen_height
 }
 
-fn keyboard_covered_height(state: HostState) -> f32 {
+fn keyboard_covered_height(state: &HostState) -> f32 {
     state
         .area
         .keyboard
         .map_or(0.0, |keyboard| state.area.size.height - keyboard.origin.y)
 }
 
-fn keyboard_rose(before: Option<HostState>, state: HostState) -> bool {
+fn keyboard_rose(before: Option<&HostState>, state: &HostState) -> bool {
     before.is_none_or(|before| keyboard_covered_height(state) > keyboard_covered_height(before))
 }

@@ -58,6 +58,7 @@ fn hosting<A: App>(app: A) -> ScrollerHost<A> {
                 caret_blink_interval: Some(Duration::from_millis(500)),
                 reduce_motion: false,
                 body_text_size: 13,
+                time_zone: host_contract::TimeZoneOffsets::utc(),
             },
             window_focused: false,
         },

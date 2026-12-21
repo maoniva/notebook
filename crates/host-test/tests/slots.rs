@@ -37,7 +37,7 @@ impl App for SlotGiver {
     }
 
     fn draw_frame(&mut self, _: FrameRequest) -> Frame {
-        let state = self.state.unwrap();
+        let state = self.state.as_ref().unwrap();
         let fill = DisplayItem::FillRect {
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 10.0)),
             colour: Colour::WHITE,

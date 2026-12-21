@@ -65,11 +65,11 @@ use views_held::ViewsHeld;
 pub type Layouts = TaffyTree<Size>;
 
 /// What a view set up after the app started is given when the kit mounts it: the frame's values, the time, and the host's state.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Mounting {
     pub frame: FrameValues,
     pub time: HostTime,
-    pub host_state: Option<HostState>,
+    pub host_state: Option<Rc<HostState>>,
 }
 
 /// The kit's side of one mounted view, kept between frames.
@@ -122,6 +122,7 @@ pub struct Node<A> {
     layout_children: Vec<NodeId>,
     rect: Rect,
     drawn_place: Point,
+    placed_into: Option<Reactive<Rect>>,
     visit_timing: VisitTiming,
     kept_branch: Option<Box<KeptBranch>>,
     _scope_owners: Vec<ScopeOwner>,
@@ -311,6 +312,7 @@ impl<A: Clone + 'static> Node<A> {
             layout_children: Vec::new(),
             rect: Rect::default(),
             drawn_place: Point::default(),
+            placed_into: view.placed_into,
             visit_timing: view.visit_timing,
             kept_branch: keeps_branch.then(KeptBranch::boxed),
             _scope_owners: view.scope_owners,

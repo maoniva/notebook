@@ -86,7 +86,7 @@ impl ScriptHaptics {
 
     /// Checks that the haptics asked for since the last check are `expected`, or none at all when `state` says the
     /// host plays no haptics, since such a host gets no request.
-    pub fn check(&mut self, expected: &[PlayedHaptic], state: HostState) -> Result<(), String> {
+    pub fn check(&mut self, expected: &[PlayedHaptic], state: &HostState) -> Result<(), String> {
         let plays_haptics = state.abilities.haptics == Haptics::Played;
         let asked = std::mem::take(&mut self.asked);
         let expected = if plays_haptics { expected } else { &[] };

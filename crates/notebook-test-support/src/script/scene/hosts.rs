@@ -15,7 +15,7 @@ pub enum HostKind {
 }
 
 impl HostKind {
-    pub const fn state(self, size: Size) -> HostState {
+    pub fn state(self, size: Size) -> HostState {
         match self {
             Self::LinuxDesktop => linux_desktop_state(size),
             Self::MacosDesktop => macos_desktop_state(size),

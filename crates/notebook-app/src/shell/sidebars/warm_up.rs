@@ -233,7 +233,7 @@ impl NotebookShell {
     ///
     /// The kit's app draws the frame at the view's time, and [`Self::finish_warm_up_view`] then puts the shell back.
     pub fn set_up_warm_up_view(&mut self, number: usize) -> Option<WarmUpView> {
-        let state = self.host_state?;
+        let state = &self.host_state.clone()?;
         let (sidebar, slide, into_the_slide, shown) =
             if let Some(&(sidebar, slide, into_the_slide)) = VIEWS.get(number) {
                 (sidebar, slide, into_the_slide, None)
@@ -279,8 +279,8 @@ impl NotebookShell {
     /// back as it was before [`Self::set_up_warm_up_view`].
     pub fn finish_warm_up_view(&mut self, view: WarmUpView, display_list: &mut DisplayList) {
         let WarmUpView { shown, kept, .. } = view;
-        if let (Some(state), Some(Shown::ControlLook(look))) = (self.host_state, shown) {
-            self.draw_control_look(look, state, display_list);
+        if let (Some(state), Some(Shown::ControlLook(look))) = (self.host_state.clone(), shown) {
+            self.draw_control_look(look, &state, display_list);
         }
         self.sidebars = kept.sidebars;
         if let Some((panels, moment)) = self.sidebars.started_side_panels().zip(kept.side_panels) {
@@ -345,7 +345,7 @@ impl NotebookShell {
     fn draw_control_look(
         &mut self,
         look: ControlLook,
-        state: HostState,
+        state: &HostState,
         display_list: &mut DisplayList,
     ) {
         match look {

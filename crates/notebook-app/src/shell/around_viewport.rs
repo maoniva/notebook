@@ -72,9 +72,11 @@ impl NotebookShell {
     }
 
     fn lay_out_nearest_viewport(&mut self, amount: usize) -> usize {
-        let (Some(state), Some(view), Some(mut stretch)) =
-            (self.host_state, self.view.as_ref(), self.laid_out_stretch())
-        else {
+        let (Some(state), Some(view), Some(mut stretch)) = (
+            self.host_state.as_ref(),
+            self.view.as_ref(),
+            self.laid_out_stretch(),
+        ) else {
             return 0;
         };
         let (mut above, mut below) = laid_out_reach(view);

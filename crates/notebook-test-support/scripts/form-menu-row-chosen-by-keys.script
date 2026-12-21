@@ -1,0 +1,54 @@
+# With the focus on the form page's menu row "Colour", Down opens its menu with the first item highlighted, not the
+# chosen one, as any menu a key opens does, and the keys move among its items and choose one; Return, Space and Up open
+# it too. The menu takes no focus, which stays on the
+# row, and the words below the form read back the value chosen. Escape closes the menu and leaves the value as it was.
+controls form
+host linux desktop
+app area 600 by 400
+
+refresh
+press key shift tab
+expect focus on menu button "Colour"
+
+press key down
+expect handled
+refresh
+expect menu button "Colour" is focused, expanded
+expect menu item "Red" is focused
+press key down
+press key down
+expect menu item "Yellow" is focused
+press key return
+refresh
+expect no menu "Colour"
+expect menu button "Colour" reads "Yellow"
+expect text "Colour Yellow" is plain
+expect focus on menu button "Colour"
+
+press key return
+refresh
+expect menu item "Red" is focused
+press key end
+expect menu item "Purple" is focused
+press key " "
+refresh
+expect no menu "Colour"
+expect text "Colour Purple" is plain
+
+press key " "
+refresh
+expect menu item "Purple" is on
+expect menu item "Red" is focused
+press key escape
+refresh
+expect no menu "Colour"
+expect menu button "Colour" is focused
+expect text "Colour Purple" is plain
+expect focus on menu button "Colour"
+
+press key up
+refresh
+expect menu item "Red" is focused
+press key escape
+refresh
+expect no menu "Colour"

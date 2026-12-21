@@ -1,6 +1,10 @@
 use host_contract::{HostRequest, HostState, HostTime};
 use notebook_drawing::{DEFAULT_TEXT_SIZE, TEXT_SIZES, caret_rect_in_viewport};
 use notebook_editor::InterfaceModel;
+use notebook_model::SettingValue;
+use notebook_settings::{
+    SettingChange, SettingsDeviceFacts, SettingsHolder, SettingsPlatform, TEXT_SIZE,
+};
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
@@ -47,22 +51,39 @@ impl NotebookShell {
         self.model = InterfaceModel::new(nearest, text_size_steps(nearest));
     }
 
-    pub(super) fn default_text_size_on(&self, state: HostState) -> u16 {
+    pub(super) fn default_text_size_on(&self, state: &HostState) -> u16 {
         self.chosen_default_text_size
             .unwrap_or_else(|| nearest_text_size(u32::from(state.preferences.body_text_size)))
     }
 
     pub(super) fn text_size_at_start(&mut self, default_text_size: u16) -> u16 {
         self.library.wait_for_replies();
-        self.library
-            .text_size()
-            .map_or(default_text_size, nearest_text_size)
+        self.library.hold_settings(SettingsDeviceFacts {
+            settings_platform: SETTINGS_PLATFORM_OF_EVERY_HOST,
+            body_text_size: default_text_size,
+        });
+        let library_text_size = self
+            .library
+            .settings()
+            .and_then(|settings| settings.library_value(&TEXT_SIZE));
+        match library_text_size {
+            Some(SettingValue::Number(text_size)) => u32::try_from(text_size)
+                .ok()
+                .filter(|text_size| *text_size > 0)
+                .map_or(default_text_size, nearest_text_size),
+            _ => default_text_size,
+        }
     }
 
     pub(super) fn follow_text_size(&mut self, kept: Option<ViewportAnchor>, time: HostTime) {
         let text_size = self.model.text_size();
-        self.library
-            .change_text_size(u32::from(text_size), self.wall_time(time));
+        let change = SettingChange::Set {
+            holder: SettingsHolder::Library,
+            setting: &TEXT_SIZE,
+            value: SettingValue::Number(i64::from(text_size)),
+            settled: true,
+        };
+        self.library.change_setting(change, self.wall_time(time));
         self.ask_for_the_save_wake();
         self.lay_out_anew(kept);
         self.requests.push(HostRequest::Frame);
@@ -85,7 +106,7 @@ impl NotebookShell {
                 view,
                 &self.layouts,
                 selection.head,
-                self.picture(self.host_state?),
+                self.picture(self.host_state.as_ref()?),
             )?;
             Some(selection.head.block)
         });
@@ -93,6 +114,8 @@ impl NotebookShell {
         caret_block_place.or_else(|| view.viewport_anchor())
     }
 }
+
+const SETTINGS_PLATFORM_OF_EVERY_HOST: SettingsPlatform = SettingsPlatform::new("any");
 
 fn nearest_text_size(saved: u32) -> u16 {
     TEXT_SIZES
