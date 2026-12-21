@@ -18,6 +18,7 @@ mod event_loop;
 mod file_key_store;
 mod key_store_check;
 mod linux;
+mod time_zone_files;
 mod timed_parts;
 mod window_drawing;
 mod window_host;
@@ -37,6 +38,7 @@ pub use event_loop::run;
 pub use file_key_store::FileKeyStore;
 pub use key_store_check::check_key_store;
 pub use linux::{cache_folder, data_folder, emoji_font};
+pub use time_zone_files::TimeZoneFiles;
 pub use window_host::{
     InputMethodEvent, InputMethodRequest, InputMethodState, KeyPress, MOST_SURROUNDING_TEXT_BYTES,
     SurfaceSize, SurroundingText, WheelDelta, WindowChange, WindowHost, surrounding_text,
