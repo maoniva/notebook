@@ -180,7 +180,7 @@ fn the_first_leaf_of_an_overlay_of_views_takes_no_text_input_without_the_focus()
     type_through_the_text_input(&mut app, "Milk");
     app.handle_event(at(10, EDIT_MENU_WANTED));
     let select_all = app.handle_event(at(20, HostEventKind::TextCommand(TextCommand::SelectAll)));
-    click(&mut app, 10.0, 10.0, 30);
+    click(&mut app, 30, 10.0, 10.0);
 
     assert_eq!(type_through_the_text_input(&mut app, "Figs"), "Figs");
     assert_eq!(select_all, EventOutcome::Ignored);
@@ -190,7 +190,7 @@ fn the_first_leaf_of_an_overlay_of_views_takes_no_text_input_without_the_focus()
 #[test]
 fn the_focused_field_of_an_overlay_of_views_takes_text_commands_and_platform_events_first() {
     let mut app = started_page();
-    click(&mut app, 10.0, 10.0, 10);
+    click(&mut app, 10, 10.0, 10.0);
     app.handle_event(at(20, HostEventKind::TextCommand(TextCommand::SelectAll)));
     app.handle_event(at(30, EDIT_MENU_WANTED));
     app.handle_event(at(
@@ -210,8 +210,8 @@ fn the_focused_field_of_an_overlay_of_views_takes_text_commands_and_platform_eve
 #[test]
 fn a_press_on_a_button_of_an_overlay_of_views_leaves_the_focus_in_its_field() {
     let mut app = started_page();
-    click(&mut app, 10.0, 10.0, 10);
-    click(&mut app, 10.0, 30.0, 20);
+    click(&mut app, 10, 10.0, 10.0);
+    click(&mut app, 20, 10.0, 30.0);
 
     assert_eq!(focused(&app), vec![ControlId::new("overlay field", 0)]);
     assert_eq!(logged(&app), "Pressed(\"press\")");

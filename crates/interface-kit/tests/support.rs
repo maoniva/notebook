@@ -44,13 +44,13 @@ pub fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
 /// A press and a release of the mouse at a point, a millisecond apart, and the frame after them.
 pub fn click<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static>(
     app: &mut KitApp<M, V, A>,
+    millis: u64,
     x: f32,
     y: f32,
-    time: u64,
 ) {
-    mouse_at(app, time, PointerPhase::Down, x, y);
-    mouse_at(app, time + 1, PointerPhase::Up, x, y);
-    app.draw_frame(crate::view_tree::frame_at(time + 2));
+    mouse_at(app, millis, PointerPhase::Down, x, y);
+    mouse_at(app, millis + 1, PointerPhase::Up, x, y);
+    app.draw_frame(crate::view_tree::frame_at(millis + 2));
 }
 
 pub fn mouse_at<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static>(

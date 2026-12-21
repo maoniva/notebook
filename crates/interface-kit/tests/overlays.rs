@@ -215,7 +215,7 @@ fn menu_rect(app: &KitApp<Model, Values, Action>) -> Rect {
 #[test]
 fn a_menu_opened_from_a_row_reads_the_row_s_handles_inside_the_row() {
     let mut app = started();
-    click(&mut app, 30.0, 105.0, 10);
+    click(&mut app, 10, 30.0, 105.0);
 
     assert_eq!(
         menus_described(&app),
@@ -227,10 +227,10 @@ fn a_menu_opened_from_a_row_reads_the_row_s_handles_inside_the_row() {
 #[test]
 fn a_menu_is_offered_every_event_first_and_sends_its_choice_and_its_closing() {
     let mut app = started();
-    click(&mut app, 30.0, 55.0, 10);
+    click(&mut app, 10, 30.0, 55.0);
     let rect = menu_rect(&app);
 
-    click(&mut app, rect.origin.x + 20.0, rect.origin.y + 50.0, 400);
+    click(&mut app, 400, rect.origin.x + 20.0, rect.origin.y + 50.0);
 
     assert_eq!(menus_described(&app), Vec::new());
     assert_eq!(described(&app, Role::Text), vec!["Chose [2]".to_owned()]);
@@ -239,9 +239,9 @@ fn a_menu_is_offered_every_event_first_and_sends_its_choice_and_its_closing() {
 #[test]
 fn a_press_outside_a_menu_closes_it_and_reaches_nothing_under_it() {
     let mut app = started();
-    click(&mut app, 30.0, 55.0, 10);
+    click(&mut app, 10, 30.0, 55.0);
 
-    click(&mut app, REMOVE + 10.0, 10.0, 400);
+    click(&mut app, 400, REMOVE + 10.0, 10.0);
 
     assert_eq!(menus_described(&app), Vec::new());
     assert_eq!(
@@ -253,7 +253,7 @@ fn a_press_outside_a_menu_closes_it_and_reaches_nothing_under_it() {
 #[test]
 fn dropping_the_row_drops_the_menu_opened_from_it_with_no_dead_read() {
     let mut app = started();
-    click(&mut app, 30.0, 55.0, 10);
+    click(&mut app, 10, 30.0, 55.0);
     assert_eq!(
         menus_described(&app),
         vec![("First".to_owned(), Some(ControlId::new("item", 1)))]

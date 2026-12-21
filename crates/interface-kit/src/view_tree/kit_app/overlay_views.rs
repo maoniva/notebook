@@ -5,6 +5,7 @@ use host_contract::{HostEvent, HostEventKind, PointerKind, PointerPhase};
 
 use crate::animation::Animated;
 use crate::describing::ControlId;
+use crate::keyboard_focus::KeyboardFocus;
 use crate::theme::Theme;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf::Leaf;
@@ -18,6 +19,21 @@ pub fn open_overlay_of_views<A: Clone + 'static>(
 ) -> Option<&Node<A>> {
     if overlay_of_views_mounted {
         tree.open_overlay_of_views()
+    } else {
+        None
+    }
+}
+
+/// The open overlay of views in `tree` when the control `focused` may be in it, which spares looking through its views
+/// while the focus is on the main control or the one focused at start.
+pub fn overlay_of_views_that_may_hold<'tree, A: Clone + 'static>(
+    tree: &'tree Node<A>,
+    overlay_of_views_mounted: bool,
+    focus: &KeyboardFocus,
+    focused: ControlId,
+) -> Option<&'tree Node<A>> {
+    if focus.may_be_in_an_overlay(focused) {
+        open_overlay_of_views(tree, overlay_of_views_mounted)
     } else {
         None
     }
@@ -53,10 +69,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         &self,
         focused: ControlId,
     ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        if !self.focus.may_be_in_an_overlay(focused) {
-            return None;
-        }
-        self.open_overlay_of_views()?.focused_leaf(focused)
+        overlay_of_views_that_may_hold(
+            &self.tree,
+            self.overlay_of_views_mounted,
+            &self.focus,
+            focused,
+        )?
+        .focused_leaf(focused)
     }
 
     pub(super) fn press_of_path_is_over(
