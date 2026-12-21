@@ -1,5 +1,7 @@
+use std::rc::Rc;
+
 use geometry::{Point, Rect, Size};
-use host_contract::{HostRequest, HostState};
+use host_contract::{AppArea, HostRequest, HostState};
 use reactive_values::{Readable, set_up_in_scope_for_kit};
 use taffy::NodeId;
 
@@ -13,7 +15,7 @@ use crate::view_tree::node::{Layouts, Mounting, Node};
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
 /// the device pixels' scale, the host's state, once the host has started the app, and whether a view around it is out
 /// of the person's reach.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ParentPlace {
     pub origin: Point,
     pub in_layer: Point,
@@ -25,9 +27,9 @@ pub struct ParentPlace {
 }
 
 /// The host's state, once the host has started the app, and how many times it has changed, which tells two apart.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct HostStateSeen {
-    state: Option<HostState>,
+    state: Option<Rc<HostState>>,
     changes: u64,
 }
 
@@ -38,23 +40,32 @@ impl PartialEq for HostStateSeen {
 }
 
 impl HostStateSeen {
-    pub const fn state(&self) -> Option<HostState> {
-        self.state
+    pub fn state(&self) -> Option<&HostState> {
+        self.state.as_deref()
     }
 
-    pub const fn follow(&mut self, state: HostState) {
-        self.state = Some(state);
+    pub fn area(&self) -> Option<AppArea> {
+        self.state().map(|state| state.area)
+    }
+
+    /// The state, shared, for a caller to hold.
+    pub fn kept_state(&self) -> Option<Rc<HostState>> {
+        self.state.clone()
+    }
+
+    pub fn follow(&mut self, state: HostState) {
+        self.state = Some(Rc::new(state));
         self.changes += 1;
     }
 }
 
 impl ParentPlace {
     /// The place `by` further along, for a view placed by its parent rather than by the layout, as a list's row.
-    pub fn moved_by(self, by: Point) -> Self {
+    pub fn moved_by(&self, by: Point) -> Self {
         Self {
             origin: sum(self.origin, by),
             in_layer: sum(self.in_layer, by),
-            ..self
+            ..self.clone()
         }
     }
 }
@@ -64,7 +75,7 @@ fn sum(point: Point, by: Point) -> Point {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    fn update_shown(&mut self, layouts: &mut Layouts, mounting: Mounting) {
+    fn update_shown(&mut self, layouts: &mut Layouts, mounting: &Mounting) {
         let Some(shown_when) = &self.shown_when else {
             return;
         };
@@ -100,14 +111,14 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Brings the layout tree up to date with the views: their children, and every leaf's measured size, which is a
     /// tracked read.
-    pub fn update_layout_tree(&mut self, layouts: &mut Layouts, mounting: Mounting) -> NodeId {
+    pub fn update_layout_tree(&mut self, layouts: &mut Layouts, mounting: &Mounting) -> NodeId {
         if let Some(id) = self.left_out_of_layout_update() {
             return id;
         }
         self.timed_visit(|node| node.untimed_update_layout_tree(layouts, mounting))
     }
 
-    fn untimed_update_layout_tree(&mut self, layouts: &mut Layouts, mounting: Mounting) -> NodeId {
+    fn untimed_update_layout_tree(&mut self, layouts: &mut Layouts, mounting: &Mounting) -> NodeId {
         self.update_shown(layouts, mounting);
         self.update_overlays(layouts, mounting);
         self.update_keyed_views(layouts, mounting);
@@ -145,7 +156,7 @@ impl<A: Clone + 'static> Node<A> {
         id
     }
 
-    fn update_layout_children(&mut self, id: NodeId, layouts: &mut Layouts, mounting: Mounting) {
+    fn update_layout_children(&mut self, id: NodeId, layouts: &mut Layouts, mounting: &Mounting) {
         let children = if self.rows.is_some() {
             &mut []
         } else {
@@ -171,14 +182,14 @@ impl<A: Clone + 'static> Node<A> {
     /// drawn: its place in its layer, worked out from the layer's laid-out locations alone and rounded to whole device
     /// pixels, from where its layer is drawn. A list mounts the rows that show in the part of the app area that shows,
     /// which a scroll view narrows.
-    pub fn read_layout(&mut self, layouts: &mut Layouts, parent: ParentPlace) {
+    pub fn read_layout(&mut self, layouts: &mut Layouts, parent: &ParentPlace) {
         if self.left_out_of_placing(layouts, parent) {
             return;
         }
         self.timed_visit(|node| node.untimed_read_layout(layouts, parent));
     }
 
-    fn untimed_read_layout(&mut self, layouts: &mut Layouts, parent: ParentPlace) {
+    fn untimed_read_layout(&mut self, layouts: &mut Layouts, parent: &ParentPlace) {
         let id = self
             .layout_id
             .expect("a view is synced before it is laid out");
@@ -229,19 +240,19 @@ impl<A: Clone + 'static> Node<A> {
                 parent.shown
             },
             scale: parent.scale,
-            host_state: parent.host_state,
+            host_state: parent.host_state.clone(),
             out_of_reach,
         };
         if self.rows.is_some() {
-            self.place_rows(layouts, inside);
+            self.place_rows(layouts, &inside);
             return;
         }
         for child in &mut self.children {
-            child.read_layout(layouts, inside);
+            child.read_layout(layouts, &inside);
         }
     }
 
-    fn lay_out_scroller(&self, layouts: &Layouts, parent: ParentPlace, out_of_reach: bool) {
+    fn lay_out_scroller(&self, layouts: &Layouts, parent: &ParentPlace, out_of_reach: bool) {
         let Some(content) = self.children.first().and_then(|child| child.layout_id) else {
             return;
         };

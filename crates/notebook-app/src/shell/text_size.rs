@@ -61,7 +61,7 @@ impl NotebookShell {
         self.text_size.chosen_body_text_size = Some(body_text_size);
     }
 
-    pub(super) fn hold_settings_at_start(&mut self, state: HostState) {
+    pub(super) fn hold_settings_at_start(&mut self, state: &HostState) {
         self.library.wait_for_replies();
         self.library.hold_settings(SettingsDeviceFacts {
             settings_platform: SETTINGS_PLATFORM_OF_EVERY_HOST,
@@ -129,7 +129,7 @@ impl NotebookShell {
                 view,
                 &self.layouts,
                 selection.head,
-                self.picture(self.host_state?),
+                self.picture(self.host_state.as_ref()?),
             )?;
             Some(selection.head.block)
         });

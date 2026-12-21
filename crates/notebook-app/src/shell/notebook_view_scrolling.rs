@@ -93,10 +93,11 @@ impl NotebookShell {
 
     pub(super) fn owns_scroller(&self) -> bool {
         self.host_state
+            .as_ref()
             .is_some_and(|state| state.abilities.scrolling == Scrolling::HostScroller)
     }
 
-    pub(super) fn bounced_picture(&self, state: HostState) -> ViewportPicture {
+    pub(super) fn bounced_picture(&self, state: &HostState) -> ViewportPicture {
         let owned = self.view.as_ref().filter(|_| self.owns_scroller());
         ViewportPicture {
             bounce: owned.map_or(0, |view| self.notebook_view_scrolling.bounce(view)),
@@ -105,7 +106,7 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn scroller_fraction(&self, state: HostState) -> f32 {
+    pub(super) fn scroller_fraction(&self, state: &HostState) -> f32 {
         if self.view.is_some() && self.owns_scroller() {
             self.notebook_view_scrolling
                 .scroller_fraction(state.area.scale)
@@ -272,7 +273,10 @@ impl NotebookShell {
 
     fn move_viewport_with_notebook_view_scrolling(&mut self, offset_before: f64) -> ViewportMove {
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
-        let scale = self.host_state.map_or(Scale(1.0), |state| state.area.scale);
+        let scale = self
+            .host_state
+            .as_ref()
+            .map_or(Scale(1.0), |state| state.area.scale);
         let fraction_before = self
             .notebook_view_scrolling
             .scroller_fraction_at(offset_before, scale);

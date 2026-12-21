@@ -141,7 +141,7 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
                 return Ok(None);
             }
             ran_under_a_host = true;
-            open_driven_host(app, state, &driven).map(Some)
+            open_driven_host(app, &state, &driven).map(Some)
         };
     let result = run_script_file_on(script, &mut open_host);
     if let Some(why) = driven.step_not_taken.take() {

@@ -97,7 +97,7 @@ impl NotebookShell {
     }
 
     fn show_block_as(&mut self, block: &Block) {
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return;
         };
         let id = block.id();

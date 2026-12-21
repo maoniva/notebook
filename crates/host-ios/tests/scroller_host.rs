@@ -29,13 +29,16 @@ const PHONE: ViewSize = ViewSize {
     },
 };
 
-const FALLBACK_PREFERENCES: Preferences = Preferences {
-    appearance: Appearance::Light,
-    double_click_interval: Duration::from_millis(500),
-    caret_blink_interval: Some(Duration::from_millis(500)),
-    reduce_motion: false,
-    body_text_size: 13,
-};
+fn fallback_preferences() -> Preferences {
+    Preferences {
+        appearance: Appearance::Light,
+        double_click_interval: Duration::from_millis(500),
+        caret_blink_interval: Some(Duration::from_millis(500)),
+        reduce_motion: false,
+        body_text_size: 13,
+        time_zone: host_contract::TimeZoneOffsets::utc(),
+    }
+}
 
 fn asking(
     requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
@@ -45,7 +48,7 @@ fn asking(
         StartingState {
             view: PHONE,
             abilities: IOS_ABILITIES,
-            preferences: FALLBACK_PREFERENCES,
+            preferences: fallback_preferences(),
             window_focused: false,
         },
         AT_START,
@@ -129,6 +132,7 @@ fn starts_the_app_with_the_ios_state_for_the_view() {
                 caret_blink_interval: Some(Duration::from_millis(500)),
                 reduce_motion: false,
                 body_text_size: 13,
+                time_zone: host_contract::TimeZoneOffsets::utc(),
             },
         })]
     );
@@ -150,7 +154,7 @@ fn a_frame_is_drawn_into_the_view_s_device_pixels() {
                 covered: Insets::ZERO,
             },
             abilities: IOS_ABILITIES,
-            preferences: FALLBACK_PREFERENCES,
+            preferences: fallback_preferences(),
             window_focused: false,
         },
         AT_START,
@@ -364,14 +368,14 @@ fn a_new_size_or_new_preferences_are_sent_as_a_new_state() {
     host.set_preferences(
         Preferences {
             appearance: Appearance::Dark,
-            ..FALLBACK_PREFERENCES
+            ..fallback_preferences()
         },
         LATER,
     );
     host.set_preferences(
         Preferences {
             appearance: Appearance::Dark,
-            ..FALLBACK_PREFERENCES
+            ..fallback_preferences()
         },
         LATER,
     );
@@ -380,7 +384,7 @@ fn a_new_size_or_new_preferences_are_sent_as_a_new_state() {
     assert_eq!(kinds.len(), 3);
     assert_eq!(host.state().area.size, Size::new(812.0, 375.0));
     assert_eq!(host.state().preferences.appearance, Appearance::Dark);
-    assert_eq!(kinds[2], HostEventKind::StateChanged(host.state()));
+    assert_eq!(kinds[2], HostEventKind::StateChanged(host.state().clone()));
 }
 
 #[test]
@@ -471,7 +475,7 @@ fn driven_asking(
         StartingState {
             view: PHONE,
             abilities: IOS_ABILITIES,
-            preferences: FALLBACK_PREFERENCES,
+            preferences: fallback_preferences(),
             window_focused: false,
         },
         AT_START,

@@ -226,6 +226,7 @@ impl NotebookShell {
 
     fn keyboard_is_up(&self) -> bool {
         self.host_state
+            .as_ref()
             .is_some_and(|state| state.area.keyboard.is_some())
     }
 
@@ -276,7 +277,7 @@ impl NotebookShell {
     }
 
     fn text_column_spans(&self, x: f32) -> bool {
-        self.host_state.is_some_and(|state| {
+        self.host_state.as_ref().is_some_and(|state| {
             let picture = self.picture(state);
             let left = geometry::pixels_from_whole(picture.text_left);
             (left..left + f32::from(picture.text_width)).contains(&x)
@@ -285,11 +286,13 @@ impl NotebookShell {
 
     pub(super) fn primary_pointer(&self) -> PointerKind {
         self.host_state
+            .as_ref()
             .map_or(PointerKind::Mouse, |state| state.abilities.primary_pointer)
     }
 
     pub(super) fn platform_runs_selection_gestures(&self) -> bool {
         self.host_state
+            .as_ref()
             .is_some_and(|state| state.abilities.handles_selection_gestures)
     }
 

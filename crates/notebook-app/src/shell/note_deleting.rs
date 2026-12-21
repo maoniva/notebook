@@ -170,7 +170,7 @@ impl NotebookShell {
                 .position(|summary| summary.id == note)?;
             Some((index, notebook.notes[index].clone()))
         });
-        let (Some((index, summary)), Some(state)) = (placed, self.host_state) else {
+        let (Some((index, summary)), Some(state)) = (placed, self.host_state.as_ref()) else {
             return false;
         };
         let environment = self.text_layout_environment(state, self.text_size.in_effect);

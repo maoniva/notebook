@@ -27,13 +27,16 @@ impl NotebookShell {
         let brought_blocks = self.library.take_in_ready_replies();
         self.follow_written_save();
         self.give_empty_library_its_first_note();
-        let Some(state) = self.host_state else {
+        if self.host_state.is_some()
+            && self.view.is_none()
+            && self.take_text_size_of_notebook_shown()
+        {
+            self.layouts.clear();
+        }
+        let Some(state) = &self.host_state else {
             return brought_blocks;
         };
         let laying_out = if self.view.is_none() {
-            if self.take_text_size_of_notebook_shown() {
-                self.layouts.clear();
-            }
             LayingOut::EveryLoadedBlock
         } else {
             laying_out

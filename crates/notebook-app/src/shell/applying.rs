@@ -164,6 +164,7 @@ impl NotebookShell {
     ) -> Result<Applied, ReadFirst> {
         let text_left = self
             .host_state
+            .as_ref()
             .map(|state| geometry::pixels_from_whole(self.picture(state).text_left));
         let made_at = self.wall_time(self.last_event_time);
         let mut notebook = AppNotebook {

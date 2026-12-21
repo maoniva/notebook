@@ -41,7 +41,8 @@ impl NotebookShell {
             return 0;
         };
         self.let_go_of_layouts_not_loaded();
-        let (Some(state), Some(block)) = (self.host_state, self.library.block_at_place()) else {
+        let (Some(state), Some(block)) = (self.host_state.as_ref(), self.library.block_at_place())
+        else {
             return 0;
         };
         let environment = self.text_layout_environment(state, self.text_size.in_effect);

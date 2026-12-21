@@ -110,7 +110,7 @@ impl<A: App> WindowHost<A> {
         };
         let mut host = Self {
             app,
-            state,
+            state: state.clone(),
             surface,
             frame_wanted: false,
             wake_at: None,
@@ -154,8 +154,8 @@ impl<A: App> WindowHost<A> {
     }
 
     /// The state last sent to the app.
-    pub const fn state(&self) -> HostState {
-        self.state
+    pub const fn state(&self) -> &HostState {
+        &self.state
     }
 
     /// Whether the app asked for a frame since the last one was drawn.
@@ -232,7 +232,7 @@ impl<A: App> WindowHost<A> {
         }
         self.surface = surface;
         self.state.area = app_area(surface);
-        self.deliver(now, HostEventKind::StateChanged(self.state))
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()))
     }
 
     /// Tells the app the platform's appearance changed, if it did.
@@ -241,7 +241,7 @@ impl<A: App> WindowHost<A> {
             return;
         }
         self.state.preferences = fallback_preferences(appearance);
-        self.deliver(now, HostEventKind::StateChanged(self.state));
+        self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
     }
 
     /// Passes the app the mouse moving to `x` and `y` device pixels from the surface's top left corner, and notes

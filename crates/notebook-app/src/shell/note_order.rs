@@ -28,7 +28,7 @@ impl NotebookShell {
         if !self.library.put_notes_in_order(kept) {
             return;
         }
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return;
         };
         let environment = self.text_layout_environment(state, self.text_size.in_effect);
