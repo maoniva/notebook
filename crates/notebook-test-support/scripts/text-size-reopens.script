@@ -1,6 +1,7 @@
 # The text size is the person's own state on this device, kept in the library file: it is saved 800 ms after it
 # changed, as an edit is, and the app launched again on the same file lays out at it from the first frame (spec
-# question 11). A size that changes and changes back before the save is due saves nothing.
+# question 11). A size that changes and changes back before the save is due saves nothing. The keys step one pixel,
+# so two steps up from 17 are 19, a size the list of sizes before the settings skipped.
 
 note
   large heading "Groceries"
@@ -16,9 +17,9 @@ expect block tops 229 287 321
 
 press keys for larger text size
 press keys for larger text size
-expect text size 20
+expect text size 19
 refresh
-expect block tops 220 288 328
+expect block tops 223 288 326
 wait 799 ms
 expect saves none
 wait 1 ms
@@ -35,8 +36,8 @@ expect window closes
 launch again
 refresh
 expect frame
-expect text size 20
-expect block tops 220 288 328
+expect text size 19
+expect block tops 223 288 326
 
 press keys for default text size
 expect text size 17

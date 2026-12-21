@@ -322,10 +322,12 @@ fn root(values: &RootValues) -> View<AppNews> {
 /// its block, underlined, and goes into it as one edit and one undo step when the composition ends, which a press, a
 /// key the app acts on, leaving the screen or closing makes happen first.
 ///
-/// It lays out at the text size the library file holds for this device, read while the host opens its window, or
-/// at 13 px when none is saved. The keys for a larger, a smaller and the default text size step through the sizes
-/// from 11 to 24 px, lay out every block again, and keep the caret's block where it is on screen when the caret is in
-/// view, and the viewport anchor otherwise. The size is saved like an edit.
+/// It lays out at the text size in effect in the current notebook: the notebook's own, else the library's for this
+/// device, else the platform's size of body text the host reports. The keys for a larger and a smaller text size step
+/// it one pixel within 10 to 32 px, and the key for the default clears it; each changes the notebook's value when it
+/// holds one and the library's otherwise. A different size lays out every block again and keeps the caret's block
+/// where it is on screen when the caret is in view, and the viewport anchor otherwise. The size is saved like an
+/// edit.
 ///
 /// The host's question of where to open the window is answered with the place saved in the library file, and the place
 /// the host reports is saved with the next save.

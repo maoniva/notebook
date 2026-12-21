@@ -4,22 +4,18 @@ use notebook_editing::{LoadedRun, Patch};
 use notebook_editor::{
     Action, Applied, Ask, CaretBlock, CaretMovement, ContentChange, InterfaceModel, LoadedNotebook,
     NamedAction, NoteBlockCount, NoteEnd, NotebookEnd, ReadFirst, StepPatch, TextInputChange,
-    TextSizeChange, TextSizeSteps, ToolbarShowing, WindowFocus,
+    ToolbarShowing, WindowFocus,
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, ListNumbering, NoteBlock, NoteId,
     OrderKey, Selection, TextOffset, TextPosition, Time,
 };
+use notebook_settings::Settings;
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
 mod notebooks;
 mod text_input;
 mod toolbar;
-
-pub const STEPS: TextSizeSteps = TextSizeSteps {
-    sizes: &[11, 13, 15],
-    default: 13,
-};
 
 const STYLE: ParagraphStyle = ParagraphStyle {
     font_size: 13,
@@ -66,6 +62,7 @@ pub struct FixedNotebook {
     undo: UndoStep,
     reads_made: Vec<ReadFirst>,
     new_ids: u8,
+    settings: Option<Settings>,
 }
 
 impl FixedNotebook {
@@ -110,11 +107,17 @@ impl FixedNotebook {
             undo: UndoStep::NoStep,
             reads_made: Vec::new(),
             new_ids: 50,
+            settings: None,
         }
     }
 }
 
 impl FixedNotebook {
+    pub fn with_settings(mut self, settings: Settings) -> Self {
+        self.settings = Some(settings);
+        self
+    }
+
     pub fn with_kind(mut self, block: u8, kind: Kind) -> Self {
         for note_block in &mut self.blocks {
             if note_block.block.id() == block_id(block) {
@@ -183,6 +186,10 @@ impl LoadedNotebook for FixedNotebook {
         &self.reads_made
     }
 
+    fn settings(&self) -> Option<&Settings> {
+        self.settings.as_ref()
+    }
+
     fn new_block_id(&mut self) -> BlockId {
         self.new_ids += 1;
         block_id(self.new_ids)
@@ -205,7 +212,7 @@ pub fn typed_formats(
 }
 
 pub fn model_with(selection: Selection) -> InterfaceModel {
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
     let mut notebook = FixedNotebook::of(&[]);
     model
         .apply(Action::DragSelection(selection), &mut notebook)
@@ -257,6 +264,7 @@ fn moving_right_moves_the_caret_and_asks_to_reveal_it_and_tell_text_input() {
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             asks: vec![
                 Ask::Reveal(at(2, "cd", 0)),
                 Ask::TellTextInput(TextInputChange::Selection)
@@ -476,6 +484,7 @@ fn moving_to_the_note_start_goes_to_its_first_block_and_on_to_the_note_before_on
         Ok(Applied {
             taken: true,
             changes: vec![ContentChange::EndUndoStep],
+            setting_changes: Vec::new(),
             asks: vec![
                 Ask::Reveal(at(2, "cd", 0)),
                 Ask::TellTextInput(TextInputChange::Selection)
@@ -679,32 +688,9 @@ fn copying_as_markdown_what_markdown_does_not_read_leaves_the_clipboard_as_it_is
 }
 
 #[test]
-fn the_text_size_steps_through_the_sizes_and_stays_at_the_largest() {
-    let mut notebook = FixedNotebook::of(&[]);
-    let mut model = InterfaceModel::new(13, STEPS);
-    let mut sizes = Vec::new();
-    for change in [
-        TextSizeChange::Larger,
-        TextSizeChange::Larger,
-        TextSizeChange::Smaller,
-        TextSizeChange::Default,
-    ] {
-        apply(
-            &mut model,
-            NamedAction::ChangeTextSize(change),
-            &mut notebook,
-        )
-        .expect("the text size reads nothing");
-        sizes.push(model.text_size());
-    }
-
-    assert_eq!(sizes, [15, 15, 13, 13]);
-}
-
-#[test]
 fn the_caret_is_placed_at_launch_only_while_there_is_no_selection() {
     let mut notebook = FixedNotebook::of(&[(1, "ab")]);
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
 
     let placed = model.apply(Action::PlaceCaretAtLaunch(at(1, "ab", 2)), &mut notebook);
     let again = model.apply(Action::PlaceCaretAtLaunch(at(1, "ab", 0)), &mut notebook);
@@ -717,7 +703,7 @@ fn the_caret_is_placed_at_launch_only_while_there_is_no_selection() {
 #[test]
 fn window_focus_is_held_as_the_host_last_said() {
     let mut notebook = FixedNotebook::of(&[]);
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
     let unfocused_at_first = model.window_focused();
 
     model
