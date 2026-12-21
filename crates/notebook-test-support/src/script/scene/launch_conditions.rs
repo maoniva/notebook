@@ -1,49 +1,56 @@
 use geometry::{Scale, Size};
 
 use super::{
-    BlocksLaidOutInAFrame, DefaultTextSize, SceneLines, SceneWord, SidebarsAtFirstLaunch,
-    read_launch_time, set_once,
+    BlocksLaidOutInAFrame, DefaultTextSize, SceneLines, SidebarsAtFirstLaunch, read_launch_time,
+    set_once,
 };
 use crate::script::time_zone_steps::read_time_zone;
 use crate::script::window_steps::app_area_size;
 use crate::script::words::Values;
 
+#[derive(Clone, Copy, Debug)]
+pub enum LaunchCondition {
+    AppArea,
+    LaunchedAt,
+    DefaultTextSize,
+    BlocksLaidOutInAFrame,
+    SidebarsAtFirstLaunch,
+    TimeZone,
+}
+
 impl SceneLines {
     pub(super) fn read_launch_condition(
         &mut self,
-        scene_word: SceneWord,
+        condition: LaunchCondition,
         values: &mut Values<'_>,
     ) -> Result<(), String> {
-        match scene_word {
-            SceneWord::AppArea => {
+        match condition {
+            LaunchCondition::AppArea => {
                 set_once(&mut self.app_area, read_app_area(values)?, "an app area")
             }
-            SceneWord::LaunchedAt => set_once(
+            LaunchCondition::LaunchedAt => set_once(
                 &mut self.launched_at,
                 read_launch_time(values)?,
                 "a launch time",
             ),
-            SceneWord::DefaultTextSize => set_once(
+            LaunchCondition::DefaultTextSize => set_once(
                 &mut self.default_text_size,
                 read_default_text_size(values)?,
                 "a default text size",
             ),
-            SceneWord::BlocksLaidOutInAFrame => set_once(
+            LaunchCondition::BlocksLaidOutInAFrame => set_once(
                 &mut self.blocks_laid_out_in_a_frame,
                 read_blocks_laid_out_in_a_frame(values)?,
                 "how many blocks are laid out in a frame",
             ),
-            SceneWord::TimeZone => {
+            LaunchCondition::TimeZone => {
                 set_once(&mut self.time_zone, read_time_zone(values)?, "a time zone")
             }
-            SceneWord::SidebarsAtFirstLaunch => set_once(
+            LaunchCondition::SidebarsAtFirstLaunch => set_once(
                 &mut self.sidebars_at_first_launch,
                 read_sidebars_at_first_launch(values)?,
                 "the sidebars at first launch",
             ),
-            _ => Err(format!(
-                "{scene_word:?} is not a scene line that sets the launch"
-            )),
         }
     }
 }

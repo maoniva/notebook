@@ -24,6 +24,7 @@ mod steps_ahead;
 use devices::read_devices;
 pub use hosts::HostKind;
 use hosts::read_hosts;
+use launch_conditions::LaunchCondition;
 
 /// Where a script's library comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,15 +130,10 @@ enum SceneWord {
     Notebook,
     Note,
     Host,
-    AppArea,
-    LaunchedAt,
-    DefaultTextSize,
-    BlocksLaidOutInAFrame,
-    SidebarsAtFirstLaunch,
+    Launch(LaunchCondition),
     Devices,
     ScriptedSyncEngine,
     ReducedMotion,
-    TimeZone,
     TestHostOnly,
     InstructionsCountedFromLaunch,
 }
@@ -148,18 +144,27 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("notebook", SceneWord::Notebook),
     ("note", SceneWord::Note),
     ("host", SceneWord::Host),
-    ("app area", SceneWord::AppArea),
-    ("launched at", SceneWord::LaunchedAt),
-    ("default text size", SceneWord::DefaultTextSize),
+    ("app area", SceneWord::Launch(LaunchCondition::AppArea)),
+    (
+        "launched at",
+        SceneWord::Launch(LaunchCondition::LaunchedAt),
+    ),
+    (
+        "default text size",
+        SceneWord::Launch(LaunchCondition::DefaultTextSize),
+    ),
     (
         "blocks laid out in a frame",
-        SceneWord::BlocksLaidOutInAFrame,
+        SceneWord::Launch(LaunchCondition::BlocksLaidOutInAFrame),
     ),
-    ("sidebars at first launch", SceneWord::SidebarsAtFirstLaunch),
+    (
+        "sidebars at first launch",
+        SceneWord::Launch(LaunchCondition::SidebarsAtFirstLaunch),
+    ),
     ("devices", SceneWord::Devices),
     ("sync engine scripted", SceneWord::ScriptedSyncEngine),
     ("reduced motion", SceneWord::ReducedMotion),
-    ("time zone", SceneWord::TimeZone),
+    ("time zone", SceneWord::Launch(LaunchCondition::TimeZone)),
     ("test host only", SceneWord::TestHostOnly),
     (
         "instructions counted from launch",
@@ -218,13 +223,8 @@ impl SceneLines {
                 .push(values.word("the notebook's name")?.text.clone()),
             SceneWord::Note => self.start_note(line, read_note_dates(&mut values)?),
             SceneWord::Host => set_once(&mut self.hosts, read_hosts(&mut values)?, "its hosts")?,
-            SceneWord::AppArea
-            | SceneWord::LaunchedAt
-            | SceneWord::DefaultTextSize
-            | SceneWord::BlocksLaidOutInAFrame
-            | SceneWord::TimeZone
-            | SceneWord::SidebarsAtFirstLaunch => {
-                self.read_launch_condition(scene_word, &mut values)?;
+            SceneWord::Launch(condition) => {
+                self.read_launch_condition(condition, &mut values)?;
             }
             SceneWord::Devices => {
                 set_once(&mut self.devices, read_devices(&mut values)?, "its devices")?;

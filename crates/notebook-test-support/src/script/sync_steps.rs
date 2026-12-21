@@ -2,7 +2,7 @@ use notebook_app::sync_status_name;
 use notebook_sync_contract::SyncStatus;
 
 use crate::script::recorded_storage::LibraryWrite;
-use crate::script::steps::{BlockName, ReadStep, Step, block_name, read_step};
+use crate::script::steps::{BlockName, InputStep, ReadStep, Step, block_name, read_step};
 use crate::script::words::Values;
 use crate::sync_harness::RoundEnd;
 
@@ -250,10 +250,26 @@ fn read_on(values: &mut Values) -> Result<Step, String> {
     let rest = values.rest();
     let step = read_step(rest)
         .unwrap_or_else(|| Err("the words after the device are not a step".to_owned()))?;
+    if changes_every_device(&step) {
+        return Err(
+            "the time zone is every device's, so its step names no device, as in \"time zone Asia/Tokyo\""
+                .to_owned(),
+        );
+    }
     Ok(Step::On {
         device,
         step: Box::new(step),
     })
+}
+
+fn changes_every_device(step: &Step) -> bool {
+    match step {
+        Step::Input(InputStep::TimeZone(_)) => true,
+        Step::RepeatUntilNoFrame(steps) | Step::RepeatRounds(_, steps) => {
+            steps.iter().any(changes_every_device)
+        }
+        _ => false,
+    }
 }
 
 fn read_expect_library_writes(values: &mut Values) -> Result<Step, String> {
