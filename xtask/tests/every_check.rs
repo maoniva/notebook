@@ -50,7 +50,8 @@ fn check_with_no_names_runs_every_check_in_order() {
          inside a macro's body other than thread_local! (docs/not-yet.md)\n\
          blocking-work: ok\n  not checked: calls written inside a macro's arguments, the file system reached \
          through a method of Path or PathBuf, and the file system or the network reached through another library \
-         (docs/not-yet.md)\n"
+         (docs/not-yet.md)\n\
+         no-settings: ok\n"
     );
     assert!(outcome.succeeded);
 }
@@ -66,7 +67,7 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
          queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, \
          shared-numbers, protected-data-folders, glossary-names, drawn-expectations, sync-exports, named-dependencies, \
-         not-yet-rows, handle-escapes, blocking-work\n"
+         not-yet-rows, handle-escapes, blocking-work, no-settings\n"
     );
     assert!(!outcome.succeeded);
 }

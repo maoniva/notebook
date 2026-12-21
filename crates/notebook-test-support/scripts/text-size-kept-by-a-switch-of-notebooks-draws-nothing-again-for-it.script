@@ -1,0 +1,33 @@
+# A blank note with no caret draws no glyphs, so only the text size, which the notebook view reads, draws the notebook
+# view again there. A change of the text size does, and a switch to another blank notebook with the same text size in
+# effect does not: it draws again only the views that name the notebook and list its notes.
+notebook "Journal"
+note
+  body ""
+notebook "Work"
+note
+  body ""
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+wait 1000 ms
+refresh
+expect text size 17
+
+press keys for larger text size
+refresh
+expect text size 18
+expect drawn again notebook view
+
+click menu button "Journal"
+click menu item "Work"
+refresh
+expect menu button "Work" reads "1 note"
+expect text size 18
+expect drawn again note list row 12448004389795630806, shown when, shown when, shown when, note list delete, note list over, notebook switcher drawing, notes sidebar menu
+
+wait 1000 ms
+refresh

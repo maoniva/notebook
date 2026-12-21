@@ -59,6 +59,7 @@ mod saving;
 mod search;
 mod selecting;
 mod selection_reading;
+mod settings_in_effect;
 mod sidebar_dialogs;
 mod sidebar_menus;
 mod sidebar_strip;
@@ -111,7 +112,7 @@ pub struct NotebookShell {
     last_event_time: HostTime,
     host_state: Option<Rc<HostState>>,
     model: InterfaceModel,
-    text_size: text_size::ShellTextSize,
+    settings: settings_in_effect::ShellSettings,
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
@@ -182,7 +183,7 @@ impl NotebookShell {
             last_event_time: HostTime::default(),
             host_state: None,
             model: InterfaceModel::new(),
-            text_size: text_size::ShellTextSize::default(),
+            settings: settings_in_effect::ShellSettings::default(),
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
@@ -292,7 +293,7 @@ impl NotebookShell {
         self.open_sidebars(state, HostTime::default());
         self.take_dates_read_at_open();
         self.take_note_order_at_open();
-        let environment = self.text_layout_environment(state, self.text_size.in_effect);
+        let environment = self.text_layout_environment(state, self.text_size());
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
         self.open_new_note_control(state);
