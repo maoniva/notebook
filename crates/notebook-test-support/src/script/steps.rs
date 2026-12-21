@@ -101,6 +101,7 @@ pub enum InputStep {
     MouseLeaveOrCancel(MouseLeaveOrCancel, Point),
     WindowFocus(bool),
     Appearance(Appearance),
+    TimeZone(host_contract::TimeZoneOffsets),
     LaunchAgain(Option<SavedAnchor>),
     PressKeysFor(&'static ActionRow),
     PressKey(KeyEvent),
@@ -230,6 +231,11 @@ const STEPS: &[(&str, ReadStep)] = &[
             &[("light", Appearance::Light), ("dark", Appearance::Dark)],
         )?;
         Ok(Step::Input(InputStep::Appearance(appearance)))
+    }),
+    ("time zone", |values| {
+        Ok(Step::Input(InputStep::TimeZone(
+            crate::script::time_zone_steps::read_time_zone(values)?,
+        )))
     }),
     ("launch again", read_launch_again),
     ("press keys for", read_press_keys_for),

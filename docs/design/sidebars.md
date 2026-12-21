@@ -308,9 +308,9 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   the first line's type, as the Swift app did.
 - **A row** reads the note preview, or "New Note" for a blank note, over the date of the note order: the created
   time under Written and Created, and the modified time under Edited, each as the time if it is today, "Nov 22" if
-  it is this year, and "Nov 22, 2025" otherwise, counted in UTC (`docs/not-yet.md`); under Written, a note with a
-  written day shows that day, as "Nov 22" or "Nov 22, 2025", even when it is today. A row's key is a hash of its
-  note's id, so its `ControlId` stays the same wherever the row is.
+  it is this year, and "Nov 22, 2025" otherwise, counted in the person's time zone (`docs/design/settings.md`,
+  "Dates"); under Written, a note with a written day shows that day, as "Nov 22" or "Nov 22, 2025", even when it is
+  today. A row's key is a hash of its note's id, so its `ControlId` stays the same wherever the row is.
 - **The marked row** is the row of the note being read: the note of the viewport anchor's block, worked out each
   frame and after each event. When it changes the list reveals it over 180 ms; the first marking, as the sidebar
   opens, reveals it at once.
