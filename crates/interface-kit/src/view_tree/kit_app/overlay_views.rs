@@ -1,9 +1,13 @@
+use std::rc::Rc;
+
 use geometry::Point;
 use host_contract::{HostEvent, HostEventKind, PointerKind, PointerPhase};
 
 use crate::animation::Animated;
+use crate::describing::ControlId;
 use crate::theme::Theme;
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::leaf::Leaf;
 use crate::view_tree::node::{Node, reaches_every_scroll_view};
 use crate::view_tree::view::Drag;
 
@@ -43,6 +47,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn open_overlay_of_views(&self) -> Option<&Node<A>> {
         open_overlay_of_views(&self.tree, self.overlay_of_views_mounted)
+    }
+
+    pub(super) fn focused_leaf_of_overlay(
+        &self,
+        focused: ControlId,
+    ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.open_overlay_of_views()?.focused_leaf(focused)
     }
 
     pub(super) fn press_of_path_is_over(

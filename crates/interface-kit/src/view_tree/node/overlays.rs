@@ -219,23 +219,22 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// The first leaf of the topmost open overlay, which takes its events, and its place in the app area.
+    /// The leaf of the topmost open overlay when it is one leaf, which takes its events before the views, and its place
+    /// in the app area.
     pub fn open_overlay_leaf(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        self.topmost_open_overlay()?.first_leaf()
+        self.topmost_open_overlay()?.own_leaf()
     }
 
-    fn first_leaf(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        self.leaf
-            .as_ref()
-            .map(|leaf| (Rc::clone(leaf), self.drawn_place))
-            .or_else(|| self.children.iter().find_map(Self::first_leaf))
+    fn own_leaf(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        let leaf = self.leaf.as_ref()?;
+        Some((Rc::clone(leaf), self.drawn_place))
     }
 
-    /// The leaf of the topmost open overlay that holds a text input document, with the control id the kit follows the
+    /// The leaf of the topmost open overlay when it is one leaf that holds a text input document, with the control id the kit follows the
     /// host's text input by.
     pub fn overlay_text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {
         let overlay = self.topmost_open_overlay()?;
-        let (leaf, place) = overlay.first_leaf()?;
+        let (leaf, place) = overlay.own_leaf()?;
         leaf.text_input_content_type()?;
         Some((
             ControlId::new(overlay.name, OVERLAY_INPUT_PART),

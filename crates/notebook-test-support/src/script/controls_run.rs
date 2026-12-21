@@ -4,7 +4,7 @@ use geometry::{Point, Rect};
 use host_contract::{
     ClipboardContent, EventOutcome, HostRequest, InputRange, Key, KeyEvent, KeyState, Modifiers,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
-    ScrollPhase, Scrolling, ServiceRequest, ServiceResult,
+    ScrollPhase, Scrolling, ServiceRequest, ServiceResult, TextCommand,
 };
 use host_test::TestHost;
 use host_test_apps::{ControlsApp, ControlsPage};
@@ -28,6 +28,7 @@ use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_n
 use crate::script::run::{CountingStart, counted_step};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
+use crate::script::toolbar_steps::ToolbarStep;
 use crate::script::touch_steps::{Finger, TouchStep};
 
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
@@ -103,6 +104,10 @@ impl ControlsRun {
             Step::Described(described) => self.take_described(described),
             Step::Touch(TouchStep::Finger { finger, phase, at }) => {
                 self.use_finger(*finger, *phase, *at);
+                Ok(())
+            }
+            Step::Toolbar(ToolbarStep::PlatformSendsSelectAll) => {
+                self.last_outcome = Some(self.host.send_text_command(TextCommand::SelectAll));
                 Ok(())
             }
             Step::Clipboard(ClipboardStep::ExpectPlainText(expected)) => {

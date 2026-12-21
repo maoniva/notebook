@@ -42,6 +42,7 @@ const fn toolbar_step_is_expectation(step: &ToolbarStep) -> bool {
         ToolbarStep::Covered(_)
         | ToolbarStep::Keyboard(_)
         | ToolbarStep::PlatformSelects(_)
+        | ToolbarStep::PlatformSendsSelectAll
         | ToolbarStep::PlatformAsksForEditMenu { .. }
         | ToolbarStep::PlatformDragsSelection { .. }
         | ToolbarStep::KeyboardFloatsCaret { .. }

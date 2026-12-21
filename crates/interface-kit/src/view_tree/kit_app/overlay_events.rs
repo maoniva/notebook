@@ -66,8 +66,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return Some(overlay);
         }
         let focused = self.focus.focused();
-        self.tree
-            .focused_leaf(focused)
+        self.focused_leaf_of_overlay(focused)
+            .or_else(|| self.tree.focused_leaf(focused))
             .map(|(leaf, place)| (focused, leaf, place))
     }
 
@@ -79,6 +79,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .overlay_text_input_leaf()
             .filter(|(overlay, _, _)| *overlay == control)
             .map(|(_, leaf, place)| (leaf, place))
+            .or_else(|| self.focused_leaf_of_overlay(control))
             .or_else(|| self.tree.focused_leaf(control))
     }
 }

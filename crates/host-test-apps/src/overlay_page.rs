@@ -4,18 +4,23 @@ use host_contract::{
     HitKind, HostTime, PointerEvent, PointerPhase, ScrollAxis, ScrollBar, ScrollerName,
 };
 use interface_kit::{
-    DragAxis, DragRelease, DrawContext, Goal, Length, Motion, Placing, Role, ScrollViewOptions,
-    Style, Theme, View, animated, animation, column, row, scroll_view, text,
+    Alignment, DragAxis, DragRelease, DrawContext, FieldEnd, Goal, Length, Motion, Placing, Role,
+    ScrollViewOptions, Style, TextFieldEvents, TextFieldLook, TextFieldShape, Theme, View,
+    animated, animation, column, row, scroll_view, text, text_field,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::animation_page::offset_across;
 use crate::controls_app::ControlsAction;
+use crate::field_page::finish_words_for;
 use crate::list_page::{ListPageRow, rows_list};
 use crate::menu_page::{LABEL, WHOLE_AREA, fill_paper, page_button, page_line};
 
 /// Where the overlay page's Open Overlay button lies.
 pub const OPEN_OVERLAY_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(120.0, 28.0));
+
+/// Where the overlay page's Open With Field button lies.
+pub const OPEN_WITH_FIELD_BUTTON: Rect = Rect::new(Point::new(20.0, 160.0), Size::new(120.0, 28.0));
 
 /// Where the overlay page's overlay shows its panel.
 pub const OVERLAY_PANEL: Rect = Rect::new(Point::new(180.0, 20.0), Size::new(200.0, 240.0));
@@ -47,6 +52,8 @@ const PRESSED_LINE: Point = Point::new(20.0, 64.0);
 const OVER_LINE: Point = Point::new(20.0, 88.0);
 const SCROLLED_LINE: Point = Point::new(20.0, 112.0);
 const HANDLE_LINE: Point = Point::new(20.0, 136.0);
+const FIELD_LINE: Point = Point::new(20.0, 200.0);
+const OVERLAY_FIELD_WIDTH: f32 = 92.0;
 const LINE_WIDTH: f32 = 150.0;
 const HANDLE_SIZE: Size = Size::new(40.0, 28.0);
 const HANDLE_TRAVEL: f64 = 140.0;
@@ -61,11 +68,20 @@ pub enum OverlayButton {
     Second,
 }
 
+/// What the panel of the overlay page's overlay holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OverlayPanel {
+    /// Its buttons, its scroll view and its handle.
+    WithoutField,
+    /// The same, and the text field "Word" beside its Close button.
+    WithField,
+}
+
 /// Something on the overlay page.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum OverlayAction {
-    /// The overlay opens.
-    Open,
+    /// The overlay opens, its panel as this says.
+    Open(OverlayPanel),
     /// The overlay's Close button shuts it.
     Close,
     /// A button of the overlay was pressed.
@@ -74,16 +90,22 @@ pub enum OverlayAction {
     Pointer(OverlayButton, PointerPhase),
     /// A drag let the overlay's handle go: it rests where it was let go, kept within its travel.
     HandleReleased(DragRelease),
+    /// The overlay's text field holds this text after an edit.
+    FieldEdited(String),
+    /// Return or Escape asked the overlay's text field to finish.
+    FieldFinished(FieldEnd),
 }
 
-/// What the overlay page keeps: whether its overlay is open, the button of it pressed last, the one the mouse is over
-/// and where the overlay's handle rests.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// What the overlay page keeps: the panel its open overlay holds, the button of it pressed last, the one the mouse is
+/// over, where the overlay's handle rests, the text of its field and how that was last finished.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct OverlayPageModel {
-    open: bool,
+    open: Option<OverlayPanel>,
     pressed: Option<OverlayButton>,
     over: Option<OverlayButton>,
     handle_place: f64,
+    field_text: String,
+    field_finished: Option<FieldEnd>,
 }
 
 impl OverlayPageModel {
@@ -91,9 +113,14 @@ impl OverlayPageModel {
     #[must_use]
     pub fn apply(self, action: OverlayAction) -> Self {
         match action {
-            OverlayAction::Open => Self { open: true, ..self },
+            OverlayAction::Open(panel) => Self {
+                open: Some(panel),
+                field_text: String::new(),
+                field_finished: None,
+                ..self
+            },
             OverlayAction::Close => Self {
-                open: false,
+                open: None,
                 over: None,
                 ..self
             },
@@ -115,40 +142,71 @@ impl OverlayPageModel {
                 handle_place: release.place.clamp(0.0, HANDLE_TRAVEL),
                 ..self
             },
+            OverlayAction::FieldEdited(text) => Self {
+                field_text: text,
+                field_finished: None,
+                ..self
+            },
+            OverlayAction::FieldFinished(end) => Self {
+                field_finished: Some(end),
+                ..self
+            },
         }
+    }
+
+    fn field_words(&self) -> String {
+        self.field_finished.map_or_else(
+            || format!("Typed {}", self.field_text),
+            |end| finish_words_for(end, &self.field_text),
+        )
     }
 }
 
-/// The overlay page's values: whether its overlay is open, the button pressed last, the one under the mouse, how far
-/// its scroll view has scrolled, and the goal of its handle's place.
+/// The overlay page's values: whether its overlay is open without its field and with it, the button pressed last, the
+/// one under the mouse, how far its scroll view has scrolled, the goal of its handle's place and the words that show
+/// its field's text or how that was finished.
 #[derive(Clone, Copy, Debug)]
 pub struct OverlayPageValues {
-    open: Reactive<bool>,
+    open_without_field: Reactive<bool>,
+    open_with_field: Reactive<bool>,
     pressed: Reactive<Option<OverlayButton>>,
     over: Reactive<Option<OverlayButton>>,
     scrolled: Reactive<f64>,
     handle_goal: Reactive<Goal>,
+    field_words: Reactive<String>,
 }
 
 impl OverlayPageValues {
     /// The values of `model`, its scroll view at its start.
     #[must_use]
-    pub fn new(model: OverlayPageModel) -> Self {
+    pub fn new(model: &OverlayPageModel) -> Self {
         Self {
-            open: Reactive::new("overlay open", model.open),
+            open_without_field: Reactive::new(
+                "overlay open",
+                model.open == Some(OverlayPanel::WithoutField),
+            ),
+            open_with_field: Reactive::new(
+                "overlay with field open",
+                model.open == Some(OverlayPanel::WithField),
+            ),
             pressed: Reactive::new("overlay pressed", model.pressed),
             over: Reactive::new("overlay button under the mouse", model.over),
             scrolled: Reactive::new("overlay scrolled", 0.0),
             handle_goal: Reactive::new("overlay handle goal", handle_goal(model.handle_place)),
+            field_words: Reactive::new("overlay field words", model.field_words()),
         }
     }
 
     /// Sets the values to `model`'s.
-    pub fn stamp(self, model: OverlayPageModel) {
-        self.open.set(model.open);
+    pub fn stamp(self, model: &OverlayPageModel) {
+        self.open_without_field
+            .set(model.open == Some(OverlayPanel::WithoutField));
+        self.open_with_field
+            .set(model.open == Some(OverlayPanel::WithField));
         self.pressed.set(model.pressed);
         self.over.set(model.over);
         self.handle_goal.set(handle_goal(model.handle_place));
+        self.field_words.set(model.field_words());
     }
 }
 
@@ -269,14 +327,48 @@ fn dragged_handle(goal: Reactive<Goal>) -> View<ControlsAction> {
         })
 }
 
+fn overlay_field() -> View<ControlsAction> {
+    text_field(
+        "overlay field",
+        "Word",
+        TextFieldLook {
+            shape: TextFieldShape::Rounded,
+            leading: None,
+            placeholder: String::new(),
+        },
+        TextFieldEvents {
+            edited: |text| ControlsAction::Overlay(OverlayAction::FieldEdited(text)),
+            finished: |end| ControlsAction::Overlay(OverlayAction::FieldFinished(end)),
+        },
+    )
+    .style(Style {
+        width: Length::Fixed(OVERLAY_FIELD_WIDTH),
+        ..Style::COLUMN
+    })
+}
+
+fn close_button_and_field(panel: OverlayPanel) -> View<ControlsAction> {
+    let close = overlay_button("close button", "Close", OverlayAction::Close);
+    match panel {
+        OverlayPanel::WithoutField => close,
+        OverlayPanel::WithField => row((close, overlay_field())).style(Style {
+            gap: 8.0,
+            align_children: Alignment::Start,
+            ..Style::ROW
+        }),
+    }
+}
+
 #[derive(Clone, Copy)]
 struct OverlayViewsValues {
+    panel: OverlayPanel,
     scrolled: Reactive<f64>,
     handle_goal: Reactive<Goal>,
 }
 
 fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
     let OverlayViewsValues {
+        panel: panel_holds,
         scrolled,
         handle_goal,
     } = values;
@@ -304,7 +396,7 @@ fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
             ..Style::ROW
         }),
         scrolled_lines(scrolled),
-        overlay_button("close button", "Close", OverlayAction::Close),
+        close_button_and_field(panel_holds),
         dragged_handle(handle_goal),
     ))
     .named("overlay panel")
@@ -334,21 +426,42 @@ fn rows_under_panel(
         })
 }
 
-/// The overlay page: a button "Open Overlay" whose overlay holds a panel of views, four lines of words, the button of
-/// the overlay pressed last, the one under the mouse, how far the overlay's scroll view has scrolled and where its
-/// handle rests, and a list of `rows`, marked as `marked` says, under where the overlay's panel lies.
+fn opening_button(
+    name: &'static str,
+    label: &'static str,
+    place: Rect,
+    open: Reactive<bool>,
+    overlay: OverlayViewsValues,
+) -> View<ControlsAction> {
+    page_button(name, label, place)
+        .describe(Role::Button, label)
+        .on_press(ControlsAction::Overlay(OverlayAction::Open(overlay.panel)))
+        .overlay(open, "views overlay", overlay, views_overlay)
+}
+
+/// The overlay page: a button "Open Overlay" whose overlay holds a panel of views, a button "Open With Field" whose
+/// overlay holds the same panel with a text field in it, five lines of words, the button of the overlay pressed last,
+/// the one under the mouse, how far the overlay's scroll view has scrolled, where its handle rests and what its text
+/// field holds or how that was finished, and a list of `rows`, marked as `marked` says, under where the overlay's panel lies.
 pub fn overlay_page(
     values: OverlayPageValues,
     rows: Derived<Vec<ListPageRow>>,
     marked: Reactive<Option<u64>>,
 ) -> View<ControlsAction> {
     let OverlayPageValues {
-        open,
+        open_without_field,
+        open_with_field,
         pressed,
         over,
         scrolled,
         handle_goal,
+        field_words,
     } = values;
+    let overlay_holding = |panel| OverlayViewsValues {
+        panel,
+        scrolled,
+        handle_goal,
+    };
     let pressed_words = derived("overlay pressed words", move || {
         format!("Pressed {}", button_label(pressed.get()))
     });
@@ -361,20 +474,22 @@ pub fn overlay_page(
     let handle_words = derived("overlay handle words", move || {
         format!("Handle at {}", handle_goal.get().place)
     });
-    column((
+    column(vec![
         rows_under_panel(rows, marked),
-        page_button("open overlay button", "Open Overlay", OPEN_OVERLAY_BUTTON)
-            .describe(Role::Button, "Open Overlay")
-            .on_press(ControlsAction::Overlay(OverlayAction::Open))
-            .overlay(
-                open,
-                "views overlay",
-                OverlayViewsValues {
-                    scrolled,
-                    handle_goal,
-                },
-                views_overlay,
-            ),
+        opening_button(
+            "open with field button",
+            "Open With Field",
+            OPEN_WITH_FIELD_BUTTON,
+            open_with_field,
+            overlay_holding(OverlayPanel::WithField),
+        ),
+        opening_button(
+            "open overlay button",
+            "Open Overlay",
+            OPEN_OVERLAY_BUTTON,
+            open_without_field,
+            overlay_holding(OverlayPanel::WithoutField),
+        ),
         page_line(
             "overlay pressed words",
             pressed_words,
@@ -394,7 +509,8 @@ pub fn overlay_page(
             HANDLE_LINE,
             LINE_WIDTH,
         ),
-    ))
+        page_line("overlay field words", field_words, FIELD_LINE, LINE_WIDTH),
+    ])
     .named("overlay page")
     .style(WHOLE_AREA)
     .draw(fill_paper)

@@ -90,7 +90,9 @@ pub enum ControlsPage {
     /// [`crate::OVERLAY_LINE_HEIGHT`] tall, and a button "Close", named `close button`, which shuts the overlay. Lines
     /// of words below the Open Overlay button say "Pressed" and the overlay's button pressed last, or "Nothing",
     /// "Over" and the overlay's button the mouse is over, or "Nothing", and "Scrolled" and how far the scroll view has
-    /// scrolled. Under where the overlay's panel lies, at the same place and 260 tall, is a list labelled "Rows" of the
+    /// scrolled. A button labelled "Open With Field" at [`crate::OPEN_WITH_FIELD_BUTTON`], named `open with field
+    /// button`, opens the same panel with a rounded text field labelled "Word", named `overlay field`, beside its Close
+    /// button, and a line says "Typed" and the field's text, or how the field was last finished. Under where the overlay's panel lies, at the same place and 260 tall, is a list labelled "Rows" of the
     /// list page's rows.
     Overlay,
 }

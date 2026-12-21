@@ -345,6 +345,15 @@ pub trait ScriptHost {
         Err("this host's platform moves no selection through the text input document".to_owned())
     }
 
+    /// The platform sends its command to select everything.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a driven window, whose platform sends its commands itself.
+    fn select_all_by_platform(&mut self) -> Result<EventOutcome, String> {
+        Err("only the test host sends the platform's command to select everything".to_owned())
+    }
+
     /// The platform asks for its own edit menu, as it does when the person selects text or taps the caret where it
     /// already is; `after_tap_in_place` says a short tap left the selection as it was.
     ///

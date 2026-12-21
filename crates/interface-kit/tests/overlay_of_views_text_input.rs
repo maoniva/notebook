@@ -1,0 +1,198 @@
+use std::cell::{RefCell, RefMut};
+
+use drawing::DisplayList;
+use geometry::{Point, Rect, Size};
+use host_contract::{
+    App, Capitalize, EventOutcome, Haptics, HostEvent, HostEventKind, InputContentType, InputRange,
+    PointerPhase, ReturnKey, TextCommand, TextInputDocument,
+};
+use interface_kit::{
+    ControlDescription, ControlDescriptions, ControlId, ControlStates, DrawContext, KitApp, Leaf,
+    LeafContext, Length, Placing, Role, Style, View, button, column, leaf,
+};
+use reactive_values::Reactive;
+
+use crate::own_text_input::OneWord;
+use crate::support::mouse_at;
+use crate::view_tree::logged_app::{
+    BUTTON, Logged, Model, Values, focused, log_view, logged, started,
+};
+use crate::view_tree::{at, frame_at};
+
+const WHOLE_AREA: Style = Style {
+    width: Length::Fill,
+    height: Length::Fill,
+    placing: Placing::At(Point::new(0.0, 0.0)),
+    ..Style::COLUMN
+};
+
+const FIELD_SIZE: Size = Size::new(100.0, 20.0);
+
+struct TextTaker {
+    name: &'static str,
+    document: RefCell<OneWord>,
+}
+
+impl TextTaker {
+    fn named(name: &'static str) -> Self {
+        Self {
+            name,
+            document: RefCell::new(OneWord::default()),
+        }
+    }
+}
+
+impl Leaf<Logged> for TextTaker {
+    fn measure(&self) -> Size {
+        FIELD_SIZE
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn takes_focus(&self) -> bool {
+        self.name == "overlay field"
+    }
+
+    fn holds_own_text_input(&self) -> bool {
+        self.name == "page"
+    }
+
+    fn text_input_content_type(&self) -> Option<InputContentType> {
+        Some(InputContentType {
+            multiline: false,
+            autocorrect: false,
+            spellcheck: false,
+            capitalize: Capitalize::None,
+            return_key: ReturnKey::Done,
+        })
+    }
+
+    fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
+        Some(RefMut::map(self.document.borrow_mut(), |document| {
+            document as &mut dyn TextInputDocument
+        }))
+    }
+
+    fn text_command(&self, _: TextCommand, context: &mut LeafContext<'_, Logged>) -> EventOutcome {
+        context.send(Logged::Field(self.name));
+        EventOutcome::Handled
+    }
+
+    fn platform_event(
+        &self,
+        event: &HostEvent,
+        context: &mut LeafContext<'_, Logged>,
+    ) -> EventOutcome {
+        let is_menu_bar_choice = matches!(event.kind, HostEventKind::MenuBarItemChosen { .. });
+        if self.name == "overlay field" && is_menu_bar_choice {
+            return EventOutcome::Ignored;
+        }
+        context.send(Logged::Field(self.name));
+        EventOutcome::Handled
+    }
+
+    fn describe(&self, descriptions: &mut ControlDescriptions) {
+        descriptions.push(ControlDescription {
+            id: ControlId::new(self.name, 0),
+            parent: None,
+            role: Role::TextField,
+            label: self.name.to_owned(),
+            value: None,
+            rect: Rect::new(Point::new(0.0, 0.0), FIELD_SIZE),
+            states: ControlStates::NONE,
+            place_in_set: None,
+            problem: None,
+        });
+    }
+}
+
+#[derive(Clone, Copy)]
+struct NoProps;
+
+fn overlay_with_a_field_first(_: NoProps) -> View<Logged> {
+    column((
+        leaf("overlay field", TextTaker::named("overlay field")),
+        button("Press")
+            .named("press")
+            .style(BUTTON)
+            .describe(Role::Button, "Press")
+            .on_press(Logged::Pressed("press")),
+    ))
+    .style(WHOLE_AREA)
+}
+
+fn page_with_text_input_under_the_overlay(values: &Values) -> View<Logged> {
+    column((leaf("page", TextTaker::named("page")), log_view(values)))
+        .named("root")
+        .overlay(
+            Reactive::new("overlay open", true),
+            "overlay",
+            NoProps,
+            overlay_with_a_field_first,
+        )
+}
+
+fn started_page() -> KitApp<Model, Values, Logged> {
+    let mut app = started(page_with_text_input_under_the_overlay, Haptics::NotPlayed);
+    app.handle_event(at(1, HostEventKind::WindowFocus(true)));
+    app
+}
+
+fn click(app: &mut KitApp<Model, Values, Logged>, millis: u64, y: f32) {
+    mouse_at(app, millis, PointerPhase::Down, 10.0, y);
+    mouse_at(app, millis, PointerPhase::Up, 10.0, y);
+    app.draw_frame(frame_at(millis));
+}
+
+fn type_through_the_text_input(app: &mut KitApp<Model, Values, Logged>, text: &str) -> String {
+    let document = app.text_input().expect("a leaf lends its document");
+    document.replace_range(InputRange::default(), text);
+    document.text_in_range(InputRange::default())
+}
+
+const EDIT_MENU_WANTED: HostEventKind = HostEventKind::EditMenuWanted {
+    after_tap_in_place: false,
+};
+
+#[test]
+fn the_first_leaf_of_an_overlay_of_views_takes_no_text_input_without_the_focus() {
+    let mut app = started_page();
+    type_through_the_text_input(&mut app, "Milk");
+    app.handle_event(at(10, EDIT_MENU_WANTED));
+    let select_all = app.handle_event(at(20, HostEventKind::TextCommand(TextCommand::SelectAll)));
+    click(&mut app, 30, 10.0);
+
+    assert_eq!(type_through_the_text_input(&mut app, "Figs"), "Figs");
+    assert_eq!(select_all, EventOutcome::Ignored);
+    assert_eq!(logged(&app), "Field(\"page\")");
+}
+
+#[test]
+fn the_focused_field_of_an_overlay_of_views_takes_text_commands_and_platform_events_first() {
+    let mut app = started_page();
+    click(&mut app, 10, 10.0);
+    app.handle_event(at(20, HostEventKind::TextCommand(TextCommand::SelectAll)));
+    app.handle_event(at(30, EDIT_MENU_WANTED));
+    app.handle_event(at(
+        40,
+        HostEventKind::MenuBarItemChosen {
+            action: "new note".to_owned(),
+        },
+    ));
+
+    assert_eq!(focused(&app), vec![ControlId::new("overlay field", 0)]);
+    assert_eq!(
+        logged(&app),
+        "Field(\"overlay field\"), Field(\"overlay field\"), Field(\"page\")"
+    );
+}
+
+#[test]
+fn a_press_on_a_button_of_an_overlay_of_views_leaves_the_focus_in_its_field() {
+    let mut app = started_page();
+    click(&mut app, 10, 10.0);
+    click(&mut app, 20, 30.0);
+
+    assert_eq!(focused(&app), vec![ControlId::new("overlay field", 0)]);
+    assert_eq!(logged(&app), "Pressed(\"press\")");
+}

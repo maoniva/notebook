@@ -12,7 +12,7 @@ impl Step {
     ///
     /// - It tells the app what a real platform decides itself: the platform's appearance and time zone, how far the
     ///   window can grow, the widest app area, the window's going into full screen and out of it, a choice from the
-    ///   menu bar, and a selection the platform drags. A driven window cannot make the platform decide these on a
+    ///   menu bar, a selection the platform drags, and its command to select everything. A driven window cannot make the platform decide these on a
     ///   script's word.
     /// - It is a scripted sync engine's: a remote change or a status the engine sends. A driven window runs the
     ///   app's own engine.
@@ -36,7 +36,9 @@ impl Step {
                 | SidebarStep::LeaveFullScreen,
             )
             | Self::MenuBar(MenuBarStep::Choose(_))
-            | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. })
+            | Self::Toolbar(
+                ToolbarStep::PlatformDragsSelection { .. } | ToolbarStep::PlatformSendsSelectAll,
+            )
             | Self::Sync(SyncStep::RemoteChangePutsText { .. } | SyncStep::EngineSendsStatus(_)) => {
                 true
             }

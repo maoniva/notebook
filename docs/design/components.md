@@ -196,8 +196,8 @@ own result. It holds exactly what its view shows.
   of its own over the whole app area, drawn in a group of its own above everything (`LayerKind::Overlay`), described
   after the tree inside the control its opener is described in, and its leaves are told to close once `shown` turns
   false; it is dropped once they are still. A view may own several overlays, such as a button's menu and the dialog one
-  of its items opens; of those open, the last in the order the view declares them lies on top, and only its first leaf
-  is offered events. The kit offers a one-leaf overlay's leaf, such as a menu's, a dialog's or a calendar's, pointers,
+  of its items opens; of those open, the last in the order the view declares them lies on top and is
+  offered events. The kit offers a one-leaf overlay's leaf, such as a menu's, a dialog's or a calendar's, pointers,
   keys, scrolls, text commands and the platform's edit menu and paste control; any other event, such as a menu bar item
   chosen, a drag of the platform's selection handles or the keyboard's caret floating, goes past it to what is under it
   (`docs/not-yet.md`). An overlay whose own view is not a leaf is an overlay of views (#757): while it is the topmost
@@ -211,9 +211,12 @@ own result. It holds exactly what its view shows.
   not looked for (#758). While it is the topmost open one, Tab and Shift-Tab move the kit's focus among its described
   views alone, in their order and going round, a key goes first to its focused view and the views around it there, so
   Space or Return presses a focused button of it, and what none of them takes goes to the tree as before; the ring is
-  drawn on its focused view (#781). A press in it moves no focus yet, and text commands go past it
-  (`docs/not-yet.md`). A menu or a calendar passes on what it does not take, such as
-  Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is modal: of
+  drawn on its focused view (#781). A press on a view of it that takes the focus, such as a text field, focuses it,
+  with no ring, while a press on a button of it leaves the focus where it was. While a leaf of it that holds a text
+  input document has the focus, wherever it lies among the views, the kit lends the host that document and offers it
+  text commands and the platform's events first; what it does not take goes to the tree as before (#796). Escape that
+  none of its views takes, and a press outside it, do not shut it yet (`docs/not-yet.md`). A menu or a calendar passes
+  on what it does not take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is modal: of
   the events it is offered, it hands back to the host only a key that types text, for the host's text input,
   and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the
   control it names; a view that describes itself, such as the
