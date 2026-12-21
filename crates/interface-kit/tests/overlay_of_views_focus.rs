@@ -27,11 +27,11 @@ fn close_not_pressed(log: &Log) -> bool {
     !log.holds(&Logged::Pressed("close"))
 }
 
-fn log_left_and_typed(key: &KeyEvent) -> Option<Logged> {
+const fn log_left_and_typed(key: &KeyEvent) -> Option<Logged> {
     match key.key {
         Key::Named(NamedKey::ArrowLeft) => Some(Logged::Key("left")),
         Key::Character(_) => Some(Logged::Key("typed")),
-        _ => None,
+        Key::Named(_) => None,
     }
 }
 
