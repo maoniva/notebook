@@ -7,6 +7,10 @@ use host_contract::{
 use host_shared::offer_thread_working_time_to_time_limit;
 use interface_kit::{KitApp, KitParts, Length, Placing, Style, Theme};
 
+/// The props of a component that needs none.
+#[derive(Clone, Copy)]
+pub struct NoProps;
+
 pub const WHOLE_AREA: Style = Style {
     width: Length::Fill,
     height: Length::Fill,

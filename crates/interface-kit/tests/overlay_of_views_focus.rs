@@ -4,14 +4,11 @@ use host_contract::{
 use interface_kit::{ControlId, KitApp, Role, View, button, column, shown_when};
 use reactive_values::Reactive;
 
-use crate::support::{WHOLE_AREA, mouse_at, outlines_of_focus_rings};
+use crate::support::{NoProps, WHOLE_AREA, mouse_at, outlines_of_focus_rings};
 use crate::view_tree::logged_app::{
     BUTTON, Log, Logged, Model, Values, focused, letter, log_view, logged, press_key, started, tab,
 };
 use crate::view_tree::{at, frame_at, sized};
-
-#[derive(Clone, Copy)]
-struct NoProps;
 
 fn close_not_pressed(log: &Log) -> bool {
     !log.holds(&Logged::Pressed("close"))

@@ -13,7 +13,7 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::own_text_input::OneWord;
-use crate::support::{WHOLE_AREA, click};
+use crate::support::{NoProps, WHOLE_AREA, click};
 use crate::view_tree::at;
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, focused, log_view, logged, press_key, started, tab,
@@ -21,12 +21,18 @@ use crate::view_tree::logged_app::{
 
 const FIELD_SIZE: Size = Size::new(100.0, 20.0);
 
+#[derive(PartialEq, Eq)]
+enum MenuBarChoices {
+    Taken,
+    Ignored,
+}
+
 struct TextTaker {
     name: &'static str,
     document: RefCell<OneWord>,
     takes_focus: bool,
     holds_own_text_input: bool,
-    takes_menu_bar_choices: bool,
+    menu_bar_choices: MenuBarChoices,
     describes_itself: bool,
 }
 
@@ -37,7 +43,7 @@ impl TextTaker {
             document: RefCell::new(OneWord::default()),
             takes_focus: true,
             holds_own_text_input: false,
-            takes_menu_bar_choices: false,
+            menu_bar_choices: MenuBarChoices::Ignored,
             describes_itself: true,
         }
     }
@@ -48,7 +54,7 @@ impl TextTaker {
             document: RefCell::new(OneWord::default()),
             takes_focus: false,
             holds_own_text_input: true,
-            takes_menu_bar_choices: true,
+            menu_bar_choices: MenuBarChoices::Taken,
             describes_itself: true,
         }
     }
@@ -104,7 +110,7 @@ impl Leaf<Logged> for TextTaker {
         context: &mut LeafContext<'_, Logged>,
     ) -> EventOutcome {
         let is_menu_bar_choice = matches!(event.kind, HostEventKind::MenuBarItemChosen { .. });
-        if is_menu_bar_choice && !self.takes_menu_bar_choices {
+        if is_menu_bar_choice && self.menu_bar_choices == MenuBarChoices::Ignored {
             return EventOutcome::Ignored;
         }
         context.send(Logged::Field(self.name));
@@ -129,7 +135,7 @@ impl Leaf<Logged> for TextTaker {
     }
 }
 
-fn overlay_with_a_field_first((): ()) -> View<Logged> {
+fn overlay_with_a_field_first(_: NoProps) -> View<Logged> {
     column((
         leaf("overlay field", TextTaker::field_of_the_overlay()),
         button("Press")
@@ -147,7 +153,7 @@ fn page_with_text_input_under_the_overlay(values: &Values) -> View<Logged> {
         .overlay(
             Reactive::new("overlay open", true),
             "overlay",
-            (),
+            NoProps,
             overlay_with_a_field_first,
         )
 }
@@ -211,7 +217,7 @@ fn a_press_on_a_button_of_an_overlay_of_views_leaves_the_focus_in_its_field() {
     assert_eq!(logged(&app), "Pressed(\"press\")");
 }
 
-fn overlay_with_a_leaf_inside_a_described_view((): ()) -> View<Logged> {
+fn overlay_with_a_leaf_inside_a_described_view(_: NoProps) -> View<Logged> {
     column((
         column((leaf("inside", TextTaker::inside_a_described_view()),))
             .named("text area")
@@ -224,7 +230,7 @@ fn page_under_a_leaf_inside_a_described_view(values: &Values) -> View<Logged> {
     column((log_view(values),)).named("root").overlay(
         Reactive::new("overlay open", true),
         "overlay",
-        (),
+        NoProps,
         overlay_with_a_leaf_inside_a_described_view,
     )
 }
