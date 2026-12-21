@@ -19,6 +19,7 @@ mod fallback_preferences;
 mod first_use;
 mod frame_log;
 mod key_store_check;
+mod offset_changes;
 mod platform_clipboard;
 mod platform_input;
 mod platform_key_store;

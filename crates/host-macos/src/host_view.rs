@@ -59,7 +59,6 @@ struct Running {
     visible: bool,
     keys: KeysToApp,
     warm_up: WarmUp,
-    time_zone: TimeZoneOffsets,
 }
 
 pub struct ContentViewIvars {
@@ -69,6 +68,7 @@ pub struct ContentViewIvars {
     lay_out_again: Cell<Option<MainThreadWake>>,
     warm_up_step: Cell<Option<MainThreadWake>>,
     following: RefCell<Following>,
+    time_zone: RefCell<TimeZoneOffsets>,
 }
 
 define_class!(
@@ -283,7 +283,6 @@ impl HostContentView {
             visible: true,
             keys: KeysToApp::default(),
             warm_up: WarmUp::new(&first_use),
-            time_zone: system_time_zone_offsets(),
         };
         let this = Self::alloc(mtm).set_ivars(ContentViewIvars {
             running: RefCell::new(running),
@@ -292,6 +291,7 @@ impl HostContentView {
             lay_out_again: Cell::new(None),
             warm_up_step: Cell::new(None),
             following: RefCell::new(Following::default()),
+            time_zone: RefCell::new(system_time_zone_offsets()),
         });
         // SAFETY: `initWithFrame:` is NSView's designated initialiser, and takes a rectangle.
         let content_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -300,6 +300,7 @@ impl HostContentView {
         content_view.addSubview(&scroll_view);
         content_view.setNeedsLayout(true);
         content_view.track_the_mouse();
+        content_view.follow_system_time_zone_changes();
         let weak_content_view = Weak::new(&*content_view);
         content_view
             .ivars()
@@ -425,7 +426,7 @@ impl HostContentView {
             return false;
         };
         let now = HostTime(running.timing.started.elapsed());
-        let preferences = preferences_of(self, running.time_zone.clone());
+        let preferences = preferences_of(self, self.ivars().time_zone.borrow().clone());
         let window_growth = window_growth_of(self);
         let host = match (running.host.as_mut(), running.waiting_app.take()) {
             (Some(host), _) => {

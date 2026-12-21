@@ -1,11 +1,9 @@
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{Appearance, Frame, HostTime, Preferences, TimeZoneOffsets};
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2::{DefinedClass, sel};
-use objc2_foundation::{
-    NSNotification, NSNotificationCenter, NSSystemTimeZoneDidChangeNotification,
-};
+use objc2::{DefinedClass, MainThreadOnly, sel};
+use objc2_foundation::NSNotification;
 
 use objc2_ui_kit::{
     UIEdgeInsets, UIScrollView, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle,
@@ -17,7 +15,7 @@ use super::child_scroll_views::UiKitChildScrollViews;
 use crate::edge_scrolling::SeenSpan;
 use crate::keyboard_following::{AnnouncedMoveFollowing, KeyboardMove};
 use crate::text_input_view::TextInputView;
-use host_apple::{ScrollerHost, ViewSize, system_time_zone_offsets};
+use host_apple::{ScrollerHost, ViewSize, system_time_zone_offsets, watch_system_time_zone};
 use host_shared::fallback_preferences;
 
 impl HostScrollView {
@@ -53,26 +51,17 @@ impl HostScrollView {
         self.superview()
     }
 
-    pub(super) fn watch_system_time_zone(&self) {
-        let observer: &AnyObject = self.as_ref();
-        // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, the scroll
-        // view defines `systemTimeZoneDidChange:`, taking the notification as its one argument, and the name is a
-        // constant string that Foundation defines and never frees.
-        unsafe {
-            NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
-                observer,
-                sel!(systemTimeZoneDidChange:),
-                Some(NSSystemTimeZoneDidChangeNotification),
-                None,
-            );
-        }
-    }
-
-    pub(super) fn follow_system_time_zone(&self) {
-        if let Ok(mut running) = self.ivars().running.try_borrow_mut() {
-            running.time_zone = system_time_zone_offsets();
-        }
-        self.need_layout();
+    pub(super) fn follow_system_time_zone_changes(&self) {
+        let scroll_view = Weak::new(self);
+        watch_system_time_zone(self.mtm(), move || {
+            if let Some(scroll_view) = scroll_view.load() {
+                scroll_view
+                    .ivars()
+                    .time_zone
+                    .replace(system_time_zone_offsets());
+                scroll_view.need_layout();
+            }
+        });
     }
 
     /// Asks for the host's layout pass, which the root view runs.

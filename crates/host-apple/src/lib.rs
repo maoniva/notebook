@@ -51,7 +51,7 @@ pub use scroller_host::{
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use synced_keychain::SyncedKeychain;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-pub use system_time_zone::system_time_zone_offsets;
+pub use system_time_zone::{system_time_zone_offsets, watch_system_time_zone};
 pub use utf16_document::{MarkedText, ParagraphLines, Utf16Clause};
 pub use utf16_document::{Utf16Document, Utf16Range, Utf16Rect};
 #[cfg(any(target_os = "macos", target_os = "ios"))]

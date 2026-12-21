@@ -63,7 +63,6 @@ pub struct Running {
     timing: Timing,
     drawing: FrameDrawing,
     warm_up: WarmUp,
-    time_zone: TimeZoneOffsets,
 }
 
 pub struct ScrollViewIvars {
@@ -80,6 +79,7 @@ pub struct ScrollViewIvars {
     typing_turn: Cell<TypingTurn>,
     before_commits: OnceCell<CommitEnds>,
     warm_up_step: OnceCell<MainThreadWake>,
+    time_zone: RefCell<TimeZoneOffsets>,
 }
 
 define_class!(
@@ -104,11 +104,6 @@ define_class!(
         fn keyboard_will_change_frame(&self, notification: &NSNotification) {
             self.follow_announced_keyboard_move(notification);
             self.start_following_keyboard();
-        }
-
-        #[unsafe(method(systemTimeZoneDidChange:))]
-        fn system_time_zone_did_change(&self, _notification: &NSNotification) {
-            self.follow_system_time_zone();
         }
 
         #[unsafe(method(wakeTimerFired:))]
@@ -187,7 +182,6 @@ impl HostScrollView {
             timing: launch.timing,
             drawing: FrameDrawing::new(drawing_view.clone(), over_selection_view.clone()),
             warm_up: WarmUp::new(&launch.first_use),
-            time_zone: system_time_zone_offsets(),
         };
         let keyboard = KeyboardFollowing::install(&root);
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
@@ -204,6 +198,7 @@ impl HostScrollView {
             typing_turn: Cell::new(TypingTurn::default()),
             before_commits: OnceCell::new(),
             warm_up_step: OnceCell::new(),
+            time_zone: RefCell::new(system_time_zone_offsets()),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -236,7 +231,7 @@ impl HostScrollView {
         // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, and the
         // scroll view defines `keyboardWillChangeFrame:`, taking the notification as its one argument.
         unsafe { center.addObserver_selector_name_object(observer, selector, Some(name), None) };
-        scroll_view.watch_system_time_zone();
+        scroll_view.follow_system_time_zone_changes();
         (Retained::into_super(root), scroll_view)
     }
 
@@ -370,7 +365,10 @@ impl HostScrollView {
         match (running.host.as_mut(), running.waiting_app.take()) {
             (Some(host), _) => {
                 host.resize(view, now);
-                host.set_preferences(ios_preferences(appearance, running.time_zone.clone()), now);
+                host.set_preferences(
+                    ios_preferences(appearance, self.ivars().time_zone.borrow().clone()),
+                    now,
+                );
             }
             (None, Some(app)) => {
                 let haptics_log = running
@@ -383,7 +381,10 @@ impl HostScrollView {
                     StartingState {
                         view,
                         abilities: IOS_ABILITIES,
-                        preferences: ios_preferences(appearance, running.time_zone.clone()),
+                        preferences: ios_preferences(
+                            appearance,
+                            self.ivars().time_zone.borrow().clone(),
+                        ),
                         window_focused: false,
                     },
                     now,

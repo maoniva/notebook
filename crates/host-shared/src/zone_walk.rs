@@ -2,9 +2,11 @@ use std::sync::Arc;
 
 use host_contract::{TimeZoneOffsetChange, TimeZoneOffsets};
 
-use crate::zone_file::OFFSETS_END_UNIX_SECONDS;
+use crate::offset_changes::{OFFSETS_END_UNIX_SECONDS, push_if_offset_changes};
 
 /// A zone the platform answers questions about one time at a time.
+///
+/// The walk asks only about times from the start of 1970 to the start of 2100.
 pub trait WalkedZone {
     /// The offset from UTC in effect at `at_unix_seconds`, in seconds, east of UTC above zero.
     fn offset_seconds_at(&self, at_unix_seconds: i64) -> i32;
@@ -25,16 +27,11 @@ pub fn time_zone_offsets_from_walk(zone: &impl WalkedZone) -> TimeZoneOffsets {
             break;
         }
         walked_to = at_unix_seconds;
-        let offset_seconds = zone.offset_seconds_at(at_unix_seconds);
-        let offset_before = changes
-            .last()
-            .map_or(first_offset_seconds, |last| last.offset_seconds);
-        if offset_seconds != offset_before {
-            changes.push(TimeZoneOffsetChange {
-                at_unix_seconds,
-                offset_seconds,
-            });
-        }
+        let change = TimeZoneOffsetChange {
+            at_unix_seconds,
+            offset_seconds: zone.offset_seconds_at(at_unix_seconds),
+        };
+        push_if_offset_changes(&mut changes, first_offset_seconds, change);
     }
     TimeZoneOffsets {
         first_offset_seconds,
