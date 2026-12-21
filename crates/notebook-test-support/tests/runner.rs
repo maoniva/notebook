@@ -229,12 +229,65 @@ fn a_script_without_a_host_is_refused_at_its_first_step() {
 }
 
 #[test]
-fn a_library_file_no_saved_file_is_named_after_is_refused_at_its_line() {
+fn a_library_file_line_naming_no_saved_file_is_refused_at_its_line() {
     let text = "library file version-3\nhost linux desktop\nrefresh\n";
 
     assert_eq!(
         failure_of("no-such-library-file", text),
         "1: there is no saved library file named \"version-3\""
+    );
+}
+
+#[test]
+fn a_library_file_line_naming_a_file_of_another_folder_is_refused_at_its_line() {
+    let text = "library file ../library-files/version-15\nhost linux desktop\nrefresh\n";
+
+    assert_eq!(
+        failure_of("library-file-elsewhere", text),
+        "1: there is no saved library file named \"../library-files/version-15\""
+    );
+}
+
+#[test]
+fn a_library_line_with_no_words_after_it_says_what_it_takes() {
+    let text = "library\nhost linux desktop\nrefresh\n";
+
+    assert_eq!(
+        failure_of("bare-library", text),
+        "1: expected the name of a recipe, empty, or file and a saved file's name, but the line ends"
+    );
+}
+
+#[test]
+fn a_scene_that_opens_a_library_file_and_writes_notes_is_refused() {
+    let text = "library file version-15\nnote\n  body \"Milk\"\nrefresh\n";
+
+    assert_eq!(
+        failure_of("library-file-and-notes", text),
+        "4: the scene names a library and writes notes, and a script does one"
+    );
+}
+
+#[test]
+fn a_scene_that_opens_a_library_file_on_several_devices_is_refused() {
+    let text = "devices A B\nlibrary file version-15\nhost linux desktop\napp area 480 by 360\n\
+                launched at 2026-09-21 14:13:20\non A: refresh\n";
+
+    assert_eq!(
+        failure_of("library-file-on-devices", text),
+        "6: a script of several devices does not open a saved library file"
+    );
+}
+
+#[test]
+fn a_viewport_anchor_for_a_library_file_is_refused() {
+    let text = "library file version-15\nhost linux desktop\napp area 480 by 360\n\
+                launched at 2026-09-21 14:13:20\nrefresh\n\
+                launch again with the viewport anchor saved at note 1 block 1, 0 pixels below the viewport top\n";
+
+    assert_eq!(
+        failure_of("library-file-anchor", text),
+        "6: the script gives the library no notebook to save a viewport anchor for"
     );
 }
 

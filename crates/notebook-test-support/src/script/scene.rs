@@ -295,11 +295,18 @@ impl SceneLines {
             (Some(_), false) => {
                 return Err(Failure {
                     line,
-                    message: "the scene names a recipe and writes notes, and a script does one"
+                    message: "the scene names a library and writes notes, and a script does one"
                         .to_owned(),
                 });
             }
         };
+        if self.devices.is_some() && matches!(library, SceneLibrary::SavedFile(_)) {
+            return Err(Failure {
+                line,
+                message: "a script of several devices does not open a saved library file"
+                    .to_owned(),
+            });
+        }
         let (app_area, scale) = self.app_area.ok_or_else(|| missing("app area"))?;
         let controls = matches!(library, SceneLibrary::Controls(_));
         let launched_at = match self.launched_at {

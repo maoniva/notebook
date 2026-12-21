@@ -36,7 +36,7 @@ impl SceneLibrary {
 }
 
 pub fn read_library(values: &mut Values<'_>) -> Result<SceneLibrary, String> {
-    let name = values.word("the name of a recipe, or empty")?;
+    let name = values.word("the name of a recipe, empty, or file and a saved file's name")?;
     if name.text == "empty" {
         return Ok(SceneLibrary::Empty);
     }
@@ -53,7 +53,7 @@ fn read_saved_library_file(values: &mut Values<'_>) -> Result<SceneLibrary, Stri
         .word("the name of a saved library file, such as version-15")?
         .text;
     let file = Path::new(SAVED_LIBRARY_FILES_FOLDER).join(format!("{name}.sqlite"));
-    if file.is_file() {
+    if !name.contains('/') && file.is_file() {
         Ok(SceneLibrary::SavedFile(file))
     } else {
         Err(format!("there is no saved library file named \"{name}\""))

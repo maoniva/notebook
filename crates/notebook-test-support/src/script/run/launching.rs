@@ -153,7 +153,7 @@ impl super::ScriptRun {
             let notebook = self
                 .names
                 .notebook()
-                .ok_or("the library has no notebook to save a viewport anchor for")?;
+                .ok_or("the script gives the library no notebook to save a viewport anchor for")?;
             let save = Save {
                 viewport_anchor: Some(ViewportAnchorToSave {
                     notebook,
