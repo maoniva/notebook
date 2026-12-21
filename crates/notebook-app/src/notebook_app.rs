@@ -270,7 +270,7 @@ fn root(values: &RootValues) -> View<AppNews> {
 /// and makes no random numbers. It reads blocks ahead of the scroll and never waits for a read while it scrolls or
 /// draws, but at launch, for a save, at close and when a key needs blocks that are not loaded.
 ///
-/// The selection, the typing format, whether the toolbar shows, the text size and window focus are its interface
+/// The selection, the typing format, whether the toolbar shows and window focus are in its interface
 /// model, which changes only by applying an action: keys, text commands, the toolbar's controls, the new note control,
 /// the pull and focus send actions, and the app reads what applying one asks it to read, makes the edits it planned and
 /// carries out what it asks of the host.
