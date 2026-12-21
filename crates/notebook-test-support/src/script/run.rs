@@ -126,7 +126,7 @@ impl ScriptRun {
             .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
         let path = library_folder.path().join("library.sqlite");
         let names = LibraryNames::of(&save);
-        let file_to_copy = scene.library_file_to_copy();
+        let file_to_copy = scene.library.file_to_copy();
         let mut sync =
             prepared_library(save, file_to_copy.as_deref(), &path, device).map_err(failure)?;
         let storage = RecordedStorage::default();

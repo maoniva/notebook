@@ -1,12 +1,7 @@
 use geometry::{Scale, Size};
 use host_contract::HostState;
-use host_test_apps::ControlsPage;
 use notebook_model::Time;
 
-use std::path::{Path, PathBuf};
-
-use crate::generated_library::library_made_once_for_the_run;
-use crate::recipe::Recipe;
 use crate::script::Failure;
 use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::launch_time::utc_time;
@@ -18,26 +13,13 @@ use crate::script::written_library::{
 };
 
 mod hosts;
+mod library;
 mod steps_ahead;
 
 pub use hosts::HostKind;
 use hosts::read_hosts;
-
-const SAVED_LIBRARY_FILES_FOLDER: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../notebook-store-sqlite/tests/library-files"
-);
-
-/// Where a script's library comes from.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SceneLibrary {
-    Generated(Recipe),
-    Written(WrittenNotebooks),
-    Empty,
-    /// The saved library file of an earlier version at this path, copied as it is, so that the app upgrades it.
-    SavedFile(PathBuf),
-    Controls(ControlsPage),
-}
+pub use library::SceneLibrary;
+use library::{read_library, read_page};
 
 /// Everything a script sets before its first step.
 #[derive(Clone, Debug, PartialEq)]
@@ -87,16 +69,6 @@ impl Scene {
         state.area.scale = self.scale;
         state.preferences.reduce_motion = self.reduced_motion;
         state
-    }
-
-    /// The library file the script opens a copy of: the saved file the scene names, or the generated library of its
-    /// recipe when the run made each once for every script.
-    pub fn library_file_to_copy(&self) -> Option<PathBuf> {
-        match &self.library {
-            SceneLibrary::Generated(recipe) => library_made_once_for_the_run(recipe),
-            SceneLibrary::SavedFile(file) => Some(file.clone()),
-            _ => None,
-        }
     }
 }
 
@@ -385,37 +357,6 @@ fn read_devices(values: &mut Values<'_>) -> Result<(Vec<String>, bool), String> 
     } else {
         Err("a scene names two to four devices".to_owned())
     }
-}
-
-fn read_library(values: &mut Values<'_>) -> Result<SceneLibrary, String> {
-    let name = values.word("the name of a recipe, or empty")?;
-    if name.text == "empty" {
-        return Ok(SceneLibrary::Empty);
-    }
-    if name.text == "file" {
-        return read_saved_library_file(values);
-    }
-    Recipe::named(&name.text)
-        .map(SceneLibrary::Generated)
-        .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))
-}
-
-fn read_saved_library_file(values: &mut Values<'_>) -> Result<SceneLibrary, String> {
-    let name = &values
-        .word("the name of a saved library file, such as version-15")?
-        .text;
-    let file = Path::new(SAVED_LIBRARY_FILES_FOLDER).join(format!("{name}.sqlite"));
-    if file.is_file() {
-        Ok(SceneLibrary::SavedFile(file))
-    } else {
-        Err(format!("there is no saved library file named \"{name}\""))
-    }
-}
-
-fn read_page(values: &mut Values<'_>) -> Result<ControlsPage, String> {
-    let name = values.word("the name of a page of controls, such as list")?;
-    ControlsPage::named(&name.text)
-        .ok_or_else(|| format!("there is no page of controls named \"{}\"", name.text))
 }
 
 fn read_note_dates(values: &mut Values<'_>) -> Result<WrittenNoteDates, String> {
