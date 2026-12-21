@@ -186,7 +186,7 @@ impl<A: Clone + 'static> Node<A> {
     pub(super) fn place_scroller(
         &self,
         content_size: Size,
-        host_state: Option<HostState>,
+        host_state: Option<&HostState>,
         shown: Rect,
     ) {
         if let Some(scroller) = &self.scroller {

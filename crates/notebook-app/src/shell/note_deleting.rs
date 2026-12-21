@@ -170,10 +170,10 @@ impl NotebookShell {
                 .position(|summary| summary.id == note)?;
             Some((index, notebook.notes[index].clone()))
         });
-        let (Some((index, summary)), Some(state)) = (placed, self.host_state) else {
+        let (Some((index, summary)), Some(state)) = (placed, self.host_state.as_ref()) else {
             return false;
         };
-        let environment = self.text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state, self.text_size.in_effect);
         let saved_heights_hold = self.launch_environment == Some(environment);
         if let Some(view) = self.view.as_mut() {
             view.insert_note_entry(index, note_entry(&summary, environment, saved_heights_hold));

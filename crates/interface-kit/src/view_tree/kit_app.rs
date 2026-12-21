@@ -305,7 +305,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let ring_theme = self
             .host_state
             .state()
-            .as_ref()
             .map_or(Theme::LIGHT, Theme::for_host);
         self.tree
             .show_focus(self.focus.focused(), self.focus.ring_shows(), &ring_theme);
@@ -319,10 +318,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mounting = Mounting {
             frame: self.frame,
             time: self.now,
-            host_state: self.host_state.state(),
+            host_state: self.host_state.kept_state(),
         };
         let root = time_part(VIEW_TREE_UPDATE, || {
-            self.tree.update_layout_tree(&mut self.layouts, mounting)
+            self.tree.update_layout_tree(&mut self.layouts, &mounting)
         });
         if self.laid_out_area != Some(area) {
             let mut style = self.tree.style.taffy_style();
@@ -343,13 +342,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             layer_drawn: origin,
             shown: Rect::new(origin, area),
             scale,
-            host_state: self.host_state,
+            host_state: self.host_state.clone(),
             out_of_reach: false,
         };
-        self.tree.read_layout(&mut self.layouts, place);
+        self.tree.read_layout(&mut self.layouts, &place);
         self.overlay_of_views_mounted = false;
         for overlay in self.tree.overlays_mut() {
-            overlay.lay_out_overlay(&mut self.layouts, area, place);
+            overlay.lay_out_overlay(&mut self.layouts, area, place.clone());
             self.overlay_of_views_mounted |= !overlay.is_one_leaf();
         }
     }
@@ -365,7 +364,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.take_finger_held(event.time);
         self.follow_window_focus(event);
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
-            self.host_state.follow(*state);
+            self.host_state.follow(state.clone());
             self.requests
                 .set_plays_haptics(state.abilities.haptics == Haptics::Played);
             self.tree.follow_host(state);
@@ -404,8 +403,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             });
         if reads_changed || is_about_the_host(event) {
             self.want_frame();
-            if let Some(state) = self.host_state.state() {
-                self.lay_out_and_start_focus(state.area);
+            if let Some(area) = self.host_state.area() {
+                self.lay_out_and_start_focus(area);
                 self.follow_text_input();
                 self.tell_followers_of_views();
             }

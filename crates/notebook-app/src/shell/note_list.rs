@@ -59,7 +59,7 @@ impl NotebookShell {
     }
 
     pub(super) fn make_note_list(&mut self, time: HostTime) {
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return;
         };
         let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
@@ -131,7 +131,7 @@ impl NotebookShell {
             NoteListRows::Notes,
         );
         let notebook_scroller_first = self.view.is_none()
-            && self.host_state.is_some_and(|state| {
+            && self.host_state.as_ref().is_some_and(|state| {
                 state.abilities.scrolling == host_contract::Scrolling::HostScroller
             });
         let Some(note_list) = self.sidebars.note_list.as_mut() else {
@@ -330,6 +330,7 @@ impl NotebookShell {
         let opening = self.model.open_sidebars().notes;
         let theme = self
             .host_state
+            .as_ref()
             .map(|state| interface_kit::Theme::LIGHT.for_pointer(state.abilities.primary_pointer));
         self.sidebars.search_field = match (on_strip, theme) {
             _ if !shows && !opening || self.sidebars.notes_header.is_none() => None,
@@ -354,6 +355,7 @@ impl NotebookShell {
     ) -> Option<NotesSidebarOnStrip> {
         let state = self
             .host_state
+            .as_ref()
             .filter(|_| self.sidebars.laid_out_strip().is_some())?;
         let area = state.area;
         let keyboard = area.keyboard.map_or(0.0, |keyboard| {

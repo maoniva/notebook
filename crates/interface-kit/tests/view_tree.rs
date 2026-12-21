@@ -47,6 +47,7 @@ pub fn state(size: Size, scale: f32) -> HostState {
             caret_blink_interval: None,
             reduce_motion: false,
             body_text_size: 13,
+            time_zone: host_contract::TimeZoneOffsets::utc(),
         },
     }
 }

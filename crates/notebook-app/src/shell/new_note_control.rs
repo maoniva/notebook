@@ -35,7 +35,7 @@ impl NotebookShell {
         self.view.as_ref().map(NotebookView::notebook_height)
     }
 
-    pub(super) fn open_new_note_control(&mut self, state: HostState) {
+    pub(super) fn open_new_note_control(&mut self, state: &HostState) {
         if state.abilities.primary_pointer == PointerKind::Finger {
             return;
         }
@@ -81,7 +81,7 @@ impl NotebookShell {
 
     pub(super) fn advance_new_note_control(
         &mut self,
-        state: HostState,
+        state: &HostState,
         time: HostTime,
         shift: NotesShift,
     ) {
@@ -117,7 +117,7 @@ impl NotebookShell {
         let place = self
             .control_place_on_screen(shift)
             .filter(|_| !self.toolbar_shown() && !self.dialog_shows());
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return false;
         };
         let Some(control) = self.new_note_control.shown.as_mut() else {
@@ -141,7 +141,7 @@ impl NotebookShell {
 
     fn control_place_on_screen(&self, shift: NotesShift) -> Option<Rect> {
         let view = self.view.as_ref()?;
-        let state = self.host_state?;
+        let state = self.host_state.as_ref()?;
         let place_top = view
             .last_note_view_bottom()
             .checked_sub(u64::from(NEW_NOTE_CONTROL_HEIGHT))?;

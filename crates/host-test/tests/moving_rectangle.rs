@@ -47,7 +47,7 @@ impl App for MovingRectangle {
     }
 
     fn draw_frame(&mut self, _request: FrameRequest) -> Frame {
-        let area = self.state.unwrap().area;
+        let area = self.state.as_ref().unwrap().area;
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::FillRect {
             rect: Rect::new(Point::new(0.0, 0.0), area.size),

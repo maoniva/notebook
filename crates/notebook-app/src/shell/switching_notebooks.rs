@@ -6,11 +6,12 @@ use super::NotebookShell;
 
 impl NotebookShell {
     pub(super) fn read_other_notebook(&mut self, notebook: NotebookId) {
-        let Some(state) = self.host_state else {
+        let Some(state) = self.host_state.clone() else {
             return;
         };
         self.save(self.last_event_time);
-        let environment = self.text_layout_environment(state, self.model.text_size());
+        let text_size = self.text_size_in_effect(Some(notebook));
+        let environment = self.text_layout_environment(&state, text_size);
         let blocks_per_screen = self.blocks_per_screen();
         let request = LaunchRequest {
             notebook: Some(notebook),
@@ -23,6 +24,7 @@ impl NotebookShell {
         if !self.library.open_other_notebook(request) {
             return;
         }
+        self.text_size.in_effect = text_size;
         self.launch_environment = Some(environment);
         self.view = None;
         self.layouts.clear();

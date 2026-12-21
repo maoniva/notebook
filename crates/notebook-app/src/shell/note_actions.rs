@@ -136,7 +136,7 @@ impl NotebookShell {
     }
 
     fn open_note_actions(&mut self, note: NoteId, by_key: bool, opened: OpenedActions) {
-        let Some(state) = self.host_state else {
+        let Some(state) = &self.host_state else {
             return;
         };
         let Some(from) =

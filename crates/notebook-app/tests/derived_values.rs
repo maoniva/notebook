@@ -192,7 +192,7 @@ fn what_is_drawn_beside_the_notebook_view_runs_only_when_a_source_changes_counte
             "info sidebar button drawn",
         ],
         |host| {
-            let mut wider_and_dark = host.state();
+            let mut wider_and_dark = host.state().clone();
             wider_and_dark.area.size.width += 40.0;
             wider_and_dark.preferences.appearance = Appearance::Dark;
             host.set_state(wider_and_dark);
@@ -226,7 +226,7 @@ fn what_is_drawn_on_the_strip_runs_only_when_a_source_changes_counted_by_the_app
             "strip list fades",
         ],
         |host| {
-            let mut covered = host.state();
+            let mut covered = host.state().clone();
             covered.area.covered.top = 47.0;
             covered.area.covered.bottom = 34.0;
             host.set_state(covered);
@@ -272,7 +272,7 @@ fn the_toolbar_s_width_and_paste_control_run_only_while_it_shows_and_a_source_ch
     }
     let with_no_source_changed = runs(&host);
 
-    let mut wider_and_dark = host.state();
+    let mut wider_and_dark = host.state().clone();
     wider_and_dark.area.size.width += 40.0;
     wider_and_dark.preferences.appearance = Appearance::Dark;
     host.set_state(wider_and_dark);

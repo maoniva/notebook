@@ -94,12 +94,12 @@ impl<A: Clone + 'static> StillViews<A> {
     fn lay_out(&mut self) {
         let root = self
             .tree
-            .update_layout_tree(&mut self.layouts, self.mounting);
+            .update_layout_tree(&mut self.layouts, &self.mounting);
         compute_layout(&mut self.layouts, root, self.area.size);
         let origin = Point::new(0.0, 0.0);
         self.tree.read_layout(
             &mut self.layouts,
-            ParentPlace {
+            &ParentPlace {
                 origin,
                 in_layer: origin,
                 layer_drawn: origin,

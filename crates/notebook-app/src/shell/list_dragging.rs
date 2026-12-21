@@ -82,7 +82,7 @@ impl NotebookShell {
     }
 
     pub(super) fn lift_held_list_item(&mut self, time: HostTime) -> bool {
-        let indent_step = Typography::at_text_size(self.model.text_size()).indent_step;
+        let indent_step = Typography::at_text_size(self.text_size.in_effect).indent_step;
         let run = self.library.loaded_run();
         let Some(view) = self.view.as_mut() else {
             return false;
@@ -129,10 +129,12 @@ impl NotebookShell {
     pub(super) fn advance_list_drag(&mut self, time: HostTime) {
         self.list_drag.dragging.reduce_motion(
             self.host_state
+                .as_ref()
                 .is_some_and(|state| state.preferences.reduce_motion),
         );
         let keyboard_top = self
             .host_state
+            .as_ref()
             .and_then(|state| state.area.keyboard)
             .map(|keyboard| u32::try_from(whole_pixels_at_most(keyboard.origin.y)).unwrap_or(0));
         self.list_drag.dragging.see_viewport_down_to(keyboard_top);
@@ -197,9 +199,10 @@ impl NotebookShell {
         let was_lifted = self.list_drag.dragging.is_lifted();
         self.list_drag.dragging.reduce_motion(
             self.host_state
+                .as_ref()
                 .is_some_and(|state| state.preferences.reduce_motion),
         );
-        let indent_step = Typography::at_text_size(self.model.text_size()).indent_step;
+        let indent_step = Typography::at_text_size(self.text_size.in_effect).indent_step;
         let run = self.library.loaded_run();
         let Some(view) = self.view.as_mut() else {
             return false;

@@ -109,13 +109,18 @@ HostState
 | `double_click_interval: Duration` | The longest gap between two clicks or taps that count as one double click | The platform's setting where it has one, 500 ms otherwise. macOS from `NSEvent.doubleClickInterval`. |
 | `caret_blink_interval: Option<Duration>` | How long the caret stays on, and then off. `None` means it does not blink. | The platform's setting where it has one, 500 ms otherwise |
 | `reduce_motion: bool` | The person asked for less animation | The platform's accessibility setting, `false` where there is none. macOS from `NSWorkspace.accessibilityDisplayShouldReduceMotion`. |
-| `body_text_size: u16` | The size, in points, the platform sets body text at: the text size the app opens at when the library holds none, and goes back to with the key for the default text size | 17 on iOS, the size of UIKit's body text at the default Dynamic Type setting, and the old app's default on the iPhone; 13 on macOS, `NSFont.systemFontSize`, and on Linux, the old app's default on the Mac (`docs/research/old-app-library.md`) |
+| `body_text_size: u16` | The size, in points, the platform sets body text at: the default of the `text_size` setting, which a library and a notebook with no text size of their own lay out at, and which the key for the default text size goes back to by clearing the value | 17 on iOS, the size of UIKit's body text at the default Dynamic Type setting, and the old app's default on the iPhone; 13 on macOS, `NSFont.systemFontSize`, and on Linux, the old app's default on the Mac (`docs/research/old-app-library.md`) |
+| `time_zone: TimeZoneOffsets` | Where the person is: the offset from UTC at the start of 1970 and each time it changes up to 2100, which turns a time into the person's local day and hour (`docs/design/settings.md`, "Dates") | The platform's zone. Every host gives `TimeZoneOffsets::utc()` for now, which is a row in `docs/not-yet.md` for each; `host-shared`'s `zone_file` reads a TZif zone file into one, for the Linux host. The test host's state makers give UTC. |
 
 The Linux host cannot yet read the desktop's own settings through winit, so it reports the fallbacks. That is a
 row in `docs/not-yet.md`. macOS keeps its caret blink in user defaults that AppKit does not publish as an API, so
 the macOS host reports the fallback for it, which is a row too. `body_text_size` is the platform's size, not yet the person's: the iOS host
 reports 17 whatever the Dynamic Type setting, which is a row too.
 
+- **`Clone`, not `Copy`.** The time zone holds a list, so `Preferences`, and `HostState` with it, are `Clone` and
+  not `Copy`. The list is shared, so a clone does not copy it; a host keeps its state and lends it, cloning it
+  only into the event that sends it, the app's shell and the kit each keep the state they last saw in an `Rc` that
+  they lend, and the app's reactive host value holds a copy it takes on each change of state. The macOS and iOS hosts build their preferences anew on each layout pass, so each builds a UTC list there.
 - **Why a preference and not a `cfg`.** The phone and the desktop open at different text sizes, as the old app did
   (17 on the iPhone, 13 on the Mac), and ADR 0006 sends such a difference through the host. The size is a setting of
   the platform's, which Dynamic Type lets the person change on iOS, so it is a preference rather than an ability,
@@ -1480,6 +1485,8 @@ pub struct Preferences {
     pub double_click_interval: Duration,
     pub caret_blink_interval: Option<Duration>,
     pub reduce_motion: bool,
+    pub body_text_size: u16,
+    pub time_zone: TimeZoneOffsets,             // first_offset_seconds, changes: Arc<[TimeZoneOffsetChange]>
 }
 
 pub struct WindowPlace { pub size: Size, pub position: Option<ScreenPosition>, pub maximised: bool }

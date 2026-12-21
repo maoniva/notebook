@@ -1,6 +1,8 @@
-# The keys for a larger and a smaller text size step through 11, 12, 13, 14, 15, 16, 17, 18, 20, 22 and 24 px and
-# stop at either end, and the key for the default text size goes back to 17 (spec question 11). Every block is laid
-# out again at the new size, and the large heading grows with the body text.
+# The keys for a larger and a smaller text size step one pixel at a time within 10 to 32 px and stop at either end,
+# and the key for the default text size goes back to 17, clearing the size chosen (spec question 11; the text size
+# setting's range, `docs/design/settings.md`). The one-pixel step takes in 19, 21, 23 and the sizes past 24 that the
+# list of sizes before the settings skipped. Every block is laid out again at the new size, and the large heading
+# grows with the body text.
 
 note
   large heading "Groceries"
@@ -23,32 +25,26 @@ expect frame
 expect block tops 226 287 323
 
 press keys for larger text size
-press keys for larger text size
-press keys for larger text size
-expect text size 24
+expect text size 19
+repeat 13 times, press keys for larger text size
+expect text size 32
 press keys for larger text size
 expect handled
-expect text size 24
+expect text size 32
 refresh
-expect block tops 209 290 338
+expect block tops 200 309 373
 
 press keys for smaller text size
-expect text size 22
-press keys for smaller text size
-press keys for smaller text size
-press keys for smaller text size
-press keys for smaller text size
-press keys for smaller text size
-press keys for smaller text size
-press keys for smaller text size
-press keys for smaller text size
-press keys for smaller text size
+expect text size 31
+repeat 20 times, press keys for smaller text size
 expect text size 11
+press keys for smaller text size
+expect text size 10
 press keys for smaller text size
 expect handled
-expect text size 11
+expect text size 10
 refresh
-expect block tops 247 285 307
+expect block tops 250 285 305
 
 press keys for default text size
 expect handled

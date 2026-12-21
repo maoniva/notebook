@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use geometry::whole_pixels_covering;
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerShape,
     ScrollerMove, ThreadWaker, WindowPlace,
 };
-use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
+use notebook_drawing::BlockLayout;
 use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
@@ -93,7 +94,6 @@ use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
 pub use strip_list_fades::StripListFades;
 use text_input::InputStretch;
-use text_size::text_size_steps;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
@@ -109,9 +109,9 @@ pub struct NotebookShell {
     wall_clock: saving::WallClock,
     new_ids: NewIds,
     last_event_time: HostTime,
-    host_state: Option<HostState>,
+    host_state: Option<Rc<HostState>>,
     model: InterfaceModel,
-    chosen_default_text_size: Option<u16>,
+    text_size: text_size::ShellTextSize,
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
@@ -181,8 +181,8 @@ impl NotebookShell {
             new_ids: NewIds::new(random_seed),
             last_event_time: HostTime::default(),
             host_state: None,
-            model: InterfaceModel::new(DEFAULT_TEXT_SIZE, text_size_steps(DEFAULT_TEXT_SIZE)),
-            chosen_default_text_size: None,
+            model: InterfaceModel::new(),
+            text_size: text_size::ShellTextSize::default(),
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
@@ -285,16 +285,14 @@ impl NotebookShell {
             .collect()
     }
 
-    fn start(&mut self, state: HostState) {
-        self.host_state = Some(state);
+    fn start(&mut self, state: &HostState) {
+        self.host_state = Some(Rc::new(state.clone()));
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
-        let default_text_size = self.default_text_size_on(state);
-        let text_size = self.text_size_at_start(default_text_size);
-        self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
+        self.hold_settings_at_start(state);
         self.open_sidebars(state, HostTime::default());
         self.take_dates_read_at_open();
         self.take_note_order_at_open();
-        let environment = self.text_layout_environment(state, text_size);
+        let environment = self.text_layout_environment(state, self.text_size.in_effect);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
         self.open_new_note_control(state);
@@ -313,31 +311,32 @@ impl NotebookShell {
         self.tell_engine(notebook_sync_contract::ToEngine::Foreground);
     }
 
-    fn change_state(&mut self, state: HostState, time: HostTime) {
-        let before = self.host_state.replace(state);
+    fn change_state(&mut self, state: &HostState, time: HostTime) {
+        let before = self.host_state.replace(Rc::new(state.clone()));
         self.caret_blink
             .set_interval(state.preferences.caret_blink_interval);
         self.follow_room_with_sidebars(state, time);
-        if before.map(|before| before.area.size) == Some(state.area.size) {
+        if before.as_ref().map(|before| before.area.size) == Some(state.area.size) {
             self.follow_text_column();
         } else {
             let viewport_anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
             self.lay_out_anew(viewport_anchor);
             self.note_text_column_laid_out(state);
         }
-        self.follow_appearance(before, state);
-        self.follow_keyboard(before, state);
+        self.follow_appearance(before.as_deref(), state);
+        self.follow_keyboard(before.as_deref(), state);
         self.requests.push(HostRequest::Frame);
     }
 
     /// The host's state, or `None` before its first.
     #[must_use]
-    pub const fn host_state(&self) -> Option<HostState> {
-        self.host_state
+    pub fn host_state(&self) -> Option<&HostState> {
+        self.host_state.as_deref()
     }
 
     fn viewport_height(&self) -> u32 {
         self.host_state
+            .as_ref()
             .map_or(0, |state| whole_pixels_covering(state.area.size.height))
     }
 }
@@ -348,8 +347,8 @@ impl NotebookShell {
         let outcome = self.take_with_own_outcome(event).unwrap_or_else(|| {
             match event.kind {
                 HostEventKind::Lifecycle(lifecycle) => self.follow_lifecycle(lifecycle, event.time),
-                HostEventKind::Started(state) => self.start(state),
-                HostEventKind::StateChanged(state) => self.change_state(state, event.time),
+                HostEventKind::Started(ref state) => self.start(state),
+                HostEventKind::StateChanged(ref state) => self.change_state(state, event.time),
                 HostEventKind::Wake => return self.wake(event.time),
                 HostEventKind::WokenByThread => self.take_in_what_storage_sent(),
                 HostEventKind::WindowFocus(focused) => self.set_window_focus(focused, event.time),

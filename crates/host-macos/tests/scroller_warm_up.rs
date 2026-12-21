@@ -67,6 +67,7 @@ fn host() -> ScrollerHost<ViewsApp> {
                 caret_blink_interval: None,
                 reduce_motion: false,
                 body_text_size: 13,
+                time_zone: host_contract::TimeZoneOffsets::utc(),
             },
             window_focused: true,
         },

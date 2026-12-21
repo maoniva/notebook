@@ -29,7 +29,7 @@ impl LaidOutStretch {
 impl NotebookShell {
     pub(super) fn blocks_per_screen(&self) -> u32 {
         self.viewport_height()
-            .div_ceil(u32::from(body_line_height(self.model.text_size()).max(1)))
+            .div_ceil(u32::from(body_line_height(self.text_size.in_effect).max(1)))
             + 1
     }
 
@@ -72,13 +72,15 @@ impl NotebookShell {
     }
 
     fn lay_out_nearest_viewport(&mut self, amount: usize) -> usize {
-        let (Some(state), Some(view), Some(mut stretch)) =
-            (self.host_state, self.view.as_ref(), self.laid_out_stretch())
-        else {
+        let (Some(state), Some(view), Some(mut stretch)) = (
+            self.host_state.as_ref(),
+            self.view.as_ref(),
+            self.laid_out_stretch(),
+        ) else {
             return 0;
         };
         let (mut above, mut below) = laid_out_reach(view);
-        let environment = self.text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state, self.text_size.in_effect);
         let loaded = self.library.loaded_blocks();
         let numbers = self.library.loaded_list_numbers();
         let mut laid_out = 0;

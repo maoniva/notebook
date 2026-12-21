@@ -19,7 +19,7 @@ pub struct PulledNewNoteControl {
 }
 
 impl NotebookShell {
-    pub(super) fn open_new_note_pull(&mut self, state: HostState) {
+    pub(super) fn open_new_note_pull(&mut self, state: &HostState) {
         self.new_note_pull.follows_fingers = state.abilities.primary_pointer == PointerKind::Finger;
     }
 
@@ -49,7 +49,7 @@ impl NotebookShell {
         EventOutcome::Handled
     }
 
-    pub(super) fn place_new_note_pull(&mut self, state: HostState) {
+    pub(super) fn place_new_note_pull(&mut self, state: &HostState) {
         let toolbar_shown = self.toolbar_shown();
         let viewport_height = i32::try_from(self.viewport_height()).unwrap_or(i32::MAX);
         let control = &mut self.new_note_pull;
@@ -88,6 +88,7 @@ impl NotebookShell {
     pub(super) fn play_haptic(&mut self, haptic: Haptic) {
         if self
             .host_state
+            .as_ref()
             .is_some_and(|state| state.abilities.haptics == Haptics::Played)
         {
             let id = self.service_ids.next_id();
