@@ -8,6 +8,8 @@
 # `livetree task window-place`. Each run writes to a folder of its own,
 # /var/tmp/notebook-rust/worktrees/<checkout>/window-place/<time>-<process>/, unless a folder is given.
 #
+# The program is started with TZ=UTC, so that the dates it shows do not follow the machine's time zone.
+#
 # Usage: tools/window-place-linux.sh [output-folder]
 set -eu
 
@@ -53,7 +55,7 @@ done
 display=":$(cat "$display_number_file")"
 
 launch() {
-    env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_FRAME_LOG=1 \
+    env -u WAYLAND_DISPLAY -u TZDIR DISPLAY="$display" TZ=UTC NOTEBOOK_FRAME_LOG=1 \
         target/release/notebook-desktop "$output_folder/library.sqlite" 2>"$output_folder/$1" &
     app_pid=$!
     waited=0
