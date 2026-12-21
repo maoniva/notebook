@@ -220,11 +220,11 @@ impl FormPageValues {
 }
 
 /// The form page: the kit's form of three groups. "Profile" holds a row "Name" with a text field, marked while it is
-/// empty or holds the word "Nobody", a row "More" with a
-/// button that shows or hides the row "Nickname", with a text field, below it. "Layout" holds a row "Wide" with a
-/// button 300 wide, which goes below its label in a narrow room, and a button "Across" across the whole width.
-/// "Choice" holds a row "Size" with a choice of "Small", "Medium" and "Large", and a row "Colour" with a menu row of
-/// six colours. Below the form, words read back the size chosen, as "Chosen Medium", and the colour, as "Colour Green".
+/// empty or holds the word "Nobody", and a row "More" with a button that shows or hides the row "Nickname", with a
+/// text field, below it. "Layout" holds a row "Wide" with a button 300 wide, which goes below its label in a narrow
+/// room, and a button "Across" across the whole width. "Choice" holds a row "Size" with a choice of "Small", "Medium"
+/// and "Large", and a row "Colour" with a menu row of six colours. Below the form, words read back the size chosen, as
+/// "Chosen Medium", and the colour, as "Colour Green".
 pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
     let FormPageValues {
         name,

@@ -40,8 +40,7 @@ const EVERY_INPUT_CHANGE: InputChanges = InputChanges {
 
 struct TextFieldLeaf<A> {
     field: RefCell<TextField>,
-    followed: Option<Reactive<String>>,
-    problem: Option<Derived<Option<String>>>,
+    outside_values: TextFieldOutsideValues,
     changed_outside_an_event: Cell<bool>,
     theme: Reactive<Theme>,
     drawn_changes: Reactive<u64>,
@@ -62,7 +61,7 @@ pub fn text_field<A: 'static>(
     look: TextFieldLook,
     events: TextFieldEvents<A>,
 ) -> View<A> {
-    field_view(name, label, look, events, FieldValues::NONE)
+    field_view(name, label, look, events, TextFieldOutsideValues::default())
 }
 
 /// A text field, as [`text_field`] makes one, marked while `problem` holds the words of what is wrong with its text.
@@ -85,8 +84,8 @@ pub fn text_field_marked<A: 'static>(
         label,
         look,
         events,
-        FieldValues {
-            followed: None,
+        TextFieldOutsideValues {
+            followed_text: None,
             problem: Some(problem),
         },
     )
@@ -109,24 +108,17 @@ pub fn text_field_following<A: 'static>(
         label,
         look,
         events,
-        FieldValues {
-            followed: Some(text),
+        TextFieldOutsideValues {
+            followed_text: Some(text),
             problem: None,
         },
     )
 }
 
-#[derive(Clone, Copy)]
-struct FieldValues {
-    followed: Option<Reactive<String>>,
+#[derive(Clone, Copy, Default)]
+struct TextFieldOutsideValues {
+    followed_text: Option<Reactive<String>>,
     problem: Option<Derived<Option<String>>>,
-}
-
-impl FieldValues {
-    const NONE: Self = Self {
-        followed: None,
-        problem: None,
-    };
 }
 
 fn field_view<A: 'static>(
@@ -134,18 +126,18 @@ fn field_view<A: 'static>(
     label: &str,
     look: TextFieldLook,
     events: TextFieldEvents<A>,
-    values: FieldValues,
+    outside_values: TextFieldOutsideValues,
 ) -> View<A> {
-    let FieldValues { followed, problem } = values;
     let mut field = TextField::new(ControlId::new(name, 0), label, look, &Theme::LIGHT);
-    let sent_text = followed.map_or_else(String::new, |text| text.get_untracked_for_kit());
+    let sent_text = outside_values
+        .followed_text
+        .map_or_else(String::new, |text| text.get_untracked_for_kit());
     field.set_text(&sent_text, false);
     let mut view = leaf(
         name,
         TextFieldLeaf {
             field: RefCell::new(field),
-            followed,
-            problem,
+            outside_values,
             changed_outside_an_event: Cell::new(false),
             theme: Reactive::new_for_kit("text field theme", Theme::LIGHT),
             drawn_changes: Reactive::new_for_kit("text field drawn changes", 0),
@@ -159,6 +151,12 @@ fn field_view<A: 'static>(
 }
 
 impl<A> TextFieldLeaf<A> {
+    fn problem_words(&self) -> Option<String> {
+        self.outside_values
+            .problem
+            .and_then(|problem| problem.with(Clone::clone))
+    }
+
     fn follow_text(&self, followed: &str) -> bool {
         let mut sent = self.sent_text.borrow_mut();
         if *sent == followed {
@@ -170,7 +168,7 @@ impl<A> TextFieldLeaf<A> {
     }
 
     fn follow_text_before_an_event(&self, context: &mut LeafContext<'_, A>) {
-        let Some(followed) = self.followed else {
+        let Some(followed) = self.outside_values.followed_text else {
             return;
         };
         if self.follow_text(&followed.get_untracked_for_kit()) {
@@ -260,16 +258,13 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList) {
         self.drawn_changes.get();
         self.theme.get();
-        if let Some(followed) = self.followed
+        if let Some(followed) = self.outside_values.followed_text
             && followed.with(|text| self.follow_text(text))
         {
             self.changed_outside_an_event.set(true);
         }
-        let has_problem = self
-            .problem
-            .is_some_and(|problem| problem.with(Option::is_some));
         let mut field = self.field.borrow_mut();
-        field.set_has_problem(has_problem);
+        field.set_has_problem(self.problem_words().is_some());
         field.set_focused(context.focused());
         field.place(Rect::new(Point::new(0.0, 0.0), context.size()));
         with_kit_fonts(|fonts| field.lay_out(fonts));
@@ -356,7 +351,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
-        let problem = self.problem.and_then(|problem| problem.with(Clone::clone));
+        let problem = self.problem_words();
         self.field
             .borrow()
             .describe_focused(None, problem.as_deref(), false, descriptions);
