@@ -9,7 +9,7 @@ use reactive_values::Reactive;
 
 use crate::support::{mouse_at, outlines_of_focus_rings};
 use crate::view_tree::logged_app::{
-    BUTTON, Log, Logged, Model, Values, focused, log_view, logged, press_key, started, tab,
+    BUTTON, Log, Logged, Model, Values, focused, letter, log_view, logged, press_key, started, tab,
 };
 use crate::view_tree::{at, frame_at, sized};
 
@@ -74,7 +74,7 @@ fn an_arrow_no_view_of_an_overlay_takes_goes_to_the_focus_at_start_which_keeps_t
     let mut app = started(text_area_under_an_overlay, Haptics::NotPlayed);
     press_key(&mut app, 10, Key::Named(NamedKey::ArrowLeft));
     click_close(&mut app, 20);
-    press_key(&mut app, 30, Key::Character("a".to_owned()));
+    press_key(&mut app, 30, letter("a"));
 
     assert_eq!(
         logged(&app),
@@ -87,7 +87,7 @@ fn escape_under_an_open_overlay_leaves_the_focus_on_the_focus_at_start() {
     let mut app = started(text_area_under_an_overlay, Haptics::NotPlayed);
     press_key(&mut app, 10, Key::Named(NamedKey::Escape));
     click_close(&mut app, 20);
-    press_key(&mut app, 30, Key::Character("a".to_owned()));
+    press_key(&mut app, 30, letter("a"));
 
     assert_eq!(logged(&app), "Pressed(\"close\"), Key(\"typed\")");
 }
@@ -95,11 +95,11 @@ fn escape_under_an_open_overlay_leaves_the_focus_on_the_focus_at_start() {
 #[test]
 fn escape_gives_the_focus_back_from_an_overlay_s_view_and_takes_its_ring_away() {
     let mut app = started(text_area_under_an_overlay, Haptics::NotPlayed);
-    press_key(&mut app, 10, Key::Named(NamedKey::Tab));
+    press_key(&mut app, 10, tab());
     let ringed = outlines_of_focus_rings(&app.draw_frame(frame_at(10))).len();
     press_key(&mut app, 20, Key::Named(NamedKey::Escape));
     let ringed_after = outlines_of_focus_rings(&app.draw_frame(frame_at(20))).len();
-    press_key(&mut app, 30, Key::Character("a".to_owned()));
+    press_key(&mut app, 30, letter("a"));
 
     assert_eq!((ringed, ringed_after), (1, 0));
     assert_eq!(logged(&app), "Key(\"typed\")");
@@ -160,4 +160,29 @@ fn a_focused_view_mounted_again_inside_an_overlay_has_its_ring_again() {
 
     assert_eq!(focused(&app), vec![ControlId::new("vanishing", 0)]);
     assert_eq!(rings, vec![1, 0, 1]);
+}
+
+fn button_named_as_the_overlay_s_close(values: &Values) -> View<Logged> {
+    column((
+        button("Close")
+            .named("close")
+            .style(BUTTON)
+            .describe(Role::Button, "Close"),
+        log_view(values),
+    ))
+    .named("root")
+    .overlay(
+        Reactive::new("overlay open", true),
+        "overlay",
+        NoProps,
+        overlay_with_close,
+    )
+}
+
+#[test]
+#[should_panic(expected = "two views describe the control `close` part 0")]
+fn a_view_of_an_overlay_named_as_a_view_of_the_page_is_refused_at_tab() {
+    let mut app = started(button_named_as_the_overlay_s_close, Haptics::NotPlayed);
+
+    press_key(&mut app, 10, tab());
 }

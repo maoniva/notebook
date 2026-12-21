@@ -260,9 +260,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             }
             return false;
         }
-        let described = self.views_descriptions();
+        let described = self.checked_descriptions();
         self.focus.keep_among(&DescribedControls::of(&described));
-        let overlay_stops = (key.key == Key::Named(NamedKey::Tab))
+        let overlay_stops = KeyboardFocus::moves_among_stops(key)
             .then(|| self.describe_open_overlay_of_views())
             .flatten();
         self.focus

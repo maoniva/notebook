@@ -103,8 +103,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn show_focus_in_overlay_of_views(&self, ring_theme: &Theme) {
         let focused = self.focus.focused();
-        let may_be_in_overlay =
-            focused != self.focus.main() && Some(focused) != self.focus.focused_at_start();
+        let may_be_in_overlay = self.focus.is_off_main_and_start();
         if !may_be_in_overlay && !self.overlay_may_show_focus.get() {
             return;
         }
