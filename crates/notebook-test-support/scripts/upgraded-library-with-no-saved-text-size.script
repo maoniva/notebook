@@ -1,5 +1,5 @@
 # A library file of version 15 that holds no saved text size is upgraded as the app opens it, and lays out at the
-# size the host sets body text at, 13 px on the desktop, at the first launch and the next.
+# app's default text size, 13 px on the desktop, at the first launch and the next.
 
 library file version-15
 host linux desktop, macos desktop

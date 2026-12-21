@@ -295,7 +295,8 @@ the sync engine.
     their first version to `LIBRARY_FILE_VERSION - 1` with no gap and no step listed twice, each reads its own
     `upgrades/from_version_<n>.sql`, and that folder holds no step the list leaves out; each version a step upgrades
     from has its saved file, `notebook-store-sqlite/tests/library-files/version-<n>.sqlite`, which a test reads with
-    `include_bytes!`, and no saved file is of another version; and `SCHEMA_HASHES` has exactly one line for each
+    `include_bytes!`, and no saved file is of another version (a file named for more than its version, such as
+    `version-15-with-a-saved-text-size.sqlite`, is not checked, and scripts open copies of any of them); and `SCHEMA_HASHES` has exactly one line for each
     version from 1 to `LIBRARY_FILE_VERSION`. The tests already hold the last line to the tables a new file has and
     each listed step and saved file to what it builds; the check sees, before anything compiles, a step or saved
     file left out of a list and a version claimed twice after a merge. In a git repository that holds
