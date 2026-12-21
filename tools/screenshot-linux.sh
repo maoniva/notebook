@@ -125,7 +125,7 @@ screenshot() {
     ffmpeg -loglevel error -y -f x11grab -video_size "$screen_size" -i "$display" -frames:v 1 "$output_folder/$1"
 }
 
-env -u WAYLAND_DISPLAY DISPLAY="$display" TZ=UTC NOTEBOOK_FRAME_LOG=1 \
+env -u WAYLAND_DISPLAY -u TZDIR DISPLAY="$display" TZ=UTC NOTEBOOK_FRAME_LOG=1 \
     target/release/notebook-desktop "$output_folder/library.sqlite" 2>"$output_folder/frames.log" &
 app_pid=$!
 
@@ -197,7 +197,7 @@ wait "$app_pid" 2>/dev/null || true
 app_pid=""
 bold_bytes_after=$(bold_bytes "$output_folder/library.sqlite")
 
-env -u WAYLAND_DISPLAY DISPLAY="$display" TZ=UTC NOTEBOOK_FRAME_LOG=1 \
+env -u WAYLAND_DISPLAY -u TZDIR DISPLAY="$display" TZ=UTC NOTEBOOK_FRAME_LOG=1 \
     target/release/notebook-desktop "$output_folder/library.sqlite" 2>"$output_folder/frames-reopened.log" &
 app_pid=$!
 waited=0

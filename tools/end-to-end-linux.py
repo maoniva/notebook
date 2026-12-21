@@ -98,6 +98,7 @@ class Session:
         self.display = self.start_screen()
         os.environ["DISPLAY"] = self.display
         os.environ.pop("WAYLAND_DISPLAY", None)
+        os.environ.pop("TZDIR", None)
         os.environ["XMODIFIERS"] = "@im=ibus"
         os.environ["XDG_SESSION_TYPE"] = "x11"
         self.start_input_method()

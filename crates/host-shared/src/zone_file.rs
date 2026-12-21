@@ -40,7 +40,8 @@ pub fn time_zone_offsets_from_zone_file(bytes: &[u8]) -> Result<TimeZoneOffsets,
     let footer_rule = footer.map(FooterRule::read).transpose()?;
     let listed = block.listed_changes()?;
     let last_listed = listed.last().map_or(0, |change| change.at_unix_seconds);
-    let offset_before_the_listed_changes_seconds = block.first_offset_seconds()?;
+    let offset_before_the_listed_changes_seconds =
+        block.offset_before_the_listed_changes_seconds()?;
     let first_offset_seconds = match footer_rule {
         Some(rule) if last_listed <= 0 => rule.offset_seconds_at_1970(),
         _ => listed
@@ -52,7 +53,7 @@ pub fn time_zone_offsets_from_zone_file(bytes: &[u8]) -> Result<TimeZoneOffsets,
             }),
     };
     let carried_on = footer_rule
-        .map(|rule| rule.changes_between(last_listed.max(0), OFFSETS_END_UNIX_SECONDS))
+        .map(|rule| rule.changes_since_1970_between(last_listed, OFFSETS_END_UNIX_SECONDS))
         .unwrap_or_default();
     let in_range = |change: &TimeZoneOffsetChange| {
         change.at_unix_seconds > 0 && change.at_unix_seconds < OFFSETS_END_UNIX_SECONDS

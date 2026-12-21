@@ -48,7 +48,12 @@ impl FooterRule {
         }
     }
 
-    pub(super) fn changes_between(self, after: i64, before: i64) -> Vec<TimeZoneOffsetChange> {
+    pub(super) fn changes_since_1970_between(
+        self,
+        after: i64,
+        before: i64,
+    ) -> Vec<TimeZoneOffsetChange> {
+        let after = after.max(0);
         let Some(summer) = self.summer else {
             return Vec::new();
         };
