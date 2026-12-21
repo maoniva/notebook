@@ -150,10 +150,7 @@ impl super::ScriptRun {
         anchor: Option<SavedAnchor>,
     ) -> Result<(), String> {
         if let Some(anchor) = anchor {
-            let notebook = self
-                .names
-                .notebook()
-                .ok_or("the script gives the library no notebook to save a viewport anchor for")?;
+            let notebook = self.names.notebook_to_save_an_anchor_for()?;
             let save = Save {
                 viewport_anchor: Some(ViewportAnchorToSave {
                     notebook,
