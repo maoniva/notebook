@@ -433,8 +433,8 @@ the entry whose `changed` is later; when the times are equal, the server's.
 A setting changes only by an action (ADR 0014), and the change lands in the open library as an edit does
 (`docs/architecture.md`, "How a change flows").
 
-1. A row of the pane or a key gives an action, also when a script presses them: `SetSetting`, `ResetAppearance` or
-   `ChangeTextSize`.
+1. A row of the pane or a key gives an action, also when a script presses them: `SetSetting`, `ClearSetting`,
+   `KeepSettingOnThisDevice`, `ResetAppearance` or `ChangeTextSize`.
 2. `InterfaceModel::apply` gives back a `SettingChange` among what it gives back. `ChangeTextSize` becomes a change to
    the current notebook's `text_size` when the notebook holds one, and to the library's otherwise.
 3. `notebook-app` carries it out: `OpenLibrary` makes the change on its `Settings` at the time passed in. A settled

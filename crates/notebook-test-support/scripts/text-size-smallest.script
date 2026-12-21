@@ -1,6 +1,7 @@
-# The default text size of 13 px is not the smallest step: the key for a smaller text size goes on to 12 and 11 px
-# and stops there (spec question 11, the owner's decision of 19 November 2026). Every block is laid out again at
-# each size, and 11 px is kept in the library file like any other size.
+# The default text size of 13 px is not the smallest step: the key for a smaller text size goes on to 12, 11 and
+# 10 px and stops there (spec question 11, the owner's decision of 19 November 2026; 10 is the text size setting's
+# lowest, which the list of sizes before the settings stopped short of at 11). Every block is laid out again at each
+# size, and 10 px is kept in the library file like any other size.
 
 note
   large heading "Groceries"
@@ -31,12 +32,19 @@ expect block tops 247 285 307
 
 press keys for smaller text size
 expect handled
-expect text size 11
+expect text size 10
+refresh
+expect frame
+expect block tops 250 285 305
+
+press keys for smaller text size
+expect handled
+expect text size 10
 
 wait 800 ms
 expect saves saved
 launch again
 refresh
 expect frame
-expect text size 11
-expect block tops 247 285 307
+expect text size 10
+expect block tops 250 285 305

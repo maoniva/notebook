@@ -45,7 +45,7 @@ impl NotebookShell {
         else {
             return 0;
         };
-        let environment = self.text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state, self.text_size.in_effect);
         let loaded = self.library.loaded_blocks();
         let numbers = self.library.loaded_list_numbers();
         let Some(place) = self.library.place_of(block) else {
