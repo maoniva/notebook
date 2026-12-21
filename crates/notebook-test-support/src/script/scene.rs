@@ -3,7 +3,7 @@ use host_contract::HostState;
 use host_test_apps::ControlsPage;
 use notebook_model::Time;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::generated_library::library_made_once_for_the_run;
 use crate::recipe::Recipe;
@@ -23,12 +23,19 @@ mod steps_ahead;
 pub use hosts::HostKind;
 use hosts::read_hosts;
 
+const SAVED_LIBRARY_FILES_FOLDER: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../notebook-store-sqlite/tests/library-files"
+);
+
 /// Where a script's library comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SceneLibrary {
     Generated(Recipe),
     Written(WrittenNotebooks),
     Empty,
+    /// The saved library file of an earlier version at this path, copied as it is, so that the app upgrades it.
+    SavedFile(PathBuf),
     Controls(ControlsPage),
 }
 
@@ -82,11 +89,12 @@ impl Scene {
         state
     }
 
-    /// The file of the scene's generated library that the run made once for every script, when the scene names a
-    /// recipe and the run made each once.
-    pub fn library_made_once_for_the_run(&self) -> Option<PathBuf> {
+    /// The library file the script opens a copy of: the saved file the scene names, or the generated library of its
+    /// recipe when the run made each once for every script.
+    pub fn library_file_to_copy(&self) -> Option<PathBuf> {
         match &self.library {
             SceneLibrary::Generated(recipe) => library_made_once_for_the_run(recipe),
+            SceneLibrary::SavedFile(file) => Some(file.clone()),
             _ => None,
         }
     }
@@ -384,9 +392,24 @@ fn read_library(values: &mut Values<'_>) -> Result<SceneLibrary, String> {
     if name.text == "empty" {
         return Ok(SceneLibrary::Empty);
     }
+    if name.text == "file" {
+        return read_saved_library_file(values);
+    }
     Recipe::named(&name.text)
         .map(SceneLibrary::Generated)
         .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))
+}
+
+fn read_saved_library_file(values: &mut Values<'_>) -> Result<SceneLibrary, String> {
+    let name = &values
+        .word("the name of a saved library file, such as version-15")?
+        .text;
+    let file = Path::new(SAVED_LIBRARY_FILES_FOLDER).join(format!("{name}.sqlite"));
+    if file.is_file() {
+        Ok(SceneLibrary::SavedFile(file))
+    } else {
+        Err(format!("there is no saved library file named \"{name}\""))
+    }
 }
 
 fn read_page(values: &mut Values<'_>) -> Result<ControlsPage, String> {

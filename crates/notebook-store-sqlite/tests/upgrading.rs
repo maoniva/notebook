@@ -32,6 +32,8 @@ const VERSION_12: &[u8] = include_bytes!("library-files/version-12.sqlite");
 const VERSION_13: &[u8] = include_bytes!("library-files/version-13.sqlite");
 const VERSION_14: &[u8] = include_bytes!("library-files/version-14.sqlite");
 const VERSION_15: &[u8] = include_bytes!("library-files/version-15.sqlite");
+const VERSION_15_WITH_A_SAVED_TEXT_SIZE: &[u8] =
+    include_bytes!("library-files/version-15-with-a-saved-text-size.sqlite");
 
 fn library_from(saved: &[u8]) -> ScratchLibrary {
     let path = new_library();
@@ -409,11 +411,7 @@ fn a_library_upgraded_from_version_14_takes_a_dash_and_queues_only_its_block() {
 
 #[test]
 fn the_upgrade_from_version_15_keeps_a_saved_text_size_as_the_librarys_device_value() {
-    let path = library_from(VERSION_15);
-    Connection::open(&path)
-        .expect("the file opens")
-        .execute_batch("INSERT INTO saved_text_size (only_row, text_size) VALUES (1, 19)")
-        .expect("a text size is saved");
+    let path = library_from(VERSION_15_WITH_A_SAVED_TEXT_SIZE);
     let mut asker = Asker::open(&path);
     assert_eq!(
         read_settings(&mut asker),

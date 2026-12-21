@@ -229,6 +229,16 @@ fn a_script_without_a_host_is_refused_at_its_first_step() {
 }
 
 #[test]
+fn a_library_file_no_saved_file_is_named_after_is_refused_at_its_line() {
+    let text = "library file version-3\nhost linux desktop\nrefresh\n";
+
+    assert_eq!(
+        failure_of("no-such-library-file", text),
+        "1: there is no saved library file named \"version-3\""
+    );
+}
+
+#[test]
 fn a_scene_line_after_the_first_step_is_refused() {
     let text = format!("{SCENE}refresh\nhost ios\n");
 
