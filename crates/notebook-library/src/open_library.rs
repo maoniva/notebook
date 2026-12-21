@@ -141,7 +141,7 @@ pub struct OpenLibrary {
 
 impl OpenLibrary {
     /// Asks the storage thread at the end of `storage` to open the library file at `path` and read the window's place,
-    /// the text size, the sidebars and the person's choices in them, without waiting.
+    /// the settings, the sidebars and the person's choices in them, without waiting.
     #[must_use]
     pub fn open(storage: Storage, path: PathBuf) -> Self {
         let mut library = Self {
@@ -408,7 +408,7 @@ impl OpenLibrary {
         }
     }
 
-    /// When the next save is due: a short delay after the last edit or change of the text size, or later when
+    /// When the next save is due: a short delay after the last edit or settled change of a setting, or later when
     /// storage refused a save and it waits to be tried again. A refused save keeps it due until it is tried again,
     /// whatever it held: blocks, the window's place, the sidebars, the person's choices, note heights or the viewport
     /// anchor. `None` when nothing is unsaved and no refused save waits.
