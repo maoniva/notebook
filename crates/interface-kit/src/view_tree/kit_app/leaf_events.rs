@@ -3,8 +3,8 @@ use std::rc::Rc;
 use geometry::{Point, Rect};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, InputChanges, InputOffset,
-    PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand, TextInputDocument,
-    TextInputRequest,
+    KeyEvent, PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand,
+    TextInputDocument, TextInputRequest,
 };
 use part_timing::time_part;
 use reactive_values::revision;
@@ -219,6 +219,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             held.last_event = *pointer;
         }
         self.pointer_to_leaf(&hold.leaf, hold.leaf_place, pointer, time)
+    }
+
+    pub(super) fn offer_key_to_held_leaf(&mut self, key: &KeyEvent) -> bool {
+        let Some(hold) = self.leaf_hold.clone() else {
+            return false;
+        };
+        let mut context = LeafContext::new(&mut self.requests, &hold.leaf, hold.leaf_place);
+        hold.leaf.key(key, &mut context) == EventOutcome::Handled
     }
 
     fn end_leaf_hold_for_press(&mut self, pointer: &PointerEvent, point: Point, time: HostTime) {

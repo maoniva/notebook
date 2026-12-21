@@ -3,6 +3,7 @@ use host_contract::{
     PointerPhase,
 };
 
+use crate::describing::moved_from_place;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::panned_panes::PanesParts;
@@ -75,6 +76,35 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         {
             self.let_panes_go_of_unpanned_touch(pointer.pointer);
         }
+    }
+
+    pub(super) fn leaf_keeps_finger(&self, event: &HostEvent) -> bool {
+        let Some(finger) = finger_of(event).filter(|finger| finger.phase != PointerPhase::Down)
+        else {
+            return false;
+        };
+        (self.leaf_hold.as_ref())
+            .filter(|hold| hold.holds(finger.pointer))
+            .is_some_and(|hold| {
+                hold.leaf.keeps_finger_from_scrolling(&PointerEvent {
+                    position: moved_from_place(finger.position, hold.leaf_place),
+                    ..*finger
+                })
+            })
+    }
+
+    pub(super) fn leave_finger_to_the_leaf_that_keeps_it(&mut self, event: &HostEvent) {
+        if !self.leaf_keeps_finger(event) {
+            return;
+        }
+        let Some(finger) = finger_of(event) else {
+            return;
+        };
+        self.let_panes_go_of_unpanned_touch(finger.pointer);
+        let _ = self.offer_to_scrollers(&HostEvent {
+            time: event.time,
+            kind: HostEventKind::Pointer(cancelled(finger)),
+        });
     }
 
     pub(super) fn let_panes_go_of_unpanned_touch(&mut self, pointer: PointerId) {

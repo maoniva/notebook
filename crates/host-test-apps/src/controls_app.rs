@@ -5,7 +5,7 @@ use host_contract::{
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    RowReveal, View,
+    RowReveal, SliderChange, View,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 use std::collections::BTreeMap;
@@ -71,6 +71,8 @@ pub enum ControlsAction {
     ToggleNickname,
     /// The form page's choice "Size" chose its segment of this index.
     SizeChosen(usize),
+    /// The form page's slider "Amount" asks for this change.
+    AmountSet(SliderChange),
     /// The form page's menu row "Colour" chose its value of this index.
     ColourChosen(usize),
     /// A menu of the menu page opens.
@@ -261,6 +263,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         ControlsAction::NameEdited(name) => model.form.name = name,
         ControlsAction::ToggleNickname => model.form.nickname_shown = !model.form.nickname_shown,
         ControlsAction::SizeChosen(index) => model.form.size_chosen = index,
+        ControlsAction::AmountSet(change) => model.form.amount = change.value,
         ControlsAction::ColourChosen(index) => model.form.colour_chosen = index,
         ControlsAction::FormDone { name, step } => {
             model.form_done_words = format!("Done {name} at step {step}");

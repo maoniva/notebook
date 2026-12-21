@@ -56,6 +56,7 @@ mod scrolled_views;
 mod side_panels_under_test;
 mod sidebar_swipe;
 mod sidebars;
+mod sliders;
 mod still_views;
 mod stores;
 mod styled_views;

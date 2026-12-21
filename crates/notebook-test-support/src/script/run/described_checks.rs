@@ -1,6 +1,8 @@
 use geometry::{Point, Rect};
 use host_contract::PointerPhase;
-use interface_kit::{CONTROL_STATES, ControlDescription, ControlState, DescribesControls};
+use interface_kit::{
+    CONTROL_STATES, ControlDescription, ControlState, DescribesControls, ValueSteps,
+};
 
 use super::ScriptRun;
 use crate::script::described_steps::{
@@ -121,6 +123,7 @@ pub(in crate::script) fn check_described(
         }
         DescribedExpectation::Reads(..)
         | DescribedExpectation::Counts(..)
+        | DescribedExpectation::Steps(..)
         | DescribedExpectation::Problem(..) => check_value(described, expectation),
         DescribedExpectation::FocusOn(name) => check_focus_on(described, name),
     }
@@ -198,6 +201,17 @@ fn check_value(
                 "expected {name} counts {expected} rows, but it counts {count}"
             ))
         }
+        DescribedExpectation::Steps(name, expected) => {
+            let steps = one_control(described, name)?.steps;
+            if steps == Some(*expected) {
+                return Ok(());
+            }
+            Err(format!(
+                "expected {name} steps {}, but it steps {}",
+                steps_words(Some(*expected)),
+                steps_words(steps)
+            ))
+        }
         DescribedExpectation::Problem(name, expected) => {
             let problem = &one_control(described, name)?.problem;
             if problem == expected {
@@ -216,6 +230,18 @@ fn check_value(
             ))
         }
         _ => Ok(()),
+    }
+}
+
+const fn steps_words(steps: Option<ValueSteps>) -> &'static str {
+    match steps {
+        Some(ValueSteps {
+            up: true,
+            down: true,
+        }) => "up and down",
+        Some(ValueSteps { up: true, .. }) => "up",
+        Some(ValueSteps { down: true, .. }) => "down",
+        Some(_) | None => "neither way",
     }
 }
 

@@ -1,0 +1,37 @@
+# A finger's sideways drag moves a slider by as much as the finger moves, from where it was, wherever the finger went
+# down, and stops at both ends. It is the slider's from its first ten pixels, so what it then drifts up or down
+# scrolls nothing. The app area is lower than the page, so the page scrolls.
+controls form
+host linux desktop
+app area 232 by 518
+
+refresh
+expect slider "Amount" at 16 480, 200 by 28
+finger down at 40 494
+finger moves to 48 495
+refresh
+expect slider "Amount" reads "60%"
+finger moves to 52 496
+refresh
+expect slider "Amount" reads "66%"
+finger moves to 60 300
+refresh
+expect slider "Amount" reads "70%"
+expect slider "Amount" at 16 480, 200 by 28
+finger moves to 230 494
+refresh
+expect slider "Amount" reads "100%"
+finger moves to 10 494
+force frame
+expect slider "Amount" reads "45%"
+finger up at 10 494
+force frame
+expect actions applied "app: AmountSet(SliderChange { value: 45, settled: true })"
+
+finger down at 200 494
+finger moves to 2 494
+refresh
+expect slider "Amount" reads "0%"
+finger up at 2 494
+refresh
+expect slider "Amount" at 16 480, 200 by 28

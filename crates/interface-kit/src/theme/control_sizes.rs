@@ -190,6 +190,10 @@ impl ControlSizes {
         form_title_gap: 4,
         choice_height: 28,
         choice_segment_width: 72,
+        slider_height: 28,
+        slider_corner_radius: 8,
+        slider_side_room: 10,
+        slider_words_gap: 8,
     };
 
     /// The sizes for a finger.
@@ -378,6 +382,10 @@ impl ControlSizes {
         form_title_gap: 4,
         choice_height: 36,
         choice_segment_width: 84,
+        slider_height: 36,
+        slider_corner_radius: 10,
+        slider_side_room: 12,
+        slider_words_gap: 8,
     };
 
     /// The sizes for `pointer`.

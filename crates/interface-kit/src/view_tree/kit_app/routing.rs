@@ -26,6 +26,7 @@ pub const fn leave_of(pointer: &PointerEvent) -> PointerEvent {
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route(&mut self, event: &HostEvent) -> EventOutcome {
+        self.leave_finger_to_the_leaf_that_keeps_it(event);
         if self.offer_finger_held_by_panes(event) {
             self.send_any_pointer(event);
             self.let_go_of_presses_the_views_do_not_see_lift(event);
@@ -41,7 +42,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         self.send_any_pointer(event);
         self.offer_finger_down_to_panes(event);
-        let taken_by_scroller = self.offer_to_scrollers(event);
+        let taken_by_scroller = !self.leaf_keeps_finger(event) && self.offer_to_scrollers(event);
         if taken_by_scroller && let HostEventKind::Pointer(pointer) = &event.kind {
             self.let_go_of_release_press_held_by(pointer.pointer);
         }

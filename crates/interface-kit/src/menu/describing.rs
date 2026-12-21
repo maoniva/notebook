@@ -81,6 +81,7 @@ fn panel_description(
         rect,
         states: ControlStates::NONE,
         place_in_set: None,
+        steps: None,
         problem: None,
     }
 }
@@ -144,6 +145,7 @@ fn describe_item<K: MenuItemKey>(
         rect: shown,
         states: states.with_if(ControlState::Focused, highlighted),
         place_in_set: None,
+        steps: None,
         problem: None,
     })
 }

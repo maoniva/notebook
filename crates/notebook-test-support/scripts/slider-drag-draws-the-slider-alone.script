@@ -1,0 +1,17 @@
+# A slider dragged draws itself again and nothing else on its page.
+controls form
+host linux desktop
+app area 232 by 600
+
+refresh
+press at 36 494
+refresh
+move pointer to 66 494
+refresh
+expect drawn again amount slider
+move pointer to 86 494
+refresh
+expect drawn again amount slider
+release at 86 494
+force frame
+expect nothing drawn again

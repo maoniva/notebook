@@ -71,6 +71,7 @@ fn one_control_on_one_off(_: &Log) -> ControlDescriptions {
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 10.0)),
             states: ControlStates::NONE.with_if(ControlState::Disabled, disabled),
             place_in_set: None,
+            steps: None,
             problem: None,
         });
     }

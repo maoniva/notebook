@@ -69,6 +69,10 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
         self.inner.takes_pointer()
     }
 
+    fn keeps_finger_from_scrolling(&self, finger: &PointerEvent) -> bool {
+        self.inner.keeps_finger_from_scrolling(finger)
+    }
+
     fn takes_focus(&self) -> bool {
         self.inner.takes_focus()
     }

@@ -2,7 +2,7 @@
 # the choice with its raised fill on the segment chosen, and the menu row at the trailing side showing its value.
 controls form
 host linux desktop
-app area 340 by 420
+app area 340 by 480
 
 refresh
 expect text field "Name" has problem "A name is needed."

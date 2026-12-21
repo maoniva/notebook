@@ -294,6 +294,7 @@ impl Leaf<Logged> for Paster {
             rect: rect(0.0, 0.0, 50.0, 20.0),
             states: interface_kit::ControlStates::NONE,
             place_in_set: None,
+            steps: None,
             problem: None,
         });
     }
@@ -521,6 +522,7 @@ impl Leaf<Logged> for Field {
             rect: rect(0.0, 0.0, 50.0, 20.0),
             states: interface_kit::ControlStates::NONE,
             place_in_set: None,
+            steps: None,
             problem: None,
         });
     }

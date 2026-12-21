@@ -36,6 +36,7 @@ fn control(id: ControlId, parent: Option<ControlId>, role: Role) -> ControlDescr
         rect: Rect::new(Point::new(10.0, 10.0), Size::new(20.0, 20.0)),
         states: ControlStates::NONE,
         place_in_set: None,
+        steps: None,
         problem: None,
     }
 }

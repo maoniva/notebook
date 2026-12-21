@@ -1,0 +1,26 @@
+# The slider "Amount" in the light appearance at 0%, 50% and 100%: its bar empty, filled to the middle and filled whole,
+# with its name and its value over both. The page is scrolled to its end, where the slider is.
+controls form
+host linux desktop
+app area 232 by 100
+
+refresh
+scroll 100 lines down
+refresh
+expect slider "Amount" at 16 32, 200 by 28
+press at 16 46
+refresh
+expect slider "Amount" reads "0%"
+expect drawn in 20 46 192 by 1 filled path menu highlight fill 16 32 200 by 28, text ink 26.33 41.54 47.92 by 9.61 "Inter Regular" opsz 14 wght 500 size 13 baseline 51, text ink 185.47 41.39 18.92 by 9.79 "Inter Regular" opsz 14 wght 500 size 13 baseline 51 and no others
+expect frame like slider-at-0-percent-in-the-light-appearance
+move pointer to 116 46
+refresh
+expect slider "Amount" reads "50%"
+expect drawn in 20 46 192 by 1 filled path menu highlight fill 16 32 200 by 28, filled path slider fill 16 32 100 by 28, text ink 26.33 41.54 47.92 by 9.61 "Inter Regular" opsz 14 wght 500 size 13 baseline 51, text ink 177.67 41.39 26.72 by 9.79 "Inter Regular" opsz 14 wght 500 size 13 baseline 51 and no others
+expect frame like slider-at-50-percent-in-the-light-appearance
+move pointer to 230 46
+refresh
+expect slider "Amount" reads "100%"
+expect drawn in 20 46 192 by 1 filled path menu highlight fill 16 32 200 by 28, filled path slider fill 16 32 200 by 28, text ink 26.33 41.54 47.92 by 9.61 "Inter Regular" opsz 14 wght 500 size 13 baseline 51, text ink 171.52 41.39 32.87 by 9.79 "Inter Regular" opsz 14 wght 500 size 13 baseline 51 and no others
+expect frame like slider-at-100-percent-in-the-light-appearance
+release at 230 46

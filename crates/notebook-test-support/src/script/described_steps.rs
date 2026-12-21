@@ -1,7 +1,7 @@
 use std::fmt;
 
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlState, Role};
+use interface_kit::{ControlState, Role, ValueSteps};
 
 use crate::script::pointer_place::PointerStep;
 use crate::script::steps::{ReadStep, Step};
@@ -63,6 +63,7 @@ pub enum DescribedExpectation {
     Holds(ControlName, Vec<HeldControl>),
     Reads(ControlName, Option<String>),
     Counts(ControlName, usize),
+    Steps(ControlName, ValueSteps),
     Problem(ControlName, Option<String>),
     FocusOn(ControlName),
 }
@@ -78,6 +79,7 @@ pub const ROLE_WORDS: &[(&str, Role)] = &[
     ("menu", Role::Menu),
     ("menu item", Role::MenuItem),
     ("text field", Role::TextField),
+    ("slider", Role::Slider),
     ("dialog", Role::Dialog),
     ("calendar", Role::Calendar),
     ("day", Role::Day),
@@ -162,7 +164,7 @@ fn mouse(values: &mut Values, step: PointerStep) -> Result<Step, String> {
 fn read_expect(values: &mut Values) -> Result<Step, String> {
     let name = control_name(values)?;
     let what = values.one_of(
-        "at, is, holds, reads, counts or has",
+        "at, is, holds, reads, counts, has or steps",
         &[
             ("at", 0),
             ("is", 1),
@@ -170,6 +172,7 @@ fn read_expect(values: &mut Values) -> Result<Step, String> {
             ("reads", 3),
             ("counts", 4),
             ("has", 5),
+            ("steps", 6),
         ],
     )?;
     let expectation = match what {
@@ -178,6 +181,7 @@ fn read_expect(values: &mut Values) -> Result<Step, String> {
         2 => DescribedExpectation::Holds(name, held_controls(values)?),
         3 => DescribedExpectation::Reads(name, value(values)?),
         5 => DescribedExpectation::Problem(name, problem(values)?),
+        6 => DescribedExpectation::Steps(name, value_steps(values)?),
         _ => {
             let count = values.number("a number of rows")?;
             values.exactly("rows")?;
@@ -185,6 +189,17 @@ fn read_expect(values: &mut Values) -> Result<Step, String> {
         }
     };
     Ok(Step::Described(DescribedStep::Expect(expectation)))
+}
+
+fn value_steps(values: &mut Values) -> Result<ValueSteps, String> {
+    let up = values.next_is("up");
+    values.one_of("up, down, or up and down", &[("up", ()), ("down", ())])?;
+    if up && values.next_is("and") {
+        values.exactly("and")?;
+        values.exactly("down")?;
+        return Ok(ValueSteps { up, down: true });
+    }
+    Ok(ValueSteps { up, down: !up })
 }
 
 fn problem(values: &mut Values) -> Result<Option<String>, String> {

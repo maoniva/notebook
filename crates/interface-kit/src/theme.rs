@@ -43,6 +43,9 @@ pub struct Theme {
     pub segment_track: Colour,
     /// The raised fill of the segment that is on.
     pub segment_on_fill: Colour,
+    /// The fill of a slider's bar from its leading side to its value: the ink mixed into the paper further than the
+    /// segment track the rest of the bar is filled with, so that words read over both.
+    pub slider_fill: Colour,
     /// The ring around a focused control.
     pub focus_ring: Colour,
     /// A label's glyphs and lines, and a picture's.
@@ -309,6 +312,14 @@ pub struct ControlSizes {
     pub choice_height: u16,
     /// The width of each segment of a choice.
     pub choice_segment_width: u16,
+    /// The height of a slider's bar.
+    pub slider_height: u16,
+    /// The radius of the continuous corners of a slider's bar.
+    pub slider_corner_radius: u16,
+    /// The room between a slider's ends and its words.
+    pub slider_side_room: u16,
+    /// The least room between a slider's name, cut where it is longer, and its value.
+    pub slider_words_gap: u16,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
@@ -368,6 +379,7 @@ impl Theme {
         divider: with_alpha(LIGHT_INK, 38),
         segment_track: Colour::opaque(241, 240, 237),
         segment_on_fill: Colour::opaque(255, 254, 252),
+        slider_fill: Colour::opaque(211, 209, 205),
         focus_ring: Colour::opaque(135, 133, 127),
         ink: LIGHT_INK,
         disabled_ink: Colour::opaque(185, 183, 179),
@@ -428,6 +440,7 @@ impl Theme {
         divider: with_alpha(DARK_INK, 38),
         segment_track: Colour::opaque(43, 41, 38),
         segment_on_fill: Colour::opaque(74, 72, 68),
+        slider_fill: Colour::opaque(79, 77, 73),
         focus_ring: Colour::opaque(153, 151, 143),
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),

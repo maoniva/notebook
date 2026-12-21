@@ -79,6 +79,7 @@ impl<A> NodeList<A> {
             rect: clipped_to(rect, region),
             states: ControlStates::NONE.with_if(ControlState::Destructive, shown.armed),
             place_in_set: None,
+            steps: None,
             problem: None,
         });
     }

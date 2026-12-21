@@ -1,0 +1,22 @@
+# The second press of a double-click puts a slider at its default and sends that one change, settled, with none on the
+# way to it. Two presses further apart in time are two presses.
+controls form
+host linux desktop
+app area 232 by 600
+
+refresh
+click at 176 494
+refresh
+expect slider "Amount" reads "80%"
+wait 200 ms
+click at 176 494
+force frame
+expect slider "Amount" reads "40%"
+expect actions applied "app: AmountSet(SliderChange { value: 40, settled: true })"
+
+wait 1000 ms
+click at 176 494
+wait 600 ms
+click at 176 494
+refresh
+expect slider "Amount" reads "80%"

@@ -54,6 +54,7 @@ mod panes;
 mod picture;
 mod plus;
 mod side_panels;
+mod slider;
 mod spring_value;
 mod text_field;
 mod theme;
@@ -75,7 +76,7 @@ pub use choice::{ChoiceSegment, choice};
 pub use continuous_corner::continuous_corner_path;
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
-    ControlStates, DescribedControls, DescribesControls, PlaceInSet, Role,
+    ControlStates, DescribedControls, DescribesControls, PlaceInSet, Role, ValueSteps,
 };
 pub use dialog::{
     DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents, dialog,
@@ -101,6 +102,7 @@ pub use side_panels::{
     SidePanelsSizes, SidePanelsStart, SidePanelsSwipe, SidebarButtonDrawing, SidebarPlace,
     SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths, side_panels, side_panels_place,
 };
+pub use slider::{SliderAmounts, SliderChange, SliderEvents, slider};
 pub use spring_value::{SpringTimes, SpringValue};
 pub use text_field::{
     FieldEnd, TextFieldEvents, TextFieldLook, TextFieldShape, text_field, text_field_following,
