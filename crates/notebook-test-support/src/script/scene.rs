@@ -1,5 +1,5 @@
 use geometry::{Scale, Size};
-use host_contract::HostState;
+use host_contract::{HostState, TimeZoneOffsets};
 use host_test_apps::ControlsPage;
 use notebook_model::Time;
 
@@ -11,17 +11,20 @@ use crate::script::Failure;
 use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::launch_time::utc_time;
 use crate::script::run::CountingStart;
-use crate::script::window_steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
 use crate::script::written_library::{
     DEFAULT_NOTEBOOK_NAME, WrittenBlock, WrittenNote, WrittenNoteDates, WrittenNotebooks,
 };
 
+mod devices;
 mod hosts;
+mod launch_conditions;
 mod steps_ahead;
 
+use devices::read_devices;
 pub use hosts::HostKind;
 use hosts::read_hosts;
+use launch_conditions::LaunchCondition;
 
 /// Where a script's library comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,6 +59,8 @@ pub struct Scene {
     pub sync_engine_scripted: bool,
     /// Whether the host's preferences ask for less motion.
     pub reduced_motion: bool,
+    /// The time zone the host's preferences give, UTC unless the scene names another.
+    pub time_zone: TimeZoneOffsets,
     /// Whether every host runs the script, or only the test host, as the scene line `test host only` says.
     pub where_it_runs: WhereItRuns,
     /// Where a script of `instruction-counts` starts counting: at the launch, as the scene line
@@ -74,11 +79,12 @@ pub enum WhereItRuns {
 
 impl Scene {
     /// The state `host` reports at the start of the script: its app area at the scene's size and scale, and its
-    /// preferences with less motion when the scene asks for it.
+    /// preferences with less motion when the scene asks for it and in the scene's time zone.
     pub fn host_state(&self, host: HostKind) -> HostState {
         let mut state = host.state(self.app_area);
         state.area.scale = self.scale;
         state.preferences.reduce_motion = self.reduced_motion;
+        state.preferences.time_zone = self.time_zone.clone();
         state
     }
 
@@ -124,11 +130,7 @@ enum SceneWord {
     Notebook,
     Note,
     Host,
-    AppArea,
-    LaunchedAt,
-    DefaultTextSize,
-    BlocksLaidOutInAFrame,
-    SidebarsAtFirstLaunch,
+    Launch(LaunchCondition),
     Devices,
     ScriptedSyncEngine,
     ReducedMotion,
@@ -142,17 +144,27 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("notebook", SceneWord::Notebook),
     ("note", SceneWord::Note),
     ("host", SceneWord::Host),
-    ("app area", SceneWord::AppArea),
-    ("launched at", SceneWord::LaunchedAt),
-    ("default text size", SceneWord::DefaultTextSize),
+    ("app area", SceneWord::Launch(LaunchCondition::AppArea)),
+    (
+        "launched at",
+        SceneWord::Launch(LaunchCondition::LaunchedAt),
+    ),
+    (
+        "default text size",
+        SceneWord::Launch(LaunchCondition::DefaultTextSize),
+    ),
     (
         "blocks laid out in a frame",
-        SceneWord::BlocksLaidOutInAFrame,
+        SceneWord::Launch(LaunchCondition::BlocksLaidOutInAFrame),
     ),
-    ("sidebars at first launch", SceneWord::SidebarsAtFirstLaunch),
+    (
+        "sidebars at first launch",
+        SceneWord::Launch(LaunchCondition::SidebarsAtFirstLaunch),
+    ),
     ("devices", SceneWord::Devices),
     ("sync engine scripted", SceneWord::ScriptedSyncEngine),
     ("reduced motion", SceneWord::ReducedMotion),
+    ("time zone", SceneWord::Launch(LaunchCondition::TimeZone)),
     ("test host only", SceneWord::TestHostOnly),
     (
         "instructions counted from launch",
@@ -180,6 +192,7 @@ pub struct SceneLines {
     devices: Option<(Vec<String>, bool)>,
     scripted_sync_engine: Option<()>,
     reduced_motion: Option<()>,
+    time_zone: Option<TimeZoneOffsets>,
     test_host_only: Option<()>,
     instructions_counted_from_launch: Option<()>,
 }
@@ -210,26 +223,9 @@ impl SceneLines {
                 .push(values.word("the notebook's name")?.text.clone()),
             SceneWord::Note => self.start_note(line, read_note_dates(&mut values)?),
             SceneWord::Host => set_once(&mut self.hosts, read_hosts(&mut values)?, "its hosts")?,
-            SceneWord::AppArea => set_once(
-                &mut self.app_area,
-                read_app_area(&mut values)?,
-                "an app area",
-            )?,
-            SceneWord::LaunchedAt => set_once(
-                &mut self.launched_at,
-                read_launch_time(&mut values)?,
-                "a launch time",
-            )?,
-            SceneWord::DefaultTextSize => set_once(
-                &mut self.default_text_size,
-                read_default_text_size(&mut values)?,
-                "a default text size",
-            )?,
-            SceneWord::BlocksLaidOutInAFrame => set_once(
-                &mut self.blocks_laid_out_in_a_frame,
-                read_blocks_laid_out_in_a_frame(&mut values)?,
-                "how many blocks are laid out in a frame",
-            )?,
+            SceneWord::Launch(condition) => {
+                self.read_launch_condition(condition, &mut values)?;
+            }
             SceneWord::Devices => {
                 set_once(&mut self.devices, read_devices(&mut values)?, "its devices")?;
             }
@@ -237,11 +233,6 @@ impl SceneLines {
             | SceneWord::ReducedMotion
             | SceneWord::TestHostOnly
             | SceneWord::InstructionsCountedFromLaunch => self.set_switch(scene_word)?,
-            SceneWord::SidebarsAtFirstLaunch => set_once(
-                &mut self.sidebars_at_first_launch,
-                read_sidebars_at_first_launch(&mut values)?,
-                "the sidebars at first launch",
-            )?,
         }
         values.end()
     }
@@ -348,34 +339,10 @@ impl SceneLines {
             test_host_step: None,
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
             reduced_motion: self.reduced_motion.is_some(),
-            where_it_runs: if self.test_host_only.is_some() {
-                WhereItRuns::TestHostOnly
-            } else {
-                WhereItRuns::EveryHost
-            },
+            time_zone: self.time_zone.unwrap_or_else(TimeZoneOffsets::utc),
+            where_it_runs: where_it_runs(self.test_host_only),
             counting_start: counting_start(self.instructions_counted_from_launch),
         })
-    }
-}
-
-fn read_devices(values: &mut Values<'_>) -> Result<(Vec<String>, bool), String> {
-    let mut devices: Vec<String> = Vec::new();
-    let mut apart = false;
-    while !values.rest_is_empty() {
-        let name = values.word("a device's name")?.text.clone();
-        if name == "apart" && values.rest_is_empty() {
-            apart = true;
-            break;
-        }
-        if devices.contains(&name) {
-            return Err(format!("the device {name} is named twice"));
-        }
-        devices.push(name);
-    }
-    if (2..=4).contains(&devices.len()) {
-        Ok((devices, apart))
-    } else {
-        Err("a scene names two to four devices".to_owned())
     }
 }
 
@@ -421,55 +388,12 @@ fn read_launch_time(values: &mut Values<'_>) -> Result<Time, String> {
     utc_time(&date.text, &time.text)
 }
 
-fn read_app_area(values: &mut Values<'_>) -> Result<(Size, Scale), String> {
-    let size = app_area_size(values)?;
-    if !values.next_is("at") {
-        return Ok((size, Scale(1.0)));
+const fn where_it_runs(test_host_only: Option<()>) -> WhereItRuns {
+    if test_host_only.is_some() {
+        WhereItRuns::TestHostOnly
+    } else {
+        WhereItRuns::EveryHost
     }
-    values.exactly("at")?;
-    values.exactly("scale")?;
-    let scale: f32 = values.number("a scale, in device pixels to a pixel")?;
-    if scale.is_nan() || scale <= 0.0 {
-        return Err(format!("a scale is above 0, and {scale} is not"));
-    }
-    Ok((size, Scale(scale)))
-}
-
-fn read_default_text_size(values: &mut Values<'_>) -> Result<DefaultTextSize, String> {
-    if values.next_is("of") {
-        values.exactly("of")?;
-        values.exactly("the")?;
-        values.exactly("app")?;
-        return Ok(DefaultTextSize::TheApps);
-    }
-    Ok(DefaultTextSize::Pixels(
-        values.number("a whole number of pixels, or \"of the app\"")?,
-    ))
-}
-
-fn read_blocks_laid_out_in_a_frame(
-    values: &mut Values<'_>,
-) -> Result<BlocksLaidOutInAFrame, String> {
-    if values.next_is("of") {
-        values.exactly("of")?;
-        values.exactly("the")?;
-        values.exactly("app")?;
-        return Ok(BlocksLaidOutInAFrame::TheApps);
-    }
-    Ok(BlocksLaidOutInAFrame::Blocks(
-        values.number("a whole number of blocks, or \"of the app\"")?,
-    ))
-}
-
-fn read_sidebars_at_first_launch(values: &mut Values<'_>) -> Result<SidebarsAtFirstLaunch, String> {
-    if values.next_is("closed") {
-        values.exactly("closed")?;
-        return Ok(SidebarsAtFirstLaunch::Closed);
-    }
-    values.exactly("of")?;
-    values.exactly("the")?;
-    values.exactly("app")?;
-    Ok(SidebarsAtFirstLaunch::TheApps)
 }
 
 const fn counting_start(counted_from_launch: Option<()>) -> CountingStart {

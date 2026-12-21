@@ -1,0 +1,23 @@
+# New York moves its clocks from 2 AM to 3 AM on March 8, 2026, five hours west of UTC before and four after. A note
+# edited at 6:30 AM UTC, before the change, reads 1:30 AM, and one edited at 7:30 AM UTC, after it, reads 3:30 AM.
+note modified at 2026-03-08 06:30:00
+  body "Before"
+note modified at 2026-03-08 07:30:00
+  body "After"
+host linux desktop
+app area 1200 by 800
+launched at 2026-03-08 12:00:00
+time zone America/New_York
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect button "Edited" in group "Note Dates" reads "Mar 8, 3:30 AM"
+click list row "Before"
+refresh
+expect button "Edited" in group 1 "Note Dates" reads "Mar 8, 1:30 AM"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

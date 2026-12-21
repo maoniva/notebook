@@ -20,6 +20,7 @@ mod warm_up;
 use super::NotebookShell;
 use super::toolbar::theme_for;
 use crate::environment::TextColumn;
+use crate::time_zone::time_zone_from_offsets;
 
 /// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
 /// leave it, as last laid out, with the menu bar that shows or hides them, as last asked of the host.
@@ -212,6 +213,13 @@ impl NotebookShell {
             panels.lay_out(room(state), time);
         }
         self.follow_room_with_strip(state);
+    }
+
+    pub(super) fn follow_time_zone(&mut self, before: Option<&HostState>, state: &HostState) {
+        let time_zone = &state.preferences.time_zone;
+        if before.is_none_or(|before| before.preferences.time_zone != *time_zone) {
+            self.sidebars.time_zone = time_zone_from_offsets(time_zone);
+        }
     }
 
     pub(super) fn follow_appearance(&mut self, before: Option<&HostState>, state: &HostState) {

@@ -259,6 +259,7 @@ impl ScriptRun {
             InputStep::MouseLeaveOrCancel(step, at) => self.leave_or_cancel_mouse(step, at),
             InputStep::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
             InputStep::Appearance(appearance) => self.host.change_appearance(appearance),
+            InputStep::TimeZone(ref time_zone) => self.host.change_time_zone(time_zone),
             InputStep::LaunchAgain(anchor) => return self.launch_again(anchor),
             InputStep::PressKeysFor(row) => self.press_keys_for(row),
             InputStep::PressKey(ref key) => Ok(press_key(self.host.as_mut(), key)),

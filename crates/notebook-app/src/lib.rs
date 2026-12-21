@@ -41,6 +41,7 @@ mod settings;
 mod shell;
 mod text_units;
 mod theme;
+mod time_zone;
 mod wakes;
 
 pub use drawn_places::{DrawnPlaces, Drift};
