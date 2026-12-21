@@ -89,7 +89,7 @@ impl NotebookApp {
     }
 
     /// The interface model: the selection, the typing format, composing text, whether the toolbar shows, the
-    /// dragged list item, the text size and window focus.
+    /// dragged list item, window focus and the rest of what `GLOSSARY.md` lists for it.
     ///
     /// The model is drawn but not shown whole, so this is how a test sees that drawing leaves it as it was.
     #[must_use]
