@@ -2,13 +2,13 @@ use std::sync::Arc;
 
 use host_contract::{TimeZoneOffsetChange, TimeZoneOffsets};
 
+use crate::offset_changes::{OFFSETS_END_UNIX_SECONDS, push_if_offset_changes};
+
 mod footer_rule;
 mod zone_file_blocks;
 
 use footer_rule::FooterRule;
 use zone_file_blocks::ZoneFileBlock;
-
-const OFFSETS_END_UNIX_SECONDS: i64 = 4_102_444_800;
 
 /// Why the bytes given for a zone file do not read as one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,12 +67,7 @@ pub fn time_zone_offsets_from_zone_file(bytes: &[u8]) -> Result<TimeZoneOffsets,
         {
             changes.pop();
         }
-        let offset_seconds = changes
-            .last()
-            .map_or(first_offset_seconds, |last| last.offset_seconds);
-        if change.offset_seconds != offset_seconds {
-            changes.push(change);
-        }
+        push_if_offset_changes(&mut changes, first_offset_seconds, change);
     }
     Ok(TimeZoneOffsets {
         first_offset_seconds,

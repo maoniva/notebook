@@ -1,8 +1,8 @@
 use geometry::{Insets, pixels_from_f64};
-use host_contract::{Appearance, Frame, HostTime, Preferences};
-use objc2::rc::Retained;
+use host_contract::{Appearance, Frame, HostTime, Preferences, TimeZoneOffsets};
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2::{DefinedClass, sel};
+use objc2::{DefinedClass, MainThreadOnly, sel};
 use objc2_foundation::NSNotification;
 
 use objc2_ui_kit::{
@@ -15,7 +15,7 @@ use super::child_scroll_views::UiKitChildScrollViews;
 use crate::edge_scrolling::SeenSpan;
 use crate::keyboard_following::{AnnouncedMoveFollowing, KeyboardMove};
 use crate::text_input_view::TextInputView;
-use host_apple::{ScrollerHost, ViewSize};
+use host_apple::{ScrollerHost, ViewSize, system_time_zone_offsets, watch_system_time_zone};
 use host_shared::fallback_preferences;
 
 impl HostScrollView {
@@ -49,6 +49,19 @@ impl HostScrollView {
 
     pub(super) fn root(&self) -> Option<Retained<UIView>> {
         self.superview()
+    }
+
+    pub(super) fn follow_system_time_zone_changes(&self) {
+        let scroll_view = Weak::new(self);
+        watch_system_time_zone(self.mtm(), move || {
+            if let Some(scroll_view) = scroll_view.load() {
+                scroll_view
+                    .ivars()
+                    .time_zone
+                    .replace(system_time_zone_offsets());
+                scroll_view.need_layout();
+            }
+        });
     }
 
     /// Asks for the host's layout pass, which the root view runs.
@@ -137,9 +150,10 @@ impl HostScrollView {
     }
 }
 
-pub fn ios_preferences(appearance: Appearance) -> Preferences {
+pub fn ios_preferences(appearance: Appearance, time_zone: TimeZoneOffsets) -> Preferences {
     Preferences {
         body_text_size: crate::IOS_BODY_TEXT_SIZE,
+        time_zone,
         ..fallback_preferences(appearance)
     }
 }

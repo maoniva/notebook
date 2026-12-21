@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use host_contract::{HostTime, PointerShape, TextInputRequest, WindowGrowthMotion, WindowPlace};
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{AnyThread, DefinedClass, MainThreadOnly, sel};
 use objc2_app_kit::{NSCursor, NSEvent, NSTrackingArea, NSTrackingAreaOptions, NSWindow};
@@ -13,7 +13,9 @@ use crate::{WindowGrowing, WindowMoving};
 
 use super::HostContentView;
 use super::input::unmark;
-use host_apple::{ScrollerHost, WakeTimer, WindowChange};
+use host_apple::{
+    ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets, watch_system_time_zone,
+};
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
 /// that wakes the app and the pointer's shape, with the window's place before it was zoomed, what tells a drag that
@@ -34,6 +36,19 @@ pub struct Following {
 const GROWTH_STEP: Duration = Duration::from_millis(8);
 
 impl HostContentView {
+    pub(super) fn follow_system_time_zone_changes(&self) {
+        let content_view = Weak::new(self);
+        watch_system_time_zone(self.mtm(), move || {
+            if let Some(content_view) = content_view.load() {
+                content_view
+                    .ivars()
+                    .time_zone
+                    .replace(system_time_zone_offsets());
+                content_view.setNeedsLayout(true);
+            }
+        });
+    }
+
     pub(super) fn follow_app(&self) {
         let Some((requests, pointer_shape, window_changes, menu_bar, (wake_at, now))) =
             self.take_what_to_follow()
