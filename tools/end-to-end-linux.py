@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.join(REPOSITORY_ROOT, "tools"))
 from protected_data_folders import refuse_protected_data_folder
 # 22 November 2026 at 12:00:00 UTC, in milliseconds: the program's clock stands still at it in every launch, so that the
 # time of a note made in the run, which its note list row shows to the minute, reads 12:00 PM however long the run takes.
+# The program is started with TZ=UTC, so that it reads so whatever the machine's time zone.
 LAUNCH_TIME = "1795348800000"
 PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "notebook-desktop")
 STORED_FRAMES = os.path.join(REPOSITORY_ROOT, "tools", "end-to-end-frames")
@@ -156,6 +157,7 @@ class Session:
         self.frame_log = os.path.join(self.output_folder, "frames-launch-%d.log" % self.launches)
         environment = dict(
             os.environ,
+            TZ="UTC",
             NOTEBOOK_FRAME_LOG="1",
             NOTEBOOK_CONTROL_LOG="1",
             NOTEBOOK_LAUNCH_TIME=LAUNCH_TIME,

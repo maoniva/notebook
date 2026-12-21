@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use host_contract::TimeZoneOffsetChange;
 
 use super::ZoneFileProblem;
@@ -8,6 +10,7 @@ const CHANGE_TIME_UNSAID: i32 = 2 * SECONDS_IN_AN_HOUR;
 const LONGEST_RULE_HOURS: i32 = 167;
 const DAYS_IN_A_COMMON_YEAR: u16 = 365;
 const FIRST_DAY_AFTER_THE_LEAP_DAY: u16 = 60;
+const YEARS_WHOSE_CHANGES_CAN_HOLD_AT_1970: RangeInclusive<i64> = 1968..=1970;
 const WEEKDAY_OF_NEW_YEAR_1970: i64 = 4;
 
 #[derive(Clone, Copy, Debug)]
@@ -52,13 +55,10 @@ impl FooterRule {
         if after >= before {
             return Vec::new();
         }
-        let first_year = year_of_day(after.div_euclid(SECONDS_IN_A_DAY)) - 1;
-        let last_year = year_of_day((before - 1).div_euclid(SECONDS_IN_A_DAY)) + 1;
-        let mut changes: Vec<TimeZoneOffsetChange> = (first_year..=last_year)
-            .flat_map(|year| self.changes_in(summer, year))
-            .filter(|change| change.at_unix_seconds > after && change.at_unix_seconds < before)
-            .collect();
-        changes.sort_by_key(|change| change.at_unix_seconds);
+        let first_year = year_of_day_since_1970(after.div_euclid(SECONDS_IN_A_DAY)) - 1;
+        let last_year = year_of_day_since_1970((before - 1).div_euclid(SECONDS_IN_A_DAY)) + 1;
+        let mut changes = self.sorted_changes_in_years(summer, first_year..=last_year);
+        changes.retain(|change| change.at_unix_seconds > after && change.at_unix_seconds < before);
         changes
     }
 
@@ -66,15 +66,23 @@ impl FooterRule {
         let Some(summer) = self.summer else {
             return self.standard_offset_seconds;
         };
-        let mut changes: Vec<TimeZoneOffsetChange> = (1968..=1970)
-            .flat_map(|year| self.changes_in(summer, year))
-            .collect();
-        changes.sort_by_key(|change| change.at_unix_seconds);
-        changes
+        self.sorted_changes_in_years(summer, YEARS_WHOSE_CHANGES_CAN_HOLD_AT_1970)
             .iter()
             .rev()
             .find(|change| change.at_unix_seconds <= 0)
             .map_or(self.standard_offset_seconds, |change| change.offset_seconds)
+    }
+
+    fn sorted_changes_in_years(
+        self,
+        summer: SummerTime,
+        years: RangeInclusive<i64>,
+    ) -> Vec<TimeZoneOffsetChange> {
+        let mut changes: Vec<TimeZoneOffsetChange> = years
+            .flat_map(|year| self.changes_in(summer, year))
+            .collect();
+        changes.sort_by_key(|change| change.at_unix_seconds);
+        changes
     }
 
     fn changes_in(self, summer: SummerTime, year: i64) -> [TimeZoneOffsetChange; 2] {
@@ -194,7 +202,7 @@ impl RuleReader<'_> {
         self.time().map(|seconds_west_of_utc| -seconds_west_of_utc)
     }
 
-    fn day_number(&mut self, days: std::ops::RangeInclusive<u16>) -> Option<u16> {
+    fn day_number(&mut self, days: RangeInclusive<u16>) -> Option<u16> {
         u16::try_from(self.number()?)
             .ok()
             .filter(|day| days.contains(day))
@@ -273,13 +281,8 @@ fn day_from_civil(year: i64, month: u8, day: u8) -> i64 {
     era * 146_097 + day_of_era - 719_468
 }
 
-fn year_of_day(day: i64) -> i64 {
-    let mut year = 1970
-        + if day < 0 {
-            day.div_euclid(365)
-        } else {
-            day / 366
-        };
+fn year_of_day_since_1970(day: i64) -> i64 {
+    let mut year = 1970 + day / 366;
     while day_from_civil(year + 1, 1, 1) <= day {
         year += 1;
     }
