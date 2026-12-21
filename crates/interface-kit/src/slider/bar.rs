@@ -8,7 +8,7 @@ use crate::theme::Theme;
 use crate::view_tree::{lay_out_line, with_kit_fonts};
 
 pub(super) struct SliderShown<'a> {
-    pub name: &'a str,
+    pub label: &'a str,
     pub amount_words: &'a str,
     pub filled: f32,
 }
@@ -43,9 +43,9 @@ fn draw_words(shown: &SliderShown<'_>, size: Size, theme: &Theme, display_list: 
     let side_room = f32::from(theme.sizes.slider_side_room);
     let amount = lay_out_line(shown.amount_words, style);
     let amount_left = size.width - side_room - amount.width();
-    let name_room = amount_left - f32::from(theme.sizes.slider_words_gap) - side_room;
-    let name_room = u16::try_from(whole_pixels_at_most(name_room).max(0)).unwrap_or(u16::MAX);
-    let name = with_kit_fonts(|fonts| cut_to_width(fonts, shown.name, style, name_room));
+    let label_room = amount_left - f32::from(theme.sizes.slider_words_gap) - side_room;
+    let label_room = u16::try_from(whole_pixels_at_most(label_room).max(0)).unwrap_or(u16::MAX);
+    let label = with_kit_fonts(|fonts| cut_to_width(fonts, shown.label, style, label_room));
     let top = (size.height - f32::from(style.line_height)) / 2.0;
     let mut draw = |words: &ParagraphLayout, left| {
         let colours = TextColours {
@@ -54,6 +54,6 @@ fn draw_words(shown: &SliderShown<'_>, size: Size, theme: &Theme, display_list: 
         };
         words.draw(Point::new(left, top), colours, display_list);
     };
-    draw(&name, side_room);
+    draw(&label, side_room);
     draw(&amount, amount_left);
 }

@@ -78,7 +78,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn leaf_keeps_finger(&self, event: &HostEvent) -> bool {
+    fn leaf_keeps_finger(&self, event: &HostEvent) -> bool {
         let Some(finger) = finger_of(event).filter(|finger| finger.phase != PointerPhase::Down)
         else {
             return false;
@@ -93,18 +93,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             })
     }
 
-    pub(super) fn leave_finger_to_the_leaf_that_keeps_it(&mut self, event: &HostEvent) {
+    pub(super) fn leave_finger_to_the_leaf_that_keeps_it(&mut self, event: &HostEvent) -> bool {
         if !self.leaf_keeps_finger(event) {
-            return;
+            return false;
         }
         let Some(finger) = finger_of(event) else {
-            return;
+            return false;
         };
         self.let_panes_go_of_unpanned_touch(finger.pointer);
         let _ = self.offer_to_scrollers(&HostEvent {
             time: event.time,
             kind: HostEventKind::Pointer(cancelled(finger)),
         });
+        true
     }
 
     pub(super) fn let_panes_go_of_unpanned_touch(&mut self, pointer: PointerId) {

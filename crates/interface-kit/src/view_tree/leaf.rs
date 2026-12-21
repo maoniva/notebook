@@ -85,11 +85,17 @@ pub trait Leaf<A>: 'static {
     }
 
     /// Takes a key that reached it, as the focused view, a parent of it or a leaf that describes nothing inside the
-    /// focused view, and says whether it used it. A press of Escape also reaches the leaf that holds the pointer, before
-    /// the focused view.
+    /// focused view, and says whether it used it. A press of Escape also reaches a leaf that holds the pointer
+    /// and [asks for it](Self::takes_escape_while_held), before the focused view.
     fn key(&self, key: &KeyEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (key, context);
         EventOutcome::Ignored
+    }
+
+    /// Whether the leaf, holding the pointer, is offered a press of Escape before the focused view, wherever the focus
+    /// is, as a drag that Escape takes back is.
+    fn takes_escape_while_held(&self) -> bool {
+        false
     }
 
     /// Takes a scroll whose point lies in its rectangle, in its own coordinates, and says whether it used it.

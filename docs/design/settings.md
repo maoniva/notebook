@@ -537,7 +537,7 @@ its title.
 Right choose, and one Tab stop holds all. Described as a group of segments, the chosen one on. For more values, as
 the note date's Format, a row opens the kit's menu.
 
-**`slider`** (#703): a rounded bar with continuous corners, its name at the leading side and its value at the trailing
+**`slider`** (#703): a rounded bar with continuous corners, its label at the leading side and its value at the trailing
 side, filled from the leading side to its value. The words stay readable where the fill passes under them.
 
 - Its user gives a range, a step, a default, the words for a value, and the action that sets one. It sends a change
@@ -546,7 +546,8 @@ side, filled from the leading side to its value. The words stay readable where t
   finger**, a sideways drag moves it by as much as the finger moves, from where it was; an up-and-down drag goes to the
   scroll view behind it; a tap does nothing. Which way a finger's drag goes is settled by its first 10 pixels.
 - Within a few pixels of its default it stays there, and on a host with haptics asks for the light haptic as it
-  lands. A double-click or a double tap puts it at its default, with no change on the way.
+  lands. A double-click or a double tap puts it at its default: the second press or tap makes that one
+  change, and the first press of a double-click has set it where it lies, as any press does.
 - Left and Right move it a step, with Shift ten; Home and End go to its ends. Escape during a drag puts back the value
   from before it.
 - Described with a new role, slider, word `slider`: its label, its value in words, and steps up and down.

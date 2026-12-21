@@ -321,8 +321,10 @@ pub struct ControlSizes {
     pub slider_corner_radius: u16,
     /// The room between a slider's ends and its words.
     pub slider_side_room: u16,
-    /// The least room between a slider's name, cut where it is longer, and its value.
+    /// The least room between a slider's label, cut where it is longer, and its value.
     pub slider_words_gap: u16,
+    /// How near its default a slider dragged under this pointer is caught at it.
+    pub slider_catch_distance: u16,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {

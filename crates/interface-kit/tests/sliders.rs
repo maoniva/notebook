@@ -153,8 +153,32 @@ fn one_step_by_key_that_would_pass_a_default_between_two_steps_stops_at_it() {
     run.key(NamedKey::ArrowLeft);
     assert_eq!(
         run.changes(),
-        ["15294 settled", "15394 settled", "15294 settled"]
+        ["15294 settled", "15300 settled", "15294 settled"]
     );
+}
+
+#[test]
+fn a_step_by_key_down_from_a_most_between_two_steps_goes_to_the_step_below_it() {
+    let mut run = Run::started_at(15_200, 301.0);
+    run.key(NamedKey::Tab);
+    run.key(NamedKey::End);
+    run.key(NamedKey::ArrowLeft);
+    run.key(NamedKey::ArrowRight);
+    assert_eq!(
+        run.changes(),
+        ["25050 settled", "25000 settled", "25050 settled"]
+    );
+}
+
+#[test]
+fn the_keys_that_move_a_slider_do_nothing_while_it_is_dragged() {
+    let mut run = Run::started_at(15_200, 301.0);
+    run.key(NamedKey::Tab);
+    run.mouse(PointerPhase::Down, 200.0);
+    run.key(NamedKey::ArrowRight);
+    run.key(NamedKey::Home);
+    run.mouse(PointerPhase::Up, 200.0);
+    assert_eq!(run.changes(), ["20000", "20000 settled"]);
 }
 
 #[test]

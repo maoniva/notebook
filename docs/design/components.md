@@ -903,7 +903,7 @@ either.
 |---|---|---|
 | Tab, Shift+Tab | The focus is on any control but the `TextArea` | The next or the previous stop, going round from the last to the first. A focused control that nothing describes, such as the view tree's root, the focus's main control, is not the `TextArea`, so Tab moves from it; with no stop at all Tab is not taken, and goes on to the app (#328). |
 | Ctrl+Tab, Ctrl+Shift+Tab | Anywhere | The same, also out of the `TextArea`, where Tab indents. `NSTextView` and GTK's text view both leave a text view with these keys. |
-| Escape | A leaf that holds the pointer uses it, as a slider being dragged does | That leaf takes it, wherever the focus is |
+| Escape | A leaf that holds the pointer asks for it, as a slider being dragged does | That leaf takes it, wherever the focus is |
 | Escape | The focus is on a control that does not take Escape itself | The focus returns to the control it started on while that may have it, and to the main control otherwise (#534), also from the main control |
 | Left, Right | A `Group` | The control before or after, stopping at the ends; from the group itself, its first or its last (#132) |
 | Return, Space | A `Button`, a `MenuButton`, a `Segment` | Presses it. Space is not pressed again by a key's repeat. |
@@ -1592,7 +1592,7 @@ finger's size.
 ### The slider
 
 As built (#703), `slider(name, label, value, amounts, events)` in `slider.rs` is a leaf for a row across the whole width:
-a bar `slider_height`, 28 / 36, tall with continuous corners of `slider_corner_radius`, 8 / 10, its name at the leading
+a bar `slider_height`, 28 / 36, tall with continuous corners of `slider_corner_radius`, 8 / 10, its label at the leading
 side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in from its ends.
 
 - **Its amounts** are whole numbers, as a setting's are, in the unit its user chooses. `SliderAmounts` gives the least,
@@ -1600,7 +1600,7 @@ side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in
   the line height's is, is an amount offered like any other: a drag is caught at it, and one step by a key that would
   pass it stops at it. `SliderEvents` gives the words for an amount and the action for a `SliderChange`.
 - **Its drawing.** The bar is `segment_track`, and the same outline in `slider_fill`, cut at the value's place, lies over
-  it. The words are in the ink of the theme, which reads over both, and a name too long for the room is cut with an
+  it. The words are in the ink of the theme, which reads over both, and a label too long for the room is cut with an
   ellipsis before the value is.
 - **What it sends.** One `SliderChange` for each value a drag gives it, `settled: false`, and the last once more,
   `settled: true`, as the drag ends, let go or cancelled. A press of the mouse is where its drag begins, so its change is
@@ -1609,12 +1609,16 @@ side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in
 - **Under a mouse** a press sets it to where it lies and the drag follows the pointer, also outside the bar. **With a
   finger** nothing moves until the finger has gone `FINGER_DRAG_DISTANCE`, 10, one way: sideways, the slider moves by as
   much as the finger has, from where it was; up or down, it lets the finger go to the scroll view behind it.
-- **At its default** a drag within 4 pixels stays, and a host that plays haptics is asked for `Haptic::Caught` as it lands.
+- **At its default** a drag within `slider_catch_distance`, 4, stays, and a host that plays haptics is asked for `Haptic::Caught` as it lands.
   The second press of a double-click, or the second tap of a double tap, puts the slider there in one change. The first
-  press of a double-click has set it where it lies, since no press can know that another follows.
-- **Keys.** It is one Tab stop. Left and Right move it a step, with Shift ten, and Home and End go to its ends. A press
+  press of a double-click has set it where it lies, since no press can know that another follows. The rest
+  of the second press does nothing, moved or let go.
+- **Keys.** It is one Tab stop. Left and Right move it a step, with Shift ten, and Home and End go to its ends. The steps
+  are the ones a drag offers, counted from the least, so a key from an amount between two goes to the next one, and only
+  Shift's ten pass the default. While it is dragged these keys are taken and do nothing. A press
   leaves the focus where it was, as on the choice. Escape during a drag puts back the value from before it, settled,
-  wherever the focus is, since the kit offers Escape to the leaf that holds the pointer first; the rest of that drag does
+  wherever the focus is, since the kit offers Escape first to a leaf that holds the pointer and asks
+  for it (`Leaf::takes_escape_while_held`); the rest of that drag does
   nothing.
 - **Described** as a `Slider` labelled by its label, with its value's words as its value, and `ValueSteps`, whether it can
   go a step up and a step down.

@@ -222,7 +222,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn offer_key_to_held_leaf(&mut self, key: &KeyEvent) -> bool {
-        let Some(hold) = self.leaf_hold.clone() else {
+        let Some(hold) =
+            (self.leaf_hold.clone()).filter(|hold| hold.leaf.takes_escape_while_held())
+        else {
             return false;
         };
         let mut context = LeafContext::new(&mut self.requests, &hold.leaf, hold.leaf_place);

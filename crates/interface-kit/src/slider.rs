@@ -4,9 +4,8 @@ use std::time::Duration;
 use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, Haptic, Haptics, HitKind, HostState, HostTime, Key, KeyEvent, KeyState,
-    ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind,
-    PointerPhase, ServiceRequest,
+    EventOutcome, Haptic, HitKind, HostState, HostTime, Key, KeyEvent, KeyState, ModifierKey,
+    Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
@@ -17,11 +16,10 @@ pub use amounts::SliderAmounts;
 
 use crate::describing::{Role, ValueSteps};
 use crate::kit_scroller::FINGER_DRAG_DISTANCE;
+use crate::second_press::{CLICK_DISTANCE, DOUBLE_TAP_DISTANCE, PressAt};
 use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf};
 
-const CLICK_DISTANCE: f32 = 4.0;
-const DOUBLE_TAP_DISTANCE: f32 = 40.0;
 const STEPS_WITH_SHIFT: i64 = 10;
 
 /// A change a [`slider`] asks for.
@@ -59,8 +57,9 @@ impl<A> Copy for SliderEvents<A> {}
 /// moves, an up-and-down drag goes to the scroll view behind it, and a tap does nothing. A drag within a few pixels of
 /// the default stays there, and plays a haptic as it lands, on a host that plays them. A double-click or double tap
 /// puts it at its default. While it has the keyboard's focus, Left and Right move it a step, with Shift ten, and Home
-/// and End go to its ends; Escape during a drag puts back the value from before the drag, wherever the focus is. A
-/// press leaves the focus where it was. It is described as a slider named `name`.
+/// and End go to its ends, but for during a drag, when they do nothing; Escape during a drag puts back the value from
+/// before the drag, wherever the focus is. A press leaves the focus where it was. It is described as a slider labelled
+/// `label`, and its view is named `name`.
 ///
 /// # Panics
 ///
@@ -94,7 +93,6 @@ pub fn slider<A: 'static>(
         changed: events.changed,
         theme: Reactive::new_for_kit("slider theme", Theme::LIGHT),
         width: Cell::new(0.0),
-        plays_haptics: Cell::new(false),
         double_click_interval: Cell::new(Duration::ZERO),
         hold: Cell::new(Hold::Nothing),
         last_press: Cell::new(None),
@@ -148,10 +146,9 @@ struct SliderLeaf<A> {
     changed: fn(SliderChange) -> A,
     theme: Reactive<Theme>,
     width: Cell<f32>,
-    plays_haptics: Cell<bool>,
     double_click_interval: Cell<Duration>,
     hold: Cell<Hold>,
-    last_press: Cell<Option<(HostTime, Point)>>,
+    last_press: Cell<Option<PressAt>>,
 }
 
 impl<A> SliderLeaf<A> {
@@ -165,12 +162,11 @@ impl<A> SliderLeaf<A> {
         }
     }
 
-    fn follows_last_press(&self, point: Point, time: HostTime, distance: f32) -> bool {
-        let follows = self.last_press.get().is_some_and(|(at, last)| {
-            time.0.saturating_sub(at.0) <= self.double_click_interval.get()
-                && (point.x - last.x).hypot(point.y - last.y) <= distance
-        });
-        self.last_press.set((!follows).then_some((time, point)));
+    fn follows_last_press(&self, press: PressAt, distance: f32) -> bool {
+        let interval = self.double_click_interval.get();
+        let follows =
+            (self.last_press.get()).is_some_and(|last| press.follows(last, interval, distance));
+        self.last_press.set((!follows).then_some(press));
         follows
     }
 
@@ -190,13 +186,14 @@ impl<A> SliderLeaf<A> {
             return;
         };
         let place = x + drag.place_from_pointer;
-        let value = self.amounts.amount_at(place, self.width.get());
+        let catch_distance = f32::from(self.theme.get().sizes.slider_catch_distance);
+        let value = (self.amounts).amount_at(place, self.width.get(), catch_distance);
         if value == drag.value_sent {
             return;
         }
         self.send(value, false, context);
-        if value == self.amounts.default && self.plays_haptics.get() {
-            context.ask(ServiceRequest::PlayHaptic(Haptic::Caught));
+        if value == self.amounts.default {
+            context.play_haptic(Haptic::Caught);
         }
         self.hold.set(Hold::Drag(SliderDrag {
             value_sent: value,
@@ -218,6 +215,7 @@ impl<A> SliderLeaf<A> {
             return EventOutcome::Ignored;
         };
         self.hold.set(Hold::Nothing);
+        self.last_press.set(None);
         if drag.sent_unsettled {
             self.send(drag.value_before, true, context);
         }
@@ -232,7 +230,7 @@ impl<A> SliderLeaf<A> {
                 pointer: pointer.pointer,
                 down_at: at,
             });
-        } else if self.follows_last_press(at, time, CLICK_DISTANCE) {
+        } else if self.follows_last_press(PressAt { time, point: at }, CLICK_DISTANCE) {
             self.settle_at(self.amounts.default, context);
         } else {
             self.start_drag(pointer.pointer, 0.0);
@@ -259,11 +257,10 @@ impl<A> SliderLeaf<A> {
                 }
             }
             Hold::Drag(_) => {
-                self.last_press
-                    .set(self.last_press.get().filter(|(_, last)| {
-                        (pointer.position.x - last.x).hypot(pointer.position.y - last.y)
-                            <= CLICK_DISTANCE
-                    }));
+                self.last_press.set(
+                    (self.last_press.get())
+                        .filter(|last| last.is_near(pointer.position, CLICK_DISTANCE)),
+                );
                 self.drag_to(pointer.position.x, context);
             }
             Hold::Nothing => return EventOutcome::Ignored,
@@ -274,7 +271,13 @@ impl<A> SliderLeaf<A> {
     fn lift(&self, pointer: &PointerEvent, time: HostTime, context: &mut LeafContext<'_, A>) {
         let _ = self.follow(pointer, context);
         if let Hold::FingerNotYetMoved { down_at, .. } = self.hold.get()
-            && self.follows_last_press(down_at, time, DOUBLE_TAP_DISTANCE)
+            && self.follows_last_press(
+                PressAt {
+                    time,
+                    point: down_at,
+                },
+                DOUBLE_TAP_DISTANCE,
+            )
         {
             self.settle_at(self.amounts.default, context);
         }
@@ -317,7 +320,7 @@ impl<A: 'static> Leaf<A> for SliderLeaf<A> {
         self.theme.with(|theme| {
             self.words.with(|amount_words| {
                 let shown = bar::SliderShown {
-                    name: self.label,
+                    label: self.label,
                     amount_words,
                     filled,
                 };
@@ -371,6 +374,10 @@ impl<A: 'static> Leaf<A> for SliderLeaf<A> {
         true
     }
 
+    fn takes_escape_while_held(&self) -> bool {
+        matches!(self.hold.get(), Hold::Drag(_))
+    }
+
     fn keeps_finger_from_scrolling(&self, finger: &PointerEvent) -> bool {
         self.is_held_by(finger.pointer)
             && match self.hold.get() {
@@ -384,8 +391,6 @@ impl<A: 'static> Leaf<A> for SliderLeaf<A> {
 
     fn follow_host(&self, state: &HostState) {
         self.theme.set(Theme::for_host(state));
-        self.plays_haptics
-            .set(state.abilities.haptics == Haptics::Played);
         self.double_click_interval
             .set(state.preferences.double_click_interval);
     }
