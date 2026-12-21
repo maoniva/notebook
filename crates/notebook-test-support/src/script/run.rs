@@ -346,9 +346,7 @@ impl ScriptRun {
             Expectation::CaretRectAnswered { offset, rect } => {
                 self.check_caret_rect_answered(*offset, *rect)
             }
-            Expectation::SelectionRectsAnswered(rects) => {
-                self.check_selection_rects_answered(rects)
-            }
+            Expectation::SelectionRectsAnswered(rects) => self.check_selection_rects(rects),
             Expectation::FillsDrawn(fill, expected) => self.check_fills_drawn(*fill, expected),
             Expectation::NoFillDrawn(fill) => check_no_fill_drawn(
                 self.host.last_frame(),

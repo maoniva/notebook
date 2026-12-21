@@ -98,10 +98,7 @@ impl ScriptRun {
         ))
     }
 
-    pub(super) fn check_selection_rects_answered(
-        &mut self,
-        expected: &[Rect],
-    ) -> Result<(), String> {
+    pub(super) fn check_selection_rects(&mut self, expected: &[Rect]) -> Result<(), String> {
         let Some(answered) = self.host.selection_rects_answered() else {
             return Err(
                 "expected the selection rects answered, but the app lends no text input document"

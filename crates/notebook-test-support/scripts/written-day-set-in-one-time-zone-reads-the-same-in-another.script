@@ -1,0 +1,54 @@
+# A person in New York, where it is still January 1 at launch, picks December 20 in the calendar. In Tokyo, 14 hours
+# ahead, the note list, the info sidebar, Note Actions and the calendar all still read December 20, and so they do when
+# the app launches again there.
+note
+  body "Lunch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-02 03:00:00
+time zone America/New_York
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+move pointer to menu button "Note Actions" in group "Note Dates"
+click menu button "Note Actions" in group "Note Dates"
+refresh
+click menu item "Set Written Date"
+refresh
+expect calendar "Written Date" reads "December 2025"
+click day "20 December 2025"
+click button "Set"
+refresh
+expect saves saved
+expect list row "Lunch" reads "Dec 20, 2025"
+expect button "Written" in group "Note Dates" reads "Dec 20, 2025"
+
+time zone Asia/Tokyo
+refresh
+expect list row "Lunch" reads "Dec 20, 2025"
+expect button "Written" in group "Note Dates" reads "Dec 20, 2025"
+move pointer to menu button "Note Actions" in group "Note Dates"
+click menu button "Note Actions" in group "Note Dates"
+refresh
+expect menu item "Written" reads "Dec 20, 2025"
+click menu item "Set Written Date"
+refresh
+expect calendar "Written Date" reads "December 2025"
+expect day "20 December 2025" is marked, focused
+press key escape
+refresh
+wait 300 ms
+refresh
+
+close window
+expect window closes
+launch again
+refresh
+expect list row "Lunch" reads "Dec 20, 2025"
+expect button "Written" in group "Note Dates" reads "Dec 20, 2025"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
