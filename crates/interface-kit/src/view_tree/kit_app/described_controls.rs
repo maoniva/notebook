@@ -4,7 +4,7 @@ use crate::describing::{ControlDescriptions, ControlId, DescribedControls};
 use crate::view_tree::kit_app::KitApp;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn views_descriptions(&self) -> ControlDescriptions {
+    pub(super) fn checked_descriptions(&self) -> ControlDescriptions {
         let descriptions = self.describe_tree_and_overlays();
         if cfg!(debug_assertions) {
             let ids: Vec<ControlId> = (descriptions.as_slice().iter())

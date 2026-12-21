@@ -25,4 +25,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tree.describe_overlays(focused, &mut descriptions);
         descriptions
     }
+
+    pub(super) fn describe_open_overlay_of_views(&self) -> Option<ControlDescriptions> {
+        let overlay = self.open_overlay_of_views()?;
+        let mut descriptions = ControlDescriptions::default();
+        overlay.describe(None, self.keyboard_and_window_focus(), &mut descriptions);
+        Some(descriptions)
+    }
 }

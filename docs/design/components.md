@@ -208,8 +208,11 @@ own result. It holds exactly what its view shows.
   offered the events about the app and the host's scrollers beside the tree's, and moved on and drained with them, and a
   finger one of them follows stays its own when it leaves the overlay's views. A press on a view of it that is a drag
   handle starts its drag, which is followed and let go as one in the tree is, while a handle of the tree under it is
-  not looked for (#758). A press in it moves no focus, and keys and text commands go past it, as Tab and the focus
-  among its views are still to come (`docs/not-yet.md`). A menu or a calendar passes on what it does not take, such as
+  not looked for (#758). While it is the topmost open one, Tab and Shift-Tab move the kit's focus among its described
+  views alone, in their order and going round, a key goes first to its focused view and the views around it there, so
+  Space or Return presses a focused button of it, and what none of them takes goes to the tree as before; the ring is
+  drawn on its focused view (#781). A press in it moves no focus yet, and text commands go past it
+  (`docs/not-yet.md`). A menu or a calendar passes on what it does not take, such as
   Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is modal: of
   the events it is offered, it hands back to the host only a key that types text, for the host's text input,
   and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the
