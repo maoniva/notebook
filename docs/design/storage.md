@@ -517,9 +517,9 @@ changes one of the three. The app then writes all three, the other two as they s
 | `current_notebook_row` | The notebook the person was last in, which the app reopens in. Null, or no row, opens the first notebook by name. Deleting the notebook makes it null. |
 | `dates_read_as_relative` | `1` when the info sidebar's dates read as "3 days ago", `0` when they read as full dates. With no row the app uses its default. |
 
-One table for the three, where the text size and the window's place have a table each, because they are written
-together by one part of the app and read together when a notebook is opened. The text size stays where it is:
-it is read alone, before a notebook can be opened, and moving a value that is built gains nothing.
+One table for the three, because they are written together by one part of the app and read together when a notebook
+is opened. The text size is not among them: it is a setting, a row of `device_settings`, read with the settings before
+a notebook can be opened.
 
 ### `saved_sidebars`
 
@@ -942,7 +942,7 @@ in "The note order": 0.013 ms at the median for the large generated library's on
 
 ## Reading the sidebars
 
-One request with no arguments, sent right after the file is opened, with the read of the text size:
+One request with no arguments, sent right after the file is opened, with the read of the settings:
 
 ```sql
 SELECT sidebar, width, open FROM saved_sidebars;
@@ -950,7 +950,7 @@ SELECT sidebar, width, open FROM saved_sidebars;
 
 The answer is at most two rows. It is a request of its own, before the read at launch, because an open sidebar
 takes its width from the app area, and the width left for text is part of the text layout environment the read at
-launch names. The app waits for it where it waits for the text size.
+launch names. The app waits for it where it waits for the settings.
 
 ## Reading the choices
 
@@ -1195,7 +1195,7 @@ saved, as values named by id:
   time of the save;
 - the notebook's viewport anchor, if it moved (block id, distance below the viewport top, and the height above it
   in its note when that is exact);
-- the text size, if the person changed it since it was last saved.
+- the rows of the settings changed since the last save, the text size among them;
 - the window's place, if it changed since the last save.
 - the choices (the note order, the current notebook's id, whether dates read as relative), if one changed;
 - a sidebar's width and whether it is open, for each sidebar that changed.
@@ -1306,7 +1306,7 @@ implements the interface on rusqlite and runs the storage thread. The thread tak
 answers each on another channel, in the order they came, with the number the caller gave the request, so nothing
 waits on the storage thread except by choice (ADR 0008).
 
-The requests are: open a library file, read the text size, read the window's place, read the sidebars, the launch
+The requests are: open a library file, read the settings, read the window's place, read the sidebars, the launch
 read, read blocks forward or backward from a block, read a note, read around a place in a note, read the deleted
 notes of a notebook, search, save, and close. Part work is not a request: it comes on the same channel from the
 crate of a file part ("File parts and part work").
@@ -1359,8 +1359,8 @@ reply in when it comes, and waits only where it cannot act until it has the answ
 - **`notebook-app` sends without waiting** when it is made (opening the file, reading the settings and reading the
   window's place).
 - **At launch.** It waits for the window's place when the host asks where to open the window, which is before the
-  host makes it, and for the text size when the host starts it and reports the app area's size; it then sends the
-  launch read without waiting. Opening and the two one-row reads have been running since the app was made, beside
+  host makes it, and for the settings when the host starts it and reports the app area's size; it then sends the
+  launch read without waiting. Opening and the two reads have been running since the app was made, beside
   the host's start. The first frame, and a scroll or a new size of the app area that comes before the launch read is
   taken in, wait for the launch read, since there is no notebook view to draw or scroll until it is in.
 - **For a save**, where it sends it: on the wake 800 ms after the last edit and at `Background`. A save of a few

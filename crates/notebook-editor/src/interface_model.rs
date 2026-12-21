@@ -52,8 +52,8 @@ pub use window_focus::WindowFocus;
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
 /// It holds the selection with its caret goal, the typing format, an input method's composing text, whether the
-/// toolbar shows, the list item a list drag lifted, the text size, whether the window has the keyboard's focus,
-/// which sidebars are open, how the info sidebar's dates read, how the chrome shows and what the note list is
+/// toolbar shows, the list item a list drag lifted, whether the window has the keyboard's focus, which
+/// sidebars are open, how the info sidebar's dates read, how the chrome shows and what the note list is
 /// searched for. It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
