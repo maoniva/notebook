@@ -62,12 +62,13 @@ pub fn text_field<A: 'static>(
     look: TextFieldLook,
     events: TextFieldEvents<A>,
 ) -> View<A> {
-    field_view(name, label, look, events, None, None)
+    field_view(name, label, look, events, FieldValues::NONE)
 }
 
-/// A text field, as [`text_field`] makes one, marked while `problem` holds the words of what is wrong with its text:
-/// drawn with its hairline in the destructive colour and described with those words. With no problem, it is drawn
-/// and described as a field with nothing wrong.
+/// A text field, as [`text_field`] makes one, marked while `problem` holds the words of what is wrong with its text.
+///
+/// While marked it is drawn with its hairline in the destructive colour and described with those words. With no
+/// problem, it is drawn and described as a field with nothing wrong.
 #[must_use]
 pub fn text_field_marked<A: 'static>(
     name: &'static str,
@@ -79,7 +80,16 @@ pub fn text_field_marked<A: 'static>(
     let problem = derived_for_kit("text field problem", move || {
         problem.read_with(Clone::clone)
     });
-    field_view(name, label, look, events, None, Some(problem))
+    field_view(
+        name,
+        label,
+        look,
+        events,
+        FieldValues {
+            followed: None,
+            problem: Some(problem),
+        },
+    )
 }
 
 /// A text field, as [`text_field`] makes one, whose text follows the value `text`, such as an app's search text.
@@ -94,7 +104,29 @@ pub fn text_field_following<A: 'static>(
     events: TextFieldEvents<A>,
     text: Reactive<String>,
 ) -> View<A> {
-    field_view(name, label, look, events, Some(text), None)
+    field_view(
+        name,
+        label,
+        look,
+        events,
+        FieldValues {
+            followed: Some(text),
+            problem: None,
+        },
+    )
+}
+
+#[derive(Clone, Copy)]
+struct FieldValues {
+    followed: Option<Reactive<String>>,
+    problem: Option<Derived<Option<String>>>,
+}
+
+impl FieldValues {
+    const NONE: Self = Self {
+        followed: None,
+        problem: None,
+    };
 }
 
 fn field_view<A: 'static>(
@@ -102,9 +134,9 @@ fn field_view<A: 'static>(
     label: &str,
     look: TextFieldLook,
     events: TextFieldEvents<A>,
-    followed: Option<Reactive<String>>,
-    problem: Option<Derived<Option<String>>>,
+    values: FieldValues,
 ) -> View<A> {
+    let FieldValues { followed, problem } = values;
     let mut field = TextField::new(ControlId::new(name, 0), label, look, &Theme::LIGHT);
     let sent_text = followed.map_or_else(String::new, |text| text.get_untracked_for_kit());
     field.set_text(&sent_text, false);

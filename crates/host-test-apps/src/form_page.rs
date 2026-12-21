@@ -15,7 +15,7 @@ pub const FORM_WIDE_VIEW_WIDTH: f32 = 300.0;
 
 const FORM_BUTTON_HEIGHT: f32 = 28.0;
 
-fn form_field_look() -> TextFieldLook {
+const fn form_field_look() -> TextFieldLook {
     TextFieldLook {
         shape: TextFieldShape::Rounded,
         leading: None,
@@ -23,7 +23,7 @@ fn form_field_look() -> TextFieldLook {
     }
 }
 
-fn form_field_style(width: f32) -> Style {
+const fn form_field_style(width: f32) -> Style {
     Style {
         width: Length::Fixed(width),
         ..Style::COLUMN
@@ -43,7 +43,6 @@ fn form_field(name: &'static str, label: &'static str, width: f32) -> View<Contr
     .style(form_field_style(width))
 }
 
-/// The word the form page refuses in its field "Name".
 const REFUSED_NAME: &str = "Nobody";
 
 fn name_problem(name: &str) -> Option<String> {
