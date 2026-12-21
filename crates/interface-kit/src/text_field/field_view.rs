@@ -151,10 +151,11 @@ fn field_view<A: 'static>(
 }
 
 impl<A> TextFieldLeaf<A> {
-    fn problem_words(&self) -> Option<String> {
-        self.outside_values
-            .problem
-            .and_then(|problem| problem.with(Clone::clone))
+    fn with_problem_words<R>(&self, read: impl FnOnce(Option<&str>) -> R) -> R {
+        match self.outside_values.problem {
+            Some(problem) => problem.with(|words| read(words.as_deref())),
+            None => read(None),
+        }
     }
 
     fn follow_text(&self, followed: &str) -> bool {
@@ -264,7 +265,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
             self.changed_outside_an_event.set(true);
         }
         let mut field = self.field.borrow_mut();
-        field.set_has_problem(self.problem_words().is_some());
+        field.set_has_problem(self.with_problem_words(|words| words.is_some()));
         field.set_focused(context.focused());
         field.place(Rect::new(Point::new(0.0, 0.0), context.size()));
         with_kit_fonts(|fonts| field.lay_out(fonts));
@@ -351,9 +352,10 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
-        let problem = self.problem_words();
-        self.field
-            .borrow()
-            .describe_focused(None, problem.as_deref(), false, descriptions);
+        self.with_problem_words(|words| {
+            self.field
+                .borrow()
+                .describe_focused(None, words, false, descriptions);
+        });
     }
 }
