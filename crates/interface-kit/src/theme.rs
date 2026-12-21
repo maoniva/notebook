@@ -2,9 +2,12 @@ use drawing::Colour;
 use host_contract::{Appearance, HostState, PointerKind};
 use text_layout::{ParagraphStyle, TextColours};
 
+mod bar_motions;
 mod control_sizes;
 
-use crate::{BarMotion, CoastTimes, Easing, FadeTimes, GrowTimes, Spring, SpringTimes};
+use bar_motions::{FINGER_BAR_MOTION, MOUSE_BAR_MOTION};
+
+use crate::{BarMotion, CoastTimes, Easing, FadeTimes, SpringTimes};
 
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -325,26 +328,6 @@ pub struct ControlSizes {
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
     Colour { alpha, ..colour }
 }
-
-const MOUSE_BAR_MOTION: BarMotion = BarMotion::Fade(FadeTimes {
-    in_millis: 0,
-    out_millis: 240,
-    out_easing: Easing::CubicOut,
-});
-
-const FINGER_BAR_MOTION: BarMotion = BarMotion::Grow(GrowTimes {
-    grow: Spring {
-        response_millis: 192,
-        damping_percent: 85,
-        settle_millis: 266,
-    },
-    shrink: Spring {
-        response_millis: 228,
-        damping_percent: 85,
-        settle_millis: 315,
-    },
-    smallest_percent: 20,
-});
 
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(224, 224, 224);

@@ -7,7 +7,6 @@ use crate::one_line::cut_to_width;
 use crate::theme::Theme;
 use crate::view_tree::{lay_out_line, with_kit_fonts};
 
-/// What a slider shows: its name, its amount's words, and how far along its bar the amount lies.
 pub(super) struct SliderShown<'a> {
     pub name: &'a str,
     pub amount_words: &'a str,

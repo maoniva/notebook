@@ -25,14 +25,11 @@ impl SliderAmounts {
             && self.default <= self.most
     }
 
-    /// How far along a bar `width` wide `amount` lies.
     pub(super) fn place_of(&self, amount: i64, width: f32) -> f32 {
         let along = amount.clamp(self.least, self.most) - self.least;
         width * pixels_from_whole_i64(along) / pixels_from_whole_i64(self.most - self.least)
     }
 
-    /// The amount offered nearest to `place` along a bar `width` wide: an end at it or past it, and the default
-    /// within a few pixels of it.
     pub(super) fn amount_at(&self, place: f32, width: f32) -> i64 {
         if place <= 0.0 {
             return self.least;
@@ -49,8 +46,6 @@ impl SliderAmounts {
         (self.least + i64::from(steps) * self.step).min(self.most)
     }
 
-    /// The amount `steps` steps up from `amount`, or down for a count below zero, kept within the ends. One step that
-    /// would pass the default stops at it.
     pub(super) fn stepped(&self, amount: i64, steps: i64) -> i64 {
         let to = (amount + steps * self.step).clamp(self.least, self.most);
         let passes_default = (amount.min(to) + 1..amount.max(to)).contains(&self.default);

@@ -39,7 +39,7 @@ impl PlatformHaptics for TrackpadHaptics {
                 self.performer.performFeedbackPattern_performanceTime(
                     NSHapticFeedbackPattern::Alignment,
                     NSHapticFeedbackPerformanceTime::Now,
-                )
+                );
             }
             Haptic::Armed | Haptic::Disarmed | Haptic::Lifted => {}
         }
