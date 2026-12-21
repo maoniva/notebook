@@ -93,8 +93,11 @@ impl LibraryNames {
             .ok_or_else(|| format!("the library has no note {note}"))
     }
 
-    pub const fn notebook(&self) -> Option<NotebookId> {
-        self.notebook
+    /// The notebook a viewport anchor is saved for: the first the script gives its library.
+    pub fn notebook_to_save_an_anchor_for(&self) -> Result<NotebookId, String> {
+        self.notebook.ok_or_else(|| {
+            "the script gives the library no notebook to save a viewport anchor for".to_owned()
+        })
     }
 
     pub fn block(&self, name: BlockName) -> Result<BlockId, String> {
