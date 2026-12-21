@@ -1,4 +1,6 @@
+use drawing_skia::Image;
 use geometry::Rect;
+use stored_images::{DrawnImage, DrawnOn, StoredImages};
 
 use crate::drawn_items::layer_groups_covering;
 use crate::script::drawn_in_steps::written_rect;
@@ -45,4 +47,21 @@ pub(in crate::script) fn check_actions_applied(
         said(expected),
         said(applied)
     ))
+}
+
+pub(in crate::script) fn compare_with_stored_image(
+    stored_images: &StoredImages,
+    name: &str,
+    image: Image,
+    drawn_on: DrawnOn,
+) -> Result<(), String> {
+    let png = image.into_png();
+    stored_images.compare(
+        DrawnImage {
+            name,
+            png: &png,
+            drawn_on,
+        },
+        &mut std::io::stderr(),
+    )
 }

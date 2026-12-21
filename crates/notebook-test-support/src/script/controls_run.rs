@@ -17,7 +17,7 @@ use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
 use crate::script::frame_checks::{
-    check_actions_applied, check_layer_groups_covering, said_drawn_again,
+    check_actions_applied, check_layer_groups_covering, compare_with_stored_image, said_drawn_again,
 };
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
@@ -26,7 +26,7 @@ use crate::script::run::described_checks::{
     check_described, check_field_selection, middle_of, one_control,
 };
 use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_no_frame};
-use crate::script::run::{CountingStart, compare_with_stored_image, counted_step};
+use crate::script::run::{CountingStart, counted_step};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::touch_steps::{Finger, TouchStep};
@@ -34,8 +34,8 @@ use crate::script::touch_steps::{Finger, TouchStep};
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
 /// It takes the steps a page of controls has: the screen, time, the app area, the mouse at a point or on a control,
-/// the wheel, keys, fingers, the haptics asked for, what the app describes, and a frame's stored image. The steps about notes fail. The reactive values' time limit reads a
-/// stopped clock, so a slow machine does not fail a script.
+/// the wheel, keys, fingers, the haptics asked for, what the app describes, and a frame's stored image. The steps
+/// about notes fail. The reactive values' time limit reads a stopped clock, so a slow machine does not fail a script.
 pub struct ControlsRun {
     host: TestHost<ControlsApp>,
     stored_images: StoredImages,

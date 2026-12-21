@@ -7,7 +7,7 @@ use host_contract::{
 };
 use notebook_editor::ActionRow;
 use notebook_store::Save;
-use stored_images::{DrawnImage, DrawnOn, StoredImages};
+use stored_images::StoredImages;
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
@@ -15,6 +15,7 @@ use crate::script::controls_run::set_value_checks;
 use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
+use crate::script::frame_checks::compare_with_stored_image;
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
@@ -469,23 +470,6 @@ impl ScriptRun {
             )),
         }
     }
-}
-
-pub(super) fn compare_with_stored_image(
-    stored_images: &StoredImages,
-    name: &str,
-    image: Image,
-    drawn_on: DrawnOn,
-) -> Result<(), String> {
-    let png = image.into_png();
-    stored_images.compare(
-        DrawnImage {
-            name,
-            png: &png,
-            drawn_on,
-        },
-        &mut std::io::stderr(),
-    )
 }
 
 pub(super) fn joined(values: impl Iterator<Item = impl ToString>) -> String {
