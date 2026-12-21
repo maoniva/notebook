@@ -1,0 +1,33 @@
+# While an overlay of several views is open, Tab and Shift-Tab move the keyboard's focus among its described views
+# alone, in their order, going round at both ends, and never back to the page's own controls under it. Shift-Tab
+# from the start reaches Open Overlay, the page's last stop, and Return opens the overlay. The ring is drawn around
+# the focused view of the overlay.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+press key shift tab
+expect focus on button "Open Overlay"
+press key return
+expect handled
+refresh
+expect button "First" is plain
+press key tab
+expect focus on button "First"
+press key tab
+expect focus on button "Second"
+press key tab
+expect focus on button "Close"
+press key tab
+expect focus on button "First"
+press key shift tab
+expect focus on button "Close"
+press key shift tab
+expect focus on button "Second"
+press key shift tab
+expect focus on button "First"
+press key shift tab
+expect focus on button "Close"
+refresh
+expect focus on button "Close" drawn

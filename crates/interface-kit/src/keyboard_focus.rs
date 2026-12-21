@@ -154,6 +154,14 @@ impl KeyboardFocus {
         FocusKey::of(key).is_some()
     }
 
+    pub(crate) fn moves_among_stops(key: &KeyEvent) -> bool {
+        matches!(FocusKey::of(key), Some(FocusKey::AmongStops { .. }))
+    }
+
+    pub(crate) fn is_off_main_and_start(&self) -> bool {
+        self.focused != self.main && Some(self.focused) != self.focused_at_start
+    }
+
     /// A press of the pointer gave `control` the focus, or the app or a key did.
     pub const fn move_to(&mut self, control: ControlId, by: FocusCause) {
         self.focused = control;
