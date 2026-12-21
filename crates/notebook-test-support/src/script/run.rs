@@ -15,7 +15,7 @@ use crate::script::controls_run::set_value_checks;
 use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
-use crate::script::frame_checks::compare_with_stored_image;
+use crate::script::frame_checks::{compare_with_stored_image, no_frame_to_compare};
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
@@ -424,9 +424,7 @@ impl ScriptRun {
 
     fn check_frame_like(&mut self, name: &str) -> Result<(), String> {
         if !self.host.has_drawn_frame() {
-            return Err(format!(
-                "expected a frame like {name}, but no frame has been drawn"
-            ));
+            return Err(no_frame_to_compare(name));
         }
         if self.host.skip_stored_image(name) {
             return Ok(());
@@ -435,7 +433,7 @@ impl ScriptRun {
             .host
             .last_frame_image()
             .map_err(|why| format!("expected a frame like {name}, but {why}"))?
-            .ok_or_else(|| format!("expected a frame like {name}, but no frame has been drawn"))?;
+            .ok_or_else(|| no_frame_to_compare(name))?;
         self.compare_with_stored_image(name, image)
     }
 }

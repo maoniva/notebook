@@ -1485,15 +1485,18 @@ A wheel or a trackpad over the scrim still scrolls the notebook on a host that o
 ## The form
 
 A form lays out titled groups of rows (`docs/design/settings.md`, "What the interface kit gains"). It and the views made
-for its rows are functions on the kit's views, and none keeps the value its row shows: the app does, handing it in as a
-property and changing it by the action a row's view sends. A row holds any view; the kit makes three for it, each under
-its own heading below:
+for its rows are functions on the kit's views. A row holds any view; the kit makes three for it, each under its own
+heading below:
 
 | The row's value | Its view |
 |---|---|
 | One of two to four | `choice` |
 | One of more than four | `menu_row`, a button that opens the kit's menu |
 | Words a person types, which can be refused | `text_field_marked`, the kit's text field with a problem |
+
+The choice and the menu row do not keep the value they show: the app does, handing it in as a property and changing it
+by the action they send. The marked text field keeps its own text, which starts empty, and sends its edits to the app;
+it is handed only its problem, so it cannot show a stored value yet (`docs/not-yet.md`).
 
 The form itself, as built (#753), is four functions in `form.rs`:
 

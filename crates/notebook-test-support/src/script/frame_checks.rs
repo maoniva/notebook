@@ -49,6 +49,10 @@ pub(in crate::script) fn check_actions_applied(
     ))
 }
 
+pub(in crate::script) fn no_frame_to_compare(name: &str) -> String {
+    format!("expected a frame like {name}, but no frame has been drawn")
+}
+
 pub(in crate::script) fn compare_with_stored_image(
     stored_images: &StoredImages,
     name: &str,

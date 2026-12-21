@@ -17,7 +17,8 @@ use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::focus_ring_checks::{check_focus_drawn, check_focus_not_drawn};
 use crate::script::frame_checks::{
-    check_actions_applied, check_layer_groups_covering, compare_with_stored_image, said_drawn_again,
+    check_actions_applied, check_layer_groups_covering, compare_with_stored_image,
+    no_frame_to_compare, said_drawn_again,
 };
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
@@ -256,7 +257,7 @@ impl ControlsRun {
         let frame = self
             .host
             .last_frame()
-            .ok_or_else(|| format!("expected a frame like {name}, but no frame has been drawn"))?;
+            .ok_or_else(|| no_frame_to_compare(name))?;
         compare_with_stored_image(
             &self.stored_images,
             name,
