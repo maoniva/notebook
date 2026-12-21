@@ -475,6 +475,41 @@ fn a_scene_asks_for_reduced_motion_once() {
 }
 
 #[test]
+fn a_time_zone_with_no_zone_file_fails_the_script_and_names_the_zone() {
+    let in_the_scene = format!("{SCENE}time zone Mars/Olympus_Mons\nrefresh\n");
+    let in_a_step = format!("{SCENE}refresh\ntime zone Mars/Olympus_Mons\n");
+    let failure =
+        "there is no time zone Mars/Olympus_Mons: /usr/share/zoneinfo/Mars/Olympus_Mons: ";
+
+    let scene_failure = failure_of("unknown-time-zone-in-the-scene", &in_the_scene);
+    let step_failure = failure_of("unknown-time-zone-in-a-step", &in_a_step);
+
+    assert!(
+        scene_failure.starts_with(&format!("5: {failure}")),
+        "{scene_failure}"
+    );
+    assert!(
+        step_failure.starts_with(&format!("6: {failure}")),
+        "{step_failure}"
+    );
+}
+
+#[test]
+fn a_time_zone_step_takes_no_device() {
+    let refused = "12: the time zone is every device's, so its step names no device, as in \"time zone Asia/Tokyo\"";
+    let alone = format!("{TWO_DEVICES}on A: time zone Asia/Tokyo\n");
+    let repeated = format!("{TWO_DEVICES}on A: repeat 2 times, time zone Asia/Tokyo, refresh\n");
+
+    assert_eq!(
+        (
+            failure_of("time-zone-on-a-device", &alone),
+            failure_of("time-zone-repeated-on-a-device", &repeated),
+        ),
+        (refused.to_owned(), refused.to_owned())
+    );
+}
+
+#[test]
 fn a_script_that_counts_instructions_takes_its_steps_as_one_that_does_not() {
     let steps = "refresh\nscroll 3 lines up\nrefresh\nexpect viewport offset 5615\n";
     let counted_from_a_step = format!("{SCENE}count instructions from here\n{steps}");

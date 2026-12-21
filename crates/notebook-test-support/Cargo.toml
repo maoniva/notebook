@@ -117,6 +117,7 @@ drawing = { path = "../drawing" }
 drawing-skia = { path = "../drawing-skia" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
+host-shared = { path = "../host-shared" }
 host-test = { path = "../host-test" }
 host-test-apps = { path = "../host-test-apps" }
 interface-kit = { path = "../interface-kit" }

@@ -14,6 +14,7 @@ use interface_kit::{
 use reactive_values::{Derived, Reactive, Readable};
 
 use super::host_values::HostValues;
+use super::settings_values::SettingsValues;
 use super::{AppNews, SharedShell, WHOLE_AREA};
 use crate::shell::{NOTEBOOK_VIEW, NotebookShell};
 use document::NotebookViewDocument;
@@ -24,6 +25,7 @@ mod document;
 struct NotebookViewProps {
     shell: LeafSharedState<NotebookShell>,
     drawing_number: Reactive<u64>,
+    text_size: Derived<Option<u16>>,
     scroller_fraction: Reactive<f32>,
 }
 
@@ -35,7 +37,7 @@ pub(super) struct NotebookViewValues {
 }
 
 impl NotebookViewValues {
-    pub(super) fn of(shared: &SharedShell, host: HostValues) -> Self {
+    pub(super) fn of(shared: &SharedShell, host: HostValues, settings: SettingsValues) -> Self {
         let shell = shared.borrow();
         Self {
             leaf_props: NotebookViewProps {
@@ -44,6 +46,7 @@ impl NotebookViewValues {
                     "notebook view drawing number",
                     shell.notebook_view_drawing_number(),
                 ),
+                text_size: settings.text_size,
                 scroller_fraction: Reactive::new(
                     "notebook scroller fraction",
                     shell.notebook_scroller_fraction(),
@@ -140,12 +143,14 @@ const FILLS_ITS_PLACE: Style = Style {
 struct NotebookViewLeaf {
     shell: Rc<RefCell<NotebookShell>>,
     drawing_number: Reactive<u64>,
+    text_size: Derived<Option<u16>>,
     document: RefCell<NotebookViewDocument>,
 }
 
 impl NotebookViewLeaf {
     fn follow_drawing(&self) {
         self.drawing_number.with(|_| ());
+        self.text_size.with(|_| ());
     }
 }
 
@@ -269,6 +274,7 @@ fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
     let NotebookViewProps {
         shell,
         drawing_number,
+        text_size,
         scroller_fraction,
     } = props;
     let shell = shell.get();
@@ -278,6 +284,7 @@ fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
             document: RefCell::new(NotebookViewDocument::of(Rc::clone(&shell))),
             shell,
             drawing_number,
+            text_size,
         },
     )
     .layer(LayerKind::LeafContent)
