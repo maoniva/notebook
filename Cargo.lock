@@ -856,6 +856,7 @@ dependencies = [
 name = "host-apple"
 version = "0.0.0"
 dependencies = [
+ "block2",
  "drawing",
  "drawing-skia",
  "geometry",
