@@ -7,6 +7,8 @@ use host_contract::{Appearance, HostEventKind, HostTime, TimeZoneOffsetChange, T
 use host_linux::{SurfaceSize, TimeZoneFiles, WindowHost};
 use host_test_apps::RecordingApp;
 
+use crate::scratch_folder;
+
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const LATER: HostTime = HostTime(Duration::from_secs(60));
 const SURFACE: SurfaceSize = SurfaceSize {
@@ -27,20 +29,14 @@ const SUMMER_TIME_ENDS_IN_NEW_YORK_IN_2026: TimeZoneOffsetChange = TimeZoneOffse
 };
 
 fn zone_folder() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/zone-files")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../host-shared/tests/zone-files")
 }
 
 fn empty_folder(test: &str) -> PathBuf {
-    let folder = Path::new("/var/tmp/notebook-rust/host-linux-time-zone")
-        .join(format!("{test}-{}", std::process::id()));
-    if folder.exists() {
-        fs::remove_dir_all(&folder).unwrap();
-    }
-    fs::create_dir_all(&folder).unwrap();
-    folder
+    scratch_folder::empty_folder("time-zone", test)
 }
 
-fn files(tz_variable: Option<&str>, local_time_file: PathBuf) -> TimeZoneFiles {
+fn time_zone_files(tz_variable: Option<&str>, local_time_file: PathBuf) -> TimeZoneFiles {
     TimeZoneFiles {
         tz_variable: tz_variable.map(OsString::from),
         local_time_file,
@@ -71,7 +67,7 @@ fn japan() -> TimeZoneOffsets {
 
 #[test]
 fn with_no_tz_variable_the_local_time_file_gives_the_zone_with_its_summer_time() {
-    let offsets = files(None, zone_folder().join("America-New_York")).time_zone();
+    let offsets = time_zone_files(None, zone_folder().join("America-New_York")).read_time_zone();
 
     assert_is_new_york(&offsets);
 }
@@ -81,11 +77,11 @@ fn a_tz_variable_naming_a_zone_reads_it_from_the_zone_folder_over_the_local_time
     let local_time_file = zone_folder().join("America-New_York");
 
     assert_eq!(
-        files(Some("Asia-Tokyo"), local_time_file.clone()).time_zone(),
+        time_zone_files(Some("Asia-Tokyo"), local_time_file.clone()).read_time_zone(),
         japan()
     );
     assert_eq!(
-        files(Some(":Asia-Tokyo"), local_time_file).time_zone(),
+        time_zone_files(Some(":Asia-Tokyo"), local_time_file).read_time_zone(),
         japan()
     );
 }
@@ -94,9 +90,55 @@ fn a_tz_variable_naming_a_zone_reads_it_from_the_zone_folder_over_the_local_time
 fn a_tz_variable_naming_a_file_by_its_whole_path_reads_that_file() {
     let tokyo = zone_folder().join("Asia-Tokyo");
 
-    let offsets = files(Some(tokyo.to_str().unwrap()), PathBuf::from("/nowhere")).time_zone();
+    let whole_path = tokyo.to_str().unwrap();
 
-    assert_eq!(offsets, japan());
+    assert_eq!(
+        time_zone_files(Some(whole_path), PathBuf::from("/nowhere")).read_time_zone(),
+        japan()
+    );
+    assert_eq!(
+        time_zone_files(Some(&format!(":{whole_path}")), PathBuf::from("/nowhere"))
+            .read_time_zone(),
+        japan()
+    );
+}
+
+fn zone_folder_holding_asia_tokyo(test: &str) -> PathBuf {
+    let folder = empty_folder(test);
+    fs::create_dir_all(folder.join("Asia")).unwrap();
+    fs::copy(zone_folder().join("Asia-Tokyo"), folder.join("Asia/Tokyo")).unwrap();
+    folder
+}
+
+#[test]
+fn a_zone_name_is_read_in_the_folder_tzdir_names() {
+    let folder = zone_folder_holding_asia_tokyo("tzdir");
+
+    let platform_files = TimeZoneFiles::from_variables(
+        Some(OsString::from("Asia/Tokyo")),
+        Some(folder.clone().into_os_string()),
+    );
+
+    assert_eq!(platform_files.zone_folder, folder);
+    assert_eq!(platform_files.read_time_zone(), japan());
+}
+
+#[test]
+fn with_no_tzdir_or_an_empty_one_zone_names_are_read_in_the_platform_s_zone_folder() {
+    let platform_zone_folder = PathBuf::from("/usr/share/zoneinfo");
+
+    assert_eq!(
+        TimeZoneFiles::from_variables(None, None).zone_folder,
+        platform_zone_folder
+    );
+    assert_eq!(
+        TimeZoneFiles::from_variables(None, Some(OsString::new())).zone_folder,
+        platform_zone_folder
+    );
+    assert_eq!(
+        TimeZoneFiles::from_variables(None, None).local_time_file,
+        PathBuf::from("/etc/localtime")
+    );
 }
 
 #[test]
@@ -106,19 +148,19 @@ fn a_zone_that_does_not_read_is_utc() {
     fs::write(&not_a_zone_file, b"Europe/Paris\n").unwrap();
 
     assert_eq!(
-        files(None, folder.join("missing")).time_zone(),
+        time_zone_files(None, folder.join("missing")).read_time_zone(),
         TimeZoneOffsets::utc()
     );
     assert_eq!(
-        files(None, not_a_zone_file.clone()).time_zone(),
+        time_zone_files(None, not_a_zone_file.clone()).read_time_zone(),
         TimeZoneOffsets::utc()
     );
     assert_eq!(
-        files(Some("No-Such_Zone"), not_a_zone_file).time_zone(),
+        time_zone_files(Some("No-Such_Zone"), not_a_zone_file).read_time_zone(),
         TimeZoneOffsets::utc()
     );
     assert_eq!(
-        files(Some(""), zone_folder().join("America-New_York")).time_zone(),
+        time_zone_files(Some(""), zone_folder().join("America-New_York")).read_time_zone(),
         TimeZoneOffsets::utc()
     );
 }
@@ -128,7 +170,7 @@ fn host_in_new_york(test: &str) -> (WindowHost<RecordingApp>, PathBuf) {
     let local_time_file = folder.join("localtime");
     fs::copy(zone_folder().join("America-New_York"), &local_time_file).unwrap();
     let mut host = WindowHost::new(RecordingApp::responding(|_| Vec::new()), SURFACE, AT_START);
-    host.read_time_zone_from(files(None, local_time_file.clone()), AT_START);
+    host.read_time_zone_from(time_zone_files(None, local_time_file.clone()), AT_START);
     (host, local_time_file)
 }
 

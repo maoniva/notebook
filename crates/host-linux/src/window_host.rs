@@ -247,19 +247,19 @@ impl<A: App> WindowHost<A> {
         self.deliver(now, HostEventKind::StateChanged(self.state.clone()));
     }
 
-    /// Reads the person's time zone from `files` and tells the app of it, if it is not the zone the app has, and
-    /// reads it again each time the window gains the keyboard's focus, so that a zone changed while the app runs is
-    /// sent before the focus. A host not told where to read gives UTC.
-    pub fn read_time_zone_from(&mut self, files: TimeZoneFiles, now: HostTime) {
-        self.time_zone_files = Some(files);
+    /// Reads the person's time zone from `time_zone_files` and sends the state when the zone differs from the one the
+    /// app has. The host reads it again each time the window gains the keyboard's focus, and sends a changed zone
+    /// before the focus. A host never told where to read gives UTC.
+    pub fn read_time_zone_from(&mut self, time_zone_files: TimeZoneFiles, now: HostTime) {
+        self.time_zone_files = Some(time_zone_files);
         self.read_time_zone(now);
     }
 
     fn read_time_zone(&mut self, now: HostTime) {
-        let Some(files) = &self.time_zone_files else {
+        let Some(time_zone_files) = &self.time_zone_files else {
             return;
         };
-        let time_zone = files.time_zone();
+        let time_zone = time_zone_files.read_time_zone();
         if time_zone == self.state.preferences.time_zone {
             return;
         }
@@ -441,8 +441,8 @@ impl<A: App> WindowHost<A> {
         self.deliver(now, HostEventKind::ServiceReply { id, result })
     }
 
-    /// Tells the app the window gained or lost the keyboard's focus, after the time zone it reads again on gaining
-    /// it when it was told where to read it ([`Self::read_time_zone_from`]).
+    /// Tells the app the window gained or lost the keyboard's focus. On gaining it, the host first reads the time
+    /// zone again, and sends the state when the zone changed ([`Self::read_time_zone_from`]).
     pub fn set_focus(&mut self, focused: bool, now: HostTime) -> EventOutcome {
         if focused {
             self.read_time_zone(now);

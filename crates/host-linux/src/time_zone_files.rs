@@ -1,8 +1,11 @@
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use host_contract::TimeZoneOffsets;
 use host_shared::zone_file::time_zone_offsets_from_zone_file;
+
+const PLATFORM_ZONE_FOLDER: &str = "/usr/share/zoneinfo";
 
 /// Where the Linux host reads the person's time zone, as the C library does: the zone the `TZ` variable names when
 /// it is set, or else the local time file.
@@ -15,40 +18,52 @@ pub struct TimeZoneFiles {
     pub tz_variable: Option<OsString>,
     /// The file that holds the machine's zone when `TZ` is not set, `/etc/localtime` on the platform.
     pub local_time_file: PathBuf,
-    /// The folder of compiled zone files that a zone's name is read in, `/usr/share/zoneinfo` on the platform.
+    /// The folder of compiled zone files that a zone's name is read in.
     pub zone_folder: PathBuf,
 }
 
 impl TimeZoneFiles {
-    /// The platform's own: `TZ` as the program was started with it, `/etc/localtime` and `/usr/share/zoneinfo`.
+    /// The platform's own: `TZ` and `TZDIR` as the program was started with them, and `/etc/localtime`.
     #[must_use]
     pub fn platform() -> Self {
+        Self::from_variables(std::env::var_os("TZ"), std::env::var_os("TZDIR"))
+    }
+
+    /// The files the variables `TZ` and `TZDIR` name, with `/etc/localtime`. The zone folder is the one `TZDIR` names
+    /// when it is set and not empty, as the C library takes it, or else `/usr/share/zoneinfo`.
+    #[must_use]
+    pub fn from_variables(tz_variable: Option<OsString>, tzdir_variable: Option<OsString>) -> Self {
+        let zone_folder = tzdir_variable
+            .filter(|folder| !folder.is_empty())
+            .map_or_else(|| PathBuf::from(PLATFORM_ZONE_FOLDER), PathBuf::from);
         Self {
-            tz_variable: std::env::var_os("TZ"),
+            tz_variable,
             local_time_file: PathBuf::from("/etc/localtime"),
-            zone_folder: PathBuf::from("/usr/share/zoneinfo"),
+            zone_folder,
         }
     }
 
-    /// The zone the files hold now.
+    /// Reads the zone the files hold now.
     #[must_use]
-    pub fn time_zone(&self) -> TimeZoneOffsets {
-        self.zone_file()
+    pub fn read_time_zone(&self) -> TimeZoneOffsets {
+        self.zone_file_path()
             .and_then(|path| std::fs::read(path).ok())
             .and_then(|bytes| time_zone_offsets_from_zone_file(&bytes).ok())
             .unwrap_or_else(TimeZoneOffsets::utc)
     }
 
-    fn zone_file(&self) -> Option<PathBuf> {
+    fn zone_file_path(&self) -> Option<PathBuf> {
         let Some(tz_variable) = &self.tz_variable else {
             return Some(self.local_time_file.clone());
         };
-        let bytes = tz_variable.as_encoded_bytes();
+        let bytes = tz_variable.as_bytes();
         let zone_name = bytes.strip_prefix(b":").unwrap_or(bytes);
         if zone_name.is_empty() {
             return None;
         }
-        let zone_path = Path::new(std::str::from_utf8(zone_name).ok()?);
-        Some(self.zone_folder.join(zone_path))
+        Some(
+            self.zone_folder
+                .join(Path::new(OsStr::from_bytes(zone_name))),
+        )
     }
 }

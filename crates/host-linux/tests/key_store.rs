@@ -11,6 +11,8 @@ use host_linux::{FileKeyStore, SurfaceSize, WindowHost};
 
 use host_test_apps::RecordingApp;
 
+use crate::scratch_folder::empty_folder;
+
 const AT_START: HostTime = HostTime(Duration::ZERO);
 const AT_ONE: HostTime = HostTime(Duration::from_millis(1));
 
@@ -23,13 +25,7 @@ const SURFACE: SurfaceSize = SurfaceSize {
 const LIBRARY_ID: &str = "AZOTZ2mV2fxH5ykN8ihf6Q";
 
 fn empty_data_folder(test: &str) -> PathBuf {
-    let folder = Path::new("/var/tmp/notebook-rust/host-linux-key-store")
-        .join(format!("{test}-{}", std::process::id()));
-    if folder.exists() {
-        fs::remove_dir_all(&folder).unwrap();
-    }
-    fs::create_dir_all(&folder).unwrap();
-    folder
+    empty_folder("key-store", test)
 }
 
 fn library_keys() -> SecretStore {
