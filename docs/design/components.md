@@ -1023,8 +1023,9 @@ by the ticket that builds it.
   field's text is its own. `text_field_following(name, label, look, events, text)` (#334) makes one whose text follows
   the reactive value `text`, which its user changes through `edited`, such as an app's search text: a change of the
   value that the field did not send, such as the search emptied by New Note, replaces the field's text before the next
-  event or frame, and the host's text input is told with a `Changed` of everything while the field has it. Over its
-  text it says the text hit kind, and the control hit kind elsewhere.
+  event or frame, and the host's text input is told with a `Changed` of everything while the field has it.
+  `text_field_marked(name, label, look, events, problem)` (#756) makes one marked by its problem ("The marked text
+  field"). Over its text it says the text hit kind, and the control hit kind elsewhere.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
   scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
 - **The panes** (#336): `panes(place, panes)` lays panes side by side over the whole of its parent, each a `Pane {
@@ -1390,8 +1391,8 @@ pub enum TextFieldShape { Capsule, Rounded }
   and 6, or 10 when no clear button shows. `Capsule` has fully rounded ends, for a field that stands alone, such as
   search; `Rounded` has corners of radius 6, for a field in a dialog.
 - **Its look.** `Capsule` takes the toolbar's look: the paper's colour at 92%, its hairline and its shadow.
-  `Rounded` is `field_fill` with the hairline and no shadow. A field with a problem (below, in a dialog) draws its
-  hairline in the destructive colour.
+  `Rounded` is `field_fill` with the hairline and no shadow. A field with a problem (below, in a dialog, and a marked
+  text field in a form) draws its hairline in the destructive colour.
 - **The text** is one line and holds no line break: a line break in typed, composed or pasted text becomes a space.
   Text wider than its room scrolls sideways inside the field, by as little as keeps the selection head in view with
   the caret's width beside it, and is clipped to the room. The field has no scroller: no gesture scrolls it.
@@ -1568,6 +1569,19 @@ The page `form` holds a row "Colour" in the group "Choice", a menu row of six co
 read back the colour chosen. The scripts `form-menu-row-chosen-by-a-press` and `form-menu-row-chosen-by-keys` check
 it, and `form-choice-is-one-tab-stop` that it is one Tab stop after the choice, and `form-rows-at-a-finger-s-sizes` its
 finger's size.
+
+### The marked text field
+
+As built (#756), `text_field_marked(name, label, look, events, problem)` in `text_field/field_view.rs` is the kit's
+text field marked by its problem, a property of `Option` of words its user derives, such as from the field's text it
+keeps through `edited`. While the property holds words, the field draws its hairline in the destructive colour and is
+described with those words as its problem; with none, it draws the hairline in `row_edge` and is described with no
+problem. Its drawing reads the property, so a change of the problem draws the field again.
+
+The page `form` marks its field "Name" while it is empty, as "A name is needed.", or holds the word "Nobody", which
+the page refuses, as "Nobody is not a name."; the page keeps the field's text through `NameEdited`. The script
+`form-field-marked-with-its-problem` checks its description and its hairline as each problem comes and is cleared by
+typing.
 
 ## The calendar
 

@@ -17,7 +17,7 @@ mod editing;
 mod field_view;
 mod pointer;
 
-pub use field_view::{TextFieldEvents, text_field, text_field_following};
+pub use field_view::{TextFieldEvents, text_field, text_field_following, text_field_marked};
 
 const CLICK_DISTANCE: f32 = 4.0;
 
