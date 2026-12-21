@@ -240,18 +240,18 @@ pub struct DeviceStart<'a> {
 /// Makes the library file at `path`: the scene's, `save`, for a run of one device, for the device that holds it
 /// first, which then starts a library and pushes it, and for a device that starts apart, which syncs nothing before
 /// its app launches; a new file, which joins the library and pulls it, for every other device. The scene's library is
-/// a copy of `made_once` when that names the file of its recipe made once for the run.
+/// a copy of `file_to_copy` when there is one: the saved file it names, or its recipe's made once for the run.
 pub fn prepared_library(
     save: Save,
-    made_once: Option<&Path>,
+    file_to_copy: Option<&Path>,
     path: &Path,
     device: Option<DeviceStart<'_>>,
 ) -> Result<Option<DeviceSync>, String> {
     let made = |save| {
-        made_once
+        file_to_copy
             .map_or_else(
                 || make_library_file(save, path),
-                |made_once| copy_library_file(made_once, path),
+                |file| copy_library_file(file, path),
             )
             .map_err(|error| format!("the library cannot be made: {error}"))
     };

@@ -6,7 +6,8 @@ use crate::tracked_files::is_repository_top;
 pub const LIBRARY_FILE_SOURCE: &str = "crates/notebook-store/src/library_file.rs";
 /// The folder of the upgrade steps' SQL, one `from_version_<n>.sql` for each.
 pub const UPGRADE_STEPS_FOLDER: &str = "crates/notebook-store/src/upgrades";
-/// The folder of the saved library files, one `version-<n>.sqlite` for each version a step upgrades from.
+/// The folder of the saved library files, one `version-<n>.sqlite` for each version a step upgrades from,
+/// beside files named for what else they hold; scripts open copies of them too.
 pub const SAVED_FILES_FOLDER: &str = "crates/notebook-store-sqlite/tests/library-files";
 /// The folder of the tests that read the saved library files.
 pub const SAVED_FILES_TESTS_FOLDER: &str = "crates/notebook-store-sqlite/tests";

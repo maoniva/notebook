@@ -97,7 +97,7 @@ impl<'file> ZoneFileBlock<'file> {
         })
     }
 
-    pub(super) fn first_offset_seconds(&self) -> Result<i32, ZoneFileProblem> {
+    pub(super) fn offset_before_the_listed_changes_seconds(&self) -> Result<i32, ZoneFileProblem> {
         self.time_type_offset(0)
     }
 
