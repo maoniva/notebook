@@ -15,9 +15,9 @@ use objc2_app_kit::{
     NSWorkspace,
 };
 use objc2_foundation::{
-    NSDictionary, NSIntersectsRect, NSKeyValueObservingOptions, NSNotification, NSObject,
-    NSObjectNSKeyValueObserverRegistration, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
-    ns_string,
+    NSDictionary, NSIntersectsRect, NSKeyValueObservingOptions, NSNotification,
+    NSNotificationCenter, NSObject, NSObjectNSKeyValueObserverRegistration, NSObjectProtocol,
+    NSPoint, NSRect, NSSize, NSString, NSSystemTimeZoneDidChangeNotification, ns_string,
 };
 
 use super::host_view::{HostContentView, Starting, Timing};
@@ -64,6 +64,13 @@ define_class!(
         ) {
             if let Some(window) = self.ivars().window.get() {
                 window.follow_voiceover();
+            }
+        }
+
+        #[unsafe(method(systemTimeZoneDidChange:))]
+        fn system_time_zone_did_change(&self, _notification: &NSNotification) {
+            if let Some(content_view) = self.ivars().content_view.get() {
+                content_view.follow_system_time_zone();
             }
         }
     }
@@ -340,6 +347,22 @@ impl AppDelegate {
         let _ = self.ivars().window.set(window);
         let _ = self.ivars().content_view.set(content_view);
         self.watch_voiceover();
+        self.watch_system_time_zone();
+    }
+
+    fn watch_system_time_zone(&self) {
+        let observer: &AnyObject = self.as_ref();
+        // SAFETY: the delegate answers `systemTimeZoneDidChange:` with the notification as its one argument, and
+        // returns nothing, as the selector of a notification observer must. The centre does not retain the observer,
+        // and the delegate lives until the process ends. The name is a constant Foundation defines and never frees.
+        unsafe {
+            NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+                observer,
+                sel!(systemTimeZoneDidChange:),
+                Some(NSSystemTimeZoneDidChangeNotification),
+                None,
+            );
+        }
     }
 
     fn watch_voiceover(&self) {

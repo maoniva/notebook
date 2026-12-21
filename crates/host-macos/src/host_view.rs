@@ -2,7 +2,9 @@ use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
 use drawing_skia::GraphicsCardRenderer;
-use host_contract::{App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase};
+use host_contract::{
+    App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase, TimeZoneOffsets,
+};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -21,6 +23,7 @@ use super::text_input_client::marked_text_attributes;
 use super::trackpad_haptics::TrackpadHaptics;
 use host_apple::{
     MainThreadWake, ScrollerHost, StartingState, SyncedKeychain, signed_for_keychain,
+    system_time_zone_offsets,
 };
 use host_shared::{FirstUse, FrameLog, WarmUp};
 
@@ -56,6 +59,7 @@ struct Running {
     visible: bool,
     keys: KeysToApp,
     warm_up: WarmUp,
+    time_zone: TimeZoneOffsets,
 }
 
 pub struct ContentViewIvars {
@@ -279,6 +283,7 @@ impl HostContentView {
             visible: true,
             keys: KeysToApp::default(),
             warm_up: WarmUp::new(&first_use),
+            time_zone: system_time_zone_offsets(),
         };
         let this = Self::alloc(mtm).set_ivars(ContentViewIvars {
             running: RefCell::new(running),
@@ -420,7 +425,7 @@ impl HostContentView {
             return false;
         };
         let now = HostTime(running.timing.started.elapsed());
-        let preferences = preferences_of(self);
+        let preferences = preferences_of(self, running.time_zone.clone());
         let window_growth = window_growth_of(self);
         let host = match (running.host.as_mut(), running.waiting_app.take()) {
             (Some(host), _) => {

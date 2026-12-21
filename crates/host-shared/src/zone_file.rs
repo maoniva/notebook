@@ -8,7 +8,7 @@ mod zone_file_blocks;
 use footer_rule::FooterRule;
 use zone_file_blocks::ZoneFileBlock;
 
-const OFFSETS_END_UNIX_SECONDS: i64 = 4_102_444_800;
+pub(crate) const OFFSETS_END_UNIX_SECONDS: i64 = 4_102_444_800;
 
 /// Why the bytes given for a zone file do not read as one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

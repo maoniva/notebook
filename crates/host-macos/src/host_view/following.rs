@@ -13,7 +13,7 @@ use crate::{WindowGrowing, WindowMoving};
 
 use super::HostContentView;
 use super::input::unmark;
-use host_apple::{ScrollerHost, WakeTimer, WindowChange};
+use host_apple::{ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets};
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
 /// that wakes the app and the pointer's shape, with the window's place before it was zoomed, what tells a drag that
@@ -34,6 +34,14 @@ pub struct Following {
 const GROWTH_STEP: Duration = Duration::from_millis(8);
 
 impl HostContentView {
+    /// Reads the system's time zone again, after it changes, and lays out, which gives it to the app.
+    pub fn follow_system_time_zone(&self) {
+        if let Ok(mut running) = self.ivars().running.try_borrow_mut() {
+            running.time_zone = system_time_zone_offsets();
+        }
+        self.setNeedsLayout(true);
+    }
+
     pub(super) fn follow_app(&self) {
         let Some((requests, pointer_shape, window_changes, menu_bar, (wake_at, now))) =
             self.take_what_to_follow()

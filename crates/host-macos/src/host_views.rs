@@ -2,7 +2,9 @@ use std::time::{Duration, Instant};
 
 use drawing_skia::GraphicsCardRenderer;
 use geometry::{Point, Rect, Size, pixels_from_f64};
-use host_contract::{App, Appearance, Frame, HostTime, Preferences, ScrollerName, WindowGrowth};
+use host_contract::{
+    App, Appearance, Frame, HostTime, Preferences, ScrollerName, TimeZoneOffsets, WindowGrowth,
+};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
@@ -240,14 +242,15 @@ fn window_buttons_in(view: &NSView, window: &NSWindow) -> Option<Rect> {
     ))
 }
 
-/// The preferences the platform is set to, as `view` sees its appearance.
-pub fn preferences_of(view: &NSView) -> Preferences {
+/// The preferences the platform is set to, as `view` sees its appearance, in `time_zone`, the zone the host keeps.
+pub fn preferences_of(view: &NSView, time_zone: TimeZoneOffsets) -> Preferences {
     let appearance = appearance_of(&view.effectiveAppearance());
     let double_click_interval =
         Duration::try_from_secs_f64(NSEvent::doubleClickInterval()).unwrap_or_default();
     Preferences {
         double_click_interval,
         reduce_motion: NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion(),
+        time_zone,
         ..fallback_preferences(appearance)
     }
 }
