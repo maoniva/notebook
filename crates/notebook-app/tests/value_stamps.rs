@@ -8,12 +8,14 @@ use crate::support::{WIDE_WINDOW, open_small_library_with, type_key, wheel};
 const fn stamps(
     composition: u64,
     search_text: u64,
+    settings_in_effect: u64,
     info_sidebar_notes: u64,
     info_sidebar_look: u64,
 ) -> KeptValuesChangedAt {
     KeptValuesChangedAt {
         composition,
         search_text,
+        settings_in_effect,
         info_sidebar_notes,
         info_sidebar_look,
     }
@@ -61,6 +63,8 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
     seen.push(("scrolled", host.app().kept_values_changed_at()));
     type_key(&mut host, "n", control);
     seen.push(("a new note made", host.app().kept_values_changed_at()));
+    type_key(&mut host, "=", control);
+    seen.push(("a larger text size", host.app().kept_values_changed_at()));
     type_key(&mut host, "f", control);
     seen.push(("search started", host.app().kept_values_changed_at()));
     type_key(&mut host, "q", Modifiers::NONE);
@@ -69,15 +73,16 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
     assert_eq!(
         seen,
         [
-            ("before typing", stamps(1, 1, 67, 66)),
-            ("a key typed, dating its note anew", stamps(1, 1, 82, 66)),
-            ("another key typed", stamps(1, 1, 82, 66)),
-            ("composing begun", stamps(88, 1, 82, 66)),
-            ("composing ended", stamps(90, 1, 82, 66)),
-            ("scrolled", stamps(90, 1, 95, 66)),
-            ("a new note made", stamps(90, 1, 100, 99)),
-            ("search started", stamps(90, 1, 100, 99)),
-            ("a letter searched for", stamps(90, 123, 100, 99)),
+            ("before typing", stamps(1, 1, 8, 68, 67)),
+            ("a key typed, dating its note anew", stamps(1, 1, 8, 83, 67)),
+            ("another key typed", stamps(1, 1, 8, 83, 67)),
+            ("composing begun", stamps(89, 1, 8, 83, 67)),
+            ("composing ended", stamps(91, 1, 8, 83, 67)),
+            ("scrolled", stamps(91, 1, 8, 96, 67)),
+            ("a new note made", stamps(91, 1, 8, 101, 100)),
+            ("a larger text size", stamps(91, 1, 108, 109, 100)),
+            ("search started", stamps(91, 1, 108, 109, 100)),
+            ("a letter searched for", stamps(91, 127, 108, 109, 100)),
         ]
     );
 }

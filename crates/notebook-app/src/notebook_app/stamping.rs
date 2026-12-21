@@ -14,6 +14,7 @@ pub(super) fn stamp_values(shell: &SharedShell, values: &RootValues) {
 
 fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     stamp_interface_values(shell.interface_model(), &values.interface);
+    values.settings.stamp(shell);
     values.search_asked_again.set(shell.search_asked_again());
     values.note_list.stamp(shell);
     values.notes_sidebar.stamp(shell);
