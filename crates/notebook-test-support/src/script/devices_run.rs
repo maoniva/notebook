@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use crate::LibraryRows;
 use crate::script::run::{DeviceStart, DeviceSync, RunPlace, ScriptRun};
 use crate::script::scene::Scene;
-use crate::script::steps::Step;
+use crate::script::steps::{InputStep, Step};
 use crate::script::sync_steps::{ServerStep, SyncStep};
 use crate::script::{Failure, OpenScriptHost};
 use crate::sync_harness::{HARNESS_START, HarnessServer, RoundEnd};
@@ -179,6 +179,7 @@ impl DevicesRun {
                     .map_err(|message| format!("on {device}: {message}"))
             }
             Step::Sync(SyncStep::Sync { device: None, .. }) => self.sync_all(),
+            Step::Input(InputStep::TimeZone(_)) => self.take_on_every_device(line, text, step),
             Step::Sync(SyncStep::Server(server_step)) => self.take_server_step(*server_step),
             Step::Sync(SyncStep::KeysReachEveryDevice) => self.share_library_keys(),
             Step::Sync(SyncStep::ExpectEveryDeviceOnTheOldestLibrary) => {
@@ -207,6 +208,14 @@ impl DevicesRun {
                     .to_owned(),
             ),
         }
+    }
+
+    fn take_on_every_device(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
+        for (name, run) in &mut self.devices {
+            run.take(line, text, step)
+                .map_err(|message| format!("on {name}: {message}"))?;
+        }
+        Ok(())
     }
 
     fn take_memory_server_step(&mut self, step: &SyncStep) -> Result<(), String> {

@@ -290,6 +290,7 @@ impl NotebookShell {
         self.host_state = Some(Rc::new(state.clone()));
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
         self.hold_settings_at_start(state);
+        self.follow_time_zone(None, state);
         self.open_sidebars(state, HostTime::default());
         self.take_dates_read_at_open();
         self.take_note_order_at_open();
@@ -316,6 +317,7 @@ impl NotebookShell {
         let before = self.host_state.replace(Rc::new(state.clone()));
         self.caret_blink
             .set_interval(state.preferences.caret_blink_interval);
+        self.follow_time_zone(before.as_deref(), state);
         self.follow_room_with_sidebars(state, time);
         if before.as_ref().map(|before| before.area.size) == Some(state.area.size) {
             self.follow_text_column();

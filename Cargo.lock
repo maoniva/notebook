@@ -1713,6 +1713,7 @@ dependencies = [
  "drawing-skia",
  "geometry",
  "host-contract",
+ "host-shared",
  "host-test",
  "host-test-apps",
  "interface-kit",

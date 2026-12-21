@@ -1,0 +1,27 @@
+# In a scene of several devices, the scene's time zone and the `time zone` step set every device's zone.
+
+devices A B
+note
+  body "Lunch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+time zone America/New_York
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: expect list row "Lunch" reads "Dec 31, 2025"
+on B: expect list row "Lunch" reads "Dec 31, 2025"
+
+time zone Asia/Tokyo
+on A: refresh
+on B: refresh
+on A: expect list row "Lunch" reads "9:00 AM"
+on B: expect list row "Lunch" reads "9:00 AM"
+
+# Each device finishes fading its chrome, so that the script ends with both at rest.
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

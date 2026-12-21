@@ -19,17 +19,18 @@ ticket extends this one format with the steps and expectations it needs. The run
 - Each run makes a new library file under `/var/tmp/notebook-rust/worktrees/<worktree>/scripts/`, so scripts never
   share a library. A run that passes removes it; one that fails keeps it and says where.
 - The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
-- The same scripts run against the real program through the script driver, `notebook-script-driver`, which drives a real
-  window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers a
-  driven window. `livetree task drive` runs every script on Linux under a virtual screen, and `livetree task drive --
-  <name> ...` runs the ones named. A script whose host abilities are another platform's is not run there, and nor is a
-  script with a step only the test host can take, such as `appearance changes to dark`, `window grows never`, `window
-  enters full screen` or `platform starts dragging the selection`, nor a script whose scene asks for `reduced motion`,
-  since a real window's platform decides those itself, nor one whose scene says `test host only`. A script on a page of
-  the kit's controls and a script of several devices run only on the test host too; `run_script_on` says which of the
-  two passed a script over, and `drive` reports a script of several devices with its own reason. `drive` fails when more
-  scripts are not run than the numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`), and `precheck` counts them
-  without running any when a script changes. Each script's saved frames, frame log and report go to
+- The same scripts run against the real program through the script driver, `notebook-script-driver`, which drives a
+  real window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers
+  a driven window. `livetree task drive` runs every script on Linux under a virtual screen, and `livetree task drive
+  -- <name> ...` runs the ones named. A script whose host abilities are another platform's is not run there, and nor
+  is a script with a step only the test host can take, such as `appearance changes to dark`, `window grows never`,
+  `window enters full screen` or `platform starts dragging the selection`, nor a script whose scene asks for `reduced
+  motion` or names a `time zone` other than UTC, since a real window's platform decides those itself, nor one whose
+  scene says `test host only`. A script on a page of the kit's controls and a script of several devices run only on
+  the test host too; `run_script_on` says which of the two passed a script over, and `drive` reports a script of
+  several devices with its own reason. `drive` fails when more scripts are not run than the numbers in
+  `tools/drive-linux.sh` allow (`docs/tasks.md`), and `precheck` counts them without running any when a script
+  changes. Each script's saved frames, frame log and report go to
   `/var/tmp/notebook-rust/worktrees/<worktree>/driven/<time>-<process>/<name>/`, a folder of its own for each run of
   `drive`.
 
@@ -69,6 +70,7 @@ host starts the app there, at host time zero:
 | `notebook "<name>"` | Start a notebook of a library written in the script: the `note` lines after it are its notes (below) |
 | `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. `macos desktop` reports the band of 66 the title bar covers at the top and the window's own buttons where the macOS host reports them for its window with an empty toolbar, at 19 19, 60 by 14, so the sidebars' buttons sit level with them, the notes sidebar's at 87 13 (`docs/design/sidebars.md`, "The buttons"); `linux desktop` and `ios` report no window buttons. |
 | `reduced motion` | The host's preferences ask for less motion (`Preferences::reduce_motion`) from the launch, as the platform's accessibility setting does; without it they do not. Only the test host can set it: the script driver passes over a script with this line, since a real window's platform reports its own setting. |
+| `time zone <zone>` | The host's preferences give the zone (`Preferences::time_zone`) from the launch: `UTC`, or an IANA name such as `America/New_York` or `Asia/Tokyo`, read from the machine's zone file of that name under `/usr/share/zoneinfo` through `host-shared`'s reader. A name with no file fails the script and names the zone. Without it the zone is UTC. In a scene of several devices it is every device's. Only the test host can set it: the script driver passes over a script whose line names a zone other than UTC, since a driven window's zone is UTC. |
 | `test host only` | Only the test host runs the script, and the script driver passes it over and says so: for a script that takes too long on a real window, such as `scroll-large-library-to-start`, whose 7,941 frames took 200 s of `drive` on the software driver. A script beside it runs a part of the same on the real program, such as `scroll-large-library-part-way`, so `drive` still covers the behaviour. |
 | `instructions counted from launch` | A script of `instruction-counts` (below) counts from the launch: making the app and opening its host, and every step after but the expectations. Other runs take the line as no line. |
 | `app area <width> by <height>`, `app area <width> by <height> at scale <n>` | The size of the app area in pixels, at a scale of 1 or of `n` device pixels to a pixel, such as 3 for an iPhone |
@@ -169,6 +171,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `keyboard shows <n> pixels tall`, `keyboard hides` | An on-screen keyboard covers the bottom `n` pixels of the app area, across its width, or goes away |
 | `window gains focus`, `window loses focus` | The window gains or loses the keyboard's focus. A script's window has none until it gains it, and draws no caret without it: a script that expects a caret drawn gains the focus first. |
 | `appearance changes to light`, `appearance changes to dark` | The platform's appearance changes, as when the person changes it in the platform's settings; only the test host can |
+| `time zone <zone>` | The platform's time zone changes to the zone, named as the scene line names it, as when the person travels or sets another: the host sends a new state with it. In a script of several devices it changes every device's zone, and fails under a device prefix. Only the test host can |
 | `launch again` | The app is quit and a new one launched on the same library file and at the same wall clock time, with the host's state unchanged |
 | `launch again with the viewport anchor saved at note <n> block <n>, <d> pixels below the viewport top` | The same, with that viewport anchor written into the library file first, as a save before quitting would, for a script that wants an anchor it did not scroll to |
 | `window placed <w> by <h>`, `window placed <w> by <h> at <x> <y>` | The host reports the window's place: a `WindowPlaced` with its inside `w` by `h` pixels and its frame's top left corner at `x`, `y` of the screen, or with no position, as on Wayland. The app area takes the size first, as a resize does. With `maximised` after it, the place is one the window returns to and the app area is left as it is. |
@@ -518,6 +521,7 @@ oldest.
 | Step | Meaning |
 |---|---|
 | `on <name>: <step>` | The step, taken on that device, such as `on A: type "Milk"` or `on B: expect note 1 blocks body "Milk"` |
+| `time zone <zone>` | The platform's time zone changes to the zone on every device, in the scene's order |
 | `sync <name>` | One round on that device: it first joins, when it is on no library yet or was asked to read the key store again, signing in to the oldest library whose key its key store holds, joining it, or starting one; it pulls every page and takes each remote change in, as the engine sends them, then pushes what its change queue holds, until it rests |
 | `sync <name> and crash before its bases are stored` | The same until the server has saved the device's push, when the device crashes before it stores the bases: its app and engine end without saving, and it is launched again on its library file at the same wall clock time, with an engine that knows nothing of the round |
 | `sync <name> losing its push reply` | The same, the reply to the device's first push of the round lost after the server has saved it |

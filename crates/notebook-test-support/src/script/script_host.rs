@@ -270,6 +270,19 @@ pub trait ScriptHost {
         ))
     }
 
+    /// Changes the platform's time zone to the one `time_zone` gives, as when the person travels or sets another.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a real window whose time zone is the platform's.
+    fn change_time_zone(
+        &mut self,
+        time_zone: &host_contract::TimeZoneOffsets,
+    ) -> Result<EventOutcome, String> {
+        let _ = time_zone;
+        Err("this host cannot change the platform's time zone".to_owned())
+    }
+
     /// Reports that the host can grow its window on these sides from now on, as when the window is maximised.
     ///
     /// # Errors
