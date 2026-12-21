@@ -662,20 +662,19 @@ before every text position of its own note. In `notebook-model`, `Selection`'s a
 Every date the app shows is the day and hour it was where the person is (#705). The host gives the time zone in
 `Preferences::time_zone` and gives it again when it changes ("What the host contract gains").
 
-- **Where.** The note date, the note list, the info sidebar's dates, Note Actions' Created and Edited, the
-  calendar's today, and the day shown for a note with no written day. The two ways of writing a date that exist,
-  `notebook-info-sidebar`'s `dates.rs` and the note list's, become one, in `notebook-model`, at layer 0, as pure
-  functions of a time, the time of now, a time zone and a pattern, so that `notebook-drawing` and both sidebars reach
-  it; how a sidebar chooses between relative and full dates stays in the sidebar. The zone the date functions take
-  is a value of `notebook-model`, `TimeZone`: the same offsets from UTC and the times they change, in the model's own
-  type, which finds the offset in effect at a time. The host gives the zone in `Preferences::time_zone` as a value of
-  `host-contract`'s own, `TimeZoneOffsets`: the offsets from UTC and the times they change from 1970 to 2100, from the
-  platform's own zone data. It holds a list, so `Preferences` stops being `Copy` and stays `Clone`. `notebook-app`,
-  the one crate that reaches both, holds the one conversion and builds `TimeZone` from it, so `host-contract`, a kit
-  crate, stays clear of every `notebook-` crate (`docs/architecture.md`, rule 2) and depends on `geometry` and
-  `drawing` alone. A kit crate at layer 0 holding one zone type for both was weighed and not chosen: it would be a
-  crate for one value, and the model's type would then carry the host's shape. No time zone database is read in
-  `notebook-model`. #705 widens `notebook-model`'s row of `docs/architecture.md`.
+- **Where.** The note list, the info sidebar's dates, Note Actions' Created and Edited, the calendar's today, and the
+  day shown for a note with no written day; the note date joins them when it is built. There is one way of writing a
+  date, in `notebook-model`, at layer 0, as pure functions of a time, the time of now and a time zone, and of a
+  pattern once a custom one is built (#707), so that `notebook-drawing` and both sidebars reach it; how a sidebar
+  chooses between relative and full dates stays in the sidebar. The zone the date functions take is a value of
+  `notebook-model`, `TimeZone`: the offsets from UTC and the times they change, in the model's own type, which finds
+  the offset in effect at a time. The host gives the zone in `Preferences::time_zone` as a value of `host-contract`'s
+  own, `TimeZoneOffsets`: the offsets from UTC and the times they change from 1970 to 2100, from the platform's own
+  zone data. It holds a list, so `Preferences` is `Clone` and not `Copy`. `notebook-app`, the one crate that reaches
+  both, holds the one conversion and builds `TimeZone` from it, so `host-contract`, a kit crate, stays clear of every
+  `notebook-` crate (`docs/architecture.md`, rule 2) and depends on `geometry` and `drawing` alone. A kit crate at
+  layer 0 holding one zone type for both was weighed and not chosen: it would be a crate for one value, and the
+  model's type would then carry the host's shape. No time zone database is read in `notebook-model`.
 - **The stored note order is unchanged.** A note with no written day is still placed by its created day in UTC
   (`docs/design/storage.md`, "The note order"), so no row of a library file moves, and the row of `docs/not-yet.md`
   for the written order's day stays. A written day a person set is a day, not a time, and reads the same in every
