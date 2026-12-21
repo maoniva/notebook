@@ -69,21 +69,21 @@ pub fn library_made_once_for_the_run(recipe: &Recipe) -> Option<PathBuf> {
         .map(|folder| PathBuf::from(folder).join(format!("{}.sqlite", recipe.name)))
 }
 
-/// Copies the library file at `made_once` to `path`, replacing any file there.
+/// Copies the library file at `file_to_copy` to `path`, replacing any file there.
 ///
 /// # Errors
 ///
-/// As [`make_generated_library`], and when `made_once` lies in an app's data folder or cannot be read.
-pub fn copy_library_file(made_once: &Path, path: &Path) -> Result<(), GeneratedLibraryError> {
-    for file in [made_once, path] {
-        let file = std::path::absolute(file)?;
-        if !app_data_folders_holding(&file).is_empty() {
-            return Err(GeneratedLibraryError::InAppDataFolder(file));
+/// As [`make_generated_library`], and when `file_to_copy` lies in an app's data folder or cannot be read.
+pub fn copy_library_file(file_to_copy: &Path, path: &Path) -> Result<(), GeneratedLibraryError> {
+    for library_file in [file_to_copy, path] {
+        let library_file = std::path::absolute(library_file)?;
+        if !app_data_folders_holding(&library_file).is_empty() {
+            return Err(GeneratedLibraryError::InAppDataFolder(library_file));
         }
     }
     remove_library_file_and_sqlite_files(path)?;
-    std::fs::copy(made_once, path).map_err(|error| {
-        io::Error::new(error.kind(), format!("{}: {error}", made_once.display()))
+    std::fs::copy(file_to_copy, path).map_err(|error| {
+        io::Error::new(error.kind(), format!("{}: {error}", file_to_copy.display()))
     })?;
     Ok(())
 }

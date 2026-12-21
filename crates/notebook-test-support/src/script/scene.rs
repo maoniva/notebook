@@ -1,12 +1,7 @@
 use geometry::{Scale, Size};
 use host_contract::{HostState, TimeZoneOffsets};
-use host_test_apps::ControlsPage;
 use notebook_model::Time;
 
-use std::path::PathBuf;
-
-use crate::generated_library::library_made_once_for_the_run;
-use crate::recipe::Recipe;
 use crate::script::Failure;
 use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::launch_time::utc_time;
@@ -19,21 +14,15 @@ use crate::script::written_library::{
 mod devices;
 mod hosts;
 mod launch_conditions;
+mod library;
 mod steps_ahead;
 
 use devices::read_devices;
 pub use hosts::HostKind;
 use hosts::read_hosts;
 use launch_conditions::LaunchCondition;
-
-/// Where a script's library comes from.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SceneLibrary {
-    Generated(Recipe),
-    Written(WrittenNotebooks),
-    Empty,
-    Controls(ControlsPage),
-}
+pub use library::SceneLibrary;
+use library::{named_or_written_library, read_library, read_page};
 
 /// Everything a script sets before its first step.
 #[derive(Clone, Debug, PartialEq)]
@@ -86,15 +75,6 @@ impl Scene {
         state.preferences.reduce_motion = self.reduced_motion;
         state.preferences.time_zone = self.time_zone.clone();
         state
-    }
-
-    /// The file of the scene's generated library that the run made once for every script, when the scene names a
-    /// recipe and the run made each once.
-    pub fn library_made_once_for_the_run(&self) -> Option<PathBuf> {
-        match &self.library {
-            SceneLibrary::Generated(recipe) => library_made_once_for_the_run(recipe),
-            _ => None,
-        }
     }
 }
 
@@ -296,21 +276,19 @@ impl SceneLines {
                 message: "a note holds at least one block".to_owned(),
             });
         }
-        let library = match (self.named_library, self.notebooks.is_empty()) {
-            (Some(library), true) => library,
-            (None, false) => SceneLibrary::Written(WrittenNotebooks {
-                names: self.notebooks,
-                notes: self.notes,
-            }),
-            (None, true) => return Err(missing("library")),
-            (Some(_), false) => {
-                return Err(Failure {
-                    line,
-                    message: "the scene names a recipe and writes notes, and a script does one"
-                        .to_owned(),
-                });
-            }
+        let written = WrittenNotebooks {
+            names: self.notebooks,
+            notes: self.notes,
         };
+        let library = named_or_written_library(self.named_library, written)
+            .map_err(|message| Failure { line, message })?;
+        if self.devices.is_some() && matches!(library, SceneLibrary::SavedFile(_)) {
+            return Err(Failure {
+                line,
+                message: "a script of several devices does not open a saved library file"
+                    .to_owned(),
+            });
+        }
         let (app_area, scale) = self.app_area.ok_or_else(|| missing("app area"))?;
         let controls = matches!(library, SceneLibrary::Controls(_));
         let launched_at = match self.launched_at {
@@ -344,22 +322,6 @@ impl SceneLines {
             counting_start: counting_start(self.instructions_counted_from_launch),
         })
     }
-}
-
-fn read_library(values: &mut Values<'_>) -> Result<SceneLibrary, String> {
-    let name = values.word("the name of a recipe, or empty")?;
-    if name.text == "empty" {
-        return Ok(SceneLibrary::Empty);
-    }
-    Recipe::named(&name.text)
-        .map(SceneLibrary::Generated)
-        .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))
-}
-
-fn read_page(values: &mut Values<'_>) -> Result<ControlsPage, String> {
-    let name = values.word("the name of a page of controls, such as list")?;
-    ControlsPage::named(&name.text)
-        .ok_or_else(|| format!("there is no page of controls named \"{}\"", name.text))
 }
 
 fn read_note_dates(values: &mut Values<'_>) -> Result<WrittenNoteDates, String> {

@@ -1,0 +1,22 @@
+# A library file of version 15 that holds a saved text size of 19 is upgraded as the app opens it, and lays out at
+# exactly 19: from the first frame, and at the next launch, when the file is of this build's version. The default is
+# 17, and the list of sizes before the settings held 18 and 20 and no 19.
+
+library file version-15-with-a-saved-text-size
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-12-20 09:00:00
+
+refresh
+expect text size 19
+expect block tops 835 873 911
+
+launch again
+refresh
+expect text size 19
+expect block tops 835 873 911
+
+press keys for default text size
+expect text size 17
+refresh
+expect block tops 840 874 908

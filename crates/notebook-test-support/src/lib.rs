@@ -24,6 +24,8 @@
 //!   one file. [`LibraryRows`] reads what a library file holds, to compare devices.
 //! - A library to start from: [`notes_of_lines`] for a storage save of notes from their texts, [`make_library_file`]
 //!   to write a save into a library file, and [`Recipe`] with [`make_generated_library`] for a large generated one.
+//!   A script's `library file` line opens a copy of a saved file of an earlier version, from the tests of
+//!   `notebook-store-sqlite`.
 //! - Storage for an app under test: [`start_storage_that_answers_at_once`].
 //! - A folder for a test's files: [`ScratchFolder`], under [`worktree_scratch_folder`].
 //! - A script run from Rust: [`run_script`] and [`assert_script_file_passes`]; what a frame drew: [`drawn_items`].
