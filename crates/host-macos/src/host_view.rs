@@ -2,7 +2,9 @@ use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
 use drawing_skia::GraphicsCardRenderer;
-use host_contract::{App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase};
+use host_contract::{
+    App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase, TimeZoneOffsets,
+};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -21,6 +23,7 @@ use super::text_input_client::marked_text_attributes;
 use super::trackpad_haptics::TrackpadHaptics;
 use host_apple::{
     MainThreadWake, ScrollerHost, StartingState, SyncedKeychain, signed_for_keychain,
+    system_time_zone_offsets,
 };
 use host_shared::{FirstUse, FrameLog, WarmUp};
 
@@ -65,6 +68,7 @@ pub struct ContentViewIvars {
     lay_out_again: Cell<Option<MainThreadWake>>,
     warm_up_step: Cell<Option<MainThreadWake>>,
     following: RefCell<Following>,
+    time_zone: RefCell<TimeZoneOffsets>,
 }
 
 define_class!(
@@ -287,6 +291,7 @@ impl HostContentView {
             lay_out_again: Cell::new(None),
             warm_up_step: Cell::new(None),
             following: RefCell::new(Following::default()),
+            time_zone: RefCell::new(system_time_zone_offsets()),
         });
         // SAFETY: `initWithFrame:` is NSView's designated initialiser, and takes a rectangle.
         let content_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -295,6 +300,7 @@ impl HostContentView {
         content_view.addSubview(&scroll_view);
         content_view.setNeedsLayout(true);
         content_view.track_the_mouse();
+        content_view.follow_system_time_zone_changes();
         let weak_content_view = Weak::new(&*content_view);
         content_view
             .ivars()
@@ -420,7 +426,7 @@ impl HostContentView {
             return false;
         };
         let now = HostTime(running.timing.started.elapsed());
-        let preferences = preferences_of(self);
+        let preferences = preferences_of(self, self.ivars().time_zone.borrow().clone());
         let window_growth = window_growth_of(self);
         let host = match (running.host.as_mut(), running.waiting_app.take()) {
             (Some(host), _) => {
