@@ -126,6 +126,36 @@ fn a_frame_unlike_its_stored_image_names_both_images() {
     );
 }
 
+#[test]
+fn expect_frame_like_on_a_page_of_controls_fails_before_any_frame_is_drawn() {
+    let text =
+        "controls form\nhost linux desktop\napp area 340 by 420\nexpect frame like form-page\n";
+
+    assert_eq!(
+        failure_of("page-with-no-frame", text),
+        "4: expected a frame like form-page, but no frame has been drawn"
+    );
+}
+
+#[test]
+fn a_page_of_controls_unlike_its_stored_image_names_both_images() {
+    let text = "controls form\nhost linux desktop\napp area 600 by 400\nrefresh\n\
+                expect frame like form-with-one-of-each-under-a-mouse\n";
+    let stored = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("scripts/stored-images/form-with-one-of-each-under-a-mouse.png");
+
+    assert_eq!(
+        failure_of("unlike-page", text),
+        format!(
+            "5: the last frame differs from the stored image {}; it is drawn at \
+             {}/drawn-images/form-with-one-of-each-under-a-mouse.png. Run with \
+             UPDATE_STORED_IMAGES=unlike-page to store it",
+            stored.display(),
+            notebook_test_support::worktree_scratch_folder().display()
+        )
+    );
+}
+
 const FIRST_FRAME_STEPS: &str = "refresh\nexpect frame like small-library-first-frame\n";
 
 #[test]
