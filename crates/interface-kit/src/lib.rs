@@ -104,6 +104,7 @@ pub use side_panels::{
 pub use spring_value::{SpringTimes, SpringValue};
 pub use text_field::{
     FieldEnd, TextFieldEvents, TextFieldLook, TextFieldShape, text_field, text_field_following,
+    text_field_marked,
 };
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
