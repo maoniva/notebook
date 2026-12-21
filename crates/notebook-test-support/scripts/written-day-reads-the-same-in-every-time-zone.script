@@ -1,7 +1,7 @@
 # A written day a person set is a day, not a time, so it reads the same in UTC, in New York and in Tokyo. The stored
 # note order places a note with no written day by its created day in UTC, so the order stays as it is in every zone,
-# though "Alpha", made at midnight UTC, was made on December 31 in New York. It
-# stays so when the app launches again in New York and reads the order from the library file.
+# though "Alpha", made at midnight UTC, was made on December 31 in New York. It stays so when the app launches again
+# in New York and reads the order from the library file.
 note
   body "Alpha"
 note written 2025-12-31

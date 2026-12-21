@@ -9,7 +9,7 @@ use crate::script::window_steps::app_area_size;
 use crate::script::words::Values;
 
 #[derive(Clone, Copy, Debug)]
-pub enum LaunchCondition {
+pub(super) enum LaunchCondition {
     AppArea,
     LaunchedAt,
     DefaultTextSize,

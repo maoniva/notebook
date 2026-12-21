@@ -250,7 +250,7 @@ fn read_on(values: &mut Values) -> Result<Step, String> {
     let rest = values.rest();
     let step = read_step(rest)
         .unwrap_or_else(|| Err("the words after the device are not a step".to_owned()))?;
-    if changes_every_device(&step) {
+    if holds_a_time_zone_step(&step) {
         return Err(
             "the time zone is every device's, so its step names no device, as in \"time zone Asia/Tokyo\""
                 .to_owned(),
@@ -262,12 +262,13 @@ fn read_on(values: &mut Values) -> Result<Step, String> {
     })
 }
 
-fn changes_every_device(step: &Step) -> bool {
+fn holds_a_time_zone_step(step: &Step) -> bool {
     match step {
         Step::Input(InputStep::TimeZone(_)) => true,
         Step::RepeatUntilNoFrame(steps) | Step::RepeatRounds(_, steps) => {
-            steps.iter().any(changes_every_device)
+            steps.iter().any(holds_a_time_zone_step)
         }
+        Step::On { step, .. } => holds_a_time_zone_step(step),
         _ => false,
     }
 }
