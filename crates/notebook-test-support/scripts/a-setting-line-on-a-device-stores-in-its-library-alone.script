@@ -1,0 +1,28 @@
+# In a scene of several devices a setting line names its device, and stores in that device's library file alone, after
+# the devices synced before launch: no device holds another's value, nor does a line's time come after a value of
+# another device it never replaced.
+devices A B
+notebook "Journal"
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-01-01 12:00:00
+on A: setting font "system" changed at 2025-12-30 09:00:00
+on B: setting font "eb_garamond" changed at 2025-12-30 08:00:00
+on B: setting text_size of notebook "Journal" 24
+on B: setting note_spacing 5000
+on B: setting note_spacing kept on this device
+
+on A: refresh
+on A: expect setting font "system"
+on A: expect setting text_size 17
+on A: expect setting note_spacing 10000
+on A: expect synced settings library: font "system" at 2025-12-30 09:00:00.000
+on A: expect no synced settings notebook "Journal"
+
+on B: refresh
+on B: expect setting font "eb_garamond"
+on B: expect setting text_size 24
+on B: expect setting note_spacing 5000
+on B: expect synced settings library: font "eb_garamond" at 2025-12-30 08:00:00.000, note_spacing 5000 at 2026-01-01 12:00:00.000

@@ -1,9 +1,8 @@
 use geometry::{Size, pixels_from_whole};
 use host_contract::{ScreenPosition, WindowPlace};
-use notebook_store::{RequestNumber, StorageAnswer, StorageRequest};
-use notebook_store_sqlite::start_storage_thread;
 
 use super::ScriptRun;
+use super::library_file::read_library_file;
 use crate::script::steps::WindowExpectation;
 use crate::script::window_steps::window_place_words;
 
@@ -48,25 +47,7 @@ impl ScriptRun {
     }
 
     fn read_saved_window_place(&self) -> Result<Option<WindowPlace>, String> {
-        let storage = start_storage_thread()
-            .map_err(|error| format!("the storage thread cannot start: {error}"))?;
-        let requests = [
-            StorageRequest::Open(self.library_path.clone()),
-            StorageRequest::ReadWindowPlace,
-            StorageRequest::Close,
-        ];
-        let mut place = None;
-        for (number, request) in (1..).zip(requests) {
-            storage
-                .send(RequestNumber(number), request)
-                .map_err(|_ended| "the storage thread ended".to_owned())?;
-            let reply = storage.wait_for_reply().ok_or("the storage thread ended")?;
-            match reply.answer {
-                Ok(StorageAnswer::WindowPlace(saved)) => place = saved,
-                Ok(_) => {}
-                Err(error) => return Err(format!("the library file cannot be read: {error}")),
-            }
-        }
+        let place = read_library_file(&self.library_path)?.window_place;
         Ok(place.map(|saved| WindowPlace {
             size: Size::new(
                 pixels_from_whole(i32::try_from(saved.width).unwrap_or(i32::MAX)),
@@ -102,43 +83,10 @@ impl ScriptRun {
     }
 
     fn read_library_notebooks(&self) -> Result<Vec<(String, u64)>, String> {
-        let storage = start_storage_thread()
-            .map_err(|error| format!("the storage thread cannot start: {error}"))?;
-        let launch = notebook_store::LaunchRequest {
-            notebook: None,
-            note_order: None,
-            environment: notebook_store::FingerprintedTextLayoutEnvironment {
-                text_width: 400,
-                text_size: 13,
-                layout_fingerprint: [0; 8],
-            },
-            blocks_before: 0,
-            blocks_after: 0,
-            now: notebook_model::Time::from_unix_millis(0),
-        };
-        let requests = [
-            StorageRequest::Open(self.library_path.clone()),
-            StorageRequest::ReadAtLaunch(launch),
-            StorageRequest::Close,
-        ];
-        let mut notebooks = Vec::new();
-        for (number, request) in (1..).zip(requests) {
-            storage
-                .send(RequestNumber(number), request)
-                .map_err(|_ended| "the storage thread ended".to_owned())?;
-            let reply = storage.wait_for_reply().ok_or("the storage thread ended")?;
-            match reply.answer {
-                Ok(StorageAnswer::ReadAtLaunch(Some(launched))) => {
-                    notebooks = launched
-                        .notebooks
-                        .into_iter()
-                        .map(|notebook| (notebook.name, notebook.note_count))
-                        .collect();
-                }
-                Ok(_) => {}
-                Err(error) => return Err(format!("the library file cannot be read: {error}")),
-            }
-        }
-        Ok(notebooks)
+        Ok(read_library_file(&self.library_path)?
+            .notebooks
+            .into_iter()
+            .map(|notebook| (notebook.name, notebook.note_count))
+            .collect())
     }
 }

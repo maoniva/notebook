@@ -1,7 +1,9 @@
 use host_contract::{HostRequest, HostState, HostTime};
 use notebook_drawing::DEFAULT_TEXT_SIZE;
-use notebook_model::NotebookId;
-use notebook_settings::{SettingChange, SettingsDeviceFacts, SettingsInEffect, SettingsPlatform};
+use notebook_model::{NotebookId, SettingValue};
+use notebook_settings::{
+    Setting, SettingChange, SettingsDeviceFacts, SettingsInEffect, SettingsPlatform,
+};
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
@@ -26,6 +28,10 @@ impl NotebookShell {
 
     pub(crate) const fn settings_in_effect(&self) -> Option<&SettingsInEffect> {
         self.settings.in_effect.as_ref()
+    }
+
+    pub(crate) fn library_setting(&self, setting: &Setting) -> Option<SettingValue> {
+        self.library.settings()?.library_value(setting)
     }
 
     /// Reads `body_text_size` as the platform's size of body text, which a library or notebook with no text size of
@@ -97,4 +103,5 @@ impl NotebookShell {
     }
 }
 
-const SETTINGS_PLATFORM_OF_EVERY_HOST: SettingsPlatform = SettingsPlatform::new("any");
+/// The settings platform every host's settings are read and stored under.
+pub const SETTINGS_PLATFORM_OF_EVERY_HOST: SettingsPlatform = SettingsPlatform::new("any");

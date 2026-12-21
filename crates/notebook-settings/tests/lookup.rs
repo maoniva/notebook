@@ -1,7 +1,7 @@
 use notebook_model::SettingValue;
 use notebook_settings::{
-    AppearanceMode, BLOCK_SPACING, FONT, Font, NoteDateShown, SettingChange, SettingsHolder,
-    SettingsInEffect, TEXT_SIZE,
+    APPEARANCE_SETTINGS, AppearanceMode, BLOCK_SPACING, FONT, Font, NoteDateShown, SettingChange,
+    SettingsHolder, SettingsInEffect, TEXT_SIZE,
 };
 
 use crate::support::{device, notebook, notebook_holder, number, settings_of, synced, text, time};
@@ -369,4 +369,38 @@ fn a_setting_of_whole_numbers_between_two_ends_gives_its_range() {
     assert_eq!(TEXT_SIZE.number_range(), Some(10..=32));
     assert_eq!(FONT.number_range(), None);
     assert_eq!(notebook_settings::FONT_WEIGHT.number_range(), None);
+}
+
+#[test]
+fn each_value_in_effect_is_found_by_its_setting_as_it_is_stored() {
+    let settings = settings_of(vec![], vec![], &[]);
+    let in_effect = settings.in_effect(notebook(1));
+
+    let found: Vec<(&str, Option<SettingValue>)> = APPEARANCE_SETTINGS
+        .iter()
+        .map(|setting| (setting.name(), in_effect.value(setting)))
+        .collect();
+
+    assert_eq!(
+        found,
+        [
+            ("appearance_mode", Some(text("system"))),
+            ("font", Some(text("inter"))),
+            ("font_weight", Some(number(400))),
+            ("text_size", Some(number(13))),
+            ("line_height", Some(number(15294))),
+            ("text_width", Some(number(544))),
+            ("block_spacing", Some(number(3077))),
+            ("first_line_indent", Some(number(0))),
+            ("list_item_spacing", Some(number(3077))),
+            ("note_spacing", Some(number(10000))),
+            ("note_separator_opacity", Some(number(10000))),
+            ("note_separator_width", Some(number(10000))),
+            ("note_date_shown", Some(text("none"))),
+            ("note_date_format", Some(text("MMMM d, yyyy"))),
+            ("note_date_opacity", Some(number(6000))),
+            ("note_date_size", Some(number(0))),
+            ("note_date_space_below", Some(number(1))),
+        ]
+    );
 }

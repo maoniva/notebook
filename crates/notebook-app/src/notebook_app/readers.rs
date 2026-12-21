@@ -1,7 +1,8 @@
 use geometry::{Point, Rect};
 use host_contract::InputSelection;
 use notebook_editor::{ChromeRegion, InterfaceModel, OpenSidebars};
-use notebook_model::{BlockId, Selection};
+use notebook_model::{BlockId, Selection, SettingValue};
+use notebook_settings::Setting;
 use notebook_store::NoteSummary;
 use notebook_sync_contract::{SyncEngine, SyncStatus};
 use notebook_view::{PlacedBlock, ViewportAnchor};
@@ -339,6 +340,22 @@ impl NotebookApp {
     #[must_use]
     pub fn text_size(&self) -> u16 {
         self.shell().text_size()
+    }
+
+    /// The value of a setting in effect in the current notebook, or `None` until the settings are read at launch.
+    ///
+    /// Most settings show only in how a frame is laid out and drawn, so this is how a script names the value itself.
+    #[must_use]
+    pub fn setting_in_effect(&self, setting: &Setting) -> Option<SettingValue> {
+        self.shell().settings_in_effect()?.value(setting)
+    }
+
+    /// The library's own value of a setting, or `None` where it holds none.
+    ///
+    /// A notebook's own value hides the library's from what is drawn, so this is how a script sees both.
+    #[must_use]
+    pub fn library_setting(&self, setting: &Setting) -> Option<SettingValue> {
+        self.shell().library_setting(setting)
     }
 
     /// The same app, reading `body_text_size` as the platform's size of body text, which a library and a notebook

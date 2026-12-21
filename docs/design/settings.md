@@ -781,7 +781,7 @@ always quoted, here and in every expectation, and a cleared value is the bare wo
 
 **In a scene of several devices**, each `setting` line names its device with the device prefix, as a step does
 there, `on <device>: setting ...`, and writes only that device's file; in a scene of one device it has no prefix.
-#195 adds the device prefix of these scene lines to `docs/design/scripts.md` and the runner, and #196's scripts use
+The device prefix of these scene lines is in `docs/design/scripts.md` and the runner since #195, and #196's scripts use
 it. The devices start synced as `devices` says, each having pulled the library; only then are each device's setting
 lines stored, every device's after that set-up sync, and their rows are left queued, unpushed, until the script's
 first `sync`. So neither device has seen the other's row when they merge, no row is given a time after a row it never
@@ -798,8 +798,8 @@ The three `setting` rows below take the device prefix after `devices` and none o
 | `[on <device>:] setting <name> of notebook "<notebook>" <value> [changed at <time>]` | A scene line: a notebook's synced value, or `cleared`, at a time with or without milliseconds |
 | `[on <device>:] setting <name> kept on this device` | A scene line: the flag, by `SettingChange::KeepOnThisDevice`, over the values the lines before it stored |
 | `expect setting <name> <value>` | The value in effect in the current notebook |
-| `expect library setting <name> <value>` | The library's own value |
-| `expect synced settings <holder>: <name> [on <platform>] <value> at <time>, ...` | The rows of `synced_settings` for the library or a notebook, as stored, a cleared value written `cleared`, each time with milliseconds; `expect no synced settings <holder>` when it holds none |
+| `expect library setting <name> <value>` | The library's own value, `cleared` when it holds none |
+| `expect synced settings <holder>: <name> [on <platform>] <value> at <time>, ...` | The rows of `synced_settings` for the holder, `library` or `notebook "<name>"`, as stored, a cleared value written `cleared`, each time with milliseconds; `expect no synced settings <holder>` when it holds none |
 | `expect appearance asked <light or dark>` | The last `SetAppearance` the app sent |
 
 - A view of the pane is found by its role and label, with `slider` joining the roles' words; a slider is dragged by

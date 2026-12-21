@@ -228,9 +228,10 @@ impl ScriptRun {
     }
 }
 
-/// A device of a script of several devices, as its run starts: its sync, the server, and whether it holds the
+/// A device of a script of several devices, as its run starts: its name, its sync, the server, and whether it holds the
 /// scene's library first or takes it from the server, or starts apart from the others.
 pub struct DeviceStart<'a> {
+    pub name: &'a str,
     pub sync: DeviceSync,
     pub server: &'a mut dyn ContractServer,
     pub holds_the_library_first: bool,
@@ -260,6 +261,7 @@ pub fn prepared_library(
         server,
         holds_the_library_first,
         apart,
+        ..
     }) = device
     else {
         made(save)?;

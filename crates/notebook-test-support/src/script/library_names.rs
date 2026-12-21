@@ -8,7 +8,7 @@ use crate::script::steps::BlockName;
 /// the note, from 1.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LibraryNames {
-    notebook: Option<NotebookId>,
+    notebooks_at_launch: Vec<(String, NotebookId)>,
     notes: Vec<(NoteId, Vec<BlockId>)>,
 }
 
@@ -29,7 +29,11 @@ impl LibraryNames {
             blocks.iter().map(|block| block.id()).collect()
         };
         Self {
-            notebook: save.notebooks.first().map(|notebook| notebook.id),
+            notebooks_at_launch: save
+                .notebooks
+                .iter()
+                .map(|notebook| (notebook.name.clone(), notebook.id))
+                .collect(),
             notes: notes
                 .iter()
                 .map(|note| (note.id, blocks_of_note(note.id)))
@@ -95,9 +99,20 @@ impl LibraryNames {
 
     /// The notebook a viewport anchor is saved for: the first the script gives its library.
     pub fn notebook_to_save_an_anchor_for(&self) -> Result<NotebookId, String> {
-        self.notebook.ok_or_else(|| {
-            "the script gives the library no notebook to save a viewport anchor for".to_owned()
-        })
+        self.notebooks_at_launch
+            .first()
+            .map(|(_, notebook)| *notebook)
+            .ok_or_else(|| {
+                "the script gives the library no notebook to save a viewport anchor for".to_owned()
+            })
+    }
+
+    /// The notebook the script gives its library by this name, though a step may have deleted it since.
+    pub fn notebook_named_at_launch(&self, name: &str) -> Option<NotebookId> {
+        self.notebooks_at_launch
+            .iter()
+            .find(|(named, _)| named == name)
+            .map(|(_, notebook)| *notebook)
     }
 
     pub fn block(&self, name: BlockName) -> Result<BlockId, String> {

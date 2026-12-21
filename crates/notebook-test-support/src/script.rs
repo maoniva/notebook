@@ -39,6 +39,7 @@ mod scene;
 mod script_host;
 mod scripted_sync;
 mod scroller_steps;
+mod setting_steps;
 mod sidebar_steps;
 mod slot_steps;
 mod steps;

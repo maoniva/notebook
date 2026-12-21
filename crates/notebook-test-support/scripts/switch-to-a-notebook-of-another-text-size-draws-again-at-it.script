@@ -1,0 +1,43 @@
+# A switch to a notebook whose own text size differs from the one in effect before lays its notes out at that size and
+# draws the notebook view again, and a switch back does the same at the first size. The notebooks hold blank notes of
+# one length and no caret, which draw no glyphs, so only the text size draws the notebook view again there, beside the
+# views that name the notebook and list its notes, which are all that
+# text-size-kept-by-a-switch-of-notebooks-draws-nothing-again-for-it shows for one size in both.
+notebook "Journal"
+note
+  body ""
+  body ""
+notebook "Work"
+note
+  body ""
+  body ""
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+setting text_size of notebook "Work" 24
+
+refresh
+wait 1000 ms
+refresh
+expect text size 17
+expect block tops 332 366
+
+click menu button "Journal"
+click menu item "Work"
+refresh
+expect menu button "Work" reads "1 note"
+expect text size 24
+expect block tops 321 369
+expect drawn again notebook view, note list row 12539749497759801991, shown when, shown when, shown when, note list delete, note list over, notebook switcher drawing, notes sidebar menu
+
+click menu button "Work"
+click menu item "Journal"
+refresh
+expect menu button "Journal" reads "1 note"
+expect text size 17
+expect block tops 332 366
+expect drawn again notebook view, note list row 7216025584097764656, shown when, shown when, shown when, note list delete, note list over, notebook switcher drawing, notes sidebar menu
+
+wait 1000 ms
+refresh

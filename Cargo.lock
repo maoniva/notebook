@@ -1723,6 +1723,7 @@ dependencies = [
  "notebook-editor",
  "notebook-library",
  "notebook-model",
+ "notebook-settings",
  "notebook-store",
  "notebook-store-sqlite",
  "notebook-sync",

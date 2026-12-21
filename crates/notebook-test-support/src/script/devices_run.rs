@@ -75,6 +75,7 @@ impl DevicesRun {
                 shared_keys.another_device()
             };
             let device = DeviceStart {
+                name,
                 sync: DeviceSync {
                     seed: u8::try_from(index + 1).unwrap_or(u8::MAX),
                     key_store: Some(key_store),

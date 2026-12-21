@@ -7,6 +7,7 @@ use crate::script::drawn_in_steps::DrawnIn;
 use crate::script::haptic_steps::PlayedHaptic;
 use crate::script::list_drag_steps::ListDragExpectation;
 use crate::script::recorded_storage::{SaveAnswer, SentBlockRead};
+use crate::script::setting_steps::SettingExpectation;
 use crate::script::slot_steps::ExpectedSlot;
 use crate::script::steps::{BlockName, PositionName, SavedAnchor};
 
@@ -85,6 +86,7 @@ pub enum Expectation {
     ActionsApplied(Vec<String>),
 
     Saving(SavingExpectation),
+    Setting(SettingExpectation),
     Window(WindowExpectation),
 }
 
