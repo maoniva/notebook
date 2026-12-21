@@ -12,6 +12,7 @@ pub enum ToolbarStep {
     Covered(Insets),
     Keyboard(Option<f32>),
     PlatformSelects(InputSelection),
+    PlatformSendsSelectAll,
     PlatformAsksForEditMenu { after_tap_in_place: bool },
     PlatformDragsSelection { started: bool },
     KeyboardFloatsCaret { started: bool },
@@ -60,6 +61,9 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Toolbar(ToolbarStep::PlatformSelects(
             InputSelection { anchor, head },
         )))
+    }),
+    ("platform sends select all", |_| {
+        Ok(Step::Toolbar(ToolbarStep::PlatformSendsSelectAll))
     }),
     ("platform asks for edit menu", |values| {
         let after_tap_in_place = values.next_is("after");
