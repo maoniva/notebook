@@ -11,7 +11,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) const fn keyboard_and_window_focus(&self) -> KeyboardAndWindowFocus {
+    const fn keyboard_and_window_focus(&self) -> KeyboardAndWindowFocus {
         KeyboardAndWindowFocus {
             control: self.focus.focused(),
             window_focused: self.window_focused,
@@ -24,5 +24,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tree.describe(None, focused, &mut descriptions);
         self.tree.describe_overlays(focused, &mut descriptions);
         descriptions
+    }
+
+    pub(super) fn describe_open_overlay_of_views(&self) -> Option<ControlDescriptions> {
+        let overlay = self.open_overlay_of_views()?;
+        let mut descriptions = ControlDescriptions::default();
+        overlay.describe(None, self.keyboard_and_window_focus(), &mut descriptions);
+        Some(descriptions)
     }
 }

@@ -1,44 +1,11 @@
-use std::cell::Cell;
-
 use geometry::Point;
 use host_contract::{HostEvent, HostEventKind, PointerKind, PointerPhase};
 
 use crate::animation::Animated;
-use crate::describing::ControlId;
 use crate::theme::Theme;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::node::{Node, reaches_every_scroll_view};
 use crate::view_tree::view::Drag;
-
-/// What the views of the last overlay of views mounted were last shown of the focus, so that the kit walks them to
-/// show it only when it changed, the overlay was mounted again or the host's state, which picks the ring's theme,
-/// changed, and a scroll or a hover in it walks none of them.
-#[derive(Debug, Default)]
-pub struct OverlayFocusShown {
-    mounted_layout: Option<taffy::NodeId>,
-    shown: Cell<Option<FocusShown>>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct FocusShown {
-    focused: ControlId,
-    ring_shown: bool,
-}
-
-impl OverlayFocusShown {
-    /// Forgets what was shown when the overlay of views mounted, `layout`, is another than at the last layout.
-    pub fn follow_mounted_layout(&mut self, layout: Option<taffy::NodeId>) {
-        if layout != self.mounted_layout {
-            self.mounted_layout = layout;
-            self.shown.set(None);
-        }
-    }
-
-    /// Forgets what was shown, as the host's state changed.
-    pub fn forget_shown(&self) {
-        self.shown.set(None);
-    }
-}
 
 /// The open overlay of views in `tree`, looked for only when one was mounted at the last layout.
 pub fn open_overlay_of_views<A: Clone + 'static>(
@@ -135,16 +102,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn show_focus_in_overlay_of_views(&self, ring_theme: &Theme) {
-        let shown = FocusShown {
-            focused: self.focus.focused(),
-            ring_shown: self.focus.ring_shows(),
-        };
-        if !self.overlay_of_views_mounted || self.overlay_focus_shown.shown.get() == Some(shown) {
+        let focused = self.focus.focused();
+        let may_be_in_overlay =
+            focused != self.focus.main() && Some(focused) != self.focus.focused_at_start();
+        if !may_be_in_overlay && !self.overlay_may_show_focus.get() {
             return;
         }
         if let Some(overlay) = self.open_overlay_of_views() {
-            overlay.show_focus(shown.focused, shown.ring_shown, ring_theme);
-            self.overlay_focus_shown.shown.set(Some(shown));
+            overlay.show_focus(focused, self.focus.ring_shows(), ring_theme);
+            self.overlay_may_show_focus.set(may_be_in_overlay);
         }
     }
 

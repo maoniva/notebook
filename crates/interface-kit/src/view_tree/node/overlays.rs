@@ -190,11 +190,6 @@ impl<A: Clone + 'static> Node<A> {
             .filter(|overlay| !overlay.is_one_leaf())
     }
 
-    /// The layout node of this overlay while it is mounted, which a mount of it after another never shares.
-    pub const fn mounted_layout(&self) -> Option<taffy::NodeId> {
-        self.layout_id
-    }
-
     /// Whether this overlay is one leaf, as a menu, a dialog or a calendar is, rather than made of views.
     pub const fn is_one_leaf(&self) -> bool {
         self.leaf.is_some()
