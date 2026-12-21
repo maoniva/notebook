@@ -22,7 +22,7 @@ pub use theme::{
     COMPOSING_UNDERLINES, ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, FOUND_WORD_OVERHANG,
     INFO_SIDEBAR_WIDTHS, KindTypography, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT,
     LONGEST_TEXT_WIDTH, NEW_NOTE_CONTROL_HEIGHT, NEW_NOTE_PULL, NOTE_VIEW_MARGINS,
-    NOTES_SIDEBAR_WIDTHS, NewNotePull, SIDE_MARGIN, SidebarWidths, TEXT_SIZES, Theme, Typography,
+    NOTES_SIDEBAR_WIDTHS, NewNotePull, SIDE_MARGIN, SidebarWidths, Theme, Typography,
 };
 pub use viewport::{
     DrawnViewport, FoundWordDrawn, ViewportContents, ViewportPicture, ViewportSelection,

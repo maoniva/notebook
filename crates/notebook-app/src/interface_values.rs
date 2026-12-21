@@ -1,6 +1,6 @@
 use notebook_editor::{
     ChromeShowing, Composition, DatesRead, InterfaceFields, InterfaceModel, NoteListShows,
-    OpenSidebars, PlatformSelectionDrag, SelectionWithCaretGoal, SidebarArrangement, TextSizeSteps,
+    OpenSidebars, PlatformSelectionDrag, SelectionWithCaretGoal, SidebarArrangement,
     ToolbarShowing, TypingFormat,
 };
 use notebook_model::{BlockId, NoteOrder, NotebookId};
@@ -28,10 +28,6 @@ pub struct InterfaceValues {
     pub platform_selection_drag: Reactive<Option<PlatformSelectionDrag>>,
     /// The model's `keyboard_caret_float`.
     pub keyboard_caret_float: Reactive<bool>,
-    /// The model's `text_size`.
-    pub text_size: Reactive<u16>,
-    /// The model's `text_size_steps`.
-    pub text_size_steps: Reactive<TextSizeSteps>,
     /// The model's `window_focused`.
     pub window_focused: Reactive<bool>,
     /// The model's `open_sidebars`.
@@ -65,8 +61,6 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         dragged_list_item,
         platform_selection_drag,
         keyboard_caret_float,
-        text_size,
-        text_size_steps,
         window_focused,
         open_sidebars,
         current_notebook,
@@ -86,8 +80,6 @@ pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
         dragged_list_item: Reactive::new("dragged list item", *dragged_list_item),
         platform_selection_drag: Reactive::new("platform selection drag", *platform_selection_drag),
         keyboard_caret_float: Reactive::new("keyboard caret float", *keyboard_caret_float),
-        text_size: Reactive::new("text size", *text_size),
-        text_size_steps: Reactive::new("text size steps", *text_size_steps),
         window_focused: Reactive::new("window focused", *window_focused),
         open_sidebars: Reactive::new("open sidebars", *open_sidebars),
         current_notebook: Reactive::new("current notebook", *current_notebook),
@@ -112,8 +104,6 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
         dragged_list_item,
         platform_selection_drag,
         keyboard_caret_float,
-        text_size,
-        text_size_steps,
         window_focused,
         open_sidebars,
         current_notebook,
@@ -134,8 +124,6 @@ pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) 
     values.dragged_list_item.set(*dragged_list_item);
     values.platform_selection_drag.set(*platform_selection_drag);
     values.keyboard_caret_float.set(*keyboard_caret_float);
-    values.text_size.set(*text_size);
-    values.text_size_steps.set(*text_size_steps);
     values.window_focused.set(*window_focused);
     values.open_sidebars.set(*open_sidebars);
     values.current_notebook.set(*current_notebook);

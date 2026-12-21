@@ -31,7 +31,7 @@ impl NotebookShell {
         let Some(state) = &self.host_state else {
             return;
         };
-        let environment = self.text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state, self.text_size.in_effect);
         self.lay_out_loaded_blocks(environment, LayingOut::OnlyBlocksLaidOut);
         let run = self.laid_out_run();
         let kept_anchor = kept_anchor.filter(|anchor| {

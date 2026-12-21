@@ -2,6 +2,7 @@ use notebook_editing::{
     Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, UndoOrRedo, apply_patch, plan_edit,
 };
 use notebook_model::{Block, BlockId, ListNumbering, NoteBlock, NoteId, Selection, TextPosition};
+use notebook_settings::{SettingChange, Settings};
 
 use super::TextInputChange;
 use super::{Applied, Ask, ContentChange, LoadedNotebook, NoteBlockCount, ReadFirst, StepPatch};
@@ -12,6 +13,7 @@ use crate::caret_movement::CaretBlock;
 pub struct Applying<'n, N> {
     notebook: &'n mut N,
     changes: Vec<ContentChange>,
+    setting_changes: Vec<SettingChange>,
     asks: Vec<Ask>,
     edited_blocks: Option<Vec<NoteBlock>>,
     next_edit_starts_a_step: bool,
@@ -23,6 +25,7 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         Self {
             notebook,
             changes: Vec::new(),
+            setting_changes: Vec::new(),
             asks: Vec::new(),
             edited_blocks: None,
             next_edit_starts_a_step: false,
@@ -34,8 +37,19 @@ impl<'n, N: LoadedNotebook> Applying<'n, N> {
         Applied {
             taken,
             changes: self.changes,
+            setting_changes: self.setting_changes,
             asks: self.asks,
         }
+    }
+
+    /// The settings the open library holds, once it holds them.
+    pub fn settings(&self) -> Option<&Settings> {
+        self.notebook.settings()
+    }
+
+    /// Gives back a change to the settings, for the app to make; it is never an undo step.
+    pub fn change_setting(&mut self, change: SettingChange) {
+        self.setting_changes.push(change);
     }
 
     /// Asks for `read` first, unless it was made.

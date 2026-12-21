@@ -6,7 +6,7 @@ use notebook_editor::{
 
 use notebook_model::{NoteOrder, Selection};
 
-use crate::interface_model::{FixedNotebook, STEPS, apply, at, block_id, note_id};
+use crate::interface_model::{FixedNotebook, apply, at, block_id, note_id};
 
 const NOTES_ONLY: OpenSidebars = OpenSidebars {
     notes: true,
@@ -20,8 +20,7 @@ const INFO_ONLY: OpenSidebars = OpenSidebars {
 
 fn on_the_strip(open: OpenSidebars) -> InterfaceModel {
     let mut notebook = FixedNotebook::of(&[]);
-    let mut model =
-        InterfaceModel::new(13, STEPS).with_sidebar_arrangement(SidebarArrangement::Strip);
+    let mut model = InterfaceModel::new().with_sidebar_arrangement(SidebarArrangement::Strip);
     model
         .apply(Action::SettleSidebars(open), &mut notebook)
         .expect("settling the sidebars reads nothing");
@@ -31,7 +30,7 @@ fn on_the_strip(open: OpenSidebars) -> InterfaceModel {
 #[test]
 fn the_notes_sidebar_is_open_at_a_first_launch_and_its_action_closes_and_opens_it() {
     let mut notebook = FixedNotebook::of(&[]);
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
     let mut open = vec![model.open_sidebars()];
     for _ in 0..2 {
         let applied = apply(
@@ -56,14 +55,14 @@ fn the_sidebars_a_device_kept_replace_those_of_a_first_launch() {
         notes: false,
         info: true,
     };
-    let model = InterfaceModel::new(13, STEPS).with_open_sidebars(kept);
+    let model = InterfaceModel::new().with_open_sidebars(kept);
     assert_eq!(model.open_sidebars(), kept);
 }
 
 #[test]
 fn the_info_sidebar_s_action_opens_it_beside_the_notes_sidebar_and_closes_it() {
     let mut notebook = FixedNotebook::of(&[]);
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
     let mut open = Vec::new();
     for _ in 0..2 {
         apply(
@@ -84,7 +83,7 @@ fn the_info_sidebar_s_action_opens_it_beside_the_notes_sidebar_and_closes_it() {
 #[test]
 fn dates_read_in_full_until_their_action_switches_them_to_relative_and_back() {
     let mut notebook = FixedNotebook::of(&[]);
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
     let mut read = vec![model.dates_read()];
     for _ in 0..2 {
         let applied = apply(&mut model, NamedAction::ToggleRelativeDates, &mut notebook)
@@ -100,7 +99,7 @@ fn dates_read_in_full_until_their_action_switches_them_to_relative_and_back() {
 
 #[test]
 fn how_dates_read_on_a_device_replaces_the_full_dates_of_a_first_launch() {
-    let model = InterfaceModel::new(13, STEPS).with_dates_read(DatesRead::Relative);
+    let model = InterfaceModel::new().with_dates_read(DatesRead::Relative);
     assert_eq!(model.dates_read(), DatesRead::Relative);
 }
 
@@ -186,7 +185,7 @@ fn on_the_strip_opening_a_search_hit_selects_it_shows_it_and_closes_the_notes_si
 #[test]
 fn opening_a_search_hit_whose_block_is_not_loaded_reads_around_it_first() {
     let mut notebook = FixedNotebook::of(&[(1, "Trip")]);
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
     let found = search_hit_place((1, 4), 9, "Book the ferry", (9, 14));
     assert_eq!(
         model.apply(Action::OpenSearchHit(found), &mut notebook),
@@ -200,7 +199,7 @@ fn opening_a_search_hit_whose_block_is_not_loaded_reads_around_it_first() {
 #[test]
 fn beside_the_notebook_view_going_to_a_note_leaves_the_sidebars_open() {
     let mut notebook = FixedNotebook::of(&[(1, "")]);
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
     let applied = model
         .apply(Action::GoToNote(note_id(1)), &mut notebook)
         .expect("the note's start is loaded");
@@ -250,7 +249,7 @@ fn on_the_strip_a_sidebar_that_opens_hides_the_toolbar() {
 #[test]
 fn notes_are_in_written_order_until_an_order_is_chosen_and_each_choice_sets_its_order() {
     let mut notebook = FixedNotebook::of(&[]);
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
     let mut orders = vec![model.note_order()];
     for order in [NoteOrder::Modified, NoteOrder::Created, NoteOrder::Written] {
         let applied = apply(&mut model, NamedAction::SetNoteOrder(order), &mut notebook)
@@ -271,14 +270,14 @@ fn notes_are_in_written_order_until_an_order_is_chosen_and_each_choice_sets_its_
 
 #[test]
 fn the_note_order_a_device_kept_replaces_the_written_order_of_a_first_launch() {
-    let model = InterfaceModel::new(13, STEPS).with_note_order(NoteOrder::Created);
+    let model = InterfaceModel::new().with_note_order(NoteOrder::Created);
     assert_eq!(model.note_order(), NoteOrder::Created);
 }
 
 #[test]
 fn the_window_chrome_is_full_where_it_does_not_show_and_a_sidebar_s_button_follows_the_rules_there()
 {
-    let mut model = InterfaceModel::new(13, STEPS);
+    let mut model = InterfaceModel::new();
     model
         .apply(Action::RestChrome, &mut FixedNotebook::of(&[]))
         .expect("resting the chrome reads nothing");
