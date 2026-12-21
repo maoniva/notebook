@@ -4,26 +4,19 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, Capitalize, EventOutcome, Haptics, HostEvent, HostEventKind, InputContentType, InputRange,
-    PointerPhase, ReturnKey, TextCommand, TextInputDocument,
+    ReturnKey, TextCommand, TextInputDocument,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlStates, DrawContext, KitApp, Leaf,
-    LeafContext, Length, Placing, Role, Style, View, button, column, leaf,
+    LeafContext, Role, View, button, column, leaf,
 };
 use reactive_values::Reactive;
 
 use crate::own_text_input::OneWord;
-use crate::support::mouse_at;
+use crate::support::{WHOLE_AREA, click};
+use crate::view_tree::at;
 use crate::view_tree::logged_app::{
-    BUTTON, Logged, Model, Values, focused, log_view, logged, started,
-};
-use crate::view_tree::{at, frame_at};
-
-const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
+    BUTTON, Logged, Model, Values, focused, log_view, logged, press_key, started, tab,
 };
 
 const FIELD_SIZE: Size = Size::new(100.0, 20.0);
@@ -31,13 +24,40 @@ const FIELD_SIZE: Size = Size::new(100.0, 20.0);
 struct TextTaker {
     name: &'static str,
     document: RefCell<OneWord>,
+    takes_focus: bool,
+    holds_own_text_input: bool,
+    takes_menu_bar_choices: bool,
+    describes_itself: bool,
 }
 
 impl TextTaker {
-    fn named(name: &'static str) -> Self {
+    fn field_of_the_overlay() -> Self {
         Self {
-            name,
+            name: "overlay field",
             document: RefCell::new(OneWord::default()),
+            takes_focus: true,
+            holds_own_text_input: false,
+            takes_menu_bar_choices: false,
+            describes_itself: true,
+        }
+    }
+
+    fn page() -> Self {
+        Self {
+            name: "page",
+            document: RefCell::new(OneWord::default()),
+            takes_focus: false,
+            holds_own_text_input: true,
+            takes_menu_bar_choices: true,
+            describes_itself: true,
+        }
+    }
+
+    fn inside_a_described_view() -> Self {
+        Self {
+            name: "inside",
+            describes_itself: false,
+            ..Self::field_of_the_overlay()
         }
     }
 }
@@ -50,11 +70,11 @@ impl Leaf<Logged> for TextTaker {
     fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
 
     fn takes_focus(&self) -> bool {
-        self.name == "overlay field"
+        self.takes_focus
     }
 
     fn holds_own_text_input(&self) -> bool {
-        self.name == "page"
+        self.holds_own_text_input
     }
 
     fn text_input_content_type(&self) -> Option<InputContentType> {
@@ -84,7 +104,7 @@ impl Leaf<Logged> for TextTaker {
         context: &mut LeafContext<'_, Logged>,
     ) -> EventOutcome {
         let is_menu_bar_choice = matches!(event.kind, HostEventKind::MenuBarItemChosen { .. });
-        if self.name == "overlay field" && is_menu_bar_choice {
+        if is_menu_bar_choice && !self.takes_menu_bar_choices {
             return EventOutcome::Ignored;
         }
         context.send(Logged::Field(self.name));
@@ -92,6 +112,9 @@ impl Leaf<Logged> for TextTaker {
     }
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
+        if !self.describes_itself {
+            return;
+        }
         descriptions.push(ControlDescription {
             id: ControlId::new(self.name, 0),
             parent: None,
@@ -106,12 +129,9 @@ impl Leaf<Logged> for TextTaker {
     }
 }
 
-#[derive(Clone, Copy)]
-struct NoProps;
-
-fn overlay_with_a_field_first(_: NoProps) -> View<Logged> {
+fn overlay_with_a_field_first((): ()) -> View<Logged> {
     column((
-        leaf("overlay field", TextTaker::named("overlay field")),
+        leaf("overlay field", TextTaker::field_of_the_overlay()),
         button("Press")
             .named("press")
             .style(BUTTON)
@@ -122,12 +142,12 @@ fn overlay_with_a_field_first(_: NoProps) -> View<Logged> {
 }
 
 fn page_with_text_input_under_the_overlay(values: &Values) -> View<Logged> {
-    column((leaf("page", TextTaker::named("page")), log_view(values)))
+    column((leaf("page", TextTaker::page()), log_view(values)))
         .named("root")
         .overlay(
             Reactive::new("overlay open", true),
             "overlay",
-            NoProps,
+            (),
             overlay_with_a_field_first,
         )
 }
@@ -136,12 +156,6 @@ fn started_page() -> KitApp<Model, Values, Logged> {
     let mut app = started(page_with_text_input_under_the_overlay, Haptics::NotPlayed);
     app.handle_event(at(1, HostEventKind::WindowFocus(true)));
     app
-}
-
-fn click(app: &mut KitApp<Model, Values, Logged>, millis: u64, y: f32) {
-    mouse_at(app, millis, PointerPhase::Down, 10.0, y);
-    mouse_at(app, millis, PointerPhase::Up, 10.0, y);
-    app.draw_frame(frame_at(millis));
 }
 
 fn type_through_the_text_input(app: &mut KitApp<Model, Values, Logged>, text: &str) -> String {
@@ -160,7 +174,7 @@ fn the_first_leaf_of_an_overlay_of_views_takes_no_text_input_without_the_focus()
     type_through_the_text_input(&mut app, "Milk");
     app.handle_event(at(10, EDIT_MENU_WANTED));
     let select_all = app.handle_event(at(20, HostEventKind::TextCommand(TextCommand::SelectAll)));
-    click(&mut app, 30, 10.0);
+    click(&mut app, 10.0, 10.0, 30);
 
     assert_eq!(type_through_the_text_input(&mut app, "Figs"), "Figs");
     assert_eq!(select_all, EventOutcome::Ignored);
@@ -170,7 +184,7 @@ fn the_first_leaf_of_an_overlay_of_views_takes_no_text_input_without_the_focus()
 #[test]
 fn the_focused_field_of_an_overlay_of_views_takes_text_commands_and_platform_events_first() {
     let mut app = started_page();
-    click(&mut app, 10, 10.0);
+    click(&mut app, 10.0, 10.0, 10);
     app.handle_event(at(20, HostEventKind::TextCommand(TextCommand::SelectAll)));
     app.handle_event(at(30, EDIT_MENU_WANTED));
     app.handle_event(at(
@@ -190,9 +204,45 @@ fn the_focused_field_of_an_overlay_of_views_takes_text_commands_and_platform_eve
 #[test]
 fn a_press_on_a_button_of_an_overlay_of_views_leaves_the_focus_in_its_field() {
     let mut app = started_page();
-    click(&mut app, 10, 10.0);
-    click(&mut app, 20, 30.0);
+    click(&mut app, 10.0, 10.0, 10);
+    click(&mut app, 10.0, 30.0, 20);
 
     assert_eq!(focused(&app), vec![ControlId::new("overlay field", 0)]);
     assert_eq!(logged(&app), "Pressed(\"press\")");
+}
+
+fn overlay_with_a_leaf_inside_a_described_view((): ()) -> View<Logged> {
+    column((
+        column((leaf("inside", TextTaker::inside_a_described_view()),))
+            .named("text area")
+            .describe(Role::TextArea, "Notes"),
+    ))
+    .style(WHOLE_AREA)
+}
+
+fn page_under_a_leaf_inside_a_described_view(values: &Values) -> View<Logged> {
+    column((log_view(values),)).named("root").overlay(
+        Reactive::new("overlay open", true),
+        "overlay",
+        (),
+        overlay_with_a_leaf_inside_a_described_view,
+    )
+}
+
+#[test]
+fn a_text_command_on_a_focused_view_of_an_overlay_reaches_the_leaf_inside_it() {
+    let mut app = started(
+        page_under_a_leaf_inside_a_described_view,
+        Haptics::NotPlayed,
+    );
+    app.handle_event(at(1, HostEventKind::WindowFocus(true)));
+    press_key(&mut app, 10, tab());
+
+    let outcome = app.handle_event(at(20, HostEventKind::TextCommand(TextCommand::SelectAll)));
+
+    assert_eq!(focused(&app), vec![ControlId::new("text area", 0)]);
+    assert_eq!(
+        (outcome, logged(&app)),
+        (EventOutcome::Handled, "Field(\"inside\")".to_owned())
+    );
 }

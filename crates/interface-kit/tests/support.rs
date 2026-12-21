@@ -5,7 +5,14 @@ use host_contract::{
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
-use interface_kit::{KitApp, KitParts, Theme};
+use interface_kit::{KitApp, KitParts, Length, Placing, Style, Theme};
+
+pub const WHOLE_AREA: Style = Style {
+    width: Length::Fill,
+    height: Length::Fill,
+    placing: Placing::At(Point::new(0.0, 0.0)),
+    ..Style::COLUMN
+};
 
 pub fn pointer(kind: PointerKind, phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
     PointerEvent {
@@ -28,6 +35,18 @@ pub fn finger_event_of(pointer_id: u64, phase: PointerPhase, x: f32, y: f32) -> 
 
 pub fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
     pointer(PointerKind::Mouse, phase, x, y)
+}
+
+/// A press and a release of the mouse at a point, a millisecond apart, and the frame after them.
+pub fn click<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static>(
+    app: &mut KitApp<M, V, A>,
+    x: f32,
+    y: f32,
+    time: u64,
+) {
+    mouse_at(app, time, PointerPhase::Down, x, y);
+    mouse_at(app, time + 1, PointerPhase::Up, x, y);
+    app.draw_frame(crate::view_tree::frame_at(time + 2));
 }
 
 pub fn mouse_at<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static>(

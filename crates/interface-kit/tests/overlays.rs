@@ -1,12 +1,12 @@
 use geometry::{Point, Rect, Size};
-use host_contract::{App, HostEvent, HostEventKind, PointerPhase};
+use host_contract::{App, HostEvent, HostEventKind};
 use interface_kit::{
     ControlId, DescribesControls, KitApp, KitParts, Length, ListRows, MenuContent, MenuEvents,
     MenuFrom, MenuItem, MenuShown, Placing, Role, Style, View, button, column, menu, views_by_key,
 };
 use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
-use crate::support::mouse;
+use crate::support::{WHOLE_AREA, click};
 use crate::view_tree::{BUTTON_STYLE, at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -55,13 +55,6 @@ fn wake_removes_the_first(_: &Model, event: &HostEvent) -> Option<Action> {
 }
 
 const REMOVE: f32 = 20.0;
-
-const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
 
 const fn placed(item: &Item) -> Style {
     Style {
@@ -190,18 +183,6 @@ fn started() -> KitApp<Model, Values, Action> {
     ));
     app.draw_frame(frame_at(0));
     app
-}
-
-fn click(app: &mut KitApp<Model, Values, Action>, x: f32, y: f32, time: u64) {
-    app.handle_event(at(
-        time,
-        HostEventKind::Pointer(mouse(PointerPhase::Down, x, y)),
-    ));
-    app.handle_event(at(
-        time + 1,
-        HostEventKind::Pointer(mouse(PointerPhase::Up, x, y)),
-    ));
-    app.draw_frame(frame_at(time + 2));
 }
 
 fn menus_described(app: &KitApp<Model, Values, Action>) -> Vec<(String, Option<ControlId>)> {

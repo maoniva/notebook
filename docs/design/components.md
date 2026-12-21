@@ -217,8 +217,8 @@ own result. It holds exactly what its view shows.
   text commands and the platform's events first; what it does not take goes to the tree as before (#796). Escape that
   none of its views takes, and a press outside it, do not shut it yet (`docs/not-yet.md`). A menu or a calendar passes
   on what it does not take, such as Backspace or a paste, so the views and the shell under it may act on it
-  (`docs/not-yet.md`). A dialog is modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
-  and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the
+  (`docs/not-yet.md`). A dialog is modal: of the events it is offered, it hands back to the host only a key that types
+  text, for the host's text input, and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the
   control it names; a view that describes itself, such as the
   info sidebar's Note Actions button since #565, has its overlays described inside its own control. While an overlay
   takes the pointer, the views under it still follow where the pointer is for hovering. An overlay opened inside
@@ -357,16 +357,17 @@ tree's leaves follow the views: a leaf of an overlay is neither told nor asked (
 
 The platform's editing events and the menu bar's choices reach the leaf outside the overlays that the kit lends the
 host's text input (#569): the focused leaf that holds a text input document, else the first leaf that holds its own
-text input (`holds_own_text_input`), as "Text input" says, even while an overlay holds the text input. An open overlay's
-first leaf is offered the edit menu wanted and the paste control pressed first, and a dialog settles them; every kind
-an overlay did not settle goes to that leaf through `platform_event`: the edit menu wanted, the
+text input (`holds_own_text_input`), as "Text input" says, even while a one-leaf overlay holds the text input. The leaf
+of an open one-leaf overlay is offered the edit menu wanted and the paste control pressed first, and a dialog settles
+them; the focused leaf of an open overlay of views that holds a text input document is offered every kind first (#796).
+Every kind an overlay did not settle goes to the leaf outside through `platform_event`: the edit menu wanted, the
 platform's selection drag started and ended, the keyboard caret float started and ended, the paste control
 pressed and a menu bar item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`;
 the notebook view's leaf ignores every menu bar item chosen, which the app's `other_events` take, but for an item of
 the menu bar's Edit menu chosen while a dialog is open or a text field has the focus, which the app hands the kit as its
 key ("The notebook view's leaf"). Find with no dialog open is not handed over, and goes to `other_events`.
 The rule follows the text input because each of these events is about the text the host edits, and the menu bar's
-choices, such as Bold or Paste, act on it too; it skips the overlays so that a menu bar's choice, a selection drag and
+choices, such as Bold or Paste, act on it too; it skips the one-leaf overlays so that a menu bar's choice, a selection drag and
 the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. An item of the menu bar's Edit
 menu does not, as the app hands the kit its key in its place. A leaf of the tree that puts a service on the requests it
 drains (`drain_requests`), with an id of its own below the kit's, takes the reply through `reply_to_drained`; the kit
@@ -715,7 +716,8 @@ tells them when one moved the focus. So:
 Text input belongs to the focused leaf that holds a text input document, and the kit answers the host's text input
 from it (ADR 0007), so the app checks nothing. A dialog's field gets the platform's text input as the notebook view
 does: the topmost open overlay's leaf that holds a text input document holds the host's text input while it shows,
-before the focused leaf. A leaf that starts and stops the host's text input itself, as the notebook view does, says
+before the focused leaf, when that overlay is one leaf, as a dialog is. The field of an open overlay of views holds it
+only while it has the keyboard's focus, before a focused leaf of the tree (#796). A leaf that starts and stops the host's text input itself, as the notebook view does, says
 it holds its own text input (`holds_own_text_input`), and the kit lends its document while no overlay's or focused
 leaf holds one, moved from its own coordinates as a focused leaf's is.
 

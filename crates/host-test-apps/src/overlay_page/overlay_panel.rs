@@ -12,7 +12,8 @@ use crate::animation_page::offset_across;
 use crate::controls_app::ControlsAction;
 use crate::menu_page::{LABEL, WHOLE_AREA};
 use crate::overlay_page::{
-    OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_PANEL, OverlayAction, OverlayButton, OverlayPanel,
+    OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_PANEL, OverlayAction, OverlayButton,
+    OverlayPanelContents,
 };
 
 const OVERLAY_LINE_NAMES: [&str; OVERLAY_LINES as usize] = [
@@ -157,11 +158,11 @@ fn overlay_field() -> View<ControlsAction> {
     })
 }
 
-fn close_button_and_field(panel: OverlayPanel) -> View<ControlsAction> {
+fn close_button_and_field(contents: OverlayPanelContents) -> View<ControlsAction> {
     let close = overlay_button("close button", "Close", OverlayAction::Close);
-    match panel {
-        OverlayPanel::WithoutField => close,
-        OverlayPanel::WithField => row((close, overlay_field())).style(Style {
+    match contents {
+        OverlayPanelContents::WithoutField => close,
+        OverlayPanelContents::WithField => row((close, overlay_field())).style(Style {
             gap: 8.0,
             align_children: Alignment::Start,
             ..Style::ROW
@@ -172,7 +173,7 @@ fn close_button_and_field(panel: OverlayPanel) -> View<ControlsAction> {
 /// What the panel holds, how far its scroll view has scrolled and the goal of its handle's place.
 #[derive(Clone, Copy)]
 pub struct OverlayViewsValues {
-    pub panel: OverlayPanel,
+    pub contents: OverlayPanelContents,
     pub scrolled: Reactive<f64>,
     pub handle_goal: Reactive<Goal>,
 }
@@ -180,7 +181,7 @@ pub struct OverlayViewsValues {
 /// The overlay page's overlay: its panel of views.
 pub fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
     let OverlayViewsValues {
-        panel: panel_holds,
+        contents,
         scrolled,
         handle_goal,
     } = values;
@@ -208,7 +209,7 @@ pub fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
             ..Style::ROW
         }),
         scrolled_lines(scrolled),
-        close_button_and_field(panel_holds),
+        close_button_and_field(contents),
         dragged_handle(handle_goal),
     ))
     .named("overlay panel")

@@ -158,11 +158,7 @@ impl KeyboardFocus {
         matches!(FocusKey::of(key), Some(FocusKey::AmongStops { .. }))
     }
 
-    pub(crate) fn is_off_main_and_start(&self) -> bool {
-        self.is_neither_main_nor_start(self.focused)
-    }
-
-    pub(crate) fn is_neither_main_nor_start(&self, control: ControlId) -> bool {
+    pub(crate) fn may_be_in_an_overlay(&self, control: ControlId) -> bool {
         control != self.main && Some(control) != self.focused_at_start
     }
 

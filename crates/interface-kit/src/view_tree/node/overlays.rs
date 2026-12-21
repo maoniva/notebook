@@ -230,8 +230,8 @@ impl<A: Clone + 'static> Node<A> {
         Some((Rc::clone(leaf), self.drawn_place))
     }
 
-    /// The leaf of the topmost open overlay when it is one leaf that holds a text input document, with the control id the kit follows the
-    /// host's text input by.
+    /// The leaf of the topmost open overlay when it is one leaf that holds a text input document, with the control id
+    /// the kit follows the host's text input by.
     pub fn overlay_text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {
         let overlay = self.topmost_open_overlay()?;
         let (leaf, place) = overlay.own_leaf()?;

@@ -136,8 +136,8 @@ pub trait Leaf<A>: 'static {
         EventOutcome::Ignored
     }
 
-    /// Whether, as the one leaf of an open overlay, it settles every input event, so that what it does not take goes back to the
-    /// host and reaches nothing under it, as a dialog does.
+    /// Whether, as the one leaf of an open overlay, it settles every input event, so that what it does not take goes
+    /// back to the host and reaches nothing under it, as a dialog does.
     fn is_modal(&self) -> bool {
         false
     }

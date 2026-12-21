@@ -30,9 +30,24 @@ impl<A: Clone + 'static> Node<A> {
             .find_map(|child| child.focused_leaf(focused))
     }
 
-    /// Offers a text command to the leaves inside the view that describes `focused`, as
-    /// [`Self::offer_to_leaves_inside`] does, and says whether one took it.
-    pub fn text_command_taken_inside(
+    /// Offers a text command to the leaf that describes `focused`, or, when a view describes it, to the leaves inside
+    /// that view, as [`Self::offer_to_leaves_inside`] does, and says whether one took it.
+    pub fn text_command_taken(
+        &self,
+        focused: ControlId,
+        command: TextCommand,
+        requests: &mut KitRequests<A>,
+    ) -> bool {
+        match self.focused_leaf(focused) {
+            Some((leaf, place)) => {
+                leaf.text_command(command, &mut LeafContext::new(requests, &leaf, place))
+                    == EventOutcome::Handled
+            }
+            None => self.text_command_taken_inside(focused, command, requests),
+        }
+    }
+
+    fn text_command_taken_inside(
         &self,
         focused: ControlId,
         command: TextCommand,

@@ -49,11 +49,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         open_overlay_of_views(&self.tree, self.overlay_of_views_mounted)
     }
 
-    pub(super) fn focused_leaf_of_overlay(
+    pub(super) fn focused_leaf_of_overlay_of_views(
         &self,
         focused: ControlId,
     ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        if !self.focus.is_neither_main_nor_start(focused) {
+        if !self.focus.may_be_in_an_overlay(focused) {
             return None;
         }
         self.open_overlay_of_views()?.focused_leaf(focused)
@@ -117,7 +117,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn show_focus_in_overlay_of_views(&self, ring_theme: &Theme) {
         let focused = self.focus.focused();
-        let may_be_in_overlay = self.focus.is_off_main_and_start();
+        let may_be_in_overlay = self.focus.may_be_in_an_overlay(focused);
         if !may_be_in_overlay && !self.overlay_may_show_focus.get() {
             return;
         }

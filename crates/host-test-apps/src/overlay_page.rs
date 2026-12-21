@@ -49,7 +49,7 @@ pub enum OverlayButton {
 
 /// What the panel of the overlay page's overlay holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OverlayPanel {
+pub enum OverlayPanelContents {
     /// Its buttons, its scroll view and its handle.
     WithoutField,
     /// The same, and the text field "Word" beside its Close button.
@@ -60,7 +60,7 @@ pub enum OverlayPanel {
 #[derive(Clone, Debug, PartialEq)]
 pub enum OverlayAction {
     /// The overlay opens, its panel as this says.
-    Open(OverlayPanel),
+    Open(OverlayPanelContents),
     /// The overlay's Close button shuts it.
     Close,
     /// A button of the overlay was pressed.
@@ -79,7 +79,7 @@ pub enum OverlayAction {
 /// over, where the overlay's handle rests, the text of its field and how that was last finished.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OverlayPageModel {
-    open: Option<OverlayPanel>,
+    open: Option<OverlayPanelContents>,
     pressed: Option<OverlayButton>,
     over: Option<OverlayButton>,
     handle_place: f64,
@@ -156,11 +156,11 @@ impl OverlayPageValues {
         Self {
             open_without_field: Reactive::new(
                 "overlay open",
-                model.open == Some(OverlayPanel::WithoutField),
+                model.open == Some(OverlayPanelContents::WithoutField),
             ),
             open_with_field: Reactive::new(
                 "overlay with field open",
-                model.open == Some(OverlayPanel::WithField),
+                model.open == Some(OverlayPanelContents::WithField),
             ),
             pressed: Reactive::new("overlay pressed", model.pressed),
             over: Reactive::new("overlay button under the mouse", model.over),
@@ -174,9 +174,9 @@ impl OverlayPageValues {
     /// Sets the values to `model`'s.
     pub fn stamp(self, model: &OverlayPageModel) {
         self.open_without_field
-            .set(model.open == Some(OverlayPanel::WithoutField));
+            .set(model.open == Some(OverlayPanelContents::WithoutField));
         self.open_with_field
-            .set(model.open == Some(OverlayPanel::WithField));
+            .set(model.open == Some(OverlayPanelContents::WithField));
         self.pressed.set(model.pressed);
         self.over.set(model.over);
         self.handle_goal.set(handle_goal(model.handle_place));
@@ -223,7 +223,9 @@ fn opening_button(
 ) -> View<ControlsAction> {
     page_button(name, label, place)
         .describe(Role::Button, label)
-        .on_press(ControlsAction::Overlay(OverlayAction::Open(overlay.panel)))
+        .on_press(ControlsAction::Overlay(OverlayAction::Open(
+            overlay.contents,
+        )))
         .overlay(open, "views overlay", overlay, views_overlay)
 }
 
@@ -277,8 +279,8 @@ pub fn overlay_page(
     rows: Derived<Vec<ListPageRow>>,
     marked: Reactive<Option<u64>>,
 ) -> View<ControlsAction> {
-    let overlay_holding = |panel| OverlayViewsValues {
-        panel,
+    let overlay_holding = |contents| OverlayViewsValues {
+        contents,
         scrolled: values.scrolled,
         handle_goal: values.handle_goal,
     };
@@ -289,14 +291,14 @@ pub fn overlay_page(
             "Open With Field",
             OPEN_WITH_FIELD_BUTTON,
             values.open_with_field,
-            overlay_holding(OverlayPanel::WithField),
+            overlay_holding(OverlayPanelContents::WithField),
         ),
         opening_button(
             "open overlay button",
             "Open Overlay",
             OPEN_OVERLAY_BUTTON,
             values.open_without_field,
-            overlay_holding(OverlayPanel::WithoutField),
+            overlay_holding(OverlayPanelContents::WithoutField),
         ),
     ];
     views.extend(page_words(values));

@@ -1,24 +1,14 @@
-use geometry::Point;
 use host_contract::{
     App, Haptics, HostEventKind, Key, KeyEvent, NamedKey, PointerPhase, RequestId, ServiceResult,
 };
-use interface_kit::{
-    ControlId, KitApp, Length, Placing, Role, Style, View, button, column, shown_when,
-};
+use interface_kit::{ControlId, KitApp, Role, View, button, column, shown_when};
 use reactive_values::Reactive;
 
-use crate::support::{mouse_at, outlines_of_focus_rings};
+use crate::support::{WHOLE_AREA, mouse_at, outlines_of_focus_rings};
 use crate::view_tree::logged_app::{
     BUTTON, Log, Logged, Model, Values, focused, letter, log_view, logged, press_key, started, tab,
 };
 use crate::view_tree::{at, frame_at, sized};
-
-const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
 
 #[derive(Clone, Copy)]
 struct NoProps;

@@ -13,6 +13,7 @@ use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress};
+use crate::view_tree::kit_app::overlay_views::open_overlay_of_views;
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::{KitApp, LeafHold};
@@ -268,41 +269,28 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn route_text_command(&mut self, command: TextCommand) -> bool {
         let focused = self.focus.focused();
-        if let Some((leaf, place)) = self.focused_leaf_of_overlay(focused)
-            && leaf.text_command(
-                command,
-                &mut LeafContext::new(&mut self.requests, &leaf, place),
-            ) == EventOutcome::Handled
-        {
-            return true;
-        }
-        let Some((leaf, place)) = self.tree.focused_leaf(focused) else {
-            return self
+        let overlay = open_overlay_of_views(&self.tree, self.overlay_of_views_mounted)
+            .filter(|_| self.focus.may_be_in_an_overlay(focused));
+        overlay
+            .is_some_and(|overlay| overlay.text_command_taken(focused, command, &mut self.requests))
+            || self
                 .tree
-                .text_command_taken_inside(focused, command, &mut self.requests);
-        };
-        leaf.text_command(
-            command,
-            &mut LeafContext::new(&mut self.requests, &leaf, place),
-        ) == EventOutcome::Handled
+                .text_command_taken(focused, command, &mut self.requests)
     }
 
     pub(super) fn route_platform_event(&mut self, event: &HostEvent) -> bool {
-        if let Some((leaf, place)) = self.overlay_view_leaf_for_text_input()
-            && leaf.platform_event(
+        [
+            self.focused_text_input_leaf_of_overlay_of_views(),
+            self.tree_leaf_for_text_input(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|(leaf, place)| {
+            leaf.platform_event(
                 event,
                 &mut LeafContext::new(&mut self.requests, &leaf, place),
             ) == EventOutcome::Handled
-        {
-            return true;
-        }
-        let Some((leaf, place)) = self.tree_leaf_for_text_input() else {
-            return false;
-        };
-        leaf.platform_event(
-            event,
-            &mut LeafContext::new(&mut self.requests, &leaf, place),
-        ) == EventOutcome::Handled
+        })
     }
 
     pub(super) fn follow_text_input(&mut self) {
@@ -425,12 +413,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tree
             .overlay_text_input_leaf()
             .map(|(_, leaf, place)| (leaf, place))
-            .or_else(|| self.overlay_view_leaf_for_text_input())
+            .or_else(|| self.focused_text_input_leaf_of_overlay_of_views())
             .or_else(|| self.tree_leaf_for_text_input())
     }
 
-    fn overlay_view_leaf_for_text_input(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        self.focused_leaf_of_overlay(self.focus.focused())
+    fn focused_text_input_leaf_of_overlay_of_views(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.focused_leaf_of_overlay_of_views(self.focus.focused())
             .filter(|(leaf, _)| leaf.text_input_content_type().is_some())
     }
 
