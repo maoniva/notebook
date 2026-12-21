@@ -1,12 +1,12 @@
 use geometry::{Point, Rect, Size};
-use host_contract::{App, HostEvent, HostEventKind, PointerPhase};
+use host_contract::{App, HostEvent, HostEventKind};
 use interface_kit::{
     ControlId, DescribesControls, KitApp, KitParts, Length, ListRows, MenuContent, MenuEvents,
     MenuFrom, MenuItem, MenuShown, Placing, Role, Style, View, button, column, menu, views_by_key,
 };
 use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
-use crate::support::mouse;
+use crate::support::{WHOLE_AREA, click};
 use crate::view_tree::{BUTTON_STYLE, at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -55,13 +55,6 @@ fn wake_removes_the_first(_: &Model, event: &HostEvent) -> Option<Action> {
 }
 
 const REMOVE: f32 = 20.0;
-
-const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
 
 const fn placed(item: &Item) -> Style {
     Style {
@@ -192,18 +185,6 @@ fn started() -> KitApp<Model, Values, Action> {
     app
 }
 
-fn click(app: &mut KitApp<Model, Values, Action>, x: f32, y: f32, time: u64) {
-    app.handle_event(at(
-        time,
-        HostEventKind::Pointer(mouse(PointerPhase::Down, x, y)),
-    ));
-    app.handle_event(at(
-        time + 1,
-        HostEventKind::Pointer(mouse(PointerPhase::Up, x, y)),
-    ));
-    app.draw_frame(frame_at(time + 2));
-}
-
 fn menus_described(app: &KitApp<Model, Values, Action>) -> Vec<(String, Option<ControlId>)> {
     app.control_descriptions()
         .as_slice()
@@ -234,7 +215,7 @@ fn menu_rect(app: &KitApp<Model, Values, Action>) -> Rect {
 #[test]
 fn a_menu_opened_from_a_row_reads_the_row_s_handles_inside_the_row() {
     let mut app = started();
-    click(&mut app, 30.0, 105.0, 10);
+    click(&mut app, 10, 30.0, 105.0);
 
     assert_eq!(
         menus_described(&app),
@@ -246,10 +227,10 @@ fn a_menu_opened_from_a_row_reads_the_row_s_handles_inside_the_row() {
 #[test]
 fn a_menu_is_offered_every_event_first_and_sends_its_choice_and_its_closing() {
     let mut app = started();
-    click(&mut app, 30.0, 55.0, 10);
+    click(&mut app, 10, 30.0, 55.0);
     let rect = menu_rect(&app);
 
-    click(&mut app, rect.origin.x + 20.0, rect.origin.y + 50.0, 400);
+    click(&mut app, 400, rect.origin.x + 20.0, rect.origin.y + 50.0);
 
     assert_eq!(menus_described(&app), Vec::new());
     assert_eq!(described(&app, Role::Text), vec!["Chose [2]".to_owned()]);
@@ -258,9 +239,9 @@ fn a_menu_is_offered_every_event_first_and_sends_its_choice_and_its_closing() {
 #[test]
 fn a_press_outside_a_menu_closes_it_and_reaches_nothing_under_it() {
     let mut app = started();
-    click(&mut app, 30.0, 55.0, 10);
+    click(&mut app, 10, 30.0, 55.0);
 
-    click(&mut app, REMOVE + 10.0, 10.0, 400);
+    click(&mut app, 400, REMOVE + 10.0, 10.0);
 
     assert_eq!(menus_described(&app), Vec::new());
     assert_eq!(
@@ -272,7 +253,7 @@ fn a_press_outside_a_menu_closes_it_and_reaches_nothing_under_it() {
 #[test]
 fn dropping_the_row_drops_the_menu_opened_from_it_with_no_dead_read() {
     let mut app = started();
-    click(&mut app, 30.0, 55.0, 10);
+    click(&mut app, 10, 30.0, 55.0);
     assert_eq!(
         menus_described(&app),
         vec![("First".to_owned(), Some(ControlId::new("item", 1)))]

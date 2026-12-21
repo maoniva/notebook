@@ -6,7 +6,7 @@ use host_contract::{
     Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
     InputSelection, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
     PointerKind, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion, ScrollerName,
-    ServiceResult, WindowPlace,
+    ServiceResult, TextCommand, WindowPlace,
 };
 use host_test::{TestHost, TestKeyStore, draw_device_image, draw_image, draw_over_selection_image};
 use notebook_app::NotebookApp;
@@ -271,6 +271,10 @@ impl ScriptHost for TestHost<NotebookApp> {
     fn select_by_platform(&mut self, selection: InputSelection) -> Result<EventOutcome, String> {
         self.set_selection(selection);
         Ok(EventOutcome::Handled)
+    }
+
+    fn select_all_by_platform(&mut self) -> Result<EventOutcome, String> {
+        Ok(self.send_text_command(TextCommand::SelectAll))
     }
 
     fn edit_menus_shown(&self) -> Option<usize> {

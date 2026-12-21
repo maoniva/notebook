@@ -185,7 +185,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
             open: Reactive::new("calendar open", model.calendar_open),
         },
         bar: BarPageValues::new(model.bar),
-        overlay: OverlayPageValues::new(model.overlay),
+        overlay: OverlayPageValues::new(&model.overlay),
         form: FormPageValues::new(&model.form),
     }
 }
@@ -220,7 +220,7 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
         }
         ControlsPage::Bar => values.bar.stamp(model.bar),
         ControlsPage::Overlay => {
-            values.overlay.stamp(model.overlay);
+            values.overlay.stamp(&model.overlay);
             values.marked_row.set(model.marked_row);
         }
         ControlsPage::Form => values.form.stamp(&model.form),

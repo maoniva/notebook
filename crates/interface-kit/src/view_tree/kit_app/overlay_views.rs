@@ -1,9 +1,14 @@
+use std::rc::Rc;
+
 use geometry::Point;
 use host_contract::{HostEvent, HostEventKind, PointerKind, PointerPhase};
 
 use crate::animation::Animated;
+use crate::describing::ControlId;
+use crate::keyboard_focus::KeyboardFocus;
 use crate::theme::Theme;
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::leaf::Leaf;
 use crate::view_tree::node::{Node, reaches_every_scroll_view};
 use crate::view_tree::view::Drag;
 
@@ -14,6 +19,21 @@ pub fn open_overlay_of_views<A: Clone + 'static>(
 ) -> Option<&Node<A>> {
     if overlay_of_views_mounted {
         tree.open_overlay_of_views()
+    } else {
+        None
+    }
+}
+
+/// The open overlay of views in `tree` when the control `focused` may be in it, which spares looking through its views
+/// while the focus is on the main control or the one focused at start.
+pub fn overlay_of_views_that_may_hold<'tree, A: Clone + 'static>(
+    tree: &'tree Node<A>,
+    overlay_of_views_mounted: bool,
+    focus: &KeyboardFocus,
+    focused: ControlId,
+) -> Option<&'tree Node<A>> {
+    if focus.may_be_in_an_overlay(focused) {
+        open_overlay_of_views(tree, overlay_of_views_mounted)
     } else {
         None
     }
@@ -43,6 +63,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn open_overlay_of_views(&self) -> Option<&Node<A>> {
         open_overlay_of_views(&self.tree, self.overlay_of_views_mounted)
+    }
+
+    pub(super) fn focused_leaf_of_overlay_of_views(
+        &self,
+        focused: ControlId,
+    ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        overlay_of_views_that_may_hold(
+            &self.tree,
+            self.overlay_of_views_mounted,
+            &self.focus,
+            focused,
+        )?
+        .focused_leaf(focused)
     }
 
     pub(super) fn press_of_path_is_over(
@@ -103,7 +136,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn show_focus_in_overlay_of_views(&self, ring_theme: &Theme) {
         let focused = self.focus.focused();
-        let may_be_in_overlay = self.focus.is_off_main_and_start();
+        let may_be_in_overlay = self.focus.may_be_in_an_overlay(focused);
         if !may_be_in_overlay && !self.overlay_may_show_focus.get() {
             return;
         }
