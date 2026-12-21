@@ -7,6 +7,8 @@
 # /var/tmp/notebook-rust/worktrees/<checkout>/clipboard/<time>-<process>/, unless a folder is given. Run it through
 # `livetree task clipboard`.
 #
+# The program is started with TZ=UTC, so that the dates it shows do not follow the machine's time zone.
+#
 # Usage: tools/clipboard-linux.sh [output-folder]
 set -eu
 
@@ -50,7 +52,7 @@ while [ ! -s "$display_number_file" ]; do
 done
 display=":$(cat "$display_number_file")"
 
-env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_FRAME_LOG=1 \
+env -u WAYLAND_DISPLAY -u TZDIR DISPLAY="$display" TZ=UTC NOTEBOOK_FRAME_LOG=1 \
     target/release/notebook-desktop "$output_folder/library.sqlite" 2>"$output_folder/frames.log" \
     >"$output_folder/program-output.log" &
 app_pid=$!
