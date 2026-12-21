@@ -54,7 +54,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The pointer shape, closing, and `Lifecycle::CloseRequested` in the iOS host, which ignores the two requests and never sends the event. | `host-ios` |
 | Reading the platform's settings. Linux reports fixed fallbacks for the double click time, the caret blink, dark mode and reduced motion; iOS for reduced motion and the double tap interval; macOS for the caret blink, which `AppKit` has no API for. | each host |
 | The person's preferred text size, such as Dynamic Type. The iOS host reports 17 and the desktop hosts 13, whatever the setting. | each host (`Preferences::body_text_size`) |
-| The Linux host reading the platform's time zone. It gives `TimeZoneOffsets::utc()` in `Preferences::time_zone`; `host-shared`'s `zone_file::time_zone_offsets_from_zone_file` reads the zone file it would take. | `host-linux` (`window_host.rs`), `host-shared` (`fallback_preferences`) |
+| A `TZ` that writes out its own rule, such as `JST-9`, in place of naming a zone file. The Linux host reads only zone files, so it gives UTC for one, where the C library would follow the rule. | `host-linux` (`TimeZoneFiles`) |
 | The macOS host reading the platform's time zone. It gives `TimeZoneOffsets::utc()` in `Preferences::time_zone`. | `host-macos` (`preferences_of`) |
 | The iOS host reading the platform's time zone. It gives `TimeZoneOffsets::utc()` in `Preferences::time_zone`. | `host-ios` (`ios_preferences`) |
 | The person's language, clock and first day of the week. The note list and the info sidebar write dates in English with a 12-hour clock, and the calendar is in English with the week starting on Sunday. | `host-contract` (`Preferences`), `notebook-model` (`date_words`) |
