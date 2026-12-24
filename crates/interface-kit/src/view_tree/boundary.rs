@@ -403,12 +403,14 @@ fn motion_across<B: 'static, A: 'static>(
                  start,
                  least_place,
                  release,
+                 can_be_dragged,
              }| {
                 let map = map.clone();
                 Drag {
                     value,
                     axis,
                     start,
+                    can_be_dragged,
                     least_place,
                     release: Rc::new(move |drag_release| {
                         release(drag_release).map(|sent| map.sent(sent))

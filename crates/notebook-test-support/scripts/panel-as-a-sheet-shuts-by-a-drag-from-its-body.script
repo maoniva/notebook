@@ -1,0 +1,57 @@
+# Where the app makes the scrolling, a finger that goes ten pixels down from the sheet's body, scrolled to its top, takes
+# the sheet with it as one from the header does, moved by its group's offset alone, and presses nothing it went down on.
+# Let go still, 194 pixels down, past a third of the sheet's 550, it closes by one action, and so does a short fast drag.
+controls panel
+host ios leaving scrolling to the app
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 56 132
+finger moves to 56 140
+refresh
+expect dialog "Panel" at 0 50, 390 by 550
+wait 16 ms
+finger moves to 56 146
+refresh
+expect dialog "Panel" at 0 64, 390 by 550
+wait 16 ms
+finger moves to 61 336
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 254, 390 by 550
+refresh
+expect no frame
+wait 200 ms
+finger moves to 61 326
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 244, 390 by 550
+wait 200 ms
+finger up at 61 326
+refresh
+expect no dialog "Panel"
+expect actions applied "app: Panel(Close)"
+expect nothing drawn again
+expect drawn in 200 250 1 by 1 rounded rect panel fill 0 244 390 by 356 radius 24
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 200 300
+wait 16 ms
+finger moves to 200 320
+wait 16 ms
+finger moves to 200 340
+wait 16 ms
+finger up at 200 350
+refresh
+expect no dialog "Panel"
+expect actions applied "app: Panel(Close)"

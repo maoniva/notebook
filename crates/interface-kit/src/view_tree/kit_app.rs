@@ -51,6 +51,7 @@ mod panes_fingers;
 mod readers;
 mod routing;
 mod row_holds;
+mod scroller_pulls;
 mod timed_parts;
 mod views_followers;
 mod warming_up;

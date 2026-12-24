@@ -1,12 +1,11 @@
-use host_contract::{HostEvent, HostEventKind, HostTime, PointerEvent, PointerPhase};
+use host_contract::{HostEvent, HostEventKind, HostTime, PointerEvent, PointerKind, PointerPhase};
 
-use crate::kit_scroller::PressedMove;
-use crate::view_tree::dragging::{BegunDrag, HoldingDrag, WaitingDrag};
+use crate::view_tree::dragging::{BegunDrag, HoldingDrag, WaitingDrag, WaitingDragMove};
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::routing::ends_press;
 use crate::view_tree::view::DragStart;
 
-fn moves_or_lifts(pointer: &PointerEvent) -> bool {
+fn moves_the_drag(pointer: &PointerEvent) -> bool {
     match pointer.phase {
         PointerPhase::Move | PointerPhase::Enter => true,
         PointerPhase::Up => ends_press(pointer),
@@ -25,6 +24,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         let drag = self.drag_at(pointer.position)?;
         let start = drag.start;
+        if start.is_pull() && pointer.kind != PointerKind::Finger {
+            return None;
+        }
         self.dragging = Some(BegunDrag::start(
             drag,
             pointer.pointer,
@@ -45,7 +47,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let held = match dragging {
             BegunDrag::Waiting(drag) => self.follow_waiting_drag(drag, pointer, time),
             BegunDrag::Holding(mut drag) => {
-                if moves_or_lifts(pointer) {
+                if moves_the_drag(pointer) {
                     drag.follow(pointer.position, time);
                 }
                 Some(drag)
@@ -56,23 +58,28 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         match pointer.phase {
             PointerPhase::Up if ends_press(pointer) => {
-                if let Some(action) = drag.release() {
-                    self.requests.send(action);
-                }
+                self.release_drag(drag);
                 self.show_views_of_hovered_row(Some(pointer.position));
             }
             PointerPhase::Cancel => {
                 drag.cancel();
                 self.tree.show_views_of_hovered_row(None);
             }
-            _ => {
+            PointerPhase::Leave => {
                 self.dragging = Some(BegunDrag::Holding(drag));
-                if pointer.phase == PointerPhase::Leave {
-                    self.tree.show_views_of_hovered_row(None);
-                }
+                self.tree.show_views_of_hovered_row(None);
+            }
+            PointerPhase::Enter | PointerPhase::Move | PointerPhase::Down | PointerPhase::Up => {
+                self.dragging = Some(BegunDrag::Holding(drag));
             }
         }
         true
+    }
+
+    pub(super) fn release_drag(&mut self, drag: HoldingDrag<A>) {
+        if let Some(action) = drag.release() {
+            self.requests.send(action);
+        }
     }
 
     fn follow_waiting_drag(
@@ -84,20 +91,20 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if pointer.phase == PointerPhase::Cancel {
             return None;
         }
-        if !moves_or_lifts(pointer) {
+        if !moves_the_drag(pointer) {
             self.dragging = Some(BegunDrag::Waiting(drag));
             return None;
         }
         match drag.follow(pointer.position, time) {
-            PressedMove::TooShort => {
+            WaitingDragMove::WaitsOn => {
                 self.dragging = Some(BegunDrag::Waiting(drag));
                 None
             }
-            PressedMove::Along => {
+            WaitingDragMove::Holds => {
                 self.cancel_what_the_pointer_began(pointer, time);
                 Some(drag.hold())
             }
-            PressedMove::Across => None,
+            WaitingDragMove::IsGivenUp => None,
         }
     }
 

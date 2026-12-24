@@ -5,7 +5,9 @@ use host_contract::{
 };
 
 use super::ScriptRun;
-use crate::script::scroller_steps::{AskedMove, ScrollerStep, ScrollerTarget};
+use crate::script::scroller_steps::{
+    AskedMove, ScrollerStep, ScrollerTarget, check_host_owns_scrollers, live_scroller,
+};
 
 impl ScriptRun {
     pub(super) fn scroll(
@@ -88,11 +90,7 @@ impl ScriptRun {
     }
 
     fn live_scroller(&self, name: &str) -> Result<Scroller, String> {
-        self.host
-            .scrollers()
-            .into_iter()
-            .find(|scroller| scroller.name.0 == name)
-            .ok_or_else(|| format!("no scroller named {name:?} lives on the host"))
+        live_scroller(self.host.scrollers(), name)
     }
 
     fn move_scroller(
@@ -101,14 +99,9 @@ impl ScriptRun {
         to: ScrollerTarget,
         motion: host_contract::ScrollerMotion,
     ) -> Result<EventOutcome, String> {
-        if self.host.state().abilities.scrolling != Scrolling::HostScroller {
-            return Err("only a host that owns its scrollers has one to move".to_owned());
-        }
+        check_host_owns_scrollers(self.host.state().abilities.scrolling)?;
         let scroller = self.live_scroller(name)?;
-        let offset = match to {
-            ScrollerTarget::To(offset) => offset,
-            ScrollerTarget::By(distance) => scroller.scroller_offset + distance,
-        };
+        let offset = to.offset_moved_from(scroller.scroller_offset);
         Ok(self.host.move_scroller(scroller.name, offset, motion))
     }
 

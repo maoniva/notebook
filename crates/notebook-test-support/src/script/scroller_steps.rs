@@ -1,7 +1,7 @@
 use std::fmt;
 
 use geometry::{Point, Rect, Size};
-use host_contract::{ScrollerMotion, ScrollerMove};
+use host_contract::{Scroller, ScrollerMotion, ScrollerMove, Scrolling};
 
 use crate::script::steps::{ReadStep, Step};
 use crate::script::words::Values;
@@ -41,6 +41,35 @@ pub enum ScrollerStep {
 pub enum ScrollerTarget {
     To(f64),
     By(f64),
+}
+
+impl ScrollerTarget {
+    /// The offset it moves a scroller to that is at `scroller_offset`.
+    pub fn offset_moved_from(self, scroller_offset: f64) -> f64 {
+        match self {
+            Self::To(offset) => offset,
+            Self::By(distance) => scroller_offset + distance,
+        }
+    }
+}
+
+/// The scroller named `name` of those that live on the host.
+pub fn live_scroller(
+    scrollers: impl IntoIterator<Item = Scroller>,
+    name: &str,
+) -> Result<Scroller, String> {
+    scrollers
+        .into_iter()
+        .find(|scroller| scroller.name.0 == name)
+        .ok_or_else(|| format!("no scroller named {name:?} lives on the host"))
+}
+
+/// Refuses a move of a scroller on a host that owns none.
+pub fn check_host_owns_scrollers(scrolling: Scrolling) -> Result<(), String> {
+    if scrolling == Scrolling::HostScroller {
+        return Ok(());
+    }
+    Err("only a host that owns its scrollers has one to move".to_owned())
 }
 
 /// A change of a scroller's offset or extent that the app asked for, with how the host applies it.

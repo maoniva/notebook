@@ -4,7 +4,7 @@ use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
 use super::motion::PanelMotion;
 use super::placing::PanelHost;
-use crate::animation::DragAxis;
+use crate::animation::{DragAxis, DragRelease};
 use crate::bar_button_content::BarButtonContent;
 use crate::bar_views::bar_button;
 use crate::theme::Theme;
@@ -78,11 +78,38 @@ pub fn dragging_the_sheet<A: Clone + 'static>(
     host: Reactive<PanelHost>,
     motion: PanelMotion,
 ) -> View<A> {
-    header.drag_once_moved(motion.lowered(), DragAxis::Y, 0.0, move |release| {
+    header.drag_once_moved(
+        motion.lowered(),
+        DragAxis::Y,
+        0.0,
+        closing_when_let_go(close, host),
+    )
+}
+
+/// `scrolled_body`, the scroll view of a panel's body, as the handle that a finger drags its sheet down by while the
+/// body lies at its top, which sends `close` as the header's drag does. A floating panel is dragged by nothing.
+pub fn pulling_the_sheet<A: Clone + 'static>(
+    scrolled_body: View<A>,
+    close: A,
+    host: Reactive<PanelHost>,
+    motion: PanelMotion,
+) -> View<A> {
+    scrolled_body.drag_once_pulled_from_start(
+        motion.lowered(),
+        move || host.get_untracked_for_kit().is_sheet(),
+        closing_when_let_go(close, host),
+    )
+}
+
+fn closing_when_let_go<A: Clone>(
+    close: A,
+    host: Reactive<PanelHost>,
+) -> impl Fn(DragRelease) -> Option<A> {
+    move |release| {
         host.get_untracked_for_kit()
             .sheet_closes_when_let_go(release)
             .then(|| close.clone())
-    })
+    }
 }
 
 /// A sheet's foot: its user's `foot`, under a hairline.

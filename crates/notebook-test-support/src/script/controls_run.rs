@@ -5,8 +5,8 @@ use std::time::Duration;
 use geometry::{Point, Rect};
 use host_contract::{
     AppArea, ClipboardContent, EventOutcome, HostRequest, Key, KeyEvent, KeyState, Modifiers,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
-    ScrollPhase, Scrolling, ServiceRequest, ServiceResult,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ServiceRequest,
+    ServiceResult,
 };
 use host_test::{TestHost, draw_image};
 use host_test_apps::{ControlsApp, ControlsPage};
@@ -39,10 +39,10 @@ use crate::script::touch_steps::{Finger, TouchStep};
 
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
-/// It takes the steps a page of controls has: the screen, time, the app area and what covers it, the mouse at a point or
-/// on a control, the wheel, keys, fingers, the haptics and the text input asked for, what the app describes, and a
-/// frame's stored image. The steps about notes fail. The reactive values' time limit reads a stopped clock, so a slow
-/// machine does not fail a script.
+/// It takes the steps a page of controls has: the screen, time, the app area and what covers it, the mouse at a point
+/// or on a control, the wheel, keys, fingers, moves of the host's scrollers, the haptics and the text input asked for,
+/// what the app describes, and a frame's stored image. The steps about notes fail. The reactive values' time limit
+/// reads a stopped clock, so a slow machine does not fail a script.
 pub struct ControlsRun {
     host: TestHost<ControlsApp>,
     stored_images: StoredImages,
@@ -125,6 +125,7 @@ impl ControlsRun {
             Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {
                 self.text_input_requests.check(expected)
             }
+            Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
             Step::Toolbar(platform_step) => self.take_platform_step(platform_step),
             Step::Clipboard(ClipboardStep::ExpectPlainText(expected)) => {
                 self.check_clipboard(expected)
@@ -398,22 +399,6 @@ impl ControlsRun {
                 first.control, first.part
             ))
         })
-    }
-
-    fn scroll(&mut self, delta: ScrollDelta, at: Option<Point>) -> EventOutcome {
-        let state = self.host.state();
-        let middle = Point::new(state.area.size.width / 2.0, state.area.size.height / 2.0);
-        let scroll = ScrollEvent {
-            delta,
-            phase: ScrollPhase::Wheel,
-            position: at.unwrap_or(middle),
-            modifiers: Modifiers::NONE,
-        };
-        if state.abilities.scrolling == Scrolling::HostScroller {
-            self.host.turn_platform_wheel(scroll)
-        } else {
-            self.host.send_scroll(scroll)
-        }
     }
 
     fn use_mouse(&mut self, step: PointerStep, at: Point) -> EventOutcome {
