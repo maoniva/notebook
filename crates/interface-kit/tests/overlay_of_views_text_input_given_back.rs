@@ -224,11 +224,11 @@ fn a_leaf_that_held_its_own_text_input_has_it_again_once_an_overlay_entered_by_t
 }
 
 fn lower_is_open(log: &Log) -> bool {
-    log.is_open("open lower", "shut lower") && !log.holds(&Logged::Pressed("shut both"))
+    log.pressed_since("open lower", "shut lower") && !log.holds(&Logged::Pressed("shut both"))
 }
 
 fn upper_is_open(log: &Log) -> bool {
-    log.is_open("open upper", "shut upper") && !log.holds(&Logged::Pressed("shut both"))
+    log.pressed_since("open upper", "shut upper") && !log.holds(&Logged::Pressed("shut both"))
 }
 
 fn lower_overlay(_: Values) -> View<Logged> {

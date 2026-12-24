@@ -50,8 +50,7 @@ const fn placed_at(x: f32) -> Style {
 
 fn upper_overlay(_: NoProps) -> View<Logged> {
     column((
-        column((described_button("in upper", "in upper", BUTTON).hit_kind(HitKind::Control),))
-            .style(placed_at(200.0)),
+        column((described_button("in upper", "in upper", BUTTON),)).style(placed_at(200.0)),
         slow_to_go(),
     ))
     .style(WHOLE_AREA)
@@ -60,18 +59,18 @@ fn upper_overlay(_: NoProps) -> View<Logged> {
 fn lower_overlay(values: Values) -> View<Logged> {
     column((
         column((
-            described_button("to menu", "open menu", BUTTON)
-                .hit_kind(HitKind::Control)
-                .overlay(
-                    values.log.map(|log| log.is_open("open menu", "shut menu")),
-                    "menu overlay",
-                    NoProps,
-                    one_item_menu,
-                ),
+            described_button("to menu", "open menu", BUTTON).overlay(
+                values
+                    .log
+                    .map(|log| log.pressed_since("open menu", "shut menu")),
+                "menu overlay",
+                NoProps,
+                one_item_menu,
+            ),
             described_button("to upper", "open upper", BUTTON).overlay_of_views(
                 values
                     .log
-                    .map(|log| log.is_open("open upper", "shut upper")),
+                    .map(|log| log.pressed_since("open upper", "shut upper")),
                 "upper overlay",
                 NoProps,
                 OverlayOfViews {
@@ -91,7 +90,7 @@ fn page(values: &Values) -> View<Logged> {
     column((
         described_button("opener", "open lower", BUTTON).overlay_of_views(
             values.log.map(|log| {
-                log.is_open("open lower", "shut lower")
+                log.pressed_since("open lower", "shut lower")
                     && log.app_key_was_pressed_an_even_number_of_times()
             }),
             "lower overlay",

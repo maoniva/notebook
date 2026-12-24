@@ -26,7 +26,7 @@ pub enum MenuPlace {
     Fruit,
     /// The menu of the button labelled "Low Fruit".
     LowFruit,
-    /// The menu of the button labelled "Fruit" inside an overlay, which lies there in the app area.
+    /// The menu of the button labelled "Fruit" inside an overlay, with the place of that button in the app area.
     InOverlay(Rect),
     /// The context menu at a point of the app area.
     Point(Point),
@@ -188,13 +188,21 @@ fn fruit_menu(props: MenuProps) -> View<ControlsAction> {
     )
 }
 
+const fn is_open_in_overlay(open: Option<OpenMenu>) -> bool {
+    matches!(
+        open,
+        Some(OpenMenu {
+            place: MenuPlace::InOverlay(_),
+            ..
+        })
+    )
+}
+
 fn opens(place: MenuPlace) -> fn(&Option<OpenMenu>) -> bool {
     match place {
         MenuPlace::Fruit => |open| open.is_some_and(|open| open.place == MenuPlace::Fruit),
         MenuPlace::LowFruit => |open| open.is_some_and(|open| open.place == MenuPlace::LowFruit),
-        MenuPlace::InOverlay(_) => {
-            |open| open.is_some_and(|open| matches!(open.place, MenuPlace::InOverlay(_)))
-        }
+        MenuPlace::InOverlay(_) => |open| is_open_in_overlay(*open),
         MenuPlace::Point(_) => {
             |open| open.is_some_and(|open| matches!(open.place, MenuPlace::Point(_)))
         }
@@ -207,7 +215,7 @@ fn expanded_while(place: MenuPlace) -> fn(&Option<OpenMenu>) -> ControlStates {
             ControlStates::NONE.with_if(ControlState::Expanded, opens(MenuPlace::LowFruit)(open))
         },
         MenuPlace::InOverlay(_) => |open| {
-            let in_overlay = opens(MenuPlace::InOverlay(MENU_BUTTON))(open);
+            let in_overlay = is_open_in_overlay(*open);
             ControlStates::NONE.with_if(ControlState::Expanded, in_overlay)
         },
         MenuPlace::Fruit | MenuPlace::Point(_) => |open| {

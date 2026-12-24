@@ -34,7 +34,6 @@ mod keyed_views;
 mod layering;
 mod laying_out;
 mod leaf_input;
-pub use leaf_input::holds_text_input;
 mod leaf_requests;
 mod overlays;
 mod panned_panes;

@@ -52,7 +52,7 @@ impl Log {
     }
 
     /// Whether the button logged as `opened` was pressed since the action logged as `closed`, if either was.
-    pub fn is_open(&self, opened: &'static str, closed: &'static str) -> bool {
+    pub fn pressed_since(&self, opened: &'static str, closed: &'static str) -> bool {
         let last = |pressed| {
             self.0
                 .iter()

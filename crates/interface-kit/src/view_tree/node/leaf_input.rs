@@ -4,14 +4,9 @@ use geometry::Point;
 use host_contract::{EventOutcome, HostState, TextCommand};
 
 use crate::describing::ControlId;
-use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf::{Leaf, holds_text_input};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
-
-/// Whether `leaf` holds a text input document for the kit to lend the host while the leaf has the focus.
-pub fn holds_text_input<A: 'static>(leaf: &dyn Leaf<A>) -> bool {
-    leaf.text_input_content_type().is_some()
-}
 
 type OfferToLeaf<'take, A> = dyn FnMut(&Rc<dyn Leaf<A>>, Point) -> bool + 'take;
 

@@ -16,10 +16,9 @@ use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress}
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::{KitApp, LeafHold};
-use crate::view_tree::leaf::{Leaf, LeafIdentity, is_same_leaf, leaf_identity};
+use crate::view_tree::leaf::{Leaf, LeafIdentity, holds_text_input, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
-use crate::view_tree::node::holds_text_input;
 use crate::view_tree::view::PressSends;
 
 #[derive(Clone, Copy)]

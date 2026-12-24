@@ -180,18 +180,18 @@ fn overlay_opener(name: &'static str, label: &'static str, place: Rect) -> View<
     page_button(name, label, place).style(overlay_button_style(place.size))
 }
 
-fn menu_and_dialog_buttons(fruit: MenuAndDialogValues) -> View<ControlsAction> {
+fn menu_and_dialog_buttons(menu_and_dialog: MenuAndDialogValues) -> View<ControlsAction> {
     row((
         opening_fruit_menu(
             overlay_opener("overlay menu button", "Fruit", OVERLAY_MENU_BUTTON),
-            fruit.menu,
+            menu_and_dialog.menu,
             MENU_IN_PANEL,
             "Fruit",
         )
         .on_key(|key| menu_opened_by_key(MENU_IN_PANEL, key)),
         opening_rename_dialog(
             overlay_opener("overlay rename button", "Rename…", OVERLAY_RENAME_BUTTON),
-            fruit.dialog,
+            menu_and_dialog.dialog,
         ),
     ))
     .style(Style {
@@ -207,7 +207,7 @@ pub struct OverlayViewsValues {
     pub contents: OverlayPanelContents,
     pub scrolled: Reactive<f64>,
     pub handle_goal: Reactive<Goal>,
-    pub fruit: MenuAndDialogValues,
+    pub menu_and_dialog: MenuAndDialogValues,
 }
 
 /// The overlay page's overlay: its panel of views.
@@ -216,13 +216,13 @@ pub fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
         contents,
         scrolled,
         handle_goal,
-        fruit,
+        menu_and_dialog,
     } = values;
     let last_row = match contents {
         OverlayPanelContents::WithoutField | OverlayPanelContents::WithField => {
             dragged_handle(handle_goal)
         }
-        OverlayPanelContents::WithFieldMenuAndDialog => menu_and_dialog_buttons(fruit),
+        OverlayPanelContents::WithFieldMenuAndDialog => menu_and_dialog_buttons(menu_and_dialog),
     };
     let panel = column((
         row((

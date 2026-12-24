@@ -328,13 +328,18 @@ fn page_words(values: OverlayPageValues) -> [View<ControlsAction>; 5] {
     .map(|(name, words, origin)| page_line(name, words, origin, LINE_WIDTH))
 }
 
-fn fruit_lines(fruit: MenuAndDialogValues) -> [View<ControlsAction>; 2] {
-    let name = fruit.dialog.name;
+fn menu_and_dialog_lines(menu_and_dialog: MenuAndDialogValues) -> [View<ControlsAction>; 2] {
+    let name = menu_and_dialog.dialog.name;
     let name_line = derived("overlay fruit name words", move || {
         name.with(|name| name_words(name.as_ref()))
     });
     [
-        page_line("chosen", fruit.menu.chosen, CHOSEN_LINE, LINE_WIDTH),
+        page_line(
+            "chosen",
+            menu_and_dialog.menu.chosen,
+            CHOSEN_LINE,
+            LINE_WIDTH,
+        ),
         page_line("fruit name", name_line, FRUIT_NAME_LINE, LINE_WIDTH),
     ]
 }
@@ -342,13 +347,13 @@ fn fruit_lines(fruit: MenuAndDialogValues) -> [View<ControlsAction>; 2] {
 /// The overlay page: a text field of its own, a button "Open Overlay" whose overlay holds a panel of views, a button
 /// "Open With Field" whose overlay holds the same panel with a text field in it, a button "Open With Menu" whose
 /// overlay holds that panel with a menu button and a button that opens a dialog in place of its handle, which show and
-/// change `fruit`, and a list of `rows`, marked as `marked` says, under where the overlay's panel lies. Seven lines of
-/// words say which button of the overlay was pressed last, which one is under the mouse, how far the overlay's scroll
-/// view has scrolled, where its handle rests, what its text field holds or how that was finished, which item of the
-/// menu was chosen last and what the fruit is named.
+/// change `menu_and_dialog`, and a list of `rows`, marked as `marked` says, under where the overlay's panel lies. Seven
+/// lines of words say which button of the overlay was pressed last, which one is under the mouse, how far the overlay's
+/// scroll view has scrolled, where its handle rests, what its text field holds or how that was finished, which item of
+/// the menu was chosen last and what the fruit is named.
 pub fn overlay_page(
     values: OverlayPageValues,
-    fruit: MenuAndDialogValues,
+    menu_and_dialog: MenuAndDialogValues,
     rows: Derived<Vec<ListPageRow>>,
     marked: Reactive<Option<u64>>,
 ) -> View<ControlsAction> {
@@ -356,7 +361,7 @@ pub fn overlay_page(
         contents,
         scrolled: values.scrolled,
         handle_goal: values.handle_goal,
-        fruit,
+        menu_and_dialog,
     };
     let mut views = vec![
         page_field(),
@@ -384,7 +389,7 @@ pub fn overlay_page(
         ),
     ];
     views.extend(page_words(values));
-    views.extend(fruit_lines(fruit));
+    views.extend(menu_and_dialog_lines(menu_and_dialog));
     column(views)
         .named("overlay page")
         .style(WHOLE_AREA)

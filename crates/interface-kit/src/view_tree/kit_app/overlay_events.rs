@@ -8,9 +8,8 @@ use host_contract::{
 
 use crate::describing::{ControlId, moved_from_place};
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf::{Leaf, holds_text_input};
 use crate::view_tree::leaf_context::LeafContext;
-use crate::view_tree::node::holds_text_input;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn outcome_an_overlay_settles(&mut self, event: &HostEvent) -> Option<EventOutcome> {
