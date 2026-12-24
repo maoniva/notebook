@@ -84,7 +84,7 @@ impl PanelMotion {
     }
 }
 
-/// The group numbers of a floating panel that has come `come` of the way.
+/// The group numbers of a panel that has come `come` of the way: a floating one fades, and a sheet has come at once.
 pub fn faded(come: f64) -> GroupNumbers {
     GroupNumbers {
         opacity: opacity_nearest(come * 255.0),

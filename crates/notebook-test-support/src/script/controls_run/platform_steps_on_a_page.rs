@@ -6,12 +6,8 @@ use crate::script::toolbar_steps::ToolbarStep;
 impl ControlsRun {
     pub(super) fn take_platform_step(&mut self, step: &ToolbarStep) -> Result<(), String> {
         let area = self.host.state().area;
-        let outcome = if let Some((covered, keyboard)) = step.covered_and_keyboard_after(&area) {
-            self.set_app_area(AppArea {
-                covered,
-                keyboard,
-                ..area
-            })
+        let outcome = if let Some(area_after) = step.app_area_after(area) {
+            self.set_app_area(area_after)
         } else if *step == ToolbarStep::PlatformSendsSelectAll {
             self.host.send_text_command(TextCommand::SelectAll)
         } else {

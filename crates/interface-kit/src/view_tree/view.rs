@@ -17,7 +17,9 @@ use crate::view_tree::{property::Property, sent::Sent};
 
 mod component_views;
 mod describing_views;
-pub use component_views::{component, component_set_up_by, shown_when, shown_when_set_up_by};
+pub use component_views::{
+    component, component_set_up_by, component_set_up_later, shown_when, shown_when_set_up_by,
+};
 pub use describing_views::DescribedFocus;
 mod following_views;
 mod key_views;

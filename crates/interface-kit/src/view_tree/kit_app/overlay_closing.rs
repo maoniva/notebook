@@ -24,7 +24,7 @@ pub struct FocusWayIntoOverlays {
 impl FocusWayIntoOverlays {
     /// Remembers the open overlays that have the focus as they open, each by its path with the control the focus goes to,
     /// the topmost last, and gives the control of the topmost one that was not open before.
-    pub fn note_open_and_take_control_of_just_opened(
+    pub fn note_open_overlays_and_give_control_of_just_opened(
         &mut self,
         open_now: &[(u64, ControlId)],
     ) -> Option<ControlId> {

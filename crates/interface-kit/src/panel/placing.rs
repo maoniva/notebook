@@ -11,7 +11,7 @@ use crate::view_tree::{Alignment, Length, Placing, Style};
 pub struct PanelHost {
     pub theme: Theme,
     pub arrangement: PanelArrangement,
-    area: Size,
+    app_area_size: Size,
 }
 
 /// How a panel lies in the app area.
@@ -70,7 +70,7 @@ impl PanelHost {
             room: Insets::ZERO,
             width: 0.0,
         },
-        area: Size::new(0.0, 0.0),
+        app_area_size: Size::new(0.0, 0.0),
     };
 
     pub fn of(state: &HostState) -> Self {
@@ -83,7 +83,7 @@ impl PanelHost {
                     PanelArrangement::floating(&state.area, &theme.sizes)
                 }
             },
-            area: state.area.size,
+            app_area_size: state.area.size,
         }
     }
 
@@ -91,6 +91,13 @@ impl PanelHost {
         matches!(self.arrangement, PanelArrangement::Sheet { .. })
     }
 }
+
+/// The style of a view as tall as the room the panel has, or as its content where the panel is no taller.
+pub const FILLING_ITS_ROOM: Style = Style {
+    grow: 1.0,
+    shrinks_past_content: true,
+    ..Style::COLUMN
+};
 
 /// The style of the view over the app area that the panel lies in.
 pub const fn room_style(host: &PanelHost) -> Style {
@@ -112,7 +119,7 @@ pub const fn room_style(host: &PanelHost) -> Style {
 pub const fn behind_sheet_style(host: &PanelHost) -> Style {
     let size = match host.arrangement {
         PanelArrangement::Floating { .. } => Size::new(0.0, 0.0),
-        PanelArrangement::Sheet { .. } => host.area,
+        PanelArrangement::Sheet { .. } => host.app_area_size,
     };
     Style {
         placing: Placing::At(Point::new(0.0, 0.0)),
@@ -144,9 +151,7 @@ pub const fn panel_parts_style(host: &PanelHost) -> Style {
             PanelArrangement::Floating { .. } => Insets::ZERO,
             PanelArrangement::Sheet { covered, .. } => covered,
         },
-        grow: 1.0,
-        shrinks_past_content: true,
-        ..Style::COLUMN
+        ..FILLING_ITS_ROOM
     }
 }
 

@@ -10,11 +10,10 @@ impl ScriptRun {
     pub(super) fn take_toolbar_step(&mut self, step: &ToolbarStep) -> Result<(), String> {
         let outcome = match *step {
             ToolbarStep::Covered(_) | ToolbarStep::Keyboard(_) => {
-                let area = self.host.state().area;
-                let (covered, keyboard) = step
-                    .covered_and_keyboard_after(&area)
-                    .unwrap_or((area.covered, area.keyboard));
-                self.host.cover_app_area(covered, keyboard)?
+                let area = step
+                    .app_area_after(self.host.state().area)
+                    .ok_or("expected a step that changes what covers the app area")?;
+                self.host.cover_app_area(area.covered, area.keyboard)?
             }
             ToolbarStep::PlatformSelects(selection) => self.host.select_by_platform(selection)?,
             ToolbarStep::PlatformSendsSelectAll => self.host.select_all_by_platform()?,

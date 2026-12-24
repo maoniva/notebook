@@ -30,15 +30,15 @@ pub enum ToolbarStep {
 }
 
 impl ToolbarStep {
-    /// The covered insets and the on-screen keyboard after the step in an app area that is `area` now, for a step that
-    /// changes either. A keyboard lies along the bottom of the area, as wide as it.
-    pub fn covered_and_keyboard_after(&self, area: &AppArea) -> Option<(Insets, Option<Rect>)> {
+    /// The app area after the step when it is `area` now, for a step that changes what covers it. A keyboard lies along
+    /// the bottom of the area, as wide as it.
+    pub fn app_area_after(&self, area: AppArea) -> Option<AppArea> {
         match *self {
-            Self::Covered(covered) => Some((covered, area.keyboard)),
-            Self::Keyboard(height) => Some((
-                area.covered,
-                height.map(|height| keyboard_place(area.size, height)),
-            )),
+            Self::Covered(covered) => Some(AppArea { covered, ..area }),
+            Self::Keyboard(height) => Some(AppArea {
+                keyboard: height.map(|height| keyboard_place(area.size, height)),
+                ..area
+            }),
             _ => None,
         }
     }

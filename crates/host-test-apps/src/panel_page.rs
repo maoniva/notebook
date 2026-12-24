@@ -187,7 +187,8 @@ fn page_panel(values: PanelPageValues) -> View<ControlsAction> {
 
 /// The panel page: a button "Open Panel" that opens the kit's panel, titled "Panel", over a list of `rows`, marked as
 /// `marked` says, across the app area. The panel holds a button "First", a text field "Word", fourteen lines and a
-/// button "Last", and as a sheet its foot holds a button "Foot"; a line beside the button that opens it says which of its buttons was pressed last.
+/// button "Last", and as a sheet its foot holds a button "Foot"; a line beside the button that opens it says which of
+/// its buttons was pressed last.
 pub fn panel_page(
     values: PanelPageValues,
     rows: Derived<Vec<ListPageRow>>,

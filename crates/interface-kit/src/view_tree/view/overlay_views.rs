@@ -5,7 +5,7 @@ use reactive_values::derived_for_kit;
 
 use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
-use crate::view_tree::view::{View, component};
+use crate::view_tree::view::{View, component_set_up_later};
 use reactive_values::Derived;
 
 /// What a view sends for a secondary press on it, given the point in the app area.
@@ -104,6 +104,6 @@ fn overlay_shown_when<P: Copy + 'static, A: 'static>(
 ) -> ShownWhen<A> {
     ShownWhen {
         shown: derived_for_kit("overlay shown", move || shown.read_with(|shown| *shown)),
-        set_up: Box::new(move || component(name, props, set_up)),
+        set_up: component_set_up_later(name, props, set_up),
     }
 }

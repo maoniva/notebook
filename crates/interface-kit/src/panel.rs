@@ -6,8 +6,8 @@ use reactive_values::{Reactive, Readable, derived_for_kit};
 use crate::describing::Role;
 use crate::dialog::draw_panel_surface;
 use crate::view_tree::{
-    DrawContext, Length, Placing, ScrollViewOptions, Style, View, animation, column, component,
-    component_set_up_by, leaf, scroll_view, shown_when_set_up_by,
+    DrawContext, Length, Placing, ScrollViewOptions, Style, View, animation, column,
+    component_set_up_by, component_set_up_later, leaf, scroll_view, shown_when_set_up_by,
 };
 
 mod motion;
@@ -16,7 +16,8 @@ mod sheet_parts;
 
 use motion::{PanelHostFollower, PanelMotion, faded, moved_down};
 use placing::{
-    PanelHost, behind_sheet_style, moved_style, panel_parts_style, room_style, scrolled_body_style,
+    FILLING_ITS_ROOM, PanelHost, behind_sheet_style, moved_style, panel_parts_style, room_style,
+    scrolled_body_style,
 };
 use sheet_parts::{sheet_foot, sheet_header};
 
@@ -51,20 +52,14 @@ impl<A> std::fmt::Debug for PanelFoot<A> {
 }
 
 impl<A: 'static> PanelFoot<A> {
-    /// The foot that `set_up` sets up, given `props`, as [`component`] does.
+    /// The foot that `set_up` sets up, given `props`, as [`crate::component`] does.
     #[must_use]
     pub fn new<P: Copy + 'static>(name: &'static str, props: P, set_up: fn(P) -> View<A>) -> Self {
         Self {
-            set_up: Box::new(move || component(name, props, set_up)),
+            set_up: component_set_up_later(name, props, set_up),
         }
     }
 }
-
-const FILLING_ITS_ROOM: Style = Style {
-    grow: 1.0,
-    shrinks_past_content: true,
-    ..Style::COLUMN
-};
 
 fn draw_panel(host: &PanelHost, context: &DrawContext, display_list: &mut DisplayList) {
     let size = context.size();

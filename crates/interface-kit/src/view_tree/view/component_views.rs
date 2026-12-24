@@ -37,7 +37,16 @@ pub fn shown_when<A: 'static, P: Copy + 'static>(
     props: P,
     set_up: fn(P) -> View<A>,
 ) -> View<A> {
-    shown_when_set_up_by(shown, move || component(name, props, set_up))
+    shown_when_set_up_by(shown, component_set_up_later(name, props, set_up))
+}
+
+/// What sets up the component [`component`] makes, each time it is called.
+pub fn component_set_up_later<A: 'static, P: Copy + 'static>(
+    name: &'static str,
+    props: P,
+    set_up: fn(P) -> View<A>,
+) -> Box<dyn Fn() -> View<A>> {
+    Box::new(move || component(name, props, set_up))
 }
 
 /// The view [`shown_when`] makes, whose component a closure of the kit's sets up.

@@ -1595,7 +1595,8 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   the sheet never shows above its place. A leaf with no size follows the host's state for its place and its theme,
   starts it coming once it knows the host, and starts it going as the overlay closes. Nothing is drawn again on the
   way; as a sheet rises, each view of it is drawn once, in the frame it first comes into sight in. It declares no layer
-  of its own.
+  of its own. A panel open as the host's primary pointer changes takes the other arrangement at once, in place, and goes
+  by that one's motion.
 - **Described** as a `Dialog` labelled by its title, not `Modal`, since the views behind it can be scrolled.
 
 No drag closes the sheet yet (`docs/not-yet.md`). On a host that owns its scrollers the panel's scroller must lie wholly

@@ -14,6 +14,8 @@ refresh
 expect dialog "Panel" at 0 50, 390 by 450
 expect button "Done" at 312 57, 58 by 38
 expect button "First" at 36 118, 80 by 28
+expect drawn in 200 101 1 by 1 fill row edge 20 101 360 by 1
+expect drawn in 200 414 1 by 1 fill row edge 20 414 360 by 1
 expect button "Foot" at 36 426, 80 by 28
 scroll 2 lines down at 200 200
 refresh
