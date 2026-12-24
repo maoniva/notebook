@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
     HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerId, TextInputDocument,
@@ -12,7 +12,6 @@ use reactive_values::{
     Reactive, ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers,
 };
 use taffy::TaffyTree;
-use taffy::prelude::length;
 
 use crate::animation::set_current_frame_time;
 use crate::describing::{ControlDescriptions, ControlId, DescribedControls, DescribesControls};
@@ -23,9 +22,7 @@ use crate::view_tree::layer::{LayerKind, ROOT_PATH};
 use crate::view_tree::leaf::{FrameValues, Leaf};
 use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::leaf_document::LeafDocument;
-use crate::view_tree::node::{
-    HostStateSeen, KeyTaken, Layouts, Mounting, Node, ParentPlace, compute_layout,
-};
+use crate::view_tree::node::{HostStateSeen, KeyTaken, Layouts, Node};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::sent::{ActionRecord, Sent};
 use crate::view_tree::view::View;
@@ -41,8 +38,10 @@ mod following;
 mod frame_parts;
 mod held_presses;
 mod hit_kinds;
+mod laying_out;
 mod leaf_events;
 mod leaf_hover;
+mod overlay_closing;
 mod overlay_events;
 mod overlay_views;
 
@@ -58,8 +57,8 @@ mod window_focus;
 
 use event_kinds::{is_about_the_host, is_key_press, is_platform_editing_or_menu_bar_choice};
 use timed_parts::{
-    APPLY_KEY, CHECK_READS_CHANGED, DRAIN_REQUESTS, LAYOUT, ROUTE_EVENT, SHOW_FOCUS,
-    TELL_FOLLOWERS_OF_VIEWS, VIEW_TREE_UPDATE,
+    APPLY_KEY, CHECK_READS_CHANGED, DRAIN_REQUESTS, ROUTE_EVENT, SHOW_FOCUS,
+    TELL_FOLLOWERS_OF_VIEWS,
 };
 
 pub(super) struct LeafHold<A> {
@@ -112,8 +111,11 @@ pub struct KitParts<M, V, A> {
 /// views described in tree order, unless a view is marked to have it at the start. A key goes to the focus's own keys
 /// first, then to the leaves inside the focused view, then to the focused view, or the root while the focus is on the
 /// main control, and up through the views around it, then to the app's `other_events`; Escape goes to the
-/// focus's own keys only once the views did not take it. Escape, and a focused view that is gone or disabled, give
-/// the focus back to the view marked to have it at the start while that may have it, else to the main control.
+/// focus's own keys only once the views did not take it. An open overlay of views that names its closing action is
+/// closed by the Escape none of its views took, before the views under it are offered it, and an overlay of views that
+/// closes with the focus on one of its views gives the focus back to its opener. Any other Escape, and a focused view
+/// that is gone or disabled, give the focus back to the view marked to have it at the start while that may have it,
+/// else to the main control.
 ///
 /// While a leaf that holds a text input document has the focus, the kit starts the host's text input with it and
 /// lends the host that document, and stops the text input when the focus leaves it.
@@ -286,6 +288,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .map_or(KeyTaken::NotHere, |overlay| {
                 overlay.offer_key(focused, key, &mut self.requests)
             });
+        let untaken_in_overlay = matches!(taken_in_overlay, KeyTaken::NotHere | KeyTaken::Ignored);
+        if untaken_in_overlay && self.close_overlay_of_views_by_escape(key) {
+            return true;
+        }
         let taken = match taken_in_overlay {
             KeyTaken::NotHere | KeyTaken::Ignored => {
                 self.tree.offer_key(focused, key, &mut self.requests)
@@ -327,49 +333,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tree
             .show_focus(self.focus.focused(), self.focus.ring_shows(), &ring_theme);
         self.show_focus_in_overlay_of_views(&ring_theme);
-    }
-
-    fn lay_out(&mut self, area: Size, scale: f32) {
-        time_part(LAYOUT, || self.untimed_lay_out(area, scale));
-    }
-
-    fn untimed_lay_out(&mut self, area: Size, scale: f32) {
-        let mounting = Mounting {
-            frame: self.frame,
-            time: self.now,
-            host_state: self.host_state.kept_state(),
-        };
-        let root = time_part(VIEW_TREE_UPDATE, || {
-            self.tree.update_layout_tree(&mut self.layouts, &mounting)
-        });
-        if self.laid_out_area != Some(area) {
-            let mut style = self.tree.style.taffy_style();
-            style.size = taffy::Size {
-                width: length(area.width),
-                height: length(area.height),
-            };
-            self.layouts
-                .set_style(root, style)
-                .expect("the root's layout node is in the layout tree");
-            self.laid_out_area = Some(area);
-        }
-        compute_layout(&mut self.layouts, root, area);
-        let origin = Point::new(0.0, 0.0);
-        let place = ParentPlace {
-            origin,
-            in_layer: origin,
-            layer_drawn: origin,
-            shown: Rect::new(origin, area),
-            scale,
-            host_state: self.host_state.clone(),
-            out_of_reach: false,
-        };
-        self.tree.read_layout(&mut self.layouts, &place);
-        self.overlay_of_views_mounted = false;
-        for overlay in self.tree.overlays_mut() {
-            overlay.lay_out_overlay(&mut self.layouts, area, place.clone());
-            self.overlay_of_views_mounted |= !overlay.is_one_leaf();
-        }
     }
 
     fn untimed_handle_event(&mut self, event: &HostEvent) -> EventOutcome {

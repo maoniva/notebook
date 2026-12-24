@@ -140,8 +140,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if !may_be_in_overlay && !self.overlay_may_show_focus.get() {
             return;
         }
-        if let Some(overlay) = self.open_overlay_of_views() {
-            overlay.show_focus(focused, self.focus.ring_shows(), ring_theme);
+        if self.overlay_of_views_mounted {
+            self.tree.visit_overlays_of_views(&mut |overlay| {
+                overlay.show_focus(focused, self.focus.ring_shows(), ring_theme);
+            });
             self.overlay_may_show_focus.set(may_be_in_overlay);
         }
     }

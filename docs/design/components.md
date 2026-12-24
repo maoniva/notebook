@@ -215,8 +215,15 @@ own result. It holds exactly what its view shows.
   with no ring, while a press on a button of it leaves the focus where it was. While a leaf of it that holds a text
   input document has the focus, wherever it lies among the views, the kit lends the host that document and offers it
   the platform's events first; a text command goes first to the overlay's focused leaf, or to the leaves inside its
-  focused view, as in the tree. What they do not take goes to the tree as before (#796). Escape that none of its views
-  takes, and a press outside it, do not shut it yet (`docs/not-yet.md`). A menu or a calendar passes on what it does
+  focused view, as in the tree. What they do not take goes to the tree as before (#796). `overlay_of_views`, beside `overlay`, opens
+  one with the action that closes it, since the app owns the value that shows it (#782): Escape that none of the topmost
+  one's views takes, and a primary press at a point where none of its views lies, send that action, before the tree is
+  offered either, so the press reaches nothing under it; one opened by `overlay` names no such action, and both go to
+  the tree. However an overlay of views closes, by those, by the app's own value or with its opener, the focus goes from
+  its view back to the opener's control, or the nearest described view's around the opener, with the ring drawn there if
+  it was drawn, and to the control focused at start, or the main one, when that control may not have it. A focus that was
+  never moved into the overlay stays where it is. The ring leaves the closing overlay's views at once, while they still
+  go away. A menu or a calendar passes on what it does
   not take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A
   dialog is modal: of the events it is offered, it hands back to the host only a key that types text, for the host's
   text input, and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the

@@ -42,6 +42,7 @@ mod leaf_pointer;
 mod left_out_branches;
 mod list_rooms;
 mod menu;
+mod overlay_of_views_closing;
 mod overlay_of_views_focus;
 mod overlay_of_views_text_input;
 mod overlays;
