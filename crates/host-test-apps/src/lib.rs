@@ -33,8 +33,9 @@ pub use field_page::{FIELD_ORIGIN, FIELD_WIDTH};
 pub use form_page::{FORM_FIELD_WIDTH, FORM_WIDE_VIEW_WIDTH};
 pub use menu_page::{LOW_MENU_BUTTON_ABOVE_BOTTOM, MENU_BUTTON};
 pub use overlay_page::{
-    OPEN_OVERLAY_BUTTON, OPEN_WITH_FIELD_BUTTON, OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_PANEL,
-    OverlayAction, OverlayButton, OverlayPanelContents, PAGE_FIELD,
+    OPEN_OVERLAY_BUTTON, OPEN_WITH_FIELD_BUTTON, OPEN_WITH_MENU_BUTTON, OVERLAY_LINE_HEIGHT,
+    OVERLAY_LINES, OVERLAY_MENU_BUTTON, OVERLAY_PANEL, OVERLAY_RENAME_BUTTON, OverlayAction,
+    OverlayButton, OverlayPanelContents, PAGE_FIELD,
 };
 pub use recording_app::RecordingApp;
 

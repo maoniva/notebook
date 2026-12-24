@@ -77,7 +77,8 @@ fn button(key: u32, label: &str, kind: DialogButtonKind) -> DialogButton {
     }
 }
 
-fn name_words(name: Option<&String>) -> String {
+/// The words of the dialog page's line of the fruit's name.
+pub fn name_words(name: Option<&String>) -> String {
     name.map_or_else(|| "No Fruit".to_owned(), |name| format!("Fruit: {name}"))
 }
 
@@ -125,6 +126,22 @@ fn throw_away_dialog(name: Reactive<Option<String>>) -> View<ControlsAction> {
     )
 }
 
+/// `button` as the button "Rename…" that asks for the fruit's new name in a dialog.
+pub fn opening_rename_dialog(
+    button: View<ControlsAction>,
+    values: DialogPageValues,
+) -> View<ControlsAction> {
+    button
+        .describe(Role::Button, "Rename…")
+        .on_press(ControlsAction::DialogAsked(Asking::Rename))
+        .overlay(
+            values.asking.map(|asking| *asking == Some(Asking::Rename)),
+            "rename dialog",
+            values.name,
+            rename_dialog,
+        )
+}
+
 /// The dialog page: a line of text "Fruit: Apples" and two buttons, "Rename…", which asks for a new name in a dialog,
 /// and "Throw Away…", which asks before the fruit goes. Each dialog is an overlay of the button it opens from.
 pub fn dialog_page(values: DialogPageValues) -> View<ControlsAction> {
@@ -133,15 +150,10 @@ pub fn dialog_page(values: DialogPageValues) -> View<ControlsAction> {
         name.with(|name| name_words(name.as_ref()))
     });
     column((
-        page_button("rename button", "Rename…", RENAME_BUTTON)
-            .describe(Role::Button, "Rename…")
-            .on_press(ControlsAction::DialogAsked(Asking::Rename))
-            .overlay(
-                asking.map(|asking| *asking == Some(Asking::Rename)),
-                "rename dialog",
-                name,
-                rename_dialog,
-            ),
+        opening_rename_dialog(
+            page_button("rename button", "Rename…", RENAME_BUTTON),
+            values,
+        ),
         page_button("throw away button", "Throw Away…", THROW_AWAY_BUTTON)
             .describe(Role::Button, "Throw Away…")
             .on_press(ControlsAction::DialogAsked(Asking::ThrowAway))

@@ -4,7 +4,7 @@ use geometry::Point;
 use host_contract::{EventOutcome, HostState, TextCommand};
 
 use crate::describing::ControlId;
-use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf::{Leaf, holds_text_input};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
 
@@ -105,7 +105,7 @@ impl<A: Clone + 'static> Node<A> {
     /// The leaf that describes `focused` when it holds a text input document, and its place in the app area.
     pub fn focused_text_input_leaf(&self, focused: ControlId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         self.focused_leaf(focused)
-            .filter(|(leaf, _)| leaf.text_input_content_type().is_some())
+            .filter(|(leaf, _)| holds_text_input(leaf.as_ref()))
     }
 
     /// Whether the host's text input is on a leaf of these views while the focus is on `focused`: the leaf that

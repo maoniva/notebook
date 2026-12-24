@@ -417,6 +417,11 @@ impl<A> Leaf<A> for CutTextLeaf {
     }
 }
 
+/// Whether `leaf` holds a text input document for the kit to lend the host while the leaf has the focus.
+pub fn holds_text_input<A: 'static>(leaf: &dyn Leaf<A>) -> bool {
+    leaf.text_input_content_type().is_some()
+}
+
 pub fn is_same_leaf<A>(leaf: &Rc<dyn Leaf<A>>, other: &Rc<dyn Leaf<A>>) -> bool {
     leaf_identity(leaf) == leaf_identity(other)
 }

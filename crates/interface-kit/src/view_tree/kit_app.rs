@@ -267,7 +267,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let described = self.checked_descriptions();
         self.focus.keep_among(&DescribedControls::of(&described));
         let overlay_stops = KeyboardFocus::moves_among_stops(key)
-            .then(|| self.describe_open_overlay_of_views())
+            .then(|| self.describe_topmost_overlay_of_views())
             .flatten();
         self.focus
             .handle_key(key, overlay_stops.as_ref().unwrap_or(&described))
@@ -286,20 +286,21 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn route_key_to_views(&mut self, key: &KeyEvent) -> bool {
         let focused = self.focus.focused();
-        let taken_in_overlay = self
+        let taken_in_topmost_overlay = self
             .overlays_mounted
-            .open_overlay_of_views(&self.tree)
-            .map_or(KeyTaken::NotHere, |overlay| {
-                overlay.offer_key(focused, key, &mut self.requests)
+            .open_overlays_of_views(&self.tree)
+            .last()
+            .map_or(KeyTaken::NotHere, |topmost| {
+                topmost.offer_key(focused, key, &mut self.requests)
             });
-        let taken = match taken_in_overlay {
+        let taken = match taken_in_topmost_overlay {
             KeyTaken::NotHere | KeyTaken::Ignored => {
                 if self.escape_closes_overlay_of_views(key) {
                     return true;
                 }
-                self.tree.offer_key(focused, key, &mut self.requests)
+                self.offer_key_under_topmost_overlay_of_views(focused, key)
             }
-            _ => taken_in_overlay,
+            _ => taken_in_topmost_overlay,
         };
         match taken {
             KeyTaken::ByFocused => {
@@ -312,6 +313,21 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             }
             KeyTaken::NotHere | KeyTaken::Ignored => false,
         }
+    }
+
+    fn offer_key_under_topmost_overlay_of_views(
+        &mut self,
+        focused: ControlId,
+        key: &KeyEvent,
+    ) -> KeyTaken {
+        self.overlays_mounted
+            .open_overlays_of_views(&self.tree)
+            .into_iter()
+            .rev()
+            .skip(1)
+            .map(|lower| lower.offer_key(focused, key, &mut self.requests))
+            .find(|taken| !matches!(taken, KeyTaken::NotHere | KeyTaken::Ignored))
+            .unwrap_or_else(|| self.tree.offer_key(focused, key, &mut self.requests))
     }
 
     fn route_to_views(&mut self, event: &HostEvent) -> bool {

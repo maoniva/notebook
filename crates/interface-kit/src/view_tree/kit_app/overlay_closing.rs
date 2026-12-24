@@ -2,16 +2,17 @@ use host_contract::{
     HostEvent, HostEventKind, Key, KeyEvent, KeyState, NamedKey, PointerButton, PointerPhase,
 };
 
-use crate::describing::{ControlId, DescribedControls};
+use crate::describing::{ControlDescriptions, ControlId, DescribedControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::node::OverlayWithFocus;
 use crate::view_tree::sent::Sent;
 
 /// The way the focus went into the overlays of views it is in, kept while one is mounted: the overlays it went into,
-/// one from another, with the one it is in last, each with the control it came from and whether that had the text
-/// input, for the focus to go back to once the overlay closes. The control last seen focused spares looking for the
-/// overlay again until the focus moves.
+/// the lowest first and the one it is in last, each with the control it came from and whether that had the text input,
+/// for the focus to go back to once the overlay closes. An overlay the focus goes back down to from one over it, never
+/// having been in it, takes the way into the lowest one entered over it. The control last seen focused spares looking
+/// for the overlay again until the focus moves.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FocusWayIntoOverlays {
     last_seen: Option<ControlId>,
@@ -23,6 +24,14 @@ struct EnteredOverlay {
     path: u64,
     came_from: Option<ControlId>,
     had_text_input_before: bool,
+}
+
+/// The open overlay of views that has the focus, and the paths of those open under it, the lowest first, one of which
+/// gets the focus back once it closes.
+#[derive(Debug)]
+pub struct OverlayWithFocusOverOthers {
+    overlay: OverlayWithFocus,
+    under: Vec<u64>,
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -42,7 +51,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         let pressed = pointer.phase == PointerPhase::Down
             && pointer.button == Some(PointerButton::Primary)
-            && !self.overlay_of_views_holds(pointer.position);
+            && !self.topmost_overlay_of_views_holds(pointer.position);
         if !pressed || !self.close_overlay_of_views() {
             return false;
         }
@@ -65,7 +74,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tree.closing_action_of_open_overlay_of_views()
     }
 
-    pub(super) fn overlay_with_focus(&self) -> Option<OverlayWithFocus> {
+    fn overlay_with_focus(&self) -> Option<OverlayWithFocus> {
         let focused = self.focus.focused();
         if !self.overlays_mounted.has_overlay_of_views()
             || !self.focus.may_be_in_an_overlay(focused)
@@ -73,6 +82,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return None;
         }
         self.tree.overlay_of_views_with_focus(focused, None)
+    }
+
+    pub(super) fn overlay_with_focus_and_those_under_it(
+        &self,
+    ) -> Option<OverlayWithFocusOverOthers> {
+        let overlay = self.overlay_with_focus()?;
+        let under = self
+            .overlays_mounted
+            .paths_of_overlays_of_views_under(&self.tree, overlay.path);
+        Some(OverlayWithFocusOverOthers { overlay, under })
     }
 
     pub(super) fn note_focus_way_into_overlays(&mut self) {
@@ -94,13 +113,24 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.focus_way_into_overlays.entered.truncate(place + 1);
             return;
         }
-        let had_text_input_before =
-            before.is_some_and(|control| self.would_have_text_input(control));
-        self.focus_way_into_overlays.entered.push(EnteredOverlay {
+        let under = self
+            .overlays_mounted
+            .paths_of_overlays_of_views_under(&self.tree, overlay.path);
+        let still_under = entered
+            .iter()
+            .rposition(|entry| under.contains(&entry.path))
+            .map_or(0, |place| place + 1);
+        let way_in = entered.get(still_under).copied();
+        let entry = EnteredOverlay {
             path: overlay.path,
-            came_from: before,
-            had_text_input_before,
-        });
+            came_from: way_in.map_or(before, |left| left.came_from),
+            had_text_input_before: way_in.map_or_else(
+                || before.is_some_and(|control| self.would_have_text_input(control)),
+                |left| left.had_text_input_before,
+            ),
+        };
+        self.focus_way_into_overlays.entered.truncate(still_under);
+        self.focus_way_into_overlays.entered.push(entry);
     }
 
     fn would_have_text_input(&self, control: ControlId) -> bool {
@@ -113,40 +143,69 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             || (control == self.focus.main() && self.tree.leaf_holding_own_text_input().is_some())
     }
 
-    fn control_to_go_back_to(&self, described: &DescribedControls) -> Option<ControlId> {
-        let entered = &self.focus_way_into_overlays.entered;
-        (0..entered.len()).rev().find_map(|place| {
-            let overlay = entered[place];
-            let came_from_open_overlay = place
-                .checked_sub(1)
-                .is_some_and(|under| self.tree.has_open_overlay_at(entered[under].path));
-            KeyboardFocus::first_stop(&self.describe_open_overlay_at(overlay.path)).or_else(|| {
-                overlay
-                    .came_from
-                    .filter(|_| overlay.had_text_input_before || came_from_open_overlay)
-                    .filter(|control| self.focus.may_focus(*control, described))
-            })
-        })
-    }
-
-    pub(super) fn give_focus_back_once_closed(&mut self, overlay: OverlayWithFocus) {
-        if self.tree.has_open_overlay_at(overlay.path) {
+    pub(super) fn give_focus_back_once_closed(&mut self, closed: &OverlayWithFocusOverOthers) {
+        let OverlayWithFocusOverOthers { overlay, under } = closed;
+        if self.tree.open_overlay_at(overlay.path).is_some() {
+            return;
+        }
+        let topmost_under =
+            (under.iter().rev()).find_map(|path| self.describe_open_overlay_at(*path));
+        if let Some(lower) = topmost_under {
+            let control = self
+                .control_of_lower_overlay_to_give_focus_to(&lower, &overlay.openers)
+                .unwrap_or_else(|| self.focus.main());
+            self.focus.move_to(control, FocusCause::App);
             return;
         }
         let described = self.checked_descriptions();
         let in_reach = DescribedControls::of(&described);
-        if let Some(control) = self.control_to_go_back_to(&in_reach) {
-            self.focus.move_to(control, FocusCause::App);
-            return;
-        }
-        match overlay
-            .opener
-            .filter(|opener| KeyboardFocus::takes_keys_among(*opener, &described))
-        {
-            Some(opener) => self.focus.move_to(opener, FocusCause::App),
+        let control = self
+            .control_to_give_text_input_back_to(&in_reach)
+            .or_else(|| opener_that_takes_keys(&overlay.openers, &described));
+        match control {
+            Some(control) => self.focus.move_to(control, FocusCause::App),
             None => {
                 self.focus.go_back_to_start(&in_reach, FocusCause::App);
             }
         }
     }
+
+    fn control_of_lower_overlay_to_give_focus_to(
+        &self,
+        lower: &ControlDescriptions,
+        openers: &[ControlId],
+    ) -> Option<ControlId> {
+        let in_lower = DescribedControls::of(lower);
+        self.focus_way_into_overlays
+            .entered
+            .iter()
+            .rev()
+            .filter_map(|entry| entry.came_from)
+            .find(|control| in_lower.describes_enabled(*control))
+            .or_else(|| opener_that_takes_keys(openers, lower))
+            .or_else(|| KeyboardFocus::first_stop(lower))
+    }
+
+    fn control_to_give_text_input_back_to(
+        &self,
+        in_reach: &DescribedControls,
+    ) -> Option<ControlId> {
+        self.focus_way_into_overlays
+            .entered
+            .iter()
+            .rev()
+            .filter(|entry| entry.had_text_input_before)
+            .filter_map(|entry| entry.came_from)
+            .find(|control| self.focus.may_focus(*control, in_reach))
+    }
+}
+
+fn opener_that_takes_keys(
+    openers: &[ControlId],
+    described: &ControlDescriptions,
+) -> Option<ControlId> {
+    openers
+        .iter()
+        .copied()
+        .find(|opener| KeyboardFocus::takes_keys_among(*opener, described))
 }

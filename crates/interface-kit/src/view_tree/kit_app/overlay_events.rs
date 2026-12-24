@@ -8,7 +8,7 @@ use host_contract::{
 
 use crate::describing::{ControlId, moved_from_place};
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf::{Leaf, holds_text_input};
 use crate::view_tree::leaf_context::LeafContext;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -52,13 +52,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     /// The selection of the text field that takes typing, in UTF-8 bytes of its text: the topmost open overlay's when
-    /// that is one leaf with a field, such as a dialog, else the focused field of an open overlay of views, else the
-    /// tree's focused field.
+    /// that is one leaf with a field, such as a dialog, else the focused field of an open overlay of views that no
+    /// overlay of one leaf lies over, else the tree's focused field.
     #[must_use]
     pub fn focused_field_selection(&self) -> Option<InputSelection> {
         let (_, leaf, _) = self
             .text_input_leaf()
-            .filter(|(_, leaf, _)| leaf.text_input_content_type().is_some())?;
+            .filter(|(_, leaf, _)| holds_text_input(leaf.as_ref()))?;
         leaf.text_input().map(|document| document.selection())
     }
 
@@ -67,7 +67,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return Some(overlay);
         }
         let focused = self.focus.focused();
-        self.focused_leaf_of_overlay_of_views(focused)
+        self.focused_leaf_of_uncovered_overlay_of_views(focused)
             .or_else(|| self.tree.focused_leaf(focused))
             .map(|(leaf, place)| (focused, leaf, place))
     }

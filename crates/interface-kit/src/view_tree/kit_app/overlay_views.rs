@@ -1,3 +1,5 @@
+use std::iter::once;
+use std::ptr;
 use std::rc::Rc;
 
 use geometry::Point;
@@ -13,16 +15,23 @@ use crate::view_tree::view::Drag;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn overlay_of_views_holds(&self, point: Point) -> bool {
-        self.open_overlay_of_views()
-            .is_some_and(|overlay| overlay.has_view_at(point))
+        self.open_overlays_of_views()
+            .into_iter()
+            .any(|overlay| overlay.has_view_at(point))
+    }
+
+    pub(super) fn topmost_overlay_of_views_holds(&self, point: Point) -> bool {
+        self.open_overlays_of_views()
+            .last()
+            .is_some_and(|topmost| topmost.has_view_at(point))
     }
 
     pub(super) fn views_at(&self, point: Point) -> &Node<A> {
         self.overlays_mounted.views_at(&self.tree, point)
     }
 
-    pub(super) fn open_overlay_of_views(&self) -> Option<&Node<A>> {
-        self.overlays_mounted.open_overlay_of_views(&self.tree)
+    pub(super) fn open_overlays_of_views(&self) -> Vec<&Node<A>> {
+        self.overlays_mounted.open_overlays_of_views(&self.tree)
     }
 
     pub(super) fn focused_leaf_of_overlay_of_views(
@@ -30,8 +39,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         focused: ControlId,
     ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         self.overlays_mounted
-            .open_overlay_of_views_that_may_hold(&self.tree, &self.focus, focused)?
-            .focused_leaf(focused)
+            .open_overlays_of_views_that_may_hold(&self.tree, &self.focus, focused)
+            .into_iter()
+            .rev()
+            .find_map(|overlay| overlay.focused_leaf(focused))
+    }
+
+    pub(super) fn focused_leaf_of_uncovered_overlay_of_views(
+        &self,
+        focused: ControlId,
+    ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.focused_leaf_of_overlay_of_views(focused)
+            .filter(|_| !self.overlays_mounted.one_leaf_is_topmost(&self.tree))
     }
 
     pub(super) fn press_of_path_is_over(
@@ -40,15 +59,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         point: Point,
         kind: PointerKind,
     ) -> Option<bool> {
-        self.open_overlay_of_views()
-            .and_then(|overlay| overlay.press_of_path_is_over(path, point, kind))
+        self.open_overlays_of_views()
+            .into_iter()
+            .rev()
+            .find_map(|overlay| overlay.press_of_path_is_over(path, point, kind))
             .or_else(|| self.tree.press_of_path_is_over(path, point, kind))
     }
 
     pub(super) fn view_of_path_lets_go(&self, path: u64) -> bool {
-        self.open_overlay_of_views()
-            .is_some_and(|overlay| overlay.view_of_path_lets_go(path))
-            || self.tree.view_of_path_lets_go(path)
+        self.tree.view_of_path_lets_go(path)
+            || self
+                .open_overlays_of_views()
+                .into_iter()
+                .any(|overlay| overlay.view_of_path_lets_go(path))
     }
 
     pub(super) fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
@@ -65,29 +88,27 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             HostEventKind::ScrollerMoved { .. } => {
                 self.tree.offer_to_scrollers(event)
                     || self
-                        .open_overlay_of_views()
-                        .is_some_and(|overlay| overlay.offer_to_scrollers(event))
+                        .open_overlays_of_views()
+                        .into_iter()
+                        .any(|overlay| overlay.offer_to_scrollers(event))
             }
-            _ if reaches_every_scroll_view(event) => {
-                let overlay_took = self
-                    .open_overlay_of_views()
-                    .is_some_and(|overlay| overlay.offer_to_scrollers(event));
-                self.tree.offer_to_scrollers(event) || overlay_took
-            }
+            _ if reaches_every_scroll_view(event) => self
+                .open_overlays_of_views()
+                .into_iter()
+                .fold(self.tree.offer_to_scrollers(event), |taken, overlay| {
+                    overlay.offer_to_scrollers(event) || taken
+                }),
             _ => self.tree.offer_to_scrollers(event),
         }
     }
 
     fn offer_to_the_scrollers_at_first(&self, point: Point, event: &HostEvent) -> bool {
-        let Some(overlay) = self.open_overlay_of_views() else {
-            return self.tree.offer_to_scrollers(event);
-        };
-        let (first, then) = if overlay.has_view_at(point) {
-            (overlay, &self.tree)
-        } else {
-            (&self.tree, overlay)
-        };
-        first.offer_to_scrollers(event) || then.offer_to_scrollers(event)
+        let at_point = self.views_at(point);
+        at_point.offer_to_scrollers(event)
+            || once(&self.tree)
+                .chain(self.open_overlays_of_views())
+                .filter(|views| !ptr::eq(*views, at_point))
+                .any(|views| views.offer_to_scrollers(event))
     }
 
     pub(super) fn show_focus_in_overlay_of_views(&self, ring_theme: &Theme) {
@@ -111,8 +132,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn views_hold_drag_of(&self, value: Animated) -> bool {
         self.tree.holds_drag_of(value)
             || self
-                .open_overlay_of_views()
-                .is_some_and(|overlay| overlay.holds_drag_of(value))
+                .open_overlays_of_views()
+                .into_iter()
+                .any(|overlay| overlay.holds_drag_of(value))
     }
 
     pub(super) fn show_views_of_hovered_row(&self, point: Option<Point>) {

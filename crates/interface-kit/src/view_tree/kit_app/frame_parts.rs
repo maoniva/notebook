@@ -100,11 +100,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         paste_control: PasteControl,
     ) -> Group {
         let mut root_group = self.tree.root_group(frame);
-        for overlay in self.tree.overlays_mut() {
+        self.tree.visit_mounted_overlays_mut(&mut |overlay| {
             root_group
                 .items
                 .push(DisplayItem::Group(overlay.overlay_group(frame)));
-        }
+        });
         if paste_control == PasteControl::Platform
             && let Some(control) = self.tree.paste_control()
         {
@@ -120,10 +120,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             && let Err(failure) = check_layer_keys(display_list)
                 .and_then(|()| self.tree.check_layer_items(None))
                 .and_then(|()| {
-                    self.tree
-                        .overlays_mut()
-                        .into_iter()
-                        .try_for_each(|overlay| overlay.check_layer_items(None))
+                    let mut checked = Ok(());
+                    self.tree.visit_mounted_overlays_mut(&mut |overlay| {
+                        if checked.is_ok() {
+                            checked = overlay.check_layer_items(None);
+                        }
+                    });
+                    checked
                 })
         {
             panic!("{failure}");

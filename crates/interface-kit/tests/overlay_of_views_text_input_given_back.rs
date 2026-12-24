@@ -10,9 +10,10 @@ use interface_kit::{
 
 use crate::support::{NoProps, WHOLE_AREA, click, text_input_requests};
 use crate::view_tree::logged_app::{
-    Log, Logged, Model, Values, focused, log_view, press_key, started_with_window_focus, tab,
+    Log, Logged, Model, Values, described_button, focused, log_view, press_key,
+    started_with_window_focus, tab,
 };
-use crate::view_tree::sized;
+use crate::view_tree::{frame_at, sized};
 
 const FIELD: Style = sized(200.0, 28.0);
 
@@ -208,43 +209,60 @@ fn a_view_around_a_leaf_that_held_its_own_text_input_has_the_focus_again_once_th
     assert_eq!(focused(&app), before);
 }
 
-fn is_open(log: &Log, opened: &'static str, closed: &'static str) -> bool {
-    log.holds(&Logged::Pressed(opened))
-        && !log.holds(&Logged::Pressed(closed))
-        && !log.holds(&Logged::Pressed("shut both"))
+#[test]
+fn a_leaf_that_held_its_own_text_input_has_it_again_once_an_overlay_entered_by_tab_closes() {
+    let mut app = started_with_window_focus(page_that_holds_its_own_text_input);
+    let before = focused(&app);
+    click(&mut app, 10, 10.0, 100.0);
+    press_key(&mut app, 20, tab());
+    let in_the_overlay = focused(&app);
+    click(&mut app, 30, 10.0, OUTSIDE_Y);
+
+    assert_eq!(before, vec![ControlId::new("text area", 0)]);
+    assert_eq!(in_the_overlay, vec![ControlId::new("overlay field", 0)]);
+    assert_eq!(focused(&app), vec![ControlId::new("text area", 0)]);
 }
 
 fn lower_is_open(log: &Log) -> bool {
-    is_open(log, "open lower", "shut lower")
+    log.pressed_since("open lower", "shut lower") && !log.holds(&Logged::Pressed("shut both"))
 }
 
 fn upper_is_open(log: &Log) -> bool {
-    is_open(log, "open upper", "shut upper")
-}
-
-fn described_button(name: &'static str, pressed: &'static str) -> View<Logged> {
-    button(name)
-        .named(name)
-        .style(FIELD)
-        .describe(Role::Button, name)
-        .on_press(Logged::Pressed(pressed))
+    log.pressed_since("open upper", "shut upper") && !log.holds(&Logged::Pressed("shut both"))
 }
 
 fn lower_overlay(_: Values) -> View<Logged> {
     column((
         field("lower field"),
-        described_button("to upper", "open upper"),
+        described_button("to upper", "open upper", FIELD),
     ))
     .style(WHOLE_AREA)
 }
 
-const fn has_not_opened_the_upper(log: &Log) -> bool {
-    log.len() < 2
+fn has_not_opened_the_upper(log: &Log) -> bool {
+    !log.holds(&Logged::Pressed("open upper"))
+}
+
+fn button_to_the_upper_disabled_once_it_opened(values: Values) -> View<Logged> {
+    described_button("to upper", "open upper", FIELD)
+        .enabled_from(values.log.map(has_not_opened_the_upper))
+}
+
+fn lower_overlay_whose_button_is_disabled_as_the_upper_opens(values: Values) -> View<Logged> {
+    column((
+        field("lower field"),
+        button_to_the_upper_disabled_once_it_opened(values),
+    ))
+    .style(WHOLE_AREA)
+}
+
+fn lower_overlay_left_with_no_stop_as_the_upper_opens(values: Values) -> View<Logged> {
+    column((button_to_the_upper_disabled_once_it_opened(values),)).style(WHOLE_AREA)
 }
 
 fn lower_overlay_whose_field_goes_as_the_upper_opens(values: Values) -> View<Logged> {
     column((
-        described_button("to upper", "open upper"),
+        described_button("to upper", "open upper", FIELD),
         shown_when(
             values.log.map(has_not_opened_the_upper),
             "lower field shown",
@@ -258,8 +276,8 @@ fn lower_overlay_whose_field_goes_as_the_upper_opens(values: Values) -> View<Log
 fn upper_overlay(_: NoProps) -> View<Logged> {
     column((
         field("upper field"),
-        described_button("both", "shut both"),
-        described_button("lower alone", "shut lower"),
+        described_button("both", "shut both", FIELD),
+        described_button("lower alone", "shut lower", FIELD),
     ))
     .style(WHOLE_AREA)
 }
@@ -272,11 +290,22 @@ fn page_whose_lower_overlay_loses_its_field(values: &Values) -> View<Logged> {
     page_with_two_overlays(values, lower_overlay_whose_field_goes_as_the_upper_opens)
 }
 
+fn page_whose_lower_overlay_s_button_is_disabled(values: &Values) -> View<Logged> {
+    page_with_two_overlays(
+        values,
+        lower_overlay_whose_button_is_disabled_as_the_upper_opens,
+    )
+}
+
+fn page_whose_lower_overlay_is_left_with_no_stop(values: &Values) -> View<Logged> {
+    page_with_two_overlays(values, lower_overlay_left_with_no_stop_as_the_upper_opens)
+}
+
 fn page_with_two_overlays(values: &Values, lower: fn(Values) -> View<Logged>) -> View<Logged> {
     column((
         column((
             field("page field"),
-            described_button("to lower", "open lower"),
+            described_button("to lower", "open lower", FIELD),
         ))
         .named("lower opener")
         .overlay_of_views(
@@ -407,5 +436,67 @@ fn an_overlay_entered_from_a_field_that_went_gives_the_focus_to_the_first_contro
     assert_eq!(in_the_lower, vec![ControlId::new("lower field", 0)]);
     assert_eq!(in_the_upper, vec![ControlId::new("upper field", 0)]);
     assert_eq!(once_the_upper_closed, vec![ControlId::new("to upper", 0)]);
+    assert_eq!(focused(&app), vec![ControlId::new("page field", 0)]);
+}
+
+#[test]
+fn an_overlay_entered_from_a_button_since_disabled_gives_the_focus_to_the_first_control_under_it() {
+    let mut app = started_with_window_focus(page_whose_lower_overlay_s_button_is_disabled);
+    click(&mut app, 10, 10.0, BUTTON_Y);
+    press_key(&mut app, 20, tab());
+    press_key(&mut app, 30, tab());
+    let in_the_lower = focused(&app);
+    press_key(&mut app, 40, Key::Named(NamedKey::Enter));
+    app.draw_frame(frame_at(45));
+    press_key(&mut app, 50, tab());
+    let in_the_upper = focused(&app);
+    click(&mut app, 60, 10.0, OUTSIDE_Y);
+
+    assert_eq!(in_the_lower, vec![ControlId::new("to upper", 0)]);
+    assert_eq!(in_the_upper, vec![ControlId::new("upper field", 0)]);
+    assert_eq!(focused(&app), vec![ControlId::new("lower field", 0)]);
+}
+
+#[test]
+fn closing_an_overlay_over_one_with_no_stop_gives_the_focus_to_no_control_under_that_one() {
+    let mut app = started_with_window_focus(page_whose_lower_overlay_is_left_with_no_stop);
+    click(&mut app, 10, 10.0, FIELD_Y);
+    click(&mut app, 20, 10.0, BUTTON_Y);
+    click(&mut app, 30, 10.0, FIELD_Y);
+    click(&mut app, 40, 10.0, FIELD_Y);
+    let in_the_upper = focused(&app);
+    drained_text_input_requests(&mut app);
+    click(&mut app, 50, 10.0, OUTSIDE_Y);
+
+    assert_eq!(in_the_upper, vec![ControlId::new("upper field", 0)]);
+    assert_eq!(focused(&app), vec![]);
+    assert_eq!(drained_text_input_requests(&mut app), ["stop"]);
+}
+
+#[test]
+fn an_overlay_entered_twice_gives_the_focus_back_to_the_control_it_came_from_the_second_time() {
+    let mut app = started_with_window_focus(page_whose_overlays_lie_over_each_other);
+    for (millis, y) in [
+        (10, FIELD_Y),
+        (20, BUTTON_Y),
+        (30, BUTTON_Y),
+        (40, FIELD_Y),
+        (50, OUTSIDE_Y),
+    ] {
+        click(&mut app, millis, 10.0, y);
+    }
+    let once_closed_first = focused(&app);
+    press_key(&mut app, 60, tab());
+    press_key(&mut app, 70, Key::Named(NamedKey::Enter));
+    app.draw_frame(frame_at(75));
+    click(&mut app, 80, 10.0, FIELD_Y);
+    let in_the_upper_again = focused(&app);
+    click(&mut app, 90, 10.0, OUTSIDE_Y);
+    let once_closed_again = focused(&app);
+    click(&mut app, 100, 10.0, OUTSIDE_Y);
+
+    assert_eq!(once_closed_first, vec![ControlId::new("lower field", 0)]);
+    assert_eq!(in_the_upper_again, vec![ControlId::new("upper field", 0)]);
+    assert_eq!(once_closed_again, vec![ControlId::new("to upper", 0)]);
     assert_eq!(focused(&app), vec![ControlId::new("page field", 0)]);
 }

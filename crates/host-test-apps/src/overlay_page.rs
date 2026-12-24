@@ -7,9 +7,10 @@ use interface_kit::{
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
+use crate::dialog_page::{DialogPageValues, name_words};
 use crate::field_page::finish_words_for;
 use crate::list_page::{ListPageRow, rows_list};
-use crate::menu_page::{WHOLE_AREA, fill_paper, page_button, page_line};
+use crate::menu_page::{MenuPageValues, WHOLE_AREA, fill_paper, page_button, page_line};
 
 mod overlay_panel;
 
@@ -20,6 +21,15 @@ pub const OPEN_OVERLAY_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::ne
 
 /// Where the overlay page's Open With Field button lies.
 pub const OPEN_WITH_FIELD_BUTTON: Rect = Rect::new(Point::new(20.0, 160.0), Size::new(120.0, 28.0));
+
+/// Where the overlay page's Open With Menu button lies.
+pub const OPEN_WITH_MENU_BUTTON: Rect = Rect::new(Point::new(20.0, 264.0), Size::new(120.0, 28.0));
+
+/// Where the menu button "Fruit" lies in the overlay that holds one.
+pub const OVERLAY_MENU_BUTTON: Rect = Rect::new(Point::new(190.0, 210.0), Size::new(80.0, 28.0));
+
+/// Where the button "Rename…" lies in the overlay that holds one.
+pub const OVERLAY_RENAME_BUTTON: Rect = Rect::new(Point::new(278.0, 210.0), Size::new(80.0, 28.0));
 
 /// Where the overlay page's own text field lies.
 pub const PAGE_FIELD: Rect = Rect::new(Point::new(20.0, 230.0), Size::new(120.0, 28.0));
@@ -39,6 +49,8 @@ const OVER_LINE: Point = Point::new(20.0, 88.0);
 const SCROLLED_LINE: Point = Point::new(20.0, 112.0);
 const HANDLE_LINE: Point = Point::new(20.0, 136.0);
 const FIELD_LINE: Point = Point::new(20.0, 200.0);
+const CHOSEN_LINE: Point = Point::new(20.0, 304.0);
+const FRUIT_NAME_LINE: Point = Point::new(20.0, 328.0);
 const LINE_WIDTH: f32 = 150.0;
 const HANDLE_TRAVEL: f64 = 140.0;
 
@@ -58,6 +70,9 @@ pub enum OverlayPanelContents {
     WithoutField,
     /// The same, and the text field "Word" beside its Close button.
     WithField,
+    /// The same with the field, and in place of the handle a menu button "Fruit" and a button "Rename…" that opens a
+    /// dialog.
+    WithFieldMenuAndDialog,
 }
 
 /// Something on the overlay page.
@@ -140,13 +155,18 @@ impl OverlayPageModel {
     }
 }
 
-/// The overlay page's values: whether its overlay is open without its field and with it, the button pressed last, the
-/// one under the mouse, how far its scroll view has scrolled, the goal of its handle's place, its field's text and how
-/// that was last finished.
+/// The menu page's values and the dialog page's, which the overlay page's menu and dialog show and change.
+#[derive(Clone, Copy, Debug)]
+pub struct MenuAndDialogValues {
+    pub menu: MenuPageValues,
+    pub dialog: DialogPageValues,
+}
+
+/// The overlay page's values: the panel its open overlay holds, the button pressed last, the one under the mouse, how
+/// far its scroll view has scrolled, the goal of its handle's place, its field's text and how that was last finished.
 #[derive(Clone, Copy, Debug)]
 pub struct OverlayPageValues {
-    open_without_field: Reactive<bool>,
-    open_with_field: Reactive<bool>,
+    open: Reactive<Option<OverlayPanelContents>>,
     pressed: Reactive<Option<OverlayButton>>,
     over: Reactive<Option<OverlayButton>>,
     scrolled: Reactive<f64>,
@@ -160,14 +180,7 @@ impl OverlayPageValues {
     #[must_use]
     pub fn new(model: &OverlayPageModel) -> Self {
         Self {
-            open_without_field: Reactive::new(
-                "overlay open",
-                model.open == Some(OverlayPanelContents::WithoutField),
-            ),
-            open_with_field: Reactive::new(
-                "overlay with field open",
-                model.open == Some(OverlayPanelContents::WithField),
-            ),
+            open: Reactive::new("overlay open", model.open),
             pressed: Reactive::new("overlay pressed", model.pressed),
             over: Reactive::new("overlay button under the mouse", model.over),
             scrolled: Reactive::new("overlay scrolled", 0.0),
@@ -179,10 +192,7 @@ impl OverlayPageValues {
 
     /// Sets the values to `model`'s.
     pub fn stamp(self, model: &OverlayPageModel) {
-        self.open_without_field
-            .set(model.open == Some(OverlayPanelContents::WithoutField));
-        self.open_with_field
-            .set(model.open == Some(OverlayPanelContents::WithField));
+        self.open.set(model.open);
         self.pressed.set(model.pressed);
         self.over.set(model.over);
         self.handle_goal.set(handle_goal(model.handle_place));
@@ -220,11 +230,25 @@ fn rows_under_panel(
         })
 }
 
+const fn shows(contents: OverlayPanelContents) -> fn(&Option<OverlayPanelContents>) -> bool {
+    match contents {
+        OverlayPanelContents::WithoutField => {
+            |open| matches!(open, Some(OverlayPanelContents::WithoutField))
+        }
+        OverlayPanelContents::WithField => {
+            |open| matches!(open, Some(OverlayPanelContents::WithField))
+        }
+        OverlayPanelContents::WithFieldMenuAndDialog => {
+            |open| matches!(open, Some(OverlayPanelContents::WithFieldMenuAndDialog))
+        }
+    }
+}
+
 fn opening_button(
     name: &'static str,
     label: &'static str,
     place: Rect,
-    open: Reactive<bool>,
+    open: Reactive<Option<OverlayPanelContents>>,
     overlay: OverlayViewsValues,
 ) -> View<ControlsAction> {
     page_button(name, label, place)
@@ -233,7 +257,7 @@ fn opening_button(
             overlay.contents,
         )))
         .overlay_of_views(
-            open,
+            open.map(shows(overlay.contents)),
             "views overlay",
             overlay,
             OverlayOfViews {
@@ -304,13 +328,32 @@ fn page_words(values: OverlayPageValues) -> [View<ControlsAction>; 5] {
     .map(|(name, words, origin)| page_line(name, words, origin, LINE_WIDTH))
 }
 
+fn menu_and_dialog_lines(menu_and_dialog: MenuAndDialogValues) -> [View<ControlsAction>; 2] {
+    let name = menu_and_dialog.dialog.name;
+    let name_line = derived("overlay fruit name words", move || {
+        name.with(|name| name_words(name.as_ref()))
+    });
+    [
+        page_line(
+            "chosen",
+            menu_and_dialog.menu.chosen,
+            CHOSEN_LINE,
+            LINE_WIDTH,
+        ),
+        page_line("fruit name", name_line, FRUIT_NAME_LINE, LINE_WIDTH),
+    ]
+}
+
 /// The overlay page: a text field of its own, a button "Open Overlay" whose overlay holds a panel of views, a button
-/// "Open With Field" whose overlay holds the same panel with a text field in it, five lines of words, the button of the
-/// overlay pressed last, the one under the mouse, how far the overlay's scroll view has scrolled, where its handle
-/// rests and what its text field holds or how that was finished, and a list of `rows`, marked as `marked` says, under
-/// where the overlay's panel lies.
+/// "Open With Field" whose overlay holds the same panel with a text field in it, a button "Open With Menu" whose
+/// overlay holds that panel with a menu button and a button that opens a dialog in place of its handle, which show and
+/// change `menu_and_dialog`, and a list of `rows`, marked as `marked` says, under where the overlay's panel lies. Seven
+/// lines of words say which button of the overlay was pressed last, which one is under the mouse, how far the overlay's
+/// scroll view has scrolled, where its handle rests, what its text field holds or how that was finished, which item of
+/// the menu was chosen last and what the fruit is named.
 pub fn overlay_page(
     values: OverlayPageValues,
+    menu_and_dialog: MenuAndDialogValues,
     rows: Derived<Vec<ListPageRow>>,
     marked: Reactive<Option<u64>>,
 ) -> View<ControlsAction> {
@@ -318,26 +361,35 @@ pub fn overlay_page(
         contents,
         scrolled: values.scrolled,
         handle_goal: values.handle_goal,
+        menu_and_dialog,
     };
     let mut views = vec![
         page_field(),
         rows_under_panel(rows, marked),
         opening_button(
+            "open with menu button",
+            "Open With Menu",
+            OPEN_WITH_MENU_BUTTON,
+            values.open,
+            overlay_holding(OverlayPanelContents::WithFieldMenuAndDialog),
+        ),
+        opening_button(
             "open with field button",
             "Open With Field",
             OPEN_WITH_FIELD_BUTTON,
-            values.open_with_field,
+            values.open,
             overlay_holding(OverlayPanelContents::WithField),
         ),
         opening_button(
             "open overlay button",
             "Open Overlay",
             OPEN_OVERLAY_BUTTON,
-            values.open_without_field,
+            values.open,
             overlay_holding(OverlayPanelContents::WithoutField),
         ),
     ];
     views.extend(page_words(values));
+    views.extend(menu_and_dialog_lines(menu_and_dialog));
     column(views)
         .named("overlay page")
         .style(WHOLE_AREA)

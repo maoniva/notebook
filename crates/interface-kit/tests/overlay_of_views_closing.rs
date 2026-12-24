@@ -1,42 +1,18 @@
-use std::cell::Cell;
-
-use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{App, HostEventKind, HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey};
+use host_contract::{App, HostEventKind, Key, KeyEvent, KeyState, Modifiers, NamedKey};
 use interface_kit::{
-    ControlId, DrawContext, KitApp, Leaf, OverlayOfViews, Placing, Role, Style, View, button,
-    column, leaf,
+    ControlId, KitApp, OverlayOfViews, Placing, Role, Style, View, button, column,
 };
 
 use crate::support::{NoProps, WHOLE_AREA, click, outlines_of_focus_rings};
 use crate::view_tree::logged_app::{
-    BUTTON, Log, Logged, Model, Values, focused, log_view, logged, press_key,
+    BUTTON, Log, Logged, Model, Values, focused, log_view, logged, press_key, slow_to_go,
     started_with_window_focus, tab,
 };
 use crate::view_tree::{at, frame_at};
 
 const fn open_after_every_other_action(log: &Log) -> bool {
     log.len() % 2 == 1
-}
-
-struct NeverStillOnceClosed {
-    closed: Cell<bool>,
-}
-
-impl Leaf<Logged> for NeverStillOnceClosed {
-    fn measure(&self) -> Size {
-        Size::new(0.0, 0.0)
-    }
-
-    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
-
-    fn close(&self, _: HostTime) {
-        self.closed.set(true);
-    }
-
-    fn is_still(&self) -> bool {
-        !self.closed.get()
-    }
 }
 
 fn button_inside() -> View<Logged> {
@@ -55,16 +31,7 @@ fn overlay_with_a_button(_: NoProps) -> View<Logged> {
 }
 
 fn overlay_that_goes_slowly(_: NoProps) -> View<Logged> {
-    column((
-        button_inside(),
-        leaf(
-            "slow",
-            NeverStillOnceClosed {
-                closed: Cell::new(false),
-            },
-        ),
-    ))
-    .style(WHOLE_AREA)
+    column((button_inside(), slow_to_go())).style(WHOLE_AREA)
 }
 
 fn opener(values: &Values, set_up: fn(NoProps) -> View<Logged>) -> View<Logged> {
