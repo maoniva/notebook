@@ -881,9 +881,10 @@ on screen:
 - It is drawn only while its note's text is in view: `text_bottom` below `pin_top` and `text_top` above the bottom
   of the app area.
 
-The margins of a note view are at least 200 each, so two headers are never nearer than 400 and the next header's
-top never binds: a pinned header goes up with its note's last line, and the next arrives riding above its note's
-first. The bound is in the rule so that it holds if the margins ever change. A note whose first or last block is
+At the default note spacing the margins of a note view are at least 200 each, so two headers are never nearer than 400
+and the next header's top never binds: a pinned header goes up with its note's last line, and the next arrives riding
+above its note's first. At a low note spacing it binds where notes lie closer than headers are tall
+(`docs/design/settings.md`, "How an amount becomes pixels"). A note whose first or last block is
 not laid out is far outside the viewport on that side, where the estimated place is enough for the rule.
 
 **A header's lines**, as ticket #128 built them. Two lines of 16, 2 apart, centred in the header's 44, 16 in from

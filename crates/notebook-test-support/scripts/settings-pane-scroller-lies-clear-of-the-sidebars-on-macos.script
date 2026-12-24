@@ -13,7 +13,7 @@ refresh
 press keys for appearance
 wait 400 ms
 refresh
-expect scroller region "settings pane" 868 66 320 400
+expect scroller region "settings pane" 868 66 320 546
 expect scroller region notebook 0 0 1200 800
 expect info sidebar shown 970 0 230 by 800 progress 1
 expect scroller region "note list" 0 78 250 674

@@ -26,13 +26,23 @@ struct ShownControl {
 
 impl NotebookShell {
     /// The height of the notebook view, or `None` until it is open: every note view and note separator, and the
-    /// room kept below the last note for an on-screen keyboard. The new note control adds nothing to it.
+    /// room kept below the last note for an on-screen keyboard or for the new note control, which adds nothing to it
+    /// where the last note's bottom margin holds the control.
     ///
     /// A host sees the frames but not the geometry of the notebook view, so this is how a script sees what room is
     /// kept.
     #[must_use]
     pub fn notebook_height(&self) -> Option<u64> {
         self.view.as_ref().map(NotebookView::notebook_height)
+    }
+
+    pub(super) fn room_below_last_note(&self) -> u32 {
+        let control_room = if self.new_note_control.shown.is_some() {
+            NEW_NOTE_CONTROL_HEIGHT
+        } else {
+            0
+        };
+        self.keyboard_room.max(control_room)
     }
 
     pub(super) fn open_new_note_control(&mut self, state: &HostState) {
@@ -142,9 +152,7 @@ impl NotebookShell {
     fn control_place_on_screen(&self, shift: NotesShift) -> Option<Rect> {
         let view = self.view.as_ref()?;
         let state = self.host_state.as_ref()?;
-        let place_top = view
-            .last_note_view_bottom()
-            .checked_sub(u64::from(NEW_NOTE_CONTROL_HEIGHT))?;
+        let place_top = view.top_of_place_below_last_note(NEW_NOTE_CONTROL_HEIGHT)?;
         let screen_top = view.distance_below_viewport_top(place_top) - i64::from(shift.bounce);
         let height = i32::try_from(NEW_NOTE_CONTROL_HEIGHT).ok()?;
         let viewport_height = i64::from(view.viewport_height());

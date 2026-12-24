@@ -1,6 +1,4 @@
-use notebook_drawing::{
-    NOTE_VIEW_MARGINS, NoteContents, TextLayoutEnvironment, estimated_note_height,
-};
+use notebook_drawing::{NoteContents, TextLayoutEnvironment, estimated_note_height};
 use notebook_store::{FingerprintedTextLayoutEnvironment, NoteSummary};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, ViewportAnchor};
 
@@ -42,8 +40,8 @@ impl NotebookShell {
             .iter()
             .map(|summary| note_entry(summary, environment, saved_heights_hold))
             .collect();
-        let mut view = NotebookView::new(notes, NOTE_VIEW_MARGINS, self.viewport_height());
-        view.set_room_below_last_note(self.keyboard_room);
+        let mut view = NotebookView::new(notes, self.note_view_margins(), self.viewport_height());
+        view.set_room_below_last_note(self.room_below_last_note());
         view.set_laid_out_run(run);
         match notebook
             .viewport_anchor

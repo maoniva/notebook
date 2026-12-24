@@ -128,7 +128,7 @@ impl NotebookShell {
     }
 
     pub(super) fn picture(&self, state: &HostState) -> notebook_drawing::ViewportPicture {
-        crate::environment::picture(state, self.text_column(state))
+        crate::environment::picture(state, self.text_column(state), self.separator_look())
     }
 
     pub(super) fn text_layout_environment(&self, state: &HostState) -> TextLayoutEnvironment {

@@ -1,8 +1,8 @@
 use interface_kit::{SliderAmounts, SliderChange, SliderEvents, View, slider};
 use notebook_model::SettingValue;
 use notebook_settings::{
-    BLOCK_SPACING, FIRST_LINE_INDENT, LINE_HEIGHT, LIST_ITEM_SPACING, Setting, SettingsInEffect,
-    TEXT_SIZE, TEXT_WIDTH,
+    BLOCK_SPACING, FIRST_LINE_INDENT, LINE_HEIGHT, LIST_ITEM_SPACING, NOTE_SEPARATOR_OPACITY,
+    NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Setting, SettingsInEffect, TEXT_SIZE, TEXT_WIDTH,
 };
 use reactive_values::Readable;
 
@@ -139,6 +139,57 @@ pub fn list_item_spacing_slider<A: From<SettingsPaneAction> + 'static>(
     )
 }
 
+pub fn note_spacing_slider<A: From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
+    setting_slider(
+        props,
+        &SettingSlider {
+            setting: &NOTE_SPACING,
+            name: "settings pane note spacing",
+            label: "Note spacing",
+            step: 500,
+            amount: |settings| i64::from(settings.note_spacing),
+            words: percent,
+            changed: |change| set_by_slider(&NOTE_SPACING, change),
+        },
+    )
+}
+
+pub fn note_separator_opacity_slider<A: From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
+    setting_slider(
+        props,
+        &SettingSlider {
+            setting: &NOTE_SEPARATOR_OPACITY,
+            name: "settings pane note separator opacity",
+            label: "Divider opacity",
+            step: 1000,
+            amount: |settings| i64::from(settings.note_separator_opacity),
+            words: tenths,
+            changed: |change| set_by_slider(&NOTE_SEPARATOR_OPACITY, change),
+        },
+    )
+}
+
+pub fn note_separator_width_slider<A: From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
+    setting_slider(
+        props,
+        &SettingSlider {
+            setting: &NOTE_SEPARATOR_WIDTH,
+            name: "settings pane note separator width",
+            label: "Divider width",
+            step: 500,
+            amount: |settings| i64::from(settings.note_separator_width),
+            words: percent,
+            changed: |change| set_by_slider(&NOTE_SEPARATOR_WIDTH, change),
+        },
+    )
+}
+
 fn amounts_of(setting: &Setting, step: i64, default: i64) -> SliderAmounts {
     let range = setting
         .number_range()
@@ -175,4 +226,8 @@ fn hundredths(ten_thousandths: i64) -> String {
 fn tenths(ten_thousandths: i64) -> String {
     let nearest = (ten_thousandths + 500) / 1000;
     format!("{}.{}", nearest / 10, nearest % 10)
+}
+
+fn percent(ten_thousandths: i64) -> String {
+    format!("{}%", (ten_thousandths + 50) / 100)
 }

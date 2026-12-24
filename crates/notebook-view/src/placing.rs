@@ -1,6 +1,7 @@
 use notebook_model::{BlockId, NoteId};
 
-use crate::notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, PlacedBlock};
+use crate::note_view_margins::NoteViewMargins;
+use crate::notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, PlacedBlock};
 
 #[derive(Clone, Debug, Default)]
 pub struct Placed {
@@ -206,9 +207,12 @@ impl Placing<'_> {
             .saturating_sub(top_margin + note_height + bottom_margin);
         let more_above = room_left * u64::from(self.margins.room_above_short_note_percent) / 100;
         NoteViewHeights {
-            top_margin: top_margin + more_above,
+            top_margin: self.margins.spacing.margin(top_margin + more_above),
             note_height,
-            bottom_margin: bottom_margin + room_left - more_above,
+            bottom_margin: self
+                .margins
+                .spacing
+                .margin(bottom_margin + room_left - more_above),
             above_laid_out_blocks,
             found_exact,
         }

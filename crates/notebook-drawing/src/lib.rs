@@ -11,6 +11,7 @@
 mod block_layout;
 mod composing;
 mod estimate;
+mod separator_look;
 mod theme;
 mod type_settings;
 mod viewport;
@@ -20,6 +21,7 @@ pub use composing::{
     ComposingText, ComposingUnderline, composing_underlines, draw_composing_underlines,
 };
 pub use estimate::{NoteContents, estimated_note_height};
+pub use separator_look::SeparatorLook;
 pub use theme::{
     COMPOSING_UNDERLINES, ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH,
     FOUND_WORD_OVERHANG, INFO_SIDEBAR_WIDTHS, KindTypography, LEAST_TEXT_COLUMN_WIDTH,

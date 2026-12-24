@@ -165,7 +165,15 @@ and rounded once, at the end:
 - **Note spacing.** Each margin of a note view is one line of body text at 0, what it is today at 10000, and evenly
   in between: `line + note_spacing / 10000 × (today's margin − line)`, rounded. Today's margin still depends on the
   viewport's height and the note's (`notebook-view`, `NoteViewMargins`). The new note control, the margins' clicks and
-  the info sidebar follow the margins.
+  the info sidebar follow the margins. As built (#704), a change of it alone places the note views again round the
+  viewport anchor and lays nothing out.
+- **Where a margin is too short for what sits in it** (#704), at a low note spacing:
+  - The new note control's place is 64 pixels tall. While the last note's bottom margin is shorter, the notebook view
+    goes on below it by the pixels missing, so the place lies right below the note's last block and never over it.
+    With a finger there is no such place, and the notebook view ends with the margin.
+  - An info sidebar's header, 44 tall, still ends at its note's first line, beside the end of the note before when the
+    gap is shorter. Where notes lie closer than headers are tall, as notes of one line can, a header gives way
+    upwards: it ends where the next note's starts, so none covers another.
 - **The note separator** is drawn at `note_separator_opacity` / 10000 of its colour's opacity, and `40 +
   note_separator_width / 10000 × (text column − 40)` wide, centred in the text column. At an opacity of 0 nothing is
   drawn and its space stays. A section break is drawn as it is today.
@@ -572,7 +580,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height and
   Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
-  spacing. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance
+  spacing. #704 adds the group Between notes, with Note spacing, Divider opacity and Divider width. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance
   alone, with no way to change page.
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on
   every host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter
@@ -585,7 +593,8 @@ The stepper, the switch and the swatch of the November note are not built; the p
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
   percentages.
 - **A slider's step** is 1 pixel for the text size and 10 for the note width, 0.01 for the line height, 0.1 of a line
-  for the spacings and half a width of 0 for the first line indent.
+  for the spacings, half a width of 0 for the first line indent, 5% for the note spacing and the divider width, and 0.1
+  for the divider opacity.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
 - **The appearance preview** (#710): with a finger, the sheet's foot, about a third of its height, holds a notebook

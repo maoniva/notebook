@@ -10,6 +10,7 @@ use crate::library_value::library_value;
 use crate::reset_appearance::reset_appearance;
 use crate::setting_sliders::{
     block_spacing_slider, first_line_indent_slider, line_height_slider, list_item_spacing_slider,
+    note_separator_opacity_slider, note_separator_width_slider, note_spacing_slider,
     text_size_slider, text_width_slider,
 };
 use crate::settings_pane::{SettingsPaneAction, SettingsPaneProps};
@@ -40,6 +41,14 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
                 form_row_across(block_spacing_slider(props)),
                 form_row_across(first_line_indent_slider(props)),
                 form_row_across(list_item_spacing_slider(props)),
+            ),
+        ),
+        form_group(
+            "Between notes",
+            (
+                form_row_across(note_spacing_slider(props)),
+                form_row_across(note_separator_opacity_slider(props)),
+                form_row_across(note_separator_width_slider(props)),
             ),
         ),
         form_row_across(reset_appearance(props)),

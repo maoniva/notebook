@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::whole_pixels_u16;
-use notebook_view::NoteViewMargins;
+use notebook_view::{NoteSpacing, NoteViewMargins};
 use text_layout::{ParagraphStyle, TextColours};
 
 use crate::type_settings::{DEFAULT_LINE_HEIGHT, TypeSettings};
@@ -77,13 +77,16 @@ pub const COMPOSING_UNDERLINES: ComposingUnderlineSizes = ComposingUnderlineSize
     gap_after: 2.0,
 };
 
-/// The least top margin and bottom margin of every note view, the share of a short note's room over them that goes
-/// above it, and the height of the note separators between note views.
+/// The margins of every note view at the default note spacing.
+///
+/// They are the least top margin and bottom margin, the share of a short note's room over them that goes above it, and
+/// the height of the note separators between note views.
 pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     top_margin: 200,
     bottom_margin: 200,
     separator_height: 1,
     room_above_short_note_percent: 40,
+    spacing: NoteSpacing::WIDEST,
 };
 
 /// How much wider than the found word's text, on each side, the fill behind it is drawn, in whole pixels.
@@ -131,8 +134,9 @@ pub const LEAST_WINDOW_HEIGHT: u16 = 360;
 
 /// The height of the new note control's place, the end of the last note view's bottom margin, in whole pixels.
 ///
-/// It is no taller than any note view's bottom margin, so the control always fits there and adds nothing to the
-/// notebook height.
+/// At the default note spacing it is no taller than any note view's bottom margin, so the control fits there and adds
+/// nothing to the notebook height. Where a closer note spacing leaves a shorter margin, the notebook view goes on
+/// below the last note view until the place fits.
 pub const NEW_NOTE_CONTROL_HEIGHT: u32 = 64;
 
 /// How far a finger pulls the notebook view past its end to arm a new note, and how the new note control shows the
@@ -289,6 +293,20 @@ impl Typography {
             caret_width: scale(BASE.caret_width),
             line_break_width: scale(BASE.line_break_width),
         }
+    }
+}
+
+impl TypeSettings {
+    /// A line, which the shares of a line are of, in ten-thousandths of a pixel: body text's line height before it is
+    /// rounded to a whole pixel.
+    #[must_use]
+    pub fn line_in_ten_thousandths(self) -> u32 {
+        let numerator = u64::from(BASE.body.paragraph.line_height)
+            * u64::from(self.text_size)
+            * u64::from(self.line_height)
+            * WHOLE_LINE;
+        let denominator = u64::from(BASE_TEXT_SIZE) * u64::from(DEFAULT_LINE_HEIGHT);
+        u32::try_from((numerator + denominator / 2) / denominator).unwrap_or(u32::MAX)
     }
 }
 

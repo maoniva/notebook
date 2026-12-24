@@ -3,14 +3,16 @@ use std::collections::HashMap;
 use drawing::{Colour, DisplayItem};
 use geometry::{Point, Rect, Size};
 use notebook_drawing::{
-    BlockLayout, FoundWordDrawn, TextLayoutEnvironment, Theme, TypeSettings, ViewportContents,
-    ViewportPicture, ViewportSelection, draw_viewport, draw_viewport_with_moved_blocks,
-    lay_out_block,
+    BlockLayout, FoundWordDrawn, SeparatorLook, TextLayoutEnvironment, Theme, TypeSettings,
+    ViewportContents, ViewportPicture, ViewportSelection, draw_viewport,
+    draw_viewport_with_moved_blocks, lay_out_block,
 };
 use notebook_model::{
     Block, BlockId, Formats, Id, Kind, ListPlace, NoteId, Selection, TextOffset, TextPosition, Time,
 };
-use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView};
+use notebook_view::{
+    LaidOutBlock, LaidOutRun, NoteEntry, NoteSpacing, NoteViewMargins, NotebookView,
+};
 use text_layout::Fonts;
 
 use crate::blocks::{block, block_with_spans};
@@ -27,6 +29,7 @@ const PICTURE: ViewportPicture = ViewportPicture {
     theme: Theme::LIGHT,
     bounce: 0,
     scroller_fraction: 0.0,
+    separator: SeparatorLook::DEFAULT,
 };
 
 enum Drawn {
@@ -85,6 +88,7 @@ fn laid_out_alone(
             bottom_margin: 0,
             separator_height: 1,
             room_above_short_note_percent: 40,
+            spacing: NoteSpacing::WIDEST,
         },
         300,
     );
@@ -349,4 +353,81 @@ fn a_highlight_fills_behind_its_text_in_the_themes_highlight() {
             format!("3 glyphs at 20 0 {INK}")
         ]
     );
+}
+
+fn separator_drawn_at(separator: SeparatorLook, text_width: u16) -> Vec<DisplayItem> {
+    let note = |number: u8| NoteEntry {
+        id: NoteId::new(Id::new(Time::from_unix_millis(0), [number; 10])),
+        block_count: 1,
+        exact_height: Some(100),
+        estimated_height: 100,
+    };
+    let view = NotebookView::new(
+        vec![note(1), note(2)],
+        NoteViewMargins {
+            top_margin: 0,
+            bottom_margin: 0,
+            separator_height: 1,
+            room_above_short_note_percent: 40,
+            spacing: NoteSpacing { line: 0, share: 0 },
+        },
+        300,
+    );
+    let picture = ViewportPicture {
+        separator,
+        text_width,
+        ..PICTURE
+    };
+    draw_viewport(&view, &HashMap::new(), picture, None).items()[1..].to_vec()
+}
+
+const fn separator_line(left: f32, width: f32, alpha: u8) -> DisplayItem {
+    DisplayItem::FillRect {
+        rect: Rect::new(Point::new(left, 100.0), Size::new(width, 1.0)),
+        colour: Colour {
+            red: 226,
+            green: 223,
+            blue: 216,
+            alpha,
+        },
+    }
+}
+
+#[test]
+fn a_note_separator_is_drawn_centred_from_forty_pixels_to_the_width_of_the_text() {
+    let width = |width: u32| SeparatorLook {
+        width,
+        ..SeparatorLook::DEFAULT
+    };
+
+    assert_eq!(
+        separator_drawn_at(SeparatorLook::DEFAULT, 360),
+        [separator_line(20.0, 360.0, 255)]
+    );
+    assert_eq!(
+        separator_drawn_at(width(5000), 360),
+        [separator_line(100.0, 200.0, 255)]
+    );
+    assert_eq!(
+        separator_drawn_at(width(0), 360),
+        [separator_line(180.0, 40.0, 255)]
+    );
+    assert_eq!(
+        separator_drawn_at(width(0), 30),
+        [separator_line(20.0, 30.0, 255)]
+    );
+}
+
+#[test]
+fn a_note_separator_is_drawn_at_its_opacity_and_not_at_all_at_none() {
+    let opacity = |opacity: u32| SeparatorLook {
+        opacity,
+        ..SeparatorLook::DEFAULT
+    };
+
+    assert_eq!(
+        separator_drawn_at(opacity(6000), 360),
+        [separator_line(20.0, 360.0, 153)]
+    );
+    assert_eq!(separator_drawn_at(opacity(0), 360), []);
 }

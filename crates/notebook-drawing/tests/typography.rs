@@ -286,3 +286,20 @@ fn a_fingerprint_is_left_as_it_is_at_the_defaults_and_differs_for_each_setting_c
     fingerprints.dedup();
     assert_eq!(fingerprints.len(), 6);
 }
+
+#[test]
+fn a_line_is_body_texts_line_height_before_it_is_rounded() {
+    assert_eq!(
+        TypeSettings::at_text_size(17).line_in_ten_thousandths(),
+        260_000
+    );
+    assert_eq!(
+        TypeSettings::at_text_size(13).line_in_ten_thousandths(),
+        198_824
+    );
+    let twice_as_tall = TypeSettings {
+        line_height: 30588,
+        ..TypeSettings::at_text_size(17)
+    };
+    assert_eq!(twice_as_tall.line_in_ten_thousandths(), 520_000);
+}

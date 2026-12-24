@@ -1,0 +1,27 @@
+# At a note spacing of 0% each header of the info sidebar still sits just above its note's first line, 44 tall in a gap of
+# 26 + 1 + 26 between two notes, but for the first note's, which stays below the pin top as the header of a note being
+# read does.
+note
+  body "Monday 1"
+  body "Monday 2"
+  body "Monday 3"
+  body "Monday 4"
+note
+  body "Tuesday 1"
+note
+  body "Wednesday 1"
+  body "Wednesday 2"
+host linux desktop
+app area 900 by 600
+launched at 2026-11-22 09:00:00
+setting note_spacing 0
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect block tops 26 60 94 128 215 302 336
+expect group 1 "Note Dates" at 670 54, 230 by 44
+expect group 2 "Note Dates" at 670 171, 230 by 44
+expect group 3 "Note Dates" at 670 258, 230 by 44
+wait 1000 ms
+refresh

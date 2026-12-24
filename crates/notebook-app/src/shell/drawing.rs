@@ -180,8 +180,7 @@ impl NotebookShell {
                 left: 0.0,
                 ..self.text_column(state)
             };
-            self.bounced_picture(state).text_left
-                - crate::environment::picture(state, own_column).text_left
+            self.bounced_picture(state).text_left - own_column.text_left()
         });
         geometry::pixels_from_whole(strip_shift)
     }

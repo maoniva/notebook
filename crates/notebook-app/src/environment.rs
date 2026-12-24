@@ -1,7 +1,7 @@
 use drawing::Colour;
 use geometry::whole_pixels_at_most;
 use host_contract::{Appearance, HostState};
-use notebook_drawing::{SIDE_MARGIN, Theme, ViewportPicture};
+use notebook_drawing::{SIDE_MARGIN, SeparatorLook, Theme, ViewportPicture};
 
 /// The part of the app area the notebook view lays its text in, with the side margin on each side: the whole area
 /// with no sidebars beside it, and the middle part between them with.
@@ -32,7 +32,8 @@ impl TextColumn {
             .clamp(1, self.widest_text)
     }
 
-    fn text_left(self) -> i32 {
+    /// The left edge of the text in the app area, in whole pixels.
+    pub fn text_left(self) -> i32 {
         let centred = f32::from(self.width.saturating_sub(self.text_width())) / 2.0;
         whole_pixels_at_most(self.left + centred)
     }
@@ -42,7 +43,7 @@ pub fn area_width(state: &HostState) -> u16 {
     u16::try_from(whole_pixels_at_most(state.area.size.width)).unwrap_or(0)
 }
 
-pub fn picture(state: &HostState, column: TextColumn) -> ViewportPicture {
+pub fn picture(state: &HostState, column: TextColumn, separator: SeparatorLook) -> ViewportPicture {
     ViewportPicture {
         area: state.area.size,
         text_left: column.text_left(),
@@ -50,6 +51,7 @@ pub fn picture(state: &HostState, column: TextColumn) -> ViewportPicture {
         theme: theme(state),
         bounce: 0,
         scroller_fraction: 0.0,
+        separator,
     }
 }
 
