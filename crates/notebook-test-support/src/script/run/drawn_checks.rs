@@ -47,7 +47,7 @@ impl ScriptRun {
                 said(expected)
             ));
         };
-        let appearance = self.host.state().preferences.appearance;
+        let appearance = self.appearance_drawn_in();
         let ink = themes(appearance).0.ink;
         let caret_width =
             f32::from(Typography::at_text_size(self.host.app().text_size()).caret_width);

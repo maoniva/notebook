@@ -8,7 +8,7 @@ use taffy::prelude::length;
 
 use crate::describing::{ControlDescriptions, ControlId};
 use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, child_path};
-use crate::view_tree::leaf::Leaf;
+use crate::view_tree::leaf::{Leaf, is_same_leaf};
 use crate::view_tree::node::{
     KeyboardAndWindowFocus, Layouts, Mounting, Node, ParentPlace, compute_layout,
 };
@@ -208,6 +208,29 @@ impl<A: Clone + 'static> Node<A> {
                 mounted.visit_overlays(visit);
             }
         }
+    }
+
+    /// Whether an overlay that holds `leaf` closes at the next layout, since the value that shows it turned false.
+    pub fn closes_an_overlay_holding(&self, leaf: &Rc<dyn Leaf<A>>) -> bool {
+        let mut closes = false;
+        self.visit_overlays(&mut |overlay| {
+            closes = closes
+                || (!overlay.opening.shown_when.shown.get()
+                    && overlay.open().is_some_and(|open| open.holds_leaf(leaf)));
+        });
+        closes
+    }
+
+    fn holds_leaf(&self, leaf: &Rc<dyn Leaf<A>>) -> bool {
+        self.leaf
+            .as_ref()
+            .is_some_and(|own| is_same_leaf(own, leaf))
+            || self.children.iter().any(|child| child.holds_leaf(leaf))
+            || self
+                .overlays
+                .iter()
+                .filter_map(NodeOverlay::open)
+                .any(|open| open.holds_leaf(leaf))
     }
 
     /// The action that closes the topmost open overlay, when it is made of views and names one.

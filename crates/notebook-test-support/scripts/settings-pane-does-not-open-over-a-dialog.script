@@ -1,0 +1,27 @@
+# While a dialog asks something, "Appearance…" in the Mac's application menu opens no settings pane, over the dialog or
+# once it has closed.
+notebook "Journal"
+note
+  body "Monday"
+host macos desktop
+app area 1200 by 800
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+click menu button "Journal"
+click menu item "New Notebook…"
+refresh
+expect dialog "New Notebook" is modal
+choose menu bar item "Appearance…"
+wait 400 ms
+refresh
+expect dialog "New Notebook" is modal
+expect no dialog "Appearance"
+press key escape
+wait 400 ms
+refresh
+expect no dialog "New Notebook"
+expect no dialog "Appearance"

@@ -4,13 +4,13 @@ use drawing::{FrameRenderer, FrameSize};
 use drawing_skia::{Image, ProcessorRenderer};
 use geometry::{Insets, Point, Scale, Size, Vector};
 use host_contract::{
-    AppArea, Appearance, EventOutcome, Haptics, HostAbilities, HostEventKind, HostRequest,
-    HostState, HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle, ModifierKey,
-    Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
-    PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling,
-    ServiceFailure, ServiceRequest, ServiceResult,
+    AppArea, Appearance, AppearanceAsked, EventOutcome, Haptics, HostAbilities, HostEventKind,
+    HostRequest, HostState, HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle,
+    ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind,
+    PointerPhase, PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase,
+    Scrolling, ServiceFailure, ServiceRequest, ServiceResult,
 };
-use host_linux::{KeyPress, SurfaceSize, WheelDelta, WindowHost};
+use host_linux::{KeyPress, SurfaceSize, WheelDelta, WindowChange, WindowHost};
 
 use host_test_apps::RecordingApp;
 
@@ -478,6 +478,29 @@ fn a_button_pressed_and_released_reaches_the_app_at_the_pointer() {
             Some(PointerButton::Primary)
         )
     );
+}
+
+#[test]
+fn the_appearance_the_app_asks_for_is_a_change_the_window_makes_once() {
+    for (asked, drawn_in) in [
+        (AppearanceAsked::Always(Appearance::Dark), Appearance::Dark),
+        (AppearanceAsked::PlatformsOwn, Appearance::Light),
+    ] {
+        let mut host = WindowHost::new(
+            RecordingApp::responding(move |kind| match kind {
+                HostEventKind::Started(_) => vec![HostRequest::SetAppearance(asked)],
+                _ => Vec::new(),
+            }),
+            AT_SCALE_TWO,
+            AT_START,
+        );
+
+        assert_eq!(
+            host.take_window_changes(),
+            [WindowChange::Appearance(drawn_in)]
+        );
+        assert_eq!(host.take_window_changes(), []);
+    }
 }
 
 #[test]

@@ -137,6 +137,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-toolbar` | The toolbar, built from the interface kit's views, whose presses send actions | Another part's state |
 | `notebook-notes-sidebar` | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the interface kit's views, whose presses send actions (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
 | `notebook-info-sidebar` | What the info sidebar shows, as views: where each note's header sits beside its note, and the header's lines (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
+| `notebook-settings-pane` | The settings pane's set-up function: its page, groups and rows, built from the kit's views, and the actions they send (`docs/design/settings.md`, "The settings pane") | Another part's state, and where the pane lies |
 | `notebook-app` | Puts the parts together as the kit's app: the root's set-up, the stamping of the interface model, the handling of news about the app, the notebook view's leaf, and the shell, which turns input into actions, applies them, and carries out the edits and asks they give back. With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing` for its tests, it times drawing the notebook view inside each stamp, making the menu bar, the shell's steps of a frame's advance, and the shell's steps of typing over a range, reading the selection, waiting for storage and applying the typed text, and the kit times each of the toolbar's views that a pass of the layout or drawing visits (rule 29). The only crate that sees all of them. | Platform calls |
 | `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
 | `notebook-sync-contract` | The sync contract: the messages between the app and whatever syncs it, the sync status, the key store requests, and the app's end, `SyncEngine`, over a `SyncEngineLink` (ADR 0019). Not a crate of the engine. | Behaviour, an engine's types, the host contract |
@@ -172,7 +173,7 @@ A crate depends only on crates in a lower layer.
 ```
 6  notebook-desktop    notebook-ios         notebook-ios-scenarios    notebook-ios-measuring    notebook-script-driver    xtask
 5  notebook-app
-4  notebook-toolbar    notebook-notes-sidebar    notebook-info-sidebar
+4  notebook-toolbar    notebook-notes-sidebar    notebook-info-sidebar    notebook-settings-pane
 3  notebook-editor     notebook-drawing     interface-kit    notebook-sync
 2  notebook-library    notebook-view        text-layout     host-contract    notebook-sync-contract
 1  notebook-editing    notebook-settings    notebook-store       notebook-merge    drawing
@@ -348,7 +349,7 @@ the sync engine.
     the words, at least 3 of them, in any case and spacing, are inside one cell of a row of that file's tables; a reason that names words no row holds
     fails too. Other words for putting something off are left to review (`docs/not-yet.md`).
 27. Screen code keeps a handle only in its own scope's closures, its props and its children, and screen code is
-    functions (ADR 0021). Screen code is the crates `layers.toml` lists under `screen-crates`: the three screen
+    functions (ADR 0021). Screen code is the crates `layers.toml` lists under `screen-crates`: the four screen
     crates, `notebook-app` and `host-test-apps`. The check `handle-escapes` reads the written types of their `src/`
     and fails on a handle (`Reactive`, `Derived`, `Worker` or `Mapped`) inside `RefCell`, `Cell`, `OnceCell`,
     `OnceLock`, `LazyLock`, `Rc`, `Arc`, `Weak`, `Mutex`, `RwLock`, a collection, an array, a slice or another handle,
@@ -366,7 +367,7 @@ the sync engine.
     import, a handle inside a type of the crate's own held in a holder, and a holder in a return type are not seen
     (`docs/not-yet.md`).
 28. The crates on the interface thread do no blocking work. A crate `layers.toml` lists under `no-blocking-work`,
-    `reactive-values`, `part-timing`, `interface-kit` and the three screen crates, depends on no crate under `blocking-work`,
+    `reactive-values`, `part-timing`, `interface-kit` and the four screen crates, depends on no crate under `blocking-work`,
     `notebook-store`, `notebook-store-sqlite`, `notebook-library` and `notebook-sync-net`, directly or through
     another crate, in its tests too; and its `src/` names no `std::fs`, `std::net`, `unix::fs`, `unix::net` or `thread::sleep`,
     following a renamed or glob import of `std` or `std::thread`. Such work goes

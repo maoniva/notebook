@@ -67,7 +67,7 @@ pub struct TestHost<A: App> {
     key_store_requests: Vec<(RequestId, ServiceRequest)>,
     window_size: WindowSizing,
     state_before_full_screen: Option<HostState>,
-    menu_bar: Vec<host_contract::MenuBarMenu>,
+    menu_bar: host_contract::MenuBar,
     fingers_passed_on: Option<bool>,
     fingers_at: Point,
 }
@@ -107,7 +107,7 @@ impl<A: App> TestHost<A> {
             key_store_requests: Vec::new(),
             window_size: WindowSizing::default(),
             state_before_full_screen: None,
-            menu_bar: Vec::new(),
+            menu_bar: host_contract::MenuBar::default(),
             fingers_passed_on: None,
             fingers_at: Point::new(0.0, 0.0),
         };
@@ -471,11 +471,11 @@ impl<A: App> TestHost<A> {
                 !self.changing_document,
                 "the app reported a change made through the text input document back with Changed({changes:?})"
             ),
-            HostRequest::PointerShape(_) => {}
+            HostRequest::PointerShape(_) | HostRequest::SetAppearance(_) => {}
             HostRequest::SetWindowChromeOpacity(opacity) => check_window_chrome_opacity(*opacity),
             HostRequest::SetMinimumWindowSize(size) => self.keep_least_window_size(*size),
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
-            HostRequest::SetMenuBar(menus) => self.menu_bar.clone_from(menus),
+            HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
         }
     }

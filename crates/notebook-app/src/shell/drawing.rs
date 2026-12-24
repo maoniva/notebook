@@ -262,7 +262,7 @@ impl NotebookShell {
             self.model.window_focused()
                 && self.model.notebook_view_focused()
                 && !self.list_drag.dragging.moves_blocks()
-                && !self.dialog_shows()
+                && !self.dialog_or_settings_pane_shows()
         })
     }
 

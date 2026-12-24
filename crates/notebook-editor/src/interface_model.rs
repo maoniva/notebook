@@ -29,7 +29,9 @@ mod platform_selection_drag;
 mod read_first;
 mod search;
 mod setting_changes;
+mod settings_pane;
 mod sidebars;
+mod toolbar;
 mod typed_list_markers;
 mod typing;
 mod undo_step_ends;
@@ -46,7 +48,9 @@ pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use platform_selection_drag::PlatformSelectionDrag;
 pub use read_first::{BlockInNote, ReadFirst};
 pub use search::SearchHitPlace;
+pub use settings_pane::SettingsPaneShowing;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
+pub use toolbar::ToolbarShowing;
 pub use window_focus::WindowFocus;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
@@ -73,6 +77,7 @@ pub struct InterfaceModel {
     note_list_shows: NoteListShows,
     chrome: ChromeShowing,
     search_text: String,
+    settings_pane: SettingsPaneShowing,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
@@ -82,16 +87,6 @@ pub struct TypingFormat {
     pub caret: Selection,
     /// The formats.
     pub formats: Formats,
-}
-
-/// Whether the toolbar shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum ToolbarShowing {
-    /// It does not show.
-    #[default]
-    Hidden,
-    /// It floats beside the selection.
-    Shown,
 }
 
 /// Something the interface asks the app to do: a named action, or one that carries what input made.
@@ -220,6 +215,9 @@ pub enum Action {
         /// The written day, as days since the Unix epoch, or `None` to clear it.
         day: Option<i32>,
     },
+    /// Closes the settings pane, as Escape, Done, a press outside it and a drag that lets it go do. It is taken only
+    /// while the pane is open.
+    CloseSettingsPane,
     /// Sets a holder's value of a setting, as a row of the settings pane does. A change not settled, such as each move
     /// of a slider's drag, is read at once and saved only by the settled one that ends it. No change is an undo step.
     SetSetting {
@@ -232,6 +230,9 @@ pub enum Action {
         /// Whether the change is saved.
         settled: bool,
     },
+    /// Clears the library's value of every setting of the settings pane's Appearance page, as Reset Appearance does once
+    /// it is confirmed.
+    ResetAppearance,
     /// Clears a holder's value of a setting, so that the next step of the lookup gives it.
     ClearSetting {
         /// What the value belonged to.
@@ -313,6 +314,7 @@ impl InterfaceModel {
             note_list_shows: NoteListShows::Notes,
             chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
             search_text: String::new(),
+            settings_pane: SettingsPaneShowing::Closed,
         }
     }
 
@@ -341,12 +343,6 @@ impl InterfaceModel {
     #[must_use]
     pub const fn composition(&self) -> Option<&Composition> {
         self.composition.as_ref()
-    }
-
-    /// Whether the toolbar shows.
-    #[must_use]
-    pub const fn toolbar(&self) -> ToolbarShowing {
-        self.toolbar
     }
 
     /// The list item a list drag lifted, until it drops or goes back.
@@ -445,10 +441,8 @@ impl InterfaceModel {
             Action::FinishComposing => changed.finish_composition(&mut applying)?,
             Action::PasteArrived(pasted) => changed.put_pasted(pasted, &mut applying)?,
             Action::CutWritten(cut) => changed.delete_cut(cut, &mut applying)?,
-            Action::EditMenuWanted { after_tap_in_place } => {
-                changed.edit_menu_wanted(after_tap_in_place)
-            }
-            Action::StartPlatformSelectionDrag
+            Action::EditMenuWanted { .. }
+            | Action::StartPlatformSelectionDrag
             | Action::EndPlatformSelectionDrag
             | Action::StartKeyboardCaretFloat
             | Action::EndKeyboardCaretFloat => changed.apply_platform_gesture(&action),
@@ -458,7 +452,9 @@ impl InterfaceModel {
             Action::Search(text) => changed.search(text),
             Action::OpenSearchHit(found) => changed.open_search_hit(found, &mut applying)?,
             Action::SetWrittenDay { note, day } => written_day::set(note, day, &mut applying),
+            Action::CloseSettingsPane => changed.close_settings_pane(),
             setting @ (Action::SetSetting { .. }
+            | Action::ResetAppearance
             | Action::ClearSetting { .. }
             | Action::KeepSettingOnThisDevice { .. }) => {
                 setting_changes::give_setting_change(setting, &mut applying)
@@ -474,11 +470,6 @@ impl InterfaceModel {
         changed.remove_blank_note_left(self.selection(), &mut applying);
         *self = changed;
         Ok(applying.finish(taken))
-    }
-
-    const fn set_toolbar(&mut self, toolbar: ToolbarShowing) -> bool {
-        self.toolbar = toolbar;
-        true
     }
 
     const fn set_selection(&mut self, selection: Selection) {

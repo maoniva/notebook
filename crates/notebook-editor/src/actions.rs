@@ -90,6 +90,8 @@ pub enum NamedAction {
     ShowRecentlyDeleted,
     /// Shows the notebook's notes in the note list again, in place of Recently Deleted.
     ShowNotes,
+    /// Opens the settings pane, or closes it when it is open.
+    ToggleSettingsPane,
 }
 
 /// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].

@@ -61,6 +61,7 @@ impl SidebarValues {
             look: self.notes_sidebar,
             pressed: |button| match button {
                 NotesSidebarButton::NewNote => AppNews::NewNoteInHeader,
+                NotesSidebarButton::Appearance => AppNews::AppearanceInHeader,
                 NotesSidebarButton::NoteOrder => AppNews::NoteOrderInHeader,
                 NotesSidebarButton::NotebookSwitcher => AppNews::NotebookSwitcherPressed,
             },

@@ -50,7 +50,7 @@ impl ScriptRun {
                 "expected {what} drawn, but no frame has been drawn"
             ));
         };
-        let colour = fill_colour(fill, self.host.state().preferences.appearance);
+        let colour = fill_colour(fill, self.appearance_drawn_in());
         let drawn = fills_of(&drawn_items(frame), colour);
         if drawn == expected {
             return Ok(());

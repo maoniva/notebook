@@ -404,7 +404,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.want_frame();
         }
         self.stamp();
-        self.let_go_of_release_press_on_a_view_that_lets_go();
+        self.let_go_of_presses_on_views_that_go(event.time);
         if !nothing_took_it || self.changed_a_value_or_the_focus_since(&before) {
             time_step(SHOW_FOCUS, || self.show_focus());
         }

@@ -27,7 +27,7 @@ impl ScriptRun {
                 described,
                 name,
                 self.host.last_frame(),
-                self.host.state().preferences.appearance,
+                self.appearance_drawn_in(),
             ),
             DescribedStep::ExpectFocusNotDrawn(name) => {
                 check_focus_not_drawn(described, name, self.host.last_frame())

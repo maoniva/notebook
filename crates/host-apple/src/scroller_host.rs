@@ -410,7 +410,8 @@ impl<A: App> ScrollerHost<A> {
                     });
                 }
                 HostRequest::SetWindowChromeOpacity(opacity) => self.platform.fade_chrome(opacity),
-                HostRequest::SetMenuBar(menus) => self.platform.set_menu_bar(menus),
+                HostRequest::SetAppearance(appearance) => self.platform.set_appearance(appearance),
+                HostRequest::SetMenuBar(menu_bar) => self.platform.set_menu_bar(menu_bar),
             }
         }
     }

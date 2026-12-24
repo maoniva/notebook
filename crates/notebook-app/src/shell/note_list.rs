@@ -287,6 +287,16 @@ impl NotebookShell {
         self.keep_note_list_in_place(time);
     }
 
+    /// Opens the settings pane, or closes it, as a press of the Appearance button in the notes sidebar's header, which
+    /// its views sent, does.
+    pub fn press_appearance_in_header(&mut self) {
+        self.end_composition_for_own_change();
+        let _ = self.run_action(
+            notebook_editor::NamedAction::ToggleSettingsPane,
+            self.last_event_time,
+        );
+    }
+
     /// Opens the note order menu, as a press of its button in the notes sidebar's header, which its views sent, does.
     pub fn press_note_order_in_header(&mut self) {
         self.open_note_order_menu(false);

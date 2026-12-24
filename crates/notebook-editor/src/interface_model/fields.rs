@@ -2,7 +2,7 @@ use notebook_model::{BlockId, NoteOrder, NotebookId};
 
 use super::{
     ChromeShowing, Composition, DatesRead, InterfaceModel, NoteListShows, OpenSidebars,
-    PlatformSelectionDrag, SidebarArrangement, ToolbarShowing, TypingFormat,
+    PlatformSelectionDrag, SettingsPaneShowing, SidebarArrangement, ToolbarShowing, TypingFormat,
 };
 use crate::caret_movement::SelectionWithCaretGoal;
 
@@ -28,6 +28,7 @@ impl InterfaceModel {
             note_list_shows,
             chrome,
             search_text,
+            settings_pane,
         } = self;
         InterfaceFields {
             selection,
@@ -47,6 +48,7 @@ impl InterfaceModel {
             note_list_shows,
             chrome,
             search_text,
+            settings_pane,
         }
     }
 }
@@ -63,7 +65,7 @@ pub struct InterfaceFields<'a> {
     pub typing_format: &'a Option<TypingFormat>,
     /// An input method's composing text.
     pub composition: &'a Option<Composition>,
-    /// Whether the toolbar shows.
+    /// Whether the toolbar shows while the settings pane is closed.
     pub toolbar: &'a ToolbarShowing,
     /// The list item a list drag lifted.
     pub dragged_list_item: &'a Option<BlockId>,
@@ -91,4 +93,6 @@ pub struct InterfaceFields<'a> {
     pub chrome: &'a ChromeShowing,
     /// What the note list is searched for.
     pub search_text: &'a String,
+    /// Whether the settings pane is open.
+    pub settings_pane: &'a SettingsPaneShowing,
 }

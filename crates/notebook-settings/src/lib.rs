@@ -18,7 +18,9 @@ pub use declared::{
     NOTE_DATE_SIZE, NOTE_DATE_SPACE_BELOW, NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH,
     NOTE_SPACING, Reach, Setting, TEXT_SIZE, TEXT_WIDTH, appearance_setting_named,
 };
-pub use in_effect::{AppearanceMode, Font, NoteDateShown, SettingsInEffect};
+pub use in_effect::{
+    APPEARANCE_MODE_CHOICES, AppearanceMode, Font, NoteDateShown, SettingsInEffect,
+};
 pub use notebook_model::{
     DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder,
     StoredSettings, SyncedSettingRow,

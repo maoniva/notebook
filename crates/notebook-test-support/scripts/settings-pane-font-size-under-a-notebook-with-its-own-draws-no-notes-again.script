@@ -1,0 +1,25 @@
+# The settings pane shows and changes the library's font size while the current notebook holds one of its own, so the
+# notebook view, which the change does not reach, is not drawn again.
+notebook "Journal"
+note
+  body ""
+host linux desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+setting text_size of notebook "Journal" 24
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect text size 24
+expect slider "Font size" reads "17"
+press slider "Font size"
+refresh
+expect slider "Font size" reads "21"
+expect text size 24
+expect drawn again settings pane text size, settings pane reset appearance
+release on slider "Font size"
+expect library setting text_size 21
+wait 1000 ms
+refresh

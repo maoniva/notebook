@@ -211,7 +211,7 @@ and over them, and 24 in one, when no view of the platform's was placed.
 
 - **A long notebook name's chevron lay under the note order button**, as s25's screenshot of the notes sidebar shows.
   The name is now cut to end before the button
-  (`long-notebook-name-on-the-strip-stops-before-the-note-order-button`); s24 to s26 ran again at `32afc962`, which
+  (`long-notebook-name-on-the-strip-stops-before-the-appearance-button`); s24 to s26 ran again at `32afc962`, which
   holds the fix, as expected.
 
 ## After the polish spec's undo steps and typed lists, 20 December 2026

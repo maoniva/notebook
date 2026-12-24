@@ -361,7 +361,7 @@ impl HostScrollView {
         view: ViewSize,
         now: HostTime,
     ) -> Option<()> {
-        let appearance = self.appearance();
+        let appearance = self.platforms_own_appearance();
         match (running.host.as_mut(), running.waiting_app.take()) {
             (Some(host), _) => {
                 host.resize(view, now);

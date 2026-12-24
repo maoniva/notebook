@@ -73,6 +73,7 @@ const OPENING_BRACKET: KeyChord = KeyChord::letter('[');
 const EQUALS: KeyChord = KeyChord::letter('=');
 const PLUS: KeyChord = KeyChord::letter('+');
 const MINUS: KeyChord = KeyChord::letter('-');
+const COMMA: KeyChord = KeyChord::letter(',');
 const UNDERSCORE: KeyChord = KeyChord::letter('_');
 
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
@@ -407,4 +408,10 @@ pub const ACTIONS: &[ActionRow] = &[
         &[],
     ),
     row(NamedAction::ShowNotes, "show notes", &[], &[]),
+    row(
+        NamedAction::ToggleSettingsPane,
+        "appearance",
+        &[control(COMMA)],
+        &[command(COMMA)],
+    ),
 ];

@@ -69,8 +69,8 @@ pub use interface_model::{
     Action, Applied, Ask, BlockInNote, ChromeLevel, ChromeRegion, ChromeRegionSight, ChromeShowing,
     Composition, ContentChange, DatesRead, InterfaceFields, InterfaceModel, LoadedNotebook,
     NamedActionReads, NoteBlockCount, NoteListShows, OpenSidebars, PasteStyle, Pasted,
-    PlatformSelectionDrag, ReadFirst, SearchHitPlace, SidebarArrangement, StepPatch,
-    TextInputChange, TextRange, ToolbarShowing, TypingFormat, WindowFocus,
+    PlatformSelectionDrag, ReadFirst, SearchHitPlace, SettingsPaneShowing, SidebarArrangement,
+    StepPatch, TextInputChange, TextRange, ToolbarShowing, TypingFormat, WindowFocus,
 };
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};

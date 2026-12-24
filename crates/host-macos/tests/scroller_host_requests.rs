@@ -6,9 +6,10 @@ use std::rc::Rc;
 
 use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
-    Appearance, ClipboardContent, ClipboardRepresentation, HostEventKind, HostRequest, HostTime,
-    MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu, PointerShape, Preferences,
-    RequestId, ScreenPosition, ServiceFailure, ServiceRequest, ServiceResult, WindowPlace,
+    Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, HostEventKind,
+    HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu,
+    PointerShape, Preferences, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
+    ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
 use host_shared::{PlatformClipboard, PlatformHaptics};
@@ -217,6 +218,25 @@ fn the_app_is_woken_once_when_the_last_time_it_asked_for_has_come() {
 }
 
 #[test]
+fn the_last_appearance_asked_for_is_handed_over_once_and_the_platforms_own_goes_on_being_reported()
+{
+    let mut host = asking(|kind| match kind {
+        HostEventKind::Started(_) => vec![
+            HostRequest::SetAppearance(AppearanceAsked::PlatformsOwn),
+            HostRequest::SetAppearance(AppearanceAsked::Always(Appearance::Dark)),
+        ],
+        _ => Vec::new(),
+    });
+
+    assert_eq!(
+        host.take_appearance(),
+        Some(AppearanceAsked::Always(Appearance::Dark))
+    );
+    assert_eq!(host.take_appearance(), None);
+    assert_eq!(host.state().preferences.appearance, Appearance::Light);
+}
+
+#[test]
 fn the_last_pointer_shape_asked_for_is_handed_over_once() {
     let mut host = asking(|kind| match kind {
         HostEventKind::Started(_) => vec![
@@ -295,17 +315,21 @@ impl PlatformClipboard for SharedWithOtherApps {
     }
 }
 
-fn item_for(action: &str, enabled: MenuBarItemEnabled) -> MenuBarEntry {
-    MenuBarEntry::Item(MenuBarItem {
+fn item_named(action: &str, enabled: MenuBarItemEnabled) -> MenuBarItem {
+    MenuBarItem {
         label: action.to_owned(),
         key: None,
         action: action.to_owned(),
         enabled,
-    })
+    }
 }
 
-fn menu_bar_with_an_edit_menu() -> Vec<MenuBarMenu> {
-    vec![MenuBarMenu {
+fn item_for(action: &str, enabled: MenuBarItemEnabled) -> MenuBarEntry {
+    MenuBarEntry::Item(item_named(action, enabled))
+}
+
+fn menu_bar_with_an_edit_menu() -> MenuBar {
+    let menus = vec![MenuBarMenu {
         title: "Edit".to_owned(),
         entries: vec![
             item_for("undo", MenuBarItemEnabled::Never),
@@ -318,7 +342,11 @@ fn menu_bar_with_an_edit_menu() -> Vec<MenuBarMenu> {
             ),
             item_for("find", MenuBarItemEnabled::Always),
         ],
-    }]
+    }];
+    MenuBar {
+        application_menu: vec![item_named("appearance", MenuBarItemEnabled::Always)],
+        menus,
+    }
 }
 
 fn host_with_an_edit_menu_in_the_menu_bar() -> ScrollerHost<RecordingApp> {
@@ -334,7 +362,7 @@ fn a_paste_s_item_is_enabled_once_another_app_fills_an_empty_clipboard_with_no_w
     let mut another_app = SharedWithOtherApps::default();
     host.use_clipboard(Box::new(another_app.clone()));
     let enabled = |host: &mut ScrollerHost<RecordingApp>| {
-        ["undo", "paste", "find", "named by no item"]
+        ["appearance", "undo", "paste", "find", "named by no item"]
             .map(|action| host.menu_bar_item_is_enabled(action))
     };
 
@@ -346,8 +374,8 @@ fn a_paste_s_item_is_enabled_once_another_app_fills_an_empty_clipboard_with_no_w
         .expect("the clipboard takes it");
     let once_filled = enabled(&mut host);
 
-    assert_eq!(while_empty, [false, false, true, false]);
-    assert_eq!(once_filled, [false, true, true, false]);
+    assert_eq!(while_empty, [true, false, false, true, false]);
+    assert_eq!(once_filled, [true, false, true, true, false]);
     assert_eq!(host.app().event_kinds().len(), 1);
 }
 
@@ -355,8 +383,9 @@ fn a_paste_s_item_is_enabled_once_another_app_fills_an_empty_clipboard_with_no_w
 fn the_menu_bar_is_handed_over_once_for_each_time_the_app_sets_it() {
     let mut host = host_with_an_edit_menu_in_the_menu_bar();
 
-    let titles_and_labels = host.take_menu_bar().map(|menus| {
-        menus
+    let titles_and_labels = host.take_menu_bar().map(|menu_bar| {
+        menu_bar
+            .menus
             .iter()
             .map(|menu| {
                 let labels: Vec<String> = menu.items().map(|item| item.label.clone()).collect();

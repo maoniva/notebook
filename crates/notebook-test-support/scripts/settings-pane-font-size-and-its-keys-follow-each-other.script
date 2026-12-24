@@ -1,0 +1,48 @@
+# The settings pane's font size slider sets the library's text size as it is dragged, and the keys for a larger, a
+# smaller and the default text size, which work while the pane is open, move the slider. The block at the viewport
+# anchor stays where it is on screen throughout.
+library small
+host linux desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+click at 350 300
+refresh
+scroll 20 lines up
+wait 1000 ms
+refresh
+expect viewport anchor at note 3 block 5, -1 pixels below the viewport top
+
+press keys for appearance
+wait 400 ms
+refresh
+expect slider "Font size" reads "17"
+press keys for larger text size
+refresh
+expect text size 18
+expect slider "Font size" reads "18"
+press keys for smaller text size
+press keys for smaller text size
+refresh
+expect text size 16
+expect slider "Font size" reads "16"
+expect viewport anchor at note 3 block 5, -1 pixels below the viewport top
+
+press slider "Font size"
+refresh
+expect text size 21
+expect slider "Font size" reads "21"
+move pointer to 690 200
+refresh
+expect text size 32
+expect slider "Font size" reads "32"
+release at 690 200
+refresh
+expect viewport anchor at note 3 block 5, -1 pixels below the viewport top
+expect library setting text_size 32
+
+press keys for default text size
+refresh
+expect text size 17
+expect slider "Font size" reads "17"
