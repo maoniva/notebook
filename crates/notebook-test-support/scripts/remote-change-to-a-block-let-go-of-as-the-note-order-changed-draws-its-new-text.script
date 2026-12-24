@@ -1,0 +1,188 @@
+# Changing the note order lets go of blocks far from the one being read. When another device then changes one of them, its
+# new text is what counts: the note is as high as it was, for a block still one line high, and shows the new text when it
+# is scrolled to.
+devices A B
+note modified at 2026-01-02 09:00:00
+  body "Middle 1"
+  body "Middle 2"
+  body "Middle 3"
+note modified at 2026-01-03 09:00:00
+  body "Long 1"
+  body "Long 2"
+  body "Long 3"
+  body "Long 4"
+  body "Long 5"
+  body "Long 6"
+  body "Long 7"
+  body "Long 8"
+  body "Long 9"
+  body "Long 10"
+  body "Long 11"
+  body "Long 12"
+  body "Long 13"
+  body "Long 14"
+  body "Long 15"
+  body "Long 16"
+  body "Long 17"
+  body "Long 18"
+  body "Long 19"
+  body "Long 20"
+  body "Long 21"
+  body "Long 22"
+  body "Long 23"
+  body "Long 24"
+  body "Long 25"
+  body "Long 26"
+  body "Long 27"
+  body "Long 28"
+  body "Long 29"
+  body "Long 30"
+  body "Long 31"
+  body "Long 32"
+  body "Long 33"
+  body "Long 34"
+  body "Long 35"
+  body "Long 36"
+  body "Long 37"
+  body "Long 38"
+  body "Long 39"
+  body "Long 40"
+  body "Long 41"
+  body "Long 42"
+  body "Long 43"
+  body "Long 44"
+  body "Long 45"
+  body "Long 46"
+  body "Long 47"
+  body "Long 48"
+  body "Long 49"
+  body "Long 50"
+  body "Long 51"
+  body "Long 52"
+  body "Long 53"
+  body "Long 54"
+  body "Long 55"
+  body "Long 56"
+  body "Long 57"
+  body "Long 58"
+  body "Long 59"
+  body "Long 60"
+  body "Long 61"
+  body "Long 62"
+  body "Long 63"
+  body "Long 64"
+  body "Long 65"
+  body "Long 66"
+  body "Long 67"
+  body "Long 68"
+  body "Long 69"
+  body "Long 70"
+  body "Long 71"
+  body "Long 72"
+  body "Long 73"
+  body "Long 74"
+  body "Long 75"
+  body "Long 76"
+  body "Long 77"
+  body "Long 78"
+  body "Long 79"
+  body "Long 80"
+  body "Long 81"
+  body "Long 82"
+  body "Long 83"
+  body "Long 84"
+  body "Long 85"
+  body "Long 86"
+  body "Long 87"
+  body "Long 88"
+  body "Long 89"
+  body "Long 90"
+  body "Long 91"
+  body "Long 92"
+  body "Long 93"
+  body "Long 94"
+  body "Long 95"
+  body "Long 96"
+  body "Long 97"
+  body "Long 98"
+  body "Long 99"
+  body "Long 100"
+  body "Long 101"
+  body "Long 102"
+  body "Long 103"
+  body "Long 104"
+  body "Long 105"
+  body "Long 106"
+  body "Long 107"
+  body "Long 108"
+  body "Long 109"
+  body "Long 110"
+  body "Long 111"
+  body "Long 112"
+  body "Long 113"
+  body "Long 114"
+  body "Long 115"
+  body "Long 116"
+  body "Long 117"
+  body "Long 118"
+  body "Long 119"
+  body "Long 120"
+note modified at 2026-01-01 09:00:00
+  body "First 1"
+  body "First 2"
+  body "First 3"
+host linux desktop
+app area 1200 by 400
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: wait 1000 ms
+on B: wait 1000 ms
+sync all
+on A: refresh
+on B: refresh
+
+# On A, First is read under the Edited order, with Middle beside it, and then under the Created order, far from Middle.
+on A: click menu button "Note Order"
+on A: refresh
+on A: click menu item "Edited"
+on A: refresh
+on A: wait 1000 ms
+on A: refresh
+on A: click list row "First 1"
+on A: refresh
+on A: wait 1000 ms
+on A: refresh
+on A: click menu button "Note Order"
+on A: refresh
+on A: click menu item "Created"
+on A: refresh
+on A: wait 1000 ms
+on A: refresh
+on A: expect notebook height 5824
+
+on B: click list row "Middle 1"
+on B: refresh
+on B: wait 1000 ms
+on B: refresh
+on B: press keys for move to notebook start
+on B: press keys for move to line end
+on B: expect caret at note 1 block 1 offset 8
+on B: type "xxxxxxxx"
+on B: refresh
+on B: wait 1000 ms
+on B: refresh
+sync B
+
+sync A
+on A: refresh
+on A: expect notebook height 5824
+on A: wait 1000 ms
+on A: refresh
+on A: repeat 70 times, scroll 100 pixels up, refresh
+on A: wait 1000 ms
+on A: refresh
+on A: expect note 1 blocks body "Middle 1xxxxxxxx", body "Middle 2", body "Middle 3"
+on A: expect drawn in 320 200 300 by 24 fill paper 0 0 1200 by 400, text ink 329.49 206.23 138.22 by 12.97 "Inter Regular" size 17 baseline 219 and no others

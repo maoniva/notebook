@@ -694,7 +694,7 @@ not taken in.
    text; lays out the changed blocks that are loaded; updates the note heights it estimates; and tells the sync
    thread which items were refused. A block the change moves to where the loaded blocks do not reach keeps the height it
    had, in the note that holds it now (the script
-   `remote-change-moving-a-loaded-block-out-of-reach-keeps-the-note-height`).
+   `remote-change-moving-a-loaded-block-past-the-loaded-blocks-keeps-the-note-height`).
 5. **The sync thread reads the refused records again** and merges them anew: a save of the person's landed between
    steps 1 and 4, or was made by step 4 itself.
 

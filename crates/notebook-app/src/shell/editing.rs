@@ -17,6 +17,11 @@ pub(super) struct ChangeToLayOut<'a> {
     pub changed_notes: &'a [NoteId],
 }
 
+struct HeightInNote {
+    note: NoteId,
+    height: u32,
+}
+
 impl NotebookShell {
     pub(super) fn report_own_change(&mut self, text: bool) {
         let stretch_before = self.input_stretch;
@@ -62,9 +67,9 @@ impl NotebookShell {
         self.lay_out_loaded_blocks_missing_from_the_laid_out_run();
         let mut height_changes: HashMap<NoteId, i64> =
             change.changed_notes.iter().map(|note| (*note, 0)).collect();
-        let heights_before = self.let_go_of_layouts_of_changed_blocks(change);
-        for (note, height) in heights_before.values() {
-            *height_changes.entry(*note).or_default() -= i64::from(*height);
+        let changed_blocks_before = self.take_heights_of_changed_blocks(change);
+        for before in changed_blocks_before.values() {
+            *height_changes.entry(before.note).or_default() -= i64::from(before.height);
         }
         let edit_time = self.wall_time(self.last_event_time);
         apply(&mut self.library, edit_time);
@@ -81,8 +86,10 @@ impl NotebookShell {
         for put in change.put {
             let block = put.block.id();
             let height_now = self.layouts.get(&block).map(BlockLayout::height);
-            let moved_out_of_reach = heights_before.get(&block).map(|(_, height)| *height);
-            if let Some(height) = height_now.or(moved_out_of_reach) {
+            let height_before = changed_blocks_before
+                .get(&block)
+                .map(|before| before.height);
+            if let Some(height) = height_now.or(height_before) {
                 *height_changes.entry(put.note).or_default() += i64::from(height);
             }
         }
@@ -112,10 +119,10 @@ impl NotebookShell {
         }
     }
 
-    fn let_go_of_layouts_of_changed_blocks(
+    fn take_heights_of_changed_blocks(
         &mut self,
         change: &ChangeToLayOut<'_>,
-    ) -> HashMap<BlockId, (NoteId, u32)> {
+    ) -> HashMap<BlockId, HeightInNote> {
         let note_of: HashMap<BlockId, NoteId> = self
             .library
             .loaded_blocks()
@@ -126,9 +133,9 @@ impl NotebookShell {
         let changed_blocks = change.remove.iter().copied().chain(put);
         changed_blocks
             .filter_map(|block| {
+                let height = self.layouts.remove(&block)?.height();
                 let note = *note_of.get(&block)?;
-                let layout = self.layouts.remove(&block)?;
-                Some((block, (note, layout.height())))
+                Some((block, HeightInNote { note, height }))
             })
             .collect()
     }
