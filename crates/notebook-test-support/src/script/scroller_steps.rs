@@ -43,6 +43,16 @@ pub enum ScrollerTarget {
     By(f64),
 }
 
+impl ScrollerTarget {
+    /// The offset it moves a scroller to that is at `scroller_offset`.
+    pub fn offset_moved_from(self, scroller_offset: f64) -> f64 {
+        match self {
+            Self::To(offset) => offset,
+            Self::By(distance) => scroller_offset + distance,
+        }
+    }
+}
+
 /// A change of a scroller's offset or extent that the app asked for, with how the host applies it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AskedMove {

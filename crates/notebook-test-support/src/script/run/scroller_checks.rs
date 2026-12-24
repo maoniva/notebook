@@ -105,10 +105,7 @@ impl ScriptRun {
             return Err("only a host that owns its scrollers has one to move".to_owned());
         }
         let scroller = self.live_scroller(name)?;
-        let offset = match to {
-            ScrollerTarget::To(offset) => offset,
-            ScrollerTarget::By(distance) => scroller.scroller_offset + distance,
-        };
+        let offset = to.offset_moved_from(scroller.scroller_offset);
         Ok(self.host.move_scroller(scroller.name, offset, motion))
     }
 

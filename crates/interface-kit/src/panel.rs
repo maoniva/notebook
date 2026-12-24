@@ -19,7 +19,7 @@ use placing::{
     FILLING_ITS_ROOM, PanelHost, behind_sheet_style, moved_style, panel_parts_style, room_style,
     scrolled_body_style,
 };
-use sheet_parts::{dragging_the_sheet, sheet_foot, sheet_header};
+use sheet_parts::{dragging_the_sheet, pulling_the_sheet, sheet_foot, sheet_header};
 
 /// What a [`panel`] holds and is called.
 #[derive(Debug)]
@@ -89,9 +89,9 @@ fn draw_panel(host: &PanelHost, context: &DrawContext, display_list: &mut Displa
 ///
 /// With a finger it is a sheet over the whole app area below what the platform covers at the top, with a header that
 /// holds its title and Done, its body, which scrolls, and its foot, all clear of what the platform and an on-screen
-/// keyboard cover. It rises as it opens and falls as it closes on the theme's spring. A drag down from its header moves
-/// it with the finger, and closes it when let go past a third of its height or moving down faster than 600 pixels a
-/// second.
+/// keyboard cover. It rises as it opens and falls as it closes on the theme's spring. A drag down from its header,
+/// or from its body scrolled to the top, moves it with the finger, and closes it when let go past a third of its height
+/// or moving down faster than 600 pixels a second.
 ///
 /// Either way it is described as a dialog labelled by its title, and has the keyboard's focus as it opens, so it keeps
 /// every key (`docs/design/components.md`, "The panel").
@@ -116,16 +116,15 @@ pub fn panel<A: Clone + 'static>(content: PanelContent<A>) -> View<A> {
         scroll_bar: ScrollBar::Shown,
         line_length,
     };
+    let scrolled_body = pulling_the_sheet(scroll_view(options, body), close.clone(), host, motion)
+        .style_from(host, scrolled_body_style);
     let header = shown_when_set_up_by(is_sheet, move || {
         component_set_up_by("panel header", || {
             let header = sheet_header(title, close.clone(), theme);
             dragging_the_sheet(header, close.clone(), host, motion)
         })
     });
-    let mut parts = vec![
-        header,
-        scroll_view(options, body).style_from(host, scrolled_body_style),
-    ];
+    let mut parts = vec![header, scrolled_body];
     parts.extend(
         foot.map(|foot| shown_when_set_up_by(is_sheet, move || sheet_foot((foot.set_up)(), theme))),
     );

@@ -1,12 +1,13 @@
 use geometry::Size;
-use host_contract::{Haptics, HostState, Secrets};
+use host_contract::{Haptics, HostState, Scrolling, Secrets};
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 
 use crate::script::words::Values;
 
 /// The hosts a script can run under, each reporting the abilities and preferences of that platform's host, and iOS's
-/// without haptics, as the iOS host reports so far. macOS's keeps no secrets, so it syncs nothing, unless it is signed
-/// for the keychain.
+/// without haptics, as the iOS host reports so far, and leaving scrolling to the app, as a platform with a touch screen
+/// and no scrollers of its own would. macOS's keeps no secrets, so it syncs nothing, unless it is signed for the
+/// keychain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HostKind {
     LinuxDesktop,
@@ -14,6 +15,7 @@ pub enum HostKind {
     MacosDesktopSigned,
     Ios,
     IosWithoutHaptics,
+    IosLeavingScrollingToTheApp,
 }
 
 impl HostKind {
@@ -24,6 +26,7 @@ impl HostKind {
             Self::MacosDesktopSigned => with_shared_secrets(macos_desktop_state(size)),
             Self::Ios => ios_state(size),
             Self::IosWithoutHaptics => without_haptics(ios_state(size)),
+            Self::IosLeavingScrollingToTheApp => leaving_scrolling_to_the_app(ios_state(size)),
         }
     }
 
@@ -44,9 +47,13 @@ const HOSTS: &[(&str, HostKind)] = &[
     ),
     ("ios", HostKind::Ios),
     ("ios without haptics", HostKind::IosWithoutHaptics),
+    (
+        "ios leaving scrolling to the app",
+        HostKind::IosLeavingScrollingToTheApp,
+    ),
 ];
 
-const HOST_CHOICES: &str = "linux desktop, macos desktop, macos desktop signed for the keychain, ios or ios without haptics";
+const HOST_CHOICES: &str = "linux desktop, macos desktop, macos desktop signed for the keychain, ios, ios without haptics or ios leaving scrolling to the app";
 
 const fn with_shared_secrets(state: HostState) -> HostState {
     let mut state = state;
@@ -57,6 +64,12 @@ const fn with_shared_secrets(state: HostState) -> HostState {
 const fn without_haptics(state: HostState) -> HostState {
     let mut state = state;
     state.abilities.haptics = Haptics::NotPlayed;
+    state
+}
+
+const fn leaving_scrolling_to_the_app(state: HostState) -> HostState {
+    let mut state = state;
+    state.abilities.scrolling = Scrolling::AppMomentum;
     state
 }
 

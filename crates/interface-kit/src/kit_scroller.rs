@@ -341,6 +341,10 @@ impl KitScroller {
         requests.push(HostRequest::SetScroller(scroller));
     }
 
+    pub(crate) fn is_at_start_of_app_scrolling(&self) -> bool {
+        self.makes_momentum() && self.offset <= 0.0
+    }
+
     fn makes_momentum(&self) -> bool {
         self.scrolling == Some(Scrolling::AppMomentum) && self.place.is_some()
     }

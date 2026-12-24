@@ -57,12 +57,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.send_any_pointer(event);
         self.offer_finger_down_to_panes(event);
         let taken_by_scroller = !kept_by_leaf && self.offer_to_scrollers(event);
+        self.follow_pull_of_a_scroller(event);
         if taken_by_scroller && let HostEventKind::Pointer(pointer) = &event.kind {
             self.let_go_of_release_press_held_by(pointer.pointer);
         }
         let scrolled = taken_by_scroller && is_scroll(event);
         let taken = scrolled || self.route_to_views(event) || taken_by_scroller;
-        self.let_go_of_release_press_when_its_pointer_lifts(event);
+        self.let_go_of_release_press_when_its_press_ends(event);
         self.cancel_drag_when_its_press_ends(event);
         self.leave_finger_to_a_press_sent_on_its_down(event);
         self.remember_pointer_with_taken_press(event, taken);
@@ -87,7 +88,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn let_go_of_presses_the_views_do_not_see_lift(&mut self, event: &HostEvent) {
         self.let_go_when_the_pressing_pointer_lifts(event);
-        self.let_go_of_release_press_when_its_pointer_lifts(event);
+        self.let_go_of_release_press_when_its_press_ends(event);
         self.cancel_drag_when_its_press_ends(event);
         self.cancel_row_hold_whose_pointer_lifts(event);
     }

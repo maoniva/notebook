@@ -50,6 +50,7 @@ mod overlay_of_views_text_input;
 mod overlay_of_views_text_input_given_back;
 mod overlays;
 mod own_text_input;
+mod panel_pulls;
 mod panes;
 #[cfg(feature = "part-timing")]
 mod part_timing;

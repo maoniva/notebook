@@ -121,7 +121,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn let_go_of_release_press_when_its_pointer_lifts(&mut self, event: &HostEvent) {
+    pub(super) fn let_go_of_release_press_when_its_press_ends(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind
             && ends_press(pointer)
         {

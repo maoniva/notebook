@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use host_contract::ScrollAxis;
 use reactive_values::derived_for_kit;
 
 use crate::animation::{Animated, DragAxis, DragRelease, Glide, Motion};
@@ -17,16 +18,28 @@ pub enum DragStart {
     /// Once the pointer has moved [`crate::FINGER_DRAG_DISTANCE`], more along the drag's axis than across it. Until
     /// then the press is the one of the views under the pointer.
     OnceMoved,
+    /// As [`Self::OnceMoved`], for a finger that goes down on a scroll view that lies at its start and moves its
+    /// content back from there. Any other drag of the finger is the scroll view's.
+    OncePulledFromStart,
 }
 
 /// What a view that is a handle for a drag keeps: the value it holds, along which line, when a press begins to hold
-/// it, the least place it takes the value to, and the action its release sends, if any.
+/// it, the least place it takes the value to, the action its release sends, if any, and whether it can be dragged now,
+/// as it always can when that is not given.
 pub struct Drag<A> {
     pub value: Animated,
     pub axis: DragAxis,
     pub start: DragStart,
     pub least_place: f64,
     pub release: Rc<dyn Fn(DragRelease) -> Option<Sent<A>>>,
+    pub can_be_dragged: Option<Box<dyn Fn() -> bool>>,
+}
+
+impl<A> Drag<A> {
+    /// Whether the view is a handle for the drag now.
+    pub fn can_be_dragged_now(&self) -> bool {
+        (self.can_be_dragged.as_ref()).is_none_or(|can_be_dragged| can_be_dragged())
+    }
 }
 
 /// What a view keeps of what moves it: the animated values it reads, whose moving asks for frames, the drag it is a
@@ -61,6 +74,7 @@ impl<A: 'static> View<A> {
             start: DragStart::OnPress,
             least_place: f64::NEG_INFINITY,
             release: Rc::new(move |drag_release| Some(Sent::Action(release(drag_release)))),
+            can_be_dragged: None,
         })
     }
 
@@ -78,6 +92,30 @@ impl<A: 'static> View<A> {
             start: DragStart::OnceMoved,
             least_place,
             release: Rc::new(move |drag_release| release(drag_release).map(Sent::Action)),
+            can_be_dragged: None,
+        })
+    }
+
+    #[must_use]
+    pub(crate) fn drag_once_pulled_from_start(
+        self,
+        value: Animated,
+        can_be_dragged: impl Fn() -> bool + 'static,
+        release: impl Fn(DragRelease) -> Option<A> + 'static,
+    ) -> Self {
+        let scroller =
+            (self.scroller.as_ref()).expect("only a scroll view is pulled from its start");
+        let axis = match scroller.options.axis {
+            ScrollAxis::Vertical => DragAxis::Y,
+            ScrollAxis::Horizontal => DragAxis::X,
+        };
+        self.with_drag(Drag {
+            value,
+            axis,
+            start: DragStart::OncePulledFromStart,
+            least_place: 0.0,
+            release: Rc::new(move |drag_release| release(drag_release).map(Sent::Action)),
+            can_be_dragged: Some(Box::new(can_be_dragged)),
         })
     }
 

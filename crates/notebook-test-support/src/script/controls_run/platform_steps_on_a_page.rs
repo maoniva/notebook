@@ -1,6 +1,10 @@
-use host_contract::{AppArea, EventOutcome, TextCommand};
+use geometry::Point;
+use host_contract::{
+    AppArea, EventOutcome, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase, Scrolling, TextCommand,
+};
 
 use super::{ControlsRun, not_on_a_page};
+use crate::script::scroller_steps::ScrollerStep;
 use crate::script::toolbar_steps::ToolbarStep;
 
 impl ControlsRun {
@@ -14,6 +18,38 @@ impl ControlsRun {
             return Err(not_on_a_page());
         };
         self.last_outcome = Some(outcome);
+        Ok(())
+    }
+
+    pub(super) fn scroll(&mut self, delta: ScrollDelta, at: Option<Point>) -> EventOutcome {
+        let state = self.host.state();
+        let middle = Point::new(state.area.size.width / 2.0, state.area.size.height / 2.0);
+        let scroll = ScrollEvent {
+            delta,
+            phase: ScrollPhase::Wheel,
+            position: at.unwrap_or(middle),
+            modifiers: Modifiers::NONE,
+        };
+        if state.abilities.scrolling == Scrolling::HostScroller {
+            self.host.turn_platform_wheel(scroll)
+        } else {
+            self.host.send_scroll(scroll)
+        }
+    }
+
+    pub(super) fn take_scroller_step(&mut self, step: &ScrollerStep) -> Result<(), String> {
+        let ScrollerStep::Move { name, to, motion } = step else {
+            return Err(not_on_a_page());
+        };
+        if self.host.state().abilities.scrolling != Scrolling::HostScroller {
+            return Err("only a host that owns its scrollers has one to move".to_owned());
+        }
+        let scroller = (self.host.scrollers().iter())
+            .find(|scroller| scroller.name.0 == name)
+            .copied()
+            .ok_or_else(|| format!("no scroller named {name:?} lives on the host"))?;
+        let offset = to.offset_moved_from(scroller.scroller_offset);
+        self.last_outcome = Some(self.host.move_scroller(scroller.name, offset, *motion));
         Ok(())
     }
 

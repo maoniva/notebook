@@ -35,7 +35,8 @@ impl DragAxis {
 pub struct DragRelease {
     /// The value's place when it was let go.
     pub place: f64,
-    /// The pointer's speed along the drag's axis, a second, over the last 100 ms of its moves. When those lie less than
-    /// 12 ms apart or went less than a pixel, it is measured from the last move before them.
+    /// The pointer's speed along the drag's axis, a second, over the last 100 ms of its moves. When the first and the
+    /// last of those lie less than 12 ms, or less than a pixel along the axis, from each other, it is measured from the
+    /// last move before them. A drag that began within those 100 ms is measured from its beginning, however short.
     pub speed: f64,
 }
