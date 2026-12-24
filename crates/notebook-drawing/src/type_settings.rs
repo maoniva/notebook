@@ -89,6 +89,7 @@ const fn family_number(family: FontFamily) -> u32 {
     match family {
         FontFamily::Inter => 0,
         FontFamily::EbGaramond => 1,
+        FontFamily::System => 2,
     }
 }
 

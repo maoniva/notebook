@@ -303,8 +303,8 @@ impl NotebookApp {
     }
 
     /// Every font the app draws text with, for a host to draw a glyph run of each in a frame it draws before the
-    /// first, so that the graphics card's pipelines for text are ready by then. EB Garamond is among them
-    /// only once a paragraph was laid out in it.
+    /// first, so that the graphics card's pipelines for text are ready by then. EB Garamond and the
+    /// system's own font are among them only once a paragraph was laid out in them.
     #[must_use]
     pub fn font_data(&self) -> Vec<::drawing::FontData> {
         self.shell().font_data()
@@ -318,6 +318,14 @@ impl NotebookApp {
     #[must_use]
     pub fn with_emoji_font(self, emoji_font: &host_contract::EmojiFont) -> Self {
         self.changed(|shell| shell.with_emoji_font(emoji_font))
+    }
+
+    /// The same app, setting text in the system's own font from `files`, which a program finds through its host. They
+    /// are opened when a paragraph is first set in it. Without them, and when they cannot be read, such text is set in
+    /// Inter.
+    #[must_use]
+    pub fn with_system_font_files(self, files: &host_contract::SystemFontFiles) -> Self {
+        self.changed(|shell| shell.with_system_font_files(files))
     }
 
     /// The app, keeping a record of the actions applied for each frame from its first, for [`Self::actions_applied`].

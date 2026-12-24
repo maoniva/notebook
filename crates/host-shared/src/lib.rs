@@ -23,6 +23,8 @@ mod offset_changes;
 mod platform_clipboard;
 mod platform_input;
 mod platform_key_store;
+/// The files of the platform's own font, on macOS and iOS.
+pub mod system_font;
 mod thread_wakes;
 mod thread_working_time;
 mod warm_up;

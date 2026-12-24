@@ -108,7 +108,7 @@ use toolbar::ShownToolbar;
 pub struct NotebookShell {
     library: OpenLibrary,
     fonts: Fonts,
-    layout_fingerprint: [u8; 8],
+    layout_fingerprint: text_size::FamilyFingerprint,
     wall_clock: saving::WallClock,
     new_ids: NewIds,
     last_event_time: HostTime,
@@ -175,7 +175,7 @@ impl NotebookShell {
         random_seed: u64,
     ) -> Self {
         let fonts = Fonts::bundled();
-        let layout_fingerprint = fonts.layout_fingerprint();
+        let layout_fingerprint = text_size::FamilyFingerprint::of_inter(&fonts);
         Self {
             library: OpenLibrary::open(storage, library_path),
             fonts,

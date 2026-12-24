@@ -86,18 +86,18 @@ struct OfferedFont {
 }
 
 fn offered_fonts() -> impl Iterator<Item = OfferedFont> {
-    FONT_CHOICES.into_iter().filter_map(|(stored_name, font)| {
+    FONT_CHOICES.into_iter().map(|(stored_name, font)| {
         let (view_name, words) = match font {
             Font::Inter => ("settings pane font inter", "Inter"),
             Font::EbGaramond => ("settings pane font eb garamond", "EB Garamond"),
-            Font::System => return None,
+            Font::System => ("settings pane font system", "System"),
         };
-        Some(OfferedFont {
+        OfferedFont {
             font,
             stored_name,
             view_name,
             words,
-        })
+        }
     })
 }
 

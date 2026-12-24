@@ -1712,9 +1712,10 @@ also label it, and the action that chooses it.
   track, and the raised fill that slides to the chosen segment over `segment_slide_millis`. Each segment is a
   `bar_button`, which sends its action as a press on it is let go over it. The choice follows the host's theme as a
   form's rows do, and hands the control a theme whose segment sizes are the choice's: `choice_height`, 28 / 36, for the
-  control and its track, `choice_segment_width`, 72 / 84, for each segment, or for all of them the width the widest
-  words need with `choice_segment_least_side_room`, 6, on each side, as "EB Garamond" does (#202), no lead, and the
-  words' type for the segments' words.
+  control and its track, `choice_segment_width`, 72 / 84, for each segment, or the width its own words need with
+  `choice_segment_least_side_room`, 6, on each side, as "EB Garamond" does, no lead, and the words' type for the
+  segments' words. Only the segment with long words is wider (#709), so that Inter, System and EB Garamond fit beside
+  their label. The raised fill's width goes from one segment's to the next's as it slides between them.
 - **Keys.** It is one Tab stop, since it is described as a group of segments alone. While it has the focus, Left and
   Right send the action of the segment before or after the chosen one. The focus's own keys leave Left and Right to a
   group of segments alone (`KeyboardFocus::handle_key`), and the choice takes them through `on_key_for_kit`, which

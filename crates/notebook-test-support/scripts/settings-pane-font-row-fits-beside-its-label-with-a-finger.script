@@ -1,0 +1,17 @@
+# With a finger the three fonts fit beside the row's label too, on the narrowest iPhone: EB Garamond's segment is as wide
+# as its words need and the others keep the width of a segment.
+note
+  body "Milk"
+host ios
+app area 375 by 667
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect text "Font" at 20 157, 36 by 22
+expect segment "Inter" in group "Font" is on
+expect segment "Inter" at 77 150, 84 by 36
+expect segment "System" in group "Font" at 161 150, 84 by 36
+expect segment "EB Garamond" at 245 150, 110 by 36

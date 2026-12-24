@@ -1,8 +1,8 @@
 use geometry::{Scale, Size};
 
 use super::{
-    BlocksLaidOutInAFrame, DefaultTextSize, SceneLines, SidebarsAtFirstLaunch, read_launch_time,
-    set_once,
+    BlocksLaidOutInAFrame, DefaultTextSize, SceneLines, SidebarsAtFirstLaunch, SystemFont,
+    read_launch_time, set_once,
 };
 use crate::script::time_zone_steps::read_time_zone;
 use crate::script::window_steps::app_area_size;
@@ -15,6 +15,7 @@ pub(super) enum LaunchCondition {
     DefaultTextSize,
     BlocksLaidOutInAFrame,
     SidebarsAtFirstLaunch,
+    SystemFont,
     TimeZone,
 }
 
@@ -45,6 +46,10 @@ impl SceneLines {
             ),
             LaunchCondition::TimeZone => {
                 set_once(&mut self.time_zone, read_time_zone(values)?, "a time zone")
+            }
+            LaunchCondition::SystemFont => {
+                values.exactly("stand-in")?;
+                set_once(&mut self.system_font, SystemFont::StandIn, "a system font")
             }
             LaunchCondition::SidebarsAtFirstLaunch => set_once(
                 &mut self.sidebars_at_first_launch,

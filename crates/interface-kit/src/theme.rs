@@ -315,7 +315,7 @@ pub struct ControlSizes {
     pub choice_height: u16,
     /// The width of each segment of a choice, but where its words need more.
     pub choice_segment_width: u16,
-    /// The least room on each side of a choice's words in their segment: longer words make every segment wider.
+    /// The least room on each side of a choice's words in their segment: longer words make that segment wider.
     pub choice_segment_least_side_room: u16,
     /// The height of a slider's bar.
     pub slider_height: u16,

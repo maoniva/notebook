@@ -10,6 +10,7 @@ mod input;
 mod request;
 mod scroller;
 mod state;
+mod system_font;
 mod text_input;
 mod thread_waker;
 mod time_zone_offsets;
@@ -36,6 +37,7 @@ pub use state::{
     AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
     PasteControl, PointerKind, Preferences, Scrolling, Secrets, WindowGrowth,
 };
+pub use system_font::SystemFontFiles;
 pub use text_input::{
     ComposingClause, Composition, InputOffset, InputRange, InputSelection, RangeRect,
     TextDirection, TextInputDocument, TextUnit, WritingDirection,

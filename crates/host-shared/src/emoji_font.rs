@@ -27,7 +27,10 @@ pub fn linux_emoji_font_file(is_file: impl Fn(&Path) -> bool) -> Option<PathBuf>
 /// which names its root folder in the environment variable `SIMULATOR_ROOT`.
 #[must_use]
 pub fn ios_emoji_font_file(simulator_root: Option<&Path>) -> PathBuf {
-    let file = Path::new(IOS_EMOJI_FONT_FILE);
+    under_simulator_root(simulator_root, Path::new(IOS_EMOJI_FONT_FILE))
+}
+
+pub(crate) fn under_simulator_root(simulator_root: Option<&Path>, file: &Path) -> PathBuf {
     simulator_root.map_or_else(
         || file.to_path_buf(),
         |root| root.join(file.strip_prefix("/").unwrap_or(file)),

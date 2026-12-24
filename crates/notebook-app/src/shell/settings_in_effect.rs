@@ -186,6 +186,7 @@ impl NotebookShell {
 
     pub(super) fn hold_settings_in_effect(&mut self, in_effect: Option<SettingsInEffect>) {
         self.settings.in_effect = in_effect;
+        self.take_layout_fingerprint_of(self.type_settings().family);
         self.let_side_panels_follow_the_text_width();
         self.ask_host_for_the_appearance_chosen();
     }
@@ -270,7 +271,8 @@ pub const fn type_settings_in(in_effect: &SettingsInEffect) -> TypeSettings {
 
 const fn family_of(font: Font) -> FontFamily {
     match font {
-        Font::Inter | Font::System => FontFamily::Inter,
+        Font::Inter => FontFamily::Inter,
+        Font::System => FontFamily::System,
         Font::EbGaramond => FontFamily::EbGaramond,
     }
 }
