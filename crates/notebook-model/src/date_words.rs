@@ -40,7 +40,7 @@ pub fn date_and_time_words(date: Time, now: Time, zone: &TimeZone) -> String {
     if date_day.year == CivilDay::of(zone.day_of(now)).year {
         format!(
             "{} {}, {}",
-            date_day.month_name(),
+            date_day.short_month_name(),
             date_day.day_of_month,
             clock_words(local)
         )
@@ -88,7 +88,11 @@ pub fn time_or_day_words(time: Time, now: Time, zone: &TimeZone) -> String {
 fn day_words(day: i32, now: Time, zone: &TimeZone) -> String {
     let civil_day = CivilDay::of(day);
     if civil_day.year == CivilDay::of(zone.day_of(now)).year {
-        format!("{} {}", civil_day.month_name(), civil_day.day_of_month)
+        format!(
+            "{} {}",
+            civil_day.short_month_name(),
+            civil_day.day_of_month
+        )
     } else {
         civil_day.with_year_words()
     }

@@ -37,6 +37,10 @@ pub fn read_into_range(
     read.unwrap_or_else(|| default_value(setting, body_text_size))
 }
 
+pub fn pattern_read_into_range(pattern: &str) -> DatePattern {
+    DatePattern::read(pattern).expect("a date pattern is read into range as one that reads")
+}
+
 fn nearest_offered(offered: &[i64], number: i64) -> Option<i64> {
     offered
         .iter()

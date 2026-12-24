@@ -16,7 +16,7 @@ use crate::declared::{
 use crate::in_effect::{
     APPEARANCE_MODE_CHOICES, FONT_CHOICES, NOTE_DATE_SHOWN_CHOICES, SettingsInEffect, choice_named,
 };
-use crate::reading::read_into_range;
+use crate::reading::{pattern_read_into_range, read_into_range};
 use crate::settings_platform::SettingsDeviceFacts;
 
 const LEAST_STEP_AFTER_REPLACED: Duration = Duration::from_millis(1);
@@ -141,7 +141,7 @@ impl Settings {
             note_separator_opacity: whole(number(&NOTE_SEPARATOR_OPACITY)),
             note_separator_width: whole(number(&NOTE_SEPARATOR_WIDTH)),
             note_date_shown: choice_named(&NOTE_DATE_SHOWN_CHOICES, &text(&NOTE_DATE_SHOWN)),
-            note_date_format: text(&NOTE_DATE_FORMAT),
+            note_date_format: pattern_read_into_range(&text(&NOTE_DATE_FORMAT)),
             note_date_opacity: whole(number(&NOTE_DATE_OPACITY)),
             note_date_size: whole(number(&NOTE_DATE_SIZE)),
             note_date_space_below: whole(number(&NOTE_DATE_SPACE_BELOW)),

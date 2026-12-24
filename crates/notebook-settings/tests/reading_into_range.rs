@@ -115,6 +115,8 @@ fn format_read_from(stored: &str) -> String {
     )
     .in_effect(notebook(1))
     .note_date_format
+    .text()
+    .to_owned()
 }
 
 #[test]

@@ -113,3 +113,24 @@ fn a_pattern_reads_up_to_64_bytes() {
         Err(DatePatternProblem::TooLong)
     );
 }
+
+#[test]
+fn a_pattern_with_a_line_break_does_not_read_in_quotes_or_outside() {
+    for pattern in [
+        "d\nMMMM",
+        "d\rMMMM",
+        "d\u{b}MMMM",
+        "d\u{c}MMMM",
+        "d\u{85}MMMM",
+        "d\u{2028}MMMM",
+        "d\u{2029}MMMM",
+        "d 'of\nthe' MMMM",
+        "d 'o''\u{2028}'",
+    ] {
+        assert_eq!(
+            DatePattern::read(pattern).map(|read| read.words(DECEMBER_19_2026)),
+            Err(DatePatternProblem::HoldsLineBreak),
+            "{pattern:?}"
+        );
+    }
+}

@@ -707,14 +707,14 @@ Every date the app shows is the day and hour it was where the person is (#705). 
   zone.
 - **A custom pattern** (#707) is read by Unicode's rules for the codes it offers: the spec's `EEEE`, `EEE`, `d`,
   `MMMM`, `MMM`, `M`, `yy` and `yyyy`, and `MM` and `dd` ("The settings"). Words go in single quotes, as `'on' MMMM
-  d`, and two single quotes are one. Any character but a letter or a single quote stands for itself. Outside quotes
-  a run of the same letter is read whole, and reads as a code only when the whole run is one of the ten, so `MMMMM`,
-  `EE`, `y`, `yyy` and `ddd` do not read. Any other letter outside quotes, ASCII or not, or a quote left open, makes
-  the pattern one that does not read: it changes nothing, marks the field with the reason, and a stored one reads as
-  the default pattern.
+  d`, and two single quotes are one. Any character but a letter, a single quote or a line break stands for itself.
+  Outside quotes a run of the same letter is read whole, and reads as a code only when the whole run is one of the
+  ten, so `MMMMM`, `EE`, `y`, `yyy` and `ddd` do not read. Any other letter outside quotes, ASCII or not, a quote left
+  open, or a line break, in quotes or outside, which would put the note date on two lines, makes the pattern one that
+  does not read: it changes nothing, marks the field with the reason, and a stored one reads as the default pattern.
   `DatePattern::read` in `notebook-model` is the one reader: it gives the pattern, which writes a day by `words`, or
-  the `DatePatternProblem` that says why there is none. `notebook-settings` reads a stored pattern through it, and
-  the note date is written by it.
+  the `DatePatternProblem` that says why there is none. `notebook-settings` reads a stored pattern through it, and the
+  settings in effect hold the pattern read, which writes the note date.
 
 ## The platform's font
 

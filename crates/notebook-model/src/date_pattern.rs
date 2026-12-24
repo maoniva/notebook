@@ -1,3 +1,4 @@
+use crate::Block;
 use crate::civil_day::CivilDay;
 
 const LONGEST_PATTERN_BYTES: usize = 64;
@@ -18,9 +19,10 @@ const CODES: [(&str, DateCode); 10] = [
 /// A pattern of Unicode's date codes that reads, such as `EEEE, MMMM d, yyyy`, which writes a day in English.
 ///
 /// Its codes are `EEEE`, `EEE`, `d`, `dd`, `MMMM`, `MMM`, `MM`, `M`, `yy` and `yyyy`. Words go in single quotes, two
-/// single quotes are one, and any other character that is no letter stands for itself.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// single quotes are one, and any other character that is no letter and no line break stands for itself.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct DatePattern {
+    text: String,
     parts: Vec<DatePatternPart>,
 }
 
@@ -35,15 +37,17 @@ pub enum DatePatternProblem {
     NoSuchCode(String),
     /// A quote is opened and never closed.
     QuoteLeftOpen,
+    /// It holds a line break, one of [`Block::LINE_BREAKS`], in quotes or outside.
+    HoldsLineBreak,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum DatePatternPart {
     Code(DateCode),
     Character(char),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum DateCode {
     Weekday,
     ShortWeekday,
@@ -78,11 +82,20 @@ impl DatePattern {
             } else if character.is_alphabetic() {
                 read_code(rest, character, &mut parts)?
             } else {
-                parts.push(DatePatternPart::Character(character));
+                parts.push(character_part(character)?);
                 &rest[character.len_utf8()..]
             };
         }
-        Ok(Self { parts })
+        Ok(Self {
+            text: pattern.to_owned(),
+            parts,
+        })
+    }
+
+    /// The pattern as it was read.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     /// The day, counted from 1 January 1970, as the pattern writes it.
@@ -97,6 +110,14 @@ impl DatePattern {
             }
         }
         words
+    }
+}
+
+fn character_part(character: char) -> Result<DatePatternPart, DatePatternProblem> {
+    if Block::LINE_BREAKS.contains(&character) {
+        Err(DatePatternProblem::HoldsLineBreak)
+    } else {
+        Ok(DatePatternPart::Character(character))
     }
 }
 
@@ -128,7 +149,9 @@ fn read_quoted<'a>(
         let (words, after) = rest
             .split_once(QUOTE)
             .ok_or(DatePatternProblem::QuoteLeftOpen)?;
-        parts.extend(words.chars().map(DatePatternPart::Character));
+        for character in words.chars() {
+            parts.push(character_part(character)?);
+        }
         let Some(after_two_quotes) = after.strip_prefix(QUOTE) else {
             return Ok(after);
         };
@@ -140,12 +163,12 @@ fn read_quoted<'a>(
 impl DateCode {
     fn words(self, day: &CivilDay) -> String {
         match self {
-            Self::Weekday => day.whole_weekday_name().to_owned(),
-            Self::ShortWeekday => day.weekday_name().to_owned(),
+            Self::Weekday => day.weekday_name().to_owned(),
+            Self::ShortWeekday => day.short_weekday_name().to_owned(),
             Self::Day => day.day_of_month.to_string(),
             Self::DayOfTwoFigures => format!("{:02}", day.day_of_month),
-            Self::MonthName => day.whole_month_name().to_owned(),
-            Self::ShortMonthName => day.month_name().to_owned(),
+            Self::MonthName => day.month_name().to_owned(),
+            Self::ShortMonthName => day.short_month_name().to_owned(),
             Self::MonthOfTwoFigures => format!("{:02}", day.month),
             Self::Month => day.month.to_string(),
             Self::YearOfTwoFigures => format!("{:02}", day.year.rem_euclid(100)),

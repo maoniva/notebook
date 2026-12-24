@@ -12,3 +12,10 @@ refresh
 expect setting note_date_format "EEE d MMM ''yy, 'at home'"
 expect drawn note dates "Sat 5 Dec '26, at home" at 228 245
 expect block tops 297
+close window
+expect window closes
+
+launch again
+refresh
+expect setting note_date_format "EEE d MMM ''yy, 'at home'"
+expect drawn note dates "Sat 5 Dec '26, at home" at 228 245

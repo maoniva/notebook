@@ -1,4 +1,4 @@
-use notebook_model::SettingValue;
+use notebook_model::{DatePattern, SettingValue};
 
 use crate::declared::{
     APPEARANCE_MODE, BLOCK_SPACING, FIRST_LINE_INDENT, FONT, FONT_WEIGHT, LINE_HEIGHT,
@@ -70,8 +70,8 @@ pub struct SettingsInEffect {
     pub note_separator_width: u32,
     /// `note_date_shown`.
     pub note_date_shown: NoteDateShown,
-    /// `note_date_format`, a pattern that reads.
-    pub note_date_format: String,
+    /// `note_date_format`.
+    pub note_date_format: DatePattern,
     /// `note_date_opacity`, in ten-thousandths.
     pub note_date_opacity: u32,
     /// `note_date_size`, in ten-thousandths of the way from body text to a large heading.
@@ -104,7 +104,7 @@ impl SettingsInEffect {
             (&NOTE_SEPARATOR_OPACITY, number(self.note_separator_opacity)),
             (&NOTE_SEPARATOR_WIDTH, number(self.note_separator_width)),
             (&NOTE_DATE_SHOWN, text(note_date_shown)),
-            (&NOTE_DATE_FORMAT, text(&self.note_date_format)),
+            (&NOTE_DATE_FORMAT, text(self.note_date_format.text())),
             (&NOTE_DATE_OPACITY, number(self.note_date_opacity)),
             (&NOTE_DATE_SIZE, number(self.note_date_size)),
             (

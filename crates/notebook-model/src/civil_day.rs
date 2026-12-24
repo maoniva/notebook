@@ -55,22 +55,27 @@ impl CivilDay {
     }
 
     pub fn with_year_words(&self) -> String {
-        format!("{} {}, {}", self.month_name(), self.day_of_month, self.year)
+        format!(
+            "{} {}, {}",
+            self.short_month_name(),
+            self.day_of_month,
+            self.year
+        )
+    }
+
+    pub fn short_month_name(&self) -> &'static str {
+        &self.month_name()[..SHORT_NAME_BYTES]
     }
 
     pub fn month_name(&self) -> &'static str {
-        &self.whole_month_name()[..SHORT_NAME_BYTES]
-    }
-
-    pub fn whole_month_name(&self) -> &'static str {
         MONTHS[usize::try_from(self.month - 1).unwrap_or(0)]
     }
 
-    pub fn weekday_name(&self) -> &'static str {
-        &self.whole_weekday_name()[..SHORT_NAME_BYTES]
+    pub fn short_weekday_name(&self) -> &'static str {
+        &self.weekday_name()[..SHORT_NAME_BYTES]
     }
 
-    pub const fn whole_weekday_name(&self) -> &'static str {
+    pub const fn weekday_name(&self) -> &'static str {
         WEEKDAYS_FROM_THE_FIRST_OF_1970[self.weekday]
     }
 }

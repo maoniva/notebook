@@ -6,7 +6,7 @@ use host_contract::PointerPhase;
 use notebook_drawing::{
     ViewportPicture, draw_note_dates, drawn_note_date_lies_at, lay_out_note_date,
 };
-use notebook_model::{DatePattern, NoteId, NoteSummary};
+use notebook_model::{NoteId, NoteSummary};
 use notebook_settings::NoteDateShown;
 
 use super::NotebookShell;
@@ -47,8 +47,7 @@ impl NotebookShell {
                 .unwrap_or_else(|| zone.day_of(summary.created)),
             NoteDateShown::Modified => zone.day_of(summary.modified),
         };
-        let format = DatePattern::read(&settings.note_date_format).ok()?;
-        Some(format.words(day))
+        Some(settings.note_date_format.words(day))
     }
 
     pub(super) fn draw_note_dates(&self, picture: ViewportPicture, display_list: &mut DisplayList) {
