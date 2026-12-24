@@ -8,14 +8,12 @@ use notebook_sync::payload;
 use notebook_test_support::make_library_file;
 use notebook_test_support::sync_harness::{HarnessServer, sync_library_file};
 
-use sync_protocol::Timestamp;
+use sync_protocol::{ErrorReply, PullRequest, ServerFailure, Timestamp};
 
 use crate::another_device::{delete_from_the_server, save_as_another_device, signed_in_with_key};
-use crate::notes::{
-    NINETY_ONE_DAYS_AFTER_THE_HARNESS_START, library_of_notes, note_block, notebook_id,
-};
-use crate::opened_library::{opened, queued_records, rows_of};
-use crate::support::{font_of, row_of};
+use crate::notes::{library_of_notes, note_block, notebook_id};
+use crate::opened_library::{opened, queued_records, rows_of, stored_cursor};
+use crate::support::{NINETY_ONE_DAYS_AFTER_THE_HARNESS_START, font_of, row_of};
 use crate::two_devices::{TwoDevices, save_to};
 
 fn save_rows(library_file: &Path, rows: &[SyncedSettingRow]) {
@@ -171,28 +169,40 @@ fn the_librarys_settings_a_pull_from_the_start_finds_missing_stay_and_are_pushed
     let font = font_of(SettingsHolder::Library, "eb_garamond", 1);
     save_rows(&devices.b_library, std::slice::from_ref(&font));
     devices.b_syncs(&mut server);
-    let (signed, _key) = signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server);
+    let (signed, _key) =
+        signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server, 1);
     delete_from_the_server(server.contract(), signed, ContentId::LibrarySettings);
     server
         .contract()
         .set_clock(Timestamp::new(NINETY_ONE_DAYS_AFTER_THE_HARNESS_START).expect("a timestamp"));
-    let (signed, key) = signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server);
-    let edited = payload(&Content::Block(note_block(
-        0,
-        0,
-        "Edited, which forgets the deletion",
-    )));
-    let block = ContentId::Block(crate::notes::block_id(0, 0));
-    save_as_another_device(server.contract(), signed, &key, block, &edited);
+    let c_library = empty_library_of_c(&devices);
+    let mut c_keys = devices.a_keys.another_device();
+    sync_library_file(&c_library, &mut c_keys, server.contract(), 3).expect("C joins");
+    assert_eq!(rows_of(&c_library).settings, SyncedSettings::default());
+    let an_edit_whose_push_forgets_the_deletion = Save {
+        blocks: vec![note_block(0, 0, "Edited on C")],
+        ..Save::default()
+    };
+    save_to(&c_library, an_edit_whose_push_forgets_the_deletion);
+    let (signed, _key) = signed_in_with_key(&c_library, &mut c_keys, &mut server, 3);
+    let cursor_of_b = {
+        let (_storage, part_work) = opened(&devices.b_library);
+        stored_cursor(&part_work).expect("B holds a cursor")
+    };
+    let pull_of_b = PullRequest {
+        cursor: cursor_of_b,
+    };
+    assert_eq!(
+        server.contract().pull(signed, &pull_of_b),
+        Err(ServerFailure::Refused(ErrorReply::CursorExpired))
+    );
 
     devices.b_syncs(&mut server);
 
+    sync_library_file(&c_library, &mut c_keys, server.contract(), 3).expect("C syncs");
     let held = settings_of(&[font]);
     assert_eq!(rows_of(&devices.b_library).settings, held);
-    assert_eq!(
-        settings_a_device_that_joins_is_given(&devices, &mut server),
-        held
-    );
+    assert_eq!(rows_of(&c_library).settings, held);
 }
 
 #[test]
@@ -208,7 +218,7 @@ fn a_newer_value_the_server_lost_is_sent_again_by_a_device_that_changed_nothing(
     save_rows(&devices.a_library, std::slice::from_ref(&newer));
     devices.a_syncs(&mut server);
     devices.b_syncs(&mut server);
-    let (signed, key) = signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server);
+    let (signed, key) = signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server, 1);
     let older = payload(&Content::LibrarySettings(settings_of(&[font_of(
         library, "system", 1_000,
     )])));

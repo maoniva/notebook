@@ -240,10 +240,7 @@ impl OpenLibrary {
                     (SettingsHolder::Notebook(*notebook), synced.settings.clone())
                 }
                 (ContentId::Notebook(notebook), None) => {
-                    self.saving.drop_settings_of(*notebook);
-                    if let Some(settings) = self.settings.as_mut() {
-                        settings.drop_values_of(*notebook);
-                    }
+                    self.drop_settings_of(SettingsHolder::Notebook(*notebook));
                     continue;
                 }
                 _ => continue,
@@ -252,6 +249,13 @@ impl OpenLibrary {
             if let Some(settings) = self.settings.as_mut() {
                 settings.take_remote(holder, stored);
             }
+        }
+    }
+
+    pub(crate) fn drop_settings_of(&mut self, holder: SettingsHolder) {
+        self.saving.drop_settings_of(holder);
+        if let Some(settings) = self.settings.as_mut() {
+            settings.drop_values_of(holder);
         }
     }
 

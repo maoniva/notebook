@@ -44,6 +44,9 @@ pub use setting_rows::{
     StoredSettings, SyncedSettingRow,
 };
 pub use summaries::{DeletedNote, NoteSummary, NotebookSummary, SearchHit};
-pub use synced_settings::{SettingValue, SyncedEntry, SyncedSettings};
+pub use synced_settings::{
+    LONGEST_SETTINGS_PLATFORM, SettingValue, SyncedEntry, SyncedSettings,
+    is_readable_settings_platform,
+};
 pub use text::{Formats, Indent, IndentError, Span, TextOffset, TextOffsetError};
 pub use time_zone::{LocalTime, TimeZone, TimeZoneChange};

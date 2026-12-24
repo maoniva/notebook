@@ -208,6 +208,8 @@ impl Settings {
     pub fn change(&mut self, change: SettingChange, time: Time) -> SettingWrites;
     /// Takes in a holder's synced entries as storage wrote them from another device.
     pub fn take_remote(&mut self, holder: SettingsHolder, entries: SyncedSettings);
+    /// Drops every value of a holder, settled or not, as a deleted notebook's rows go with it.
+    pub fn drop_values_of(&mut self, holder: SettingsHolder);
 }
 
 pub enum SettingChange {
@@ -444,7 +446,9 @@ A setting changes only by an action (ADR 0014), and the change lands in the open
    saved note height is keyed by"); otherwise it only draws.
 
 A remote change that carries settings enters at step 3 through `Settings::take_remote`, and step 4 follows it the same
-way. Switching notebooks runs step 4 too, since the notebook switched to may hold values of its own.
+way. A notebook deleted, here or by a remote change, has its values dropped through `Settings::drop_values_of`, so
+that it holds none if a later remote change brings it back. Switching notebooks runs step 4 too, since the notebook
+switched to may hold values of its own.
 
 - **A slider's drag.** Each move of a slider gives `SetSetting` with `settled: false`, and the drag's end gives it
   once more with `settled: true`. A move is applied at once and drawn with the next frame; however many moves come

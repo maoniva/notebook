@@ -13,14 +13,15 @@ use sync_protocol::{
 use crate::opened_library::opened;
 use crate::two_devices::engine_in_foreground;
 
-/// What the device of `library_file` is signed in with, once it has synced, and the key of its library.
+/// What the device of `library_file`, whose seed is `seed`, is signed in with, once it has synced, and the key of its library.
 pub fn signed_in_with_key(
     library_file: &Path,
     keys: &mut TestKeyStore,
     server: &mut HarnessServer,
+    seed: u8,
 ) -> (SignedIn, LibraryKey) {
     let (storage, part_work) = opened(library_file);
-    let (mut engine, _app_end) = engine_in_foreground(part_work, 1);
+    let (mut engine, _app_end) = engine_in_foreground(part_work, seed);
     engine
         .run_round(
             server.contract(),
@@ -37,27 +38,21 @@ fn name_of(record: ContentId) -> RecordName {
     RecordName::parse(&record_name(record)).expect("a name")
 }
 
-fn held_by(
-    server: &mut dyn SyncServer,
-    signed: SignedIn,
-    record: ContentId,
-) -> (PullReply, Version) {
+fn first_page(server: &mut dyn SyncServer, signed: SignedIn) -> PullReply {
     let start = Cursor {
         generation: Generation::SMALLEST,
         seq: Sequence::SMALLEST,
         floor: Sequence::SMALLEST,
     };
-    let page = server
+    server
         .pull(signed, &PullRequest { cursor: start })
-        .expect("the server answers a pull");
+        .expect("the server answers a pull")
+}
+
+fn version_in(page: &PullReply, record: ContentId) -> Option<Version> {
     let name = name_of(record);
-    let version = page
-        .records
-        .iter()
-        .find(|held| held.name == name)
-        .map(|held| held.version)
-        .expect("the server holds the record");
-    (page, version)
+    let mut held = page.records.iter().filter(|held| held.name == name);
+    held.next().map(|held| held.version)
 }
 
 /// Saves `payload` as `record` over the server's copy, as a device of the same library that wrote it would.
@@ -70,7 +65,8 @@ pub fn save_as_another_device(
 ) {
     let writer = Writer::parse("a-newer-device").expect("a writer");
     let access = SyncAccess::new(signed, key, writer.clone());
-    let (page, version) = held_by(server, signed, record);
+    let page = first_page(server, signed);
+    let version = version_in(&page, record).expect("the server holds the record");
     let name = name_of(record);
     let sealed = access
         .payload_key
@@ -94,7 +90,8 @@ pub fn save_as_another_device(
 
 /// Deletes `record` from the server, which no device does for the library's settings.
 pub fn delete_from_the_server(server: &mut dyn SyncServer, signed: SignedIn, record: ContentId) {
-    let (page, version) = held_by(server, signed, record);
+    let page = first_page(server, signed);
+    let version = version_in(&page, record).expect("the server holds the record");
     let deletion = RecordDeletion {
         name: name_of(record),
         expected_version: Some(version),

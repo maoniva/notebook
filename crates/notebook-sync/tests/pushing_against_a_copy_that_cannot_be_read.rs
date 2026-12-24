@@ -13,7 +13,7 @@ use crate::two_devices::{TwoDevices, engine_in_foreground, save_to};
 
 fn save_a_copy_of_a_newer_format(server: &mut dyn SyncServer, signed: SignedIn, key: &LibraryKey) {
     let mut newer = payload(&Content::Block(note_block(0, 0, "Written by a newer app")));
-    newer[0] = 4;
+    newer[0] = u8::MAX;
     save_as_another_device(
         server,
         signed,
@@ -76,7 +76,7 @@ fn a_block_in_a_format_a_build_does_not_know_is_passed_over_and_the_rest_still_s
         "tests/pulling-a-newer-format",
         library_of_a_note(&["As first written", "Milk"]),
     );
-    let (signed, key) = signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server);
+    let (signed, key) = signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server, 1);
     save_a_copy_of_a_newer_format(server.contract(), signed, &key);
     save_to(
         &devices.a_library,

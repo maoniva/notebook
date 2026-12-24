@@ -1,4 +1,4 @@
-const LONGEST_NAME: usize = 16;
+use notebook_model::is_readable_settings_platform;
 
 /// The name a host gives for the platform its values of the reach each platform travel under, such as `macos`.
 ///
@@ -13,13 +13,13 @@ impl SettingsPlatform {
     ///
     /// # Panics
     ///
-    /// When the name is empty, is longer than 16 bytes or holds anything but `a` to `z` and `0` to `9`, which another
-    /// device would refuse to read.
+    /// When the name is empty or is not at most 16 of `a` to `z` and `0` to `9`, which another device would refuse to
+    /// read.
     #[must_use]
     pub const fn new(name: &'static str) -> Self {
         assert!(!name.is_empty(), "a settings platform has a name");
         assert!(
-            is_read_by_every_device(name.as_bytes()),
+            is_readable_settings_platform(name),
             "a settings platform is at most 16 of a to z and 0 to 9"
         );
         Self(name)
@@ -34,17 +34,6 @@ impl SettingsPlatform {
     pub(crate) const fn stored_name(self) -> &'static str {
         self.0
     }
-}
-
-const fn is_read_by_every_device(name: &[u8]) -> bool {
-    let mut place = 0;
-    while place < name.len() {
-        if !(name[place].is_ascii_lowercase() || name[place].is_ascii_digit()) {
-            return false;
-        }
-        place += 1;
-    }
-    name.len() <= LONGEST_NAME
 }
 
 /// What the host says of the device: the settings platform and the defaults that differ by platform.

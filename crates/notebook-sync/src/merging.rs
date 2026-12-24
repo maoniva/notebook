@@ -11,7 +11,10 @@ mod given_blocks;
 mod recently_deleted;
 
 use bringing_back::notes_deleted_for_good_here;
-use fields::{named_notebook, note_fields, note_to_put, notebook_fields, with_settings_merged};
+use fields::{
+    named_notebook, note_fields, note_to_put, notebook_fields, notebook_with_settings_merged,
+    with_settings_merged,
+};
 use given_blocks::give_empty_blocks;
 use recently_deleted::{
     brought_back_from_recently_deleted, kept_from_recently_deleted, not_deleted,
@@ -425,7 +428,6 @@ fn changed_here(read: &ReadRecord) -> bool {
 }
 
 fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merged {
-    let remote = &with_settings_merged(local, remote);
     let base = read
         .agreed
         .as_ref()
@@ -447,7 +449,7 @@ fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merge
                     name: merged.name,
                     created: merged.created,
                 },
-                settings: remote.settings.clone(),
+                ..notebook_with_settings_merged(local, remote)
             })))
         }
         (Content::Note(local), Content::Note(remote)) => {
@@ -468,6 +470,6 @@ fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merge
                 BlockMerge::KeptBoth { server, local } => Merged::KeptBoth { server, local },
             }
         }
-        _ => Merged::Value(Some(remote.clone())),
+        _ => Merged::Value(Some(with_settings_merged(local, remote))),
     }
 }

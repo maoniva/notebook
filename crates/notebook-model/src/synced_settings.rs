@@ -1,5 +1,23 @@
 use crate::Time;
 
+/// How many bytes the name of a settings platform holds at most.
+pub const LONGEST_SETTINGS_PLATFORM: usize = 16;
+
+/// Whether `platform` is one a record's reader takes: at most [`LONGEST_SETTINGS_PLATFORM`] of `a` to `z` and `0` to
+/// `9`. Empty is too, for a value that goes to every device.
+#[must_use]
+pub const fn is_readable_settings_platform(platform: &str) -> bool {
+    let bytes = platform.as_bytes();
+    let mut place = 0;
+    while place < bytes.len() {
+        if !(bytes[place].is_ascii_lowercase() || bytes[place].is_ascii_digit()) {
+            return false;
+        }
+        place += 1;
+    }
+    bytes.len() <= LONGEST_SETTINGS_PLATFORM
+}
+
 /// The value of a setting as storage and a record hold it: a whole number or text, and nothing else.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SettingValue {

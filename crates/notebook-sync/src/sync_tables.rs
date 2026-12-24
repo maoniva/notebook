@@ -1,3 +1,4 @@
+use notebook_model::{BlockId, Id, NoteId, NotebookId};
 use notebook_store::{Content, ContentId, FilePart, PartTransaction, StoreError, Value};
 use sync_protocol::{
     Cursor, DeviceId, Generation, LibraryId, Sequence, SessionToken, Timestamp, Version,
@@ -291,15 +292,15 @@ fn content_of_row(kind: &Value, id: &Value) -> Result<ContentId, StoreError> {
     let Value::Bytes(id) = id else {
         return Err(bad_row("a record's id is not bytes"));
     };
-    let id = notebook_model::Id::from_bytes(
+    let id = Id::from_bytes(
         id.as_slice()
             .try_into()
             .map_err(|_wrong_length| bad_row("a record's id is not 16 bytes"))?,
     );
     match kind {
-        Value::Integer(0) => Ok(ContentId::Notebook(notebook_model::NotebookId::new(id))),
-        Value::Integer(1) => Ok(ContentId::Note(notebook_model::NoteId::new(id))),
-        Value::Integer(2) => Ok(ContentId::Block(notebook_model::BlockId::new(id))),
+        Value::Integer(0) => Ok(ContentId::Notebook(NotebookId::new(id))),
+        Value::Integer(1) => Ok(ContentId::Note(NoteId::new(id))),
+        Value::Integer(2) => Ok(ContentId::Block(BlockId::new(id))),
         Value::Integer(3) => Ok(ContentId::LibrarySettings),
         _ => Err(bad_row("a record's kind is not 0 to 3")),
     }
@@ -378,9 +379,9 @@ pub fn read_agreed_children(
     after: Option<ContentId>,
     count: u32,
 ) -> Result<Vec<(ContentId, Agreed)>, StoreError> {
-    let child: fn(notebook_model::Id) -> ContentId = match parent {
-        ContentId::Notebook(_) => |id| ContentId::Note(notebook_model::NoteId::new(id)),
-        ContentId::Note(_) => |id| ContentId::Block(notebook_model::BlockId::new(id)),
+    let child: fn(Id) -> ContentId = match parent {
+        ContentId::Notebook(_) => |id| ContentId::Note(NoteId::new(id)),
+        ContentId::Note(_) => |id| ContentId::Block(BlockId::new(id)),
         ContentId::Block(_) | ContentId::LibrarySettings => return Ok(Vec::new()),
     };
     let (parent_kind, parent_id) = kind_and_id(parent);
@@ -401,7 +402,7 @@ pub fn read_agreed_children(
             let Value::Bytes(id) = &row[0] else {
                 return Err(bad_row("a record's id is not bytes"));
             };
-            let id = notebook_model::Id::from_bytes(
+            let id = Id::from_bytes(
                 id.as_slice()
                     .try_into()
                     .map_err(|_wrong_length| bad_row("a record's id is not 16 bytes"))?,

@@ -37,15 +37,23 @@ pub const fn note_to_put(remote: &NoteToPut, merged: &NoteFields) -> NoteToPut {
     }
 }
 
+/// The server's copy `remote` of a notebook, whose synced settings are merged with those of `local`, this device's.
+pub fn notebook_with_settings_merged(
+    local: &SyncedNotebook,
+    remote: &SyncedNotebook,
+) -> SyncedNotebook {
+    SyncedNotebook {
+        notebook: remote.notebook.clone(),
+        settings: merge_synced_settings(&local.settings, &remote.settings),
+    }
+}
+
 /// The server's copy `remote`, whose synced settings, if it holds any, are merged with those of `local`, this
 /// device's.
 pub fn with_settings_merged(local: &Content, remote: &Content) -> Content {
     match (local, remote) {
         (Content::Notebook(local), Content::Notebook(remote)) => {
-            Content::Notebook(SyncedNotebook {
-                notebook: remote.notebook.clone(),
-                settings: merge_synced_settings(&local.settings, &remote.settings),
-            })
+            Content::Notebook(notebook_with_settings_merged(local, remote))
         }
         (Content::LibrarySettings(local), Content::LibrarySettings(remote)) => {
             Content::LibrarySettings(merge_synced_settings(local, remote))

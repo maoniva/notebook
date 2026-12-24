@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use notebook_model::{
-    DeviceSettingWrite, KeptOnDeviceWrite, NotebookId, SettingWrites, SettingsHolder,
-    StoredSettings, SyncedSettingRow, SyncedSettings, Time,
+    DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder, StoredSettings,
+    SyncedSettingRow, SyncedSettings, Time,
 };
 
 use super::Saving;
@@ -198,11 +198,13 @@ impl Saving {
         self.saved_settings.put_every_synced_of(holder, stored);
     }
 
-    /// Forgets every row of a notebook another device deleted, saved or not, since the library file holds none.
-    pub fn drop_settings_of(&mut self, notebook: NotebookId) {
-        let holder = SettingsHolder::Notebook(notebook);
+    /// Forgets every row of `holder`, saved, sent or unsaved, as a deleted notebook's rows go with it.
+    pub fn drop_settings_of(&mut self, holder: SettingsHolder) {
         self.saved_settings.drop_every_row_of(holder);
         self.unsaved_settings.drop_every_row_of(holder);
+        for (_, sent) in &mut self.sent {
+            sent.settings.drop_every_row_of(holder);
+        }
     }
 
     /// Whether a synced value of `holder` is unsaved, or sent and not answered yet.

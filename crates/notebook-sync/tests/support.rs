@@ -9,6 +9,7 @@ use notebook_store::{
 };
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 
+pub const NINETY_ONE_DAYS_AFTER_THE_HARNESS_START: u64 = 1_807_862_400_000;
 const SCRATCH_FOLDER: &str = "/var/tmp/notebook-rust/tests/notebook-sync";
 static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
 

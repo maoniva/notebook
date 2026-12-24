@@ -1,8 +1,9 @@
 use std::fmt;
 
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey,
-    SettingValue, Span, SyncedEntry, SyncedSettings, TextOffset, Time, notebook_name,
+    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, LONGEST_SETTINGS_PLATFORM, NoteBlock,
+    NoteId, NotebookId, OrderKey, SettingValue, Span, SyncedEntry, SyncedSettings, TextOffset,
+    Time, is_readable_settings_platform, notebook_name,
 };
 use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut, SyncedNotebook};
 
@@ -21,7 +22,6 @@ const WRITTEN_IS_SET: u8 = 1;
 const DELETED_IS_SET: u8 = 2;
 const SPAN_RECORD_BYTES: usize = 9;
 const LONGEST_SETTING_NAME: usize = 64;
-const LONGEST_PLATFORM_NAME: usize = 16;
 const NO_VALUE: u8 = 0;
 const NUMBER_VALUE: u8 = 1;
 const TEXT_VALUE: u8 = 2;
@@ -242,8 +242,8 @@ fn read_entry(reader: &mut Reader<'_>) -> Result<SyncedEntry, PayloadProblem> {
             "a setting's name is empty or holds another character",
         ));
     }
-    let platform = reader.name(LONGEST_PLATFORM_NAME)?;
-    if !(platform.bytes()).all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9')) {
+    let platform = reader.name(LONGEST_SETTINGS_PLATFORM)?;
+    if !is_readable_settings_platform(&platform) {
         return Err(unreadable("a settings platform holds another character"));
     }
     Ok(SyncedEntry {

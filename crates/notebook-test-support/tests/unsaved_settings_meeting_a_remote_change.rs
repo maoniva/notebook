@@ -146,54 +146,120 @@ fn an_unsaved_setting_of_a_notebook_is_saved_before_a_change_naming_it_which_is_
     );
 }
 
-#[test]
-fn a_notebook_deleted_elsewhere_and_brought_back_holds_no_value_of_this_device_until_set_again() {
-    let folder = ScratchFolder::new("tests/settings-of-a-notebook-brought-back").expect("a folder");
-    let mut library = opened(&folder, vec![journal(), work()]);
-    let holder = SettingsHolder::Notebook(work().id);
-    let set_text_size = SettingChange::Set {
-        holder,
+const WORK: SettingsHolder = SettingsHolder::Notebook(NotebookId::new(Id::from_bytes([2; 16])));
+const NOW: Time = Time::from_unix_millis(11);
+
+const fn text_size_of_work(settled: bool) -> SettingChange {
+    SettingChange::Set {
+        holder: WORK,
         setting: &TEXT_SIZE,
         value: SettingValue::Number(24),
-        settled: true,
-    };
-    let text_size_in_effect = |library: &OpenLibrary| {
-        let settings = library.settings().expect("the settings are held");
-        settings.in_effect(work().id).text_size
-    };
-    let now = Time::from_unix_millis(11);
-    library.change_setting(set_text_size.clone(), now);
-    library.save(None, now);
+        settled,
+    }
+}
+
+fn text_size_in_work(library: &OpenLibrary) -> u16 {
+    let settings = library.settings().expect("the settings are held");
+    settings.in_effect(work().id).text_size
+}
+
+fn save_and_wait(library: &mut OpenLibrary) {
+    library.save(None, NOW);
     library.wait_for_replies();
-    assert_eq!(text_size_in_effect(&library), 24);
-    let change_of_work = |value| RemoteChange {
+}
+
+fn write_work(
+    library: &mut OpenLibrary,
+    value: Option<Content>,
+    read_change_number: Option<ChangeNumber>,
+) {
+    let change = RemoteChange {
         items: vec![RemoteItem::alone(
             ContentId::Notebook(work().id),
             value,
-            Some(ChangeNumber(2)),
+            read_change_number,
             false,
         )],
         receipt: Box::new(NoReceipt),
     };
+    let written = library.write_remote_change(change, None, NOW);
+    library.apply_remote(&written, None);
+    assert_eq!(written.refused, []);
+}
 
-    let deleted = library.write_remote_change(change_of_work(None), None, now);
-    library.apply_remote(&deleted, None);
-    let mut coming_back = change_of_work(Some(Content::Notebook(SyncedNotebook {
+fn delete_work_elsewhere(library: &mut OpenLibrary) {
+    write_work(library, None, Some(ChangeNumber(2)));
+}
+
+fn bring_work_back(library: &mut OpenLibrary, read_change_number: Option<ChangeNumber>) {
+    let synced = SyncedNotebook {
         notebook: work(),
         settings: SyncedSettings::default(),
-    })));
-    coming_back.items[0].read_change_number = None;
-    let brought_back = library.write_remote_change(coming_back, None, now);
-    library.apply_remote(&brought_back, None);
+    };
+    write_work(library, Some(Content::Notebook(synced)), read_change_number);
+}
 
-    assert_eq!(deleted.refused, []);
-    assert_eq!(brought_back.refused, []);
-    assert_eq!(text_size_in_effect(&library), 17);
+#[test]
+fn a_notebook_deleted_elsewhere_and_brought_back_holds_no_value_of_this_device_until_set_again() {
+    let folder = ScratchFolder::new("tests/settings-of-a-notebook-brought-back").expect("a folder");
+    let mut library = opened(&folder, vec![journal(), work()]);
+    library.change_setting(text_size_of_work(true), NOW);
+    save_and_wait(&mut library);
+    assert_eq!(text_size_in_work(&library), 24);
 
-    library.change_setting(set_text_size, now);
-    library.save(None, now);
-    library.wait_for_replies();
+    delete_work_elsewhere(&mut library);
+    bring_work_back(&mut library, None);
+    assert_eq!(text_size_in_work(&library), 17);
+
+    library.change_setting(text_size_of_work(true), NOW);
+    save_and_wait(&mut library);
     drop(library);
-    let reopened = launched(&folder);
-    assert_eq!(text_size_in_effect(&reopened), 24);
+    assert_eq!(text_size_in_work(&launched(&folder)), 24);
+}
+
+#[test]
+fn a_value_not_saved_or_not_settled_when_its_notebook_is_deleted_elsewhere_goes_with_it() {
+    for (name, settled) in [
+        ("tests/unsaved-value-of-a-notebook-deleted", true),
+        ("tests/unsettled-value-of-a-notebook-deleted", false),
+    ] {
+        let folder = ScratchFolder::new(name).expect("a folder");
+        let mut library = opened(&folder, vec![journal(), work()]);
+        library.change_setting(text_size_of_work(settled), NOW);
+        assert_eq!(text_size_in_work(&library), 24);
+
+        delete_work_elsewhere(&mut library);
+        bring_work_back(&mut library, None);
+        assert_eq!(text_size_in_work(&library), 17);
+
+        save_and_wait(&mut library);
+        drop(library);
+        assert_eq!(text_size_in_work(&launched(&folder)), 17);
+    }
+}
+
+#[test]
+fn a_notebook_deleted_here_and_brought_back_holds_no_value_until_set_again() {
+    for (name, saved_when_deleted) in [
+        ("tests/saved-value-of-a-notebook-deleted-here", true),
+        ("tests/value-being-saved-of-a-notebook-deleted-here", false),
+    ] {
+        let folder = ScratchFolder::new(name).expect("a folder");
+        let mut library = opened(&folder, vec![journal(), work()]);
+        library.change_setting(text_size_of_work(true), NOW);
+        library.save(None, NOW);
+        if saved_when_deleted {
+            library.wait_for_replies();
+        }
+
+        library.remove_notebook(work().id, NOW);
+        save_and_wait(&mut library);
+        bring_work_back(&mut library, Some(ChangeNumber(3)));
+        assert_eq!(text_size_in_work(&library), 17);
+
+        library.change_setting(text_size_of_work(true), NOW);
+        save_and_wait(&mut library);
+        drop(library);
+        assert_eq!(text_size_in_work(&launched(&folder)), 24);
+    }
 }
