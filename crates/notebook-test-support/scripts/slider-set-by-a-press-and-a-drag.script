@@ -1,0 +1,35 @@
+# The form page's slider "Amount" is a bar 200 wide here, from 0 to 100, so two pixels are one. A press of the mouse
+# sets it to where it lies, a drag follows the pointer, also above and past the bar, and it stops at both ends.
+controls form
+host linux desktop
+app area 232 by 600
+
+refresh
+expect slider "Amount" at 16 480, 200 by 28
+expect slider "Amount" reads "60%"
+expect slider "Amount" is plain
+
+press at 36 494
+expect handled
+refresh
+expect slider "Amount" reads "10%"
+move pointer to 66 494
+refresh
+expect slider "Amount" reads "25%"
+move pointer to 176 300
+refresh
+expect slider "Amount" reads "80%"
+move pointer to 230 20
+refresh
+expect slider "Amount" reads "100%"
+move pointer to 2 590
+refresh
+expect slider "Amount" reads "0%"
+move pointer to 56 494
+release at 56 494
+refresh
+expect slider "Amount" reads "20%"
+
+move pointer to 156 494
+refresh
+expect slider "Amount" reads "20%"

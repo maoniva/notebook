@@ -344,7 +344,7 @@ pub fn opens_menu(key: &KeyEvent) -> bool {
 const fn is_stop(description: &ControlDescription) -> bool {
     let enabled = !description.states.contains(ControlState::Disabled);
     match description.role {
-        Role::Button | Role::MenuButton | Role::TextField => enabled,
+        Role::Button | Role::MenuButton | Role::TextField | Role::Slider => enabled,
         Role::List | Role::Calendar | Role::TextArea => true,
         _ => false,
     }

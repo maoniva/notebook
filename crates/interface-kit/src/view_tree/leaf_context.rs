@@ -138,6 +138,7 @@ trait SentOn<A> {
     fn send(&mut self, sent: Sent<A>);
     fn ask(&mut self, service: ServiceRequest) -> RequestId;
     fn request(&mut self, request: HostRequest);
+    fn play_haptic(&mut self, haptic: Haptic);
 }
 
 struct MappedSentOn<'outer, 'kit, B, A> {
@@ -156,6 +157,10 @@ impl<B: 'static, A: 'static> SentOn<B> for MappedSentOn<'_, '_, B, A> {
 
     fn request(&mut self, request: HostRequest) {
         self.outer.request(request);
+    }
+
+    fn play_haptic(&mut self, haptic: Haptic) {
+        self.outer.play_haptic(haptic);
     }
 }
 
@@ -229,6 +234,14 @@ impl<'kit, A> LeafContext<'kit, A> {
                 place,
             } => requests.ask_for(leaf, *place, service),
             ContextTarget::Mapped(outer) => outer.ask(service),
+        }
+    }
+
+    /// Plays `haptic`, on a host that plays them.
+    pub fn play_haptic(&mut self, haptic: Haptic) {
+        match &mut self.target {
+            ContextTarget::Kit { requests, .. } => requests.play_haptic(haptic),
+            ContextTarget::Mapped(outer) => outer.play_haptic(haptic),
         }
     }
 

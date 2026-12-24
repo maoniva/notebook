@@ -2,9 +2,12 @@ use drawing::Colour;
 use host_contract::{Appearance, HostState, PointerKind};
 use text_layout::{ParagraphStyle, TextColours};
 
+mod bar_motions;
 mod control_sizes;
 
-use crate::{BarMotion, CoastTimes, Easing, FadeTimes, GrowTimes, Spring, SpringTimes};
+use bar_motions::{FINGER_BAR_MOTION, MOUSE_BAR_MOTION};
+
+use crate::{BarMotion, CoastTimes, Easing, FadeTimes, SpringTimes};
 
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -43,6 +46,9 @@ pub struct Theme {
     pub segment_track: Colour,
     /// The raised fill of the segment that is on.
     pub segment_on_fill: Colour,
+    /// The fill of a slider's bar from its leading side to its value: the ink mixed into the paper further than the
+    /// segment track the rest of the bar is filled with, so that words read over both.
+    pub slider_fill: Colour,
     /// The ring around a focused control.
     pub focus_ring: Colour,
     /// A label's glyphs and lines, and a picture's.
@@ -309,31 +315,21 @@ pub struct ControlSizes {
     pub choice_height: u16,
     /// The width of each segment of a choice.
     pub choice_segment_width: u16,
+    /// The height of a slider's bar.
+    pub slider_height: u16,
+    /// The radius of the continuous corners of a slider's bar.
+    pub slider_corner_radius: u16,
+    /// The room between a slider's ends and its words.
+    pub slider_side_room: u16,
+    /// The least room between a slider's label, cut where it is longer, and its value.
+    pub slider_words_gap: u16,
+    /// How near its default a slider dragged under this pointer is caught at it.
+    pub slider_catch_distance: u16,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
     Colour { alpha, ..colour }
 }
-
-const MOUSE_BAR_MOTION: BarMotion = BarMotion::Fade(FadeTimes {
-    in_millis: 0,
-    out_millis: 240,
-    out_easing: Easing::CubicOut,
-});
-
-const FINGER_BAR_MOTION: BarMotion = BarMotion::Grow(GrowTimes {
-    grow: Spring {
-        response_millis: 192,
-        damping_percent: 85,
-        settle_millis: 266,
-    },
-    shrink: Spring {
-        response_millis: 228,
-        damping_percent: 85,
-        settle_millis: 315,
-    },
-    smallest_percent: 20,
-});
 
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(224, 224, 224);
@@ -368,6 +364,7 @@ impl Theme {
         divider: with_alpha(LIGHT_INK, 38),
         segment_track: Colour::opaque(241, 240, 237),
         segment_on_fill: Colour::opaque(255, 254, 252),
+        slider_fill: Colour::opaque(211, 209, 205),
         focus_ring: Colour::opaque(135, 133, 127),
         ink: LIGHT_INK,
         disabled_ink: Colour::opaque(185, 183, 179),
@@ -428,6 +425,7 @@ impl Theme {
         divider: with_alpha(DARK_INK, 38),
         segment_track: Colour::opaque(43, 41, 38),
         segment_on_fill: Colour::opaque(74, 72, 68),
+        slider_fill: Colour::opaque(79, 77, 73),
         focus_ring: Colour::opaque(153, 151, 143),
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),

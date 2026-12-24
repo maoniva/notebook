@@ -875,6 +875,7 @@ its platform gives that moment:
 | `Disarmed` | The gesture came back inside that distance, so letting go will do nothing | `UIImpactFeedbackGenerator`, light | none | `GESTURE_THRESHOLD_DEACTIVATE` |
 | `Lifted` | A drag picked something up, such as a list item lifted by its list marker | `UIImpactFeedbackGenerator`, light, and the selection generator below is prepared | none | `DRAG_START` |
 | `PlaceChanged` | Where the dragged thing would land changed by one step: another place among the others, or another depth, such as a list item's gap or indent | `UISelectionFeedbackGenerator`, prepared again after each | `NSHapticFeedbackManager`'s `alignment`, now | `SEGMENT_TICK` |
+| `Caught` | A dragged value landed on a place that holds it lightly, such as a slider's default | `UIImpactFeedbackGenerator`, light | `NSHapticFeedbackManager`'s `alignment`, now | `SEGMENT_TICK` |
 
 - **Why these feels.** Apple's guidance names selection feedback for "movement through a series of discrete values"
   (`UISelectionFeedbackGenerator`) and impact feedback for "a view snaps into place"; a drag through a list's places
@@ -1013,7 +1014,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 - The values in the iOS column are what the prototype did, and what the iOS host reports; ticket #54 settled them
   (below).
 - `haptics` is `Played` in the iOS column, and the iOS host plays them since ticket #55. The macOS host reports
-  `Played` since the list drag's haptics (#87), and plays only `PlaceChanged`.
+  `Played` since the list drag's haptics (#87), and plays only `PlaceChanged` and `Caught`.
 
 ## The platform's emoji font
 

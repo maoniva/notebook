@@ -3,7 +3,7 @@
 # value, each at the finger's sizes.
 controls form
 host ios
-app area 375 by 520
+app area 375 by 610
 
 refresh
 expect text field "Name" has problem "A name is needed."

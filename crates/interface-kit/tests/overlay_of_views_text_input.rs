@@ -130,6 +130,7 @@ impl Leaf<Logged> for TextTaker {
             rect: Rect::new(Point::new(0.0, 0.0), FIELD_SIZE),
             states: ControlStates::NONE,
             place_in_set: None,
+            steps: None,
             problem: None,
         });
     }

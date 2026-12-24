@@ -157,6 +157,11 @@ impl ControlsRun {
                 state.area.size = *size;
                 self.host.set_state(state)
             }
+            InputStep::Appearance(appearance) => {
+                let mut state = self.host.state().clone();
+                state.preferences.appearance = *appearance;
+                self.host.set_state(state)
+            }
             InputStep::Scroll { delta, at } => self.scroll(*delta, *at),
             InputStep::Pointer(pointer_step, PointerPlace::At(point)) => {
                 self.use_mouse(*pointer_step, *point)

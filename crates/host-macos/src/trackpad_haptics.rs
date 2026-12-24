@@ -10,8 +10,8 @@ use host_shared::PlatformHaptics;
 
 /// The Force Touch trackpad's feedback as the host's haptics, as the host contract's table of haptics says.
 ///
-/// `PlaceChanged` is the alignment pattern, played now, and the others are nothing, since `AppKit` has no pattern for
-/// them. The trackpad plays only while a finger is on it, so a mouse feels nothing.
+/// `PlaceChanged` and `Caught` are the alignment pattern, played now, and the others are nothing, since `AppKit` has no
+/// pattern for them. The trackpad plays only while a finger is on it, so a mouse feels nothing.
 pub struct TrackpadHaptics {
     performer: Retained<ProtocolObject<dyn NSHapticFeedbackPerformer>>,
 }
@@ -35,10 +35,12 @@ impl std::fmt::Debug for TrackpadHaptics {
 impl PlatformHaptics for TrackpadHaptics {
     fn play(&mut self, haptic: Haptic) {
         match haptic {
-            Haptic::PlaceChanged => self.performer.performFeedbackPattern_performanceTime(
-                NSHapticFeedbackPattern::Alignment,
-                NSHapticFeedbackPerformanceTime::Now,
-            ),
+            Haptic::PlaceChanged | Haptic::Caught => {
+                self.performer.performFeedbackPattern_performanceTime(
+                    NSHapticFeedbackPattern::Alignment,
+                    NSHapticFeedbackPerformanceTime::Now,
+                );
+            }
             Haptic::Armed | Haptic::Disarmed | Haptic::Lifted => {}
         }
     }

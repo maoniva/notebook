@@ -450,9 +450,9 @@ way. Switching notebooks runs step 4 too, since the notebook switched to may hol
   once more with `settled: true`. A move is applied at once and drawn with the next frame; however many moves come
   between two frames, the notebook view lays out at most once for each frame, with the last value. Only the settled
   change is saved, given a `changed` time and queued, so a drag costs one row and one record. A settled change equal
-  to the stored value writes nothing, which is how Escape during a drag puts back the value from before it. A press,
-  an arrow key, a double-click back to the default and every control that is not dragged give a settled change at
-  once.
+  to the stored value writes nothing, which is how Escape during a drag puts back the value from before it. A press of
+  the mouse is the start of a drag, so its change is settled as it is let go. An arrow key, a double-click back to the
+  default and every control that is not dragged give a settled change at once.
 - **The text size leaves the interface model.** It is a setting, the open library holds it, and a second copy in the
   model would be a second thing to keep equal across a remote change and a switch of notebooks. The glossary's
   **Interface model** loses "the text size" and gains "whether the settings pane is open" with #195.
@@ -538,7 +538,7 @@ its title.
 Right choose, and one Tab stop holds all. Described as a group of segments, the chosen one on. For more values, as
 the note date's Format, a row opens the kit's menu.
 
-**`slider`** (#703): a rounded bar with continuous corners, its name at the leading side and its value at the trailing
+**`slider`** (#703): a rounded bar with continuous corners, its label at the leading side and its value at the trailing
 side, filled from the leading side to its value. The words stay readable where the fill passes under them.
 
 - Its user gives a range, a step, a default, the words for a value, and the action that sets one. It sends a change
@@ -547,7 +547,8 @@ side, filled from the leading side to its value. The words stay readable where t
   finger**, a sideways drag moves it by as much as the finger moves, from where it was; an up-and-down drag goes to the
   scroll view behind it; a tap does nothing. Which way a finger's drag goes is settled by its first 10 pixels.
 - Within a few pixels of its default it stays there, and on a host with haptics asks for the light haptic as it
-  lands. A double-click or a double tap puts it at its default, with no change on the way.
+  lands. A double-click or a double tap puts it at its default: the second press or tap makes that one
+  change, and the first press of a double-click has set it where it lies, as any press does.
 - Left and Right move it a step, with Shift ten; Home and End go to its ends. Escape during a drag puts back the value
   from before it.
 - Described with a new role, slider, word `slider`: its label, its value in words, and steps up and down.
@@ -759,7 +760,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
   host reported, so the host needs no "follow the system" case.
 - **The Mac's "Appearance…"** joins the app menu with Cmd+, and names `ToggleSettingsPane`, as the menu bar's other
   items name theirs. The menu bar's description gains an item in the app menu.
-- **The light haptic** of a slider is the existing `PlayHaptic` service, asked only where `HostAbilities::haptics`
+- **The light haptic** of a slider is the existing `PlayHaptic` service with the haptic `Caught`, asked only where `HostAbilities::haptics`
   says the host has it.
 
 ## Scripts
