@@ -26,11 +26,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .find(|(path, _)| {
                 !self
                     .focus_way_into_overlays
-                    .focused_as_opened
+                    .overlays_focused_as_opened
                     .contains(path)
             })
             .map(|(_, control)| *control);
-        self.focus_way_into_overlays.focused_as_opened =
+        self.focus_way_into_overlays.overlays_focused_as_opened =
             open_now.into_iter().map(|(path, _)| path).collect();
         if let Some(control) = just_opened {
             self.focus.move_to(control, FocusCause::App);

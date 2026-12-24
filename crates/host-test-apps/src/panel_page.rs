@@ -154,7 +154,7 @@ fn panel_lines() -> View<ControlsAction> {
     column(lines)
 }
 
-fn page_panel((): ()) -> View<ControlsAction> {
+fn page_panel(_: PanelPageValues) -> View<ControlsAction> {
     panel(PanelContent {
         name: "panel",
         title: "Panel",
@@ -207,7 +207,7 @@ pub fn panel_page(
             .overlay_of_views(
                 values.open,
                 "page panel",
-                (),
+                values,
                 OverlayOfViews {
                     set_up: page_panel,
                     close: ControlsAction::Panel(PanelAction::Close),

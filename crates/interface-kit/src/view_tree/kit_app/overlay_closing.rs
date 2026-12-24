@@ -10,15 +10,15 @@ use crate::view_tree::sent::Sent;
 
 /// The way the focus went into the overlays of views it is in, kept while one is mounted: the overlays it went into,
 /// the lowest first and the one it is in last, each with the control it came from and whether that had the text input,
-/// for the focus to go back to once the overlay closes. An overlay the focus goes back down to from one over it, never
+/// for the focus to go back to once the overlay closes, and the paths of the open overlays that got the focus as they
+/// opened. An overlay the focus goes back down to from one over it, never
 /// having been in it, takes the way into the lowest one entered over it. The control last seen focused spares looking
 /// for the overlay again until the focus moves.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FocusWayIntoOverlays {
     last_seen: Option<ControlId>,
     entered: Vec<EnteredOverlay>,
-    /// The paths of the open overlays that got the focus as they opened.
-    pub(super) focused_as_opened: Vec<u64>,
+    pub(super) overlays_focused_as_opened: Vec<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
