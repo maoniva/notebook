@@ -13,6 +13,7 @@ use crate::controls_app::ControlsAction;
 use crate::dialog_page::opening_rename_dialog;
 use crate::menu_page::{
     LABEL, MenuPlace, WHOLE_AREA, menu_opened_by_key, opening_fruit_menu, page_button,
+    style_around_words,
 };
 use crate::overlay_page::{
     MenuAndDialogValues, OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_MENU_BUTTON, OVERLAY_PANEL,
@@ -60,15 +61,6 @@ fn fill_panel(context: &DrawContext, display_list: &mut DisplayList) {
     });
 }
 
-const fn overlay_button_style(size: Size) -> Style {
-    Style {
-        width: Length::Fixed(size.width),
-        height: Length::Fixed(size.height),
-        padding: Insets::new(5.0, 10.0, 0.0, 10.0),
-        ..Style::COLUMN
-    }
-}
-
 fn overlay_button(
     name: &'static str,
     label: &'static str,
@@ -76,7 +68,7 @@ fn overlay_button(
 ) -> View<ControlsAction> {
     column((text(LABEL, label),))
         .named(name)
-        .style(overlay_button_style(OVERLAY_BUTTON_SIZE))
+        .style(style_around_words(OVERLAY_BUTTON_SIZE))
         .draw(fill_overlay_button)
         .hit_kind(HitKind::Control)
         .describe(Role::Button, label)
@@ -133,7 +125,7 @@ fn dragged_handle(goal: Reactive<Goal>) -> View<ControlsAction> {
     let place = animated("overlay handle place", goal, HANDLE_RESTS_WITHIN);
     let handle = column(())
         .named("overlay handle")
-        .style(overlay_button_style(HANDLE_SIZE))
+        .style(style_around_words(HANDLE_SIZE))
         .draw(fill_overlay_button);
     animation(place, |place| offset_across(*place), handle)
         .named("overlay handle animation")
@@ -177,7 +169,7 @@ fn close_button_and_field(contents: OverlayPanelContents) -> View<ControlsAction
 }
 
 fn overlay_opener(name: &'static str, label: &'static str, place: Rect) -> View<ControlsAction> {
-    page_button(name, label, place).style(overlay_button_style(place.size))
+    page_button(name, label, place).style(style_around_words(place.size))
 }
 
 fn menu_and_dialog_buttons(menu_and_dialog: MenuAndDialogValues) -> View<ControlsAction> {

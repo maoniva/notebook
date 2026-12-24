@@ -3,10 +3,11 @@ use std::ptr;
 use std::rc::Rc;
 
 use geometry::Point;
-use host_contract::{HostEvent, HostEventKind, PointerKind, PointerPhase};
+use host_contract::{HostEvent, HostEventKind, Key, KeyEvent, NamedKey, PointerKind, PointerPhase};
 
 use crate::animation::Animated;
 use crate::describing::ControlId;
+use crate::keyboard_focus::types_text;
 use crate::theme::Theme;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf::Leaf;
@@ -24,6 +25,23 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.open_overlays_of_views()
             .last()
             .is_some_and(|topmost| topmost.has_view_at(point))
+    }
+
+    pub(super) fn an_overlay_of_views_keeps_key(&self, key: &KeyEvent) -> bool {
+        let none_keeps_keys = self
+            .overlays_mounted
+            .open_overlays_focused_at_start(&self.tree)
+            .is_empty();
+        if none_keeps_keys || key.key == Key::Named(NamedKey::Escape) {
+            return false;
+        }
+        let focused = self.focus.focused();
+        let typed_into_a_field = types_text(key)
+            && self
+                .open_overlays_of_views()
+                .into_iter()
+                .any(|overlay| overlay.has_text_input_while_focus_on(focused));
+        !typed_into_a_field
     }
 
     pub(super) fn views_at(&self, point: Point) -> &Node<A> {

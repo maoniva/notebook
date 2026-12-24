@@ -1,0 +1,25 @@
+# In a room lower than its content the panel is as tall as the room, 12 above the bottom edge, and its body scrolls
+# inside it, by the wheel over it, to its end, where a press reaches its last button. Resized, it follows the room.
+controls panel
+host linux desktop
+app area 700 by 300
+
+refresh
+click button "Open Panel"
+wait 200 ms
+refresh
+expect dialog "Panel" at 368 46, 320 by 242
+expect button "First" at 384 62, 80 by 28
+scroll 2 lines down at 500 200
+expect handled
+refresh
+expect text "Line 3" at 384 134, 44 by 20
+scroll 40 lines down at 500 200
+refresh
+expect button "Last" at 384 244, 80 by 28
+click button "Last"
+refresh
+expect text "Pressed Last" is plain
+app area 300 by 600
+refresh
+expect dialog "Panel" at 12 46, 276 by 420

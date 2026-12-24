@@ -106,6 +106,16 @@ fn fill_button(context: &DrawContext, display_list: &mut DisplayList) {
     });
 }
 
+/// The style of a view `size` large around words inset from its top left, as a page's button or handle is.
+pub const fn style_around_words(size: Size) -> Style {
+    Style {
+        width: Length::Fixed(size.width),
+        height: Length::Fixed(size.height),
+        padding: Insets::new(5.0, 10.0, 0.0, 10.0),
+        ..Style::COLUMN
+    }
+}
+
 /// A button of the pages that open overlays, drawn and laid out as they were before the views: its label 10 from its
 /// leading edge and 5 from its top.
 pub fn page_button(name: &'static str, label: &'static str, rect: Rect) -> View<ControlsAction> {
@@ -113,10 +123,7 @@ pub fn page_button(name: &'static str, label: &'static str, rect: Rect) -> View<
         .named(name)
         .style(Style {
             placing: Placing::At(rect.origin),
-            width: Length::Fixed(rect.size.width),
-            height: Length::Fixed(rect.size.height),
-            padding: Insets::new(5.0, 10.0, 0.0, 10.0),
-            ..Style::COLUMN
+            ..style_around_words(rect.size)
         })
         .draw(fill_button)
         .hit_kind(HitKind::Control)

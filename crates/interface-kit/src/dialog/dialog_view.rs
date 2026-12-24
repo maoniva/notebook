@@ -4,9 +4,8 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     ClipboardContent, ClipboardRepresentation, EventOutcome, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, InputContentType, KeyEvent, ModifierKey, PLAIN_TEXT_FORMAT,
-    PointerEvent, RequestId, ServiceRequest, ServiceResult, TextCommand, TextInputDocument,
-    TextInputRequest,
+    HostRequest, HostState, HostTime, InputContentType, KeyEvent, PLAIN_TEXT_FORMAT, PointerEvent,
+    RequestId, ServiceRequest, ServiceResult, TextCommand, TextInputDocument, TextInputRequest,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
@@ -14,6 +13,8 @@ use super::{Dialog, DialogContent, DialogPart, DialogResponse};
 use crate::animation::current_event_time;
 use crate::calendar::CalendarDay;
 use crate::describing::ControlDescriptions;
+use crate::keyboard_focus::types_text;
+use crate::room::uncovered_room;
 use crate::text_field::{FieldClipboard, FieldHost};
 use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
@@ -120,23 +121,6 @@ fn dialog_view<A: 'static>(
     view
 }
 
-fn room_of(state: &HostState) -> Rect {
-    let area = state.area;
-    let covered = area.covered;
-    let bottom = area
-        .keyboard
-        .map_or(area.size.height - covered.bottom, |keyboard| {
-            keyboard.origin.y.min(area.size.height - covered.bottom)
-        });
-    Rect::new(
-        Point::new(covered.left, covered.top),
-        Size::new(
-            (area.size.width - covered.left - covered.right).max(0.0),
-            (bottom - covered.top).max(0.0),
-        ),
-    )
-}
-
 impl DialogContent {
     /// A dialog of no words and no buttons, for a dialog view's property while no dialog of its opener is open, since
     /// an overlay is set up only while it shows but its property is read once more as it closes.
@@ -194,10 +178,9 @@ impl<A> DialogLeaf<A> {
         if let Some(answer) = answer {
             context.send((self.events.answered)(answer));
         }
-        if response.taken || !is_typed_text(event) {
-            EventOutcome::Handled
-        } else {
-            EventOutcome::Ignored
+        match &event.kind {
+            HostEventKind::Key(key) if !response.taken && types_text(key) => EventOutcome::Ignored,
+            _ => EventOutcome::Handled,
         }
     }
 
@@ -300,7 +283,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
             theme,
             field: FieldHost::from_state(state),
             area: Rect::new(Point::new(0.0, 0.0), state.area.size),
-            room: room_of(state),
+            room: uncovered_room(&state.area),
         }));
         drop(self.opened_dialog());
         self.note_drawn_change();
@@ -377,13 +360,4 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
             dialog.describe(descriptions);
         }
     }
-}
-
-const fn is_typed_text(event: &HostEvent) -> bool {
-    let HostEventKind::Key(key) = &event.kind else {
-        return false;
-    };
-    key.text.is_some()
-        && !key.modifiers.contains(ModifierKey::Control)
-        && !key.modifiers.contains(ModifierKey::Command)
 }

@@ -327,7 +327,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .skip(1)
             .map(|lower| lower.offer_key(focused, key, &mut self.requests))
             .find(|taken| !matches!(taken, KeyTaken::NotHere | KeyTaken::Ignored))
-            .unwrap_or_else(|| self.tree.offer_key(focused, key, &mut self.requests))
+            .unwrap_or_else(|| {
+                if self.an_overlay_of_views_keeps_key(key) {
+                    KeyTaken::ByViewAround
+                } else {
+                    self.tree.offer_key(focused, key, &mut self.requests)
+                }
+            })
     }
 
     fn route_to_views(&mut self, event: &HostEvent) -> bool {

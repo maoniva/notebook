@@ -4,11 +4,13 @@ use crate::view_tree::view::{LeafWork, View};
 /// view inside it.
 ///
 /// A plain view neither scrolls, lists, opens an overlay, shows views that come and go, has the focus at the start nor
-/// holds a leaf that does more than draw, and a plain view that describes nothing is not focusable.
+/// holds a leaf that does more than draw, and a plain view that describes nothing is not focusable. Rows and keyed views
+/// are mounted later, so a view that holds them may come to hold one focused at the start.
 #[derive(Clone, Copy)]
 pub struct ViewsHeld {
     pub only_plain_views: bool,
     pub focusable_views: bool,
+    pub views_perhaps_focused_at_start: bool,
 }
 
 impl ViewsHeld {
@@ -24,6 +26,9 @@ impl ViewsHeld {
         Self {
             only_plain_views: plain,
             focusable_views: !plain || view.description.is_some(),
+            views_perhaps_focused_at_start: view.focused_at_start
+                || view.rows.is_some()
+                || view.keyed.is_some(),
         }
     }
 
@@ -31,6 +36,8 @@ impl ViewsHeld {
         inside.fold(self, |held, inside| Self {
             only_plain_views: held.only_plain_views && inside.only_plain_views,
             focusable_views: held.focusable_views || inside.focusable_views,
+            views_perhaps_focused_at_start: held.views_perhaps_focused_at_start
+                || inside.views_perhaps_focused_at_start,
         })
     }
 }

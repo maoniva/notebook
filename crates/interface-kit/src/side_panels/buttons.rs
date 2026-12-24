@@ -4,7 +4,7 @@ use geometry::{Point, Rect, Size};
 use super::places::SidebarSide;
 use super::state::PanelsState;
 use crate::header_button::{HeaderButtonDrawing, HeaderButtonLook};
-use crate::{Picture, PictureStep, Theme};
+use crate::{ControlSizes, Picture, PictureStep, Theme};
 
 const LEFT_SIDEBAR: Picture = Picture {
     steps: &[
@@ -30,31 +30,38 @@ const RIGHT_SIDEBAR: Picture = Picture {
     ],
 };
 
+/// Where the button that opens the sidebar at `side` lies in an app area of the size `area`: the left one beside the
+/// window's own buttons, and the right one as far from the right edge as they are from the left, or each its inset from
+/// its top corner where there are none.
+pub fn sidebar_button_place(
+    side: SidebarSide,
+    area: Size,
+    window_buttons: Option<Rect>,
+    sizes: &ControlSizes,
+) -> Rect {
+    let button_size = Size::new(
+        f32::from(sizes.sidebar_button_width),
+        f32::from(sizes.sidebar_button_height),
+    );
+    let inset = f32::from(sizes.sidebar_button_inset);
+    let top = window_buttons.map_or(inset, |buttons| {
+        buttons.origin.y + (buttons.size.height - button_size.height) / 2.0
+    });
+    let left = match side {
+        SidebarSide::Left => window_buttons.map_or(inset, |buttons| {
+            buttons.origin.x + buttons.size.width + f32::from(sizes.sidebar_button_gap)
+        }),
+        SidebarSide::Right => {
+            let from_right = window_buttons.map_or(inset, |buttons| buttons.origin.x);
+            area.width - from_right - button_size.width
+        }
+    };
+    Rect::new(Point::new(left, top), button_size)
+}
+
 impl PanelsState {
     pub(super) fn button_place(&self, side: SidebarSide) -> Rect {
-        let sizes = self.theme.sizes;
-        let button_size = Size::new(
-            f32::from(sizes.sidebar_button_width),
-            f32::from(sizes.sidebar_button_height),
-        );
-        let inset = f32::from(sizes.sidebar_button_inset);
-        let origin = match (side, self.window_buttons) {
-            (SidebarSide::Left, Some(window_buttons)) => Point::new(
-                window_buttons.origin.x
-                    + window_buttons.size.width
-                    + f32::from(sizes.sidebar_button_gap),
-                window_buttons.origin.y + (window_buttons.size.height - button_size.height) / 2.0,
-            ),
-            (SidebarSide::Left, None) => Point::new(inset, inset),
-            (SidebarSide::Right, Some(window_buttons)) => Point::new(
-                self.area().width - window_buttons.origin.x - button_size.width,
-                window_buttons.origin.y + (window_buttons.size.height - button_size.height) / 2.0,
-            ),
-            (SidebarSide::Right, None) => {
-                Point::new(self.area().width - inset - button_size.width, inset)
-            }
-        };
-        Rect::new(origin, button_size)
+        sidebar_button_place(side, self.area(), self.window_buttons, &self.theme.sizes)
     }
 
     pub(super) fn button_drawing(&self, side: SidebarSide) -> SidebarButtonDrawing {

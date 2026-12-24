@@ -506,10 +506,11 @@ by a view inside another is shown over it and closes alone (#760, `docs/design/c
   first. Escape or a press outside closes the topmost alone, and the focus goes back to what opened it. So the
   panel's Format row opens a menu, and Reset Appearance a dialog, of their own.
 
-**`panel`** (#197): a view over the app area that holds what its user lays on it, set up in its opener's scope and
-laid out on top as a dialog is, on the kit's dialog, scroll view and animation views. Its user gives its title, its
-body, a foot for a finger, and the action that closes it. Phase 4.3's transcription dialog and prompt editor may use
-it later and add what they need then.
+**`panel`** (#197): a view over the app area that holds what its user lays on it, set up in its opener's scope and laid
+out on top as an overlay of views, on the kit's scroll view and animation views, with a dialog's surface. Its user gives
+its title, its body, a foot for a finger, and the action that closes it. Its floating arrangement is built
+(`docs/design/components.md`, "The panel"), and the sheet is in `docs/not-yet.md`. Phase 4.3's transcription dialog and
+prompt editor may use it later and add what they need then.
 
 - **Two arrangements**, chosen from `primary_pointer` as the sidebars' is.
   - **Floating**, under a mouse: at the top right of the room, clear of the window chrome and of the button that

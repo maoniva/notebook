@@ -29,6 +29,14 @@ pub enum ToolbarStep {
     PressPlatformPasteControl,
 }
 
+/// Where an on-screen keyboard `height` tall lies in an app area of the size `area`: along its bottom, as wide as it.
+pub fn keyboard_place(area: Size, height: f32) -> Rect {
+    Rect::new(
+        Point::new(0.0, area.height - height),
+        Size::new(area.width, height),
+    )
+}
+
 /// A toolbar control as a script expects it: the name of its action, and whether it is on and enabled.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExpectedControl {

@@ -3,12 +3,13 @@ use std::cell::{RefCell, RefMut};
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, Capitalize, EventOutcome, HostEvent, HostEventKind, InputContentType, InputRange,
-    ReturnKey, TextCommand, TextInputDocument,
+    App, Capitalize, EventOutcome, HostEvent, HostEventKind, InputContentType, InputRange, Key,
+    KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, ReturnKey, TextCommand,
+    TextInputDocument,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlStates, DrawContext, KitApp, Leaf,
-    LeafContext, Role, View, button, column, leaf,
+    LeafContext, OverlayOfViews, Role, View, button, column, leaf,
 };
 use reactive_values::Reactive;
 
@@ -16,8 +17,8 @@ use crate::own_text_input::OneWord;
 use crate::support::{NoProps, WHOLE_AREA, click};
 use crate::view_tree::at;
 use crate::view_tree::logged_app::{
-    BUTTON, Logged, Model, Values, focused, log_view, logged, press_key, started_with_window_focus,
-    tab,
+    BUTTON, Logged, Model, Values, focused, letter, log_view, logged, press_key,
+    started_with_window_focus, tab,
 };
 
 const FIELD_SIZE: Size = Size::new(100.0, 20.0);
@@ -247,4 +248,61 @@ fn a_text_command_on_a_focused_view_of_an_overlay_reaches_the_leaf_inside_it() {
         (outcome, logged(&app)),
         (EventOutcome::Handled, "Field(\"inside\")".to_owned())
     );
+}
+
+fn overlay_that_keeps_keys(_: NoProps) -> View<Logged> {
+    column((leaf("overlay field", TextTaker::field_of_the_overlay()).focused_at_start(),))
+        .style(WHOLE_AREA)
+}
+
+fn page_under_an_overlay_that_keeps_keys(values: &Values) -> View<Logged> {
+    column((log_view(values),)).named("root").overlay_of_views(
+        Reactive::new("overlay open", true),
+        "overlay",
+        NoProps,
+        OverlayOfViews {
+            set_up: overlay_that_keeps_keys,
+            close: Logged::Pressed("shut"),
+        },
+    )
+}
+
+fn press_with_text(key: Key, text: &str, modifiers: Modifiers) -> EventOutcome {
+    let mut app = started_with_window_focus(page_under_an_overlay_that_keeps_keys);
+    assert_eq!(focused(&app), vec![ControlId::new("overlay field", 0)]);
+    app.handle_event(at(
+        10,
+        HostEventKind::Key(KeyEvent {
+            key,
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers,
+            text: Some(text.to_owned()),
+        }),
+    ))
+}
+
+#[test]
+fn an_overlay_that_keeps_keys_lets_past_its_field_only_a_key_whose_text_can_be_typed() {
+    let alt = Modifiers::NONE.with(ModifierKey::Alt);
+
+    assert_eq!(
+        press_with_text(letter("a"), "a", Modifiers::NONE),
+        EventOutcome::Ignored
+    );
+    assert_eq!(
+        press_with_text(letter("a"), "å", alt),
+        EventOutcome::Ignored
+    );
+    for (key, control_character) in [
+        (NamedKey::Backspace, "\u{8}"),
+        (NamedKey::Enter, "\r"),
+        (NamedKey::Delete, "\u{7f}"),
+    ] {
+        assert_eq!(
+            press_with_text(Key::Named(key), control_character, alt),
+            EventOutcome::Handled,
+            "{key:?} held with Alt"
+        );
+    }
 }
