@@ -242,8 +242,6 @@ impl ControlDescriptions {
         }
     }
 
-    /// Cuts each description's rectangle to `region`, that of a view that clips what it holds. Of a scroll view along
-    /// `scrolled_along`, it also works out what would show of each control once the content is scrolled to it.
     pub(crate) fn clip_to(&mut self, region: Rect, scrolled_along: Option<ScrollAxis>) {
         for (description, once_scrolled_to) in
             (self.descriptions.iter_mut()).zip(&mut self.rects_once_scrolled_to)
@@ -256,7 +254,6 @@ impl ControlDescriptions {
         }
     }
 
-    /// The controls of which some area shows, or would once the scroll views around them scrolled to them.
     pub(crate) fn within_reach(&self) -> impl Iterator<Item = &ControlDescription> {
         (self.descriptions.iter())
             .zip(&self.rects_once_scrolled_to)
@@ -365,7 +362,7 @@ pub fn clipped_to(rect: Rect, region: Rect) -> Rect {
     Rect::new(start, Size::new(end.x - start.x, end.y - start.y))
 }
 
-fn brought_into(rect: Rect, region: Rect, axis: ScrollAxis) -> Rect {
+const fn brought_into(rect: Rect, region: Rect, axis: ScrollAxis) -> Rect {
     let origin = match axis {
         ScrollAxis::Horizontal => Point::new(region.origin.x, rect.origin.y),
         ScrollAxis::Vertical => Point::new(rect.origin.x, region.origin.y),

@@ -121,15 +121,15 @@ impl<A: Clone + 'static> Node<A> {
                 .find(|stop| (self.children.iter()).any(|child| child.holds_control_inside(*stop)))
                 .is_some_and(|first| first == control)
         };
-        let scrolled = scroller.scroll_to(inside.rect, self.rect, is_first_stop);
-        if scrolled.moved
+        let scrolled_here = scroller.scroll_to(inside.rect, self.rect, is_first_stop);
+        if scrolled_here.moved
             && let Some(list) = &self.list
         {
             list.end_reveal();
         }
         Some(ScrolledTo {
-            moved: scrolled.moved || inside.moved,
-            ..scrolled
+            moved: scrolled_here.moved || inside.moved,
+            ..scrolled_here
         })
     }
 }

@@ -187,13 +187,10 @@ impl KeyboardFocus {
         }
     }
 
-    /// Whether the focus moved, but by a press, since [`Self::take_move_with_no_press`] last said so.
     pub(crate) const fn moved_with_no_press(&self) -> bool {
         self.moved_with_no_press
     }
 
-    /// Says once, for each move of the focus but by a press, that it moved: the scroll views around the control it is
-    /// on then scroll to it.
     pub(crate) const fn take_move_with_no_press(&mut self) -> bool {
         std::mem::replace(&mut self.moved_with_no_press, false)
     }

@@ -172,7 +172,6 @@ impl KitScroller {
         self.stop();
     }
 
-    /// Whether it is placed, and so scrolls, rather than hidden.
     pub(crate) const fn is_placed(&self) -> bool {
         self.place.is_some()
     }
