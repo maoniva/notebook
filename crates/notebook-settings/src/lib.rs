@@ -18,8 +18,8 @@ pub use declared::{
     NOTE_SPACING, Reach, Setting, TEXT_SIZE, TEXT_WIDTH, appearance_setting_named,
 };
 pub use in_effect::{
-    APPEARANCE_MODE_CHOICES, AppearanceMode, Font, NOTE_DATE_SHOWN_CHOICES, NoteDateShown,
-    SettingsInEffect,
+    APPEARANCE_MODE_CHOICES, AppearanceMode, FONT_CHOICES, Font, NOTE_DATE_SHOWN_CHOICES,
+    NoteDateShown, SettingsInEffect,
 };
 pub use notebook_model::{
     DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder,

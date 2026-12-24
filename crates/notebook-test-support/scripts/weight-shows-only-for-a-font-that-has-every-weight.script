@@ -1,0 +1,34 @@
+# The Weight row is gone while EB Garamond, whose weights start at 400, is chosen: the notes are then laid out at 400
+# and the weight chosen before is left as it is. Inter chosen again brings the row back at that weight.
+note
+  large heading "Groceries"
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for select all
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+click segment "Light" in group "Weight"
+refresh
+expect segment "Light" in group "Weight" is on
+expect selection drawn 228 261 126.82422 by 34, 228 301 32.223633 by 26
+
+click segment "EB Garamond" in group "Font"
+refresh
+expect no group "Weight"
+expect library setting font_weight 300
+expect drawn in 228 261 400 by 66 fill paper 0 0 1000 by 600, fill selection 228 261 105.78 by 34, text ink 229.17 269.76 97.97 by 17.63 "EB Garamond Regular" wght 650 size 26 baseline 287, fill selection 228 301 31.54 by 26, text ink 228.32 308.01 31.38 by 12.17 "EB Garamond Regular" size 17 baseline 320 and no others
+expect selection drawn 228 261 105.776 by 34, 228 301 31.535004 by 26
+
+click segment "Inter" in group "Font"
+refresh
+expect segment "Light" in group "Weight" is on
+expect library setting font_weight 300
+expect selection drawn 228 261 126.82422 by 34, 228 301 32.223633 by 26
+wait 1000 ms
+refresh

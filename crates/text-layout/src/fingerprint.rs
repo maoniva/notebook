@@ -29,15 +29,13 @@ pub fn font_file_identity(font_file: &[u8]) -> Vec<u8> {
     identity
 }
 
-pub fn layout_fingerprint(
-    bundled_font_files: &[&[u8]],
+pub fn layout_fingerprint<'a>(
+    bundled_font_files: impl Iterator<Item = &'a &'static [u8]>,
     emoji_font_identity: Option<&[u8]>,
 ) -> [u8; 8] {
     let hash = mix_bytes(FNV_OFFSET_BASIS, LAYOUT_LIBRARY.as_bytes());
     let hash = mix(hash, LAYOUT_RULES_VERSION);
-    let hash = bundled_font_files
-        .iter()
-        .fold(hash, |hash, font_file| mix_bytes(hash, font_file));
+    let hash = bundled_font_files.fold(hash, |hash, font_file| mix_bytes(hash, font_file));
     emoji_font_identity
         .map_or(hash, |identity| mix_bytes(hash, identity))
         .to_le_bytes()

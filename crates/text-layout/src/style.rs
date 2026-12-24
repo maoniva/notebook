@@ -1,18 +1,40 @@
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 
 use drawing::Colour;
 
-/// How a paragraph's type is set: its size, its line height and its weights, in whole pixels and the weight
-/// axis's units.
+/// A family of fonts the program carries, upright and italic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FontFamily {
+    /// Inter, whose weights go from 100 to 900.
+    Inter,
+    /// EB Garamond, whose weights go from 400 to 800. A character it lacks is drawn in Inter.
+    EbGaramond,
+}
+
+impl FontFamily {
+    /// The weights the family has, from its lightest to its heaviest.
+    #[must_use]
+    pub const fn weights(self) -> RangeInclusive<u16> {
+        match self {
+            Self::Inter => 100..=900,
+            Self::EbGaramond => 400..=800,
+        }
+    }
+}
+
+/// How a paragraph's type is set: its family, its size, its line height and its weights, in whole pixels and the
+/// weight axis's units.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ParagraphStyle {
+    /// The family of its fonts.
+    pub family: FontFamily,
     /// The font size, in pixels per em.
     pub font_size: u16,
     /// The height of every line, in pixels.
     pub line_height: u16,
-    /// The weight of text that is not bold, from 100 to 900.
+    /// The weight of text that is not bold, within [`FontFamily::weights`].
     pub weight: u16,
-    /// The weight of bold text, from 100 to 900.
+    /// The weight of bold text, within [`FontFamily::weights`].
     pub bold_weight: u16,
 }
 

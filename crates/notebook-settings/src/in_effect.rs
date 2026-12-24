@@ -29,6 +29,17 @@ pub enum Font {
     EbGaramond,
 }
 
+impl Font {
+    /// Whether the font has every weight `font_weight` offers.
+    #[must_use]
+    pub const fn has_every_weight(self) -> bool {
+        match self {
+            Self::Inter | Self::System => true,
+            Self::EbGaramond => false,
+        }
+    }
+}
+
 /// Which of a note's dates the note date shows, if any.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NoteDateShown {

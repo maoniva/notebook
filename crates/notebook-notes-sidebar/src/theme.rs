@@ -1,4 +1,4 @@
-use text_layout::ParagraphStyle;
+use text_layout::{FontFamily, ParagraphStyle};
 
 pub const NOTE_LIST_HEADER_BAND: f32 = 42.0;
 
@@ -19,6 +19,7 @@ pub const SWITCHER_GAP: f32 = 6.0;
 pub const SWITCHER_CHEVRONS_SIZE: f32 = 12.0;
 
 pub const SWITCHER_NAME: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 12,
     line_height: 16,
     weight: 600,
@@ -26,6 +27,7 @@ pub const SWITCHER_NAME: ParagraphStyle = ParagraphStyle {
 };
 
 pub const SWITCHER_COUNT: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 12,
     line_height: 16,
     weight: 400,
@@ -63,6 +65,7 @@ pub const TITLE_CHEVRON_SIZE: f32 = 15.0;
 pub const TITLE_CHEVRON_DROP: f32 = 3.0;
 
 pub const TITLE_NAME: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 32,
     line_height: 38,
     weight: 700,
@@ -70,6 +73,7 @@ pub const TITLE_NAME: ParagraphStyle = ParagraphStyle {
 };
 
 pub const TITLE_COUNT: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 13,
     line_height: 16,
     weight: 400,

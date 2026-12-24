@@ -570,16 +570,19 @@ The stepper, the switch and the swatch of the November note are not built; the p
 `notebook-app` sets it up in the root's scope, hands it the settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
-  Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height and
-  Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
-  spacing. #706 adds the group Note date, with Show, Opacity, Size and Space below. Phase 4.3's provider keys and
-  prompts become further pages of this panel; until then it shows Appearance alone, with no way to change page.
-- **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on
-  every host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter
-  ("The platform's font"). Weight is a choice, shown while the
-  chosen font has all three weights. Format is a menu row, whose Custom shows a text field, a live example and a key
-  to the codes (#707). Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where
-  the primary pointer is a finger. Opacity, Size, Format and Space below show only while Show is not None.
+  Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
+  and Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
+  spacing. #202 adds Font to Text, above Weight. #706 adds the group Note date, with Show, Opacity, Size and Space
+  below. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance
+  alone, with no way to change page.
+- **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on every
+  host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter ("The
+  platform's font"). Until #709 the row offers Inter and EB Garamond, and a library whose font is System shows neither
+  chosen. #709 must fit a third segment: "EB Garamond" makes every segment 97 pixels wide under a mouse, so three do
+  not fit beside the label in the panel's 320, and the row would wrap them below it. Weight is a choice, shown while
+  the chosen font has all three weights. Format is a menu row, whose Custom shows a text field, a live example and a
+  key to the codes (#707). Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown
+  where the primary pointer is a finger. Opacity, Size, Format and Space below show only while Show is not None.
 - **A slider's words.** The text size and the note width in pixels, such as "13" and "544"; the line height as a
   factor, such as "1.53"; the spacings in lines, such as "0.3"; the first line indent in widths of 0, such as "1.5";
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
@@ -741,6 +744,11 @@ Every date the app shows is the day and hour it was where the person is (#705). 
   `docs/not-yet.md`, and the owner is told why. Nothing else in this note depends on it.
 - **EB Garamond** is bundled as a subset to what the bundled Inter covers, Latin and Latin Extended, upright and
   italic, in `assets/fonts/` with `EBGaramond-OFL.txt` beside it, by the owner's ruling of 23 November 2026 (#202).
+  The two files are 272,492 and 214,200 bytes, 486,692 together, where the whole files are 1,605,644. They are
+  `google/fonts`' version 1.003, cut by fontTools 4.69.1's `pyftsubset` to the 945 characters of the two Latin files of
+  Inter, `--unicodes-file` holding those and every other option at its default, which keeps the weight axis, the
+  kerning and the ligatures. The upright has 898 of the characters and the italic 814; the rest, most of them phonetic
+  letters, and in the italic ² and ³ and ¹ too, are drawn in Inter.
 - **A font is part of a paragraph's style**: `ParagraphStyle` gains a family beside its weight. It is not a property
   of `Fonts` as a whole, because the kit's labels are laid out with the same `Fonts` and stay in Inter.
 
@@ -757,11 +765,12 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
   effect into `text-layout`'s 8 bytes, in a fixed order, to make the 8 bytes storage is given. Storage only ever
   compares them. Nothing reads an environment's font or spacing on its own, and columns would make the table again
   now and for the next such setting.
-- **At their defaults the mixing leaves the 8 bytes as they are**, so a library keeps its saved note heights across
-  the upgrade to 4.1.
+- **At their defaults the mixing leaves the 8 bytes as they are**, so these settings alone cost a library none of
+  its saved note heights. EB Garamond among the bundled fonts does change them, once: at the first launch of 4.1 the
+  notes not laid out take estimated heights, as after any change of a bundled font.
 - **The fonts' part** covers both bundled families whichever is chosen, so a choice of font changes the fingerprint by
-  the choice alone; if hashing EB Garamond's bytes moves the cold open, that part is worked out when the program is
-  built. For System, the identity of the files the host names, their length and their first 4096 bytes as for the
+  the choice alone; hashing EB Garamond's bytes does not move the cold open (`docs/speed-measurements.md`), so that part is
+  worked out at launch. For System, the identity of the files the host names, their length and their first 4096 bytes as for the
   emoji font, is mixed in, read only when System is in effect, since an update of the system can change the font.
 - **The glossary's text layout environment** names each of them (`GLOSSARY.md`, "Text layout environment").
 - **A change of any of them lays out anew**, by the path a change of text size takes today: every paragraph layout is
@@ -893,7 +902,7 @@ Each is added by the ticket that leaves it out.
 
 - The interface for a notebook's own settings, and for keeping a setting on this device (#195).
 - Removing the entries of a setting no build knows any more (#196).
-- EB Garamond's Greek, Cyrillic and Vietnamese (#202).
+- EB Garamond's Greek, Cyrillic and the Vietnamese letters U+1EA0 to U+1EF1 (#202).
 - Dates and the names of days and months in other languages, and the time of day in the note date (#707).
 - More fonts, a setting for the interface's own type, Dynamic Type, and reading the Linux desktop's dark mode, which
   the spec leaves out (#203). Custom colours are #200.
