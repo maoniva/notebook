@@ -1,5 +1,5 @@
 use host_apple::{ScrollViewPlace, ScrollerHost};
-use host_contract::{App, Appearance, HostTime, TextInputRequest};
+use host_contract::{App, AppearanceAsked, HostTime, TextInputRequest};
 use host_shared::FrameLog;
 use objc2::DefinedClass;
 
@@ -12,7 +12,7 @@ use crate::layout_pass_work::LayoutPassWork;
 struct AfterLayout {
     text_input: Vec<TextInputRequest>,
     edit_menu_wanted: bool,
-    appearance: Option<Appearance>,
+    appearance: Option<AppearanceAsked>,
     pasted_formats: Option<Vec<String>>,
     content_moved: bool,
     wake_at: Option<HostTime>,

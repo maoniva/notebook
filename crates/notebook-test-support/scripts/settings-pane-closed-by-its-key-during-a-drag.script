@@ -1,0 +1,29 @@
+# The settings pane closed by its key while the font size is dragged ends the drag: the size it had reached is saved,
+# and moving on and letting go changes nothing.
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+press slider "Font size"
+move pointer to 600 200
+refresh
+expect text size 27
+press keys for appearance
+refresh
+expect library setting text_size 27
+wait 1000 ms
+refresh
+expect no dialog "Appearance"
+expect saves saved
+move pointer to 560 200
+release at 560 200
+wait 1000 ms
+refresh
+expect text size 27
+expect library setting text_size 27

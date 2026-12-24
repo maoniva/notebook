@@ -1659,7 +1659,7 @@ two rows labelled alike in one app would share a control's id.
 
 The `ControlsApp` page `form` shows it, and the scripts `form-wraps-a-wide-view-below-its-label`,
 `form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. The page holds
-one of each of the views below too, and `form-with-one-of-each-under-a-mouse` and `form-with-one-of-each-with-a-finger`
+one of each of the views below too, but for the form's button, which the settings pane's scripts show, and `form-with-one-of-each-under-a-mouse` and `form-with-one-of-each-with-a-finger`
 (#198) compare the whole page in a narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the
 choice, the menu row and the slider. The page lies in a scroll view, so it scrolls where the app area is lower than it.
 

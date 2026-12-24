@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use host_contract::{
-    Appearance, HostTime, PointerShape, TextInputRequest, WindowGrowthMotion, WindowPlace,
+    AppearanceAsked, HostTime, PointerShape, TextInputRequest, WindowGrowthMotion, WindowPlace,
 };
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
@@ -72,7 +72,7 @@ impl HostContentView {
                 self.change_window(&window, change);
             }
             if let Some(appearance) = appearance {
-                draw_window_in(self.mtm(), &window, appearance);
+                draw_window_in(&window, appearance);
                 self.setNeedsLayout(true);
             }
         }
@@ -285,7 +285,7 @@ impl HostContentView {
 type WhatToFollow = (
     Vec<TextInputRequest>,
     Option<PointerShape>,
-    (Vec<WindowChange>, Option<Appearance>),
+    (Vec<WindowChange>, Option<AppearanceAsked>),
     Option<host_contract::MenuBar>,
     (Option<HostTime>, HostTime),
 );

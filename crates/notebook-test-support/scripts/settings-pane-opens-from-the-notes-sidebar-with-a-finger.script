@@ -1,5 +1,5 @@
 # With a finger the settings pane opens from the Appearance button in the notes sidebar's header, before the note order
-# button, as a sheet that Done closes.
+# button, as a sheet that Done closes, and a drag down from its header.
 note
   body "Milk"
 host ios
@@ -24,6 +24,23 @@ expect scroller region "note list" 0 0 400 800
 expect scroller region notebook 400 0 0 800
 
 tap button "Done"
+wait 1000 ms
+refresh
+expect no dialog "Appearance"
+
+tap button "Appearance"
+wait 1000 ms
+refresh
+expect dialog "Appearance" is focused
+finger down at 100 26
+wait 16 ms
+finger moves to 100 40
+refresh
+wait 16 ms
+finger moves to 105 500
+refresh
+wait 200 ms
+finger up at 105 500
 wait 1000 ms
 refresh
 expect no dialog "Appearance"

@@ -50,7 +50,8 @@ impl<A: App> WindowHost<A> {
                 HostRequest::GrowWindow { left, right, .. } => {
                     self.window_changes.push(WindowChange::Grow { left, right });
                 }
-                HostRequest::SetAppearance(appearance) => {
+                HostRequest::SetAppearance(asked) => {
+                    let appearance = asked.on_platform(self.state.preferences.appearance);
                     self.window_changes
                         .push(WindowChange::Appearance(appearance));
                 }

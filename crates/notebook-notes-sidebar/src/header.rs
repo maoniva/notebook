@@ -1,6 +1,6 @@
 use crate::theme::{
     HEADER_GAP_BETWEEN_BUTTONS, HEADER_NEW_NOTE_GAP_TO_EDGE, HEADER_NEW_NOTE_PICTURE_ON_STRIP,
-    HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
+    STRIP_HEADER_BUTTON_PICTURE,
 };
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
@@ -105,7 +105,7 @@ pub struct NoteOrderMenuOffers {
 pub struct NotesSidebarHeader {
     new_note: Option<ShownHeaderButton>,
     note_order: Option<ShownHeaderButton>,
-    appearance: Option<ShownHeaderButton>,
+    appearance_button: Option<ShownHeaderButton>,
     theme: Theme,
     new_note_circle: Option<Rect>,
 }
@@ -117,7 +117,7 @@ impl NotesSidebarHeader {
         Self {
             new_note: None,
             note_order: None,
-            appearance: None,
+            appearance_button: None,
             theme,
             new_note_circle: None,
         }
@@ -149,24 +149,25 @@ impl NotesSidebarHeader {
             LINES_GETTING_SHORTER,
             &self.theme,
         ));
-        self.appearance = None;
+        self.appearance_button = None;
     }
 
     /// Puts its buttons where a phone's strip shows them, as the Swift app's iPhone sidebar did: the note order button,
-    /// 44 square, at the trailing end of the notebook's title, the Appearance button as large before it, and New Note as a circle 46 across at the trailing end
+    /// 44 square, at the trailing end of the notebook's title, the Appearance button as large before it, and New
+    /// Note as a circle 46 across at the trailing end
     /// of the foot, beside the search field, where `room` places them while the note list has scrolled `scrolled`.
     pub fn place_on_strip(&mut self, room: NotesSidebarOnStrip, shown: Rect, scrolled: f64) {
         let title_scale = crate::title_scale(scrolled);
         let note_order = room.note_order(title_scale);
-        let appearance = room.appearance(title_scale);
-        self.appearance = Some(shown_button(
-            appearance.origin,
+        let appearance_button = room.appearance_button(title_scale);
+        self.appearance_button = Some(shown_button(
+            appearance_button.origin,
             shown,
             TWO_SLIDERS,
             &sized(
                 &self.theme,
-                appearance.size,
-                HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
+                appearance_button.size,
+                STRIP_HEADER_BUTTON_PICTURE,
             ),
         ));
         let new_note = room.new_note();
@@ -174,11 +175,7 @@ impl NotesSidebarHeader {
             note_order.origin,
             shown,
             LINES_GETTING_SHORTER,
-            &sized(
-                &self.theme,
-                note_order.size,
-                HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
-            ),
+            &sized(&self.theme, note_order.size, STRIP_HEADER_BUTTON_PICTURE),
         ));
         self.new_note = Some(shown_button(
             new_note.origin,
@@ -194,7 +191,7 @@ impl NotesSidebarHeader {
         self.new_note_circle = None;
         self.new_note = None;
         self.note_order = None;
-        self.appearance = None;
+        self.appearance_button = None;
     }
 
     /// The note order menu below the note order button, with what `offers` says, as a press on the button or a key
@@ -267,7 +264,7 @@ impl NotesSidebarHeader {
         note_order_menu_open: bool,
     ) -> NotesSidebarLook {
         NotesSidebarLook {
-            appearance: self.appearance,
+            appearance_button: self.appearance_button,
             note_order: self.note_order,
             new_note: self.new_note,
             new_note_circle: self

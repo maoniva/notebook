@@ -25,10 +25,10 @@ pub use input::{
     PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand, can_be_typed,
 };
 pub use request::{
-    Capitalize, ClipboardContent, ClipboardRepresentation, Haptic, HostRequest, InputChanges,
-    InputContentType, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarKey,
-    MenuBarMenu, PLAIN_TEXT_FORMAT, PointerShape, RequestId, ReturnKey, Secret, SecretBytes,
-    SecretStore, ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
+    AppearanceAsked, Capitalize, ClipboardContent, ClipboardRepresentation, Haptic, HostRequest,
+    InputChanges, InputContentType, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled,
+    MenuBarKey, MenuBarMenu, PLAIN_TEXT_FORMAT, PointerShape, RequestId, ReturnKey, Secret,
+    SecretBytes, SecretStore, ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
     WindowGrowthMotion,
 };
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};

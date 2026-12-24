@@ -436,7 +436,7 @@ drawing every image again leaves each behaviour checked.
 | `expect menu bar items enabled "<label>", ...`, `expect menu bar items disabled "<label>", ...` | Whether the person could choose each item now, where an item that turns on the clipboard is looked up in what the script's clipboard holds |
 | `expect menu bar asked for`, `expect menu bar not asked for` | Whether the app asked for a menu bar (`SetMenuBar`) since the last such expectation, or since the start |
 | `expect menu bar application menu holds "<label>" key <k> for "<action>", ...` | The items the app last asked for at the top of the application menu, in order, each written as below |
-| `expect appearance asked light`, `expect appearance asked dark` | The appearance the app last asked the host to draw in (`SetAppearance`): the one of the mode in effect |
+| `expect appearance asked light`, `expect appearance asked dark`, `expect appearance asked platform's` | What the app last asked the host to draw in (`SetAppearance`): always light, always dark, or the platform's own, as the mode in effect says |
 | `expect menu bar menu "<title>" holds "<label>" key <k> for "<action>", ...` | The menu of that title in the menu bar the app last asked for (`SetMenuBar`), with every item in order: what it reads, its key with the command modifier, or `none`, and the name of the action it sends. `alt`, `shift` or both stand before a key held with them. After the action, `disabled` is an item that cannot be chosen, and `while clipboard holds "<format>" or "<format>"` one that can while the clipboard holds one of those formats. `separator` in place of an item is a separator |
 
 The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as

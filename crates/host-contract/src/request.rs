@@ -54,14 +54,35 @@ pub enum HostRequest {
     /// uses a screen reader. A host whose window has no buttons over the app area ignores it.
     SetWindowChromeOpacity(f32),
     /// What the platform draws itself over and around the app area is drawn in this appearance from now on: the title
-    /// bar, the scroll bars, the edit menu and the on-screen keyboard. The app sends it as it starts and whenever it
-    /// changes, and sends the platform's own when the person asks it to follow the platform. The host goes on
-    /// reporting the platform's own in [`Preferences::appearance`](crate::Preferences::appearance).
-    SetAppearance(Appearance),
+    /// bar, the scroll bars, the edit menu and the on-screen keyboard. The app sends it as it starts and whenever the
+    /// person's choice changes. The host goes on reporting the platform's own in
+    /// [`Preferences::appearance`](crate::Preferences::appearance).
+    SetAppearance(AppearanceAsked),
     /// The menus the app puts in the platform's menu bar, after the platform's own, in place of the ones before. A
     /// host with no menu bar ignores it. Choosing an item sends
     /// [`HostEventKind::MenuBarItemChosen`](crate::HostEventKind::MenuBarItemChosen) with its action.
     SetMenuBar(MenuBar),
+}
+
+/// The appearance the app asks the host to draw what the platform draws in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum AppearanceAsked {
+    /// The platform's own, followed as it changes.
+    #[default]
+    ThePlatforms,
+    /// This one, whatever the platform's own is or becomes.
+    Always(Appearance),
+}
+
+impl AppearanceAsked {
+    /// The appearance to draw in while the platform's own is `platform`.
+    #[must_use]
+    pub const fn on_platform(self, platform: Appearance) -> Appearance {
+        match self {
+            Self::ThePlatforms => platform,
+            Self::Always(appearance) => appearance,
+        }
+    }
 }
 
 /// What the app holds of the menu bar: items in the platform's own application menu, and menus after it.

@@ -21,9 +21,6 @@ impl NotebookShell {
     }
 
     pub(super) fn key_names_action_here(&self, action: NamedAction) -> bool {
-        if action == NamedAction::ToggleSettingsPane && self.dialog_shows() {
-            return false;
-        }
         self.model.notebook_view_focused() || self.applies_off_the_notebook_view(action)
     }
 

@@ -3,7 +3,8 @@ use std::time::{Duration, Instant};
 use drawing_skia::GraphicsCardRenderer;
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{
-    App, Appearance, Frame, HostTime, Preferences, ScrollerName, TimeZoneOffsets, WindowGrowth,
+    App, Appearance, AppearanceAsked, Frame, HostTime, Preferences, ScrollerName, TimeZoneOffsets,
+    WindowGrowth,
 };
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
@@ -308,11 +309,13 @@ fn report_finished_frames(frames: FinishedFrames, frame_log: Option<&FrameLog>) 
     }
 }
 
-/// Draws `window` and the platform's views in it in `appearance`: as the platform is, where that is its own, so that the
-/// window goes on following it, and in place of the platform's otherwise.
-pub fn draw_window_in(mtm: MainThreadMarker, window: &NSWindow, appearance: Appearance) {
-    let in_place_of_the_platforms =
-        (appearance != appearance_of_platform(mtm)).then(|| named_appearance(appearance));
+/// Draws `window` and the platform's views in it in the appearance asked for: with none of its own where that is the
+/// platform's, so that the window goes on following it.
+pub fn draw_window_in(window: &NSWindow, asked: AppearanceAsked) {
+    let in_place_of_the_platforms = match asked {
+        AppearanceAsked::ThePlatforms => None,
+        AppearanceAsked::Always(appearance) => Some(named_appearance(appearance)),
+    };
     window.setAppearance(in_place_of_the_platforms.as_deref());
 }
 

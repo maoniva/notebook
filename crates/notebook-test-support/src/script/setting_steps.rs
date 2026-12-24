@@ -1,3 +1,4 @@
+use host_contract::{Appearance, AppearanceAsked};
 use notebook_model::{SettingValue, SyncedEntry, Time};
 use notebook_settings::{Setting, appearance_setting_named};
 
@@ -175,4 +176,22 @@ pub fn synced_words(entries: &[SyncedEntry]) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+pub(super) fn appearance_asked(values: &mut Values) -> Result<AppearanceAsked, String> {
+    values.one_of(
+        "light, dark or platform's",
+        &[
+            ("light", AppearanceAsked::Always(Appearance::Light)),
+            ("dark", AppearanceAsked::Always(Appearance::Dark)),
+            ("platform's", AppearanceAsked::ThePlatforms),
+        ],
+    )
+}
+
+pub(super) fn light_or_dark(values: &mut Values) -> Result<Appearance, String> {
+    values.one_of(
+        "light or dark",
+        &[("light", Appearance::Light), ("dark", Appearance::Dark)],
+    )
 }

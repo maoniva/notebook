@@ -33,6 +33,7 @@ mod note_list_values;
 mod notebook_view_leaf;
 mod notes_sidebar_values;
 mod readers;
+mod settings_events;
 mod settings_values;
 mod sidebar_chrome;
 mod sidebar_views;
@@ -404,14 +405,6 @@ impl NotebookApp {
         self.shell.borrow()
     }
 
-    fn in_the_mode_in_effect(&self, mut event: HostEvent) -> HostEvent {
-        if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &mut event.kind
-        {
-            self.shell.borrow_mut().draw_in_mode_in_effect(state);
-        }
-        event
-    }
-
     fn changed(self, change: impl FnOnce(&mut NotebookShell)) -> Self {
         change(&mut self.shell.borrow_mut());
         self
@@ -420,6 +413,9 @@ impl NotebookApp {
 
 impl App for NotebookApp {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        if self.a_dialog_keeps_the_settings_pane_as_it_is(&event) {
+            return EventOutcome::Ignored;
+        }
         let event = self
             .shell()
             .key_in_place_of_menu_bar_choice(&event, || {

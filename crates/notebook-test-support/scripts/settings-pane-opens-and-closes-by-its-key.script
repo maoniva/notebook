@@ -23,6 +23,9 @@ expect no caret drawn
 
 press key control ","
 expect handled
+refresh
+expect caret at note 1 block 1 offset 4
+expect caret drawn at 110 266
 wait 400 ms
 refresh
 expect no dialog "Appearance"

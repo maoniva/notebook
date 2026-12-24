@@ -38,7 +38,7 @@ const WHOLE_AREA: Style = Style {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NotesSidebarLook {
     /// The Appearance button, while it is placed, which it is only on a phone's strip.
-    pub appearance: Option<ShownHeaderButton>,
+    pub appearance_button: Option<ShownHeaderButton>,
     /// The note order button, while it is placed.
     pub note_order: Option<ShownHeaderButton>,
     /// The New Note button, while it is placed.
@@ -59,7 +59,7 @@ pub struct NotesSidebarLook {
 impl NotesSidebarLook {
     /// A sidebar that shows nothing.
     pub const HIDDEN: Self = Self {
-        appearance: None,
+        appearance_button: None,
         note_order: None,
         new_note: None,
         new_note_circle: None,
@@ -118,9 +118,9 @@ impl<A> Copy for NotesSidebarProps<A> {}
 /// The notes sidebar as views over the whole of the pane or panel it lies in, in its own coordinates, faded with the
 /// chrome.
 ///
-/// It holds what backs it on a phone's strip, the note list, the notebook switcher, its header's Appearance, note order and New
-/// Note buttons and the search field. The header and the search field are described before the note list, though they draw
-/// over it.
+/// It holds what backs it on a phone's strip, the note list, the notebook switcher, its header's Appearance, note order and
+/// New Note buttons and the search field. The header and the search field are described before the note list, though they
+/// draw over it.
 #[must_use]
 pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
@@ -142,7 +142,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         )
         .style(WHOLE_AREA),
         shown_when(
-            look.map(|look| look.appearance.as_ref().and_then(shown_rect).is_some()),
+            look.map(|look| is_shown(look.appearance_button.as_ref())),
             "notes sidebar appearance shown",
             props,
             appearance_button,
@@ -150,7 +150,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         .style(WHOLE_AREA)
         .described_before_siblings(),
         shown_when(
-            look.map(|look| look.note_order.as_ref().and_then(shown_rect).is_some()),
+            look.map(|look| is_shown(look.note_order.as_ref())),
             "notes sidebar note order shown",
             props,
             note_order_button,
@@ -159,7 +159,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         .described_before_siblings(),
         new_note_circle(look),
         shown_when(
-            look.map(|look| look.new_note.as_ref().and_then(shown_rect).is_some()),
+            look.map(|look| is_shown(look.new_note.as_ref())),
             "notes sidebar new note shown",
             props,
             new_note_button,
@@ -183,6 +183,10 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
     })
 }
 
+fn is_shown(button: Option<&ShownHeaderButton>) -> bool {
+    button.and_then(shown_rect).is_some()
+}
+
 fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let switcher = props.switcher;
     column(())
@@ -203,7 +207,7 @@ fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
 }
 
 fn appearance_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
-    header_button(props.look.map(|look| PlacedButton(look.appearance)))
+    header_button(props.look.map(|look| PlacedButton(look.appearance_button)))
         .named(APPEARANCE_BUTTON.control)
         .on_release((props.pressed)(NotesSidebarButton::Appearance))
         .on_keys(

@@ -7,7 +7,7 @@ app area 700 by 600
 launched at 2026-12-24 09:00:00
 
 refresh
-expect appearance asked light
+expect appearance asked platform's
 press keys for appearance
 wait 400 ms
 refresh
@@ -28,9 +28,21 @@ expect device pixels at 2 590 255 254 252, 255 254 252
 
 click segment "System"
 refresh
-expect appearance asked dark
+expect appearance asked platform's
 expect device pixels at 2 590 0 0 0, 0 0 0
 appearance changes to light
 refresh
-expect appearance asked light
+expect appearance asked platform's
 expect device pixels at 2 590 255 254 252, 255 254 252
+
+# Dark chosen while the platform is dark is asked for all the same, so the platform's own parts stay dark as it turns
+# light.
+appearance changes to dark
+refresh
+click segment "Dark"
+refresh
+expect appearance asked dark
+appearance changes to light
+refresh
+expect appearance asked dark
+expect device pixels at 2 590 0 0 0, 0 0 0

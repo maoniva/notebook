@@ -6,9 +6,10 @@ use std::rc::Rc;
 
 use host_apple::{ScrollerHost, StartingState, ViewSize};
 use host_contract::{
-    Appearance, ClipboardContent, ClipboardRepresentation, HostEventKind, HostRequest, HostTime,
-    MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu, PointerShape, Preferences,
-    RequestId, ScreenPosition, ServiceFailure, ServiceRequest, ServiceResult, WindowPlace,
+    Appearance, AppearanceAsked, ClipboardContent, ClipboardRepresentation, HostEventKind,
+    HostRequest, HostTime, MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarMenu,
+    PointerShape, Preferences, RequestId, ScreenPosition, ServiceFailure, ServiceRequest,
+    ServiceResult, WindowPlace,
 };
 use host_macos::MACOS_ABILITIES;
 use host_shared::{PlatformClipboard, PlatformHaptics};
@@ -221,13 +222,16 @@ fn the_last_appearance_asked_for_is_handed_over_once_and_the_platforms_own_goes_
 {
     let mut host = asking(|kind| match kind {
         HostEventKind::Started(_) => vec![
-            HostRequest::SetAppearance(Appearance::Light),
-            HostRequest::SetAppearance(Appearance::Dark),
+            HostRequest::SetAppearance(AppearanceAsked::ThePlatforms),
+            HostRequest::SetAppearance(AppearanceAsked::Always(Appearance::Dark)),
         ],
         _ => Vec::new(),
     });
 
-    assert_eq!(host.take_appearance(), Some(Appearance::Dark));
+    assert_eq!(
+        host.take_appearance(),
+        Some(AppearanceAsked::Always(Appearance::Dark))
+    );
     assert_eq!(host.take_appearance(), None);
     assert_eq!(host.state().preferences.appearance, Appearance::Light);
 }

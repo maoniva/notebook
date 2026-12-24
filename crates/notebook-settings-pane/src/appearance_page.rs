@@ -3,7 +3,9 @@ use interface_kit::{
     form_row, form_row_across, slider,
 };
 use notebook_model::SettingValue;
-use notebook_settings::{APPEARANCE_MODE, AppearanceMode, Setting, SettingsInEffect, TEXT_SIZE};
+use notebook_settings::{
+    APPEARANCE_MODE, APPEARANCE_MODE_CHOICES, AppearanceMode, Setting, SettingsInEffect, TEXT_SIZE,
+};
 use reactive_values::{Derived, Readable, ValueData, derived};
 
 use crate::reset_appearance::reset_appearance;
@@ -42,32 +44,29 @@ fn library_value<T: Copy + PartialEq + ValueData + 'static>(
 
 fn mode_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
     let chosen = library_value(props, "settings pane mode", 0, |library| {
-        match library.appearance_mode {
-            AppearanceMode::System => 0,
-            AppearanceMode::Light => 1,
-            AppearanceMode::Dark => 2,
+        APPEARANCE_MODE_CHOICES
+            .iter()
+            .position(|(_, mode)| *mode == library.appearance_mode)
+            .unwrap_or(0)
+    });
+    let segments = APPEARANCE_MODE_CHOICES.map(|(stored_name, mode)| {
+        let (name, words) = match mode {
+            AppearanceMode::System => ("settings pane mode system", "System"),
+            AppearanceMode::Light => ("settings pane mode light", "Light"),
+            AppearanceMode::Dark => ("settings pane mode dark", "Dark"),
+        };
+        ChoiceSegment {
+            name,
+            words,
+            action: SettingsPaneAction::Set {
+                setting: &APPEARANCE_MODE,
+                value: SettingValue::Text(stored_name.to_owned()),
+                settled: true,
+            }
+            .into(),
         }
     });
-    let segment = |name, words, stored: &str| ChoiceSegment {
-        name,
-        words,
-        action: SettingsPaneAction::Set {
-            setting: &APPEARANCE_MODE,
-            value: SettingValue::Text(stored.to_owned()),
-            settled: true,
-        }
-        .into(),
-    };
-    choice(
-        "settings pane mode",
-        "Mode",
-        chosen,
-        vec![
-            segment("settings pane mode system", "System", "system"),
-            segment("settings pane mode light", "Light", "light"),
-            segment("settings pane mode dark", "Dark", "dark"),
-        ],
-    )
+    choice("settings pane mode", "Mode", chosen, segments.into())
 }
 
 fn text_size_slider<A: From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {

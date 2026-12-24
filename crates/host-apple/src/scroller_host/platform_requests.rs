@@ -1,5 +1,5 @@
 use host_contract::{
-    App, Appearance, EventOutcome, HostEventKind, HostTime, MenuBar, PointerShape, RequestId,
+    App, AppearanceAsked, EventOutcome, HostEventKind, HostTime, MenuBar, PointerShape, RequestId,
     ScrollEvent, ServiceRequest, WindowGrowth, WindowPlace,
 };
 
@@ -25,7 +25,7 @@ pub(super) struct PlatformRequests {
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
     window_changes: Vec<WindowChange>,
-    appearance: Option<Appearance>,
+    appearance: Option<AppearanceAsked>,
     menu_bar: MenuBar,
     menu_bar_changed: bool,
 }
@@ -36,7 +36,7 @@ impl PlatformRequests {
         self.menu_bar_changed = true;
     }
 
-    pub(super) const fn set_appearance(&mut self, appearance: Appearance) {
+    pub(super) const fn set_appearance(&mut self, appearance: AppearanceAsked) {
         self.appearance = Some(appearance);
     }
 
@@ -127,8 +127,8 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// The appearance the app asked the platform to draw in since the last call, the last of several, which the caller
-    /// gives the window where it is not the platform's own.
-    pub const fn take_appearance(&mut self) -> Option<Appearance> {
+    /// gives the window.
+    pub const fn take_appearance(&mut self) -> Option<AppearanceAsked> {
         self.platform.appearance.take()
     }
 

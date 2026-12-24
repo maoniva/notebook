@@ -1,4 +1,4 @@
-use host_contract::{Appearance, HostRequest, HostState, HostTime};
+use host_contract::{Appearance, AppearanceAsked, HostRequest, HostState, HostTime};
 use notebook_drawing::DEFAULT_TEXT_SIZE;
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
@@ -18,7 +18,7 @@ pub(super) struct ShellSettings {
     followed_with_the_next_frame: bool,
     chosen_body_text_size: Option<u16>,
     platform_appearance: Option<Appearance>,
-    appearance_told: Option<Appearance>,
+    appearance_asked: Option<AppearanceAsked>,
 }
 
 impl NotebookShell {
@@ -100,6 +100,10 @@ impl NotebookShell {
     }
 
     fn appearance_in_effect(&self, platform: Appearance) -> Appearance {
+        self.appearance_chosen().on_platform(platform)
+    }
+
+    fn appearance_chosen(&self) -> AppearanceAsked {
         let mode = self
             .settings
             .in_effect
@@ -108,16 +112,17 @@ impl NotebookShell {
                 in_effect.appearance_mode
             });
         match mode {
-            AppearanceMode::System => platform,
-            AppearanceMode::Light => Appearance::Light,
-            AppearanceMode::Dark => Appearance::Dark,
+            AppearanceMode::System => AppearanceAsked::ThePlatforms,
+            AppearanceMode::Light => AppearanceAsked::Always(Appearance::Light),
+            AppearanceMode::Dark => AppearanceAsked::Always(Appearance::Dark),
         }
     }
 
-    pub(super) fn tell_host_the_appearance(&mut self, appearance: Appearance) {
-        if self.settings.appearance_told != Some(appearance) {
-            self.settings.appearance_told = Some(appearance);
-            self.requests.push(HostRequest::SetAppearance(appearance));
+    fn ask_host_for_the_appearance_chosen(&mut self) {
+        let chosen = self.appearance_chosen();
+        if self.settings.appearance_asked != Some(chosen) {
+            self.settings.appearance_asked = Some(chosen);
+            self.requests.push(HostRequest::SetAppearance(chosen));
         }
     }
 
@@ -151,6 +156,7 @@ impl NotebookShell {
 
     pub(super) fn hold_settings_in_effect(&mut self, in_effect: Option<SettingsInEffect>) {
         self.settings.in_effect = in_effect;
+        self.ask_host_for_the_appearance_chosen();
     }
 
     pub(super) fn follow_changed_settings(&mut self, kept: Option<ViewportAnchor>) {

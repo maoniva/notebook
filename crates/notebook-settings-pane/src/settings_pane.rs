@@ -1,5 +1,5 @@
 use host_contract::ScrollerName;
-use interface_kit::{PanelContent, View, panel};
+use interface_kit::{PanelContent, Theme, View, panel};
 use notebook_model::SettingValue;
 use notebook_settings::{Setting, SettingsInEffect};
 use reactive_values::Reactive;
@@ -11,8 +11,6 @@ pub const SETTINGS_PANE: &str = "settings pane";
 
 /// The scroller the settings pane's page scrolls in.
 pub const SETTINGS_PANE_SCROLLER: ScrollerName = ScrollerName("settings pane");
-
-const WHEEL_LINE_LENGTH: f32 = 36.0;
 
 /// What a control of the settings pane asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,7 +57,7 @@ pub fn settings_pane<A: Clone + From<SettingsPaneAction> + 'static>(
         name: SETTINGS_PANE,
         title: "Appearance",
         scroller: SETTINGS_PANE_SCROLLER,
-        line_length: WHEEL_LINE_LENGTH,
+        line_length: f32::from(Theme::LIGHT.sizes.form_row_height),
         close: SettingsPaneAction::Close.into(),
         body: appearance_page(props),
         foot: None,

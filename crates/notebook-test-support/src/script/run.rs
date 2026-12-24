@@ -3,8 +3,7 @@ use std::path::PathBuf;
 use drawing_skia::Image;
 use geometry::Point;
 use host_contract::{
-    Appearance, EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta,
-    ScrollPhase,
+    EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
 };
 use notebook_editor::ActionRow;
 use notebook_store::Save;
@@ -91,7 +90,7 @@ pub struct ScriptRun {
     scripted_sync: Option<ScriptedSync>,
     menu_bar: host_contract::MenuBar,
     menu_bar_asked_for: bool,
-    appearance_asked: Option<Appearance>,
+    appearance_asked: Option<host_contract::AppearanceAsked>,
     counting_instructions: bool,
     frame_drawn_unnoted: bool,
 }

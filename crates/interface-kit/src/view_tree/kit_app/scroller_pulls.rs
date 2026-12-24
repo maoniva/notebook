@@ -44,7 +44,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    fn a_modal_overlay_is_open(&self) -> bool {
+    /// Whether the topmost open overlay is a leaf that keeps every event from the views under it, as a dialog does.
+    #[must_use]
+    pub fn a_modal_overlay_is_open(&self) -> bool {
         (self.tree.open_overlay_leaf()).is_some_and(|(leaf, _)| leaf.is_modal())
     }
 

@@ -19,6 +19,10 @@ press keys for appearance
 wait 400 ms
 refresh
 expect opacity of notes sidebar 0.3, notes sidebar button 0.3
+type "x"
+wait 3000 ms
+refresh
+expect opacity of notes sidebar 0.3, notes sidebar button 0.3
 expect no toolbar
 press keys for appearance
 wait 400 ms

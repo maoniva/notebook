@@ -44,7 +44,8 @@ impl<A: App> DrivenWindow<A> {
                 WindowChange::LeastSize(_) => {}
             }
         }
-        if let Some(appearance) = self.host.take_appearance() {
+        if let Some(asked) = self.host.take_appearance() {
+            let appearance = asked.on_platform(self.host.state().preferences.appearance);
             self.window
                 .setAppearance(Some(&named_appearance(appearance)));
         }

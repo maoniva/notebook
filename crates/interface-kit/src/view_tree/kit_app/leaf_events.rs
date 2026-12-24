@@ -248,6 +248,22 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .is_some_and(|(pressed, _)| is_same_leaf(&pressed, leaf))
     }
 
+    pub(super) fn let_go_of_presses_on_views_that_go(&mut self, time: HostTime) {
+        self.cancel_hold_of_a_leaf_whose_overlay_closes(time);
+        self.let_go_of_release_press_on_a_view_that_lets_go();
+    }
+
+    fn cancel_hold_of_a_leaf_whose_overlay_closes(&mut self, time: HostTime) {
+        let overlay_closes = self.overlays_mounted.has_overlay_of_views()
+            && (self.leaf_hold.as_ref())
+                .is_some_and(|hold| self.tree.closes_an_overlay_holding(&hold.leaf));
+        if overlay_closes {
+            self.cancel_leaf_hold(time);
+            self.apply_sent_actions();
+            self.stamp();
+        }
+    }
+
     pub(super) fn cancel_leaf_hold(&mut self, time: HostTime) {
         if let Some(hold) = self.leaf_hold.take() {
             self.send_cancel_to_leaf(&hold, time);

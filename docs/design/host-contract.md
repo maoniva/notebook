@@ -914,7 +914,7 @@ and the primary selection on Linux, each a row.
 | `Close` | Close the window, after `CloseRequested` |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
 | `SetMenuBar(MenuBar)` | As under "The menu bar" |
-| `SetAppearance(Appearance)` | As under "The appearance the platform draws in" |
+| `SetAppearance(AppearanceAsked)` | As under "The appearance the platform draws in" |
 
 None of these has a reply. Their effect shows in later events.
 
@@ -923,13 +923,15 @@ None of these has a reply. Their effect shows in later events.
 The person can choose to have the app light or dark whatever the platform is (#199, `docs/design/settings.md`). The app
 draws its frames itself, and the platform draws the title bar, the scroll bars, the edit menu and the on-screen keyboard:
 
-- **`SetAppearance`** is sent as the app starts and whenever the appearance it draws in changes. Under the mode System
-  it names the platform's own, so the contract needs no "follow the platform".
+- **`SetAppearance`** is sent as the app starts and whenever the person's mode changes, with `AppearanceAsked`:
+  `ThePlatforms` under System, and `Always(Light)` or `Always(Dark)` under the other two.
 - **`Preferences::appearance` stays the platform's own** whatever was asked, so that the app can go back to it.
-- **An Apple host gives its window an appearance only where the one asked for is not the platform's**, and otherwise
-  none, so that the window goes on following the platform and the host hears of its changes. A window with an
-  appearance of its own hears of none, so the host reads the platform's again as it carries out a request, and each
-  layout pass reads it too.
+- **An Apple host gives its window an appearance for `Always` and none for `ThePlatforms`.** The request says which, as
+  the host cannot tell Dark chosen on a dark platform from System on one: the first has to stay dark as the platform
+  turns light, and the second has to follow. A window with an appearance of its own hears nothing of the platform's
+  changes, which change nothing it shows; the layout pass that follows a request reads the platform's again.
+- **The Linux host gives its window the appearance to draw in for either**, since winit sends no change of theme on
+  Linux, and on X11 takes no theme for a dark one.
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|

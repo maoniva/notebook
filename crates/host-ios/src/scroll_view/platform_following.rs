@@ -1,5 +1,5 @@
 use geometry::{Insets, pixels_from_f64};
-use host_contract::{Appearance, Frame, HostTime, Preferences, TimeZoneOffsets};
+use host_contract::{Appearance, AppearanceAsked, Frame, HostTime, Preferences, TimeZoneOffsets};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, sel};
@@ -190,13 +190,11 @@ impl HostScrollView {
         }
     }
 
-    pub(super) fn draw_window_in(&self, appearance: Appearance) {
-        let style = if appearance == self.platforms_own_appearance() {
-            UIUserInterfaceStyle::Unspecified
-        } else if appearance == Appearance::Dark {
-            UIUserInterfaceStyle::Dark
-        } else {
-            UIUserInterfaceStyle::Light
+    pub(super) fn draw_window_in(&self, asked: AppearanceAsked) {
+        let style = match asked {
+            AppearanceAsked::ThePlatforms => UIUserInterfaceStyle::Unspecified,
+            AppearanceAsked::Always(Appearance::Dark) => UIUserInterfaceStyle::Dark,
+            AppearanceAsked::Always(Appearance::Light) => UIUserInterfaceStyle::Light,
         };
         if let Some(window) = self.window() {
             window.setOverrideUserInterfaceStyle(style);

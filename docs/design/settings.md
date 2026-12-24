@@ -465,7 +465,8 @@ switched to may hold values of its own.
 - **Reset Appearance** asks first, in a dialog opened from the panel. On its confirmation, `ResetAppearance` clears
   the library's value of every setting of the panel: the synced ones under no platform and under this device's
   settings platform, and the device ones. Another platform's weight is left alone. It is disabled while every
-  library value equals its default, however it came to, and it leaves a notebook's own values and every flag as they
+  library value equals its default, however it came to, and a value of a setting whose row a later ticket adds counts
+  and is cleared too. It leaves a notebook's own values and every flag as they
   are. Putting back one slider is a change to its default and asks nothing.
 
 ## How the settings reach the views
@@ -569,8 +570,8 @@ The stepper, the switch and the swatch of the November note are not built; the p
 `notebook-app` sets it up in the root's scope, hands it the settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
-  Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows
-  Appearance alone, with no way to change page.
+  Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. Phase 4.3's provider keys
+  and prompts become further pages of this panel; until then it shows Appearance alone, with no way to change page.
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on
   every host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter
   ("The platform's font"). Weight is a choice, shown while the
@@ -767,13 +768,14 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 | `HostAbilities::settings_platform: &'static str` | The name this host's each-platform settings travel under (#196), which `notebook-app` makes a `SettingsPlatform` of, since `host-contract` depends on no crate of the settings | `macos`, `ios`, `linux`; the test host whichever a script's `host` line names |
 | `HostAbilities::system_font_files: Option<SystemFontFiles>` | The upright and italic files of the platform's own font (#709) | macOS: `SFNS.ttf` and `SFNSItalic.ttf`, from `NSFont`'s URL attribute. iOS: the files UIKit's system font names. Linux: none |
 | `Preferences::time_zone: TimeZoneOffsets` | What the app needs to turn a time into the person's local day and hour: a type of `host-contract`'s own holding the offsets from UTC and the times they change from 1970 to 2100, sent again when it changes, from which `notebook-app` builds `notebook-model`'s `TimeZone` (#705) | The platform's zone; the test host's is set by a script |
-| `HostRequest::SetAppearance(Appearance)` | Draw what the platform draws itself in this mode: the keyboard, the edit menu, the title bar, a scroller (#199) | macOS: the window's appearance. iOS: the window's interface style. Linux: winit's theme. The Apple hosts set none where it is the platform's own (`docs/design/host-contract.md`, "The appearance the platform draws in") |
+| `HostRequest::SetAppearance(AppearanceAsked)` | Draw what the platform draws itself in this mode: the keyboard, the edit menu, the title bar, a scroller (#199) | macOS: the window's appearance. iOS: the window's interface style. Linux: winit's theme. The Apple hosts set none where the platform's own is asked for (`docs/design/host-contract.md`, "The appearance the platform draws in") |
 
 - **The settings platform is data, not a platform check** (ADR 0006). Shared code never compares it with a literal and
   never branches on it: it is the key a value is stored and sent under, as a device id is. A later platform names
   itself with no change to shared code.
-- **The app sends `SetAppearance`** at launch and whenever the mode in effect changes. Under System it sends what the
-  host reported, so the host needs no "follow the system" case.
+- **The app sends `SetAppearance`** at launch and whenever the mode in effect changes. Under System it asks for the
+  platform's own, so that the host leaves the window following the platform; under Light and Dark it asks for that one
+  whatever the platform's is, so that the platform's change leaves the window as it is.
 - **The Mac's "Appearance…"** joins the app menu with Cmd+, and names `ToggleSettingsPane`, as the menu bar's other
   items name theirs. The menu bar's description gains an item in the app menu.
 - **The light haptic** of a slider is the existing `PlayHaptic` service with the haptic `Caught`, asked only where `HostAbilities::haptics`
@@ -817,7 +819,7 @@ The three `setting` rows below take the device prefix after `devices` and none o
 | `expect setting <name> <value>` | The value in effect in the current notebook |
 | `expect library setting <name> <value>` | The library's own value, `cleared` when it holds none |
 | `expect synced settings <holder>: <name> [on <platform>] <value> at <time>, ...` | The rows of `synced_settings` for the holder, `library` or `notebook "<name>"`, as stored, a cleared value written `cleared`, each time with milliseconds; `expect no synced settings <holder>` when it holds none |
-| `expect appearance asked <light or dark>` | The last `SetAppearance` the app sent |
+| `expect appearance asked <light, dark or platform's>` | The last `SetAppearance` the app sent |
 
 - A view of the pane is found by its role and label, with `slider` joining the roles' words; a slider is dragged by
   the existing pointer steps and read by `expect`.

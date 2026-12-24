@@ -1,14 +1,15 @@
-use host_contract::Appearance;
+use host_contract::{Appearance, AppearanceAsked};
 
 use super::ScriptRun;
 
 impl ScriptRun {
     pub(super) fn appearance_drawn_in(&self) -> Appearance {
         self.appearance_asked
-            .unwrap_or_else(|| self.host.state().preferences.appearance)
+            .unwrap_or_default()
+            .on_platform(self.host.state().preferences.appearance)
     }
 
-    pub(super) fn check_appearance_asked(&self, expected: Appearance) -> Result<(), String> {
+    pub(super) fn check_appearance_asked(&self, expected: AppearanceAsked) -> Result<(), String> {
         if self.appearance_asked == Some(expected) {
             return Ok(());
         }

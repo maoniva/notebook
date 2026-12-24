@@ -349,7 +349,7 @@ the sync engine.
     the words, at least 3 of them, in any case and spacing, are inside one cell of a row of that file's tables; a reason that names words no row holds
     fails too. Other words for putting something off are left to review (`docs/not-yet.md`).
 27. Screen code keeps a handle only in its own scope's closures, its props and its children, and screen code is
-    functions (ADR 0021). Screen code is the crates `layers.toml` lists under `screen-crates`: the three screen
+    functions (ADR 0021). Screen code is the crates `layers.toml` lists under `screen-crates`: the four screen
     crates, `notebook-app` and `host-test-apps`. The check `handle-escapes` reads the written types of their `src/`
     and fails on a handle (`Reactive`, `Derived`, `Worker` or `Mapped`) inside `RefCell`, `Cell`, `OnceCell`,
     `OnceLock`, `LazyLock`, `Rc`, `Arc`, `Weak`, `Mutex`, `RwLock`, a collection, an array, a slice or another handle,
@@ -367,7 +367,7 @@ the sync engine.
     import, a handle inside a type of the crate's own held in a holder, and a holder in a return type are not seen
     (`docs/not-yet.md`).
 28. The crates on the interface thread do no blocking work. A crate `layers.toml` lists under `no-blocking-work`,
-    `reactive-values`, `part-timing`, `interface-kit` and the three screen crates, depends on no crate under `blocking-work`,
+    `reactive-values`, `part-timing`, `interface-kit` and the four screen crates, depends on no crate under `blocking-work`,
     `notebook-store`, `notebook-store-sqlite`, `notebook-library` and `notebook-sync-net`, directly or through
     another crate, in its tests too; and its `src/` names no `std::fs`, `std::net`, `unix::fs`, `unix::net` or `thread::sleep`,
     following a renamed or glob import of `std` or `std::thread`. Such work goes

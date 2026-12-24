@@ -289,7 +289,6 @@ impl NotebookShell {
     fn start(&mut self, state: &HostState) {
         self.host_state = Some(Rc::new(state.clone()));
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
-        self.tell_host_the_appearance(state.preferences.appearance);
         self.follow_time_zone(None, state);
         self.open_sidebars(state, HostTime::default());
         self.take_dates_read_at_open();
@@ -327,7 +326,6 @@ impl NotebookShell {
             self.note_text_column_laid_out(state);
         }
         self.follow_appearance(before.as_deref(), state);
-        self.tell_host_the_appearance(state.preferences.appearance);
         self.follow_keyboard(before.as_deref(), state);
         self.requests.push(HostRequest::Frame);
     }

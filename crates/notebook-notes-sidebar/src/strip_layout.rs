@@ -1,4 +1,4 @@
-use crate::theme::{STRIP_FOOT_SIDE_ROOM, STRIP_NOTE_ORDER_SIDE, STRIP_NOTE_ORDER_SIDE_ROOM};
+use crate::theme::{STRIP_FOOT_SIDE_ROOM, STRIP_HEADER_BUTTON_SIDE, STRIP_HEADER_SIDE_ROOM};
 use geometry::{Point, Rect, Size};
 
 use crate::note_list::NoteListBands;
@@ -77,8 +77,8 @@ impl NotesSidebarOnStrip {
 
     /// Where the Appearance button lies, before the note order button and level with it.
     #[must_use]
-    pub fn appearance(&self, title_scale: f64) -> Rect {
-        self.beside_title(title_scale, appearance_left(self.content))
+    pub fn appearance_button(&self, title_scale: f64) -> Rect {
+        self.beside_title(title_scale, appearance_button_left(self.content))
     }
 
     fn beside_title(&self, title_scale: f64, left: f32) -> Rect {
@@ -89,16 +89,16 @@ impl NotesSidebarOnStrip {
             - HEADER_BUTTON_RISE;
         Rect::new(
             Point::new(left, top),
-            Size::new(STRIP_NOTE_ORDER_SIDE, STRIP_NOTE_ORDER_SIDE),
+            Size::new(STRIP_HEADER_BUTTON_SIDE, STRIP_HEADER_BUTTON_SIDE),
         )
     }
 }
 
 /// Where the Appearance button's leading edge lies on a phone's strip, which the notebook's title ends before.
-pub fn appearance_left(content: Rect) -> f32 {
-    note_order_left(content) - STRIP_NOTE_ORDER_SIDE
+pub fn appearance_button_left(content: Rect) -> f32 {
+    note_order_left(content) - STRIP_HEADER_BUTTON_SIDE
 }
 
 fn note_order_left(content: Rect) -> f32 {
-    content.origin.x + content.size.width - STRIP_NOTE_ORDER_SIDE_ROOM - STRIP_NOTE_ORDER_SIDE
+    content.origin.x + content.size.width - STRIP_HEADER_SIDE_ROOM - STRIP_HEADER_BUTTON_SIDE
 }

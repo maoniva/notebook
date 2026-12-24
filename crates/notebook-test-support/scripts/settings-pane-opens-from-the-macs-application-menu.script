@@ -1,5 +1,5 @@
 # On the Mac the application's own menu holds "Appearance…", with the command key and a comma, which opens the settings
-# pane and, chosen again, closes it. While the pane is open the item still acts, and the Edit menu's
+# pane and, chosen again, closes it, as Escape and a press outside the pane do. While the pane is open the item still acts, and the Edit menu's
 # items, which would act on the notes under it, are disabled.
 note
   body "Milk"
@@ -30,6 +30,22 @@ refresh
 expect dialog "Appearance" is focused
 press key command ","
 expect handled
+wait 400 ms
+refresh
+expect no dialog "Appearance"
+
+press key command ","
+wait 400 ms
+refresh
+press key escape
+wait 400 ms
+refresh
+expect no dialog "Appearance"
+
+press key command ","
+wait 400 ms
+refresh
+click at 100 500
 wait 400 ms
 refresh
 expect no dialog "Appearance"
