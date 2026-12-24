@@ -29,6 +29,15 @@ pub struct RemoteChangeTaken {
     written: Option<RemoteChangeWritten>,
 }
 
+impl RemoteChangeTaken {
+    /// Whether storage wrote synced settings, of the library or of a notebook, whose record carries its settings.
+    #[must_use]
+    pub fn writes_settings(&self) -> bool {
+        (self.written.iter().flat_map(|written| &written.written))
+            .any(|item| matches!(item.id, ContentId::LibrarySettings | ContentId::Notebook(_)))
+    }
+}
+
 #[derive(Default)]
 struct Changed {
     put: Vec<NoteBlock>,
