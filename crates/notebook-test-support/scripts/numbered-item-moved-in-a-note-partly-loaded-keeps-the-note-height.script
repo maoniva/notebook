@@ -1,6 +1,6 @@
 # Moving a numbered item changes the numbers of the items around it, and which of them is the list's last, with the
 # paragraph spacing below it. In a note only partly loaded, whose height was saved when all of it was laid out, the note is
-# as high after the move as before, and so it is when launched again.
+# as high after the move as before. A wrong height shows only in the one saved, once the app is launched again.
 note
   body "Line 1"
   body "Line 2"

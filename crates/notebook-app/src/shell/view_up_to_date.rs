@@ -84,6 +84,20 @@ impl NotebookShell {
         self.loaded_blocks_revision_of_laid_out_run == Some(self.library.loaded_blocks_revision())
     }
 
+    pub(super) fn lay_out_blocks_loaded_since_last_run(&mut self) {
+        let Some(state) = &self.host_state else {
+            return;
+        };
+        if self.view.is_none() || self.view_holds_the_loaded_blocks() {
+            return;
+        }
+        let environment = self.text_layout_environment(state);
+        if self.far_read_has_come() {
+            self.place_far_read(None);
+        }
+        self.lay_out_run(environment, LayingOut::EveryLoadedBlock);
+    }
+
     fn lay_out_run(&mut self, environment: TextLayoutEnvironment, laying_out: LayingOut) {
         self.lay_out_loaded_blocks(environment, laying_out);
         let run = self.laid_out_run();
@@ -105,35 +119,35 @@ impl NotebookShell {
         let list_places = self.library.loaded_list_places();
         for (note_block, list_place) in self.library.loaded_blocks().iter().zip(list_places) {
             let block = &note_block.block;
-            match self.layouts.entry(block.id()) {
-                Entry::Occupied(mut laid_out)
+            let entry = self.layouts.entry(block.id());
+            let height_before = match &entry {
+                Entry::Occupied(laid_out) if laid_out.get().list_place() == list_place => continue,
+                Entry::Occupied(laid_out) => Some(laid_out.get().height()),
+                Entry::Vacant(_) => None,
+            };
+            let layout = match entry {
+                Entry::Occupied(laid_out)
                     if laid_out.get().list_place().number == list_place.number =>
                 {
-                    let layout = laid_out.get_mut();
-                    if layout.list_place() != list_place {
-                        let height_before = i64::from(layout.height());
-                        layout.set_item_follows(list_place.item_follows);
-                        let height_change = i64::from(layout.height()) - height_before;
-                        if height_change != 0 {
-                            height_changes.push((note_block.note, height_change));
-                        }
-                    }
+                    let layout = laid_out.into_mut();
+                    layout.set_item_follows(list_place.item_follows);
+                    layout
                 }
-                Entry::Vacant(_) if laying_out == LayingOut::OnlyBlocksLaidOut => {}
-                entry => {
-                    let height_before = match &entry {
-                        Entry::Occupied(laid_out) => Some(i64::from(laid_out.get().height())),
-                        Entry::Vacant(_) => None,
-                    };
-                    let layout = lay_out_block(&mut self.fonts, block, list_place, environment);
-                    let height = i64::from(layout.height());
-                    entry.insert_entry(layout);
-                    if let Some(height_before) = height_before
-                        && height != height_before
-                    {
-                        height_changes.push((note_block.note, height - height_before));
-                    }
-                }
+                Entry::Vacant(_) if laying_out == LayingOut::OnlyBlocksLaidOut => continue,
+                entry => entry
+                    .insert_entry(lay_out_block(
+                        &mut self.fonts,
+                        block,
+                        list_place,
+                        environment,
+                    ))
+                    .into_mut(),
+            };
+            if let Some(height_before) = height_before
+                && layout.height() != height_before
+            {
+                let height_change = i64::from(layout.height()) - i64::from(height_before);
+                height_changes.push((note_block.note, height_change));
             }
         }
         height_changes

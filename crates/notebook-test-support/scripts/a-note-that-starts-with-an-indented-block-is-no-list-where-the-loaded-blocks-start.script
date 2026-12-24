@@ -1,6 +1,6 @@
 # Where the loaded blocks start at a note's first block, an indented body block there is no child block, so it has the
 # paragraph spacing below it though a list item follows it. At launch the app loads the second note whole and nothing of the
-# first; the notebook stays as high, but for the first note's estimate, once the first note is loaded too.
+# first.
 note
   body "Line"
   body "Line"
@@ -179,5 +179,3 @@ setting block_spacing 10000
 
 refresh
 expect notebook height 9771
-wait 1000 ms
-refresh

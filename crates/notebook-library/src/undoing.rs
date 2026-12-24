@@ -213,10 +213,6 @@ impl OpenLibrary {
     fn holds_place(&self, put_note: &PutNote, put_notes: &[PutNote]) -> bool {
         let loaded = self.loaded_blocks();
         let is_put = |other| put_notes.iter().any(|put| put.note == other);
-        let is_whole = |other| {
-            let count = loaded.iter().filter(|held| held.note == other).count();
-            self.note_is_loaded_whole(other, count)
-        };
         match put_note.place {
             NotePlace::After(other) => {
                 is_put(other)
@@ -224,7 +220,9 @@ impl OpenLibrary {
                         .iter()
                         .rposition(|held| held.note == other)
                         .is_some_and(|last| {
-                            last + 1 < loaded.len() || self.reaches_end() || is_whole(other)
+                            last + 1 < loaded.len()
+                                || self.reaches_end()
+                                || self.note_is_loaded_whole(other)
                         })
             }
             NotePlace::Before(other) => {
@@ -232,7 +230,9 @@ impl OpenLibrary {
                     || loaded
                         .iter()
                         .position(|held| held.note == other)
-                        .is_some_and(|first| first > 0 || self.reaches_start() || is_whole(other))
+                        .is_some_and(|first| {
+                            first > 0 || self.reaches_start() || self.note_is_loaded_whole(other)
+                        })
             }
             NotePlace::AtEnd => self.reaches_end() || self.notes_held().next().is_none(),
         }
@@ -252,11 +252,8 @@ impl OpenLibrary {
             applied.remove.contains(&block)
                 || applied.put.iter().any(|other| other.block.id() == block)
         };
-        let loaded_of_note = loaded
-            .iter()
-            .filter(|note_block| note_block.note == put.note)
-            .count();
-        if loaded_of_note == 0 || self.note_is_loaded_whole(put.note, loaded_of_note) {
+        let holds_none_of_note = loaded.iter().all(|note_block| note_block.note != put.note);
+        if holds_none_of_note || self.note_is_loaded_whole(put.note) {
             return true;
         }
         let staying: Vec<usize> = (0..loaded.len())
@@ -277,14 +274,6 @@ impl OpenLibrary {
             loaded[..first].iter().any(of_another_note) || self.reaches_start();
         let note_ends_loaded = loaded[last + 1..].iter().any(of_another_note) || self.reaches_end();
         (has_before || note_starts_loaded) && (has_after || note_ends_loaded)
-    }
-
-    pub(crate) fn note_is_loaded_whole(&self, note: NoteId, loaded_of_note: usize) -> bool {
-        self.notebook()
-            .and_then(|notebook| notebook.notes.iter().find(|summary| summary.id == note))
-            .is_some_and(|summary| {
-                u64::try_from(loaded_of_note).is_ok_and(|loaded| loaded == summary.block_count)
-            })
     }
 
     fn read_for(&mut self, undo_or_redo: UndoOrRedo) -> bool {

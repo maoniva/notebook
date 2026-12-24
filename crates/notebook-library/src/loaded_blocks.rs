@@ -1,6 +1,6 @@
 use std::ops::{Deref, DerefMut};
 
-use notebook_model::{ListPlace, list_places};
+use notebook_model::{ListPlace, NoteId, list_places};
 use notebook_store::NoteBlock;
 
 use crate::OpenLibrary;
@@ -44,14 +44,22 @@ impl OpenLibrary {
     }
 
     fn first_loaded_note_is_whole(&self) -> bool {
-        self.loaded_blocks.first().is_some_and(|first| {
-            let loaded_of_note = self
-                .loaded_blocks
-                .iter()
-                .take_while(|note_block| note_block.note == first.note)
-                .count();
-            self.note_is_loaded_whole(first.note, loaded_of_note)
-        })
+        self.loaded_blocks
+            .first()
+            .is_some_and(|first| self.note_is_loaded_whole(first.note))
+    }
+
+    pub(crate) fn note_is_loaded_whole(&self, note: NoteId) -> bool {
+        let loaded_of_note = self
+            .loaded_blocks
+            .iter()
+            .filter(|note_block| note_block.note == note)
+            .count();
+        self.notebook()
+            .and_then(|notebook| notebook.notes.iter().find(|summary| summary.id == note))
+            .is_some_and(|summary| {
+                u64::try_from(loaded_of_note).is_ok_and(|loaded| loaded == summary.block_count)
+            })
     }
 
     /// The loaded blocks, next to each other in notebook order.

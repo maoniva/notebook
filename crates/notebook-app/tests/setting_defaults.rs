@@ -13,6 +13,15 @@ fn the_drawings_defaults_are_the_settings_defaults() {
     )
     .defaults();
 
+    let defaults = TypeSettings {
+        text_size: 13,
+        line_height: 15294,
+        weight: 400,
+        block_spacing: 3077,
+        list_item_spacing: 3077,
+        first_line_indent: 0,
+    };
+    assert_eq!(TypeSettings::at_text_size(13), defaults);
     assert_eq!(
         TypeSettings {
             text_size: settings.text_size,
@@ -22,7 +31,8 @@ fn the_drawings_defaults_are_the_settings_defaults() {
             list_item_spacing: settings.list_item_spacing,
             first_line_indent: settings.first_line_indent,
         },
-        TypeSettings::at_text_size(13)
+        defaults
     );
-    assert_eq!(settings.text_width, u32::from(DEFAULT_TEXT_WIDTH));
+    assert_eq!(DEFAULT_TEXT_WIDTH, 544);
+    assert_eq!(settings.text_width, 544);
 }
