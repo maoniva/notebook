@@ -1,4 +1,4 @@
-use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
+use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, can_be_typed};
 
 use host_apple::{KeyFacts, KeyTaker};
 use objc2_ui_kit::{UIKey, UIKeyModifierFlags, UIKeyboardHIDUsage};
@@ -17,7 +17,6 @@ pub fn key_event(key: &UIKey, state: KeyState, composing: bool) -> (KeyEvent, Ke
     let modifiers = modifiers(flags);
     let named = named_key(key.keyCode());
     let characters = key.characters().to_string();
-    let typed = !characters.is_empty() && !characters.chars().any(char::is_control);
     let event = KeyEvent {
         key: named.map_or_else(
             || Key::Character(key.charactersIgnoringModifiers().to_string()),
@@ -26,7 +25,7 @@ pub fn key_event(key: &UIKey, state: KeyState, composing: bool) -> (KeyEvent, Ke
         state,
         repeat: false,
         modifiers,
-        text: typed.then_some(characters),
+        text: can_be_typed(&characters).then_some(characters),
     };
     let facts = KeyFacts {
         named,

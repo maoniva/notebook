@@ -10,7 +10,7 @@ use host_contract::{
     HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle,
     Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, PointerShape,
     RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceRequest, ServiceResult,
-    TextInputDocument,
+    TextInputDocument, can_be_typed,
 };
 
 use super::linux;
@@ -51,7 +51,7 @@ pub struct SurfaceSize {
 pub struct KeyPress {
     /// Which key, as the keyboard layout names it.
     pub key: Key,
-    /// What the key types, if it types.
+    /// The text the platform reports for the key, which may be a control character.
     pub text: Option<String>,
     /// Whether this press is the platform's own key repeat.
     pub repeat: bool,
@@ -315,19 +315,16 @@ impl<A: App> WindowHost<A> {
     ///
     /// When the app ignores it and has started text input, the key's text is typed over the selection through the
     /// app's text input document, unless it is a control character such as a tab, Return or Escape, which types
-    /// nothing.
+    /// nothing and which the app is not given.
     pub fn press_key(&mut self, press: KeyPress, now: HostTime) -> EventOutcome {
         self.pressed_keys.insert(press.key.clone());
-        let typed = press
-            .text
-            .clone()
-            .filter(|text| !text.chars().any(char::is_control));
+        let typed = press.text.filter(|text| can_be_typed(text));
         let key = KeyEvent {
             key: press.key,
             state: KeyState::Pressed,
             repeat: press.repeat,
             modifiers: self.modifiers,
-            text: press.text,
+            text: typed.clone(),
         };
         let outcome = self.deliver(now, HostEventKind::Key(key));
         if let Some(text) = typed

@@ -1,4 +1,4 @@
-use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
+use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, can_be_typed};
 
 use host_apple::KeyFacts;
 pub use host_apple::KeyTaker;
@@ -76,8 +76,8 @@ pub fn key_event(
     };
     let types = named.is_none()
         && !facts.is_shortcut()
-        && !key.characters.is_empty()
-        && !key.characters.chars().any(is_control_or_function_key);
+        && can_be_typed(key.characters)
+        && !key.characters.chars().any(is_function_key);
     let event = KeyEvent {
         key: named.map_or_else(
             || Key::Character(key.characters_ignoring_modifiers.to_owned()),
@@ -132,7 +132,7 @@ fn named_key(key_code: u16) -> Option<NamedKey> {
         .map(|(_, named)| named)
 }
 
-fn is_control_or_function_key(character: char) -> bool {
+fn is_function_key(character: char) -> bool {
     const FUNCTION_KEYS: std::ops::RangeInclusive<char> = '\u{F700}'..='\u{F8FF}';
-    character.is_control() || FUNCTION_KEYS.contains(&character)
+    FUNCTION_KEYS.contains(&character)
 }

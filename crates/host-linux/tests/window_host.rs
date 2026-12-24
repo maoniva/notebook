@@ -525,6 +525,31 @@ fn a_key_reaches_the_app_with_the_modifier_keys_held_and_its_text() {
 }
 
 #[test]
+fn a_key_whose_text_is_a_control_character_reaches_the_app_with_no_text() {
+    let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
+
+    host.press_key(
+        KeyPress {
+            key: Key::Named(NamedKey::Backspace),
+            text: Some("\u{8}".to_owned()),
+            repeat: false,
+        },
+        AT_START,
+    );
+
+    assert_eq!(
+        last_event(&host),
+        HostEventKind::Key(KeyEvent {
+            key: Key::Named(NamedKey::Backspace),
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+            text: None,
+        })
+    );
+}
+
+#[test]
 fn a_release_follows_its_press_and_a_release_with_no_press_is_dropped() {
     let mut host = WindowHost::new(asking_a_frame_at_start(), AT_SCALE_TWO, AT_START);
     let arrow = Key::Named(NamedKey::ArrowLeft);

@@ -22,7 +22,7 @@ pub use emoji_font::{EmojiFont, EmojiFontSizing};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
 pub use input::{
     Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent,
-    PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand,
+    PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand, can_be_typed,
 };
 pub use request::{
     Capitalize, ClipboardContent, ClipboardRepresentation, Haptic, HostRequest, InputChanges,

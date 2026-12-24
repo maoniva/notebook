@@ -23,7 +23,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             ScrollerPull::Scrolls | ScrollerPull::NotYetMoved { .. } => {}
             ScrollerPull::Began { distance, .. } => {
                 if self.dragging.is_some() || self.a_modal_overlay_is_open() {
-                    node_scroller.leave_pull_to_no_drag();
+                    node_scroller.pull_found_no_drag();
                 } else {
                     let begun = HoldingDrag::of_pull(drag, scroller, distance, event.time);
                     self.dragging = Some(BegunDrag::Holding(begun));

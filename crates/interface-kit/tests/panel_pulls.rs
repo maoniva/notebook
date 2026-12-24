@@ -1,7 +1,7 @@
-use geometry::Size;
+use geometry::{Rect, Size};
 use host_contract::{
-    App, HostEvent, HostEventKind, HostState, PointerKind, PointerPhase, ScrollerMotion,
-    ScrollerName, Scrolling,
+    App, HostEvent, HostEventKind, HostState, Key, KeyEvent, KeyState, Modifiers, NamedKey,
+    PointerKind, PointerPhase, ScrollerMotion, ScrollerName, Scrolling,
 };
 use interface_kit::{
     ControlId, DescribesControls, DialogBody, DialogButton, DialogButtonKind, DialogContent,
@@ -169,6 +169,19 @@ impl Run {
         self.app.draw_frame(frame_at(millis));
     }
 
+    fn answer_by_return(&mut self, millis: u64) {
+        let return_key = KeyEvent {
+            key: Key::Named(NamedKey::Enter),
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+            text: None,
+        };
+        self.app
+            .handle_event(at(millis, HostEventKind::Key(return_key)));
+        self.app.draw_frame(frame_at(millis));
+    }
+
     fn finger(&mut self, millis: u64, phase: PointerPhase, x: f32, y: f32) {
         let finger = finger_event_of(1, phase, x, y);
         self.app
@@ -188,14 +201,23 @@ impl Run {
 
     fn tops_after_a_frame(&mut self, millis: u64) -> (f32, f32) {
         self.app.draw_frame(frame_at(millis));
-        let descriptions = self.app.control_descriptions();
-        let top_of = |label: &str| {
-            (descriptions.as_slice().iter())
-                .find(|control| control.label == label)
-                .map(|control| control.rect.origin.y)
-                .expect("the panel and its slider are described")
-        };
-        (top_of("Panel"), top_of("Amount"))
+        (
+            self.shown_rect("Panel").origin.y,
+            self.shown_rect("Amount").origin.y,
+        )
+    }
+
+    fn slider_bottom_after_a_frame(&mut self, millis: u64) -> f32 {
+        self.app.draw_frame(frame_at(millis));
+        let rect = self.shown_rect("Amount");
+        rect.origin.y + rect.size.height
+    }
+
+    fn shown_rect(&self, label: &str) -> Rect {
+        (self.app.control_descriptions().as_slice().iter())
+            .find(|control| control.label == label)
+            .map(|control| control.rect)
+            .expect("the panel and its slider are described")
     }
 }
 
@@ -306,6 +328,25 @@ fn a_sheet_pulled_down_as_a_dialog_opens_springs_back_and_closes_nothing() {
 }
 
 #[test]
+fn the_rest_of_a_pull_moves_nothing_back_once_the_dialog_opened_during_it_has_closed() {
+    let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::HostScroller));
+    run.scroller_moves(3_020, -20.0, ScrollerMotion::Dragging);
+    run.scroller_moves(3_220, -120.0, ScrollerMotion::Dragging);
+    run.ask_first(3_240);
+    run.scroller_moves(3_260, -130.0, ScrollerMotion::Dragging);
+    run.app.draw_frame(frame_at(3_270));
+    run.answer_by_return(5_000);
+    assert_eq!(run.app.actions_applied(), ["app: Answered"]);
+    assert_eq!(run.tops_after_a_frame(6_000), (0.0, 52.0));
+    run.scroller_moves(6_010, -250.0, ScrollerMotion::Dragging);
+    assert_eq!(run.tops_after_a_frame(6_020), (0.0, 52.0));
+    run.scroller_moves(6_030, -250.0, ScrollerMotion::Decelerating);
+
+    assert_eq!(run.tops_after_a_frame(6_040), (0.0, 52.0));
+    assert_eq!(run.app.actions_applied(), Vec::<String>::new());
+}
+
+#[test]
 fn a_pull_that_finds_a_finger_dragging_the_sheet_by_its_header_scrolls_the_body() {
     let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::HostScroller));
     run.finger(3_020, PointerPhase::Down, 100.0, 20.0);
@@ -350,6 +391,25 @@ fn a_scroller_caught_on_its_way_back_under_a_dialog_leaves_the_body_at_its_start
 
     assert_eq!(run.tops_after_a_frame(6_070), (0.0, 52.0));
     assert_eq!(run.app.actions_applied(), Vec::<String>::new());
+}
+
+#[test]
+fn a_caught_scroller_that_no_drag_follows_scrolls_the_body_on_from_its_start_once_past_it() {
+    let mut run = pulled_and_on_its_way_back();
+    run.ask_first(3_540);
+    run.scroller_moves(6_000, -100.0, ScrollerMotion::Decelerating);
+    run.scroller_moves(6_020, -100.0, ScrollerMotion::Dragging);
+    run.scroller_moves(6_040, -10.0, ScrollerMotion::Dragging);
+    let at_start = run.slider_bottom_after_a_frame(6_050);
+    run.scroller_moves(6_060, 4.0, ScrollerMotion::Dragging);
+    let just_past_the_start = run.slider_bottom_after_a_frame(6_070);
+    run.scroller_moves(6_080, 15.0, ScrollerMotion::Dragging);
+    let further_on = run.slider_bottom_after_a_frame(6_090);
+
+    assert_eq!(
+        (at_start, just_past_the_start, further_on),
+        (88.0, 84.0, 73.0)
+    );
 }
 
 #[test]

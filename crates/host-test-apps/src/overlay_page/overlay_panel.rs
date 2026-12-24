@@ -125,7 +125,11 @@ fn dragged_handle(goal: Reactive<Goal>) -> View<ControlsAction> {
     let place = animated("overlay handle place", goal, HANDLE_RESTS_WITHIN);
     let handle = column(())
         .named("overlay handle")
-        .style(style_around_words(HANDLE_SIZE))
+        .style(Style {
+            width: Length::Fixed(HANDLE_SIZE.width),
+            height: Length::Fixed(HANDLE_SIZE.height),
+            ..Style::COLUMN
+        })
         .draw(fill_overlay_button);
     animation(place, |place| offset_across(*place), handle)
         .named("overlay handle animation")

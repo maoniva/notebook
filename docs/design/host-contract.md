@@ -497,6 +497,9 @@ KeyEvent {
 - **Keys the input system used never reach the app.** While an input method composes, its keys are its own. winit
   already holds back such presses, but on Wayland and X11 it delivered their releases with no press before them; the
   host drops every release whose press it did not deliver, so the app may rely on a release following a press.
+- **`text` holds only what can be typed.** `can_be_typed(text)`, beside `KeyEvent`, says so: some text, with no control
+  character in it, such as the ones a platform gives for Backspace, Return, Tab or Escape. A host leaves out any other
+  text a platform reports, so such a key's event has none.
 - **Typed text goes through the text input document**, never through the key event. `handle_event` returns
   `EventOutcome::Handled` or `EventOutcome::Ignored`. When the app ignores a pressed key that has `text`, and text
   input is started, the host replaces the selection with that text through `TextInputDocument::replace_range`, the
