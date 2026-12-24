@@ -369,6 +369,9 @@ where it was then: a reply to one of its ids goes to that leaf, if it is still m
 and is taken whether or not it is; a reply to a service a leaf drained goes as the paragraph on the platform's events
 below says; any other host event goes on to the views and the app's `other_events`.
 
+The kit also tells a leaf the size it is laid out at whenever that changes (`sized`, #820), also while none of it shows
+and it is not drawn, so that a text field scrolled out of sight describes where it lies and is a stop.
+
 The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
 view under it that takes the pointer, and, once it used that press, every pointer event of the primary button up to and
 including the release or a cancel, so a drag stays with it; a press it uses sends no view's press. It takes an editing
@@ -961,8 +964,14 @@ scroll view, by whole pixels and at once, as a `Jump` of the host's scroller whe
 of its content a scroll view goes back to its start where that shows the control whole, so the room and the words above
 it show too. Of two scroll views, one inside the other, each scrolls as far as it needs. One that another clipping view
 or the app area's edge cuts off in part shows the control in the part left in sight, which the layout works out as if
-every scroll view around it could scroll without end, so what is a stop and where it scrolls to depend on no offset. One
-cut off wholly stays as it is, and a list keeps the control clear of its rooms, as it does a row it reveals. A control already wholly in view there scrolls nothing.
+every scroll view around it could scroll without end, so what is a stop and where it scrolls to depend on no offset, and
+as if every view around it that an animated value or a glide moves, such as a sheet on its way up or held down by a
+finger, lay where it comes to rest (#820), its value's goal, so the sheet scrolls to nothing that shows once it is in
+its place. A side panel moves by a spring of its own and counts where it lies now: the app area cuts it sideways alone,
+so only a scroll view inside it that scrolls sideways could scroll by too much, and no sidebar holds one. One that lies
+wholly out of the app area on that way scrolls in the first frame that shows some of it. One cut off wholly at rest
+stays as it is, and a list keeps the control clear of its rooms, as it does a row it reveals. A control already wholly
+in view there scrolls nothing.
 
 Neither does any event of the pointer or of a scroll, the host's scroller's included, whatever it focuses, such as the
 opener of an overlay a press shut or the control an overlay a press opened starts on. The event in which the app asked

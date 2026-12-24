@@ -1,0 +1,29 @@
+# A sheet a finger holds below its place, so that the app area's edge cuts its body off, scrolls the body only as far as
+# the control Tab reaches needs once the sheet is back in its place: by nothing for one in view there.
+controls panel
+host ios
+app area 390 by 500
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+press key tab
+press key tab
+refresh
+expect focus on button "First" drawn
+finger down at 100 76
+finger moves to 100 416
+refresh
+expect dialog "Panel" at 0 390, 390 by 450
+press key tab
+refresh
+expect scroller panel at 0 of 420
+finger cancelled at 100 416
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+expect focus on text field "Word"
+expect scroller panel at 0 of 420

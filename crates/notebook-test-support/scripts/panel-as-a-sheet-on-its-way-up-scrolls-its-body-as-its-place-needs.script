@@ -1,0 +1,132 @@
+# Tab reaches each control of a sheet still on its way up, "Word" too, which lies below the app area then and was never
+# drawn, and scrolls the body only as far as the control needs once the sheet is in its place: by nothing for one in view
+# there, and for "Last", reached while the whole body lies below the app area, as soon as some of the body shows.
+controls panel
+host ios
+app area 390 by 500
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+refresh
+wait 30 ms
+refresh
+press key tab
+expect focus on button "Done"
+press key tab
+expect focus on button "First"
+press key tab
+expect focus on text field "Word"
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+expect focus on text field "Word"
+expect scroller panel at 0 of 420
+finger down at 340 76
+finger up at 340 76
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+refresh
+wait 40 ms
+refresh
+press key tab
+expect focus on button "Done"
+press key tab
+expect focus on button "First"
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+expect focus on button "First"
+expect scroller panel at 0 of 420
+finger down at 340 76
+finger up at 340 76
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+refresh
+wait 50 ms
+refresh
+press key tab
+expect focus on button "Done"
+press key tab
+expect focus on button "First"
+press key tab
+expect focus on text field "Word"
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+expect focus on text field "Word"
+expect scroller panel at 0 of 420
+finger down at 340 76
+finger up at 340 76
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+refresh
+wait 20 ms
+refresh
+press key tab
+expect focus on button "Done"
+press key tab
+expect focus on button "First"
+press key tab
+expect focus on text field "Word"
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+expect focus on text field "Word"
+expect scroller panel at 0 of 420
+finger down at 340 76
+finger up at 340 76
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+refresh
+wait 20 ms
+refresh
+press key tab
+expect focus on button "Done"
+press key tab
+expect focus on button "First"
+press key tab
+expect focus on text field "Word"
+press key tab
+expect focus on button "Last"
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+expect focus on button "Last"
+expect scroller panel at 100 of 420
+finger down at 340 76
+finger up at 340 76
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+refresh
+wait 40 ms
+refresh
+press key tab
+expect focus on button "Done"
+press key tab
+expect focus on button "First"
+press key tab
+expect focus on text field "Word"
+press key tab
+expect focus on button "Last"
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 450
+expect focus on button "Last"
+expect scroller panel at 100 of 420

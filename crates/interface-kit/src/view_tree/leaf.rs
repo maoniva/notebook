@@ -79,6 +79,12 @@ pub trait Leaf<A>: 'static {
     /// Draws the leaf into `display_list`, in its own coordinates.
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList);
 
+    /// Takes the size it is laid out at, whenever that changes and before it is next drawn or described, also while none
+    /// of it shows and it is not drawn.
+    fn sized(&self, size: Size) {
+        let _ = size;
+    }
+
     /// Whether the leaf is at rest; the kit asks the host for frames while any leaf is not.
     fn is_still(&self) -> bool {
         true

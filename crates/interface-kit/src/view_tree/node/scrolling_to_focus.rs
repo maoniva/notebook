@@ -8,12 +8,21 @@ use crate::view_tree::node::scrolling::NodeScroller;
 
 const LAYOUT_TOLERANCE: f64 = 0.01;
 
-/// Where a control is once the scroll views inside a view have scrolled to it, in the app area, and whether one of them
-/// moved.
+/// What the scroll views inside a view did to show a control: nothing, or one waits to scroll until some of it shows,
+/// which only its place now keeps it from, or one moved, so that the views are laid out and the control asked for again.
+/// Of two scroll views' outcomes the later one here is the outcome of both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ScrollOutcome {
+    Nothing,
+    Waits,
+    Moved,
+}
+
+/// Where a control is once the scroll views inside a view have scrolled to it, in the app area, and what they did.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrolledTo {
     rect: Rect,
-    pub moved: bool,
+    pub outcome: ScrollOutcome,
 }
 
 struct ControlInRegion {
@@ -73,17 +82,23 @@ impl NodeScroller {
         let before = self.offset();
         let wanted = ControlInRegion::new(control, region, self.axis(), before)
             .least_offset_that_shows_it(is_first_stop);
-        let (after, moved) = if self.is_placed() && wanted.total_cmp(&before).is_ne() {
+        let (after, outcome) = if wanted.total_cmp(&before).is_eq() {
+            (before, ScrollOutcome::Nothing)
+        } else if self.is_placed() {
             self.jump_to(wanted);
             let after = self.offset();
-            (after, after.total_cmp(&before).is_ne())
+            if after.total_cmp(&before).is_eq() {
+                (after, ScrollOutcome::Nothing)
+            } else {
+                (after, ScrollOutcome::Moved)
+            }
         } else {
-            (wanted, false)
+            (wanted, ScrollOutcome::Waits)
         };
         let back = pixels_from_f64(before - after);
         ScrolledTo {
             rect: clipped_to(control.moved_by(self.axis().move_along(back)), region),
-            moved,
+            outcome,
         }
     }
 }
@@ -92,8 +107,8 @@ impl<A: Clone + 'static> Node<A> {
     /// Scrolls each scroll view around `control` inside this view, the innermost first, by the least that shows the
     /// whole control, or its start where it is longer than the scroll view, and to the content's start for the first
     /// of its `stops` where that shows it whole. One that an outer scroll view cuts away wholly moves only once it is
-    /// laid out again where the outer one shows it, so the caller lays out and asks again until nothing moves. A scroll
-    /// view that another clipping view cuts off in part shows the control in the part of it left in sight, and one cut off wholly stays as it is.
+    /// laid out again where the outer one shows it, so the caller lays out and asks again until nothing moves, and one
+    /// that lies out of the app area on its way to its place waits until some of it shows. A scroll view that another clipping view cuts off in part shows the control in the part of it left in sight, and one cut off wholly stays as it is.
     pub fn scroll_to_control(
         &self,
         control: ControlId,
@@ -106,7 +121,7 @@ impl<A: Clone + 'static> Node<A> {
             let rect = self.described_rect_of(control);
             return Some(ScrolledTo {
                 rect: rect.map_or(self.rect, |rect| moved_to_place(rect, self.rect.origin)),
-                moved: false,
+                outcome: ScrollOutcome::Nothing,
             });
         }
         let mut inside =
@@ -130,13 +145,13 @@ impl<A: Clone + 'static> Node<A> {
             .and_then(|list| list.rect_between_rooms(self.rect).overlap(in_sight))
             .unwrap_or(in_sight);
         let scrolled_here = scroller.scroll_to(inside.rect, region, is_first_stop);
-        if scrolled_here.moved
+        if scrolled_here.outcome == ScrollOutcome::Moved
             && let Some(list) = &self.list
         {
             list.end_reveal();
         }
         Some(ScrolledTo {
-            moved: scrolled_here.moved || inside.moved,
+            outcome: scrolled_here.outcome.max(inside.outcome),
             ..scrolled_here
         })
     }

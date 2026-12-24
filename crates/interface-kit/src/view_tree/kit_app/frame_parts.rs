@@ -29,6 +29,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         self.focus.set_event_scrolls_to_focus(true);
         self.lay_out_and_start_focus(area);
+        self.focus.want_the_scroll_that_waits();
         self.scroll_to_moved_focus(area);
         time_part(FOLLOW_TEXT_INPUT, || self.follow_text_input());
         time_part(TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, || {
