@@ -35,6 +35,9 @@ impl NoteSpacing {
     };
 
     pub(crate) fn margin(self, widest: u64) -> u64 {
+        if self.share >= WHOLE_SHARE {
+            return widest;
+        }
         let ten_thousandths = u64::from(WHOLE_SHARE);
         let divisor = ten_thousandths * ten_thousandths;
         let margin = share_of_the_way_in_ten_thousandths(
