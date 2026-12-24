@@ -16,7 +16,8 @@ pub const MEASUREMENT: Measurement = Measurement {
     in_each_note_order: false,
 };
 
-const SETTINGS: [&str; 6] = [
+const SETTINGS: [&str; 7] = [
+    "font",
     "weight",
     "line height",
     "text width",

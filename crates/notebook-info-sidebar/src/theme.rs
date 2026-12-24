@@ -1,4 +1,4 @@
-use text_layout::ParagraphStyle;
+use text_layout::{FontFamily, ParagraphStyle};
 
 pub const HEADER_LEFT_PADDING: f32 = 16.0;
 
@@ -17,6 +17,7 @@ pub const LABEL_INK_PERCENT: u16 = 26;
 pub const DATE_INK_PERCENT: u16 = 50;
 
 pub const LABEL_STYLE: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 10,
     line_height: 16,
     weight: 500,
@@ -24,6 +25,7 @@ pub const LABEL_STYLE: ParagraphStyle = ParagraphStyle {
 };
 
 pub const DATE_STYLE: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 11,
     line_height: 16,
     weight: 400,

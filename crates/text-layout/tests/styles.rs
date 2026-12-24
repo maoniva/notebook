@@ -1,8 +1,8 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use text_layout::{
-    CaretOffset, Fonts, Paragraph, ParagraphLayout, ParagraphStyle, StyledRange, TextColours,
-    TextStyle,
+    CaretOffset, FontFamily, Fonts, Paragraph, ParagraphLayout, ParagraphStyle, StyledRange,
+    TextColours, TextStyle,
 };
 
 use crate::paragraph::BODY;
@@ -18,6 +18,7 @@ const COLOURS: TextColours = TextColours {
 };
 
 const LARGE_HEADING: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 26,
     line_height: 34,
     weight: 650,

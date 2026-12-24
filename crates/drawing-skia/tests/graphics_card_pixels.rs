@@ -5,7 +5,7 @@ use drawing::{
 use drawing_skia::{CardChoice, Image, ImageSize, ProcessorRenderer, RendererPreparation};
 use geometry::{Point, Rect, Scale, Scaling, Size};
 use stored_images::{DrawnOn, compare_pixels};
-use text_layout::{Paragraph, ParagraphStyle, TextColours};
+use text_layout::{FontFamily, Paragraph, ParagraphStyle, TextColours};
 
 use crate::emoji::{emoji_in_both_appearances, emoji_lines, fonts_with_emoji};
 use crate::stored_image::assert_drawn_on_matches_stored_image;
@@ -22,6 +22,7 @@ fn page_with_a_paragraph() -> DisplayList {
         Paragraph::plain(
             SAMPLE,
             ParagraphStyle {
+                family: FontFamily::Inter,
                 font_size: 13,
                 line_height: 20,
                 weight: 400,

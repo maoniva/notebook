@@ -11,13 +11,14 @@ use notebook_model::{
     OrderKey, Selection, TextOffset, TextPosition, Time,
 };
 use notebook_settings::Settings;
-use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
+use text_layout::{FontFamily, Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
 mod notebooks;
 mod text_input;
 mod toolbar;
 
 const STYLE: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 13,
     line_height: 18,
     weight: 400,

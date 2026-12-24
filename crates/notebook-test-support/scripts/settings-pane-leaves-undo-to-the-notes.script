@@ -14,7 +14,7 @@ press keys for appearance
 wait 400 ms
 refresh
 press slider "Font size"
-expect slider "Font size" at 384 160, 288 by 28
+expect slider "Font size" at 384 196, 288 by 28
 release on slider "Font size"
 refresh
 expect text size 21
