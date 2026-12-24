@@ -9,12 +9,24 @@ use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::View;
 
-/// What a view that is a handle for a drag keeps: the value it holds, along which line, and the action its release
-/// sends.
+/// When a press on a handle for a drag begins to hold the drag's value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragStart {
+    /// As it goes down.
+    OnPress,
+    /// Once the pointer has moved [`crate::FINGER_DRAG_DISTANCE`], more along the drag's axis than across it. Until
+    /// then the press is the one of the views under the pointer.
+    OnceMoved,
+}
+
+/// What a view that is a handle for a drag keeps: the value it holds, along which line, when a press begins to hold
+/// it, the least place it takes the value to, and the action its release sends, if any.
 pub struct Drag<A> {
     pub value: Animated,
     pub axis: DragAxis,
-    pub release: Rc<dyn Fn(DragRelease) -> Sent<A>>,
+    pub start: DragStart,
+    pub least_place: f64,
+    pub release: Rc<dyn Fn(DragRelease) -> Option<Sent<A>>>,
 }
 
 /// What a view keeps of what moves it: the animated values it reads, whose moving asks for frames, the drag it is a
@@ -47,7 +59,28 @@ impl<A: 'static> View<A> {
         self.motion.drag = Some(Drag {
             value,
             axis,
-            release: Rc::new(move |drag_release| Sent::Action(release(drag_release))),
+            start: DragStart::OnPress,
+            least_place: f64::NEG_INFINITY,
+            release: Rc::new(move |drag_release| Some(Sent::Action(release(drag_release)))),
+        });
+        self
+    }
+
+    #[must_use]
+    pub(crate) fn drag_once_moved(
+        mut self,
+        value: Animated,
+        axis: DragAxis,
+        least_place: f64,
+        release: impl Fn(DragRelease) -> Option<A> + 'static,
+    ) -> Self {
+        self.motion.kept_animated.push(value);
+        self.motion.drag = Some(Drag {
+            value,
+            axis,
+            start: DragStart::OnceMoved,
+            least_place,
+            release: Rc::new(move |drag_release| release(drag_release).map(Sent::Action)),
         });
         self
     }

@@ -79,7 +79,10 @@ impl PanelMotion {
                 self.coming
                     .show(false, BarMotion::Fade(host.theme.control_fade));
             }
-            PanelArrangement::Sheet { height, .. } => self.head_for_lowered(height, &host.theme),
+            PanelArrangement::Sheet { height, .. } => {
+                self.head_for_lowered(height, &host.theme);
+                self.lowered.let_go_if_held();
+            }
         }
     }
 }

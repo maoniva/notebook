@@ -38,7 +38,7 @@ mod timed_views;
 
 pub use timed_views::VisitTiming;
 
-pub use motion_views::{Drag, ViewMotion, animation, animation_with};
+pub use motion_views::{Drag, DragStart, ViewMotion, animation, animation_with};
 pub use paste_control_views::{PasteControlLook, paste_control_slot};
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;

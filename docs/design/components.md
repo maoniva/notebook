@@ -1553,7 +1553,7 @@ pub struct PanelContent<A> {
     pub title: &'static str,      // its label
     pub scroller: ScrollerName,   // the scroller its body scrolls in
     pub line_length: f32,         // one line of a wheel
-    pub close: A,                 // what a sheet's Done sends: the overlay's closing action
+    pub close: A,                 // what a sheet's Done and its drag send: the overlay's closing action
     pub body: View<A>,
     pub foot: Option<PanelFoot<A>>, // what a sheet shows under its body
 }
@@ -1583,6 +1583,13 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   Escape in a text field of it is the field's own, as in any overlay of views, so the panel
   stays open until Escape is pressed with the focus on another of its views. A secondary press outside leaves it open,
   as it leaves every overlay of views, and goes to what lies there.
+- **The sheet's drag** (#811). Its header is a handle that waits for the pointer to move ("Animation", "A gesture drives
+  it"), so a press let go on Done presses it, and one that first goes 10 pixels up or down holds the sheet and presses
+  nothing. The sheet then lies as far below its place as the finger went down from where it touched, and never above its
+  place. Let go past a third of its height, or moving down faster than 600 pixels a second, it sends the closing action
+  and falls from there at the finger's speed; let go otherwise, it sends nothing and springs back up, as it does,
+  still, when the platform takes the finger away. A sheet closed another way while a finger holds it falls from where
+  it was held.
 - **Keys.** Its view is `focused_at_start`, so it has the focus as it opens and keeps every key ("Views and
   components"). It is no stop, so Tab goes to the first of its views and round those that show; a control its body has
   scrolled wholly out of sight is no stop yet, and nothing scrolls the body to it (`docs/not-yet.md`). No ring is drawn
@@ -1591,7 +1598,7 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
 - **How it comes and goes** (`panel/motion.rs`). Floating, its animation view fades it on a `BarComing`, by
   `Theme::control_fade`, as a dialog fades. A sheet rises from below the app area and falls back on `Theme::panel_spring`:
   a second animation view around the first moves it by its group's offset, on an animated value of how many pixels it is
-  below its place, so that a drag can hold it. The spring swings a little past its goal, and the offset stops at 0, so
+  below its place, which the sheet's drag holds. The spring swings a little past its goal, and the offset stops at 0, so
   the sheet never shows above its place. A leaf with no size follows the host's state for its place and its theme,
   starts it coming once it knows the host, and starts it going as the overlay closes. Nothing is drawn again on the
   way; as a sheet rises, each view of it is drawn once, in the frame it first comes into sight in. It declares no layer
@@ -1599,7 +1606,7 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   by that one's motion.
 - **Described** as a `Dialog` labelled by its title, not `Modal`, since the views behind it can be scrolled.
 
-No drag closes the sheet yet (`docs/not-yet.md`). On a host that owns its scrollers the panel's scroller must lie wholly
+A drag from the sheet's body, scrolled to the top, does not move it yet (`docs/not-yet.md`). On a host that owns its scrollers the panel's scroller must lie wholly
 inside a scroller behind it or clear of it, as the host contract asks, so a page that opens it there has a scroller
 spanning where its body lies, as the notebook view's spans the app area, or none under it. The `ControlsApp` page `panel`
 shows it over a list, and the scripts named `panel-` check it.
@@ -1890,7 +1897,11 @@ a running animation declares a layer.
   over the last 100 ms of its moves, from the events' own times; the app's `apply` sets the goal, such as the nearest
   resting place with a spring or a coast's resting place, and the value carries on from the place and at the speed it
   was let go with. One route serves the strip's pan, a sheet's drag and, later, a pinch, whose scale is a value along
-  no axis (`docs/not-yet.md`).
+  no axis (`docs/not-yet.md`). A value held when its handle goes away is let go still, toward its goal.
+- **A handle that waits** (#811), `drag_once_moved` inside the kit, leaves a press to the views under the pointer until
+  it has moved `FINGER_DRAG_DISTANCE`, 10: more along the axis than across, the drag cancels what the press began and
+  holds the value; otherwise it is given up until the next press. It takes the value no lower than a least place, and
+  its release may send no action, so that the value goes back to the goal it has, at the pointer's speed.
 - **The animation view**, `animation(value, numbers, content)`, holds its content and moves, scales, turns or fades
   its group by the numbers a plain function gives of the value. While the value is held or moving it declares a layer
   of the kind `Animation`, through the one function that declares a layer, given a derived value of whether it runs,

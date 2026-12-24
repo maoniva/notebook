@@ -136,7 +136,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         let response = parts.place.take_finger(pointer, may_pan, time);
         if response.pan_started {
-            self.cancel_finger_under_panes(pointer, time);
+            self.cancel_what_the_pointer_began(pointer, time);
             self.requests
                 .send((finger_pan.on_pan_started)(*pointer, time));
         }
@@ -149,7 +149,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         response.taken
     }
 
-    fn cancel_finger_under_panes(&mut self, pointer: &PointerEvent, time: HostTime) {
+    pub(super) fn cancel_what_the_pointer_began(&mut self, pointer: &PointerEvent, time: HostTime) {
         let cancel = cancelled(pointer);
         let _ = self.route_pointer(&cancel, time);
         self.cancel_leaf_hold(time);

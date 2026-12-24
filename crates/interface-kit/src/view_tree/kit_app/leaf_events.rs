@@ -11,7 +11,6 @@ use reactive_values::revision;
 
 use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
-use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::held_presses::{HeldPress, HeldView, ReleasePress};
 use crate::view_tree::kit_app::routing::cancelled;
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
@@ -19,7 +18,7 @@ use crate::view_tree::kit_app::{KitApp, LeafHold};
 use crate::view_tree::leaf::{Leaf, LeafIdentity, holds_text_input, is_same_leaf, leaf_identity};
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
-use crate::view_tree::view::PressSends;
+use crate::view_tree::view::{DragStart, PressSends};
 
 #[derive(Clone, Copy)]
 pub(super) struct TextInputTaker {
@@ -71,10 +70,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.focus.move_to(control, FocusCause::Pointer);
             self.follow_text_input();
         }
-        if self.dragging.is_none()
-            && let Some(drag) = self.drag_at(point)
-        {
-            self.dragging = Some(Dragging::start(drag, pointer.pointer, point, time));
+        let drag = self.begin_drag(pointer, time);
+        if drag == Some(DragStart::OnPress) {
             return true;
         }
         if self.press_leaf_at(pointer, point, time) {
@@ -86,7 +83,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         {
             return true;
         }
-        self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer)
+        self.press_view_at(pointer, point) || self.mouse_press_taken_at(pointer) || drag.is_some()
     }
 
     fn show_views_of_hovered_row_unless_a_release_press_is_held(
@@ -240,7 +237,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn press_reaches_leaf(&self, leaf: &Rc<dyn Leaf<A>>, point: Point) -> bool {
-        (self.dragging.is_some() || self.drag_at(point).is_none())
+        let begins_drag = self.dragging.is_none()
+            && self
+                .drag_at(point)
+                .is_some_and(|drag| drag.start == DragStart::OnPress);
+        !begins_drag
             && self
                 .views_at(point)
                 .leaf_at(point)

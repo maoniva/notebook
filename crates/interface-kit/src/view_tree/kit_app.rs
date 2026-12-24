@@ -412,6 +412,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.want_frame();
             if let Some(area) = self.host_state.area() {
                 self.lay_out_and_start_focus(area);
+                self.let_go_of_drag_whose_handle_is_gone();
                 self.follow_text_input();
                 self.tell_followers_of_views();
             }

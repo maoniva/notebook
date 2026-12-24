@@ -239,6 +239,14 @@ impl Animated {
         self.hold.set(Hold::Holding { place, releases });
     }
 
+    pub(crate) fn let_go_if_held(self) {
+        if self.hold.is_live()
+            && let Hold::Holding { place, .. } = self.hold.get_untracked_for_kit()
+        {
+            self.let_go(place, 0.0);
+        }
+    }
+
     pub(crate) fn let_go(self, place: f64, speed: f64) {
         let releases = self.hold.get_untracked_for_kit().releases() + 1;
         self.hold.set(Hold::LetGo {

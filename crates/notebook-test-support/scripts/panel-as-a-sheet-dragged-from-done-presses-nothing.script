@@ -1,0 +1,66 @@
+# A press on Done let go within ten pixels presses it. One that goes further down moves the sheet and presses nothing,
+# though the finger lifts over Done again. The sheet shut by Escape while a finger holds it falls from there, and what
+# the finger does then moves nothing and sends nothing.
+controls panel
+host ios
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 350 70
+wait 16 ms
+finger moves to 350 110
+refresh
+expect dialog "Panel" at 0 90, 390 by 550
+expect button "Done" at 322 97, 58 by 38
+wait 200 ms
+finger moves to 350 72
+refresh
+expect dialog "Panel" at 0 52, 390 by 550
+wait 200 ms
+finger up at 350 72
+refresh
+expect no actions applied
+wait 2000 ms
+refresh
+expect dialog "Panel" at 0 50, 390 by 550
+
+finger down at 350 70
+finger moves to 350 78
+finger up at 350 78
+refresh
+expect actions applied "app: Panel(Close)"
+expect no dialog "Panel"
+wait 2000 ms
+refresh
+
+finger down at 80 30
+finger up at 80 30
+wait 2000 ms
+refresh
+finger down at 100 76
+wait 16 ms
+finger moves to 100 270
+refresh
+expect dialog "Panel" at 0 244, 390 by 550
+press key escape
+refresh
+expect no dialog "Panel"
+expect actions applied "app: Panel(Close)"
+wait 50 ms
+refresh
+expect drawn in 200 350 1 by 1 rounded rect panel fill 0 342 390 by 258 radius 24
+finger moves to 100 100
+finger up at 100 100
+refresh
+expect no actions applied
+expect drawn in 200 350 1 by 1 rounded rect panel fill 0 342 390 by 258 radius 24
+wait 2000 ms
+refresh
+wait 1000 ms
+refresh
+expect no frame
