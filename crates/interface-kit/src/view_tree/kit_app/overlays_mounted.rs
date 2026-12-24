@@ -4,11 +4,13 @@ use crate::describing::ControlId;
 use crate::keyboard_focus::KeyboardFocus;
 use crate::view_tree::node::Node;
 
-/// How many overlays the last layout mounted, so that a walk of the views looks for one only when there is one.
+/// How many overlays the last layout mounted, and whether one of views may have the focus as it opens, so that a walk of
+/// the views looks for one only when there is one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OverlaysMounted {
     of_one_leaf: usize,
     of_views: usize,
+    may_be_focused_at_start: bool,
 }
 
 impl OverlaysMounted {
@@ -18,6 +20,7 @@ impl OverlaysMounted {
             self.of_one_leaf += 1;
         } else {
             self.of_views += 1;
+            self.may_be_focused_at_start |= overlay.may_be_focused_at_start();
         }
     }
 
@@ -57,6 +60,21 @@ impl OverlaysMounted {
         } else {
             Vec::new()
         }
+    }
+
+    /// The open overlays of views in `tree` that have the focus as they open, the topmost last, each by its path with
+    /// the control the focus goes to, looked for only when a mounted one may be such.
+    pub fn open_overlays_focused_at_start<A: Clone + 'static>(
+        self,
+        tree: &Node<A>,
+    ) -> Vec<(u64, ControlId)> {
+        if !self.may_be_focused_at_start {
+            return Vec::new();
+        }
+        tree.open_overlays_of_views()
+            .into_iter()
+            .filter_map(|overlay| Some((overlay.path(), overlay.focused_at_start()?)))
+            .collect()
     }
 
     /// The open overlays of views in `tree`, the topmost last, when the control `focused` may be in one, which spares

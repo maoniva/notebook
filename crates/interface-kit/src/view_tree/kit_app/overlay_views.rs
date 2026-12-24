@@ -28,19 +28,20 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn an_overlay_of_views_keeps_key(&self, key: &KeyEvent) -> bool {
-        if key.key == Key::Named(NamedKey::Escape) {
+        let none_keeps_keys = self
+            .overlays_mounted
+            .open_overlays_focused_at_start(&self.tree)
+            .is_empty();
+        if none_keeps_keys || key.key == Key::Named(NamedKey::Escape) {
             return false;
         }
         let focused = self.focus.focused();
-        let open = self.open_overlays_of_views();
         let typed_into_a_field = types_text(key)
-            && open
-                .iter()
+            && self
+                .open_overlays_of_views()
+                .into_iter()
                 .any(|overlay| overlay.has_text_input_while_focus_on(focused));
         !typed_into_a_field
-            && open
-                .iter()
-                .any(|overlay| overlay.focused_at_start().is_some())
     }
 
     pub(super) fn views_at(&self, point: Point) -> &Node<A> {

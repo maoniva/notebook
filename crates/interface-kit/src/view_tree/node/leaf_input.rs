@@ -168,6 +168,11 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
+    /// Whether a view of this overlay is marked to have the focus as it opens, or may yet be mounted so marked.
+    pub const fn may_be_focused_at_start(&self) -> bool {
+        self.holds.views_perhaps_focused_at_start
+    }
+
     /// The control that has the keyboard's focus when the app starts, or when this overlay opens: the first that a
     /// view marked to have it describes, in tree order.
     pub fn focused_at_start(&self) -> Option<ControlId> {
