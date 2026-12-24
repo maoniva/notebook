@@ -8,13 +8,20 @@ use crate::view_tree::node::scrolling::NodeScroller;
 
 const LAYOUT_TOLERANCE: f64 = 0.01;
 
-/// Where a control is once the scroll views inside a view have scrolled to it, in the app area, whether one of them
-/// moved, and whether one waits to scroll until some of it shows, which only its place now keeps it from.
+/// What the scroll views inside a view did to show a control: nothing, or one waits to scroll until some of it shows,
+/// which only its place now keeps it from, or one moved, so that the views are laid out and the control asked for again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ScrollOutcome {
+    Nothing,
+    Waits,
+    Moved,
+}
+
+/// Where a control is once the scroll views inside a view have scrolled to it, in the app area, and what they did.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrolledTo {
     rect: Rect,
-    pub moved: bool,
-    pub waits: bool,
+    pub outcome: ScrollOutcome,
 }
 
 struct ControlInRegion {
@@ -74,18 +81,23 @@ impl NodeScroller {
         let before = self.offset();
         let wanted = ControlInRegion::new(control, region, self.axis(), before)
             .least_offset_that_shows_it(is_first_stop);
-        let (after, moved) = if self.is_placed() && wanted.total_cmp(&before).is_ne() {
+        let (after, outcome) = if wanted.total_cmp(&before).is_eq() {
+            (before, ScrollOutcome::Nothing)
+        } else if self.is_placed() {
             self.jump_to(wanted);
             let after = self.offset();
-            (after, after.total_cmp(&before).is_ne())
+            if after.total_cmp(&before).is_eq() {
+                (after, ScrollOutcome::Nothing)
+            } else {
+                (after, ScrollOutcome::Moved)
+            }
         } else {
-            (wanted, false)
+            (wanted, ScrollOutcome::Waits)
         };
         let back = pixels_from_f64(before - after);
         ScrolledTo {
             rect: clipped_to(control.moved_by(self.axis().move_along(back)), region),
-            moved,
-            waits: !self.is_placed() && wanted.total_cmp(&before).is_ne(),
+            outcome,
         }
     }
 }
@@ -108,8 +120,7 @@ impl<A: Clone + 'static> Node<A> {
             let rect = self.described_rect_of(control);
             return Some(ScrolledTo {
                 rect: rect.map_or(self.rect, |rect| moved_to_place(rect, self.rect.origin)),
-                moved: false,
-                waits: false,
+                outcome: ScrollOutcome::Nothing,
             });
         }
         let mut inside =
@@ -133,14 +144,13 @@ impl<A: Clone + 'static> Node<A> {
             .and_then(|list| list.rect_between_rooms(self.rect).overlap(in_sight))
             .unwrap_or(in_sight);
         let scrolled_here = scroller.scroll_to(inside.rect, region, is_first_stop);
-        if scrolled_here.moved
+        if scrolled_here.outcome == ScrollOutcome::Moved
             && let Some(list) = &self.list
         {
             list.end_reveal();
         }
         Some(ScrolledTo {
-            moved: scrolled_here.moved || inside.moved,
-            waits: scrolled_here.waits || inside.waits,
+            outcome: scrolled_here.outcome.max(inside.outcome),
             ..scrolled_here
         })
     }

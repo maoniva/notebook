@@ -629,45 +629,85 @@ fn scroll_view_that_slides_out_of_a_clip_and_back(values: &Values) -> View<Logge
     ))
 }
 
-fn place_of_first_once_last_is_focused_while_sliding(slides_begun: u64) -> Rect {
-    let mut app = started(
-        scroll_view_that_slides_out_of_a_clip_and_back,
-        Haptics::NotPlayed,
-    );
-    for slide in 1..=slides_begun {
-        press_key(&mut app, slide * 200, letter("n"));
-        app.draw_frame(frame_at(slide * 200 + 20));
-    }
+fn focus_last(app: &mut TestApp, millis: u64) {
     ask_for_focus(
-        &mut app,
-        slides_begun * 200 + 30,
+        app,
+        millis,
         FocusRequest::MoveTo {
             control: control_named("last"),
             cause: FocusCause::App,
         },
     );
-    if slides_begun % 2 == 1 {
-        press_key(&mut app, 900, letter("n"));
-    }
-    app.draw_frame(frame_at(910));
-    app.draw_frame(frame_at(2000));
-    assert_eq!(focused(&app), [control_named("last")]);
-    place_of(&app, control_named("first"))
 }
 
 #[test]
 fn a_scroll_view_a_clipping_view_cuts_away_wholly_where_it_comes_to_rest_stays_as_it_is() {
+    let mut app = started(
+        scroll_view_that_slides_out_of_a_clip_and_back,
+        Haptics::NotPlayed,
+    );
+    press_key(&mut app, 200, letter("n"));
+    app.draw_frame(frame_at(220));
+    focus_last(&mut app, 230);
+    app.draw_frame(frame_at(240));
+    press_key(&mut app, 900, letter("n"));
+    app.draw_frame(frame_at(910));
+    app.draw_frame(frame_at(2000));
+
+    assert_eq!(focused(&app), [control_named("last")]);
     assert_eq!(
-        place_of_first_once_last_is_focused_while_sliding(1),
+        place_of(&app, control_named("first")),
         rect(0.0, 0.0, 60.0, 20.0)
     );
 }
 
 #[test]
 fn a_scroll_view_sliding_back_into_sight_shows_the_focused_control_where_it_comes_to_rest() {
+    let mut app = started(
+        scroll_view_that_slides_out_of_a_clip_and_back,
+        Haptics::NotPlayed,
+    );
+    press_key(&mut app, 200, letter("n"));
+    app.draw_frame(frame_at(400));
+    press_key(&mut app, 410, letter("n"));
+    app.draw_frame(frame_at(430));
+    focus_last(&mut app, 440);
+    app.draw_frame(frame_at(2000));
+
     assert_eq!(
-        place_of_first_once_last_is_focused_while_sliding(2),
-        rect(0.0, 0.0, 60.0, 0.0)
+        place_of(&app, control_named("last")),
+        rect(0.0, 80.0, 60.0, 20.0)
+    );
+}
+
+fn scroll_view_below_a_clip_that_grows(values: &Values) -> View<Logged> {
+    let clip_height = values
+        .log
+        .map(|log| if log.is_empty() { 80.0_f32 } else { 200.0 });
+    let two_buttons = column((button_named("first"), room(150.0), button_named("last")));
+    column((
+        column((scrolled_down("outer", 100.0, two_buttons).style(Style {
+            placing: Placing::At(Point::new(0.0, 100.0)),
+            ..sized(100.0, 100.0)
+        }),))
+        .style_from(clip_height, |height| sized(100.0, *height))
+        .clips(),
+        leaf("views follower", ViewsFollower),
+    ))
+}
+
+#[test]
+fn a_still_scroll_view_a_clipping_view_cuts_away_wholly_stays_as_it_is_once_the_clip_shows_it() {
+    let mut app = started(scroll_view_below_a_clip_that_grows, Haptics::NotPlayed);
+    focus_last(&mut app, 10);
+    app.draw_frame(frame_at(20));
+    press_key(&mut app, 30, letter("n"));
+    app.draw_frame(frame_at(40));
+
+    assert_eq!(focused(&app), [control_named("last")]);
+    assert_eq!(
+        place_of(&app, control_named("first")),
+        rect(0.0, 100.0, 60.0, 20.0)
     );
 }
 

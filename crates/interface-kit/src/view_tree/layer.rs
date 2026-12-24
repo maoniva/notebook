@@ -70,18 +70,14 @@ impl MovingGroupNumbers {
     pub const fn on_the_way_to(rest: GroupNumbers, now: GroupNumbers) -> Self {
         Self {
             now,
-            offset_from_rest: Vector::new(
-                now.offset.x - rest.offset.x,
-                now.offset.y - rest.offset.y,
-            ),
+            offset_from_rest: now.offset.plus(rest.offset.reversed()),
         }
     }
 
     /// The numbers with the group moved by `offset` too, by a motion that comes to rest at no offset.
-    pub fn moved_by_a_motion(mut self, offset: Vector) -> Self {
-        let sum = |one: Vector| Vector::new(one.x + offset.x, one.y + offset.y);
-        self.now.offset = sum(self.now.offset);
-        self.offset_from_rest = sum(self.offset_from_rest);
+    pub const fn moved_by_a_motion(mut self, offset: Vector) -> Self {
+        self.now.offset = self.now.offset.plus(offset);
+        self.offset_from_rest = self.offset_from_rest.plus(offset);
         self
     }
 }

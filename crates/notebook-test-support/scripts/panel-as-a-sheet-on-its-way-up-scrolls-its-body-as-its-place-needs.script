@@ -16,10 +16,12 @@ press key tab
 expect focus on button "Done"
 press key tab
 expect focus on button "First"
+press key tab
+expect focus on text field "Word"
 wait 2000 ms
 refresh
 expect dialog "Panel" at 0 50, 390 by 450
-expect focus on button "First"
+expect focus on text field "Word"
 expect scroller panel at 0 of 420
 finger down at 340 76
 finger up at 340 76
