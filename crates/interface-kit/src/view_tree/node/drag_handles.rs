@@ -41,7 +41,10 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// The drag that the scroll view of the host's scroller `name` hands a pull on to, and the scroll view's scroller.
-    pub fn pull_of_scroller(&self, name: ScrollerName) -> Option<(&Drag<A>, &NodeScroller)> {
+    pub fn drag_and_scroller_of_pull(
+        &self,
+        name: ScrollerName,
+    ) -> Option<(&Drag<A>, &NodeScroller)> {
         if self.holds.only_plain_views {
             return None;
         }
@@ -51,6 +54,6 @@ impl<A: Clone + 'static> Node<A> {
         {
             return Some((drag, scroller));
         }
-        (self.children.iter()).find_map(|child| child.pull_of_scroller(name))
+        (self.children.iter()).find_map(|child| child.drag_and_scroller_of_pull(name))
     }
 }

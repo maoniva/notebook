@@ -30,13 +30,14 @@ impl DragAxis {
     }
 }
 
-/// Where a drag let its value go, and how fast the pointer moved then, or the host's scroller whose pull it followed.
+/// Where a drag let its value go, and how fast the pointer, or the host's scroller whose pull it followed, moved then.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DragRelease {
     /// The value's place when it was let go.
     pub place: f64,
-    /// The speed of the pointer, or of the pulled scroller, along the drag's axis, a second, over the last 100 ms of its moves. When the first and the
-    /// last of those lie less than 12 ms, or less than a pixel along the axis, from each other, it is measured from the
-    /// last move before them. A drag that began within those 100 ms is measured from its beginning, however short.
+    /// The speed of the pointer, or of the pulled scroller, along the drag's axis, a second, over the last 100 ms of
+    /// its moves. When the first and the last of those lie less than 12 ms, or less than a pixel along the axis, from
+    /// each other, it is measured from the last move before them. A drag that began within those 100 ms is measured
+    /// from its beginning, however short.
     pub speed: f64,
 }

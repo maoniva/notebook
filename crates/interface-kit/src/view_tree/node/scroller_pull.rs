@@ -1,9 +1,9 @@
 use host_contract::ScrollerMotion;
 
-/// What the moves of a host's scroller make of a pull, which its scroll view hands on: a drag that finds the content at
-/// its start and moves it back from there, or one that catches the scroller on its way back from a pull, whichever way it
-/// goes. From there until the next drag the content goes no further back than its start, and scrolls only while the
-/// scroller lies past it.
+/// What the moves of a host's scroller make of a pull, which its scroll view hands on: a drag that finds the content
+/// at its start and moves it back from there, or one that catches the scroller on its way back from a pull, whichever
+/// way it goes. From there until the next drag the content goes no further back than its start, and scrolls only while
+/// the scroller lies past it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ScrollerPull {
     /// The scroller's moves scroll the content.
@@ -19,9 +19,9 @@ pub enum ScrollerPull {
     LetGo { from: f64, distance: f64 },
 }
 
-/// Where a move of a host's scroller left it, and why it moved.
+/// Where a host's scroller is, and why it moves.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ScrollerMoveSeen {
+pub struct ScrollerPlaceAndMotion {
     pub scroller_offset: f64,
     pub motion: ScrollerMotion,
 }
@@ -31,8 +31,8 @@ impl ScrollerPull {
     /// `hands_on` says so.
     pub fn after_move(
         self,
-        before: ScrollerMoveSeen,
-        now: ScrollerMoveSeen,
+        before: ScrollerPlaceAndMotion,
+        now: ScrollerPlaceAndMotion,
         hands_on: bool,
     ) -> Self {
         if now.motion != ScrollerMotion::Dragging {
@@ -48,9 +48,8 @@ impl ScrollerPull {
         }
         let under_way = if before.motion == ScrollerMotion::Dragging {
             self
-        } else if hands_on
-            && self.content_offset(before.scroller_offset) >= 0.0
-            && before.scroller_offset <= 0.0
+        } else if self.content_lies_at_start(before.scroller_offset)
+            && (hands_on || before.scroller_offset < 0.0)
         {
             Self::NotYetMoved {
                 from: before.scroller_offset,
@@ -78,6 +77,20 @@ impl ScrollerPull {
             },
             Self::Scrolls | Self::LetGo { .. } => Self::Scrolls,
         }
+    }
+
+    /// What becomes of a pull that just began and that no drag can take: the content scrolls with the scroller, but
+    /// where the scroller was caught on its way back it stays at its start, where it was drawn, so that it does not
+    /// jump.
+    pub fn after_no_drag_took_it(self) -> Self {
+        match self {
+            Self::Began { from, .. } if from >= 0.0 => Self::Scrolls,
+            _ => self,
+        }
+    }
+
+    fn content_lies_at_start(self, scroller_offset: f64) -> bool {
+        scroller_offset <= 0.0 && self.content_offset(scroller_offset) >= 0.0
     }
 
     /// How far the content is drawn moved from its start while the scroller is at `scroller_offset`.

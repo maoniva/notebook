@@ -26,6 +26,7 @@ const PANEL_SCROLLER: ScrollerName = ScrollerName("panel");
 enum Action {
     Close,
     AskFirst,
+    Answered,
     Slid(i64),
 }
 
@@ -53,6 +54,10 @@ const fn apply(model: Model, action: Action) -> Model {
             asking: true,
             ..model
         },
+        Action::Answered => Model {
+            asking: false,
+            ..model
+        },
         Action::Slid(amount) => Model { amount, ..model },
     }
 }
@@ -74,7 +79,7 @@ fn question(_: NoProps) -> View<Action> {
             },
         ),
         DialogEvents {
-            answered: |_| Action::Close,
+            answered: |_| Action::Answered,
         },
     )
 }
@@ -320,4 +325,55 @@ fn a_slider_dragged_sideways_on_a_host_that_owns_its_scrollers_moves_neither_the
 
     assert_eq!(run.tops_after_a_frame(3_070), (0.0, 52.0));
     assert_eq!(run.app.actions_applied(), ["app: Slid(60)"]);
+}
+
+fn pulled_and_on_its_way_back() -> Run {
+    let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::HostScroller));
+    run.scroller_moves(3_020, -20.0, ScrollerMotion::Dragging);
+    run.scroller_moves(3_220, -120.0, ScrollerMotion::Dragging);
+    run.scroller_moves(3_520, -120.0, ScrollerMotion::Decelerating);
+    run.app.draw_frame(frame_at(3_530));
+    run
+}
+
+#[test]
+fn a_scroller_caught_on_its_way_back_under_a_dialog_leaves_the_body_at_its_start() {
+    let mut run = pulled_and_on_its_way_back();
+    run.ask_first(3_540);
+    run.scroller_moves(6_000, -100.0, ScrollerMotion::Decelerating);
+    assert_eq!(run.tops_after_a_frame(6_010), (0.0, 52.0));
+    run.scroller_moves(6_020, -100.0, ScrollerMotion::Dragging);
+    assert_eq!(run.tops_after_a_frame(6_030), (0.0, 52.0));
+    run.scroller_moves(6_040, -130.0, ScrollerMotion::Dragging);
+    assert_eq!(run.tops_after_a_frame(6_050), (0.0, 52.0));
+    run.scroller_moves(6_060, -130.0, ScrollerMotion::Decelerating);
+
+    assert_eq!(run.tops_after_a_frame(6_070), (0.0, 52.0));
+    assert_eq!(run.app.actions_applied(), Vec::<String>::new());
+}
+
+#[test]
+fn a_scroller_caught_on_its_way_back_while_a_finger_holds_the_header_leaves_the_body_at_its_start()
+{
+    let mut run = pulled_and_on_its_way_back();
+    run.scroller_moves(6_000, -100.0, ScrollerMotion::Decelerating);
+    run.app.draw_frame(frame_at(6_010));
+    run.finger(6_020, PointerPhase::Down, 100.0, 20.0);
+    run.finger(6_030, PointerPhase::Move, 100.0, 50.0);
+    run.scroller_moves(6_040, -110.0, ScrollerMotion::Dragging);
+
+    assert_eq!(run.tops_after_a_frame(6_050), (30.0, 82.0));
+}
+
+#[test]
+fn a_scroller_caught_on_its_way_back_once_the_panel_floats_leaves_the_body_at_its_start() {
+    let mut run = pulled_and_on_its_way_back();
+    let mouse_host = host_with(PointerKind::Mouse, Scrolling::HostScroller);
+    run.app
+        .handle_event(at(3_540, HostEventKind::StateChanged(mouse_host)));
+    run.app.draw_frame(frame_at(3_550));
+    assert_eq!(run.tops_after_a_frame(6_000), (46.0, 46.0));
+    run.scroller_moves(6_010, -110.0, ScrollerMotion::Dragging);
+
+    assert_eq!(run.tops_after_a_frame(6_020), (46.0, 46.0));
 }

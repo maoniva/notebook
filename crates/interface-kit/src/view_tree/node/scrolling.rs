@@ -11,7 +11,7 @@ use crate::kit_scroller::axis::AlongAxis;
 use crate::kit_scroller::{KitScroller, KitScrollerPlace};
 use crate::view_tree::node::Node;
 use crate::view_tree::node::NodeOverlay;
-use crate::view_tree::node::scroller_pull::{ScrollerMoveSeen, ScrollerPull};
+use crate::view_tree::node::scroller_pull::{ScrollerPlaceAndMotion, ScrollerPull};
 use crate::view_tree::scrolled::ScrollerParts;
 
 /// What a scroll view's node keeps: the kit scroller that follows the host's scroller or makes its own momentum, and
@@ -63,15 +63,15 @@ impl NodeScroller {
         self.kit_scroller.borrow().is_at_start_of_app_scrolling()
     }
 
-    /// Has its content follow the host's scroller until the next drag, as no drag can take the pull that began.
-    pub fn scroll_in_place_of_pull(&self) {
-        self.pull.set(ScrollerPull::Scrolls);
+    /// Notes that no drag can take the pull that just began.
+    pub fn leave_pull_to_no_drag(&self) {
+        self.pull.set(self.pull.get().after_no_drag_took_it());
         self.write_offset();
     }
 
-    fn last_move(&self) -> ScrollerMoveSeen {
+    fn place_and_motion(&self) -> ScrollerPlaceAndMotion {
         let kit_scroller = self.kit_scroller.borrow();
-        ScrollerMoveSeen {
+        ScrollerPlaceAndMotion {
             scroller_offset: kit_scroller.offset(),
             motion: kit_scroller.motion(),
         }
@@ -133,12 +133,12 @@ impl NodeScroller {
     }
 
     fn take_event(&self, event: &HostEvent, hands_on_a_pull: impl FnOnce() -> bool) -> bool {
-        let before = self.last_move();
+        let before = self.place_and_motion();
         let response = self.kit_scroller.borrow_mut().handle_event(event);
         if response.taken && matches!(event.kind, HostEventKind::ScrollerMoved { .. }) {
             let pull = self.pull.get();
             self.pull
-                .set(pull.after_move(before, self.last_move(), hands_on_a_pull()));
+                .set(pull.after_move(before, self.place_and_motion(), hands_on_a_pull()));
         }
         if response.moved {
             self.write_offset();

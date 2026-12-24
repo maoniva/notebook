@@ -1585,15 +1585,16 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   as it leaves every overlay of views, and goes to what lies there.
 - **The sheet's drag** (#811, #812). Its header is a handle that waits for the pointer to move ("Animation", "A gesture
   drives it"), so a press let go on Done presses it, and one that first goes 10 pixels up or down holds the sheet and
-  presses nothing. The sheet then lies as far below its place as the finger went down from where it touched, and never above its
-  place. Let go past a third of its height, or moving down faster than 600 pixels a second, it sends the closing action
-  and falls from there at the finger's speed; let go otherwise, it sends nothing and springs back up, as it does,
-  still, when the platform takes the finger away. A sheet closed another way while a finger holds it falls from where
-  it was held. Its body's scroll view hands a pull on to the same drag ("A scroll view that hands a pull on"), so a
-  finger's drag down that finds the body at its top moves the sheet and closes it by the same rule. A drag up, or one
-  that finds the body scrolled, scrolls the body and leaves the sheet in its place, and a slider in the body dragged
-  sideways keeps the finger: on a host that owns its scrollers the platform begins no pan for a sideways drag, so the
-  scroller does not move. A floating panel's body only scrolls.
+  presses nothing. The sheet then lies as far below its place as the finger went down from where it touched, and never
+  above its place. Let go past a third of its height, or moving down faster than 600 pixels a second, it sends the
+  closing action and falls from there at the finger's speed; let go otherwise, it sends nothing and springs back up, as
+  it does, still, when the platform takes the finger away. A sheet closed another way while a finger holds it falls
+  from where it was held. Its body's scroll view hands a pull on to the same drag ("A scroll view that hands a pull
+  on"), so a finger's drag down that finds the body at its top moves the sheet and closes it by the same rule. A drag
+  up, or one that finds the body scrolled, scrolls the body and leaves the sheet in its place, and a slider in the body
+  dragged sideways keeps the finger: on a host that owns its scrollers the scroller's pan does not begin for a drag
+  across its axis (`docs/design/host-contract.md`, "What no scroller takes reaches the app"), so the scroller does not
+  move, and the kit keeps no guard of its own. A floating panel's body only scrolls.
 - **Keys.** Its view is `focused_at_start`, so it has the focus as it opens and keeps every key ("Views and
   components"). It is no stop, so Tab goes to the first of its views and round those that show; a control its body has
   scrolled wholly out of sight is no stop yet, and nothing scrolls the body to it (`docs/not-yet.md`). No ring is drawn
@@ -1895,18 +1896,18 @@ a running animation declares a layer.
   view reads the `Animated` and works the rest out in its drawing or its numbers (`docs/not-yet.md`). A held value asks for none: the gesture's own
   events bring the frames.
 - **A gesture drives it.** `View::drag(value, axis, release)` makes the view a handle for a drag along `DragAxis::X` or
-  `DragAxis::Y`. A press of the pointer on it, a mouse's or a finger's, holds the value where it shows; while the pointer
-  is down, each move sets the value directly, to where it was held plus how far the pointer moved along the axis,
-  however its goal reads. On release the kit sends `release(DragRelease { place, speed })`, the speed being the pointer's
-  over the last 100 ms of its moves, from the events' own times; the app's `apply` sets the goal, such as the nearest
-  resting place with a spring or a coast's resting place, and the value carries on from the place and at the speed it
-  was let go with. One route serves the strip's pan, a sheet's drag and, later, a pinch, whose scale is a value along
-  no axis (`docs/not-yet.md`). A rest slows a flick only while the move before it lies within those last 100 ms. When the
-  first and the last move of the last 100 ms lie less than 12 ms, or less than a pixel along the axis, from each other,
-  the speed is measured from the last move before them, a rest included, so that a pixel's shift as a finger lifts is no
-  flick, and a pointer that made a single move has a speed. When the whole drag lies within the last 100 ms, neither
-  limit applies, and the speed is measured from its beginning. A value held when its handle goes away, or when its pointer lifts under a modal overlay, is let go
-  still, toward its goal, and nothing is sent.
+  `DragAxis::Y`. A press of the pointer on it, a mouse's or a finger's, holds the value where it shows; while the
+  pointer is down, each move sets the value directly, to where it was held plus how far the pointer moved along the
+  axis, however its goal reads. On release the kit sends `release(DragRelease { place, speed })`, the speed being the
+  pointer's over the last 100 ms of its moves, from the events' own times; the app's `apply` sets the goal, such as the
+  nearest resting place with a spring or a coast's resting place, and the value carries on from the place and at the
+  speed it was let go with. One route serves the strip's pan, a sheet's drag and, later, a pinch, whose scale is a
+  value along no axis (`docs/not-yet.md`). A rest slows a flick only while the move before it lies within those last
+  100 ms. When the first and the last move of the last 100 ms lie less than 12 ms, or less than a pixel along the axis,
+  from each other, the speed is measured from the last move before them, a rest included, so that a pixel's shift as a
+  finger lifts is no flick, and a pointer that made a single move has a speed. When the whole drag lies within the last
+  100 ms, neither limit applies, and the speed is measured from its beginning. A value held when its handle goes away,
+  or when its pointer lifts under a modal overlay, is let go still, toward its goal, and nothing is sent.
 - **A handle that waits** (#811), `drag_once_moved` inside the kit, leaves a press to the views under the pointer until
   it has moved `FINGER_DRAG_DISTANCE`, 10: more along the axis than across, the drag cancels what the press began and
   holds the value; otherwise it is given up until the next press. It takes the value no lower than a least place, and
@@ -1926,8 +1927,10 @@ a running animation declares a layer.
     content stays at its start. A drag that catches the scroller on its way back from a pull carries on from there,
     either way.
   - **What takes a pointer's drag takes the pull.** No pull begins under an open modal overlay, such as a dialog, nor
-    while another drag is held, such as a second finger's on the header; the content then bounces as any scroll view's
-    does. A pull under way as a modal overlay opens is let go still at the scroller's next move, sending nothing.
+    while another drag is held or waits for its pointer to move, such as another finger's on the header; the content
+    then bounces as any scroll view's does, but where the drag caught the scroller on its way back from a pull it stays
+    at its start, so that it does not jump. A pull under way as a modal overlay opens is let go still at the scroller's
+    next move, sending nothing, and the rest of that drag moves nothing back, also once the overlay has closed.
   - The offset is the platform's, which resists a pull past an end, so the value goes less far, and less fast, than the
     finger (`docs/not-yet.md`).
 - **The animation view**, `animation(value, numbers, content)`, holds its content and moves, scales, turns or fades
