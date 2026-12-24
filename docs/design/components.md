@@ -948,20 +948,27 @@ clear button, as on the platforms. A button or a field inside a list's row is a 
 which it has while any of the row shows: the arrow keys, which move the list from row to row, bring in the others.
 
 A control described with no width or no height is no stop, nor a part the arrow keys move to inside its group (#565),
-unless a scroll view cut it away and would show some of it once scrolled to it (#813): the descriptions keep, beside
-each control's rectangle, what would show of it then. So every control in a scroll view's content is a stop wherever the
-content is scrolled to, while one that another clipping view cuts away wholly, or that lies beside the region across the
-scroll view's axis, is none. A view marked `described_where_shown` that a clipping view cuts away wholly is not
+unless a scroll view cut it away and would show some of it at one of the offsets it can take (#813): the descriptions
+keep, beside each control's rectangle, where it can show over all of those offsets. So every control in a scroll view's
+content is a stop wherever the content is scrolled to, also in a scroll view that another clipping view cuts off in part,
+while one that another clipping view cuts away at every offset, or that lies beside the region across the scroll view's
+axis, is none. A view marked `described_where_shown` that a clipping view cuts away wholly is not
 described at all, so it is no stop either.
 
 **The focus scrolls to its control** (#813). When a key or the app moves the focus to a control, each scroll view around
 it, a list and a bar too, scrolls by the least that shows the whole control, or its start where it is longer than the
 scroll view, by whole pixels and at once, as a `Jump` of the host's scroller where the host owns it. For the first stop
 of its content a scroll view goes back to its start where that shows the control whole, so the room and the words above
-it show too. Of two scroll views, one inside the other, each scrolls as far as it needs. A control already in view
-scrolls nothing, and neither does a press or a scroll, whatever it focuses, such as the opener of an overlay a press
-shut. A list keeps the control clear of its rooms, as it does a row it reveals. The kit does this once the views are
-laid out (`view_tree/node/scrolling_to_focus.rs`), and lays them out again where one scrolled, all within the event.
+it show too. Of two scroll views, one inside the other, each scrolls as far as it needs. One that another clipping view
+cuts off in part shows the control in the part left in sight, and a list keeps it clear of its rooms, as it does a row it
+reveals. A control already wholly in view there scrolls nothing.
+
+Neither does any event of the pointer or of a scroll, the host's scroller's included, whatever it focuses, such as the
+opener of an overlay a press shut or the control an overlay a press opened starts on. The event in which the app asked
+for the move decides, so a leaf's focus request made in a press scrolls nothing when it is carried out in a later event
+or frame, and one made in a key's event scrolls though the pointer moved since. The kit scrolls once the views are laid
+out (`view_tree/node/scrolling_to_focus.rs`), and lays them out again where one scrolled, all within the event that moved
+the focus, or within the frame when the focus moves in the frame's own layout.
 
 **Which keys move it.**
 

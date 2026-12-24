@@ -6,7 +6,6 @@ use crate::keyboard_focus::presses_button;
 use crate::theme::Theme;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
-use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::view::DescribedFocus;
 
 /// Where a key offered along the path to the focused view ended.
@@ -360,7 +359,9 @@ impl<A: Clone + 'static> Node<A> {
             child.describe(parent_inside, focused, &mut inside);
         }
         let region = Rect::new(place, self.rect.size);
-        inside.clip_to(region, self.scroller.as_ref().map(NodeScroller::axis));
+        let scrolled = (self.scroller.as_ref().zip(self.children.first()))
+            .map(|(scroller, content)| scroller.scrolled_range(region.size, content.rect.size));
+        inside.clip_to(region, scrolled);
         if let Some(list) = &self.list {
             list.describe_rows(own_id == Some(focused.control), &mut inside);
             if let Some(scroller) = &self.scroller {

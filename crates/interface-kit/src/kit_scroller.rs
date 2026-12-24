@@ -176,6 +176,10 @@ impl KitScroller {
         self.place.is_some()
     }
 
+    pub(crate) fn farthest_offset_where_placed(&self) -> Option<f64> {
+        self.is_placed().then(|| self.farthest_offset())
+    }
+
     /// Moves it to `offset`, applied as `moved` says. A [`ScrollerMove::KeepMotion`] carries a drag or a momentum
     /// under way along by the same distance and keeps how far past an end the offset lies. With
     /// [`Scrolling::AppMomentum`], a [`ScrollerMove::Animate`] is kept within its ends and carries its own momentum

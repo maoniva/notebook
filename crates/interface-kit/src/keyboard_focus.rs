@@ -68,6 +68,7 @@ pub struct KeyboardFocus {
     focused: ControlId,
     shows: bool,
     scroll_to_focus_wanted: bool,
+    scrolls_to_moved_focus: bool,
 }
 
 impl KeyboardFocus {
@@ -80,6 +81,7 @@ impl KeyboardFocus {
             focused: main,
             shows: false,
             scroll_to_focus_wanted: false,
+            scrolls_to_moved_focus: true,
         }
     }
 
@@ -177,7 +179,7 @@ impl KeyboardFocus {
     /// A press of the pointer gave `control` the focus, or the app or a key did.
     pub fn move_to(&mut self, control: ControlId, by: FocusCause) {
         if control != self.focused || by == FocusCause::Pointer {
-            self.scroll_to_focus_wanted = by != FocusCause::Pointer;
+            self.scroll_to_focus_wanted = self.scrolls_to_moved_focus && by != FocusCause::Pointer;
         }
         self.focused = control;
         match by {
@@ -187,11 +189,19 @@ impl KeyboardFocus {
         }
     }
 
+    pub(crate) const fn scrolls_to_moved_focus(&self) -> bool {
+        self.scrolls_to_moved_focus
+    }
+
+    pub(crate) const fn replace_scrolls_to_moved_focus(&mut self, scrolls: bool) -> bool {
+        std::mem::replace(&mut self.scrolls_to_moved_focus, scrolls)
+    }
+
     pub(crate) const fn scroll_to_focus_wanted(&self) -> bool {
         self.scroll_to_focus_wanted
     }
 
-    pub(crate) const fn take_scroll_wanted(&mut self) -> bool {
+    pub(crate) const fn take_scroll_to_focus_wanted(&mut self) -> bool {
         std::mem::replace(&mut self.scroll_to_focus_wanted, false)
     }
 
@@ -277,7 +287,7 @@ impl KeyboardFocus {
         if holds_segments_alone(group, all) {
             return false;
         }
-        let parts: Vec<ControlId> = (controls.shown_or_scrolled_to())
+        let parts: Vec<ControlId> = (controls.shown_at_some_offset())
             .filter(|description| description.parent == Some(group) && is_stop(description))
             .map(|description| description.id)
             .collect();
@@ -318,7 +328,7 @@ impl KeyboardFocus {
             .filter(|description| description.role == Role::TextField)
             .map(|description| description.id)
             .collect();
-        (controls.shown_or_scrolled_to())
+        (controls.shown_at_some_offset())
             .filter(|description| {
                 description.parent.is_none_or(|parent| {
                     !group_stops.contains(&parent) && !text_fields.contains(&parent)

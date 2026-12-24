@@ -46,6 +46,7 @@ mod rows;
 mod scroller_pull;
 mod scrolling_to_focus;
 pub use scroller_pull::ScrollerPull;
+pub use scrolling_to_focus::UNLIMITED_SIGHT;
 mod scrolling;
 pub use scrolling::{NodeScroller, reaches_every_scroll_view};
 mod still_looks;

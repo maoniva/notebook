@@ -58,7 +58,9 @@ mod views_followers;
 mod warming_up;
 mod window_focus;
 
-use event_kinds::{is_about_the_host, is_key_press, is_platform_editing_or_menu_bar_choice};
+use event_kinds::{
+    is_about_the_host, is_key_press, is_platform_editing_or_menu_bar_choice, is_pointer_or_scroll,
+};
 use timed_parts::{
     APPLY_KEY, CHECK_READS_CHANGED, DRAIN_REQUESTS, ROUTE_EVENT, SHOW_FOCUS,
     TELL_FOLLOWERS_OF_VIEWS,
@@ -413,10 +415,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if reads_changed || self.focus.scroll_to_focus_wanted() || is_about_the_host(event) {
             self.want_frame();
             if let Some(area) = self.host_state.area() {
-                self.lay_out_and_follow_focus_after(event, area);
-                self.let_go_of_drag_whose_handle_is_gone();
-                self.follow_text_input();
-                self.tell_followers_of_views();
+                self.lay_out_and_follow_focus(area);
             }
         }
         if self.tree.take_reveals(event.time) {
@@ -436,6 +435,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, V, A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        (self.focus).replace_scrolls_to_moved_focus(!is_pointer_or_scroll(&event));
         if is_key_press(&event) {
             return time_part_and_its_steps(APPLY_KEY, || self.untimed_handle_event(&event));
         }

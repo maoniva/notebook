@@ -34,7 +34,7 @@ pub(super) const fn is_about_the_host(event: &HostEvent) -> bool {
     )
 }
 
-pub(super) const fn is_press_or_scroll(event: &HostEvent) -> bool {
+pub(super) const fn is_pointer_or_scroll(event: &HostEvent) -> bool {
     matches!(
         event.kind,
         HostEventKind::Pointer(_) | HostEventKind::Scroll(_) | HostEventKind::ScrollerMoved { .. }

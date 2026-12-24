@@ -4,14 +4,13 @@ use drawing::{Colour, DisplayItem, DisplayList, Group, Layer};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{App, Frame, Haptics, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
-    CoastTimes, ControlId, DescribesControls, DrawContext, Goal, GroupNumbers, KitApp, KitParts,
-    LayerKind, Leaf, Motion, Placing, Role, Style, View, animated, animation, column, leaf,
-    shown_when,
+    CoastTimes, ControlId, DrawContext, Goal, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
+    Motion, Placing, Style, View, animated, animation, column, leaf, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
 use crate::support::mouse;
-use crate::view_tree::logged_app::{self, Logged, described_button, press_key, tab};
+use crate::view_tree::logged_app::{self, Logged, described_button, place_of, press_key, tab};
 use crate::view_tree::{at, frame_at, never_kept, rect, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -580,10 +579,8 @@ fn a_view_in_an_animation_at_rest_is_described_in_its_place_before_the_next_fram
     let mut app = logged_app::started(button_in_an_animation_at_rest, Haptics::NotPlayed);
     press_key(&mut app, 10, tab());
 
-    let descriptions = app.control_descriptions();
-    let button = (descriptions.as_slice().iter())
-        .find(|description| description.id == ControlId::new("button", 0))
-        .expect("the button is described");
-    assert_eq!(button.role, Role::Button);
-    assert_eq!(button.rect, rect(0.0, 30.0, 60.0, 20.0));
+    assert_eq!(
+        place_of(&app, ControlId::new("button", 0)),
+        rect(0.0, 30.0, 60.0, 20.0)
+    );
 }

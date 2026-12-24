@@ -7,6 +7,7 @@ use host_contract::{
 };
 use reactive_values::{Derived, GatheredReads, Reactive, Readable};
 
+use crate::describing::ScrolledRange;
 use crate::kit_scroller::axis::AlongAxis;
 use crate::kit_scroller::{KitScroller, KitScrollerPlace};
 use crate::view_tree::node::Node;
@@ -93,6 +94,17 @@ impl NodeScroller {
 
     pub fn is_placed(&self) -> bool {
         self.kit_scroller.borrow().is_placed()
+    }
+
+    pub fn scrolled_range(&self, region: Size, content: Size) -> ScrolledRange {
+        let farthest_where_placed = self.kit_scroller.borrow().farthest_offset_where_placed();
+        ScrolledRange {
+            axis: self.axis,
+            offset: self.offset(),
+            farthest_offset: farthest_where_placed.unwrap_or_else(|| {
+                f64::from(self.region_length(content) - self.region_length(region)).max(0.0)
+            }),
+        }
     }
 
     pub fn jump_to(&self, offset: f64) {

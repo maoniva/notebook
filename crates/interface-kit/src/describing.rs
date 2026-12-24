@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::ScrollAxis;
 
 use crate::kit_scroller::axis::AlongAxis;
@@ -187,7 +187,7 @@ const fn state_bit(state: ControlState) -> u8 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ControlDescriptions {
     descriptions: Vec<ControlDescription>,
-    rects_once_scrolled_to: Vec<Rect>,
+    rects_at_any_offset: Vec<Rect>,
     unlabelled: Vec<ControlId>,
 }
 
@@ -205,7 +205,7 @@ impl ControlDescriptions {
         if description.label.is_empty() {
             self.unlabelled.push(description.id);
         } else {
-            self.rects_once_scrolled_to.push(description.rect);
+            self.rects_at_any_offset.push(description.rect);
             self.descriptions.push(description);
         }
     }
@@ -233,34 +233,34 @@ impl ControlDescriptions {
 
     /// Changes each description kept, in place, such as to mark the one with the keyboard's focus.
     pub fn edit(&mut self, mut change: impl FnMut(&mut ControlDescription)) {
-        for (description, once_scrolled_to) in
-            (self.descriptions.iter_mut()).zip(&mut self.rects_once_scrolled_to)
+        for (description, at_any_offset) in
+            (self.descriptions.iter_mut()).zip(&mut self.rects_at_any_offset)
         {
             let before = description.rect;
             change(description);
             if description.rect != before {
-                *once_scrolled_to = description.rect;
+                *at_any_offset = description.rect;
             }
         }
     }
 
-    pub(crate) fn clip_to(&mut self, region: Rect, scrolled_along: Option<ScrollAxis>) {
-        for (description, once_scrolled_to) in
-            (self.descriptions.iter_mut()).zip(&mut self.rects_once_scrolled_to)
+    pub(crate) fn clip_to(&mut self, region: Rect, scrolled: Option<ScrolledRange>) {
+        for (description, at_any_offset) in
+            (self.descriptions.iter_mut()).zip(&mut self.rects_at_any_offset)
         {
             description.rect = clipped_to(description.rect, region);
-            let scrolled_to = scrolled_along.map_or(*once_scrolled_to, |axis| {
-                brought_into(*once_scrolled_to, region, axis)
-            });
-            *once_scrolled_to = clipped_to(scrolled_to, region);
+            if let Some(range) = scrolled.filter(|_| has_area(*at_any_offset)) {
+                *at_any_offset = range.swept_by(*at_any_offset);
+            }
+            *at_any_offset = clipped_to(*at_any_offset, region);
         }
     }
 
-    pub(crate) fn shown_or_scrolled_to(&self) -> impl Iterator<Item = &ControlDescription> {
+    pub(crate) fn shown_at_some_offset(&self) -> impl Iterator<Item = &ControlDescription> {
         (self.descriptions.iter())
-            .zip(&self.rects_once_scrolled_to)
-            .filter(|(description, once_scrolled_to)| {
-                has_area(description.rect) || has_area(**once_scrolled_to)
+            .zip(&self.rects_at_any_offset)
+            .filter(|(description, at_any_offset)| {
+                has_area(description.rect) || has_area(**at_any_offset)
             })
             .map(|(description, _)| description)
     }
@@ -268,7 +268,7 @@ impl ControlDescriptions {
     /// Adds `other`'s descriptions after these, with the ids of the controls it refused.
     pub fn append(&mut self, other: Self) {
         self.descriptions.extend(other.descriptions);
-        (self.rects_once_scrolled_to).extend(other.rects_once_scrolled_to);
+        (self.rects_at_any_offset).extend(other.rects_at_any_offset);
         self.unlabelled.extend(other.unlabelled);
     }
 
@@ -370,13 +370,21 @@ fn has_area(rect: Rect) -> bool {
     rect.size.width > 0.0 && rect.size.height > 0.0
 }
 
-fn brought_into(rect: Rect, region: Rect, axis: ScrollAxis) -> Rect {
-    let before = axis.of_point(region.origin) - axis.of_point(rect.origin);
-    let spare = axis.of_size(region.size) - axis.of_size(rect.size);
-    let least_move = if before > 0.0 || spare < 0.0 {
-        before
-    } else {
-        (before + spare).min(0.0)
-    };
-    rect.moved_by(axis.move_along(least_move))
+/// How far a scroll view's content is scrolled, of how far it can be.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScrolledRange {
+    pub axis: ScrollAxis,
+    pub offset: f64,
+    pub farthest_offset: f64,
+}
+
+impl ScrolledRange {
+    fn swept_by(self, rect: Rect) -> Rect {
+        let to_farthest = pixels_from_f64(self.offset - self.farthest_offset);
+        let swept = self.axis.move_along(pixels_from_f64(self.farthest_offset));
+        Rect::new(
+            rect.origin.moved_by(self.axis.move_along(to_farthest)),
+            Size::new(rect.size.width + swept.x, rect.size.height + swept.y),
+        )
+    }
 }
