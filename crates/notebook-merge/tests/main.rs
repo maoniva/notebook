@@ -5,3 +5,4 @@ mod blocks;
 mod generated;
 mod notes_and_notebooks;
 mod support;
+mod synced_settings;

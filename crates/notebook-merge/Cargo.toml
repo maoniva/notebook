@@ -1,6 +1,6 @@
 [package]
 name = "notebook-merge"
-description = "The merge rules of sync: a notebook, a note and a block merged three ways against the last agreed copy, keeping both versions of overlapping text."
+description = "The merge rules of sync: a notebook, a note and a block merged three ways against the last agreed copy, keeping both versions of overlapping text; and synced settings, the later change winning."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
