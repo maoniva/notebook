@@ -1,0 +1,16 @@
+# One letter typed into the text field inside the overlay page's overlay of several views, with the frame that shows it.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Open With Field"
+refresh
+click text field "Word"
+type "a"
+refresh
+count instructions from here
+type "b"
+refresh
+expect frame
+expect text field "Word" reads "ab"

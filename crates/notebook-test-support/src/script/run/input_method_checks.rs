@@ -5,24 +5,13 @@ use super::ScriptRun;
 use crate::drawn_items::drawn_items;
 use crate::script::drawn_fills::{fill_colour, fills_of};
 use crate::script::steps::DrawnFill;
+use crate::script::text_input_checks::{
+    check_caret_rect_answered, check_composing_range, said_rect,
+};
 
 impl ScriptRun {
     pub(super) fn check_composing_range(&self, expected: Option<InputRange>) -> Result<(), String> {
-        let said = |range: Option<InputRange>| {
-            range.map_or_else(
-                || "no composing range".to_owned(),
-                |range| format!("the composing range {} to {}", range.start.0, range.end.0),
-            )
-        };
-        let composing_range = self.host.app().composing_range();
-        if composing_range == expected {
-            return Ok(());
-        }
-        Err(format!(
-            "expected {}, but there is {}",
-            said(expected),
-            said(composing_range)
-        ))
+        check_composing_range(self.host.app().composing_range(), expected)
     }
 
     pub(super) fn check_input_text(&self, expected: &str) -> Result<(), String> {
@@ -44,22 +33,7 @@ impl ScriptRun {
         offset: InputOffset,
         expected: Rect,
     ) -> Result<(), String> {
-        let Some(answered) = self.host.caret_rect_answered(offset) else {
-            return Err(format!(
-                "expected the caret rect at {} answered at {}, but the app lends no text input document",
-                offset.0,
-                said_rect(expected)
-            ));
-        };
-        if answered == expected {
-            return Ok(());
-        }
-        Err(format!(
-            "expected the caret rect at {} answered at {}, but it was answered at {}",
-            offset.0,
-            said_rect(expected),
-            said_rect(answered)
-        ))
+        check_caret_rect_answered(self.host.caret_rect_answered(offset), offset, expected)
     }
 
     pub(super) fn check_fills_drawn(
@@ -121,11 +95,4 @@ impl ScriptRun {
             said(&answered)
         ))
     }
-}
-
-fn said_rect(rect: Rect) -> String {
-    format!(
-        "{} {} {} by {}",
-        rect.origin.x, rect.origin.y, rect.size.width, rect.size.height
-    )
 }

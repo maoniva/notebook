@@ -84,16 +84,17 @@ pub enum ControlsPage {
     /// room, and a button "Across", 28 tall, across the whole width.
     Form,
     /// A button labelled "Open Overlay" at [`crate::OPEN_OVERLAY_BUTTON`], named `open overlay button`, whose press
-    /// opens an overlay of several views: a panel at [`crate::OVERLAY_PANEL`] holding the buttons "First" and
-    /// "Second", 80 by 28, named `first button` and `second button`, each filled with the held fill while pressed, a
-    /// scroll view named `overlay lines` 100 tall holding [`crate::OVERLAY_LINES`] lines "Line 1" and on, each
+    /// opens an overlay of several views: a panel at [`crate::OVERLAY_PANEL`] holding the buttons "First" and "Second",
+    /// 80 by 28, named `first button` and `second button`, each filled with the held fill while pressed, a scroll view
+    /// named `overlay lines` 100 tall holding [`crate::OVERLAY_LINES`] lines "Line 1" and on, each
     /// [`crate::OVERLAY_LINE_HEIGHT`] tall, and a button "Close", named `close button`, which shuts the overlay. Lines
-    /// of words below the Open Overlay button say "Pressed" and the overlay's button pressed last, or "Nothing",
-    /// "Over" and the overlay's button the mouse is over, or "Nothing", and "Scrolled" and how far the scroll view has
+    /// of words below the Open Overlay button say "Pressed" and the overlay's button pressed last, or "Nothing", "Over"
+    /// and the overlay's button the mouse is over, or "Nothing", and "Scrolled" and how far the scroll view has
     /// scrolled. A button labelled "Open With Field" at [`crate::OPEN_WITH_FIELD_BUTTON`], named `open with field
     /// button`, opens the same panel with a rounded text field labelled "Word", named `overlay field`, beside its Close
-    /// button, and a line says "Typed" and the field's text, or how the field was last finished. Under where the overlay's panel lies, at the same place and 260 tall, is a list labelled "Rows" of the
-    /// list page's rows.
+    /// button, and a line says "Typed" and the field's text, or how the field was last finished. A text field of the
+    /// page's own, labelled "Page Word" and named `page field`, lies at [`crate::PAGE_FIELD`]. Under where the
+    /// overlay's panel lies, at the same place and 260 tall, is a list labelled "Rows" of the list page's rows.
     Overlay,
 }
 

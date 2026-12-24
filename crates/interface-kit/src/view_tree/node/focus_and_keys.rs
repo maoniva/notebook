@@ -78,6 +78,10 @@ impl<A: Clone + 'static> Node<A> {
         {
             return topmost.focus_taker_at(point);
         }
+        self.control_of_leaf_that_takes_focus()
+    }
+
+    pub(super) fn control_of_leaf_that_takes_focus(&self) -> Option<ControlId> {
         self.leaf.as_ref().filter(|leaf| leaf.takes_focus())?;
         self.leaf_descriptions()
             .as_slice()

@@ -24,6 +24,7 @@ use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
+use crate::script::text_input_checks::ScriptTextInputRequests;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 pub use instruction_counting::CountingStart;
@@ -80,7 +81,7 @@ pub struct ScriptRun {
     storage: RecordedStorage,
     haptics: ScriptHaptics,
     clipboard: ScriptClipboard,
-    text_input_requests: Vec<String>,
+    text_input_requests: ScriptTextInputRequests,
     window_growths: Vec<(f32, f32)>,
     window_chrome_opacities: Vec<f32>,
     fingers_at: Option<Point>,
@@ -161,7 +162,7 @@ impl ScriptRun {
             storage,
             haptics: ScriptHaptics::default(),
             clipboard: ScriptClipboard::default(),
-            text_input_requests: Vec::new(),
+            text_input_requests: ScriptTextInputRequests::default(),
             window_growths: Vec::new(),
             window_chrome_opacities: Vec::new(),
             fingers_at: None,
@@ -206,7 +207,7 @@ impl ScriptRun {
         }
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
-        self.note_text_input_requests(&requests);
+        self.text_input_requests.take_requests(&requests);
         for request in &requests {
             if let HostRequest::SetMenuBar(menus) = request {
                 self.menu_bar.clone_from(menus);

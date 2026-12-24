@@ -3,6 +3,7 @@ use part_timing::time_part;
 use taffy::prelude::length;
 
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::overlays_mounted::OverlaysMounted;
 use crate::view_tree::kit_app::timed_parts::{LAYOUT, VIEW_TREE_UPDATE};
 use crate::view_tree::node::{Mounting, ParentPlace, compute_layout};
 
@@ -13,6 +14,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(overlay) = overlay_with_focus {
             self.give_focus_back_once_closed(overlay);
         }
+        self.note_focus_way_into_overlays();
     }
 
     fn untimed_lay_out(&mut self, area: Size, scale: f32) {
@@ -47,10 +49,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             out_of_reach: false,
         };
         self.tree.read_layout(&mut self.layouts, &place);
-        self.overlay_of_views_mounted = false;
+        self.overlays_mounted = OverlaysMounted::default();
         for overlay in self.tree.overlays_mut() {
             overlay.lay_out_overlay(&mut self.layouts, area, place.clone());
-            self.overlay_of_views_mounted |= !overlay.is_one_leaf();
+            self.overlays_mounted.add_mounted(overlay);
         }
     }
 }

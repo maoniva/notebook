@@ -2,9 +2,9 @@ use std::time::Duration;
 
 use geometry::{Point, Rect};
 use host_contract::{
-    ClipboardContent, EventOutcome, HostRequest, InputRange, Key, KeyEvent, KeyState, Modifiers,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
-    ScrollPhase, Scrolling, ServiceRequest, ServiceResult, TextCommand,
+    ClipboardContent, EventOutcome, HostRequest, Key, KeyEvent, KeyState, Modifiers, PointerButton,
+    PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase,
+    Scrolling, ServiceRequest, ServiceResult, TextCommand,
 };
 use host_test::{TestHost, draw_image};
 use host_test_apps::{ControlsApp, ControlsPage};
@@ -30,14 +30,18 @@ use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_n
 use crate::script::run::{CountingStart, counted_step};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
+use crate::script::text_input_checks::{
+    ScriptTextInputRequests, check_caret_rect_answered, check_composing_range,
+};
 use crate::script::toolbar_steps::ToolbarStep;
 use crate::script::touch_steps::{Finger, TouchStep};
 
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
-/// It takes the steps a page of controls has: the screen, time, the app area, the mouse at a point or on a control,
-/// the wheel, keys, fingers, the haptics asked for, what the app describes, and a frame's stored image. The steps
-/// about notes fail. The reactive values' time limit reads a stopped clock, so a slow machine does not fail a script.
+/// It takes the steps a page of controls has: the screen, time, the app area, the mouse at a point or on a control, the
+/// wheel, keys, fingers, the haptics and the text input asked for, what the app describes, and a frame's stored image.
+/// The steps about notes fail. The reactive values' time limit reads a stopped clock, so a slow machine does not fail a
+/// script.
 pub struct ControlsRun {
     host: TestHost<ControlsApp>,
     stored_images: StoredImages,
@@ -45,6 +49,7 @@ pub struct ControlsRun {
     last_outcome: Option<EventOutcome>,
     clipboard: Option<ClipboardContent>,
     haptics: ScriptHaptics,
+    text_input_requests: ScriptTextInputRequests,
     counting_instructions: bool,
 }
 
@@ -68,6 +73,7 @@ impl ControlsRun {
             last_outcome: None,
             clipboard: None,
             haptics: ScriptHaptics::default(),
+            text_input_requests: ScriptTextInputRequests::default(),
             counting_instructions: scene.counting_start == CountingStart::Launch,
         };
         run.host.take_requests();
@@ -114,6 +120,9 @@ impl ControlsRun {
             Step::Touch(TouchStep::Finger { finger, phase, at }) => {
                 self.use_finger(*finger, *phase, *at);
                 Ok(())
+            }
+            Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {
+                self.text_input_requests.check(expected)
             }
             Step::Toolbar(ToolbarStep::PlatformSendsSelectAll) => {
                 self.last_outcome = Some(self.host.send_text_command(TextCommand::SelectAll));
@@ -240,20 +249,12 @@ impl ControlsRun {
                     .host
                     .text_input()
                     .and_then(|document| document.composing_range());
-                if composing == *expected {
-                    return Ok(());
-                }
-                let said = |range: Option<InputRange>| {
-                    range.map_or_else(
-                        || "no composing range".to_owned(),
-                        |range| format!("the composing range {} to {}", range.start.0, range.end.0),
-                    )
-                };
-                Err(format!(
-                    "expected {}, but there is {}",
-                    said(*expected),
-                    said(composing)
-                ))
+                check_composing_range(composing, *expected)
+            }
+            Expectation::CaretRectAnswered { offset, rect } => {
+                let document = self.host.text_input();
+                let answered = document.map(|document| document.caret_rect(*offset));
+                check_caret_rect_answered(answered, *offset, *rect)
             }
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
@@ -347,6 +348,7 @@ impl ControlsRun {
         loop {
             let requests = self.host.take_requests();
             self.haptics.take_requests(&requests);
+            self.text_input_requests.take_requests(&requests);
             let services: Vec<_> = requests
                 .into_iter()
                 .filter_map(|request| match request {

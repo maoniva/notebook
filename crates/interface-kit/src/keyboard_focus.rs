@@ -285,6 +285,10 @@ impl KeyboardFocus {
         true
     }
 
+    pub(crate) fn first_stop(controls: &ControlDescriptions) -> Option<ControlId> {
+        Self::stops(controls).first().copied()
+    }
+
     fn stops(controls: &ControlDescriptions) -> Vec<ControlId> {
         let all = controls.as_slice();
         let group_stops: Vec<ControlId> = all

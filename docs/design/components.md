@@ -221,18 +221,24 @@ own result. It holds exactly what its view shows.
   that none of the topmost one's views takes, and a primary press at a point where none of its views lies, send that
   action, before the tree is offered either, so the press reaches nothing under it; one opened by `overlay` names no
   such action, and both go to the tree. However an overlay of views closes, by those, by the app's own value or with its
-  opener, the focus goes from its view back to the opener's control, or the nearest described view's around the opener,
-  with the ring drawn there if it was drawn, and to the control focused at start, or the main one, when Tab does not
-  stop on that control, such as a group's. Escape held down closes one overlay alone: its repeats close no other and
-  leave the focus on the opener. A focus that was never moved into the overlay stays where it is. The ring leaves the
-  closing overlay's views at once, while they still go away; it stays on a view of an overlay that another overlay
-  opened over, where the focus still is, as on a view of the page. A menu or a calendar passes on what it does not take,
-  such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is
-  modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
-  and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the control it
-  names; a view that describes itself, such as the info sidebar's Note Actions button since #565, has its overlays
-  described inside its own control. While an overlay takes the pointer, the views under it still follow where the
-  pointer is for hovering. An overlay opened inside another overlay is not laid out (`docs/not-yet.md`).
+  opener, the focus goes from its view back to the control under the overlays that had the host's text input before the
+  focus went in, such as a text field of the page or the view around a leaf that held its own text input, while a view
+  still describes it and it is not disabled. With one overlay over another, the focus goes back to the control of the
+  lower one it came from, with a text input or without, while the lower one is open, and to its first stop when that
+  control is gone or disabled; when both have closed, it goes to what had the text input before the lower one (#759).
+  With none of these, it goes to the opener's control, its own or that of its leaf that takes the focus, as a text
+  field's is (#759), or the nearest described view's around the opener, with the ring drawn there if it was drawn, and
+  to the control focused at start, or the main one, when Tab does not stop on that control, such as a group's. Escape
+  held down closes one overlay alone: its repeats close no other and leave the focus where it was given back. A focus
+  that was never moved into the overlay stays where it is. The ring leaves the closing overlay's views at once, while
+  they still go away; it stays on a view of an overlay that another overlay opened over, where the focus still is, as on
+  a view of the page. A menu or a calendar passes on what it does not take, such as Backspace or a paste, so the views
+  and the shell under it may act on it (`docs/not-yet.md`). A dialog is modal: of the events it is offered, it hands
+  back to the host only a key that types text, for the host's text input, and nothing under it sees any of them. A view
+  marked `describe_in` has its overlays described inside the control it names; a view that describes itself, such as the
+  info sidebar's Note Actions button since #565, has its overlays described inside its own control. While an overlay
+  takes the pointer, the views under it still follow where the pointer is for hovering. An overlay opened inside another
+  overlay is not laid out (`docs/not-yet.md`).
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
   dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
@@ -362,31 +368,34 @@ focus through `take_focus_request` ("The kit's app"), which the kit asks after e
 leaf's request in one take in tree order, so the last usable one wins. The rule does not ask where the leaf's
 description is: a leaf whose control is a view around it, as the notebook view's column is around its component, reads
 whether the focus is on that view's control and asks to move the focus there by that control's id. The kit tells the
-followers only while the tree holds a leaf that follows the views, since telling them describes the tree. Only the
-tree's leaves follow the views: a leaf of an overlay is neither told nor asked (`docs/not-yet.md`).
+followers only while the tree or an open overlay holds a leaf that follows the views, since telling them describes the
+tree. A leaf inside an open overlay, of one leaf or of views, is told and asked as the tree's leaves are, after them, so
+its request wins over one of the tree's, and one inside an overlay that is going is neither told nor asked, so that what
+is going away moves no focus (#759).
 
 The platform's editing events and the menu bar's choices reach the leaf outside the overlays that the kit lends the
-host's text input (#569): the focused leaf that holds a text input document, else the first leaf that holds its own
-text input (`holds_own_text_input`), as "Text input" says, even while a one-leaf overlay holds the text input. The leaf
-of an open one-leaf overlay is offered the edit menu wanted and the paste control pressed first, and a dialog settles
-them; the focused leaf of an open overlay of views that holds a text input document is offered every kind first (#796).
-Every kind an overlay did not settle goes to the leaf outside through `platform_event`: the edit menu wanted, the
-platform's selection drag started and ended, the keyboard caret float started and ended, the paste control
-pressed and a menu bar item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`;
-the notebook view's leaf ignores every menu bar item chosen, which the app's `other_events` take, but for an item of
-the menu bar's Edit menu chosen while a dialog is open or a text field has the focus, which the app hands the kit as its
-key ("The notebook view's leaf"). Find with no dialog open is not handed over, and goes to `other_events`.
-The rule follows the text input because each of these events is about the text the host edits, and the menu bar's
-choices, such as Bold or Paste, act on it too; it skips the one-leaf overlays so that a menu bar's choice, a selection
-drag and the caret float go past a dialog, with a field or without, as `docs/not-yet.md` says. An item of the menu
-bar's Edit menu does not, as the app hands the kit its key in its place. A leaf of the tree that puts a service on the
-requests it drains (`drain_requests`), with an id of its own below the kit's, takes the reply through
-`reply_to_drained`; the kit keeps which leaf drained each service until the reply comes or the leaf is gone, and a
-reply the leaf ignores, or whose leaf is gone, goes on to `other_events`. A leaf that neither is lent
-the text input nor would be but for an overlay gets none of these events, so a menu bar choice that must act whatever
-the focus, such as New Note, belongs in the app's `other_events`. Following the views, asking to move the focus and
-taking these events do not depend on the leaf being shown: a hidden leaf that follows the views is told and asked as a
-shown one is.
+host's text input (#569): the focused leaf that holds a text input document, else the first leaf that holds its own text
+input (`holds_own_text_input`), as "Text input" says, even while a one-leaf overlay holds the text input. The leaf of an
+open one-leaf overlay is offered the edit menu wanted and the paste control pressed first, and a dialog settles them;
+the focused leaf of an open overlay of views that holds a text input document is offered every kind first (#796). Every
+kind an overlay did not settle goes to the leaf outside through `platform_event`: the edit menu wanted, the platform's
+selection drag started and ended, the keyboard caret float started and ended, the paste control pressed and a menu bar
+item chosen. The leaf says whether it used each, and what it ignores goes on to `other_events`; the notebook view's leaf
+ignores every menu bar item chosen, which the app's `other_events` take, but for an item of the menu bar's Edit menu
+chosen while a dialog is open or a text field has the focus, which the app hands the kit as its key ("The notebook
+view's leaf"). Find with no dialog open is not handed over, and goes to `other_events`. The rule follows the text input
+because each of these events is about the text the host edits, and the menu bar's choices, such as Bold or Paste, act on
+it too; it skips the one-leaf overlays so that a menu bar's choice, a selection drag and the caret float go past a
+dialog, with a field or without, as `docs/not-yet.md` says. An item of the menu bar's Edit menu does not, as the app
+hands the kit its key in its place. A leaf that puts a service on the requests it drains (`drain_requests`), with an id
+of its own below the kit's, takes the reply through `reply_to_drained`; the kit keeps which leaf drained each service
+until the reply comes or the leaf is gone, and a reply the leaf ignores, or whose leaf is gone, goes on to
+`other_events`. The leaves of the tree and of every overlay, open or going, are drained and moved on to each frame
+(#759), after a look for overlays that is made only while one is mounted (`OverlaysMounted`). A leaf that neither is
+lent the text input nor would be but for an overlay gets none of these events, so a menu bar choice that must act
+whatever the focus, such as New Note, belongs in the app's `other_events`. Following the views, asking to move the focus
+and taking these events do not depend on the leaf being shown: a hidden leaf that follows the views is told and asked as
+a shown one is.
 
 A key and a text command reach a leaf inside the focused view (#575). The focused view is the one that describes the
 focused control; a leaf's own description makes its view that one, but a control described by a view around the leaf,
@@ -724,14 +733,15 @@ tells them when one moved the focus. So:
 
 ## Text input
 
-Text input belongs to the focused leaf that holds a text input document, and the kit answers the host's text input
-from it (ADR 0007), so the app checks nothing. A dialog's field gets the platform's text input as the notebook view
-does: the topmost open overlay's leaf that holds a text input document holds the host's text input while it shows,
-before the focused leaf, when that overlay is one leaf, as a dialog is. The field of an open overlay of views holds it
-only while it has the keyboard's focus, before a focused leaf of the tree (#796). A leaf that starts and stops the
-host's text input itself, as the notebook view does, says it holds its own text input (`holds_own_text_input`), and
-the kit lends its document while no overlay's or focused leaf holds one, moved from its own coordinates as a focused
-leaf's is.
+Text input belongs to the focused leaf that holds a text input document, and the kit answers the host's text input from
+it (ADR 0007), so the app checks nothing. A dialog's field gets the platform's text input as the notebook view does: the
+topmost open overlay's leaf that holds a text input document holds the host's text input while it shows, before the
+focused leaf, when that overlay is one leaf, as a dialog is. The field of an open overlay of views holds it only while
+it has the keyboard's focus, by Tab or by a press, before a focused leaf of the tree (#796). The text input stops while
+the focus is on a button of the overlay, and once the overlay closes it is back where it was before the focus went in:
+started again on the field that held it, or stopped when nothing did (#759). A leaf that starts and stops the host's
+text input itself, as the notebook view does, says it holds its own text input (`holds_own_text_input`), and the kit
+lends its document while no overlay's or focused leaf holds one, moved from its own coordinates as a focused leaf's is.
 
 After each event, and after a press moved the focus before the leaf takes the press, the kit starts the host's text
 input with the focused leaf's content type when that leaf holds a document, and asks the host to raise its keyboard
@@ -922,7 +932,7 @@ either.
 | Tab, Shift+Tab | The focus is on any control but the `TextArea` | The next or the previous stop, going round from the last to the first. A focused control that nothing describes, such as the view tree's root, the focus's main control, is not the `TextArea`, so Tab moves from it; with no stop at all Tab is not taken, and goes on to the app (#328). |
 | Ctrl+Tab, Ctrl+Shift+Tab | Anywhere | The same, also out of the `TextArea`, where Tab indents. `NSTextView` and GTK's text view both leave a text view with these keys. |
 | Escape | A leaf that holds the pointer asks for it, as a slider being dragged does | That leaf takes it, wherever the focus is |
-| Escape | The topmost open overlay is one of views that names its closing action, and none of its views takes Escape | The overlay closes, and a focus on one of its views goes back to its opener (#782) |
+| Escape | The topmost open overlay is one of views that names its closing action, and none of its views takes Escape | The overlay closes, and a focus on one of its views goes back to the open overlay it came from, or to what had the text input before it went in, and to its opener when there is neither (#782, #759) |
 | Escape, not repeated | The focus is on a control that does not take Escape itself, and no such overlay is open | The focus returns to the control it started on while that may have it, and to the main control otherwise (#534), also from the main control |
 | Left, Right | A `Group` | The control before or after, stopping at the ends; from the group itself, its first or its last (#132) |
 | Return, Space | A `Button`, a `MenuButton`, a `Segment` | Presses it. Space is not pressed again by a key's repeat. |

@@ -74,7 +74,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.actions_applied = std::mem::take(pending);
         }
         time_part_and_its_steps(ADVANCE_LEAVES_AND_SCROLLERS, || {
-            time_step(ADVANCE_LEAVES, || self.tree.advance_leaves(time));
+            time_step(ADVANCE_LEAVES, || {
+                self.overlays_mounted
+                    .visit_tree_and_mounted(&self.tree, &mut |views| views.advance_leaves(time));
+            });
             time_step(ADVANCE_SCROLLERS, || self.tree.advance_scrollers(time));
         });
         self.stamp();

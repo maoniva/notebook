@@ -44,8 +44,9 @@ mod leaf_hover;
 mod overlay_closing;
 mod overlay_events;
 mod overlay_views;
+mod overlays_mounted;
 
-use overlay_views::{open_overlay_of_views, views_at};
+use overlays_mounted::OverlaysMounted;
 mod panes_fingers;
 mod readers;
 mod routing;
@@ -113,9 +114,9 @@ pub struct KitParts<M, V, A> {
 /// main control, and up through the views around it, then to the app's `other_events`; Escape goes to the
 /// focus's own keys only once the views did not take it. An open overlay of views that names its closing action is
 /// closed by the Escape none of its views took, before the views under it are offered it, and an overlay of views that
-/// closes with the focus on one of its views gives the focus back to its opener. Any other Escape, and a focused view
-/// that is gone or disabled, give the focus back to the view marked to have it at the start while that may have it,
-/// else to the main control.
+/// closes with the focus on one of its views gives the focus back to the open overlay it came from, or to the control
+/// that had the text input before, else to its opener. Any other Escape, and a focused view that is gone or disabled,
+/// give the focus back to the view marked to have it at the start while that may have it, else to the main control.
 ///
 /// While a leaf that holds a text input document has the focus, the kit starts the host's text input with it and
 /// lends the host that document, and stops the text input when the focus leaves it.
@@ -146,7 +147,8 @@ pub struct KitApp<M, V, A> {
     requests: KitRequests<A>,
     leaf_hold: Option<LeafHold<A>>,
     hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
-    overlay_of_views_mounted: bool,
+    overlays_mounted: OverlaysMounted,
+    focus_way_into_overlays: overlay_closing::FocusWayIntoOverlays,
     overlay_may_show_focus: Cell<bool>,
     held_press: Option<held_presses::HeldPress>,
     release_press: Option<held_presses::ReleasePress<A>>,
@@ -192,7 +194,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             other_events,
             keeps_last_frame,
         } = parts;
-        let ((values, frame, tree), root_scope) = scope("root", || {
+        let ((values, frame, (tree, every_pointer)), root_scope) = scope("root", || {
             let frame = FrameValues {
                 time: Reactive::new_for_kit("frame time", HostTime::default()),
                 device_scale: Reactive::new_for_kit("device pixel scale", 1.0_f32),
@@ -204,7 +206,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             let tree = Node::mount(root_view.layer(LayerKind::Root), frame, ROOT_PATH);
             (values, frame, (tree, every_pointer))
         });
-        let (tree, every_pointer) = tree;
         let focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
         Self {
             model: Some(model),
@@ -225,7 +226,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             requests: KitRequests::new(),
             leaf_hold: None,
             hovered_leaf: None,
-            overlay_of_views_mounted: false,
+            overlays_mounted: OverlaysMounted::default(),
+            focus_way_into_overlays: overlay_closing::FocusWayIntoOverlays::default(),
             overlay_may_show_focus: Cell::new(false),
             held_press: None,
             release_press: None,
@@ -284,7 +286,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn route_key_to_views(&mut self, key: &KeyEvent) -> bool {
         let focused = self.focus.focused();
-        let taken_in_overlay = open_overlay_of_views(&self.tree, self.overlay_of_views_mounted)
+        let taken_in_overlay = self
+            .overlays_mounted
+            .open_overlay_of_views(&self.tree)
             .map_or(KeyTaken::NotHere, |overlay| {
                 overlay.offer_key(focused, key, &mut self.requests)
             });
@@ -316,7 +320,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             HostEventKind::TextCommand(command) => self.route_text_command(*command),
             HostEventKind::Key(key) => self.route_key(key),
             HostEventKind::Scroll(scroll) => {
-                let views = views_at(&self.tree, self.overlay_of_views_mounted, scroll.position);
+                let views = self.overlays_mounted.views_at(&self.tree, scroll.position);
                 views.scroll_at(scroll, &mut self.requests)
             }
             _ if is_platform_editing_or_menu_bar_choice(event) => self.route_platform_event(event),

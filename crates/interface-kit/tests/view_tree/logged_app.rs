@@ -99,6 +99,14 @@ pub fn started(
     started_keeping_the_last_frame_when(root, haptics, never_kept)
 }
 
+pub fn started_with_window_focus(
+    root: fn(&Values) -> View<Logged>,
+) -> KitApp<Model, Values, Logged> {
+    let mut app = started(root, Haptics::NotPlayed);
+    app.handle_event(at(1, HostEventKind::WindowFocus(true)));
+    app
+}
+
 pub fn started_keeping_the_last_frame_when(
     root: fn(&Values) -> View<Logged>,
     haptics: Haptics,

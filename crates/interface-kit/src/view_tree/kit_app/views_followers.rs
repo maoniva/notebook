@@ -23,7 +23,7 @@ pub struct FocusMove {
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn tell_followers_of_views(&mut self) {
-        if !self.tree.holds_views_follower() {
+        if !self.shows_views_follower() {
             return;
         }
         self.apply_focus_requests();
@@ -31,16 +31,38 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn tell_followers_of_a_moved_focus(&mut self) {
-        if self.tree.holds_views_follower() && self.apply_focus_requests() {
+        if self.shows_views_follower() && self.apply_focus_requests() {
             self.tell_followers_what_is_seen();
         }
     }
 
     fn tell_followers_what_is_seen(&mut self) {
-        self.tree.tell_views_followers(&self.views_seen());
+        self.tell_each_follower_of_views();
         if self.apply_focus_requests() {
-            self.tree.tell_views_followers(&self.views_seen());
+            self.tell_each_follower_of_views();
         }
+    }
+
+    fn shows_views_follower(&self) -> bool {
+        let mut shows_one = false;
+        self.overlays_mounted
+            .visit_tree_and_open(&self.tree, &mut |views| {
+                shows_one = shows_one || views.holds_views_follower();
+            });
+        shows_one
+    }
+
+    fn tell_each_follower_of_views(&self) {
+        let seen = self.views_seen();
+        self.overlays_mounted
+            .visit_tree_and_open(&self.tree, &mut |views| views.tell_views_followers(&seen));
+    }
+
+    fn take_followers_focus_requests(&self, requests: &mut Vec<FocusRequest>) {
+        self.overlays_mounted
+            .visit_tree_and_open(&self.tree, &mut |views| {
+                views.take_followers_focus_requests(requests);
+            });
     }
 
     fn views_seen(&self) -> ViewsSeen {
@@ -58,10 +80,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn take_focus_requests_made_by_actions(&mut self) {
-        let taken_before = self.focus_requests.taken.len();
-        self.tree
-            .take_followers_focus_requests(&mut self.focus_requests.taken);
-        if self.focus_requests.taken.len() > taken_before {
+        let mut taken = Vec::new();
+        self.take_followers_focus_requests(&mut taken);
+        if !taken.is_empty() {
+            self.focus_requests.taken.append(&mut taken);
             self.want_frame();
         }
     }
@@ -74,7 +96,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn apply_focus_requests(&mut self) -> bool {
         let mut requests = std::mem::take(&mut self.focus_requests.taken);
-        self.tree.take_followers_focus_requests(&mut requests);
+        self.take_followers_focus_requests(&mut requests);
         let waiting = self.focus_requests.waiting.take();
         if requests.is_empty() && waiting.is_none() {
             return false;

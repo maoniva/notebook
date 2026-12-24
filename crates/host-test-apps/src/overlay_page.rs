@@ -1,8 +1,8 @@
 use geometry::{Point, Rect, Size};
 use host_contract::PointerPhase;
 use interface_kit::{
-    DragRelease, FieldEnd, Goal, Length, Motion, OverlayOfViews, Placing, Role, Style, Theme, View,
-    column,
+    DragRelease, FieldEnd, Goal, Length, Motion, OverlayOfViews, Placing, Role, Style,
+    TextFieldEvents, TextFieldLook, TextFieldShape, Theme, View, column, text_field,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -20,6 +20,9 @@ pub const OPEN_OVERLAY_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::ne
 
 /// Where the overlay page's Open With Field button lies.
 pub const OPEN_WITH_FIELD_BUTTON: Rect = Rect::new(Point::new(20.0, 160.0), Size::new(120.0, 28.0));
+
+/// Where the overlay page's own text field lies.
+pub const PAGE_FIELD: Rect = Rect::new(Point::new(20.0, 230.0), Size::new(120.0, 28.0));
 
 /// Where the overlay page's overlay shows its panel.
 pub const OVERLAY_PANEL: Rect = Rect::new(Point::new(180.0, 20.0), Size::new(200.0, 240.0));
@@ -70,6 +73,8 @@ pub enum OverlayAction {
     Pointer(OverlayButton, PointerPhase),
     /// A drag let the overlay's handle go: it rests where it was let go, kept within its travel.
     HandleReleased(DragRelease),
+    /// The page's own text field was edited, or Return or Escape asked it to finish, which the page keeps nothing of.
+    PageFieldUsed,
     /// The overlay's text field holds this text after an edit.
     FieldEdited(String),
     /// Return or Escape asked the overlay's text field to finish.
@@ -117,7 +122,7 @@ impl OverlayPageModel {
             {
                 Self { over: None, ..self }
             }
-            OverlayAction::Pointer(..) => self,
+            OverlayAction::Pointer(..) | OverlayAction::PageFieldUsed => self,
             OverlayAction::HandleReleased(release) => Self {
                 handle_place: release.place.clamp(0.0, HANDLE_TRAVEL),
                 ..self
@@ -238,6 +243,27 @@ fn opening_button(
         )
 }
 
+fn page_field() -> View<ControlsAction> {
+    text_field(
+        "page field",
+        "Page Word",
+        TextFieldLook {
+            shape: TextFieldShape::Rounded,
+            leading: None,
+            placeholder: String::new(),
+        },
+        TextFieldEvents {
+            edited: |_| ControlsAction::Overlay(OverlayAction::PageFieldUsed),
+            finished: |_| ControlsAction::Overlay(OverlayAction::PageFieldUsed),
+        },
+    )
+    .style(Style {
+        placing: Placing::At(PAGE_FIELD.origin),
+        width: Length::Fixed(PAGE_FIELD.size.width),
+        ..Style::COLUMN
+    })
+}
+
 fn page_words(values: OverlayPageValues) -> [View<ControlsAction>; 5] {
     let OverlayPageValues {
         pressed,
@@ -278,11 +304,11 @@ fn page_words(values: OverlayPageValues) -> [View<ControlsAction>; 5] {
     .map(|(name, words, origin)| page_line(name, words, origin, LINE_WIDTH))
 }
 
-/// The overlay page: a button "Open Overlay" whose overlay holds a panel of views, a button "Open With Field" whose
-/// overlay holds the same panel with a text field in it, five lines of words, the button of the overlay pressed last,
-/// the one under the mouse, how far the overlay's scroll view has scrolled, where its handle rests and what its text
-/// field holds or how that was finished, and a list of `rows`, marked as `marked` says, under where the overlay's
-/// panel lies.
+/// The overlay page: a text field of its own, a button "Open Overlay" whose overlay holds a panel of views, a button
+/// "Open With Field" whose overlay holds the same panel with a text field in it, five lines of words, the button of the
+/// overlay pressed last, the one under the mouse, how far the overlay's scroll view has scrolled, where its handle
+/// rests and what its text field holds or how that was finished, and a list of `rows`, marked as `marked` says, under
+/// where the overlay's panel lies.
 pub fn overlay_page(
     values: OverlayPageValues,
     rows: Derived<Vec<ListPageRow>>,
@@ -294,6 +320,7 @@ pub fn overlay_page(
         handle_goal: values.handle_goal,
     };
     let mut views = vec![
+        page_field(),
         rows_under_panel(rows, marked),
         opening_button(
             "open with field button",

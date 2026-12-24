@@ -6,7 +6,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn take_requests_of_leaves_and_scrollers(&mut self) {
         let mut requests = Vec::new();
         let mut wake = None;
-        self.tree.drain_leaves(&mut requests, &mut self.requests);
+        self.overlays_mounted
+            .visit_tree_and_mounted(&self.tree, &mut |views| {
+                views.drain_leaves(&mut requests, &mut self.requests);
+            });
         self.tree.drain_scrollers(&mut requests, &mut wake);
         for request in requests {
             match request {

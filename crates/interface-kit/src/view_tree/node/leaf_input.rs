@@ -102,6 +102,21 @@ impl<A: Clone + 'static> Node<A> {
             .find_map(Self::leaf_holding_own_text_input)
     }
 
+    /// The leaf that describes `focused` when it holds a text input document, and its place in the app area.
+    pub fn focused_text_input_leaf(&self, focused: ControlId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        self.focused_leaf(focused)
+            .filter(|(leaf, _)| leaf.text_input_content_type().is_some())
+    }
+
+    /// Whether the host's text input is on a leaf of these views while the focus is on `focused`: the leaf that
+    /// describes it, or one that holds its own text input inside the view that describes it.
+    pub fn has_text_input_while_focus_on(&self, focused: ControlId) -> bool {
+        self.focused_text_input_leaf(focused).is_some()
+            || self
+                .view_describing(focused)
+                .is_some_and(|view| view.leaf_holding_own_text_input().is_some())
+    }
+
     /// The leaf of the topmost view under `point` that takes the pointer there, and its place in the app area.
     pub fn leaf_at(&self, point: Point) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         self.leaf_of_topmost_taker_at(point, Self::takes_pointer_at)
