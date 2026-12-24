@@ -85,10 +85,17 @@ pub trait Leaf<A>: 'static {
     }
 
     /// Takes a key that reached it, as the focused view, a parent of it or a leaf that describes nothing inside the
-    /// focused view, and says whether it used it.
+    /// focused view, and says whether it used it. A press of Escape also reaches a leaf that holds the pointer
+    /// and [asks for it](Self::takes_escape_while_held), before the focused view.
     fn key(&self, key: &KeyEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (key, context);
         EventOutcome::Ignored
+    }
+
+    /// Whether the leaf, holding the pointer, is offered a press of Escape before the focused view, wherever the focus
+    /// is, as a drag that Escape takes back is.
+    fn takes_escape_while_held(&self) -> bool {
+        false
     }
 
     /// Takes a scroll whose point lies in its rectangle, in its own coordinates, and says whether it used it.
@@ -146,6 +153,14 @@ pub trait Leaf<A>: 'static {
     /// it takes no focus and its view gives no hit kind, as a view that runs its own selection does. Its node then
     /// takes the pointer.
     fn takes_pointer(&self) -> bool {
+        false
+    }
+
+    /// Whether the finger it holds, moved as `finger` says in its own coordinates, is its own from then on, as one that
+    /// drags a slider sideways is: the kit then keeps it from the scroll views and the panes that would scroll or pan
+    /// by it. It is asked before each move and the lift are offered to them.
+    fn keeps_finger_from_scrolling(&self, finger: &PointerEvent) -> bool {
+        let _ = finger;
         false
     }
 

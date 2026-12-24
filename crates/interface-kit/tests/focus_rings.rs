@@ -32,6 +32,7 @@ fn described_pair(_: &Log) -> ControlDescriptions {
             rect: rect(x, 0.0, 60.0, 20.0),
             states: ControlStates::NONE,
             place_in_set: None,
+            steps: None,
             problem: None,
         });
     }

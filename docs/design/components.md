@@ -911,6 +911,7 @@ either.
 |---|---|---|
 | Tab, Shift+Tab | The focus is on any control but the `TextArea` | The next or the previous stop, going round from the last to the first. A focused control that nothing describes, such as the view tree's root, the focus's main control, is not the `TextArea`, so Tab moves from it; with no stop at all Tab is not taken, and goes on to the app (#328). |
 | Ctrl+Tab, Ctrl+Shift+Tab | Anywhere | The same, also out of the `TextArea`, where Tab indents. `NSTextView` and GTK's text view both leave a text view with these keys. |
+| Escape | A leaf that holds the pointer asks for it, as a slider being dragged does | That leaf takes it, wherever the focus is |
 | Escape | The focus is on a control that does not take Escape itself | The focus returns to the control it started on while that may have it, and to the main control otherwise (#534), also from the main control |
 | Left, Right | A `Group` | The control before or after, stopping at the ends; from the group itself, its first or its last (#132) |
 | Return, Space | A `Button`, a `MenuButton`, a `Segment` | Presses it. Space is not pressed again by a key's repeat. |
@@ -1496,17 +1497,18 @@ A wheel or a trackpad over the scrim still scrolls the notebook on a host that o
 ## The form
 
 A form lays out titled groups of rows (`docs/design/settings.md`, "What the interface kit gains"). It and the views made
-for its rows are functions on the kit's views. A row holds any view; the kit makes three for it, each under its own
+for its rows are functions on the kit's views. A row holds any view; the kit makes four for it, each under its own
 heading below:
 
 | The row's value | Its view |
 |---|---|
 | One of two to four | `choice` |
 | One of more than four | `menu_row`, a button that opens the kit's menu |
+| An amount | `slider`, across the whole row, which holds its own name |
 | Words a person types, which can be refused | `text_field_marked`, the kit's text field with a problem |
 
-The choice and the menu row do not keep the value they show: the app does, handing it in as a property and changing it
-by the action they send. The marked text field keeps its own text, which starts empty, and sends its edits to the app;
+The choice, the menu row and the slider do not keep the value they show: the app does, handing it in as a property and
+changing it by the action they send. The marked text field keeps its own text, which starts empty, and sends its edits to the app;
 it is handed only its problem, so it cannot show a stored value yet (`docs/not-yet.md`).
 
 The form itself, as built (#753), is four functions in `form.rs`:
@@ -1536,7 +1538,7 @@ The `ControlsApp` page `form` shows it, and the scripts `form-wraps-a-wide-view-
 `form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. The page holds
 one of each of the views below too, and `form-with-one-of-each-under-a-mouse` and `form-with-one-of-each-with-a-finger`
 (#198) compare the whole page in a narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the
-choice and the menu row.
+choice, the menu row and the slider. The page lies in a scroll view, so it scrolls where the app area is lower than it.
 
 ### The choice
 
@@ -1594,6 +1596,49 @@ The page `form` holds a row "Colour" in the group "Choice", a menu row of six co
 read back the colour chosen. The scripts `form-menu-row-chosen-by-a-press` and `form-menu-row-chosen-by-keys` check
 it, and `form-choice-is-one-tab-stop` that it is one Tab stop after the choice, and `form-rows-at-a-finger-s-sizes` its
 finger's size.
+
+### The slider
+
+As built (#703), `slider(name, label, value, amounts, events)` in `slider.rs` is a leaf for a row across the whole width:
+a bar `slider_height`, 28 / 36, tall with continuous corners of `slider_corner_radius`, 8 / 10, its label at the leading
+side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in from its ends.
+
+- **Its amounts** are whole numbers, as a setting's are, in the unit its user chooses. `SliderAmounts` gives the least,
+  the most, the step and the default, and a slider refuses, by a panic, ones out of order. A default between two steps, as
+  the line height's is, is an amount offered like any other: a drag is caught at it, and one step by a key that would
+  pass it stops at it. `SliderEvents` gives the words for an amount and the action for a `SliderChange`.
+- **Its drawing.** The bar is `segment_track`, and the same outline in `slider_fill`, cut at the value's place, lies over
+  it. The words are in the ink of the theme, which reads over both, and a label too long for the room is cut with an
+  ellipsis before the value is.
+- **What it sends.** One `SliderChange` for each value a drag gives it, `settled: false`, and the last once more,
+  `settled: true`, as the drag ends, let go or cancelled. A press of the mouse is where its drag begins, so its change is
+  settled as it is let go. A key, a double-click and a double tap send one settled change, and what would change nothing
+  sends nothing.
+- **Under a mouse** a press sets it to where it lies and the drag follows the pointer, also outside the bar. **With a
+  finger** nothing moves until the finger has gone `FINGER_DRAG_DISTANCE`, 10, one way: sideways, the slider moves by as
+  much as the finger has, from where it was; up or down, it lets the finger go to the scroll view behind it.
+- **At its default** a drag within `slider_catch_distance`, 4, stays, and a host that plays haptics is asked for `Haptic::Caught` as it lands.
+  The second press of a double-click, or the second tap of a double tap, puts the slider there in one change. The first
+  press of a double-click has set it where it lies, since no press can know that another follows. The rest
+  of the second press does nothing, moved or let go.
+- **Keys.** It is one Tab stop. Left and Right move it a step, with Shift ten, and Home and End go to its ends. The steps
+  are the ones a drag offers, counted from the least, so a key from an amount between two goes to the next one, and only
+  Shift's ten pass the default. While it is dragged these keys are taken and do nothing. A press
+  leaves the focus where it was, as on the choice. Escape during a drag puts back the value from before it, settled,
+  wherever the focus is, since the kit offers Escape first to a leaf that holds the pointer and asks
+  for it (`Leaf::takes_escape_while_held`); the rest of that drag does
+  nothing.
+- **Described** as a `Slider` labelled by its label, with its value's words as its value, and `ValueSteps`, whether it can
+  go a step up and a step down.
+
+Two things of the kit's came with it. A leaf that holds a finger can say the finger is its own
+(`Leaf::keeps_finger_from_scrolling`), asked before each move and the lift reach the scroll views and the panes: they let
+the finger go, so a slider dragged sideways neither scrolls its page as the finger drifts nor pans the panes it lies in.
+And `Haptic` gained `Caught` (`docs/design/host-contract.md`).
+
+The page `form` holds a slider "Amount" from 0 to 100, its default 40. The scripts named `slider-` check it, and
+`slider-in-the-light-appearance` and `slider-in-the-dark-appearance` compare it at 0%, 50% and 100% with stored images.
+A slider's drag draws the slider alone (`slider-drag-draws-the-slider-alone`).
 
 ### The marked text field
 

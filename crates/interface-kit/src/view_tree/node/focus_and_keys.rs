@@ -311,6 +311,7 @@ impl<A: Clone + 'static> Node<A> {
             rect,
             states: states.with_if(ControlState::Focused, Some(id) == own_focused),
             place_in_set: (description.place_in_set_from.as_ref()).and_then(|place| place()),
+            steps: description.steps_from.as_ref().map(|steps| steps()),
             problem: None,
         });
     }

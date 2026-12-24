@@ -1,0 +1,29 @@
+# Escape while a slider is dragged puts back the value from before the drag, settled, wherever the focus is, and the
+# rest of that drag changes nothing. A press that Escape took back is not the first of a double-click.
+controls form
+host linux desktop
+app area 232 by 600
+
+refresh
+press at 36 494
+move pointer to 176 494
+refresh
+expect slider "Amount" reads "80%"
+press key escape
+expect handled
+force frame
+expect slider "Amount" reads "60%"
+expect actions applied "app: AmountSet(SliderChange { value: 60, settled: true })"
+move pointer to 56 494
+release at 56 494
+force frame
+expect slider "Amount" reads "60%"
+expect no actions applied
+
+wait 1000 ms
+press at 176 494
+press key escape
+release at 176 494
+press at 176 494
+refresh
+expect slider "Amount" reads "80%"

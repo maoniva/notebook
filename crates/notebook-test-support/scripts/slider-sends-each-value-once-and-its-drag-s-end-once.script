@@ -1,0 +1,21 @@
+# A slider sends one change for each value a drag gives it, none of them settled, and the last one once more, settled,
+# as the drag ends. A move that keeps the value sends nothing, and so does a press let go where the value already was.
+controls form
+host linux desktop
+app area 232 by 600
+
+refresh
+press at 36 494
+move pointer to 46 494
+move pointer to 46 498
+move pointer to 56 494
+refresh
+expect actions applied "app: AmountSet(SliderChange { value: 10, settled: false })", "app: AmountSet(SliderChange { value: 15, settled: false })", "app: AmountSet(SliderChange { value: 20, settled: false })"
+release at 56 494
+force frame
+expect actions applied "app: AmountSet(SliderChange { value: 20, settled: true })"
+
+wait 1000 ms
+click at 56 494
+force frame
+expect no actions applied

@@ -21,6 +21,8 @@ pub struct ControlDescription {
     pub states: ControlStates,
     /// For a list row: its number from 1 and how many rows the list has.
     pub place_in_set: Option<PlaceInSet>,
+    /// For a slider: which way its value can go a step.
+    pub steps: Option<ValueSteps>,
     /// For a text field: what is wrong with what is typed.
     pub problem: Option<String>,
 }
@@ -52,6 +54,15 @@ pub struct PlaceInSet {
     pub count: usize,
 }
 
+/// Which way a control's value can go a step, as the arrow keys take it while the control has the keyboard's focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ValueSteps {
+    /// Whether it can go up.
+    pub up: bool,
+    /// Whether it can go down.
+    pub down: bool,
+}
+
 /// What a control is, as a person or a screen reader would take it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Role {
@@ -73,6 +84,8 @@ pub enum Role {
     MenuItem,
     /// A text field.
     TextField,
+    /// An amount a person drags or steps between two ends.
+    Slider,
     /// A dialog.
     Dialog,
     /// A calendar's month.

@@ -1,6 +1,7 @@
 # The form page's choice "Size" is one Tab stop among the form's rows, after the row across the width of the group
-# above it, holding all its segments, and the menu row "Colour" below it is one more: Tab from the menu row goes round
-# to the first row, and Shift-Tab comes back to it and to the choice.
+# above it, holding all its segments, and the menu row "Colour" below it is one more, as is the slider
+# "Amount" below that: Tab from the slider goes round to the first row, and Shift-Tab comes back to it, to the menu row
+# and to the choice.
 controls form
 host linux desktop
 app area 600 by 400
@@ -19,7 +20,11 @@ expect focus on group "Size"
 press key tab
 expect focus on menu button "Colour"
 press key tab
+expect focus on slider "Amount"
+press key tab
 expect focus on text field "Name"
+press key shift tab
+expect focus on slider "Amount"
 press key shift tab
 expect focus on menu button "Colour"
 press key shift tab

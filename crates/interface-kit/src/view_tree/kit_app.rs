@@ -274,6 +274,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if !escape && self.focus_keys(key) {
             return true;
         }
+        if escape && self.offer_key_to_held_leaf(key) {
+            return true;
+        }
         self.route_key_to_views(key) || (escape && self.focus_keys(key))
     }
 

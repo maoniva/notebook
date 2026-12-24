@@ -102,8 +102,8 @@ impl GeneralPasteboard {
 }
 
 /// UIKit's feedback generators as the host's haptics, as the host contract's table of haptics says: `Armed` as a
-/// medium impact, `Disarmed` and `Lifted` as a light one, and `PlaceChanged` as selection feedback, which `Lifted`
-/// and each `PlaceChanged` prepare so the next one is not late.
+/// medium impact, `Disarmed`, `Lifted` and `Caught` as a light one, and `PlaceChanged` as selection feedback, which
+/// `Lifted` and each `PlaceChanged` prepare so the next one is not late.
 pub struct ImpactHaptics {
     medium_impact: Retained<UIImpactFeedbackGenerator>,
     light_impact: Retained<UIImpactFeedbackGenerator>,
@@ -139,7 +139,7 @@ impl PlatformHaptics for ImpactHaptics {
         }
         match haptic {
             Haptic::Armed => self.medium_impact.impactOccurred(),
-            Haptic::Disarmed => self.light_impact.impactOccurred(),
+            Haptic::Disarmed | Haptic::Caught => self.light_impact.impactOccurred(),
             Haptic::Lifted => {
                 self.light_impact.impactOccurred();
                 self.selection.prepare();

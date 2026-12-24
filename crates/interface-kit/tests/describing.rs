@@ -24,6 +24,7 @@ fn described(id: ControlId, label: &str) -> ControlDescription {
         rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 10.0)),
         states: ControlStates::NONE,
         place_in_set: None,
+        steps: None,
         problem: None,
     }
 }

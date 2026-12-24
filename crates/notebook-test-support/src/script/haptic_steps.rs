@@ -31,6 +31,7 @@ const HAPTICS: &[(&str, Haptic)] = &[
     ("disarmed", Haptic::Disarmed),
     ("lifted", Haptic::Lifted),
     ("place changed", Haptic::PlaceChanged),
+    ("caught", Haptic::Caught),
 ];
 
 fn read_expect_haptics(values: &mut Values) -> Result<Step, String> {
@@ -41,7 +42,8 @@ fn read_expect_haptics(values: &mut Values) -> Result<Step, String> {
     let mut haptics = Vec::new();
     for haptic_words in values.rest().split(|word| !word.quoted && word.text == ",") {
         let mut haptic_values = Values::new(haptic_words);
-        let haptic = haptic_values.one_of("armed, disarmed, lifted or place changed", HAPTICS)?;
+        let haptic =
+            haptic_values.one_of("armed, disarmed, lifted, place changed or caught", HAPTICS)?;
         haptic_values.exactly("at")?;
         let millis = haptic_values.number("a whole number of milliseconds")?;
         haptic_values.exactly("ms")?;

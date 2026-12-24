@@ -31,6 +31,7 @@ impl TextField {
             rect: self.rect,
             states: ControlStates::NONE.with_if(ControlState::Focused, focused),
             place_in_set: None,
+            steps: None,
             problem: problem.map(str::to_owned),
         });
         if let Some(clear) = self.clear_rect() {
@@ -43,6 +44,7 @@ impl TextField {
                 rect: clear,
                 states: ControlStates::NONE,
                 place_in_set: None,
+                steps: None,
                 problem: None,
             });
         }

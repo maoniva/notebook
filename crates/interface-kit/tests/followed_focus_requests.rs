@@ -247,6 +247,7 @@ impl Leaf<Logged> for DisabledButton {
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(40.0, 20.0)),
             states: ControlStates::NONE.with(ControlState::Disabled),
             place_in_set: None,
+            steps: None,
             problem: None,
         });
     }

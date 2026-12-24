@@ -70,6 +70,7 @@ pub struct ViewDescription {
     pub states: ControlStates,
     pub states_from: Option<Box<dyn Fn() -> ControlStates>>,
     pub place_in_set_from: Option<Box<dyn Fn() -> Option<crate::PlaceInSet>>>,
+    pub steps_from: Option<Box<dyn Fn() -> crate::ValueSteps>>,
     pub where_shown: bool,
 }
 

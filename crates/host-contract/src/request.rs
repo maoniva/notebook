@@ -327,6 +327,8 @@ pub enum Haptic {
     Lifted,
     /// Where the dragged thing would land changed by one step: another place among the others, or another depth.
     PlaceChanged,
+    /// A dragged value landed on a place that holds it lightly, such as a slider's default.
+    Caught,
 }
 
 /// What a host service did.
