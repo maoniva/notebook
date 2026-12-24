@@ -4,7 +4,7 @@ use host_contract::ScrollAxis;
 use reactive_values::derived_for_kit;
 
 use crate::animation::{Animated, DragAxis, DragRelease, Glide, Motion};
-use crate::view_tree::layer::{GroupNumbers, LayerKind};
+use crate::view_tree::layer::{GroupNumbers, LayerKind, MovingGroupNumbers};
 use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
@@ -186,8 +186,12 @@ pub fn animation_with<A, T: 'static>(
     );
     view.motion.kept_animated.push(value);
     view.group_numbers = Some(Box::new(move || {
-        let come = value.place();
-        with.read_with(|with| numbers(come, with))
+        with.read_with(|with| {
+            MovingGroupNumbers::on_the_way_to(
+                numbers(value.rest_place(), with),
+                numbers(value.place(), with),
+            )
+        })
     }));
     view
 }

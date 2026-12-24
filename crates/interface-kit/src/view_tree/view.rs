@@ -8,7 +8,7 @@ use reactive_values::{Derived, Reactive, ScopeId, ScopeOwner, current_scope_id};
 use crate::describing::{ControlId, ControlStates, Role};
 use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
-use crate::view_tree::layer::{GroupNumbers, LayerKind};
+use crate::view_tree::layer::{GroupNumbers, LayerKind, MovingGroupNumbers};
 use crate::view_tree::leaf::{CutTextLeaf, DrawContext, Leaf, TextLeaf, TextLook};
 use crate::view_tree::list::{ListParts, RowsParts};
 use crate::view_tree::scrolled::ScrollerParts;
@@ -126,7 +126,7 @@ pub struct View<A> {
     pub(crate) layer: Option<LayerKind>,
     pub(crate) layer_while: Option<Derived<bool>>,
     pub(crate) motion: ViewMotion<A>,
-    pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    pub(crate) group_numbers: Option<Box<dyn Fn() -> MovingGroupNumbers>>,
     pub(crate) scroller: Option<ScrollerParts>,
     pub(crate) panes: Option<super::panned_panes::PanesParts<A>>,
     pub(crate) list: Option<ListParts<A>>,
@@ -292,7 +292,11 @@ impl<A> View<A> {
         numbers: fn(&T) -> GroupNumbers,
     ) -> Self {
         self.keep_animated(&source);
-        self.group_numbers = Some(Box::new(move || source.read_with(numbers)));
+        self.group_numbers = Some(Box::new(move || {
+            let now = source.read_with(numbers);
+            let rest = source.read_at_rest_with(numbers).unwrap_or(now);
+            MovingGroupNumbers::on_the_way_to(rest, now)
+        }));
         self
     }
 

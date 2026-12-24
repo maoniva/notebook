@@ -8,7 +8,7 @@ use taffy::NodeId;
 use crate::animation::Glide;
 use crate::describing::clipped_to;
 use crate::kit_scroller::axis::AlongAxis;
-use crate::view_tree::layer::GroupNumbers;
+use crate::view_tree::layer::MovingGroupNumbers;
 
 use crate::view_tree::layer::child_path;
 use crate::view_tree::node::{Layouts, Mounting, Node};
@@ -16,8 +16,8 @@ use crate::view_tree::node::{Layouts, Mounting, Node};
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
 /// the part of it that stays in sight wherever the scroll views around are scrolled to, as if each had no end along its
-/// axis, the device pixels' scale, the host's state, once the host has started the app, and whether a view around it is out
-/// of the person's reach.
+/// axis, and wherever a motion or a drag has the views around, as if each lay where it comes to rest, the device pixels'
+/// scale, the host's state, once the host has started the app, and whether a view around it is out of the person's reach.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParentPlace {
     pub origin: Point,
@@ -206,11 +206,14 @@ impl<A: Clone + 'static> Node<A> {
         }
         let numbers = self.layering.read_group_numbers();
         let location = Point::new(
-            layout.location.x + numbers.offset.x,
-            layout.location.y + numbers.offset.y,
+            layout.location.x + numbers.now.offset.x,
+            layout.location.y + numbers.now.offset.y,
         );
         if size != self.rect.size {
             self.size.set(size);
+            if let Some(leaf) = &self.leaf {
+                leaf.sized(size);
+            }
         }
         self.rect = Rect::new(sum(parent.origin, location), size);
         if let Some(placed_into) = self.placed_into
@@ -226,7 +229,7 @@ impl<A: Clone + 'static> Node<A> {
         );
         let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
         let out_of_reach = self.hide_views_of_hovered_row_if_out_of_reach() || parent.out_of_reach;
-        let in_sight = self.part_in_sight(parent);
+        let in_sight = self.part_in_sight(parent.in_sight.moved_by(numbers.offset_from_rest));
         self.lay_out_scroller(layouts, parent, in_sight, out_of_reach);
         let inside = ParentPlace {
             origin: self.rect.origin,
@@ -263,11 +266,11 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn part_in_sight(&self, parent: &ParentPlace) -> Rect {
+    fn part_in_sight(&self, around: Rect) -> Rect {
         if self.clips_children() {
-            clipped_to(self.rect, parent.in_sight)
+            clipped_to(self.rect, around)
         } else {
-            parent.in_sight
+            around
         }
     }
 
@@ -323,19 +326,15 @@ pub fn compute_layout(layouts: &mut Layouts, root: NodeId, size: Size) {
 }
 
 pub(super) fn with_glide(
-    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    group_numbers: Option<Box<dyn Fn() -> MovingGroupNumbers>>,
     glide: Option<Glide>,
-) -> Option<Box<dyn Fn() -> GroupNumbers>> {
+) -> Option<Box<dyn Fn() -> MovingGroupNumbers>> {
     let Some(glide) = glide else {
         return group_numbers;
     };
     Some(Box::new(move || {
-        let mut numbers = group_numbers
-            .as_ref()
-            .map_or(GroupNumbers::NONE, |numbers| numbers());
-        let offset = glide.group_offset();
-        numbers.offset =
-            geometry::Vector::new(numbers.offset.x + offset.x, numbers.offset.y + offset.y);
-        numbers
+        (group_numbers.as_ref())
+            .map_or(MovingGroupNumbers::NONE, |numbers| numbers())
+            .moved_by_a_motion(glide.group_offset())
     }))
 }

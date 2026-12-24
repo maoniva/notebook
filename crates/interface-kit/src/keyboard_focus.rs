@@ -19,6 +19,13 @@ pub enum FocusCause {
     App,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScrollToFocus {
+    NotWanted,
+    Wanted,
+    Waits,
+}
+
 enum FocusKey {
     AmongStops {
         backward: bool,
@@ -67,7 +74,7 @@ pub struct KeyboardFocus {
     focused_at_start: Option<ControlId>,
     focused: ControlId,
     shows: bool,
-    scroll_to_focus_wanted: bool,
+    scroll_to_focus: ScrollToFocus,
     event_scrolls_to_focus: bool,
 }
 
@@ -80,7 +87,7 @@ impl KeyboardFocus {
             focused_at_start: None,
             focused: main,
             shows: false,
-            scroll_to_focus_wanted: false,
+            scroll_to_focus: ScrollToFocus::NotWanted,
             event_scrolls_to_focus: true,
         }
     }
@@ -179,7 +186,11 @@ impl KeyboardFocus {
     /// A press of the pointer gave `control` the focus, or the app or a key did.
     pub fn move_to(&mut self, control: ControlId, by: FocusCause) {
         if control != self.focused || by == FocusCause::Pointer {
-            self.scroll_to_focus_wanted = self.event_scrolls_to_focus && by != FocusCause::Pointer;
+            self.scroll_to_focus = if self.event_scrolls_to_focus && by != FocusCause::Pointer {
+                ScrollToFocus::Wanted
+            } else {
+                ScrollToFocus::NotWanted
+            };
         }
         self.focused = control;
         match by {
@@ -198,11 +209,25 @@ impl KeyboardFocus {
     }
 
     pub(crate) const fn scroll_to_focus_wanted(&self) -> bool {
-        self.scroll_to_focus_wanted
+        matches!(self.scroll_to_focus, ScrollToFocus::Wanted)
     }
 
     pub(crate) const fn take_scroll_to_focus_wanted(&mut self) -> bool {
-        std::mem::replace(&mut self.scroll_to_focus_wanted, false)
+        let wanted = self.scroll_to_focus_wanted();
+        if wanted {
+            self.scroll_to_focus = ScrollToFocus::NotWanted;
+        }
+        wanted
+    }
+
+    pub(crate) const fn let_scroll_to_focus_wait(&mut self) {
+        self.scroll_to_focus = ScrollToFocus::Waits;
+    }
+
+    pub(crate) const fn want_the_scroll_that_waits(&mut self) {
+        if matches!(self.scroll_to_focus, ScrollToFocus::Waits) {
+            self.scroll_to_focus = ScrollToFocus::Wanted;
+        }
     }
 
     /// A key used the focused control, such as pressing a button, so that the focus is drawn.
@@ -309,7 +334,7 @@ impl KeyboardFocus {
     const fn move_by_key_to(&mut self, control: ControlId) {
         self.focused = control;
         self.shows = true;
-        self.scroll_to_focus_wanted = true;
+        self.scroll_to_focus = ScrollToFocus::Wanted;
     }
 
     pub(crate) fn first_stop(controls: &ControlDescriptions) -> Option<ControlId> {

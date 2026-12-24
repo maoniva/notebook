@@ -35,6 +35,10 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
         self.inner.draw(context, display_list);
     }
 
+    fn sized(&self, size: Size) {
+        self.inner.sized(size);
+    }
+
     fn is_still(&self) -> bool {
         self.inner.is_still()
     }

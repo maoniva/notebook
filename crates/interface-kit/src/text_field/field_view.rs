@@ -267,9 +267,12 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
         let mut field = self.field.borrow_mut();
         field.set_has_problem(self.with_problem_words(|words| words.is_some()));
         field.set_focused(context.focused());
-        field.place(Rect::new(Point::new(0.0, 0.0), context.size()));
         with_kit_fonts(|fonts| field.lay_out(fonts));
         field.draw(display_list);
+    }
+
+    fn sized(&self, size: Size) {
+        (self.field.borrow_mut()).place(Rect::new(Point::new(0.0, 0.0), size));
     }
 
     fn key(&self, key: &KeyEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {

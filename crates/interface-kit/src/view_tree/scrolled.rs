@@ -2,7 +2,7 @@ use geometry::{Vector, pixels_from_f64};
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
 use reactive_values::{Derived, Reactive, Readable};
 
-use crate::view_tree::layer::{GroupNumbers, LayerKind};
+use crate::view_tree::layer::{GroupNumbers, LayerKind, MovingGroupNumbers};
 use crate::view_tree::style::{Direction, Style};
 use crate::view_tree::view::View;
 
@@ -70,7 +70,9 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A> {
         vec![content],
     )
     .layer(LayerKind::ScrolledContent);
-    scrolled.group_numbers = Some(Box::new(move || numbers(offset.get())));
+    scrolled.group_numbers = Some(Box::new(move || {
+        MovingGroupNumbers::at_rest(numbers(offset.get()))
+    }));
     let mut view = View::new(
         "scroll view",
         Style {
