@@ -12,7 +12,8 @@ use crate::view_tree::leaf::Leaf;
 use crate::view_tree::node::{
     KeyboardAndWindowFocus, Layouts, Mounting, Node, ParentPlace, compute_layout,
 };
-use crate::view_tree::view::ShownWhen;
+use crate::view_tree::sent::Sent;
+use crate::view_tree::view::OverlayOpening;
 
 const OVERLAY_STEP: usize = usize::MAX;
 
@@ -21,14 +22,22 @@ const OVERLAY_INPUT_PART: u64 = u64::MAX;
 /// What a view that opens an overlay keeps: how to set it up, and the overlay while it is mounted, going once the
 /// value that shows it turned false.
 pub struct NodeOverlay<A> {
-    opening: ShownWhen<A>,
+    opening: OverlayOpening<A>,
     mounted: Option<Box<Node<A>>>,
     going: bool,
     described_parent: Cell<Option<ControlId>>,
 }
 
+/// The open overlay of views that holds the focused control, by its path, and the control of its opener: the opener's
+/// own, or the nearest described view's around it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OverlayWithFocus {
+    pub path: u64,
+    pub opener: Option<ControlId>,
+}
+
 impl<A> NodeOverlay<A> {
-    pub const fn new(opening: ShownWhen<A>) -> Self {
+    pub const fn new(opening: OverlayOpening<A>) -> Self {
         Self {
             opening,
             mounted: None,
@@ -47,11 +56,11 @@ impl<A> NodeOverlay<A> {
     }
 
     pub fn gather_reads(&self, reads: &mut GatheredReads) {
-        reads.gather(self.opening.shown);
+        reads.gather(self.opening.shown_when.shown);
     }
 
     pub fn shown_read_stamp(&self) -> u64 {
-        self.opening.shown.newest_read_stamp()
+        self.opening.shown_when.shown.newest_read_stamp()
     }
 
     pub fn open(&self) -> Option<&Node<A>> {
@@ -82,10 +91,10 @@ impl<A: Clone + 'static> Node<A> {
     fn update_overlay(&mut self, place: usize, layouts: &mut Layouts, mounting: &Mounting) {
         let (scope, path) = (self.scope, child_path(self.path, OVERLAY_STEP - place));
         let overlay = &mut self.overlays[place];
-        let shown = overlay.opening.shown.get();
+        let shown = overlay.opening.shown_when.shown.get();
         if shown && (overlay.mounted.is_none() || overlay.going) {
             overlay.unmount(layouts, &mut self.removed_scroller_requests);
-            let view = set_up_in_scope_for_kit(scope, || (overlay.opening.set_up)())
+            let view = set_up_in_scope_for_kit(scope, || (overlay.opening.shown_when.set_up)())
                 .layer(LayerKind::Overlay);
             let mounted = Self::mount(view, mounting.frame, path);
             if let Some(state) = &mounting.host_state {
@@ -166,21 +175,86 @@ impl<A: Clone + 'static> Node<A> {
 
     /// The topmost overlay that is open, rather than going.
     pub fn topmost_open_overlay(&self) -> Option<&Self> {
+        self.topmost_open()?.open()
+    }
+
+    fn topmost_open(&self) -> Option<&NodeOverlay<A>> {
         let mut topmost = None;
-        self.find_open_overlay(&mut topmost);
+        self.visit_overlays(&mut |overlay| {
+            if overlay.open().is_some() {
+                topmost = Some(overlay);
+            }
+        });
         topmost
     }
 
-    fn find_open_overlay<'tree>(&'tree self, topmost: &mut Option<&'tree Self>) {
+    fn visit_overlays<'tree>(&'tree self, visit: &mut impl FnMut(&'tree NodeOverlay<A>)) {
         if self.holds.only_plain_views {
             return;
         }
         for child in &self.children {
-            child.find_open_overlay(topmost);
+            child.visit_overlays(visit);
         }
-        if let Some(open) = self.overlays.iter().filter_map(NodeOverlay::open).last() {
-            *topmost = Some(open);
+        self.overlays.iter().for_each(visit);
+    }
+
+    /// The action that closes the topmost open overlay, when it is made of views and names one.
+    pub fn closing_action_of_open_overlay_of_views(&self) -> Option<Sent<A>> {
+        let topmost = self.topmost_open()?;
+        let is_of_views = !topmost.open()?.is_one_leaf();
+        topmost.opening.close.clone().filter(|_| is_of_views)
+    }
+
+    /// The open overlay of views, topmost or not, that has the control `focused`; `around` is the nearest control
+    /// described around this view.
+    pub fn overlay_of_views_with_focus(
+        &self,
+        focused: ControlId,
+        around: Option<ControlId>,
+    ) -> Option<OverlayWithFocus> {
+        if self.holds.only_plain_views {
+            return None;
         }
+        let opener = self.control_around_views_inside(around);
+        self.overlays
+            .iter()
+            .filter_map(NodeOverlay::open)
+            .find(|open| !open.is_one_leaf() && open.holds_control_inside(focused))
+            .map(|open| OverlayWithFocus {
+                path: open.path,
+                opener,
+            })
+            .or_else(|| {
+                self.children
+                    .iter()
+                    .find_map(|child| child.overlay_of_views_with_focus(focused, opener))
+            })
+    }
+
+    fn holds_control_inside(&self, control: ControlId) -> bool {
+        self.holds_control(control)
+            || self
+                .children
+                .iter()
+                .any(|child| child.holds_control_inside(control))
+    }
+
+    /// Whether the overlay at `path` is open, rather than going or gone.
+    pub fn has_open_overlay_at(&self, path: u64) -> bool {
+        let mut is_open = false;
+        self.visit_overlays(&mut |overlay| {
+            is_open |= overlay.open().is_some_and(|open| open.path == path);
+        });
+        is_open
+    }
+
+    /// Visits every mounted overlay of views, open or going, in tree order.
+    pub fn visit_overlays_of_views(&self, visit: &mut impl FnMut(&Self)) {
+        self.visit_overlays(&mut |overlay| {
+            if let Some(mounted) = overlay.mounted().filter(|mounted| !mounted.is_one_leaf()) {
+                visit(mounted);
+            }
+        });
     }
 
     /// The topmost open overlay when it is made of views rather than of one leaf: its views take pointers and scrolls

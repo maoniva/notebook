@@ -45,7 +45,7 @@ pub use still_views::StillViews;
 pub use store::{Store, StoreParts, store};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{
-    Children, PasteControlLook, View, animation, animation_with, button, column, component,
-    cut_text, leaf, paste_control_slot, row, shown_when, text,
+    Children, OverlayOfViews, PasteControlLook, View, animation, animation_with, button, column,
+    component, cut_text, leaf, paste_control_slot, row, shown_when, text,
 };
 pub use views_seen::{FocusRequest, FocusSeen, ViewsSeen};

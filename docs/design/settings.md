@@ -492,9 +492,9 @@ Each is built once in the kit, as functions on its views with a role and a label
 segmented control, scroll views and animation views (`docs/design/components.md`).
 
 **An overlay of several views** (#720), built first, since everything below lies on one. Today every view of one takes
-pointers, scrolls, keys, the focus and text input (#757, #758, #781, #796), while Escape and a press outside do not shut
-it, and an overlay opened by a view inside another is set up and never shown (`docs/not-yet.md`,
-`docs/design/components.md`, "Views and components").
+pointers, scrolls, keys, the focus and text input (#757, #758, #781, #796), and Escape and a press outside shut it and
+give the focus back to its opener (#782), while an overlay opened by a view inside another is set up and never shown
+(`docs/not-yet.md`, `docs/design/components.md`, "Views and components").
 
 - Every view inside an open overlay takes pointers, scrolls, keys and text commands by the rules the views of the
   tree follow: hit by place, hovered, held, and focused by Tab and by a press. What no view in it takes goes where it

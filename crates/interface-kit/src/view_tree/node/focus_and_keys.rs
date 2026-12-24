@@ -110,6 +110,13 @@ impl<A: Clone + 'static> Node<A> {
             .map(|_| ControlId::new(self.name, self.part))
     }
 
+    pub(super) fn control_around_views_inside(
+        &self,
+        around: Option<ControlId>,
+    ) -> Option<ControlId> {
+        self.control_id().or(self.described_place.group).or(around)
+    }
+
     fn described_rect_of(&self, control: ControlId) -> Option<Rect> {
         if self.control_id() == Some(control) {
             return None;
@@ -332,7 +339,7 @@ impl<A: Clone + 'static> Node<A> {
         let parent = self.described_place.group.or(parent);
         let own_focused = focused.control_focused_in(self.described_focus);
         self.describe_own(parent, own_focused, descriptions);
-        let parent_inside = own_id.or(parent);
+        let parent_inside = self.control_around_views_inside(parent);
         for overlay in &self.overlays {
             overlay.set_described_parent(parent_inside);
         }

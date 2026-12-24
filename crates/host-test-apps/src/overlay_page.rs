@@ -1,7 +1,8 @@
 use geometry::{Point, Rect, Size};
 use host_contract::PointerPhase;
 use interface_kit::{
-    DragRelease, FieldEnd, Goal, Length, Motion, Placing, Role, Style, Theme, View, column,
+    DragRelease, FieldEnd, Goal, Length, Motion, OverlayOfViews, Placing, Role, Style, Theme, View,
+    column,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -61,7 +62,7 @@ pub enum OverlayPanelContents {
 pub enum OverlayAction {
     /// The overlay opens, its panel as this says.
     Open(OverlayPanelContents),
-    /// The overlay's Close button shuts it.
+    /// The overlay's Close button, Escape or a press outside its panel shuts it.
     Close,
     /// A button of the overlay was pressed.
     Pressed(OverlayButton),
@@ -226,7 +227,15 @@ fn opening_button(
         .on_press(ControlsAction::Overlay(OverlayAction::Open(
             overlay.contents,
         )))
-        .overlay(open, "views overlay", overlay, views_overlay)
+        .overlay_of_views(
+            open,
+            "views overlay",
+            overlay,
+            OverlayOfViews {
+                set_up: views_overlay,
+                close: ControlsAction::Overlay(OverlayAction::Close),
+            },
+        )
 }
 
 fn page_words(values: OverlayPageValues) -> [View<ControlsAction>; 5] {

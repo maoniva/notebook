@@ -37,6 +37,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.let_go_of_presses_the_views_do_not_see_lift(event);
             return outcome;
         }
+        if self.close_overlay_of_views_pressed_outside(event) {
+            self.remember_pointer_with_taken_press(event, true);
+            return EventOutcome::Handled;
+        }
         if self.take_reply_of_a_leaf(event) {
             return EventOutcome::Handled;
         }

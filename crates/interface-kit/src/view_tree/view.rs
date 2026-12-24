@@ -24,7 +24,7 @@ mod key_views;
 mod motion_views;
 mod overlay_views;
 
-pub use overlay_views::{OnSecondaryPress, ShownWhen};
+pub use overlay_views::{OnSecondaryPress, OverlayOfViews, OverlayOpening, ShownWhen};
 mod paste_control_views;
 mod press_views;
 mod reach_views;
@@ -120,7 +120,7 @@ pub struct View<A> {
     pub(crate) out_of_reach: Option<Derived<bool>>,
     pub(crate) paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
-    pub(crate) overlays: Vec<ShownWhen<A>>,
+    pub(crate) overlays: Vec<OverlayOpening<A>>,
     pub(crate) layer: Option<LayerKind>,
     pub(crate) layer_while: Option<Derived<bool>>,
     pub(crate) motion: ViewMotion<A>,
