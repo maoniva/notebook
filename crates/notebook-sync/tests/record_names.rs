@@ -31,6 +31,17 @@ fn a_record_is_named_after_its_kind_and_its_id() {
 }
 
 #[test]
+fn the_librarys_settings_are_one_record_of_one_name_in_every_library() {
+    let name = "settings.00000000-0000-0000-0000-000000000000";
+    assert_eq!(record_name(ContentId::LibrarySettings), name);
+    assert_eq!(record_kind(ContentId::LibrarySettings), "settings");
+    assert_eq!(
+        content_of_record_name(name),
+        Some(ContentId::LibrarySettings)
+    );
+}
+
+#[test]
 fn a_record_name_gives_back_what_it_names() {
     let id = Id::from_bytes(BLOCK_BYTES);
     for content in [
@@ -53,6 +64,7 @@ fn a_name_not_made_by_this_client_names_nothing() {
         "block.0190a4b2-6c00-7000-8000-0000000000012",
         "block.0190a4b2-6c00-7000-8000-00000000000g",
         "block.0190a4b2+6c00-7000-8000-000000000001",
+        "settings.0190a4b2-6c00-7000-8000-000000000001",
     ] {
         assert_eq!(content_of_record_name(name), None, "{name}");
     }

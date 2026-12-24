@@ -96,6 +96,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,
     window_growth: host_contract::WindowGrowth::Never,
+    settings_platform: "ios",
 };
 
 /// How [`run`] starts the app.

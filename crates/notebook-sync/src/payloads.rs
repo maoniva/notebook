@@ -1,23 +1,30 @@
 use std::fmt;
 
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey,
-    Span, TextOffset, Time, notebook_name,
+    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, LONGEST_SETTINGS_PLATFORM, NoteBlock,
+    NoteId, NotebookId, OrderKey, SettingValue, Span, SyncedEntry, SyncedSettings, TextOffset,
+    Time, is_readable_settings_platform, notebook_name,
 };
-use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut};
+use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut, SyncedNotebook};
 
 const FIRST_PAYLOAD_FORMAT: u8 = 1;
 const DASH_PAYLOAD_FORMAT: u8 = 2;
+const SETTINGS_PAYLOAD_FORMAT: u8 = 3;
 
 /// The newest payload format this client writes and reads, in a payload's first byte.
 ///
-/// A block that is a dash is written in it, and everything else in format 1, so that a build that knows only format 1
-/// still reads all but the dashes.
-pub const NEWEST_PAYLOAD_FORMAT: u8 = DASH_PAYLOAD_FORMAT;
+/// Each payload is written in the oldest format that holds its content, so that an older build still reads all it can:
+/// the library's settings and a notebook that holds a synced value in format 3, a block that is a dash in format 2,
+/// and everything else in format 1.
+pub const NEWEST_PAYLOAD_FORMAT: u8 = SETTINGS_PAYLOAD_FORMAT;
 
 const WRITTEN_IS_SET: u8 = 1;
 const DELETED_IS_SET: u8 = 2;
 const SPAN_RECORD_BYTES: usize = 9;
+const LONGEST_SETTING_NAME: usize = 64;
+const NO_VALUE: u8 = 0;
+const NUMBER_VALUE: u8 = 1;
+const TEXT_VALUE: u8 = 2;
 
 /// Why a payload cannot be taken in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,6 +52,10 @@ impl std::error::Error for PayloadProblem {}
 fn payload_format_of(content: &Content) -> u8 {
     match content {
         Content::Block(note_block) if note_block.block.kind() == Kind::Dash => DASH_PAYLOAD_FORMAT,
+        Content::Notebook(notebook) if !notebook.settings.entries().is_empty() => {
+            SETTINGS_PAYLOAD_FORMAT
+        }
+        Content::LibrarySettings(_) => SETTINGS_PAYLOAD_FORMAT,
         _ => FIRST_PAYLOAD_FORMAT,
     }
 }
@@ -54,9 +65,12 @@ fn payload_format_of(content: &Content) -> u8 {
 pub fn payload(content: &Content) -> Vec<u8> {
     let mut bytes = vec![payload_format_of(content)];
     match content {
-        Content::Notebook(notebook) => {
+        Content::Notebook(SyncedNotebook { notebook, settings }) => {
             bytes.extend_from_slice(&notebook.created.unix_millis().to_le_bytes());
             put_text(&mut bytes, &notebook.name);
+            if !settings.entries().is_empty() {
+                put_settings(&mut bytes, settings);
+            }
         }
         Content::Note(note) => {
             bytes.extend_from_slice(&note.notebook.id().to_bytes());
@@ -81,6 +95,7 @@ pub fn payload(content: &Content) -> Vec<u8> {
             }
         }
         Content::Block(note_block) => put_block(&mut bytes, note_block),
+        Content::LibrarySettings(settings) => put_settings(&mut bytes, settings),
     }
     bytes
 }
@@ -105,6 +120,32 @@ fn put_block(bytes: &mut Vec<u8>, note_block: &NoteBlock) {
     }
 }
 
+fn put_settings(bytes: &mut Vec<u8>, settings: &SyncedSettings) {
+    let count = u16::try_from(settings.entries().len()).expect("a holder has under 65,536 values");
+    bytes.extend_from_slice(&count.to_le_bytes());
+    for entry in settings.entries() {
+        put_name(bytes, &entry.setting);
+        put_name(bytes, &entry.platform);
+        bytes.extend_from_slice(&entry.changed.unix_millis().to_le_bytes());
+        match &entry.value {
+            None => bytes.push(NO_VALUE),
+            Some(SettingValue::Number(number)) => {
+                bytes.push(NUMBER_VALUE);
+                bytes.extend_from_slice(&number.to_le_bytes());
+            }
+            Some(SettingValue::Text(text)) => {
+                bytes.push(TEXT_VALUE);
+                put_text(bytes, text);
+            }
+        }
+    }
+}
+
+fn put_name(bytes: &mut Vec<u8>, name: &str) {
+    bytes.push(u8::try_from(name.len()).expect("a setting's and a platform's name are short"));
+    bytes.extend_from_slice(name.as_bytes());
+}
+
 fn put_text(bytes: &mut Vec<u8>, text: &str) {
     let length = u32::try_from(text.len()).expect("a text is shorter than 4 GB");
     bytes.extend_from_slice(&length.to_le_bytes());
@@ -117,7 +158,7 @@ fn offset_bytes(offset: TextOffset) -> [u8; 4] {
         .to_le_bytes()
 }
 
-/// The notebook, note or block `id` that `payload` holds.
+/// What `payload` holds of `id`: a notebook, a note, a block or the library's settings.
 ///
 /// # Errors
 ///
@@ -132,9 +173,10 @@ pub fn content_from_payload(id: ContentId, payload: &[u8]) -> Result<Content, Pa
         newer => return Err(PayloadProblem::NewerFormat(newer)),
     }
     let content = match id {
-        ContentId::Notebook(notebook) => read_notebook(&mut reader, notebook)?,
+        ContentId::Notebook(notebook) => read_notebook(&mut reader, notebook, format)?,
         ContentId::Note(note) => read_note(&mut reader, note)?,
         ContentId::Block(block) => read_block(&mut reader, block)?,
+        ContentId::LibrarySettings => Content::LibrarySettings(read_settings(&mut reader)?),
     };
     if !reader.rest.is_empty() {
         return Err(unreadable("bytes follow the last field"));
@@ -151,17 +193,70 @@ fn unreadable(reason: impl Into<String>) -> PayloadProblem {
     PayloadProblem::Unreadable(reason.into())
 }
 
-fn read_notebook(reader: &mut Reader<'_>, id: NotebookId) -> Result<Content, PayloadProblem> {
+fn read_notebook(
+    reader: &mut Reader<'_>,
+    id: NotebookId,
+    format: u8,
+) -> Result<Content, PayloadProblem> {
     let created = reader.time()?;
     let name = reader.text()?;
-    match notebook_name(&name, []) {
-        Ok(trimmed) if trimmed == name => {
-            Ok(Content::Notebook(NotebookToPut { id, name, created }))
-        }
-        _ => Err(unreadable(
+    if notebook_name(&name, []).ok().as_deref() != Some(&name) {
+        return Err(unreadable(
             "a notebook's name is empty or has whitespace around it",
-        )),
+        ));
     }
+    let settings = if format == SETTINGS_PAYLOAD_FORMAT {
+        read_settings(reader)?
+    } else {
+        SyncedSettings::default()
+    };
+    Ok(Content::Notebook(SyncedNotebook {
+        notebook: NotebookToPut { id, name, created },
+        settings,
+    }))
+}
+
+fn read_settings(reader: &mut Reader<'_>) -> Result<SyncedSettings, PayloadProblem> {
+    let count = u16::from_le_bytes(reader.array()?);
+    let mut entries: Vec<SyncedEntry> = Vec::new();
+    for _ in 0..count {
+        let entry = read_entry(reader)?;
+        let in_order = entries.last().is_none_or(|last| {
+            (last.setting.as_bytes(), last.platform.as_bytes())
+                < (entry.setting.as_bytes(), entry.platform.as_bytes())
+        });
+        if !in_order {
+            return Err(unreadable("the settings are not in order, each once"));
+        }
+        entries.push(entry);
+    }
+    Ok(SyncedSettings::from_entries(entries))
+}
+
+fn read_entry(reader: &mut Reader<'_>) -> Result<SyncedEntry, PayloadProblem> {
+    let setting = reader.name(LONGEST_SETTING_NAME)?;
+    if !(setting.bytes()).all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_'))
+        || setting.is_empty()
+    {
+        return Err(unreadable(
+            "a setting's name is empty or holds another character",
+        ));
+    }
+    let platform = reader.name(LONGEST_SETTINGS_PLATFORM)?;
+    if !is_readable_settings_platform(&platform) {
+        return Err(unreadable("a settings platform holds another character"));
+    }
+    Ok(SyncedEntry {
+        setting,
+        platform,
+        changed: reader.time()?,
+        value: match reader.byte()? {
+            NO_VALUE => None,
+            NUMBER_VALUE => Some(SettingValue::Number(i64::from_le_bytes(reader.array()?))),
+            TEXT_VALUE => Some(SettingValue::Text(reader.text()?)),
+            other => return Err(unreadable(format!("a setting's value of kind {other}"))),
+        },
+    })
 }
 
 fn read_note(reader: &mut Reader<'_>, id: NoteId) -> Result<Content, PayloadProblem> {
@@ -281,8 +376,20 @@ impl<'a> Reader<'a> {
             .map_err(|error| unreadable(error.to_string()))
     }
 
+    fn name(&mut self, longest: usize) -> Result<String, PayloadProblem> {
+        let length = usize::from(self.byte()?);
+        if length > longest {
+            return Err(unreadable(format!("a name is longer than {longest} bytes")));
+        }
+        self.text_of(length)
+    }
+
     fn text(&mut self) -> Result<String, PayloadProblem> {
         let length = self.length()?;
+        self.text_of(length)
+    }
+
+    fn text_of(&mut self, length: usize) -> Result<String, PayloadProblem> {
         let bytes = self.take(length)?;
         String::from_utf8(bytes.to_vec()).map_err(|error| unreadable(error.to_string()))
     }

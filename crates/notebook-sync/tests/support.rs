@@ -2,12 +2,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
 
+use notebook_model::{SettingValue, SettingsHolder, SyncedEntry, SyncedSettingRow, Time};
 use notebook_store::{
     FilePart, PartTransaction, PartWork, PartWorkSender, RequestNumber, Storage, StorageAnswer,
     StorageRequest, StoreError,
 };
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 
+pub const NINETY_ONE_DAYS_AFTER_THE_HARNESS_START: u64 = 1_807_862_400_000;
 const SCRATCH_FOLDER: &str = "/var/tmp/notebook-rust/tests/notebook-sync";
 static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
 
@@ -132,5 +134,35 @@ impl<T: Send> PartWork for TestPartWork<T> {
         answer
             .send(answered)
             .expect("the test waits for the answer");
+    }
+}
+
+/// The font `font` set for `holder` on every device, `changed` milliseconds after 1970.
+pub fn font_of(holder: SettingsHolder, font: &str, changed: i64) -> SyncedSettingRow {
+    row_of(
+        holder,
+        "font",
+        "",
+        SettingValue::Text(font.to_owned()),
+        changed,
+    )
+}
+
+/// The value of `setting` for `holder` under `platform`, `changed` milliseconds after 1970.
+pub fn row_of(
+    holder: SettingsHolder,
+    setting: &str,
+    platform: &str,
+    value: SettingValue,
+    changed: i64,
+) -> SyncedSettingRow {
+    SyncedSettingRow {
+        holder,
+        entry: SyncedEntry {
+            setting: setting.to_owned(),
+            platform: platform.to_owned(),
+            value: Some(value),
+            changed: Time::from_unix_millis(changed),
+        },
     }
 }

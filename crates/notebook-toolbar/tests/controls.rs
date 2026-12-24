@@ -25,6 +25,7 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         covered_top: host_contract::CoveredTop::Backed,
         secrets: host_contract::Secrets::Unavailable,
         window_growth: host_contract::WindowGrowth::EitherSide,
+        settings_platform: "linux",
     };
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);
     toolbar.arrange_within(width);

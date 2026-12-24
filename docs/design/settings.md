@@ -208,6 +208,8 @@ impl Settings {
     pub fn change(&mut self, change: SettingChange, time: Time) -> SettingWrites;
     /// Takes in a holder's synced entries as storage wrote them from another device.
     pub fn take_remote(&mut self, holder: SettingsHolder, entries: SyncedSettings);
+    /// Drops every value of a holder, settled or not, as a deleted notebook's rows go with it.
+    pub fn drop_values_of(&mut self, holder: SettingsHolder);
 }
 
 pub enum SettingChange {
@@ -444,7 +446,9 @@ A setting changes only by an action (ADR 0014), and the change lands in the open
    saved note height is keyed by"); otherwise it only draws.
 
 A remote change that carries settings enters at step 3 through `Settings::take_remote`, and step 4 follows it the same
-way. Switching notebooks runs step 4 too, since the notebook switched to may hold values of its own.
+way. A notebook deleted, here or by a remote change, has its values dropped through `Settings::drop_values_of`, so
+that it holds none if a later remote change brings it back. Switching notebooks runs step 4 too, since the notebook
+switched to may hold values of its own.
 
 - **A slider's drag.** Each move of a slider gives `SetSetting` with `settled: false`, and the drag's end gives it
   once more with `settled: true`. A move is applied at once and drawn with the next frame; however many moves come
@@ -748,7 +752,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 
 | Added | What it is | Each host |
 |---|---|---|
-| `HostAbilities::settings_platform: SettingsPlatform` | The name this host's each-platform settings travel under (#196) | `macos`, `ios`, `linux`; the test host whichever a script's `host` line names |
+| `HostAbilities::settings_platform: &'static str` | The name this host's each-platform settings travel under (#196), which `notebook-app` makes a `SettingsPlatform` of, since `host-contract` depends on no crate of the settings | `macos`, `ios`, `linux`; the test host whichever a script's `host` line names |
 | `HostAbilities::system_font_files: Option<SystemFontFiles>` | The upright and italic files of the platform's own font (#709) | macOS: `SFNS.ttf` and `SFNSItalic.ttf`, from `NSFont`'s URL attribute. iOS: the files UIKit's system font names. Linux: none |
 | `Preferences::time_zone: TimeZoneOffsets` | What the app needs to turn a time into the person's local day and hour: a type of `host-contract`'s own holding the offsets from UTC and the times they change from 1970 to 2100, sent again when it changes, from which `notebook-app` builds `notebook-model`'s `TimeZone` (#705) | The platform's zone; the test host's is set by a script |
 | `HostRequest::SetAppearance(Appearance)` | Draw what the platform draws itself in this mode: the keyboard, the edit menu, the title bar, a scroller (#199) | macOS: the window's appearance. iOS: the window's interface style. Linux: winit's theme |
@@ -847,6 +851,7 @@ each carry a comment pointing here, and this table wins over their criteria:
 | #196: a kept setting on B, A's value arriving, and lifting the flag | The harness for the arrival; lifting, as above, in `notebook-settings`' tests |
 | #196: a weight, whose reach is each platform | The harness, with the weight stored on one iOS device by a scene line, reaching a second iOS device and leaving a macOS device's alone |
 | #196: a record holding a name this build does not know, kept and pushed back whole | Storage's and `notebook-merge`'s tests and the payload's round trip, since no scene line can name a setting this build does not declare |
+| #196: B laid out anew at a text size A's change brought to the notebook | Not by a script: the text size's reach is this device, also a notebook's, so none ever arrives. The app takes the settings in effect again after each remote change and lays out anew when the text size differs, as after an action; scripts show a remote value in effect with no relaunch, and #201, whose settings travel and change the layout, shows the layout (`docs/not-yet.md`) |
 
 ## What `docs/architecture.md` gains
 

@@ -38,6 +38,7 @@ fn state(scrolling: Scrolling) -> HostState {
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
+            settings_platform: "linux",
         },
         preferences: Preferences {
             appearance: Appearance::Light,

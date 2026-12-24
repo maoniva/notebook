@@ -55,7 +55,7 @@ impl SceneLines {
     }
 }
 
-fn read_app_area(values: &mut Values<'_>) -> Result<(Size, Scale), String> {
+pub(super) fn read_app_area(values: &mut Values<'_>) -> Result<(Size, Scale), String> {
     let size = app_area_size(values)?;
     if !values.next_is("at") {
         return Ok((size, Scale(1.0)));

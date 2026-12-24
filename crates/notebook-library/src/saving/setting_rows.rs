@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use notebook_model::{
     DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder, StoredSettings,
-    SyncedSettingRow, Time,
+    SyncedSettingRow, SyncedSettings, Time,
 };
 
 use super::Saving;
@@ -28,6 +28,15 @@ enum SettingRowWrite {
     Synced(SyncedSettingRow),
     Device(DeviceSettingWrite),
     KeptOnDevice(KeptOnDeviceWrite),
+}
+
+impl SettingRowKey {
+    const fn holder(&self) -> Option<SettingsHolder> {
+        match self {
+            Self::Synced { holder, .. } | Self::Device { holder, .. } => Some(*holder),
+            Self::KeptOnDevice { .. } => None,
+        }
+    }
 }
 
 impl SettingRowWrite {
@@ -111,6 +120,34 @@ impl SettingRows {
         }
     }
 
+    /// Whether it holds a write to a synced value of `holder`.
+    pub fn holds_synced_of(&self, holder: SettingsHolder) -> bool {
+        self.writes
+            .keys()
+            .any(|key| matches!(key, SettingRowKey::Synced { holder: held, .. } if *held == holder))
+    }
+
+    fn put_every_synced_of(&mut self, holder: SettingsHolder, stored: &SyncedSettings) {
+        self.writes.retain(
+            |key, _| !matches!(key, SettingRowKey::Synced { holder: held, .. } if *held == holder),
+        );
+        self.add(SettingWrites {
+            synced: stored
+                .entries()
+                .iter()
+                .map(|entry| SyncedSettingRow {
+                    holder,
+                    entry: entry.clone(),
+                })
+                .collect(),
+            ..SettingWrites::default()
+        });
+    }
+
+    fn drop_every_row_of(&mut self, holder: SettingsHolder) {
+        self.writes.retain(|key, _| key.holder() != Some(holder));
+    }
+
     pub fn is_empty(&self) -> bool {
         self.writes.is_empty()
     }
@@ -154,6 +191,26 @@ impl Saving {
     /// Takes in the rows of the settings' tables the library file holds, as read when it opened.
     pub fn take_in_saved_settings(&mut self, stored: &StoredSettings) {
         self.saved_settings = SettingRows::stored(stored);
+    }
+
+    /// Takes in every synced value of `holder` the library file holds, as a remote change wrote them.
+    pub fn take_in_remote_settings(&mut self, holder: SettingsHolder, stored: &SyncedSettings) {
+        self.saved_settings.put_every_synced_of(holder, stored);
+    }
+
+    /// Forgets every row of `holder`, saved, sent or unsaved, as a deleted notebook's rows go with it.
+    pub fn drop_settings_of(&mut self, holder: SettingsHolder) {
+        self.saved_settings.drop_every_row_of(holder);
+        self.unsaved_settings.drop_every_row_of(holder);
+        for (_, sent) in &mut self.sent {
+            sent.settings.drop_every_row_of(holder);
+        }
+    }
+
+    /// Whether a synced value of `holder` is unsaved, or sent and not answered yet.
+    pub fn holds_synced_setting_of(&self, holder: SettingsHolder) -> bool {
+        self.unsaved_settings.holds_synced_of(holder)
+            || (self.sent.iter()).any(|(_, sent)| sent.settings.holds_synced_of(holder))
     }
 
     /// Marks the rows a settled change of the settings wrote at `time` unsaved, to be saved a short delay after, as

@@ -1,10 +1,11 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use notebook_model::{NoteId, NotebookId, Time};
+use notebook_model::{NoteId, NotebookId, SettingsHolder, Time};
 
 use crate::change_queue::{
-    ChangeNumber, Content, ContentId, change_number_of, forget_change, kind_and_id, queue_change,
+    ChangeNumber, Content, ContentId, SyncedNotebook, change_number_of, forget_change, kind_and_id,
+    queue_change,
 };
 use crate::database::{Database, DatabaseError, Value};
 use crate::error::StoreError;
@@ -14,13 +15,15 @@ use crate::read::{NOTE_SUMMARY_COLUMNS, note_summary_from_row, notebooks_by_name
 use crate::requests::{NoteSummary, NotebookSummary};
 use crate::rows::{block_values, id, id_value, optional_integer};
 use crate::save::{PUT_BLOCK, PUT_NOTEBOOK_WITH_CREATED, put_note, put_notebook_by};
+use crate::settings::write_synced_settings;
 
-/// One notebook, note or block that another device changed, as a remote change brings it.
+/// One notebook, note or block, or the library's settings, that another device changed, as a remote change brings it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RemoteItem {
-    /// Which notebook, note or block.
+    /// Which notebook, note or block, or the library's settings.
     pub id: ContentId,
-    /// The whole value to store, or `None` when it is removed.
+    /// The whole value to store, or `None` when it is removed. The synced settings it holds are written over those
+    /// stored, and none stored is removed.
     pub value: Option<Content>,
     /// Its change number in the change queue when the change was made, or `None` when it was not queued. Storage
     /// writes the item only while the number is still this one.
@@ -70,7 +73,7 @@ pub trait RemoteChangeReceipt: Send {
     ) -> Result<(), StoreError>;
 }
 
-/// What another device changed, brought in by the sync engine: notebooks, notes and blocks to write in one
+/// What another device changed, brought in by the sync engine: notebooks, notes, blocks and settings to write in one
 /// transaction, and the engine's receipt, run in the same one.
 pub struct RemoteChange {
     /// The items, in the order they are written.
@@ -192,7 +195,7 @@ fn notes_of(database: &mut impl Database, item: &RemoteItem) -> Result<Vec<NoteI
                 notes.push(NoteId::new(id(row, 0)?));
             }
         }
-        (ContentId::Notebook(_), _) => {}
+        (ContentId::Notebook(_) | ContentId::LibrarySettings, _) => {}
     }
     Ok(notes)
 }
@@ -310,14 +313,15 @@ fn write_item(
     }
     database.run_batch("SAVEPOINT remote_item")?;
     let outcome = match &item.value {
-        Some(Content::Notebook(notebook)) => {
-            put_notebook_by(database, PUT_NOTEBOOK_WITH_CREATED, notebook)
-        }
+        Some(Content::Notebook(notebook)) => put_synced_notebook(database, notebook),
         Some(Content::Note(note)) => put_note(database, note),
         Some(Content::Block(note_block)) => database
             .run(PUT_BLOCK, &block_values(note_block.note, &note_block.block))
             .map(|_rows| ())
             .map_err(StoreError::from),
+        Some(Content::LibrarySettings(settings)) => {
+            write_synced_settings(database, SettingsHolder::Library, settings)
+        }
         None => remove(database, item.id),
     };
     match outcome {
@@ -344,6 +348,18 @@ fn write_item(
     }
 }
 
+fn put_synced_notebook(
+    database: &mut impl Database,
+    synced: &SyncedNotebook,
+) -> Result<(), StoreError> {
+    put_notebook_by(database, PUT_NOTEBOOK_WITH_CREATED, &synced.notebook)?;
+    write_synced_settings(
+        database,
+        SettingsHolder::Notebook(synced.notebook.id),
+        &synced.settings,
+    )
+}
+
 fn roll_back_a_broken_rule_else_answer_the_failure(
     database: &mut impl Database,
     savepoint: &str,
@@ -362,6 +378,7 @@ fn remove(database: &mut impl Database, content: ContentId) -> Result<(), StoreE
         ContentId::Notebook(_) => "notebooks",
         ContentId::Note(_) => "notes",
         ContentId::Block(_) => "blocks",
+        ContentId::LibrarySettings => return Ok(()),
     };
     let (_, id) = kind_and_id(content);
     database.run(

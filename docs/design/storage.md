@@ -1678,8 +1678,8 @@ END;
   choices.
 - **A synced value of a setting queues its holder**, by `synced_setting_change_queued_on_insert` and `..._on_update`
   (version 16, `docs/design/settings.md`, "Tables"): a library value queues the library's settings, content kind 3,
-  and a notebook's value queues its notebook. Until sync sends the library's settings (#196), reading the queue passes
-  over content kind 3, and its row waits there.
+  and a notebook's value queues its notebook. Reading the queue gives both, a
+  notebook with its synced values.
 - **The search index queues nothing.** `block_search` is derived from `blocks` and is never synced. Its triggers
   write only to its own tables and the queue's only to theirs, so neither fires the other, and a block whose text
   changes queues the block once. Rebuilding it, or the counts, leaves the queue as it was (`rebuilding.rs`).
@@ -1762,16 +1762,16 @@ pub trait PartWork: Send {
 
 | `PartTransaction` method | What it gives |
 |---|---|
-| `read_content(ContentId)` | A `StoredContent`: the notebook, note or block as stored (`NotebookToPut`, `NoteToPut` or `NoteBlock`), or none, and its change number when queued |
+| `read_content(ContentId)` | A `StoredContent`: the notebook with its synced values, the note or the block as stored (`SyncedNotebook`, `NoteToPut` or `NoteBlock`), or the library's settings (`SyncedSettings`), or none, and its change number when queued |
 | `read_note_blocks(NoteId)` | Every block of a note, in order |
 | `read_block_at_order_key(NoteId, &OrderKey)` | The block of a note holding an order key, if one does |
 | `read_order_key_after(NoteId, &OrderKey)` | The order key of the block of a note right after an order key, if one comes after it |
 | `read_notebook_holds_notes(NotebookId)` | Whether a notebook holds any note; a note in Recently Deleted counts, since removing the notebook would take it too |
-| `read_notebooks()` | Every notebook, as a `NotebookToPut`, by id |
+| `read_notebooks()` | Every notebook with its synced values, as a `SyncedNotebook`, by id |
 | `read_notebook_notes(NotebookId)` | Every note of a notebook, in Recently Deleted or not, by id |
 | `read_change_queue(after, count)` | Up to `count` `QueuedChange`s whose number is after `after`, oldest first, each with what it names as stored now, or none when it was removed |
 | `settle_change(ContentId, ChangeNumber)` | Settles a row by the queue rule, and says whether it was removed |
-| `queue_everything()` | Every notebook, then every note, then every block queued with a new number, each kind in row order |
+| `queue_everything()` | Every notebook, then every note, then every block queued with a new number, each kind in row order, then the library's settings when it holds a synced value |
 
 - **It gives no way to write a notebook, note or block.** Content from another device is written by storage's own
   request (`docs/design/sync.md`, "Applying a slice").
@@ -1786,18 +1786,19 @@ nothing of the engine's:
 
 | Part | What it is |
 |---|---|
-| `items: Vec<RemoteItem>` | Each `RemoteItem` is a notebook, note or block (`ContentId`); its whole value as a `Content`, or `None` when it is removed; `read_change_number`, its number in the change queue when the engine read it, or `None` when it was not queued; and `stays_queued` |
+| `items: Vec<RemoteItem>` | Each `RemoteItem` is a notebook, note or block, or the library's settings (`ContentId`); its whole value as a `Content`, or `None` when it is removed; `read_change_number`, its number in the change queue when the engine read it, or `None` when it was not queued; and `stays_queued` |
 | `receipt: Box<dyn RemoteChangeReceipt>` | The engine's work, `run(&mut PartTransaction, written: &[ContentId])`, which storage runs after the items, told which were written |
 
 In one write transaction storage takes the items in order. Each whose change number is still the one read is
 written inside a savepoint: a note by the save's own put, a notebook by a put that, unlike the save's, also writes
-the time it was made, the merged one the change brings, a block by the save's upsert without freeing its place, a
-removal by deleting its row. A write that breaks a rule of the tables, as a block whose place another
-block of its note holds, a block whose note is gone or a note whose notebook is, rolls back to the savepoint, and
-the item is refused with those whose number moved. Any other failure of the database, such as a full disk, is
-answered with its message and rolls the whole change back, as is a broken rule whose rollback to the savepoint
-fails. A written item's queue row, which its own trigger raised,
-is removed unless it stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
+the time it was made, the merged one the change brings, a block by the save's upsert without freeing its place, the
+synced values of the library or of a notebook by the save's upsert, removing none, a removal by deleting its row,
+except that one of the library's settings, which are never deleted, is passed over. A write that breaks a rule of the
+tables, as a block whose place another block of its note holds, a block whose note is gone or a note whose notebook
+is, rolls back to the savepoint, and the item is refused with those whose number moved. Any other failure of the
+database, such as a full disk, is answered with its message and rolls the whole change back, as is a broken rule whose
+rollback to the savepoint fails. A written item's queue row, which its own trigger raised, is removed unless it stays
+queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
 
 **A run of block puts is written by one statement** (#215). Consecutive items that put a block are gathered: each
 whose change number moved is refused at once, and the rest go, in their order, into `temp.remote_blocks`, a table of

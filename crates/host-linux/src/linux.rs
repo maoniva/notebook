@@ -19,6 +19,7 @@ pub const ABILITIES: HostAbilities = HostAbilities {
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::DeviceOnly,
     window_growth: host_contract::WindowGrowth::EitherSide,
+    settings_platform: "linux",
 };
 
 /// The data folder of the app named `identifier`, such as `com.example.app`, as [`linux_data_folder`] finds it in

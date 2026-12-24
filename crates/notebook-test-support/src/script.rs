@@ -329,7 +329,7 @@ fn read_lines(text: &str) -> Result<Vec<(usize, StepOrStart)>, FailedRun> {
             None => return Err(failure(format!("\"{line_text}\" is not a step")).into()),
         };
         if let Some(scene_lines) = scene.take() {
-            steps.push((line, StepOrStart::Start(scene_lines)));
+            steps.push((line, StepOrStart::Start(Box::new(scene_lines))));
         }
         steps.push((line, StepOrStart::Step(step, line_text.to_owned())));
     }
@@ -346,7 +346,7 @@ fn read_lines(text: &str) -> Result<Vec<(usize, StepOrStart)>, FailedRun> {
 
 #[derive(Debug)]
 enum StepOrStart {
-    Start(SceneLines),
+    Start(Box<SceneLines>),
     Step(Step, String),
 }
 

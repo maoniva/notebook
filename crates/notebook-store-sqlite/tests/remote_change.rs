@@ -12,7 +12,7 @@ use crate::block_writing_statements::{BlockWrites, BlockWritingStatements};
 
 use crate::support::{
     Asker, CREATED, ScratchLibrary, block_id, new_library, note_blocks, note_id, note_to_put,
-    notebook_id, notebook_save,
+    notebook_id, notebook_save, without_settings,
 };
 
 #[derive(Clone, Default)]
@@ -625,7 +625,7 @@ fn a_notebook_from_the_other_device_is_stored_with_its_name_and_its_created() {
     };
     let item = RemoteItem {
         id: ContentId::Notebook(notebook.id),
-        value: Some(Content::Notebook(notebook.clone())),
+        value: Some(Content::Notebook(without_settings(notebook.clone()))),
         read_change_number: None,
         stays_queued: false,
         written_with_next: false,
@@ -635,7 +635,7 @@ fn a_notebook_from_the_other_device_is_stored_with_its_name_and_its_created() {
     assert_eq!(
         stored(&asker, ContentId::Notebook(notebook.id)),
         StoredContent {
-            content: Some(Content::Notebook(notebook)),
+            content: Some(Content::Notebook(without_settings(notebook))),
             change_number: None,
         }
     );

@@ -2,10 +2,10 @@ use std::path::Path;
 
 use notebook_model::Time;
 use notebook_store::{
-    ChangeNumber, Content, ContentId, Database, DatabaseError, NotebookToPut, PartTransaction,
-    RemoteChange, RemoteChangeReceipt, RemoteItem, Row, Save, StorageAnswer, StorageRequest,
-    StoreError, Value, storage_link,
+    ChangeNumber, Content, ContentId, Database, DatabaseError, NotebookToPut, RemoteChange,
+    RemoteItem, Row, Save, StorageAnswer, StorageRequest, StoreError, Value, storage_link,
 };
+use notebook_test_support::NoReceipt;
 
 use crate::block_writing_statements::{BlockWrites, BlockWritingStatements};
 use crate::support::{
@@ -135,18 +135,6 @@ fn library_of_two_settled_notes_then_failing(
         })
         .expect("the failures are armed");
     (asker, library)
-}
-
-struct NoReceipt;
-
-impl RemoteChangeReceipt for NoReceipt {
-    fn run(
-        &mut self,
-        _transaction: &mut PartTransaction<'_>,
-        _written: &[ContentId],
-    ) -> Result<(), StoreError> {
-        Ok(())
-    }
 }
 
 fn remote_change(items: Vec<RemoteItem>) -> StorageRequest {

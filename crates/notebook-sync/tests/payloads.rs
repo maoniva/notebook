@@ -1,8 +1,8 @@
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey,
-    Span, TextOffset, Time,
+    SettingValue, Span, SyncedEntry, SyncedSettings, TextOffset, Time,
 };
-use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut};
+use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut, SyncedNotebook};
 use notebook_sync::{PayloadProblem, content_from_payload, payload};
 use proptest::prelude::*;
 
@@ -32,12 +32,138 @@ fn journal() -> (ContentId, Content) {
     let notebook = NotebookId::new(id("0190a4b2-6c00-7000-8000-000000000003"));
     (
         ContentId::Notebook(notebook),
-        Content::Notebook(NotebookToPut {
-            id: notebook,
-            name: "Journal".to_owned(),
-            created: Time::from_unix_millis(JOURNAL_CREATED),
+        Content::Notebook(SyncedNotebook {
+            notebook: NotebookToPut {
+                id: notebook,
+                name: "Journal".to_owned(),
+                created: Time::from_unix_millis(JOURNAL_CREATED),
+            },
+            settings: SyncedSettings::default(),
         }),
     )
+}
+
+const LIBRARY_SETTINGS_PAYLOAD: &str = "03 0200 \
+     04 666f6e74 00 00d0b305a2010000 02 0b000000 65625f676172616d6f6e64 \
+     0b 666f6e745f776569676874 05 6d61636f73 60bab405a2010000 01 2c01000000000000";
+
+fn font_and_weight() -> SyncedSettings {
+    SyncedSettings::from_entries(vec![
+        SyncedEntry {
+            setting: "font".to_owned(),
+            platform: String::new(),
+            value: Some(SettingValue::Text("eb_garamond".to_owned())),
+            changed: Time::from_unix_millis(JOURNAL_CREATED),
+        },
+        SyncedEntry {
+            setting: "font_weight".to_owned(),
+            platform: "macos".to_owned(),
+            value: Some(SettingValue::Number(300)),
+            changed: Time::from_unix_millis(JOURNAL_CREATED + 60_000),
+        },
+    ])
+}
+
+fn read_library_settings(payload: &str) -> Result<Content, PayloadProblem> {
+    content_from_payload(ContentId::LibrarySettings, &hex(payload))
+}
+
+#[test]
+fn the_librarys_settings_are_the_payload_of_the_design_note() {
+    let settings = Content::LibrarySettings(font_and_weight());
+
+    assert_eq!(payload(&settings), hex(LIBRARY_SETTINGS_PAYLOAD));
+    assert_eq!(payload(&settings).len(), 68);
+    assert_eq!(
+        read_library_settings(LIBRARY_SETTINGS_PAYLOAD),
+        Ok(settings)
+    );
+}
+
+#[test]
+fn a_notebook_with_a_cleared_value_is_written_in_format_3_after_its_name() {
+    let (id, content) = journal();
+    let Content::Notebook(journal) = content else {
+        panic!("the journal is a notebook");
+    };
+    let with_a_cleared_font = Content::Notebook(SyncedNotebook {
+        settings: SyncedSettings::from_entries(vec![SyncedEntry {
+            setting: "font".to_owned(),
+            platform: String::new(),
+            value: None,
+            changed: Time::from_unix_millis(JOURNAL_CREATED),
+        }]),
+        ..journal
+    });
+    let bytes =
+        hex("03 00d0b305a2010000 07000000 4a6f75726e616c 0100 04 666f6e74 00 00d0b305a2010000 00");
+
+    assert_eq!(payload(&with_a_cleared_font), bytes);
+    assert_eq!(content_from_payload(id, &bytes), Ok(with_a_cleared_font));
+}
+
+#[test]
+fn settings_that_break_a_rule_of_their_entries_cannot_be_read() {
+    let font = "04 666f6e74 00 00d0b305a2010000 00";
+    let line_height = "0b 6c696e655f686569676874 00 00d0b305a2010000 00";
+    let broken = [
+        (
+            "in the wrong order",
+            format!("03 0200 {line_height} {font}"),
+        ),
+        ("one pair twice", format!("03 0200 {font} {font}")),
+        (
+            "a name of no bytes",
+            "03 0100 00 00 00d0b305a2010000 00".to_owned(),
+        ),
+        (
+            "a name of 65 bytes",
+            format!("03 0100 41 {} 00 00d0b305a2010000 00", "61".repeat(65)),
+        ),
+        (
+            "a name with a capital",
+            "03 0100 01 41 00 00d0b305a2010000 00".to_owned(),
+        ),
+        (
+            "a platform of 17 bytes",
+            format!("03 0100 01 61 11 {} 00d0b305a2010000 00", "61".repeat(17)),
+        ),
+        (
+            "a platform with a line",
+            "03 0100 01 61 01 5f 00d0b305a2010000 00".to_owned(),
+        ),
+        (
+            "a kind of value unknown",
+            "03 0100 01 61 00 00d0b305a2010000 03".to_owned(),
+        ),
+        (
+            "a text that is not UTF-8",
+            "03 0100 01 61 00 00d0b305a2010000 02 01000000 ff".to_owned(),
+        ),
+        ("an entry missing", format!("03 0200 {font}")),
+        ("bytes left over", format!("03 0100 {font} 00")),
+        ("in format 1", format!("01 0100 {font}")),
+    ];
+    for (what, bytes) in broken {
+        assert!(
+            matches!(
+                read_library_settings(&bytes),
+                Err(PayloadProblem::Unreadable(_))
+            ),
+            "{what}"
+        );
+    }
+}
+
+#[test]
+fn a_notebook_in_format_3_with_no_entry_cannot_be_read() {
+    let (id, _) = journal();
+    let bytes = hex("03 00d0b305a2010000 07000000 4a6f75726e616c 0000");
+
+    assert!(matches!(
+        content_from_payload(id, &bytes),
+        Err(PayloadProblem::Unreadable(_))
+    ));
 }
 
 fn written_note() -> (ContentId, Content) {
@@ -196,10 +322,10 @@ fn a_block_payload_that_breaks_a_rule_is_unreadable() {
 fn a_payload_of_a_newer_format_is_told_apart() {
     let (block, _) = hello_block();
     let mut bytes = hex(BLOCK_PAYLOAD);
-    bytes[0] = 3;
+    bytes[0] = 4;
     assert_eq!(
         content_from_payload(block, &bytes),
-        Err(PayloadProblem::NewerFormat(3))
+        Err(PayloadProblem::NewerFormat(4))
     );
 }
 
@@ -323,19 +449,42 @@ fn canonical_spans(text: &str, formats: &[u8]) -> Vec<Span> {
     spans
 }
 
-fn some_content() -> impl Strategy<Value = Content> {
-    let notebook = (
+fn some_settings(count: std::ops::Range<usize>) -> impl Strategy<Value = SyncedSettings> {
+    let some_value = proptest::option::of(prop_oneof![
+        any::<i64>().prop_map(SettingValue::Number),
+        "[a-zA-Z é漢,]{0,20}".prop_map(SettingValue::Text),
+    ]);
+    let some_entry = ("[a-z0-9_]{1,64}", "[a-z0-9]{0,16}", some_value, some_time()).prop_map(
+        |(setting, platform, value, changed)| SyncedEntry {
+            setting,
+            platform,
+            value,
+            changed,
+        },
+    );
+    proptest::collection::vec(some_entry, count).prop_map(SyncedSettings::from_entries)
+}
+
+fn some_notebook() -> impl Strategy<Value = Content> {
+    (
         some_id(),
         "[a-zA-Zé漢0-9]([a-zA-Z é漢0-9]{0,20}[a-zA-Zé0-9])?",
         some_time(),
+        some_settings(0..4),
     )
-        .prop_map(|(id, name, created)| {
-            Content::Notebook(NotebookToPut {
-                id: NotebookId::new(id),
-                name,
-                created,
+        .prop_map(|(id, name, created, settings)| {
+            Content::Notebook(SyncedNotebook {
+                notebook: NotebookToPut {
+                    id: NotebookId::new(id),
+                    name,
+                    created,
+                },
+                settings,
             })
-        });
+        })
+}
+
+fn some_content() -> impl Strategy<Value = Content> {
     let note = (
         (some_id(), some_id(), some_time(), some_time()),
         proptest::option::of(any::<i32>()),
@@ -382,14 +531,16 @@ fn some_content() -> impl Strategy<Value = Content> {
                 .expect("a block"),
             })
         });
-    prop_oneof![notebook, note, block]
+    let library_settings = some_settings(1..6).prop_map(Content::LibrarySettings);
+    prop_oneof![some_notebook(), note, block, library_settings]
 }
 
 const fn id_of(content: &Content) -> ContentId {
     match content {
-        Content::Notebook(notebook) => ContentId::Notebook(notebook.id),
+        Content::Notebook(notebook) => ContentId::Notebook(notebook.notebook.id),
         Content::Note(note) => ContentId::Note(note.id),
         Content::Block(note_block) => ContentId::Block(note_block.block.id()),
+        Content::LibrarySettings(_) => ContentId::LibrarySettings,
     }
 }
 

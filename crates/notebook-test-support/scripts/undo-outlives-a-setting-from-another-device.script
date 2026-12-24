@@ -1,0 +1,26 @@
+# A remote change of settings alone, the library's or a notebook's, cuts nothing out of the undo history: Undo still
+# takes back the typing, and Redo makes it again.
+devices A B
+notebook "Journal"
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-01-01 12:00:00
+on B: setting font "system" changed at 2025-12-30 09:00:00
+on B: setting line_height of notebook "Journal" 20000 changed at 2025-12-30 09:00:00
+
+on A: refresh
+on B: refresh
+on A: type " and jam"
+on A: wait 800 ms
+sync B
+sync A
+on A: expect setting font "system"
+on A: expect setting line_height 20000
+on A: press keys for undo
+on A: expect note 1 blocks body "Milk"
+on A: press keys for redo
+on A: expect note 1 blocks body "Milk and jam"
+on A: refresh
+on A: wait 800 ms

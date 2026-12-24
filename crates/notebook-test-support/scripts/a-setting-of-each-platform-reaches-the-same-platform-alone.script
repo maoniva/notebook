@@ -1,0 +1,30 @@
+# The font weight's reach is each platform: set on one iPhone, it is in effect on the other and leaves the Mac's
+# alone, which stores it all the same and passes it on. The Mac's own value stays the Mac's.
+devices Phone Mac Tablet
+note
+  body "Milk"
+host ios
+host of Mac macos desktop signed for the keychain
+app area 390 by 844
+app area of Mac 1200 by 800
+app area of Tablet 820 by 1180
+launched at 2026-01-01 12:00:00
+on Phone: setting font_weight 300 changed at 2025-12-30 09:00:00
+on Mac: setting font_weight 350 changed at 2025-12-30 08:00:00
+
+on Phone: refresh
+on Mac: refresh
+on Tablet: refresh
+on Phone: expect setting font_weight 300
+on Tablet: expect setting font_weight 400
+sync Phone
+sync Mac
+sync Tablet
+on Tablet: expect setting font_weight 300
+on Mac: expect setting font_weight 350
+on Tablet: expect synced settings library: font_weight on ios 300 at 2025-12-30 09:00:00.000, font_weight on macos 350 at 2025-12-30 08:00:00.000
+on Mac: expect synced settings library: font_weight on ios 300 at 2025-12-30 09:00:00.000, font_weight on macos 350 at 2025-12-30 08:00:00.000
+on Mac: refresh
+on Tablet: refresh
+sync all
+expect every library holds the same rows

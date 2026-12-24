@@ -204,6 +204,13 @@ impl Settings {
         self.synced.insert(holder, entries);
     }
 
+    /// Drops every value of a holder, settled or not, as a deleted notebook's rows go with it.
+    pub fn drop_values_of(&mut self, holder: SettingsHolder) {
+        self.synced.remove(&holder);
+        self.device.remove(&holder);
+        self.unsettled.retain(|(held, _), _| *held != holder);
+    }
+
     fn value_in_effect(&self, notebook: Option<NotebookId>, setting: &Setting) -> SettingValue {
         let notebook_value = notebook
             .and_then(|notebook| self.holder_value(SettingsHolder::Notebook(notebook), setting));

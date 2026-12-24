@@ -27,6 +27,7 @@
 //!   A script's `library file` line opens a copy of a saved file of an earlier version, from the tests of
 //!   `notebook-store-sqlite`.
 //! - Storage for an app under test: [`start_storage_that_answers_at_once`].
+//! - A remote change with no sync engine behind it: [`NoReceipt`] as its receipt.
 //! - A folder for a test's files: [`ScratchFolder`], under [`worktree_scratch_folder`].
 //! - A script run from Rust: [`run_script`] and [`assert_script_file_passes`]; what a frame drew: [`drawn_items`].
 
@@ -37,6 +38,7 @@ mod generate_command;
 mod generated_library;
 mod generated_runs_command;
 mod library_rows;
+mod no_receipt;
 mod note_list_times;
 mod notebook_switching_times;
 mod pulling_times;
@@ -71,6 +73,7 @@ pub use generated_library::{
 };
 pub use generated_runs_command::run_generated_runs;
 pub use library_rows::LibraryRows;
+pub use no_receipt::NoReceipt;
 pub use note_list_times::time_note_list;
 pub use notebook_switching_times::time_notebook_switching;
 pub use pulling_times::time_saving_while_pulling;

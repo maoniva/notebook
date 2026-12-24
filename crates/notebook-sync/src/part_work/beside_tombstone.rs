@@ -26,7 +26,7 @@ pub fn queue_beside_tombstone(
                 .filter(|_| blocks.len() == room as usize);
             beside.extend(blocks.into_iter().map(|(block, _)| block));
         }
-        Some(Content::Notebook(_)) | None => {}
+        Some(Content::Notebook(_) | Content::LibrarySettings(_)) | None => {}
     }
     let mut queued = Vec::new();
     for id in beside {

@@ -142,6 +142,7 @@ impl NotebookShell {
             changed_notes: &taken.changed_notes,
         };
         self.lay_out_change(&laid_out, |library, _| library.apply_remote(&taken, kept));
+        self.follow_changed_settings(self.place_to_keep());
         let notes = self.notes();
         let still_held = notes.iter().find(|note| Some(note.id) == note_shown);
         let shown = still_held.or_else(|| notes.first()).map(|note| note.id);

@@ -1,0 +1,28 @@
+# Two devices set the same settings at different times. The later value is in effect on both, the font's from the
+# device that syncs first and the line height's from the one that syncs last, and each setting's by its own time.
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-01-01 12:00:00
+on A: setting font "system" changed at 2025-12-30 09:00:00
+on A: setting line_height 14000 changed at 2025-12-30 07:00:00
+on B: setting font "eb_garamond" changed at 2025-12-30 08:00:00
+on B: setting line_height 20000 changed at 2025-12-30 10:00:00
+
+on A: refresh
+on B: refresh
+sync A
+sync B
+on B: expect setting font "system"
+on B: expect setting line_height 20000
+on A: expect setting line_height 14000
+sync A
+on A: expect setting font "system"
+on A: expect setting line_height 20000
+on A: expect synced settings library: font "system" at 2025-12-30 09:00:00.000, line_height 20000 at 2025-12-30 10:00:00.000
+on A: refresh
+on B: refresh
+sync all
+expect every library holds the same rows

@@ -4,12 +4,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use notebook_model::{Block, BlockId, NoteBlock};
 use notebook_store::{
-    Content, ContentId, PartTransaction, PartWork, PartWorkSender, RemoteChange,
-    RemoteChangeReceipt, RemoteItem, StoreError, StoredContent,
+    Content, ContentId, PartTransaction, PartWork, PartWorkSender, RemoteChange, RemoteItem,
+    StoreError, StoredContent,
 };
 use notebook_sync_contract::{
     EngineWake, RemoteChangeNumber, SyncEngine, SyncEngineEnded, SyncEngineLink, ToApp, ToEngine,
 };
+
+use crate::NoReceipt;
 
 /// A sync engine the script plays, with no engine and no server behind it: it sends the app what the script's steps
 /// say, each remote change read from the library file as another device would have read it, and takes every message
@@ -144,17 +146,5 @@ impl PartWork for ReadContent {
             stored.ok_or_else(|| StoreError::BadRow("the read did not run".to_owned()))
         });
         let _sent_unless_the_step_stopped_waiting = answer.send(read);
-    }
-}
-
-struct NoReceipt;
-
-impl RemoteChangeReceipt for NoReceipt {
-    fn run(
-        &mut self,
-        _transaction: &mut PartTransaction<'_>,
-        _written: &[ContentId],
-    ) -> Result<(), StoreError> {
-        Ok(())
     }
 }

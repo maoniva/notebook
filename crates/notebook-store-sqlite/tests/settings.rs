@@ -1,47 +1,15 @@
-use std::path::Path;
-
 use notebook_model::{
     DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, NotebookId, SettingValue,
-    SettingWrites, SettingsHolder, StoredSettings, SyncedEntry, SyncedSettingRow, Time,
+    SettingWrites, SettingsHolder, StoredSettings, SyncedSettings,
 };
-use notebook_store::{ChangeNumber, ContentId, Save, StorageAnswer, StorageRequest};
-use rusqlite::Connection;
+use notebook_store::{
+    ChangeNumber, Content, ContentId, Save, StorageAnswer, StorageRequest, SyncedNotebook,
+};
 
 use crate::support::{
-    Asker, CREATED, fixed_id, new_library, notebook_id, notebook_save, read_settings,
+    Asker, fixed_id, library_with_a_notebook, notebook_id, notebook_to_put, queued, read_settings,
+    save_settings, synced, synced_writes,
 };
-
-const LIBRARY_SETTINGS_KIND: i64 = 3;
-const NOTEBOOK_KIND: i64 = 0;
-
-fn save_settings(asker: &mut Asker, settings: SettingWrites) {
-    let save = Save {
-        settings,
-        ..Save::default()
-    };
-    assert_eq!(
-        asker.ask(StorageRequest::Save(Box::new(save))),
-        Ok(StorageAnswer::Saved)
-    );
-}
-
-fn synced(
-    holder: SettingsHolder,
-    setting: &str,
-    platform: &str,
-    value: Option<i64>,
-    changed: i64,
-) -> SyncedSettingRow {
-    SyncedSettingRow {
-        holder,
-        entry: SyncedEntry {
-            setting: setting.to_owned(),
-            platform: platform.to_owned(),
-            value: value.map(SettingValue::Number),
-            changed: Time::from_unix_millis(CREATED + changed),
-        },
-    }
-}
 
 fn device(holder: SettingsHolder, setting: &str, value: SettingValue) -> DeviceSettingRow {
     DeviceSettingRow {
@@ -49,41 +17,6 @@ fn device(holder: SettingsHolder, setting: &str, value: SettingValue) -> DeviceS
         setting: setting.to_owned(),
         value,
     }
-}
-
-fn synced_writes(rows: Vec<SyncedSettingRow>) -> SettingWrites {
-    SettingWrites {
-        synced: rows,
-        ..SettingWrites::default()
-    }
-}
-
-pub fn queue_rows_by_kind_id_and_number(path: &Path) -> Vec<(i64, Vec<u8>, i64)> {
-    let connection = Connection::open(path).expect("the file opens");
-    let mut statement = connection
-        .prepare(
-            "SELECT content_kind, id, change_number FROM unsynced_changes ORDER BY change_number",
-        )
-        .expect("prepared");
-    statement
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
-        .expect("read")
-        .collect::<Result<_, _>>()
-        .expect("rows")
-}
-
-fn notebook_bytes(notebook: NotebookId) -> Vec<u8> {
-    notebook.id().to_bytes().to_vec()
-}
-
-fn library_with_a_notebook() -> (crate::support::ScratchLibrary, Asker) {
-    let path = new_library();
-    let mut asker = Asker::open(&path);
-    assert_eq!(
-        asker.ask(StorageRequest::Save(Box::new(notebook_save(0, 0)))),
-        Ok(StorageAnswer::Saved)
-    );
-    (path, asker)
 }
 
 #[test]
@@ -259,8 +192,8 @@ fn a_device_value_removed_and_a_setting_no_longer_kept_read_as_none() {
 
 #[test]
 fn a_synced_library_value_queues_the_librarys_settings_and_a_notebooks_queues_its_notebook() {
-    let (path, mut asker) = library_with_a_notebook();
-    let before = queue_rows_by_kind_id_and_number(&path);
+    let (_path, mut asker) = library_with_a_notebook();
+    let before = queued(&asker);
     save_settings(
         &mut asker,
         synced_writes(vec![synced(
@@ -291,30 +224,30 @@ fn a_synced_library_value_queues_the_librarys_settings_and_a_notebooks_queues_it
             3,
         )]),
     );
-    assert_eq!(before, [(NOTEBOOK_KIND, notebook_bytes(notebook_id()), 1)]);
+    assert_eq!(before, [(ContentId::Notebook(notebook_id()), 1)]);
     assert_eq!(
-        queue_rows_by_kind_id_and_number(&path),
+        queued(&asker),
         [
-            (NOTEBOOK_KIND, notebook_bytes(notebook_id()), 3),
-            (LIBRARY_SETTINGS_KIND, vec![0; 16], 4),
+            (ContentId::Notebook(notebook_id()), 3),
+            (ContentId::LibrarySettings, 4),
         ]
     );
 }
 
 #[test]
 fn a_synced_value_put_again_unchanged_queues_nothing() {
-    let (path, mut asker) = library_with_a_notebook();
+    let (_path, mut asker) = library_with_a_notebook();
     let row = synced(SettingsHolder::Library, "line_height", "", Some(12_500), 1);
     save_settings(&mut asker, synced_writes(vec![row.clone()]));
-    let before = queue_rows_by_kind_id_and_number(&path);
+    let before = queued(&asker);
     save_settings(&mut asker, synced_writes(vec![row]));
-    assert_eq!(queue_rows_by_kind_id_and_number(&path), before);
+    assert_eq!(queued(&asker), before);
 }
 
 #[test]
 fn a_device_value_and_a_kept_setting_queue_nothing() {
-    let (path, mut asker) = library_with_a_notebook();
-    let before = queue_rows_by_kind_id_and_number(&path);
+    let (_path, mut asker) = library_with_a_notebook();
+    let before = queued(&asker);
     save_settings(
         &mut asker,
         SettingWrites {
@@ -337,7 +270,7 @@ fn a_device_value_and_a_kept_setting_queue_nothing() {
             ..SettingWrites::default()
         },
     );
-    assert_eq!(queue_rows_by_kind_id_and_number(&path), before);
+    assert_eq!(queued(&asker), before);
 }
 
 #[test]
@@ -396,24 +329,91 @@ fn a_value_of_a_notebook_the_file_does_not_hold_is_not_written() {
 }
 
 #[test]
-fn reading_the_change_queue_passes_over_the_librarys_settings() {
+fn the_change_queue_gives_each_holder_with_every_synced_value_it_holds_and_no_device_value() {
     let (_path, mut asker) = library_with_a_notebook();
+    let notebook = SettingsHolder::Notebook(notebook_id());
+    let of_the_library = [
+        synced(SettingsHolder::Library, "a_later_setting", "", Some(3), 1),
+        synced(SettingsHolder::Library, "font_weight", "ios", None, 2),
+    ];
+    let of_the_notebook = synced(notebook, "text_size", "", Some(24), 3);
+    save_settings(
+        &mut asker,
+        SettingWrites {
+            synced: [&of_the_library[..], std::slice::from_ref(&of_the_notebook)].concat(),
+            device: vec![DeviceSettingWrite::Put(device(
+                SettingsHolder::Library,
+                "text_size",
+                SettingValue::Number(19),
+            ))],
+            ..SettingWrites::default()
+        },
+    );
+
+    let queued = asker
+        .in_part_work(|transaction| transaction.read_change_queue(ChangeNumber(0), 100))
+        .expect("the change queue is read")
+        .into_iter()
+        .map(|change| change.content)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        queued,
+        [
+            Some(Content::LibrarySettings(SyncedSettings::from_entries(
+                of_the_library.map(|row| row.entry).to_vec()
+            ))),
+            Some(Content::Notebook(SyncedNotebook {
+                notebook: notebook_to_put(),
+                settings: SyncedSettings::from_entries(vec![of_the_notebook.entry]),
+            })),
+        ]
+    );
+}
+
+#[test]
+fn queuing_everything_queues_the_librarys_settings_only_once_it_holds_a_synced_value() {
+    let (_path, mut asker) = library_with_a_notebook();
+    let queue_everything = |asker: &Asker| {
+        asker
+            .in_part_work(|transaction| {
+                transaction.queue_everything()?;
+                Ok(())
+            })
+            .expect("everything is queued");
+        queued(asker)
+    };
+    assert_eq!(
+        queue_everything(&asker),
+        [(ContentId::Notebook(notebook_id()), 2)]
+    );
+
     save_settings(
         &mut asker,
         synced_writes(vec![synced(SettingsHolder::Library, "font", "", None, 1)]),
     );
-    let read = asker
-        .in_part_work(|transaction| transaction.read_change_queue(ChangeNumber(0), 100))
-        .expect("the change queue is read")
-        .into_iter()
-        .map(|change| (change.id, change.change_number.0))
-        .collect::<Vec<_>>();
-    assert_eq!(read, [(ContentId::Notebook(notebook_id()), 1)]);
+    assert_eq!(
+        queue_everything(&asker),
+        [
+            (ContentId::Notebook(notebook_id()), 4),
+            (ContentId::LibrarySettings, 5),
+        ]
+    );
+    save_settings(
+        &mut asker,
+        synced_writes(vec![synced(SettingsHolder::Library, "font", "", None, 2)]),
+    );
+    assert_eq!(
+        queued(&asker),
+        [
+            (ContentId::Notebook(notebook_id()), 4),
+            (ContentId::LibrarySettings, 6),
+        ]
+    );
 }
 
 #[test]
 fn a_notebooks_synced_value_changed_again_queues_its_notebook_again() {
-    let (path, mut asker) = library_with_a_notebook();
+    let (_path, mut asker) = library_with_a_notebook();
     let notebook = SettingsHolder::Notebook(notebook_id());
     save_settings(
         &mut asker,
@@ -423,8 +423,5 @@ fn a_notebooks_synced_value_changed_again_queues_its_notebook_again() {
         &mut asker,
         synced_writes(vec![synced(notebook, "font", "", Some(2), 2)]),
     );
-    assert_eq!(
-        queue_rows_by_kind_id_and_number(&path),
-        [(NOTEBOOK_KIND, notebook_bytes(notebook_id()), 3)]
-    );
+    assert_eq!(queued(&asker), [(ContentId::Notebook(notebook_id()), 3)]);
 }

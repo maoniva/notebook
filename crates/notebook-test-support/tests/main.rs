@@ -24,6 +24,7 @@ mod stored_images;
 mod support;
 mod unchanged_frames;
 mod unknown_options;
+mod unsaved_settings_meeting_a_remote_change;
 
 mod scripts {
     include!(concat!(env!("OUT_DIR"), "/scripts.rs"));

@@ -1,11 +1,13 @@
 use notebook_store::{ContentId, StoreError, Value};
 
 pub(super) fn kind_and_id(content: ContentId) -> (i64, Value) {
-    match content {
-        ContentId::Notebook(notebook) => (0, Value::Bytes(notebook.id().to_bytes().to_vec())),
-        ContentId::Note(note) => (1, Value::Bytes(note.id().to_bytes().to_vec())),
-        ContentId::Block(block) => (2, Value::Bytes(block.id().to_bytes().to_vec())),
-    }
+    let kind = match content {
+        ContentId::Notebook(_) => 0,
+        ContentId::Note(_) => 1,
+        ContentId::Block(_) => 2,
+        ContentId::LibrarySettings => 3,
+    };
+    (kind, Value::Bytes(content.id().to_bytes().to_vec()))
 }
 
 pub(super) fn integer(value: &Value, table: &str) -> Result<i64, StoreError> {

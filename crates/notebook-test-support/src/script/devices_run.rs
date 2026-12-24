@@ -20,7 +20,7 @@ pub(in crate::script) struct DevicesRun {
     libraries_seen: Vec<LibraryId>,
 }
 
-/// Runs `steps` on the scene's devices under the host of `place`: the first device holds the scene's library, starts
+/// Runs `steps` on the scene's devices, each under its own host or else the one of `place`: the first device holds the scene's library, starts
 /// a library and pushes it, and each other, whose key store holds the first one's library key, joins it and pulls
 /// it into a library file of its own, before its app launches. Devices that start apart each hold the scene's
 /// library and a key store of their own, and sync nothing before their apps launch.
@@ -86,12 +86,20 @@ impl DevicesRun {
                 holds_the_library_first: index == 0,
                 apart: scene.devices_apart,
             };
-            let run = ScriptRun::start_device(scene, place, open_host, Some(device))?.ok_or_else(
-                || Failure {
-                    line,
-                    message: "a script of several devices runs only on the test host".to_owned(),
-                },
-            )?;
+            let own_place = RunPlace {
+                host: scene.host_of_device(name, place.host),
+                ..place
+            };
+            let run = ScriptRun::start_device(
+                &scene.of_device(name),
+                own_place,
+                open_host,
+                Some(device),
+            )?
+            .ok_or_else(|| Failure {
+                line,
+                message: "a script of several devices runs only on the test host".to_owned(),
+            })?;
             devices.push((name.clone(), run));
         }
         let mut run = Self {

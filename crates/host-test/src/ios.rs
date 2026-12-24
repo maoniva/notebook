@@ -35,6 +35,7 @@ pub fn ios_state(size: Size) -> HostState {
             covered_top: host_contract::CoveredTop::TextOnly,
             secrets: host_contract::Secrets::Shared,
             window_growth: host_contract::WindowGrowth::Never,
+            settings_platform: "ios",
         },
         preferences: Preferences {
             appearance: Appearance::Light,

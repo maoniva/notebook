@@ -6,7 +6,7 @@ use notebook_store::{
 
 use crate::support::{
     Asker, CREATED, ENVIRONMENT, fixed_id, new_library, note_blocks, note_to_put, notebook_id,
-    notebook_save,
+    notebook_save, without_settings,
 };
 
 fn other_notebook(number: u32) -> NotebookId {
@@ -280,10 +280,10 @@ fn renaming_a_notebook_keeps_the_time_it_was_made() {
         .expect("read");
     assert_eq!(
         stored.content,
-        Some(Content::Notebook(NotebookToPut {
+        Some(Content::Notebook(without_settings(NotebookToPut {
             id: other_notebook(2),
             name: "Accounts".to_owned(),
             created: Time::from_unix_millis(CREATED),
-        }))
+        })))
     );
 }
