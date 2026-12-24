@@ -37,7 +37,7 @@ pub fn read_into_range(
     read.unwrap_or_else(|| default_value(setting, body_text_size))
 }
 
-pub fn pattern_read_into_range(pattern: &str) -> DatePattern {
+pub fn date_pattern_in_range(pattern: &str) -> DatePattern {
     DatePattern::read(pattern).expect("a date pattern is read into range as one that reads")
 }
 

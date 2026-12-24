@@ -117,6 +117,8 @@ fn a_pattern_reads_up_to_64_bytes() {
 #[test]
 fn a_pattern_with_a_line_break_does_not_read_in_quotes_or_outside() {
     for pattern in [
+        "\nd",
+        "d\n",
         "d\nMMMM",
         "d\rMMMM",
         "d\u{b}MMMM",

@@ -20,6 +20,7 @@ const CODES: [(&str, DateCode); 10] = [
 ///
 /// Its codes are `EEEE`, `EEE`, `d`, `dd`, `MMMM`, `MMM`, `MM`, `M`, `yy` and `yyyy`. Words go in single quotes, two
 /// single quotes are one, and any other character that is no letter and no line break stands for itself.
+/// Two patterns are equal when their texts are, not when they write the same words.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct DatePattern {
     text: String,
