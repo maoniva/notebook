@@ -16,7 +16,8 @@ use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::list::{ListParts, RowSource, RowSwipeParts, RowsParts};
 use crate::view_tree::sent::{Sent, SentMap};
 use crate::view_tree::view::{
-    Drag, OnKey, OnPointer, OnSecondaryPress, Opening, ShownWhen, View, ViewMotion, ViewPressParts,
+    Drag, OnKey, OnPointer, OnSecondaryPress, OverlayOpening, ShownWhen, View, ViewMotion,
+    ViewPressParts,
 };
 use crate::view_tree::views_seen::{FocusRequest, ViewsSeen};
 
@@ -274,7 +275,7 @@ impl<B: 'static> View<B> {
                 .shown_when
                 .map(|shown_when| shown_when_across(shown_when, map)),
             overlays: (self.overlays.into_iter())
-                .map(|overlay| opening_across(overlay, map))
+                .map(|overlay| overlay_opening_across(overlay, map))
                 .collect(),
             layer: self.layer,
             layer_while: self.layer_while,
@@ -357,8 +358,11 @@ fn shown_when_across<B: 'static, A: 'static>(
     }
 }
 
-fn opening_across<B: 'static, A: 'static>(opening: Opening<B>, map: &SentMap<B, A>) -> Opening<A> {
-    Opening {
+fn overlay_opening_across<B: 'static, A: 'static>(
+    opening: OverlayOpening<B>,
+    map: &SentMap<B, A>,
+) -> OverlayOpening<A> {
+    OverlayOpening {
         shown_when: shown_when_across(opening.shown_when, map),
         close: opening.close.map(|close| map.sent(close)),
     }

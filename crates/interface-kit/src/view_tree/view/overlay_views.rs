@@ -17,9 +17,9 @@ pub struct ShownWhen<A> {
     pub set_up: Box<dyn Fn() -> View<A>>,
 }
 
-/// An overlay a view opens: the component it shows while a value is true, and what the kit sends to close it, which an
-/// overlay of views names and a menu, a dialog or a calendar does by itself.
-pub struct Opening<A> {
+/// An overlay a view opens: the component it shows while a value is true, and what the kit sends to close it, which only
+/// one opened by [`View::overlay_of_views`] names.
+pub struct OverlayOpening<A> {
     pub shown_when: ShownWhen<A>,
     pub close: Option<Sent<A>>,
 }
@@ -54,7 +54,7 @@ impl<A> View<A> {
     where
         A: 'static,
     {
-        self.overlays.push(Opening {
+        self.overlays.push(OverlayOpening {
             shown_when: overlay_shown_when(shown, name, props, set_up),
             close: None,
         });
@@ -77,7 +77,7 @@ impl<A> View<A> {
     where
         A: 'static,
     {
-        self.overlays.push(Opening {
+        self.overlays.push(OverlayOpening {
             shown_when: overlay_shown_when(shown, name, props, overlay.set_up),
             close: Some(Sent::Action(overlay.close)),
         });

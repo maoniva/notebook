@@ -196,41 +196,43 @@ own result. It holds exactly what its view shows.
   of its own over the whole app area, drawn in a group of its own above everything (`LayerKind::Overlay`), described
   after the tree inside the control its opener is described in, and its leaves are told to close once `shown` turns
   false; it is dropped once they are still. A view may own several overlays, such as a button's menu and the dialog one
-  of its items opens; of those open, the last in the order the view declares them lies on top and is offered
-  events. The kit offers a one-leaf overlay's leaf, such as a menu's, a dialog's or a calendar's, pointers,
-  keys, scrolls, text commands and the platform's edit menu and paste control; any other event, such as a menu bar item
-  chosen, a drag of the platform's selection handles or the keyboard's caret floating, goes past it to what is under it
+  of its items opens; of those open, the last in the order the view declares them lies on top and is offered events. The
+  kit offers a one-leaf overlay's leaf, such as a menu's, a dialog's or a calendar's, pointers, keys, scrolls, text
+  commands and the platform's edit menu and paste control; any other event, such as a menu bar item chosen, a drag of
+  the platform's selection handles or the keyboard's caret floating, goes past it to what is under it
   (`docs/not-yet.md`). An overlay whose own view is not a leaf is an overlay of views (#757): while it is the topmost
   open one, a pointer or a scroll at a point where one of its views lies goes to its views by the rules the views of the
   tree follow, hit by place, followed for hovering, held while pressed and scrolled by its scroll views, and one
-  anywhere else goes to the tree as before. Its views lie over the tree's: where they lie, no row of the tree is hovered
-  or held, no panes take a finger and a scroll no view of the overlay takes is taken by nothing. Its scroll views are
-  offered the events about the app and the host's scrollers beside the tree's, and moved on and drained with them, and a
-  finger one of them follows stays its own when it leaves the overlay's views. A press on a view of it that is a drag
-  handle starts its drag, which is followed and let go as one in the tree is, while a handle of the tree under it is
-  not looked for (#758). While it is the topmost open one, Tab and Shift-Tab move the kit's focus among its described
-  views alone, in their order and going round, a key goes first to its focused view and the views around it there, so
-  Space or Return presses a focused button of it, and what none of them takes goes to the tree as before; the ring is
-  drawn on its focused view (#781). A press on a view of it that takes the focus, such as a text field, focuses it,
-  with no ring, while a press on a button of it leaves the focus where it was. While a leaf of it that holds a text
-  input document has the focus, wherever it lies among the views, the kit lends the host that document and offers it
-  the platform's events first; a text command goes first to the overlay's focused leaf, or to the leaves inside its
-  focused view, as in the tree. What they do not take goes to the tree as before (#796). `overlay_of_views`, beside `overlay`, opens
-  one with the action that closes it, since the app owns the value that shows it (#782): Escape that none of the topmost
-  one's views takes, and a primary press at a point where none of its views lies, send that action, before the tree is
-  offered either, so the press reaches nothing under it; one opened by `overlay` names no such action, and both go to
-  the tree. However an overlay of views closes, by those, by the app's own value or with its opener, the focus goes from
-  its view back to the opener's control, or the nearest described view's around the opener, with the ring drawn there if
-  it was drawn, and to the control focused at start, or the main one, when that control may not have it. A focus that was
-  never moved into the overlay stays where it is. The ring leaves the closing overlay's views at once, while they still
-  go away. A menu or a calendar passes on what it does
-  not take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A
-  dialog is modal: of the events it is offered, it hands back to the host only a key that types text, for the host's
-  text input, and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the
-  control it names; a view that describes itself, such as the info sidebar's Note Actions button since #565, has its
-  overlays described inside its own control. While an overlay
-  takes the pointer, the views under it still follow where the pointer is for hovering. An overlay opened inside
-  another overlay is not laid out (`docs/not-yet.md`).
+  anywhere else goes to the tree as before, but for a primary press outside one that names its closing action. Its views
+  lie over the tree's: where they lie, no row of the tree is hovered or held, no panes take a finger and a scroll no
+  view of the overlay takes is taken by nothing. Its scroll views are offered the events about the app and the host's
+  scrollers beside the tree's, and moved on and drained with them, and a finger one of them follows stays its own when
+  it leaves the overlay's views. A press on a view of it that is a drag handle starts its drag, which is followed and
+  let go as one in the tree is, while a handle of the tree under it is not looked for (#758). While it is the topmost
+  open one, Tab and Shift-Tab move the kit's focus among its described views alone, in their order and going round, a
+  key goes first to its focused view and the views around it there, so Space or Return presses a focused button of it,
+  and what none of them takes goes to the tree as before; the ring is drawn on its focused view (#781). A press on a
+  view of it that takes the focus, such as a text field, focuses it, with no ring, while a press on a button of it
+  leaves the focus where it was. While a leaf of it that holds a text input document has the focus, wherever it lies
+  among the views, the kit lends the host that document and offers it the platform's events first; a text command goes
+  first to the overlay's focused leaf, or to the leaves inside its focused view, as in the tree. What they do not take
+  goes to the tree as before (#796), but for Escape where the overlay names its closing action. `overlay_of_views`,
+  beside `overlay`, opens one with the action that closes it, since the app owns the value that shows it (#782): Escape
+  that none of the topmost one's views takes, and a primary press at a point where none of its views lies, send that
+  action, before the tree is offered either, so the press reaches nothing under it; one opened by `overlay` names no
+  such action, and both go to the tree. However an overlay of views closes, by those, by the app's own value or with its
+  opener, the focus goes from its view back to the opener's control, or the nearest described view's around the opener,
+  with the ring drawn there if it was drawn, and to the control focused at start, or the main one, when Tab does not
+  stop on that control, such as a group's. Escape held down closes one overlay alone: its repeats close no other and
+  leave the focus on the opener. A focus that was never moved into the overlay stays where it is. The ring leaves the
+  closing overlay's views at once, while they still go away; it stays on a view of an overlay that another overlay
+  opened over, where the focus still is, as on a view of the page. A menu or a calendar passes on what it does not take,
+  such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A dialog is
+  modal: of the events it is offered, it hands back to the host only a key that types text, for the host's text input,
+  and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the control it
+  names; a view that describes itself, such as the info sidebar's Note Actions button since #565, has its overlays
+  described inside its own control. While an overlay takes the pointer, the views under it still follow where the
+  pointer is for hovering. An overlay opened inside another overlay is not laid out (`docs/not-yet.md`).
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
   dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
@@ -594,12 +596,13 @@ shrinks, and a child alone on a line that is still too long shrinks as its `shri
   describes a control then, such as one shown only once the app's data loads, the first one described gets it
   after the event or frame in which it is first described, if the focus is on the main control then, however it got back
   there; a warm-up starts nothing (#536). The host's text input follows, and the leaves that follow the views are told
-  where the focus is. Escape that no view takes, a focused control that is gone or disabled when the next key comes,
-  and `FocusRequest::BackToStart` share one rule (`KeyboardFocus::go_back_to_start`, #534): the focus goes back to the
-  view focused at start while it is described and not disabled, and to the main control otherwise, Escape from the
-  main control too, so in the notebook the notebook view gets it back after Escape on a sidebar's control. Escape
-  leaves whether the focus is drawn as it was, and Escape while the focus is already where it would go back to is not
-  taken, so it goes on to `other_events`. An app with no view focused at start goes back to the main control. A dialog
+  where the focus is. Escape that no view takes and that closes no overlay of views, a focused control that is gone or
+  disabled when the next key comes, and `FocusRequest::BackToStart` share one rule (`KeyboardFocus::go_back_to_start`,
+  #534): the focus goes back to the view focused at start while it is described and not disabled, and to the main
+  control otherwise, Escape from the main control too, so in the notebook the notebook view gets it back after Escape on
+  a sidebar's control. Escape leaves whether the focus is drawn as it was, and Escape while the focus is already where
+  it would go back to is not taken, so it goes on to `other_events`. An app with no view focused at start goes back to
+  the main control. A dialog
   still gives the focus back to where it was when it opened. A control inside a text field, such as its clear button,
   is no stop of the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the
   focus, unless a leaf inside it took it ("Leaves"). A press of the primary button stops drawing the focus, and when
@@ -919,7 +922,8 @@ either.
 | Tab, Shift+Tab | The focus is on any control but the `TextArea` | The next or the previous stop, going round from the last to the first. A focused control that nothing describes, such as the view tree's root, the focus's main control, is not the `TextArea`, so Tab moves from it; with no stop at all Tab is not taken, and goes on to the app (#328). |
 | Ctrl+Tab, Ctrl+Shift+Tab | Anywhere | The same, also out of the `TextArea`, where Tab indents. `NSTextView` and GTK's text view both leave a text view with these keys. |
 | Escape | A leaf that holds the pointer asks for it, as a slider being dragged does | That leaf takes it, wherever the focus is |
-| Escape | The focus is on a control that does not take Escape itself | The focus returns to the control it started on while that may have it, and to the main control otherwise (#534), also from the main control |
+| Escape | The topmost open overlay is one of views that names its closing action, and none of its views takes Escape | The overlay closes, and a focus on one of its views goes back to its opener (#782) |
+| Escape, not repeated | The focus is on a control that does not take Escape itself, and no such overlay is open | The focus returns to the control it started on while that may have it, and to the main control otherwise (#534), also from the main control |
 | Left, Right | A `Group` | The control before or after, stopping at the ends; from the group itself, its first or its last (#132) |
 | Return, Space | A `Button`, a `MenuButton`, a `Segment` | Presses it. Space is not pressed again by a key's repeat. |
 | Down, Up | A `MenuButton` | Opens its menu with the first item highlighted |

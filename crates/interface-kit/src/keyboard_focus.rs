@@ -46,7 +46,7 @@ impl FocusKey {
             Key::Named(NamedKey::ArrowRight) if key.modifiers == Modifiers::NONE => {
                 Some(Self::WithinGroup { backward: false })
             }
-            Key::Named(NamedKey::Escape) => Some(Self::BackToStart),
+            Key::Named(NamedKey::Escape) if !key.repeat => Some(Self::BackToStart),
             _ => None,
         }
     }
@@ -55,11 +55,12 @@ impl FocusKey {
 /// Which one control has the keyboard's focus: where typed text and the keys that are not shortcuts go.
 ///
 /// The focus starts on the main control, the one that takes typing when nothing else does, or on the control the app
-/// starts it on, which may come later while the focus is still on the main control. Tab and Shift+Tab move it from stop to stop among the controls described, in their order and going
-/// round, except out of a text area, where Tab is the text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead; a
-/// control inside a text field, such as its clear button, is no stop. Escape, and a focused control that is gone or
-/// disabled, give it back to the control it started on while that may have it, and to the main control otherwise. It is
-/// drawn only after a key moved it, until the pointer next presses.
+/// starts it on, which may come later while the focus is still on the main control. Tab and Shift+Tab move it from stop
+/// to stop among the controls described, in their order and going round, except out of a text area, where Tab is the
+/// text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead; a control inside a text field, such as its clear button,
+/// is no stop. Escape, but for its repeats while held, and a focused control that is gone or disabled, give it back to
+/// the control it started on while that may have it, and to the main control otherwise. It is drawn only after a key
+/// moved it, until the pointer next presses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyboardFocus {
     main: ControlId,
@@ -156,6 +157,15 @@ impl KeyboardFocus {
 
     pub(crate) fn moves_among_stops(key: &KeyEvent) -> bool {
         matches!(FocusKey::of(key), Some(FocusKey::AmongStops { .. }))
+    }
+
+    pub(crate) fn takes_keys_among(control: ControlId, controls: &ControlDescriptions) -> bool {
+        let all = controls.as_slice();
+        all.iter()
+            .find(|description| description.id == control)
+            .is_some_and(|description| {
+                is_stop(description) || is_group_of_buttons(description, all)
+            })
     }
 
     pub(crate) fn may_be_in_an_overlay(&self, control: ControlId) -> bool {

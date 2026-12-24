@@ -56,7 +56,7 @@ use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
 pub use laying_out::{HostStateSeen, ParentPlace, compute_layout};
 use overlays::NodeOverlay;
-pub use overlays::OverlayHoldingFocus;
+pub use overlays::OverlayWithFocus;
 use reach::NodeReach;
 pub use rows::NodeList;
 use rows::NodeRows;

@@ -2,15 +2,21 @@ use host_contract::{
     HostEvent, HostEventKind, Key, KeyEvent, KeyState, NamedKey, PointerButton, PointerPhase,
 };
 
-use crate::keyboard_focus::FocusCause;
+use crate::describing::DescribedControls;
+use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::node::OverlayHoldingFocus;
+use crate::view_tree::node::OverlayWithFocus;
+use crate::view_tree::sent::Sent;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn close_overlay_of_views_by_escape(&mut self, key: &KeyEvent) -> bool {
-        key.key == Key::Named(NamedKey::Escape)
-            && key.state == KeyState::Pressed
-            && self.close_overlay_of_views()
+    pub(super) fn escape_closes_overlay_of_views(&mut self, key: &KeyEvent) -> bool {
+        if key.key != Key::Named(NamedKey::Escape) || key.state != KeyState::Pressed {
+            return false;
+        }
+        if key.repeat {
+            return self.closing_action_of_overlay_of_views().is_some();
+        }
+        self.close_overlay_of_views()
     }
 
     pub(super) fn close_overlay_of_views_pressed_outside(&mut self, event: &HostEvent) -> bool {
@@ -28,33 +34,41 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn close_overlay_of_views(&mut self) -> bool {
-        if !self.overlay_of_views_mounted {
-            return false;
-        }
-        let Some(close) = self.tree.close_of_open_overlay_of_views() else {
+        let Some(close) = self.closing_action_of_overlay_of_views() else {
             return false;
         };
         self.requests.send(close);
         true
     }
 
-    pub(super) fn overlay_holding_focus(&self) -> Option<OverlayHoldingFocus> {
+    fn closing_action_of_overlay_of_views(&self) -> Option<Sent<A>> {
+        if !self.overlay_of_views_mounted {
+            return None;
+        }
+        self.tree.closing_action_of_open_overlay_of_views()
+    }
+
+    pub(super) fn overlay_with_focus(&self) -> Option<OverlayWithFocus> {
         let focused = self.focus.focused();
         if !self.overlay_of_views_mounted || !self.focus.may_be_in_an_overlay(focused) {
             return None;
         }
-        self.tree.overlay_of_views_holding(focused, None)
+        self.tree.overlay_of_views_with_focus(focused, None)
     }
 
-    pub(super) fn give_focus_back_once_closed(&mut self, held: OverlayHoldingFocus) {
-        if self.tree.has_open_overlay_at(held.path) {
+    pub(super) fn give_focus_back_once_closed(&mut self, overlay: OverlayWithFocus) {
+        if self.tree.has_open_overlay_at(overlay.path) {
             return;
         }
-        match held.opener.filter(|opener| self.describes_enabled(*opener)) {
+        let described = self.checked_descriptions();
+        match overlay
+            .opener
+            .filter(|opener| KeyboardFocus::takes_keys_among(*opener, &described))
+        {
             Some(opener) => self.focus.move_to(opener, FocusCause::App),
             None => {
                 self.focus
-                    .go_back_to_start(&self.described_controls(), FocusCause::App);
+                    .go_back_to_start(&DescribedControls::of(&described), FocusCause::App);
             }
         }
     }

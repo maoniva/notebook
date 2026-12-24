@@ -2,7 +2,9 @@ use std::cell::Cell;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{App, Haptics, HostEventKind, HostTime, Key, NamedKey};
+use host_contract::{
+    App, Haptics, HostEventKind, HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey,
+};
 use interface_kit::{
     ControlId, DrawContext, KitApp, Leaf, OverlayOfViews, Placing, Role, Style, View, button,
     column, leaf,
@@ -67,10 +69,21 @@ fn overlay_that_goes_slowly(_: NoProps) -> View<Logged> {
 }
 
 fn opener(values: &Values, set_up: fn(NoProps) -> View<Logged>) -> View<Logged> {
-    button("Open")
-        .named("opener")
-        .style(BUTTON)
-        .describe(Role::Button, "Open")
+    opening_an_overlay(
+        button("Open")
+            .named("opener")
+            .describe(Role::Button, "Open"),
+        values,
+        set_up,
+    )
+}
+
+fn opening_an_overlay(
+    view: View<Logged>,
+    values: &Values,
+    set_up: fn(NoProps) -> View<Logged>,
+) -> View<Logged> {
+    view.style(BUTTON)
         .on_press(Logged::Pressed("open"))
         .overlay_of_views(
             values.log.map(open_after_every_other_action),
@@ -138,18 +151,7 @@ fn an_overlay_that_goes_away_slowly_shows_no_ring_while_its_opener_does() {
 
 fn page_whose_opener_is_not_described(values: &Values) -> View<Logged> {
     column((
-        column(())
-            .style(BUTTON)
-            .on_press(Logged::Pressed("open"))
-            .overlay_of_views(
-                values.log.map(open_after_every_other_action),
-                "overlay",
-                NoProps,
-                OverlayOfViews {
-                    set_up: overlay_with_a_button,
-                    close: Logged::Pressed("shut"),
-                },
-            ),
+        opening_an_overlay(column(()), values, overlay_with_a_button),
         log_view(values),
     ))
     .named("root")
@@ -170,6 +172,55 @@ fn an_overlay_with_no_described_view_around_its_opener_gives_the_focus_back_to_t
     );
     assert_eq!(while_open, vec![ControlId::new("inside", 0)]);
     assert_eq!(focused(&app), Vec::new());
+}
+
+fn page_whose_opener_lies_in_a_described_group(values: &Values) -> View<Logged> {
+    column((column((
+        opening_an_overlay(column(()), values, overlay_with_a_button),
+        log_view(values),
+    ))
+    .named("group")
+    .describe(Role::Group, "Group"),))
+    .named("root")
+}
+
+#[test]
+fn closing_an_overlay_never_gives_the_focus_to_a_view_tab_does_not_stop_on() {
+    let mut app = started_with_window_focus(page_whose_opener_lies_in_a_described_group);
+    click(&mut app, 10, 10.0, 10.0);
+    press_key(&mut app, 20, tab());
+    press_key(&mut app, 30, Key::Named(NamedKey::Escape));
+
+    assert_eq!(logged(&app), "Pressed(\"open\"), Pressed(\"shut\")");
+    assert_eq!(focused(&app), Vec::new());
+}
+
+fn hold_escape(app: &mut KitApp<Model, Values, Logged>, millis: u64) {
+    app.handle_event(at(
+        millis,
+        HostEventKind::Key(KeyEvent {
+            key: Key::Named(NamedKey::Escape),
+            state: KeyState::Pressed,
+            repeat: true,
+            modifiers: Modifiers::NONE,
+            text: None,
+        }),
+    ));
+}
+
+#[test]
+fn escape_held_down_closes_one_overlay_and_leaves_the_focus_on_its_opener() {
+    let mut app = started_with_window_focus(page_with_another_button);
+    click(&mut app, 10, 10.0, 10.0);
+    press_key(&mut app, 20, tab());
+    hold_escape(&mut app, 30);
+    let still_open = focused(&app);
+    press_key(&mut app, 40, Key::Named(NamedKey::Escape));
+    hold_escape(&mut app, 50);
+
+    assert_eq!(still_open, vec![ControlId::new("inside", 0)]);
+    assert_eq!(logged(&app), "Pressed(\"open\"), Pressed(\"shut\")");
+    assert_eq!(focused(&app), vec![ControlId::new("opener", 0)]);
 }
 
 #[derive(Clone, Copy, Debug)]

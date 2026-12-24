@@ -8,13 +8,11 @@ use crate::view_tree::node::{Mounting, ParentPlace, compute_layout};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn lay_out(&mut self, area: Size, scale: f32) {
-        time_part(LAYOUT, || {
-            let held = self.overlay_holding_focus();
-            self.untimed_lay_out(area, scale);
-            if let Some(held) = held {
-                self.give_focus_back_once_closed(held);
-            }
-        });
+        let overlay_with_focus = self.overlay_with_focus();
+        time_part(LAYOUT, || self.untimed_lay_out(area, scale));
+        if let Some(overlay) = overlay_with_focus {
+            self.give_focus_back_once_closed(overlay);
+        }
     }
 
     fn untimed_lay_out(&mut self, area: Size, scale: f32) {

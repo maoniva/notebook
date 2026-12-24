@@ -288,12 +288,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .map_or(KeyTaken::NotHere, |overlay| {
                 overlay.offer_key(focused, key, &mut self.requests)
             });
-        let untaken_in_overlay = matches!(taken_in_overlay, KeyTaken::NotHere | KeyTaken::Ignored);
-        if untaken_in_overlay && self.close_overlay_of_views_by_escape(key) {
-            return true;
-        }
         let taken = match taken_in_overlay {
             KeyTaken::NotHere | KeyTaken::Ignored => {
+                if self.escape_closes_overlay_of_views(key) {
+                    return true;
+                }
                 self.tree.offer_key(focused, key, &mut self.requests)
             }
             _ => taken_in_overlay,
