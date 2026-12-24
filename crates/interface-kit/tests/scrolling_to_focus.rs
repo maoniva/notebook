@@ -514,18 +514,22 @@ pub fn two_buttons_beside_follower(_: &Values) -> View<Logged> {
     ))
 }
 
-#[test]
-fn a_control_the_app_moves_the_focus_to_is_scrolled_to() {
-    let mut app = started(two_buttons_beside_follower, Haptics::NotPlayed);
-
+fn focus_last(app: &mut TestApp, millis: u64) {
     ask_for_focus(
-        &mut app,
-        10,
+        app,
+        millis,
         FocusRequest::MoveTo {
             control: control_named("last"),
             cause: FocusCause::App,
         },
     );
+}
+
+#[test]
+fn a_control_the_app_moves_the_focus_to_is_scrolled_to() {
+    let mut app = started(two_buttons_beside_follower, Haptics::NotPlayed);
+
+    focus_last(&mut app, 10);
     app.draw_frame(frame_at(20));
 
     assert_eq!(
@@ -629,17 +633,6 @@ fn scroll_view_that_slides_out_of_a_clip_and_back(values: &Values) -> View<Logge
     ))
 }
 
-fn focus_last(app: &mut TestApp, millis: u64) {
-    ask_for_focus(
-        app,
-        millis,
-        FocusRequest::MoveTo {
-            control: control_named("last"),
-            cause: FocusCause::App,
-        },
-    );
-}
-
 #[test]
 fn a_scroll_view_a_clipping_view_cuts_away_wholly_where_it_comes_to_rest_stays_as_it_is() {
     let mut app = started(
@@ -674,6 +667,7 @@ fn a_scroll_view_sliding_back_into_sight_shows_the_focused_control_where_it_come
     focus_last(&mut app, 440);
     app.draw_frame(frame_at(2000));
 
+    assert_eq!(focused(&app), [control_named("last")]);
     assert_eq!(
         place_of(&app, control_named("last")),
         rect(0.0, 80.0, 60.0, 20.0)

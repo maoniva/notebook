@@ -10,6 +10,7 @@ const LAYOUT_TOLERANCE: f64 = 0.01;
 
 /// What the scroll views inside a view did to show a control: nothing, or one waits to scroll until some of it shows,
 /// which only its place now keeps it from, or one moved, so that the views are laid out and the control asked for again.
+/// Of two scroll views' outcomes the later one here is the outcome of both.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ScrollOutcome {
     Nothing,
