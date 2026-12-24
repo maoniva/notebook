@@ -52,6 +52,7 @@ mod readers;
 mod routing;
 mod row_holds;
 mod scroller_pulls;
+mod scrolling_to_focus;
 mod timed_parts;
 mod views_followers;
 mod warming_up;
@@ -409,7 +410,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             && time_step(CHECK_READS_CHANGED, || {
                 self.tree.reads_changed_after(before.revision)
             });
-        if reads_changed || is_about_the_host(event) {
+        if reads_changed || self.focus.moved_with_no_press() || is_about_the_host(event) {
             self.want_frame();
             if let Some(area) = self.host_state.area() {
                 self.lay_out_and_start_focus(area);

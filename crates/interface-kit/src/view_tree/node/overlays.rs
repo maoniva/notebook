@@ -253,7 +253,7 @@ impl<A: Clone + 'static> Node<A> {
             })
     }
 
-    fn holds_control_inside(&self, control: ControlId) -> bool {
+    pub(super) fn holds_control_inside(&self, control: ControlId) -> bool {
         self.holds_control(control)
             || self
                 .children

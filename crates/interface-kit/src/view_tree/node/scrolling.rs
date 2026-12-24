@@ -87,6 +87,14 @@ impl NodeScroller {
         self.axis.of_size(size)
     }
 
+    pub const fn axis(&self) -> ScrollAxis {
+        self.axis
+    }
+
+    pub fn is_placed(&self) -> bool {
+        self.kit_scroller.borrow().is_placed()
+    }
+
     pub fn jump_to(&self, offset: f64) {
         self.kit_scroller
             .borrow_mut()

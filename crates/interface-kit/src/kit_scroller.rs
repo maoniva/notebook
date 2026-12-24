@@ -172,6 +172,11 @@ impl KitScroller {
         self.stop();
     }
 
+    /// Whether it is placed, and so scrolls, rather than hidden.
+    pub(crate) const fn is_placed(&self) -> bool {
+        self.place.is_some()
+    }
+
     /// Moves it to `offset`, applied as `moved` says. A [`ScrollerMove::KeepMotion`] carries a drag or a momentum
     /// under way along by the same distance and keeps how far past an end the offset lies. With
     /// [`Scrolling::AppMomentum`], a [`ScrollerMove::Animate`] is kept within its ends and carries its own momentum

@@ -1,4 +1,5 @@
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, Size};
+use host_contract::ScrollAxis;
 
 /// One control, or one part of one, as a person would name it.
 #[derive(Clone, Debug, PartialEq)]
@@ -184,6 +185,7 @@ const fn state_bit(state: ControlState) -> u8 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ControlDescriptions {
     descriptions: Vec<ControlDescription>,
+    rects_once_scrolled_to: Vec<Rect>,
     unlabelled: Vec<ControlId>,
 }
 
@@ -201,6 +203,7 @@ impl ControlDescriptions {
         if description.label.is_empty() {
             self.unlabelled.push(description.id);
         } else {
+            self.rects_once_scrolled_to.push(description.rect);
             self.descriptions.push(description);
         }
     }
@@ -212,31 +215,59 @@ impl ControlDescriptions {
         parent: Option<ControlId>,
         focused: Option<ControlId>,
     ) {
-        self.descriptions
-            .extend(own.descriptions.into_iter().map(|description| {
-                let states = description
-                    .states
-                    .with_if(ControlState::Focused, Some(description.id) == focused);
-                ControlDescription {
-                    rect: moved_to_place(description.rect, place),
-                    parent: description.parent.or(parent),
-                    states,
-                    ..description
-                }
-            }));
+        for description in own.descriptions {
+            let states = description
+                .states
+                .with_if(ControlState::Focused, Some(description.id) == focused);
+            self.push(ControlDescription {
+                rect: moved_to_place(description.rect, place),
+                parent: description.parent.or(parent),
+                states,
+                ..description
+            });
+        }
         self.unlabelled.extend(own.unlabelled);
     }
 
     /// Changes each description kept, in place, such as to mark the one with the keyboard's focus.
     pub fn edit(&mut self, mut change: impl FnMut(&mut ControlDescription)) {
-        for description in &mut self.descriptions {
+        for (description, once_scrolled_to) in
+            (self.descriptions.iter_mut()).zip(&mut self.rects_once_scrolled_to)
+        {
+            let before = description.rect;
             change(description);
+            if description.rect != before {
+                *once_scrolled_to = description.rect;
+            }
         }
+    }
+
+    /// Cuts each description's rectangle to `region`, that of a view that clips what it holds. Of a scroll view along
+    /// `scrolled_along`, it also works out what would show of each control once the content is scrolled to it.
+    pub(crate) fn clip_to(&mut self, region: Rect, scrolled_along: Option<ScrollAxis>) {
+        for (description, once_scrolled_to) in
+            (self.descriptions.iter_mut()).zip(&mut self.rects_once_scrolled_to)
+        {
+            description.rect = clipped_to(description.rect, region);
+            let scrolled_to = scrolled_along.map_or(*once_scrolled_to, |axis| {
+                brought_into(*once_scrolled_to, region, axis)
+            });
+            *once_scrolled_to = clipped_to(scrolled_to, region);
+        }
+    }
+
+    /// The controls of which some area shows, or would once the scroll views around them scrolled to them.
+    pub(crate) fn within_reach(&self) -> impl Iterator<Item = &ControlDescription> {
+        (self.descriptions.iter())
+            .zip(&self.rects_once_scrolled_to)
+            .filter(|(_, rect)| rect.size.width > 0.0 && rect.size.height > 0.0)
+            .map(|(description, _)| description)
     }
 
     /// Adds `other`'s descriptions after these, with the ids of the controls it refused.
     pub fn append(&mut self, other: Self) {
         self.descriptions.extend(other.descriptions);
+        (self.rects_once_scrolled_to).extend(other.rects_once_scrolled_to);
         self.unlabelled.extend(other.unlabelled);
     }
 
@@ -315,4 +346,29 @@ pub fn moved_to_place(rect: Rect, place: Point) -> Rect {
         Point::new(rect.origin.x + place.x, rect.origin.y + place.y),
         rect.size,
     )
+}
+
+/// `rect` cut to `region`: no wider or taller than nothing where none of it lies there.
+pub fn clipped_to(rect: Rect, region: Rect) -> Rect {
+    let left = region.origin.x;
+    let right = left + region.size.width;
+    let top = region.origin.y;
+    let bottom = top + region.size.height;
+    let start = Point::new(
+        rect.origin.x.clamp(left, right),
+        rect.origin.y.clamp(top, bottom),
+    );
+    let end = Point::new(
+        (rect.origin.x + rect.size.width).clamp(left, right),
+        (rect.origin.y + rect.size.height).clamp(top, bottom),
+    );
+    Rect::new(start, Size::new(end.x - start.x, end.y - start.y))
+}
+
+fn brought_into(rect: Rect, region: Rect, axis: ScrollAxis) -> Rect {
+    let origin = match axis {
+        ScrollAxis::Horizontal => Point::new(region.origin.x, rect.origin.y),
+        ScrollAxis::Vertical => Point::new(rect.origin.x, region.origin.y),
+    };
+    Rect::new(origin, rect.size)
 }

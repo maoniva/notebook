@@ -44,6 +44,7 @@ mod reach;
 mod row_gestures;
 mod rows;
 mod scroller_pull;
+mod scrolling_to_focus;
 pub use scroller_pull::ScrollerPull;
 mod scrolling;
 pub use scrolling::{NodeScroller, reaches_every_scroll_view};

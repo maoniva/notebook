@@ -126,8 +126,9 @@ impl NodeLayering {
         self.in_shown_area
     }
 
+    /// Whether the view declared a layer as it was last laid out.
     pub const fn declares_layer(&self) -> bool {
-        self.kind.is_some()
+        self.declared
     }
 
     fn content_number_unchanged(&self) -> bool {
