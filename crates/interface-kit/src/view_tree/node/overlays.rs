@@ -29,7 +29,7 @@ pub struct NodeOverlay<A> {
 }
 
 /// The open overlay of views that holds the focused control, by its path, and the control of its opener: the opener's
-/// own, or the nearest described view's around it.
+/// own, or its leaf's when that takes the focus, or the nearest described view's around it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OverlayWithFocus {
     pub path: u64,
@@ -215,7 +215,11 @@ impl<A: Clone + 'static> Node<A> {
         if self.holds.only_plain_views {
             return None;
         }
-        let opener = self.control_around_views_inside(around);
+        let around_inside = self.control_around_views_inside(around);
+        let opener = self
+            .control_id()
+            .or_else(|| self.control_of_leaf_that_takes_focus())
+            .or(around_inside);
         self.overlays
             .iter()
             .filter_map(NodeOverlay::open)
@@ -227,7 +231,7 @@ impl<A: Clone + 'static> Node<A> {
             .or_else(|| {
                 self.children
                     .iter()
-                    .find_map(|child| child.overlay_of_views_with_focus(focused, opener))
+                    .find_map(|child| child.overlay_of_views_with_focus(focused, around_inside))
             })
     }
 
@@ -248,10 +252,28 @@ impl<A: Clone + 'static> Node<A> {
         is_open
     }
 
+    /// Visits every open overlay, in tree order, the topmost last.
+    pub fn visit_open_overlays(&self, visit: &mut impl FnMut(&Self)) {
+        self.visit_overlays(&mut |overlay| {
+            if let Some(open) = overlay.open() {
+                visit(open);
+            }
+        });
+    }
+
+    /// Visits every mounted overlay, open or going, in tree order, the topmost last.
+    pub fn visit_mounted_overlays(&self, visit: &mut impl FnMut(&Self)) {
+        self.visit_overlays(&mut |overlay| {
+            if let Some(mounted) = overlay.mounted() {
+                visit(mounted);
+            }
+        });
+    }
+
     /// Visits every mounted overlay of views, open or going, in tree order.
     pub fn visit_overlays_of_views(&self, visit: &mut impl FnMut(&Self)) {
-        self.visit_overlays(&mut |overlay| {
-            if let Some(mounted) = overlay.mounted().filter(|mounted| !mounted.is_one_leaf()) {
+        self.visit_mounted_overlays(&mut |mounted| {
+            if !mounted.is_one_leaf() {
                 visit(mounted);
             }
         });

@@ -45,6 +45,7 @@ mod slot_steps;
 mod steps;
 mod steps_only_the_test_host_takes;
 mod sync_steps;
+mod text_input_checks;
 mod time_zone_steps;
 mod toolbar_steps;
 mod touch_steps;

@@ -58,11 +58,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn views_at(&self, point: Point) -> &Node<A> {
-        views_at(&self.tree, self.overlay_of_views_mounted, point)
+        views_at(&self.tree, self.overlays_mounted.has_one_of_views(), point)
     }
 
     pub(super) fn open_overlay_of_views(&self) -> Option<&Node<A>> {
-        open_overlay_of_views(&self.tree, self.overlay_of_views_mounted)
+        open_overlay_of_views(&self.tree, self.overlays_mounted.has_one_of_views())
     }
 
     pub(super) fn focused_leaf_of_overlay_of_views(
@@ -71,7 +71,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         overlay_of_views_that_may_hold(
             &self.tree,
-            self.overlay_of_views_mounted,
+            self.overlays_mounted.has_one_of_views(),
             &self.focus,
             focused,
         )?
@@ -140,7 +140,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if !may_be_in_overlay && !self.overlay_may_show_focus.get() {
             return;
         }
-        if self.overlay_of_views_mounted {
+        if self.overlays_mounted.has_one_of_views() {
             self.tree.visit_overlays_of_views(&mut |overlay| {
                 overlay.show_focus(focused, self.focus.ring_shows(), ring_theme);
             });

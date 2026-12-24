@@ -243,9 +243,9 @@ pub trait Leaf<A>: 'static {
         let _ = (id, result, context);
     }
 
-    /// Takes the host's reply to a service it put, with an id of its own, on the requests it drained as a leaf of the
-    /// tree, and says whether it used it; a reply it ignores goes on to the app's `other_events`. The kit keeps
-    /// which leaf drained each service, at its place when it drained it, until the reply comes or that leaf is gone; a
+    /// Takes the host's reply to a service it put, with an id of its own, on the requests it drained, as a leaf of
+    /// the tree or of an overlay, and says whether it used it; a reply it ignores goes on to the app's
+    /// `other_events`. The kit keeps which leaf drained each service, at its place when it drained it, until the reply comes or that leaf is gone; a
     /// later leaf that drains the same id takes its reply.
     fn reply_to_drained(
         &self,
@@ -264,8 +264,8 @@ pub trait Leaf<A>: 'static {
 
     /// Whether it follows the views: the kit tells it what they describe and where the keyboard's focus is, and takes
     /// its focus requests, after each event, but for those that leave it untold ([`ViewsSeen`]), and before each frame.
-    /// The kit tells the followers only while the tree holds a leaf that follows the views, since telling them
-    /// describes the tree, and never tells an overlay's leaf.
+    /// The kit tells the followers only while the tree or an open overlay holds a leaf that follows the views,
+    /// since telling them describes the tree.
     fn follows_views(&self) -> bool {
         false
     }
@@ -280,8 +280,9 @@ pub trait Leaf<A>: 'static {
     /// event and before each frame: once before telling the leaves that follow the views of them and once after, or
     /// only once when the event leaves them untold ([`ViewsSeen`]) and no request moves the focus, and once more after
     /// an event's actions are applied. The kit moves the focus, follows the text input to it and tells those leaves the
-    /// new focus. `None` asks nothing. Requests from several leaves are applied in tree order, so the last usable one
-    /// wins. A `MoveTo` whose control no view describes yet is kept and applied once a view describes it, within the
+    /// new focus. `None` asks nothing. Requests from several leaves are applied in tree order, an open overlay's
+    /// after the tree's, so the last usable one wins. A `MoveTo` whose control no view describes yet is kept and
+    /// applied once a view describes it, within the
     /// same event when an action of that event shows it; when it starts to wait the kit asks for a frame, and it ends
     /// when a newer request replaces it or when the first frame drawn after the one it was taken in still shows no such
     /// view, or, for a request made while actions are applied in an event that does not lay the tree out again, the

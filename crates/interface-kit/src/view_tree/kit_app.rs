@@ -44,8 +44,10 @@ mod leaf_hover;
 mod overlay_closing;
 mod overlay_events;
 mod overlay_views;
+mod overlays_mounted;
 
 use overlay_views::{open_overlay_of_views, views_at};
+use overlays_mounted::OverlaysMounted;
 mod panes_fingers;
 mod readers;
 mod routing;
@@ -146,7 +148,7 @@ pub struct KitApp<M, V, A> {
     requests: KitRequests<A>,
     leaf_hold: Option<LeafHold<A>>,
     hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
-    overlay_of_views_mounted: bool,
+    overlays_mounted: OverlaysMounted,
     overlay_may_show_focus: Cell<bool>,
     held_press: Option<held_presses::HeldPress>,
     release_press: Option<held_presses::ReleasePress<A>>,
@@ -225,7 +227,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             requests: KitRequests::new(),
             leaf_hold: None,
             hovered_leaf: None,
-            overlay_of_views_mounted: false,
+            overlays_mounted: OverlaysMounted::default(),
             overlay_may_show_focus: Cell::new(false),
             held_press: None,
             release_press: None,
@@ -284,10 +286,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn route_key_to_views(&mut self, key: &KeyEvent) -> bool {
         let focused = self.focus.focused();
-        let taken_in_overlay = open_overlay_of_views(&self.tree, self.overlay_of_views_mounted)
-            .map_or(KeyTaken::NotHere, |overlay| {
-                overlay.offer_key(focused, key, &mut self.requests)
-            });
+        let taken_in_overlay =
+            open_overlay_of_views(&self.tree, self.overlays_mounted.has_one_of_views())
+                .map_or(KeyTaken::NotHere, |overlay| {
+                    overlay.offer_key(focused, key, &mut self.requests)
+                });
         let taken = match taken_in_overlay {
             KeyTaken::NotHere | KeyTaken::Ignored => {
                 if self.escape_closes_overlay_of_views(key) {
@@ -316,7 +319,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             HostEventKind::TextCommand(command) => self.route_text_command(*command),
             HostEventKind::Key(key) => self.route_key(key),
             HostEventKind::Scroll(scroll) => {
-                let views = views_at(&self.tree, self.overlay_of_views_mounted, scroll.position);
+                let views = views_at(
+                    &self.tree,
+                    self.overlays_mounted.has_one_of_views(),
+                    scroll.position,
+                );
                 views.scroll_at(scroll, &mut self.requests)
             }
             _ if is_platform_editing_or_menu_bar_choice(event) => self.route_platform_event(event),

@@ -281,7 +281,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let focused = self.focus.focused();
         let overlay = overlay_of_views_that_may_hold(
             &self.tree,
-            self.overlay_of_views_mounted,
+            self.overlays_mounted.has_one_of_views(),
             &self.focus,
             focused,
         );

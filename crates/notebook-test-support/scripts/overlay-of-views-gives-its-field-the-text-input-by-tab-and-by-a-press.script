@@ -1,0 +1,39 @@
+# The text field inside an overlay of several views holds the host's text input while it has the keyboard's focus,
+# reached by Tab or by a press: the text input starts, and its caret is answered in the field. Tab on to a button of the
+# overlay stops it, as does closing the overlay with the field focused, by its Close button or by a press outside, which
+# leaves the host with no text input, as it was before the overlay opened.
+controls overlay
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Open With Field"
+refresh
+expect text input requests none
+press key shift tab
+expect focus on text field "Word"
+expect text input requests start, raise keyboard
+expect caret rect at 0 answered at 287 179 2 by 18
+press key tab
+expect text input requests stop
+press key shift tab
+expect focus on text field "Word"
+expect text input requests start, raise keyboard
+click button "Close"
+refresh
+expect no text field "Word"
+expect text input requests stop
+
+click button "Open With Field"
+refresh
+expect text input requests none
+click text field "Word"
+expect focus on text field "Word"
+expect text input requests start, raise keyboard, changed selection and geometry
+expect caret rect at 0 answered at 287 179 2 by 18
+press at 300 270
+release at 300 270
+refresh
+expect no text field "Word"
+expect focus on button "Open With Field"
+expect text input requests stop

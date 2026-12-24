@@ -42,7 +42,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn closing_action_of_overlay_of_views(&self) -> Option<Sent<A>> {
-        if !self.overlay_of_views_mounted {
+        if !self.overlays_mounted.has_one_of_views() {
             return None;
         }
         self.tree.closing_action_of_open_overlay_of_views()
@@ -50,7 +50,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn overlay_with_focus(&self) -> Option<OverlayWithFocus> {
         let focused = self.focus.focused();
-        if !self.overlay_of_views_mounted || !self.focus.may_be_in_an_overlay(focused) {
+        if !self.overlays_mounted.has_one_of_views() || !self.focus.may_be_in_an_overlay(focused) {
             return None;
         }
         self.tree.overlay_of_views_with_focus(focused, None)
