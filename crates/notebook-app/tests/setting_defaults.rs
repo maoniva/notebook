@@ -4,7 +4,7 @@ use notebook_settings::{Font, NoteDateShown, Settings, SettingsDeviceFacts, Sett
 use text_layout::FontFamily;
 
 #[test]
-fn the_drawings_defaults_are_the_settings_defaults() {
+fn the_drawings_defaults_and_the_settings_defaults_are_the_same_literal_values() {
     let settings = Settings::from_stored(
         StoredSettings::default(),
         SettingsDeviceFacts {

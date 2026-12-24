@@ -1,0 +1,177 @@
+# What storage sends is laid out over several frames, so a block can be loaded and not laid out yet when another device's
+# change to it comes. The note's height counts the block already, so a letter typed in it, which leaves it one line high,
+# leaves the note as high as it was, also when the app is launched again. The note's end is not loaded at the change,
+# since a note laid out to its end shows the height of its blocks and hides a wrong one. Here a frame lays out 1 block.
+devices A B
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+  body "Line 41"
+  body "Line 42"
+  body "Line 43"
+  body "Line 44"
+  body "Line 45"
+  body "Line 46"
+  body "Line 47"
+  body "Line 48"
+  body "Line 49"
+  body "Line 50"
+  body "Line 51"
+  body "Line 52"
+  body "Line 53"
+  body "Line 54"
+  body "Line 55"
+  body "Line 56"
+  body "Line 57"
+  body "Line 58"
+  body "Line 59"
+  body "Line 60"
+  body "Line 61"
+  body "Line 62"
+  body "Line 63"
+  body "Line 64"
+  body "Line 65"
+  body "Line 66"
+  body "Line 67"
+  body "Line 68"
+  body "Line 69"
+  body "Line 70"
+  body "Line 71"
+  body "Line 72"
+  body "Line 73"
+  body "Line 74"
+  body "Line 75"
+  body "Line 76"
+  body "Line 77"
+  body "Line 78"
+  body "Line 79"
+  body "Line 80"
+  body "Line 81"
+  body "Line 82"
+  body "Line 83"
+  body "Line 84"
+  body "Line 85"
+  body "Line 86"
+  body "Line 87"
+  body "Line 88"
+  body "Line 89"
+  body "Line 90"
+  body "Line 91"
+  body "Line 92"
+  body "Line 93"
+  body "Line 94"
+  body "Line 95"
+  body "Line 96"
+  body "Line 97"
+  body "Line 98"
+  body "Line 99"
+  body "Line 100"
+  body "Line 101"
+  body "Line 102"
+  body "Line 103"
+  body "Line 104"
+  body "Line 105"
+  body "Line 106"
+  body "Line 107"
+  body "Line 108"
+  body "Line 109"
+  body "Line 110"
+  body "Line 111"
+  body "Line 112"
+  body "Line 113"
+  body "Line 114"
+  body "Line 115"
+  body "Line 116"
+  body "Line 117"
+  body "Line 118"
+  body "Line 119"
+  body "Line 120"
+host linux desktop
+app area 700 by 400
+launched at 2026-12-24 09:00:00
+blocks laid out in a frame 1
+
+on A: refresh
+on B: refresh
+on A: wait 1000 ms
+on B: wait 1000 ms
+sync all
+on A: refresh
+on B: refresh
+on B: wait 1000 ms
+on B: close window
+on B: expect window closes
+on B: launch again
+on B: refresh
+
+# On A, a letter at the end of the 15th block, which B's frame below does not lay out. The key lays out every block
+# loaded around the notebook's start, so the second click finds the 15th.
+on A: scroll 9000 pixels up
+on A: refresh
+on A: click at 200 210
+on A: press keys for move to line end
+on A: refresh
+on A: scroll 500 pixels down
+on A: refresh
+on A: click at 200 190
+on A: expect caret at note 1 block 15 offset 7
+on A: type "x"
+on A: refresh
+on A: wait 1000 ms
+on A: refresh
+sync A
+
+# The jump to the notebook's start loads the blocks around it, and its frame lays out only those the viewport shows.
+on B: scroll 9000 pixels up
+on B: refresh
+on B: expect block tops 200 234 268 302 336 370
+on B: expect notebook height 4818
+sync B
+on B: expect notebook height 4818
+on B: refresh
+on B: wait 1000 ms
+on B: refresh
+on B: expect notebook height 4818
+on B: close window
+on B: expect window closes
+on B: launch again
+on B: refresh
+on B: expect notebook height 4818
