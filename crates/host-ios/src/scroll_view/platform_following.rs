@@ -1,5 +1,5 @@
 use geometry::{Insets, pixels_from_f64};
-use host_contract::{Appearance, Frame, HostTime, Preferences, TimeZoneOffsets};
+use host_contract::{Appearance, AppearanceAsked, Frame, HostTime, Preferences, TimeZoneOffsets};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, sel};
@@ -173,15 +173,33 @@ impl HostScrollView {
         }
     }
 
-    pub(super) fn appearance(&self) -> Appearance {
+    pub(super) fn platforms_own_appearance(&self) -> Appearance {
+        let scene = self.window().and_then(|window| window.windowScene());
         // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
-        // a valid view, and returns a valid trait collection whose `userInterfaceStyle` is a plain enumeration.
-        let style = unsafe { self.traitCollection().userInterfaceStyle() };
+        // a valid scene or view, and returns a valid trait collection whose `userInterfaceStyle` is a plain
+        // enumeration.
+        let style = unsafe {
+            scene
+                .map_or_else(|| self.traitCollection(), |scene| scene.traitCollection())
+                .userInterfaceStyle()
+        };
         if style == UIUserInterfaceStyle::Dark {
             Appearance::Dark
         } else {
             Appearance::Light
         }
+    }
+
+    pub(super) fn draw_window_in(&self, asked: AppearanceAsked) {
+        let style = match asked {
+            AppearanceAsked::PlatformsOwn => UIUserInterfaceStyle::Unspecified,
+            AppearanceAsked::Always(Appearance::Dark) => UIUserInterfaceStyle::Dark,
+            AppearanceAsked::Always(Appearance::Light) => UIUserInterfaceStyle::Light,
+        };
+        if let Some(window) = self.window() {
+            window.setOverrideUserInterfaceStyle(style);
+        }
+        self.need_layout();
     }
 }
 

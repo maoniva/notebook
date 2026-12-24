@@ -88,6 +88,7 @@ fn the_strip_describes_the_notebook_view_plain_at_its_pane_after_the_notes_sideb
         described_controls_in_order(&descriptions),
         vec![
             "notes sidebar",
+            "notes sidebar appearance",
             "notes sidebar note order",
             "notes sidebar new note",
             "search field",

@@ -1,0 +1,47 @@
+# While the settings pane shows, the toolbar a selection brought is gone and the chrome that typing hid is back, and
+# nothing hides it. As the pane closes the toolbar comes back over the same selection, resting as the chrome does (77 of
+# 255) until the pointer is on it.
+note
+  body "Milk"
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+type " and eggs"
+wait 400 ms
+refresh
+expect opacity of notes sidebar 0, notes sidebar button 0
+press keys for appearance
+wait 400 ms
+refresh
+expect opacity of notes sidebar 0.3, notes sidebar button 0.3
+type "x"
+wait 3000 ms
+refresh
+expect opacity of notes sidebar 0.3, notes sidebar button 0.3
+expect no toolbar
+press keys for appearance
+wait 400 ms
+refresh
+
+press keys for select all
+press keys for select all
+move pointer to 600 400
+wait 400 ms
+refresh
+wait 400 ms
+refresh
+expect toolbar opacity 77
+press keys for appearance
+wait 400 ms
+refresh
+expect no toolbar
+expect no caret drawn
+press keys for appearance
+wait 400 ms
+refresh
+expect toolbar opacity 77

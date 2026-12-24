@@ -1,11 +1,11 @@
-use host_contract::{App, EventOutcome, HostEventKind, MenuBarMenu};
+use host_contract::{App, EventOutcome, HostEventKind, MenuBar};
 
 use super::TestHost;
 
 impl<A: App> TestHost<A> {
-    /// The menus the app last put in the menu bar, empty before it put any.
+    /// What the app last put in the menu bar, empty before it put anything there.
     #[must_use]
-    pub fn menu_bar(&self) -> &[MenuBarMenu] {
+    pub const fn menu_bar(&self) -> &MenuBar {
         &self.menu_bar
     }
 
@@ -14,8 +14,7 @@ impl<A: App> TestHost<A> {
     pub fn choose_menu_bar_item(&mut self, label: &str) -> Option<EventOutcome> {
         let action = self
             .menu_bar
-            .iter()
-            .flat_map(MenuBarMenu::items)
+            .items()
             .find(|item| item.label == label)?
             .action
             .clone();

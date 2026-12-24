@@ -68,6 +68,7 @@ impl InterfaceModel {
                 .cancel_with_sidebars()
                 .unwrap_or_else(|| self.hide_toolbar_on_cancel())),
             NamedAction::ChangeTextSize(change) => Ok(self.change_text_size(change, applying)),
+            NamedAction::ToggleSettingsPane => Ok(self.toggle_settings_pane()),
             NamedAction::ShowEditMenu => {
                 self.toolbar = ToolbarShowing::Hidden;
                 applying.ask(Ask::ShowEditMenu);

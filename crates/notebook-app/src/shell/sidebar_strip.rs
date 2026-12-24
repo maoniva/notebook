@@ -125,7 +125,7 @@ impl NotebookShell {
     #[must_use]
     pub fn strip_pan_may_start(&self) -> bool {
         !self.notebook_is_scrolling()
-            && !self.dialog_shows()
+            && !self.dialog_or_settings_pane_shows()
             && !self.model.selection_owns_the_drag()
     }
 

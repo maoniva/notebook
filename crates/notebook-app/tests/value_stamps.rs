@@ -1,9 +1,14 @@
+use std::time::Duration;
+
 use geometry::Point;
-use host_contract::{InputOffset, InputRange, ModifierKey, Modifiers, ScrollEvent};
-use notebook_app::KeptValuesChangedAt;
+use host_contract::{InputOffset, InputRange, ModifierKey, Modifiers, PointerPhase, ScrollEvent};
+use host_test::TestHost;
+use notebook_app::{KeptValuesChangedAt, NotebookApp};
 use notebook_editor::OpenSidebars;
 
-use crate::support::{WIDE_WINDOW, open_small_library_with, type_key, wheel};
+use crate::support::{
+    WIDE_WINDOW, described_control, mouse, open_small_library_with, type_key, wheel,
+};
 
 const fn stamps(
     composition: u64,
@@ -73,16 +78,44 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
     assert_eq!(
         seen,
         [
-            ("before typing", stamps(1, 1, 8, 68, 67)),
-            ("a key typed, dating its note anew", stamps(1, 1, 8, 83, 67)),
-            ("another key typed", stamps(1, 1, 8, 83, 67)),
-            ("composing begun", stamps(89, 1, 8, 83, 67)),
-            ("composing ended", stamps(91, 1, 8, 83, 67)),
-            ("scrolled", stamps(91, 1, 8, 96, 67)),
-            ("a new note made", stamps(91, 1, 8, 101, 100)),
-            ("a larger text size", stamps(91, 1, 108, 109, 100)),
-            ("search started", stamps(91, 1, 108, 109, 100)),
-            ("a letter searched for", stamps(91, 127, 108, 109, 100)),
+            ("before typing", stamps(1, 1, 8, 70, 69)),
+            ("a key typed, dating its note anew", stamps(1, 1, 8, 85, 69)),
+            ("another key typed", stamps(1, 1, 8, 85, 69)),
+            ("composing begun", stamps(91, 1, 8, 85, 69)),
+            ("composing ended", stamps(93, 1, 8, 85, 69)),
+            ("scrolled", stamps(93, 1, 8, 98, 69)),
+            ("a new note made", stamps(93, 1, 8, 103, 102)),
+            ("a larger text size", stamps(93, 1, 110, 112, 102)),
+            ("search started", stamps(93, 1, 110, 112, 102)),
+            ("a letter searched for", stamps(93, 130, 110, 112, 102)),
         ]
     );
+}
+
+#[test]
+fn a_change_of_the_mode_changes_the_settings_in_effect_and_leaves_the_text_size_unchanged() {
+    let (mut host, _library_folder) = open_small_library_with(WIDE_WINDOW, |app| app);
+    host.refresh();
+    type_key(&mut host, ",", Modifiers::NONE.with(ModifierKey::Control));
+    host.advance_time(Duration::from_millis(400));
+    host.refresh();
+    let changed_at = |host: &TestHost<NotebookApp>| {
+        (
+            host.app().kept_values_changed_at().settings_in_effect,
+            host.app().text_size_changed_at(),
+        )
+    };
+    let (settings_before, text_size_before) = changed_at(&host);
+
+    let dark = described_control(&host, "settings pane mode dark").rect;
+    for phase in [PointerPhase::Down, PointerPhase::Up] {
+        let _ = host.send_pointer(mouse(phase, dark.origin.x + 5.0, dark.origin.y + 5.0));
+    }
+    host.refresh();
+    let (settings_after_dark, text_size_after_dark) = changed_at(&host);
+    assert!(settings_after_dark > settings_before);
+    assert_eq!(text_size_after_dark, text_size_before);
+
+    type_key(&mut host, "=", Modifiers::NONE.with(ModifierKey::Control));
+    assert!(changed_at(&host).1 > text_size_after_dark);
 }

@@ -49,7 +49,9 @@ pub mod parts {
     pub use crate::host_input::{
         KeyRoute, KeysToApp, Typing, do_command, mouse_event, press_key, release_key,
     };
-    pub use crate::host_views::{HostViews, draw_frame, lay_out_pass, view_size_of};
+    pub use crate::host_views::{
+        HostViews, draw_frame, lay_out_pass, named_appearance, view_size_of,
+    };
     pub use crate::host_window::set_window_chrome_opacity;
     pub use crate::scroll_view::{host_scroll_view, phase_of};
     pub use crate::text_input_client::first_rect;

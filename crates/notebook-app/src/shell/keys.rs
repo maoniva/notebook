@@ -20,7 +20,7 @@ impl NotebookShell {
             })
     }
 
-    fn action_of_key(&self, key: &KeyEvent) -> Option<NamedAction> {
+    pub(super) fn action_of_key(&self, key: &KeyEvent) -> Option<NamedAction> {
         action_for_key(key, self.host_state.as_ref()?.abilities.key_conventions)
     }
 
@@ -86,6 +86,9 @@ impl NotebookShell {
         self.end_composition_for_own_change();
         if reads.beside_selection.is_some() {
             self.wait_for_storage();
+        }
+        if action == NamedAction::ToggleSettingsPane {
+            self.cancel_list_drag(time);
         }
         self.apply_action_after(applied, reads_made, time)
     }

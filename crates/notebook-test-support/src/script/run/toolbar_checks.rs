@@ -61,7 +61,7 @@ impl ScriptRun {
 
     fn drawn_toolbar_row(&self) -> Option<DrawnRow> {
         let frame = self.host.last_frame()?;
-        let (_, kit) = themes(self.host.state().preferences.appearance);
+        let (_, kit) = themes(self.appearance_drawn_in());
         first_row_drawn(frame, kit.row_fill, kit.row_shadow)
     }
 
@@ -217,7 +217,7 @@ impl ScriptRun {
         let Some(expected_rect) = expected else {
             return self.check_no_toolbar_placed();
         };
-        let appearance = self.host.state().preferences.appearance;
+        let appearance = self.appearance_drawn_in();
         let (_, kit) = themes(appearance);
         let toolbars = toolbars_of(&laid_out_items(frame), kit.row_fill, kit.row_shadow);
         if toolbars.contains(&expected_rect) {

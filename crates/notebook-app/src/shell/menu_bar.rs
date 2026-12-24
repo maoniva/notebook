@@ -1,6 +1,6 @@
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostRequest, InputSelection, MenuBarEntry, MenuBarItem,
-    MenuBarItemEnabled, MenuBarKey, MenuBarMenu, ModifierKey, TextInputDocument,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, InputSelection, MenuBar, MenuBarEntry,
+    MenuBarItem, MenuBarItemEnabled, MenuBarKey, MenuBarMenu, ModifierKey, TextInputDocument,
 };
 use notebook_editor::{ACTIONS, ActionRow, ChordKey, NamedAction, PasteStyle, Sidebar};
 
@@ -37,9 +37,9 @@ enum MenuBarEditMenuActsOn {
     },
     TextField {
         has_characters_selected: bool,
-        in_dialog: bool,
+        in_dialog_or_pane: bool,
     },
-    DialogWithNoFieldFocused,
+    DialogOrPaneWithNoFieldFocused,
     AnotherControlFocused(StepsTheMenuBarOffers),
 }
 
@@ -68,7 +68,7 @@ impl NotebookShell {
         focused_field_selection: impl FnOnce() -> Option<InputSelection>,
     ) {
         self.menu_bar.field_selection =
-            if self.model.notebook_view_focused() && !self.dialog_shows() {
+            if self.model.notebook_view_focused() && !self.dialog_or_settings_pane_shows() {
                 None
             } else {
                 focused_field_selection()
@@ -85,8 +85,8 @@ impl NotebookShell {
         };
         if self.menu_bar.made_from != Some(shows) {
             self.menu_bar.made_from = Some(shows);
-            let menus = part_timing::time_part(MAKE_MENU_BAR, || menu_bar_menus(shows));
-            self.requests.push(HostRequest::SetMenuBar(menus));
+            let menu_bar = part_timing::time_part(MAKE_MENU_BAR, || menu_bar(shows));
+            self.requests.push(HostRequest::SetMenuBar(menu_bar));
         }
     }
 
@@ -110,11 +110,11 @@ impl NotebookShell {
         field_has_focus: impl FnOnce() -> bool,
     ) -> Option<HostEvent> {
         let row = chosen_menu_bar_row(&event.kind)?;
-        let dialog_shows = self.dialog_shows();
+        let dialog_or_pane_shows = self.dialog_or_settings_pane_shows();
         let acts_as_its_key = if row.action == NamedAction::StartSearch {
-            dialog_shows
+            dialog_or_pane_shows
         } else {
-            row.action.edits_what_has_the_focus() && (dialog_shows || field_has_focus())
+            row.action.edits_what_has_the_focus() && (dialog_or_pane_shows || field_has_focus())
         };
         if !acts_as_its_key {
             return None;
@@ -124,6 +124,47 @@ impl NotebookShell {
         Some(HostEvent {
             time: event.time,
             kind: HostEventKind::Key(chord.pressed()),
+        })
+    }
+
+    /// Whether `event` is the key or the menu bar's item that opens and closes the settings pane, come while the pane
+    /// or a dialog shows, so that a dialog may be asking.
+    #[must_use]
+    pub fn event_toggles_the_settings_pane_where_a_dialog_may_ask(
+        &self,
+        event: &HostEvent,
+    ) -> bool {
+        if !self.dialog_or_settings_pane_shows() {
+            return false;
+        }
+        let action = match &event.kind {
+            HostEventKind::Key(key) => self.action_of_key(key),
+            kind => chosen_menu_bar_action(kind),
+        };
+        action == Some(NamedAction::ToggleSettingsPane)
+    }
+
+    /// The menu bar's choice to take in place of `event`, when it is a key for an action that applies over the open
+    /// settings pane, which keeps every key, so that the key does there what the menu bar's item does on the Mac.
+    #[must_use]
+    pub fn choice_in_place_of_key_over_settings_pane(
+        &self,
+        event: &HostEvent,
+    ) -> Option<HostEvent> {
+        let HostEventKind::Key(key) = &event.kind else {
+            return None;
+        };
+        if !self.model.settings_pane_open() {
+            return None;
+        }
+        let action = self
+            .action_of_key(key)
+            .filter(|action| action.applies_over_the_settings_pane())?;
+        Some(HostEvent {
+            time: event.time,
+            kind: HostEventKind::MenuBarItemChosen {
+                action: action_row(action)?.name.to_owned(),
+            },
         })
     }
 
@@ -137,15 +178,15 @@ impl NotebookShell {
     }
 
     fn menu_bar_edit_menu_acts_on(&self) -> MenuBarEditMenuActsOn {
-        let in_dialog = self.dialog_shows();
+        let in_dialog_or_pane = self.dialog_or_settings_pane_shows();
         if let Some(selection) = self.menu_bar.field_selection {
             return MenuBarEditMenuActsOn::TextField {
                 has_characters_selected: selection.anchor != selection.head,
-                in_dialog,
+                in_dialog_or_pane,
             };
         }
-        if in_dialog {
-            return MenuBarEditMenuActsOn::DialogWithNoFieldFocused;
+        if in_dialog_or_pane {
+            return MenuBarEditMenuActsOn::DialogOrPaneWithNoFieldFocused;
         }
         let steps = StepsTheMenuBarOffers {
             to_undo: TextInputDocument::has_step_to_undo(self),
@@ -160,6 +201,17 @@ impl NotebookShell {
             has_characters_selected: selection.is_some_and(|selection| !selection.is_caret()),
             steps,
         }
+    }
+}
+
+fn menu_bar(shows: WhatTheMenuBarShows) -> MenuBar {
+    MenuBar {
+        application_menu: vec![menu_bar_item(
+            "Appearance…",
+            NamedAction::ToggleSettingsPane,
+            MenuBarItemEnabled::Always,
+        )],
+        menus: menu_bar_menus(shows),
     }
 }
 
@@ -234,17 +286,17 @@ impl MenuBarEditMenuActsOn {
             },
             Self::TextField {
                 has_characters_selected,
-                in_dialog,
+                in_dialog_or_pane,
             } => match action {
                 NamedAction::Cut | NamedAction::Copy => always_if(has_characters_selected),
                 NamedAction::Paste => {
                     MenuBarItemEnabled::WhileClipboardHolds(formats_pasted(PasteStyle::AtTheCaret))
                 }
                 NamedAction::SelectAll => MenuBarItemEnabled::Always,
-                NamedAction::StartSearch => always_if(!in_dialog),
+                NamedAction::StartSearch => always_if(!in_dialog_or_pane),
                 _ => MenuBarItemEnabled::Never,
             },
-            Self::DialogWithNoFieldFocused => MenuBarItemEnabled::Never,
+            Self::DialogOrPaneWithNoFieldFocused => MenuBarItemEnabled::Never,
             Self::AnotherControlFocused(steps) => steps
                 .enabled(action)
                 .unwrap_or_else(|| always_if(action.applies_while_another_control_has_the_focus())),
@@ -273,13 +325,21 @@ fn chosen_menu_bar_row(event: &HostEventKind) -> Option<&'static ActionRow> {
 }
 
 fn item(label: &str, action: NamedAction, enabled: MenuBarItemEnabled) -> MenuBarEntry {
-    let row = ACTIONS.iter().find(|row| row.action == action);
-    MenuBarEntry::Item(MenuBarItem {
+    MenuBarEntry::Item(menu_bar_item(label, action, enabled))
+}
+
+fn menu_bar_item(label: &str, action: NamedAction, enabled: MenuBarItemEnabled) -> MenuBarItem {
+    let row = action_row(action);
+    MenuBarItem {
         label: label.to_owned(),
         key: row.and_then(menu_bar_key),
         action: row.map_or("", |row| row.name).to_owned(),
         enabled,
-    })
+    }
+}
+
+fn action_row(action: NamedAction) -> Option<&'static ActionRow> {
+    ACTIONS.iter().find(|row| row.action == action)
 }
 
 fn menu_bar_key(row: &ActionRow) -> Option<MenuBarKey> {

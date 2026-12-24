@@ -1449,6 +1449,7 @@ dependencies = [
  "notebook-model",
  "notebook-notes-sidebar",
  "notebook-settings",
+ "notebook-settings-pane",
  "notebook-store",
  "notebook-sync-contract",
  "notebook-test-support",
@@ -1643,6 +1644,17 @@ name = "notebook-settings"
 version = "0.0.0"
 dependencies = [
  "notebook-model",
+]
+
+[[package]]
+name = "notebook-settings-pane"
+version = "0.0.0"
+dependencies = [
+ "host-contract",
+ "interface-kit",
+ "notebook-model",
+ "notebook-settings",
+ "reactive-values",
 ]
 
 [[package]]

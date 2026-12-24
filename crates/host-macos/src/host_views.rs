@@ -3,14 +3,15 @@ use std::time::{Duration, Instant};
 use drawing_skia::GraphicsCardRenderer;
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{
-    App, Appearance, Frame, HostTime, Preferences, ScrollerName, TimeZoneOffsets, WindowGrowth,
+    App, Appearance, AppearanceAsked, Frame, HostTime, Preferences, ScrollerName, TimeZoneOffsets,
+    WindowGrowth,
 };
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSAutoresizingMaskOptions, NSEvent, NSView, NSWindow, NSWindowButton, NSWindowStyleMask,
-    NSWorkspace,
+    NSApplication, NSAutoresizingMaskOptions, NSEvent, NSView, NSWindow, NSWindowButton,
+    NSWindowStyleMask, NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSRect};
 
@@ -242,9 +243,10 @@ fn window_buttons_in(view: &NSView, window: &NSWindow) -> Option<Rect> {
     ))
 }
 
-/// The preferences the platform is set to, as `view` sees its appearance, in `time_zone`, the zone the host keeps.
+/// The preferences the platform is set to, its appearance as the program has it rather than as the app asked `view`'s
+/// window to be drawn, in `time_zone`, the zone the host keeps.
 pub fn preferences_of(view: &NSView, time_zone: TimeZoneOffsets) -> Preferences {
-    let appearance = appearance_of(&view.effectiveAppearance());
+    let appearance = appearance_of_platform(view.mtm());
     let double_click_interval =
         Duration::try_from_secs_f64(NSEvent::doubleClickInterval()).unwrap_or_default();
     Preferences {
@@ -305,6 +307,33 @@ fn report_finished_frames(frames: FinishedFrames, frame_log: Option<&FrameLog>) 
         }
         tell_watcher(|watcher| watcher.frame_finished(finished));
     }
+}
+
+/// Draws `window` and the platform's views in it in the appearance asked for: with none of its own where that is the
+/// platform's, so that the window goes on following it.
+pub fn draw_window_in(window: &NSWindow, asked: AppearanceAsked) {
+    let in_place_of_the_platforms = match asked {
+        AppearanceAsked::PlatformsOwn => None,
+        AppearanceAsked::Always(appearance) => Some(named_appearance(appearance)),
+    };
+    window.setAppearance(in_place_of_the_platforms.as_deref());
+}
+
+/// The platform's own appearance named by `appearance`, which a window can be drawn in.
+#[must_use]
+pub fn named_appearance(appearance: Appearance) -> Retained<NSAppearance> {
+    // SAFETY: the two names are constant strings that AppKit defines and never frees.
+    let name = unsafe {
+        match appearance {
+            Appearance::Light => NSAppearanceNameAqua,
+            Appearance::Dark => NSAppearanceNameDarkAqua,
+        }
+    };
+    NSAppearance::appearanceNamed(name).unwrap_or_else(NSAppearance::currentDrawingAppearance)
+}
+
+fn appearance_of_platform(mtm: MainThreadMarker) -> Appearance {
+    appearance_of(&NSApplication::sharedApplication(mtm).effectiveAppearance())
 }
 
 fn appearance_of(appearance: &NSAppearance) -> Appearance {

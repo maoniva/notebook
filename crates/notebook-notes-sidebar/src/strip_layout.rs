@@ -1,4 +1,4 @@
-use crate::theme::{STRIP_FOOT_SIDE_ROOM, STRIP_NOTE_ORDER_SIDE, STRIP_NOTE_ORDER_SIDE_ROOM};
+use crate::theme::{STRIP_FOOT_SIDE_ROOM, STRIP_HEADER_BUTTON_SIDE, STRIP_HEADER_SIDE_ROOM};
 use geometry::{Point, Rect, Size};
 
 use crate::note_list::NoteListBands;
@@ -13,8 +13,10 @@ const HEADER_BUTTON_FALL_WITH_TITLE: f64 = 33.0;
 const HEADER_BUTTON_RISE: f32 = 22.0;
 const BAND_BELOW_COVERED_TOP: f32 = 2.0;
 
-/// The room the notes sidebar has on a phone's strip, which places the note list, the notebook's title, the note order
-/// button, the search field and New Note as the Swift app's iPhone sidebar placed them.
+/// The room the notes sidebar has on a phone's strip.
+///
+/// It places the note list, the notebook's title, the note order button, the search field and New Note as the Swift
+/// app's iPhone sidebar placed them, and the Appearance button before the note order button.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NotesSidebarOnStrip {
     /// Where the sidebar's content is laid out, at its whole width.
@@ -70,20 +72,33 @@ impl NotesSidebarOnStrip {
     /// edge as it shrinks while the note list scrolls `scrolled` from its start.
     #[must_use]
     pub fn note_order(&self, title_scale: f64) -> Rect {
-        let content = self.content;
-        let top = content.origin.y
+        self.beside_title(title_scale, note_order_left(self.content))
+    }
+
+    /// Where the Appearance button lies, before the note order button and level with it.
+    #[must_use]
+    pub fn appearance_button(&self, title_scale: f64) -> Rect {
+        self.beside_title(title_scale, appearance_button_left(self.content))
+    }
+
+    fn beside_title(&self, title_scale: f64, left: f32) -> Rect {
+        let top = self.content.origin.y
             + self.covered_top
             + BAND_BELOW_COVERED_TOP
             + geometry::pixels_from_f64(HEADER_BUTTON_FALL_WITH_TITLE * title_scale)
             - HEADER_BUTTON_RISE;
         Rect::new(
-            Point::new(note_order_left(content), top),
-            Size::new(STRIP_NOTE_ORDER_SIDE, STRIP_NOTE_ORDER_SIDE),
+            Point::new(left, top),
+            Size::new(STRIP_HEADER_BUTTON_SIDE, STRIP_HEADER_BUTTON_SIDE),
         )
     }
 }
 
-/// Where the note order button's leading edge lies on a phone's strip, which the notebook's title ends before.
-pub fn note_order_left(content: Rect) -> f32 {
-    content.origin.x + content.size.width - STRIP_NOTE_ORDER_SIDE_ROOM - STRIP_NOTE_ORDER_SIDE
+/// Where the Appearance button's leading edge lies on a phone's strip, which the notebook's title ends before.
+pub fn appearance_button_left(content: Rect) -> f32 {
+    note_order_left(content) - STRIP_HEADER_BUTTON_SIDE
+}
+
+fn note_order_left(content: Rect) -> f32 {
+    content.origin.x + content.size.width - STRIP_HEADER_SIDE_ROOM - STRIP_HEADER_BUTTON_SIDE
 }

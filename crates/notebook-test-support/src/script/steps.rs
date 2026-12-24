@@ -3,8 +3,7 @@ use std::time::Duration;
 
 use geometry::{Point, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, KeyEvent, Lifecycle, PointerShape, ScrollDelta, ScrollPhase,
-    WindowPlace,
+    EventOutcome, KeyEvent, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, WindowPlace,
 };
 
 use notebook_editor::ActionRow;
@@ -33,7 +32,7 @@ use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, act
 use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
-use crate::script::setting_steps::SETTING_STEPS;
+use crate::script::setting_steps::{SETTING_STEPS, appearance_asked, light_or_dark};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
 use crate::script::slot_steps::SLOT_STEPS;
 use crate::script::sync_steps::{SYNC_STEPS, SyncStep};
@@ -101,7 +100,7 @@ pub enum InputStep {
     Pointer(PointerStep, PointerPlace),
     MouseLeaveOrCancel(MouseLeaveOrCancel, Point),
     WindowFocus(bool),
-    Appearance(Appearance),
+    Appearance(host_contract::Appearance),
     TimeZone(host_contract::TimeZoneOffsets),
     LaunchAgain(Option<SavedAnchor>),
     PressKeysFor(&'static ActionRow),
@@ -227,11 +226,7 @@ const STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Input(InputStep::WindowFocus(false)))
     }),
     ("appearance changes to", |values| {
-        let appearance = values.one_of(
-            "light or dark",
-            &[("light", Appearance::Light), ("dark", Appearance::Dark)],
-        )?;
-        Ok(Step::Input(InputStep::Appearance(appearance)))
+        Ok(Step::Input(InputStep::Appearance(light_or_dark(values)?)))
     }),
     ("time zone", |values| {
         Ok(Step::Input(InputStep::TimeZone(
@@ -327,6 +322,11 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect selection from", read_expect_selection),
     ("expect blocks loaded from", read_expect_blocks_loaded),
+    ("expect appearance asked", |values| {
+        Ok(Step::Expect(Expectation::AppearanceAsked(
+            appearance_asked(values)?,
+        )))
+    }),
     ("expect no block loaded twice", |_| {
         Ok(Step::Expect(Expectation::NoBlockLoadedTwice))
     }),

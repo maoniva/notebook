@@ -128,10 +128,12 @@ impl InterfaceModel {
     }
 
     pub(super) const fn hide_chrome_for_typing(&mut self, action: &super::Action) {
-        if matches!(
-            action,
-            super::Action::Type { .. } | super::Action::Compose { .. }
-        ) {
+        if !self.settings_pane_open()
+            && matches!(
+                action,
+                super::Action::Type { .. } | super::Action::Compose { .. }
+            )
+        {
             self.chrome.hide();
         }
     }
@@ -150,6 +152,10 @@ impl InterfaceModel {
         self.chrome.hidden = false;
         self.chrome.resting = false;
         true
+    }
+
+    pub(super) const fn bring_back_hidden_chrome(&mut self) {
+        self.chrome.hidden = false;
     }
 
     const fn rest_chrome(&mut self) -> bool {

@@ -126,8 +126,10 @@ impl NodeLayering {
         self.in_shown_area
     }
 
+    /// Whether the view's children lie in a layer of its own as [`Self::read_laid_out_in_layer`] last read it, which one
+    /// that declares a layer only while a value is true does not always.
     pub const fn declares_layer(&self) -> bool {
-        self.kind.is_some()
+        self.declared
     }
 
     fn content_number_unchanged(&self) -> bool {

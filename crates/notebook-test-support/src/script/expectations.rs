@@ -42,6 +42,7 @@ pub enum Expectation {
     BlocksLoaded(BlockName, BlockName),
     OnlyBlocksLoaded(BlockName, BlockName),
     NoBlockLoadedTwice,
+    AppearanceAsked(host_contract::AppearanceAsked),
     Selection {
         anchor: PositionName,
         head: PositionName,

@@ -1577,6 +1577,8 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   left, and its foot, under a hairline, stays in place. All three keep clear of what the platform covers at the sides
   and the bottom and of an on-screen keyboard. The foot is a `PanelFoot`, a set-up function and its props, since only a
   sheet sets it up: a floating panel has neither header nor foot, and no view of either.
+- **A leaf held as its overlay closes**, such as a slider dragged as the app's value closes the panel, is sent a cancel
+  before the overlay goes, so that the slider settles where it had got to (#199).
 - **Closing.** Escape that nothing inside took sends the overlay's closing action. So does a sheet's Done, as it is let
   go, and a primary press outside a floating panel, which reaches nothing else. A sheet has no outside: a view behind it
   spans the app area, so a press above it, where the platform covers the area, does nothing and reaches nothing.
@@ -1659,9 +1661,16 @@ two rows labelled alike in one app would share a control's id.
 
 The `ControlsApp` page `form` shows it, and the scripts `form-wraps-a-wide-view-below-its-label`,
 `form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. The page holds
-one of each of the views below too, and `form-with-one-of-each-under-a-mouse` and `form-with-one-of-each-with-a-finger`
-(#198) compare the whole page in a narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the
-choice, the menu row and the slider. The page lies in a scroll view, so it scrolls where the app area is lower than it.
+one of each of the views below too, but for the form's button, which the settings pane's scripts show, and
+`form-with-one-of-each-under-a-mouse` and `form-with-one-of-each-with-a-finger` (#198) compare the whole page in a
+narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the choice, the menu row and the
+slider. The page lies in a scroll view, so it scrolls where the app area is lower than it.
+
+### The form's button
+
+`form_button(name, label, enabled, pressed)` is a button of a form that does one thing, such as Reset Appearance (#199):
+a `bar_button` worded `label` at the form's sizes, in the host's theme, at the leading side. It sends `pressed` on the
+release of a press and on Return or Space, and while `enabled` is false it is drawn faded and described as disabled.
 
 ### The choice
 

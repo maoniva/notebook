@@ -3,12 +3,15 @@ use geometry::{Insets, Point, Size};
 use host_contract::HostState;
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
+use crate::bar_button_content::BarButtonContent;
+use crate::bar_views::bar_button;
 use crate::describing::Role;
+use crate::keyboard_focus::presses_button;
 use crate::theme::Theme;
 use crate::themed_words::themed_words;
 use crate::view_tree::{
-    Alignment, Children, DrawContext, Leaf, Length, Placing, Style, TextLook, View, column, leaf,
-    row,
+    Alignment, Children, DrawContext, Leaf, Length, Placing, Property, Style, TextLook, View,
+    column, leaf, row, with_kit_fonts,
 };
 
 const fn group_title_look(theme: &Theme) -> TextLook {
@@ -166,6 +169,31 @@ pub fn form_row<A>(label: &'static str, view: View<A>) -> View<A> {
         view,
     ))
     .style_from(theme, labelled_row_style)
+}
+
+/// A button of a form that does one thing, such as putting its settings back to their defaults.
+///
+/// It shows `label`, which it is described by, as a [`bar_button`] at the form's sizes, and takes presses while
+/// `enabled`'s value is true, drawn faded and described as disabled while it is not. It sends `pressed` on the release
+/// of a press, and on Return or Space while it has the focus. Its view is named `name`.
+#[must_use]
+pub fn form_button<A: Clone + 'static>(
+    name: &'static str,
+    label: &'static str,
+    enabled: impl Property<bool> + Copy,
+    pressed: A,
+) -> View<A> {
+    let (theme, follower) = host_theme_at_form_row_sizes("form button theme");
+    let content = derived_for_kit("form button content", move || {
+        theme.with(|theme| with_kit_fonts(|fonts| BarButtonContent::worded(fonts, label, theme)))
+    });
+    let button = bar_button(name, theme, content, false, enabled)
+        .on_release(pressed.clone())
+        .on_keys(presses_button, pressed);
+    column((follower, button)).style(Style {
+        align_children: Alignment::Start,
+        ..Style::COLUMN
+    })
 }
 
 /// A row of a form that is one view across its whole width, between the side rooms, as tall as a row with a label,

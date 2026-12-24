@@ -1,0 +1,52 @@
+# The settings pane, the panel titled Appearance, opens with Ctrl and a comma on Linux and closes with the same key,
+# with Escape and with a press outside it. While it shows no caret is drawn, and the caret comes back as it closes,
+# where typing goes on.
+note
+  body "Milk"
+host linux desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+window gains focus
+refresh
+expect caret at note 1 block 1 offset 4
+expect no dialog "Appearance"
+
+press keys for appearance
+expect handled
+wait 400 ms
+refresh
+expect dialog "Appearance" is focused
+expect slider "Font size" reads "17"
+expect no caret drawn
+
+press key control ","
+expect handled
+refresh
+expect caret at note 1 block 1 offset 4
+expect caret drawn at 110 266
+wait 400 ms
+refresh
+expect no dialog "Appearance"
+type " and eggs"
+expect note 1 blocks body "Milk and eggs"
+
+press key control ","
+wait 400 ms
+refresh
+type "x"
+expect note 1 blocks body "Milk and eggs"
+press key escape
+wait 400 ms
+refresh
+expect no dialog "Appearance"
+
+press key control ","
+wait 400 ms
+refresh
+expect dialog "Appearance" is focused
+click at 100 500
+wait 400 ms
+refresh
+expect no dialog "Appearance"

@@ -8,6 +8,7 @@ const PLACE_NOTE_LIST: &str = "place_note_list";
 
 impl NotebookShell {
     pub(super) fn advance_to(&mut self, time: HostTime) {
+        self.follow_settings_changed_since_the_last_frame();
         self.advance_sidebars(time);
         self.advance_chrome(time);
         self.ask_for_window_chrome_opacity();

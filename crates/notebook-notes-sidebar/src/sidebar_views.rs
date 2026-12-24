@@ -11,8 +11,8 @@ use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::SwitcherLook;
 use crate::header::{
-    NEW_NOTE_BUTTON, NEW_NOTE_LABEL, NOTE_ORDER_BUTTON, NOTE_ORDER_LABEL, draw_round_control,
-    shown_rect,
+    APPEARANCE_BUTTON, APPEARANCE_LABEL, NEW_NOTE_BUTTON, NEW_NOTE_LABEL, NOTE_ORDER_BUTTON,
+    NOTE_ORDER_LABEL, draw_round_control, shown_rect,
 };
 use crate::note_list::{NoteListProps, note_list};
 use crate::search_field::{SEARCH_FIELD, SEARCH_LABEL, SearchFieldPlace, search_field_look};
@@ -37,6 +37,8 @@ const WHOLE_AREA: Style = Style {
 /// filled with on a phone's strip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NotesSidebarLook {
+    /// The Appearance button, while it is placed, which it is only on a phone's strip.
+    pub appearance_button: Option<ShownHeaderButton>,
     /// The note order button, while it is placed.
     pub note_order: Option<ShownHeaderButton>,
     /// The New Note button, while it is placed.
@@ -57,6 +59,7 @@ pub struct NotesSidebarLook {
 impl NotesSidebarLook {
     /// A sidebar that shows nothing.
     pub const HIDDEN: Self = Self {
+        appearance_button: None,
         note_order: None,
         new_note: None,
         new_note_circle: None,
@@ -72,6 +75,8 @@ impl NotesSidebarLook {
 pub enum NotesSidebarButton {
     /// New Note, in its header.
     NewNote,
+    /// Appearance, in its header, which opens the settings pane.
+    Appearance,
     /// The note order button, in its header.
     NoteOrder,
     /// The notebook switcher, at its foot.
@@ -84,11 +89,11 @@ pub enum NotesSidebarButton {
 pub struct NotesSidebarProps<A> {
     /// How it shows.
     pub look: Derived<NotesSidebarLook>,
-    /// The action of a press on one of its buttons: New Note, the note order button or the notebook switcher, the
+    /// The action of a press on one of its buttons: New Note, Appearance, the note order button or the notebook switcher, the
     /// last two of which open their menus.
     pub pressed: fn(NotesSidebarButton) -> A,
     /// The action of a key that uses one of its buttons while it has the keyboard's focus: Return or Space on New
-    /// Note, and Return, Space, Down or Up on the two that open menus.
+    /// Note and Appearance, and Return, Space, Down or Up on the two that open menus.
     pub used_by_key: fn(NotesSidebarButton) -> A,
     /// The search text, which the search field shows and edits.
     pub search_text: Reactive<String>,
@@ -113,9 +118,9 @@ impl<A> Copy for NotesSidebarProps<A> {}
 /// The notes sidebar as views over the whole of the pane or panel it lies in, in its own coordinates, faded with the
 /// chrome.
 ///
-/// It holds what backs it on a phone's strip, the note list, the notebook switcher, its header's note order and New Note
-/// buttons and the search field. The header and the search field are described before the note list, though they draw
-/// over it.
+/// It holds what backs it on a phone's strip, the note list, the notebook switcher, its header's Appearance, note order and
+/// New Note buttons and the search field. The header and the search field are described before the note list, though they
+/// draw over it.
 #[must_use]
 pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
@@ -137,7 +142,15 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         )
         .style(WHOLE_AREA),
         shown_when(
-            look.map(|look| look.note_order.as_ref().and_then(shown_rect).is_some()),
+            look.map(|look| is_shown(look.appearance_button.as_ref())),
+            "notes sidebar appearance shown",
+            props,
+            appearance_button,
+        )
+        .style(WHOLE_AREA)
+        .described_before_siblings(),
+        shown_when(
+            look.map(|look| is_shown(look.note_order.as_ref())),
             "notes sidebar note order shown",
             props,
             note_order_button,
@@ -146,7 +159,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         .described_before_siblings(),
         new_note_circle(look),
         shown_when(
-            look.map(|look| look.new_note.as_ref().and_then(shown_rect).is_some()),
+            look.map(|look| is_shown(look.new_note.as_ref())),
             "notes sidebar new note shown",
             props,
             new_note_button,
@@ -170,6 +183,10 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
     })
 }
 
+fn is_shown(button: Option<&ShownHeaderButton>) -> bool {
+    button.and_then(shown_rect).is_some()
+}
+
 fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let switcher = props.switcher;
     column(())
@@ -187,6 +204,18 @@ fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         .describe_in(NOTES_SIDEBAR)
         .with_menu(props, NotesSidebarMenuOpener::NotebookSwitcher)
         .with_dialog(props, NotesSidebarDialogOpener::NotebookSwitcher)
+}
+
+fn appearance_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
+    header_button(props.look.map(|look| PlacedButton(look.appearance_button)))
+        .named(APPEARANCE_BUTTON.control)
+        .on_release((props.pressed)(NotesSidebarButton::Appearance))
+        .on_keys(
+            presses_button,
+            (props.used_by_key)(NotesSidebarButton::Appearance),
+        )
+        .describe(Role::Button, APPEARANCE_LABEL)
+        .describe_in(NOTES_SIDEBAR)
 }
 
 fn note_order_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
