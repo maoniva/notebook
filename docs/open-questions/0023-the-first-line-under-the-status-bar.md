@@ -2,7 +2,7 @@
 
 On the iPhone the notebook view lies under the status bar, and the first note's top margin is what brings its first
 line clear of it. Since #704 that margin goes down to one line of body text, 26 pixels at the default text size, which
-is less than the status bar covers.
+is less than the status bar covers. The Mac's window has the same at its top, where the title bar covers the app area.
 
 ## The question
 
@@ -10,7 +10,8 @@ Should the notebook view keep room above its first note, as it does below its la
 the host covers the top of the app area?
 
 At a low note spacing, and scrolled to the start of the notebook, the first line of the oldest note lies under the
-status bar and its fade, and only a pull past the start brings it clear.
+status bar and its fade, or on the Mac beside the window's buttons in the title bar's band, and only a pull past the
+start brings it clear.
 
 ## What was weighed
 

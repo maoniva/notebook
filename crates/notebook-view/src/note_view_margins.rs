@@ -1,4 +1,4 @@
-use geometry::{WHOLE_SHARE, share_of_the_way};
+use geometry::{WHOLE_SHARE, share_of_the_way_in_ten_thousandths};
 
 /// The margins of a note view and the note separator between two note views, in whole pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -35,8 +35,13 @@ impl NoteSpacing {
     };
 
     pub(crate) fn margin(self, widest: u64) -> u64 {
-        let parts = u64::from(WHOLE_SHARE);
-        let in_parts = share_of_the_way(u64::from(self.line_height), widest * parts, self.share);
-        (in_parts + parts / 2) / parts
+        let ten_thousandths = u64::from(WHOLE_SHARE);
+        let divisor = ten_thousandths * ten_thousandths;
+        let margin = share_of_the_way_in_ten_thousandths(
+            u64::from(self.line_height),
+            widest * ten_thousandths,
+            self.share,
+        );
+        (margin + divisor / 2) / divisor
     }
 }

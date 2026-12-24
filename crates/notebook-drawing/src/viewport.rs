@@ -31,7 +31,7 @@ pub struct ViewportPicture {
     /// while the viewport offset stays a whole pixel, and a glyph's edges stay on the device pixels at rest.
     pub scroller_fraction: f32,
     /// How the note separators look.
-    pub separator: NoteSeparatorLook,
+    pub note_separator: NoteSeparatorLook,
 }
 
 /// The selection as a viewport is drawn with it.
@@ -240,10 +240,10 @@ fn put_in_notebook_order(view: &NotebookView, places: &mut [(BlockId, Point)]) {
 }
 
 fn draw_separators(view: &NotebookView, picture: ViewportPicture, display_list: &mut DisplayList) {
-    let Some(colour) = picture.separator.colour(picture.theme.separator) else {
+    let Some(colour) = picture.note_separator.colour(picture.theme.separator) else {
         return;
     };
-    let width = picture.separator.width_in(picture.text_width);
+    let width = picture.note_separator.width_in(picture.text_width);
     let left = picture.text_left + i32::from((picture.text_width - width) / 2);
     let separators_in_viewport = view
         .note_separators()

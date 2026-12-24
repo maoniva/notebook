@@ -6,6 +6,13 @@ pub const WHOLE_SHARE: u32 = 10_000;
 #[must_use]
 pub fn share_of_the_way(from: u64, to: u64, share: u32) -> u64 {
     let whole = u64::from(WHOLE_SHARE);
-    let share = u64::from(share.min(WHOLE_SHARE));
-    (from * (whole - share) + to * share + whole / 2) / whole
+    (share_of_the_way_in_ten_thousandths(from, to, share) + whole / 2) / whole
+}
+
+/// The number [`share_of_the_way`] rounds, in ten-thousandths and exact, for arithmetic that goes on from it and rounds
+/// once at its end.
+#[must_use]
+pub fn share_of_the_way_in_ten_thousandths(from: u64, to: u64, share: u32) -> u64 {
+    let share = share.min(WHOLE_SHARE);
+    from * u64::from(WHOLE_SHARE - share) + to * u64::from(share)
 }

@@ -63,6 +63,27 @@ fn a_margin_is_rounded_once_from_a_line_that_is_no_whole_number_of_pixels() {
 }
 
 #[test]
+fn a_margin_just_under_half_a_pixel_is_not_rounded_up_on_the_way() {
+    let mut view = a_short_note_then_a_tall_one();
+    view.set_viewport_height(573);
+    assert_eq!(tops(view.laid_out_blocks())[0], 206);
+    view.set_note_spacing(NoteSpacing {
+        line_height: 602_105,
+        share: 500,
+    });
+    assert_eq!(tops(view.laid_out_blocks())[0], 67);
+
+    view.set_note_spacing(NoteSpacing::WIDEST);
+    view.set_viewport_height(583);
+    assert_eq!(tops(view.laid_out_blocks())[0], 210);
+    view.set_note_spacing(NoteSpacing {
+        line_height: 152_941,
+        share: 1500,
+    });
+    assert_eq!(tops(view.laid_out_blocks())[0], 44);
+}
+
+#[test]
 fn the_viewport_anchor_keeps_its_place_as_the_note_spacing_changes() {
     let mut view = a_short_note_then_a_tall_one();
     view.scroll_to(400);

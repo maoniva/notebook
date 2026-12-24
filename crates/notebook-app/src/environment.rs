@@ -46,7 +46,7 @@ pub fn area_width(state: &HostState) -> u16 {
 pub fn picture(
     state: &HostState,
     column: TextColumn,
-    separator: NoteSeparatorLook,
+    note_separator: NoteSeparatorLook,
 ) -> ViewportPicture {
     ViewportPicture {
         area: state.area.size,
@@ -55,7 +55,7 @@ pub fn picture(
         theme: theme(state),
         bounce: 0,
         scroller_fraction: 0.0,
-        separator,
+        note_separator,
     }
 }
 

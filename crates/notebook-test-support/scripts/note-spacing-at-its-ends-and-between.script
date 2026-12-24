@@ -4,8 +4,8 @@
 # The viewport is 900 and a line 26. The first note's blocks are 44 and 34 tall, so at 100% its margins are 200 + 168 and
 # 200 + 254 and its separator lies at 900; the second's 27 blocks are 918 tall between margins of 200. At 50% the
 # margins are 197, 240, 113 and 113, and at 0% each is 26. The third note, of 34, has margins of 386 and 480 at 100% and
-# 206 and 253 at 50%, so the second's bottom margin shows between its last block and the separator. With a mouse the notebook view then goes on by 38, so that the
-# new note control's place of 64 fits below the last note.
+# 206 and 253 at 50%, so the second's bottom margin shows between its last block and the separator.
+# With a mouse the notebook view goes on by 38 at 0%, so that the new note control's place of 64 fits below the last note.
 note
   small heading "Short"
   body "A short note fills the viewport."

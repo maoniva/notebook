@@ -29,7 +29,7 @@ const PICTURE: ViewportPicture = ViewportPicture {
     theme: Theme::LIGHT,
     bounce: 0,
     scroller_fraction: 0.0,
-    separator: NoteSeparatorLook::DEFAULT,
+    note_separator: NoteSeparatorLook::DEFAULT,
 };
 
 enum Drawn {
@@ -377,7 +377,7 @@ fn separator_drawn_at(separator: NoteSeparatorLook, text_width: u16) -> Vec<Disp
         300,
     );
     let picture = ViewportPicture {
-        separator,
+        note_separator: separator,
         text_width,
         ..PICTURE
     };
