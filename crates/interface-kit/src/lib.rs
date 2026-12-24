@@ -19,7 +19,8 @@
 //! group offset: a finger pans between them, they settle on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one
 //! height in a column that scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButtonDrawing`] is
 //! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`calendar`] shows a month to choose a day from,
-//! with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose
+//! with Cancel and Set beside the control it opened from. A
+//! [`panel`] floats at the top right of the app area, over the views it leaves in sight, and scrolls what its user lays on it. Every size, colour and timing comes from its [`Theme`], whose
 //! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
 //! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
@@ -50,6 +51,7 @@ mod menu_row;
 mod nearest_control;
 mod one_line;
 mod outline;
+mod panel;
 mod panes;
 mod picture;
 mod plus;
@@ -96,6 +98,7 @@ pub use menu::{MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuSho
 pub use menu_row::{MenuRowValue, menu_row};
 pub use one_line::cut_to_width;
 pub use outline::rounded_path;
+pub use panel::{PanelContent, panel};
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use side_panels::{

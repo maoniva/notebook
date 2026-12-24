@@ -295,7 +295,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             });
         let taken = match taken_in_topmost_overlay {
             KeyTaken::NotHere | KeyTaken::Ignored => {
-                if self.escape_closes_overlay_of_views(key) {
+                if self.escape_closes_overlay_of_views(key)
+                    || self.topmost_overlay_of_views_keeps_key(key)
+                {
                     return true;
                 }
                 self.offer_key_under_topmost_overlay_of_views(focused, key)

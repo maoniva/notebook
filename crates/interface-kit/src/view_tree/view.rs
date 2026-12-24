@@ -311,6 +311,9 @@ impl<A> View<A> {
     /// view is gone or disabled: the view itself if it is described, or the first control its leaf describes. A view
     /// that describes nothing at the start, such as one shown only once the app's data loads, gets the focus after the
     /// event or frame in which it is first described, if the focus is on the main control then.
+    ///
+    /// In an overlay of several views, the view has the focus as the overlay opens, and the overlay, while it is the
+    /// topmost, keeps every key but Escape and one that types text into its focused field.
     #[must_use]
     pub const fn focused_at_start(mut self) -> Self {
         self.focused_at_start = true;

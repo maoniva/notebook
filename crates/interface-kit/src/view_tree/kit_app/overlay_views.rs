@@ -3,7 +3,7 @@ use std::ptr;
 use std::rc::Rc;
 
 use geometry::Point;
-use host_contract::{HostEvent, HostEventKind, PointerKind, PointerPhase};
+use host_contract::{HostEvent, HostEventKind, Key, KeyEvent, NamedKey, PointerKind, PointerPhase};
 
 use crate::animation::Animated;
 use crate::describing::ControlId;
@@ -24,6 +24,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.open_overlays_of_views()
             .last()
             .is_some_and(|topmost| topmost.has_view_at(point))
+    }
+
+    pub(super) fn topmost_overlay_of_views_keeps_key(&self, key: &KeyEvent) -> bool {
+        let focused = self.focus.focused();
+        key.key != Key::Named(NamedKey::Escape)
+            && self.open_overlays_of_views().last().is_some_and(|topmost| {
+                let types_text = matches!(key.key, Key::Character(_))
+                    && topmost.has_text_input_while_focus_on(focused);
+                !types_text && topmost.focused_at_start().is_some()
+            })
     }
 
     pub(super) fn views_at(&self, point: Point) -> &Node<A> {

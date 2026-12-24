@@ -1,0 +1,12 @@
+# The kit's panel floating at the top right of the room under a mouse, in the light appearance: its surface, its hairline
+# and its shadow over the page, which nothing dims.
+controls panel
+host linux desktop
+app area 460 by 360
+
+appearance changes to light
+refresh
+click button "Open Panel"
+wait 200 ms
+refresh
+expect frame like panel-floating-in-the-light-appearance

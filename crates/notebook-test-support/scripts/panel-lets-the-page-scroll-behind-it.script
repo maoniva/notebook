@@ -1,0 +1,19 @@
+# While the panel shows, the list behind it scrolls by the wheel beside the panel and is drawn as it moves, with nothing
+# dimmed over it, and the panel stays. A scroll over the panel does not scroll the list, though all of its body shows.
+controls panel
+host linux desktop
+app area 700 by 600
+
+refresh
+click button "Open Panel"
+wait 200 ms
+refresh
+expect list row "Row 2" at 8 126, 684 by 52
+scroll 1 lines down at 100 300
+expect handled
+refresh
+expect list row "Row 2" at 8 68, 684 by 52
+expect dialog "Panel" at 368 46, 320 by 420
+scroll 1 lines down at 500 300
+refresh
+expect list row "Row 2" at 8 68, 684 by 52

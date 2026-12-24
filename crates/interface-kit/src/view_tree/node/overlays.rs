@@ -261,6 +261,11 @@ impl<A: Clone + 'static> Node<A> {
                 .any(|child| child.holds_control_inside(control))
     }
 
+    /// The path of this view in the tree, which stays its own while it is mounted.
+    pub const fn path(&self) -> u64 {
+        self.path
+    }
+
     /// The overlay at `path` while it is open, rather than going or gone.
     pub fn open_overlay_at(&self, path: u64) -> Option<&Self> {
         let mut at_path = None;

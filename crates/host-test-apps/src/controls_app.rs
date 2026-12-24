@@ -24,6 +24,7 @@ mod applying_overlay_pages;
 use crate::overlay_page::{
     MenuAndDialogValues, OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page,
 };
+use crate::panel_page::{PanelAction, PanelPageModel, PanelPageValues, panel_page};
 use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use applying_overlay_pages::apply_to_overlay_pages;
@@ -44,7 +45,8 @@ pub const LIST_PAGE_ROOM: f32 = 8.0;
 /// What the pages of controls do.
 ///
 /// Each page is made of views: the page of views, the layer page, the field page, the list page, the animation page,
-/// the store page, the menu page, the dialog page, the calendar page, the bar page and the form page.
+/// the store page, the menu page, the dialog page, the calendar page, the bar page, the form page,
+/// the overlay page and the panel page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlsAction {
     /// A button of the page of views was pressed.
@@ -98,6 +100,8 @@ pub enum ControlsAction {
     CalendarClosed,
     /// Something on the overlay page.
     Overlay(OverlayAction),
+    /// Something on the panel page.
+    Panel(PanelAction),
     /// The app area is this tall.
     AreaSized(f32),
     /// The store page's form was done with this name and step, as its store sent up.
@@ -131,6 +135,7 @@ struct ControlsModel {
     calendar_open: Option<bool>,
     bar: BarPageModel,
     overlay: OverlayPageModel,
+    panel: PanelPageModel,
     form: FormPageModel,
 }
 
@@ -152,6 +157,7 @@ struct ControlsValues {
     calendar: CalendarPageValues,
     bar: BarPageValues,
     overlay: OverlayPageValues,
+    panel: PanelPageValues,
     form: FormPageValues,
 }
 
@@ -190,6 +196,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         },
         bar: BarPageValues::new(model.bar),
         overlay: OverlayPageValues::new(&model.overlay),
+        panel: PanelPageValues::new(model.panel),
         form: FormPageValues::new(&model.form),
     }
 }
@@ -231,6 +238,10 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.overlay.stamp(&model.overlay);
             stamp_menu(model, values.menu);
             stamp_dialog(model, values.dialog);
+            values.marked_row.set(model.marked_row);
+        }
+        ControlsPage::Panel => {
+            values.panel.stamp(model.panel);
             values.marked_row.set(model.marked_row);
         }
         ControlsPage::Form => values.form.stamp(&model.form),
@@ -317,6 +328,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
             values.rows,
             values.marked_row,
         ),
+        ControlsPage::Panel => panel_page(values.panel, values.rows, values.marked_row),
         ControlsPage::Form => form_page(values.form),
     }
 }
@@ -359,6 +371,7 @@ impl ControlsApp {
                     calendar_open: None,
                     bar: BarPageModel::default(),
                     overlay: OverlayPageModel::default(),
+                    panel: PanelPageModel::default(),
                     form: FormPageModel::default(),
                 },
                 make_values,

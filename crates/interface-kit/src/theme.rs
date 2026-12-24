@@ -325,6 +325,8 @@ pub struct ControlSizes {
     pub slider_words_gap: u16,
     /// How near its default a slider dragged under this pointer is caught at it.
     pub slider_catch_distance: u16,
+    /// How wide a panel is, where the room is no narrower.
+    pub panel_width: u16,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {

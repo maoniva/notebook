@@ -1,0 +1,19 @@
+# Under a mouse the kit's panel floats at the top right of the room, 12 from the right edge and 8 below the button that
+# opens the info sidebar, 320 wide and as tall as its content. It is described as a dialog labelled by its title, and
+# holds its body.
+controls panel
+host linux desktop
+app area 700 by 600
+
+refresh
+expect no dialog "Panel"
+click button "Open Panel"
+wait 200 ms
+refresh
+expect dialog "Panel" at 368 46, 320 by 420
+expect button "First" at 384 62, 80 by 28
+expect button "Last" at 384 422, 80 by 28
+click button "Last"
+refresh
+expect text "Pressed Last" is plain
+expect dialog "Panel" at 368 46, 320 by 420

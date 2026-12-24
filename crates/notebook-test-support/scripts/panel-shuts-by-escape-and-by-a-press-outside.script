@@ -1,0 +1,32 @@
+# Escape shuts the panel, and so does a press outside it, which reaches nothing else: the row of the list there is not
+# marked. The keyboard's focus is back on the button that opened it, and a press on the panel itself leaves it open.
+controls panel
+host linux desktop
+app area 700 by 600
+
+refresh
+click button "Open Panel"
+refresh
+press key escape
+expect handled
+refresh
+expect no dialog "Panel"
+expect focus on button "Open Panel"
+
+click button "Open Panel"
+refresh
+press at 600 80
+release at 600 80
+refresh
+expect focus on dialog "Panel"
+press at 100 200
+expect handled
+refresh
+expect no dialog "Panel"
+release at 100 200
+refresh
+expect list row "Row 3" is plain
+expect focus on button "Open Panel"
+click at 100 200
+refresh
+expect list row "Row 3" is marked

@@ -17,6 +17,8 @@ use crate::view_tree::sent::Sent;
 pub struct FocusWayIntoOverlays {
     last_seen: Option<ControlId>,
     entered: Vec<EnteredOverlay>,
+    /// The paths of the open overlays that got the focus as they opened.
+    pub(super) focused_as_opened: Vec<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

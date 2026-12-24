@@ -4,7 +4,7 @@ use geometry::{Point, Rect, Size};
 use super::places::SidebarSide;
 use super::state::PanelsState;
 use crate::header_button::{HeaderButtonDrawing, HeaderButtonLook};
-use crate::{Picture, PictureStep, Theme};
+use crate::{ControlSizes, Picture, PictureStep, Theme};
 
 const LEFT_SIDEBAR: Picture = Picture {
     steps: &[
@@ -30,6 +30,30 @@ const RIGHT_SIDEBAR: Picture = Picture {
     ],
 };
 
+/// Where the button that opens the right sidebar lies in an app area of the size `area`: as far from the right edge as
+/// the window's own buttons are from the left, or its inset from the top right corner where there are none.
+pub fn right_sidebar_button_place(
+    area: Size,
+    window_buttons: Option<Rect>,
+    sizes: &ControlSizes,
+) -> Rect {
+    let button_size = Size::new(
+        f32::from(sizes.sidebar_button_width),
+        f32::from(sizes.sidebar_button_height),
+    );
+    let inset = f32::from(sizes.sidebar_button_inset);
+    let origin = window_buttons.map_or_else(
+        || Point::new(area.width - inset - button_size.width, inset),
+        |buttons| {
+            Point::new(
+                area.width - buttons.origin.x - button_size.width,
+                buttons.origin.y + (buttons.size.height - button_size.height) / 2.0,
+            )
+        },
+    );
+    Rect::new(origin, button_size)
+}
+
 impl PanelsState {
     pub(super) fn button_place(&self, side: SidebarSide) -> Rect {
         let sizes = self.theme.sizes;
@@ -46,12 +70,8 @@ impl PanelsState {
                 window_buttons.origin.y + (window_buttons.size.height - button_size.height) / 2.0,
             ),
             (SidebarSide::Left, None) => Point::new(inset, inset),
-            (SidebarSide::Right, Some(window_buttons)) => Point::new(
-                self.area().width - window_buttons.origin.x - button_size.width,
-                window_buttons.origin.y + (window_buttons.size.height - button_size.height) / 2.0,
-            ),
-            (SidebarSide::Right, None) => {
-                Point::new(self.area().width - inset - button_size.width, inset)
+            (SidebarSide::Right, window_buttons) => {
+                return right_sidebar_button_place(self.area(), window_buttons, &sizes);
             }
         };
         Rect::new(origin, button_size)

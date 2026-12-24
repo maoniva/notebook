@@ -16,6 +16,7 @@ mod form_page;
 mod list_page;
 mod menu_page;
 mod overlay_page;
+mod panel_page;
 mod recording_app;
 mod store_page;
 mod views_page;
@@ -37,6 +38,7 @@ pub use overlay_page::{
     OVERLAY_LINES, OVERLAY_MENU_BUTTON, OVERLAY_PANEL, OVERLAY_RENAME_BUTTON, OverlayAction,
     OverlayButton, OverlayPanelContents, PAGE_FIELD,
 };
+pub use panel_page::{OPEN_PANEL_BUTTON, PANEL_BODY_HEIGHT, PANEL_PAGE_LIST_TOP, PanelAction};
 pub use recording_app::RecordingApp;
 
 pub use views_page::{PANE_MOVE, ViewsButton};

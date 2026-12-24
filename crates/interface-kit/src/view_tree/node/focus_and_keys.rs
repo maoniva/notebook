@@ -152,7 +152,7 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Marks focused the view that describes `focused`, every other view not, and shows the ring around it in
     /// `ring_theme` when `ring_shown`, unless it is out of reach, or a list, which draws its own ring around the row
-    /// its keys are on, or a text area, whose caret shows its focus.
+    /// its keys are on, a text area, whose caret shows its focus, or a dialog, which has the focus as it opens.
     pub fn show_focus(&self, focused: ControlId, ring_shown: bool, ring_theme: &Theme) {
         self.show_focus_with_keys_row(focused, ring_shown, ring_theme, None);
     }
@@ -175,7 +175,7 @@ impl<A: Clone + 'static> Node<A> {
             .map_or(keys_row, |list| list.keys_row(role.is_some()));
         let on_keys_row = self.row_key.is_some() && self.row_key == keys_row;
         let shown_here = ring_shown
-            && role.is_some_and(|role| !matches!(role, Role::List | Role::TextArea))
+            && role.is_some_and(|role| !matches!(role, Role::List | Role::TextArea | Role::Dialog))
             || on_keys_row;
         let shown = ShownFocus {
             focused: role.is_some() || on_keys_row,

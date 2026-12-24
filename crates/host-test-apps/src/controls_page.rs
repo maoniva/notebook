@@ -101,6 +101,13 @@ pub enum ControlsPage {
     /// labelled "Page Word" and named `page field`, lies at [`crate::PAGE_FIELD`]. Under where the overlay's panel
     /// lies, at the same place and 260 tall, is a list labelled "Rows" of the list page's rows.
     Overlay,
+    /// A button labelled "Open Panel" at [`crate::OPEN_PANEL_BUTTON`], named `open panel button`, whose press opens the
+    /// kit's panel, titled "Panel" and named `panel`, whose body, [`crate::PANEL_BODY_HEIGHT`] tall, holds a button
+    /// "First", 80 by 28, named `first button`, a rounded text field "Word", 160 wide, named `panel field`, fourteen
+    /// texts "Line 1" and on, each 20 tall, and a button "Last", 80 by 28, named `last button`. Beside the button that
+    /// opens it, words say "Pressed" and the panel's button pressed last, or "Nothing". From
+    /// [`crate::PANEL_PAGE_LIST_TOP`] down, a list labelled "Rows" of the list page's rows spans the app area.
+    Panel,
 }
 
 impl ControlsPage {
@@ -120,6 +127,7 @@ impl ControlsPage {
             "bar" => Some(Self::Bar),
             "form" => Some(Self::Form),
             "overlay" => Some(Self::Overlay),
+            "panel" => Some(Self::Panel),
             _ => None,
         }
     }

@@ -508,7 +508,8 @@ by a view inside another is shown over it and closes alone (#760, `docs/design/c
 
 **`panel`** (#197): a view over the app area that holds what its user lays on it, set up in its opener's scope and
 laid out on top as a dialog is, on the kit's dialog, scroll view and animation views. Its user gives its title, its
-body, a foot for a finger, and the action that closes it. Phase 4.3's transcription dialog and prompt editor may use
+body, a foot for a finger, and the action that closes it. Its floating arrangement is built (`docs/design/components.md`,
+"The panel"), and the sheet is in `docs/not-yet.md`. Phase 4.3's transcription dialog and prompt editor may use
 it later and add what they need then.
 
 - **Two arrangements**, chosen from `primary_pointer` as the sidebars' is.

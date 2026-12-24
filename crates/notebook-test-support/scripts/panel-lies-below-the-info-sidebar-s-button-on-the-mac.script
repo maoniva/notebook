@@ -1,0 +1,11 @@
+# On the Mac the button that opens the info sidebar is centred on the window's own buttons, in the band the title bar
+# covers, and the panel lies below that band, clear of both.
+controls panel
+host macos desktop
+app area 700 by 600
+
+refresh
+click button "Open Panel"
+wait 200 ms
+refresh
+expect dialog "Panel" at 368 66, 320 by 420
