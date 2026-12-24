@@ -7,13 +7,13 @@ use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerShape,
     ScrollerMove, ThreadWaker, WindowPlace,
 };
-use notebook_drawing::BlockLayout;
+use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
 use notebook_editor::{CaretBlink, InterfaceModel, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
 use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
-use text_layout::{Fonts, TextLayoutEnvironment};
+use text_layout::Fonts;
 
 use crate::new_ids::NewIds;
 use crate::scroll_speed::ScrollSpeed;
@@ -90,6 +90,7 @@ pub use notebook_view_events::is_taken_by_the_app;
 use notebook_view_scrolling::NotebookViewScrolling;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
+pub use settings_in_effect::type_settings_in;
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
@@ -293,7 +294,7 @@ impl NotebookShell {
         self.open_sidebars(state, HostTime::default());
         self.take_dates_read_at_open();
         self.take_note_order_at_open();
-        let environment = self.text_layout_environment(state, self.text_size());
+        let environment = self.text_layout_environment(state);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
         self.open_new_note_control(state);

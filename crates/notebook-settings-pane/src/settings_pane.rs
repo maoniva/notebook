@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use host_contract::ScrollerName;
+use host_contract::{PointerKind, ScrollerName};
 use interface_kit::{ControlSizes, PanelContent, View, panel};
 use notebook_model::SettingValue;
 use notebook_settings::{Setting, SettingsInEffect};
-use reactive_values::Reactive;
+use reactive_values::{Derived, Reactive};
 
 use crate::appearance_page::appearance_page;
 
@@ -46,6 +46,8 @@ pub struct ShownSettings {
 pub struct SettingsPaneProps {
     /// The settings it shows, or `None` until they are read at launch, when nothing opens it.
     pub settings: Reactive<Option<Arc<ShownSettings>>>,
+    /// The device's primary pointer: a finger is not shown the note width, which is not read there.
+    pub primary_pointer: Derived<PointerKind>,
 }
 
 /// The settings pane: the kit's panel, titled "Appearance", holding the page of theme settings.

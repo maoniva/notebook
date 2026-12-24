@@ -1,18 +1,16 @@
+mod laying_out;
+
+pub use laying_out::lay_out_block;
+
 use std::cell::RefCell;
 use std::ops::Range;
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole_u32};
-use notebook_model::{Affinity, Block, Formats, Kind, TextPosition};
-use text_layout::{
-    CaretOffset, Fonts, LineAffinity, Paragraph, ParagraphLayout, StyledRange,
-    TextLayoutEnvironment, TextStyle,
-};
+use notebook_model::{Affinity, ListPlace, TextPosition};
+use text_layout::{CaretOffset, LineAffinity, ParagraphLayout};
 
-use crate::theme::{KindTypography, Theme, Typography};
-
-const BULLET: &str = "•";
-const DASH: &str = "–";
+use crate::theme::Theme;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Look {
@@ -73,7 +71,8 @@ pub struct BlockLayout {
     text_left: u16,
     text_top: u16,
     text_width: u16,
-    height: u32,
+    height_above_space_below: u32,
+    space_below: SpaceBelow,
     line_height: u16,
     marker_gap: u16,
     checkbox_size: u16,
@@ -81,6 +80,23 @@ pub struct BlockLayout {
     caret_width: u16,
     line_break_width: u16,
     kept_drawing: KeptDrawing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SpaceBelow {
+    before_an_item_of_its_list: u16,
+    otherwise: u16,
+    item_follows: bool,
+}
+
+impl SpaceBelow {
+    const fn pixels(self) -> u16 {
+        if self.item_follows {
+            self.before_an_item_of_its_list
+        } else {
+            self.otherwise
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -95,8 +111,23 @@ impl PartialEq for KeptDrawing {
 impl BlockLayout {
     /// The block's height: the space above its text, its lines and the space below them, in whole pixels.
     #[must_use]
-    pub const fn height(&self) -> u32 {
-        self.height
+    pub fn height(&self) -> u32 {
+        self.height_above_space_below + u32::from(self.space_below.pixels())
+    }
+
+    /// Follows whether another list item of the block's list comes after it, which its space below depends on and
+    /// nothing else of its layout does.
+    pub const fn set_item_follows(&mut self, item_follows: bool) {
+        self.space_below.item_follows = item_follows;
+    }
+
+    /// The block's place in its list, as it was laid out and followed since.
+    #[must_use]
+    pub const fn list_place(&self) -> ListPlace {
+        ListPlace {
+            number: self.list_number(),
+            item_follows: self.space_below.item_follows,
+        }
     }
 
     /// The block's text as laid out.
@@ -331,78 +362,6 @@ impl BlockLayout {
     }
 }
 
-/// Lays out a block in `environment`, with its type and spacing from the typography of the environment's text
-/// size.
-///
-/// The block is moved right and narrowed by its indent and, for a list item, by the step its list marker sits in.
-///
-/// A numbered item draws `list_number`; a block of another kind ignores it. An indent never takes more than half
-/// the width given to text.
-pub fn lay_out_block(
-    fonts: &mut Fonts,
-    block: &Block,
-    list_number: Option<u32>,
-    environment: TextLayoutEnvironment,
-) -> BlockLayout {
-    let typography = Typography::at_text_size(environment.text_size);
-    let kind_typography = kind_typography(&typography, block.kind());
-    let steps = u16::from(block.indent().get()) + u16::from(block.kind().is_list_item());
-    let text_left = (typography.indent_step * steps).min(environment.text_width / 2);
-    let styled_ranges = styled_ranges(block);
-    let paragraph = fonts.lay_out_paragraph(
-        Paragraph {
-            text: block.text(),
-            styled_ranges: &styled_ranges,
-            style: kind_typography.paragraph,
-        },
-        environment.text_width - text_left,
-    );
-    let mut marker = |text: &str| {
-        fonts.lay_out_paragraph(
-            Paragraph::plain(text, typography.body.paragraph),
-            environment.text_width,
-        )
-    };
-    let look = match block.kind() {
-        Kind::Body if block.is_section_break() => Look::SectionBreak {
-            divider_width: typography.section_break_width,
-            divider_thickness: typography.section_break_thickness,
-        },
-        Kind::Body | Kind::LargeHeading | Kind::SmallHeading => Look::Text,
-        Kind::Bullet => Look::BulletOrDash {
-            marker: marker(BULLET),
-        },
-        Kind::Dash => Look::BulletOrDash {
-            marker: marker(DASH),
-        },
-        Kind::Numbered => {
-            let number = list_number.unwrap_or(1);
-            Look::Numbered {
-                number,
-                marker: marker(&format!("{number}.")),
-            }
-        }
-        Kind::Checkbox { checked } => Look::Checkbox { checked },
-    };
-    BlockLayout {
-        height: u32::from(kind_typography.space_above)
-            + paragraph.height()
-            + u32::from(kind_typography.space_below),
-        paragraph,
-        look,
-        text_left,
-        text_top: kind_typography.space_above,
-        text_width: environment.text_width - text_left,
-        line_height: kind_typography.paragraph.line_height,
-        marker_gap: typography.marker_gap,
-        checkbox_size: typography.checkbox_size,
-        checkbox_border: typography.checkbox_border(),
-        caret_width: typography.caret_width,
-        line_break_width: typography.line_break_width,
-        kept_drawing: KeptDrawing::default(),
-    }
-}
-
 fn widened_by_found_word_overhang(rect: Rect) -> Rect {
     Rect::new(
         Point::new(
@@ -431,37 +390,4 @@ fn fill_selection(
             colour,
         });
     }
-}
-
-const fn kind_typography(typography: &Typography, kind: Kind) -> KindTypography {
-    match kind {
-        Kind::LargeHeading => typography.large_heading,
-        Kind::SmallHeading => typography.small_heading,
-        Kind::Body | Kind::Bullet | Kind::Dash | Kind::Numbered | Kind::Checkbox { .. } => {
-            typography.body
-        }
-    }
-}
-
-fn styled_ranges(block: &Block) -> Vec<StyledRange> {
-    const STYLES: [(Formats, TextStyle); 5] = [
-        (Formats::BOLD, TextStyle::BOLD),
-        (Formats::ITALIC, TextStyle::ITALIC),
-        (Formats::UNDERLINE, TextStyle::UNDERLINE),
-        (Formats::STRIKETHROUGH, TextStyle::STRIKETHROUGH),
-        (Formats::HIGHLIGHT, TextStyle::HIGHLIGHT),
-    ];
-    block
-        .spans()
-        .iter()
-        .map(|span| StyledRange {
-            range: span.start.get()..span.end.get(),
-            style: STYLES
-                .iter()
-                .filter(|(format, _)| span.formats.contains(*format))
-                .fold(TextStyle::PLAIN, |style, (_, text_style)| {
-                    style.with(*text_style)
-                }),
-        })
-        .collect()
 }

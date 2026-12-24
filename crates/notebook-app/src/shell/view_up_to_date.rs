@@ -1,8 +1,8 @@
 use super::NotebookShell;
 use std::collections::hash_map::Entry;
 
-use notebook_drawing::lay_out_block;
-use text_layout::TextLayoutEnvironment;
+use notebook_drawing::{TextLayoutEnvironment, lay_out_block};
+use notebook_model::NoteId;
 
 use crate::block_layouts::LayingOut;
 use host_contract::HostRequest;
@@ -28,11 +28,7 @@ impl NotebookShell {
         self.follow_written_save();
         self.give_empty_library_its_first_note();
         if self.host_state.is_some() && self.view.is_none() {
-            let text_size_before = self.text_size();
-            self.take_settings_of_notebook_shown();
-            if self.text_size() != text_size_before {
-                self.layouts.clear();
-            }
+            self.lay_out_with_settings_of_notebook_shown();
         }
         let Some(state) = &self.host_state else {
             return brought_blocks;
@@ -42,7 +38,7 @@ impl NotebookShell {
         } else {
             laying_out
         };
-        let environment = self.text_layout_environment(state, self.text_size());
+        let environment = self.text_layout_environment(state);
         if self.far_read_has_come() {
             match (laying_out, self.layout_amount_left_in_frame) {
                 (LayingOut::EveryLoadedBlock, _) => {
@@ -75,6 +71,15 @@ impl NotebookShell {
 }
 
 impl NotebookShell {
+    fn lay_out_with_settings_of_notebook_shown(&mut self) {
+        let environment_before = self.text_layout_environment_now();
+        self.take_settings_of_notebook_shown();
+        if self.text_layout_environment_now() != environment_before {
+            self.layouts.clear();
+            self.note_text_column_laid_out_now();
+        }
+    }
+
     fn view_holds_the_loaded_blocks(&self) -> bool {
         self.loaded_blocks_revision_of_laid_out_run == Some(self.library.loaded_blocks_revision())
     }
@@ -95,32 +100,37 @@ impl NotebookShell {
         &mut self,
         environment: TextLayoutEnvironment,
         laying_out: LayingOut,
-    ) {
-        let loaded = self.library.loaded_blocks();
-        let numbering = self.library.list_numbering_before_loaded().clone();
-        for (note_block, list_number) in loaded.iter().zip(numbering.numbers_of(loaded)) {
+    ) -> Vec<(NoteId, i64)> {
+        let mut height_changes = Vec::new();
+        let list_places = self.library.loaded_list_places();
+        for (note_block, list_place) in self.library.loaded_blocks().iter().zip(list_places) {
             let block = &note_block.block;
             match self.layouts.entry(block.id()) {
-                Entry::Occupied(laid_out) if laid_out.get().list_number() == list_number => {}
-                Entry::Occupied(mut laid_out) => {
-                    laid_out.insert(lay_out_block(
+                Entry::Occupied(mut laid_out)
+                    if laid_out.get().list_place().number == list_place.number =>
+                {
+                    let layout = laid_out.get_mut();
+                    if layout.list_place() != list_place {
+                        let height_before = i64::from(layout.height());
+                        layout.set_item_follows(list_place.item_follows);
+                        let height_change = i64::from(layout.height()) - height_before;
+                        if height_change != 0 {
+                            height_changes.push((note_block.note, height_change));
+                        }
+                    }
+                }
+                Entry::Vacant(_) if laying_out == LayingOut::OnlyBlocksLaidOut => {}
+                entry => {
+                    entry.insert_entry(lay_out_block(
                         &mut self.fonts,
                         block,
-                        list_number,
+                        list_place,
                         environment,
                     ));
                 }
-                Entry::Vacant(vacant) if laying_out == LayingOut::EveryLoadedBlock => {
-                    vacant.insert(lay_out_block(
-                        &mut self.fonts,
-                        block,
-                        list_number,
-                        environment,
-                    ));
-                }
-                Entry::Vacant(_) => {}
             }
         }
+        height_changes
     }
 
     /// How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out

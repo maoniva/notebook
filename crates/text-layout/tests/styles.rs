@@ -32,6 +32,7 @@ fn lay_out(text: &str, styled_ranges: &[StyledRange], style: ParagraphStyle) -> 
             text,
             styled_ranges,
             style,
+            first_line_indent: 0,
         },
         NARROW,
     )

@@ -1,0 +1,39 @@
+# Dragging the settings pane's Line height over its range draws every block at each value with the next frame.
+note
+  large heading "Groceries"
+  body "Milk"
+  bullet "Bread"
+  small heading "Later"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for select all
+refresh
+expect block tops 212 270 304 338
+expect selection drawn 228 230 128.28418 by 34, 228 270 37.9209 by 26, 256 304 52.27295 by 26, 228 350 49.42383 by 28
+press keys for appearance
+wait 400 ms
+refresh
+expect slider "Line height" reads "1.53"
+press slider "Line height"
+refresh
+expect slider "Line height" reads "1.75"
+expect block tops 204 267 306 345
+expect selection drawn 228 222 128.28418 by 39, 228 267 37.9209 by 30, 256 306 52.27295 by 30, 228 357 49.42383 by 32
+
+move pointer to 600 300
+refresh
+expect slider "Line height" reads "1.00"
+expect block tops 230 276 298 320
+expect selection drawn 228 248 128.28418 by 22, 228 276 37.9209 by 17, 256 298 52.27295 by 17, 228 332 49.42383 by 18
+move pointer to 990 300
+refresh
+expect slider "Line height" reads "2.50"
+expect block tops 200 280 336 392
+expect selection drawn 228 164 128.28418 by 56, 228 226 37.9209 by 43, 256 282 52.27295 by 43, 228 350 49.42383 by 46
+release at 990 300
+expect library setting line_height 25000
+wait 1000 ms
+refresh

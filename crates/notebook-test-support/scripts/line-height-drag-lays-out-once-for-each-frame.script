@@ -1,0 +1,35 @@
+# However many moves of the line height's drag come between two frames, the frame lays the notes out once at the last
+# value, and only the end of the drag is saved.
+note
+  large heading "Groceries"
+  body "Milk"
+  body "Bread"
+host linux desktop
+app area 700 by 700
+launched at 2026-12-24 09:00:00
+
+refresh
+expect block tops 269 327 361
+press keys for appearance
+wait 400 ms
+refresh
+press slider "Line height"
+move pointer to 560 300
+move pointer to 600 300
+expect slider "Line height" reads "2.13"
+expect block tops 269 327 361
+refresh
+expect drawn again notebook view, settings pane line height, settings pane reset appearance
+expect block tops 254 325 372
+move pointer to 560 300
+move pointer to 600 300
+move pointer to 620 300
+refresh
+expect drawn again notebook view, settings pane line height
+expect block tops 250 324 374
+wait 1000 ms
+expect saves none
+release at 620 300
+wait 1000 ms
+expect saves saved
+refresh

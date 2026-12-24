@@ -173,6 +173,7 @@ fn lay_out_label(
             text,
             styled_ranges: &styled_ranges,
             style: paragraph_style,
+            first_line_indent: 0,
         },
         u16::MAX,
     )

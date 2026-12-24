@@ -1,5 +1,6 @@
 use std::ops::{Deref, DerefMut};
 
+use notebook_model::{ListPlace, list_places};
 use notebook_store::NoteBlock;
 
 use crate::OpenLibrary;
@@ -32,13 +33,14 @@ impl DerefMut for LoadedBlocks {
 }
 
 impl OpenLibrary {
-    /// The number of each loaded block in its list, or `None` for a block that is not a numbered item.
+    /// The place of each loaded block in its list, which goes no further than the blocks loaded.
     #[must_use]
-    pub fn loaded_list_numbers(&self) -> Vec<Option<u32>> {
-        self.list_numbering_before_loaded
-            .clone()
-            .numbers_of(&self.loaded_blocks)
-            .collect()
+    pub fn loaded_list_places(&self) -> Vec<ListPlace> {
+        list_places(
+            &self.loaded_blocks,
+            self.list_numbering_before_loaded.clone(),
+            !self.reaches_start(),
+        )
     }
 
     /// The loaded blocks, next to each other in notebook order.

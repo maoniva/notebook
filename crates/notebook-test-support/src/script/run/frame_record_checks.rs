@@ -3,7 +3,7 @@ use geometry::{Point, Rect};
 use host_contract::{Appearance, Frame};
 use interface_kit::{DescribesControls, SidebarPlace};
 use notebook_app::NotebookApp;
-use notebook_drawing::Typography;
+use notebook_drawing::{TypeSettings, Typography};
 use notebook_editor::{ChromeRegion, Sidebar};
 use notebook_toolbar::{FINGER_CONTROLS, MOUSE_CONTROLS};
 
@@ -109,7 +109,8 @@ fn check_caret_against_frame(
     let Some(caret) = app.drawn_caret() else {
         return Ok(());
     };
-    let caret_width = f32::from(Typography::at_text_size(app.text_size()).caret_width);
+    let caret_width =
+        f32::from(Typography::of(TypeSettings::at_text_size(app.text_size())).caret_width);
     let carets = carets_of(laid_out, ink, caret_width);
     if carets.contains(&caret) {
         return Ok(());

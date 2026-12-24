@@ -32,10 +32,10 @@ impl NotebookApp {
         }
     }
 
-    /// The stamp of the last change of the text size the notebook view is laid out at. Only tests call it: a change of
-    /// the mode draws the notebook view again in its colours, so no frame shows that the text size was left alone.
+    /// The stamp of the last change of the settings the notebook view is laid out at. Only tests call it: a change of
+    /// the mode draws the notebook view again in its colours, so no frame shows that they were left alone.
     #[must_use]
-    pub fn text_size_changed_at(&self) -> u64 {
-        self.kit.values().settings.text_size.changed_at()
+    pub fn layout_settings_changed_at(&self) -> u64 {
+        self.kit.values().settings.layout_settings.changed_at()
     }
 }

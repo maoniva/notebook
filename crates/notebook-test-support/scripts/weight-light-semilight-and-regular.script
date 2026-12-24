@@ -1,0 +1,43 @@
+# The three weights of the settings pane draw body text and headings in their own widths with the next frame, and leave
+# every block top and line height.
+note
+  large heading "Groceries"
+  body "Milk"
+  bullet "Bread"
+  small heading "Later"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for select all
+refresh
+expect block tops 212 270 304 338
+expect selection drawn 228 230 128.28418 by 34, 228 270 37.9209 by 26, 256 304 52.27295 by 26, 228 350 49.42383 by 28
+press keys for appearance
+wait 400 ms
+refresh
+expect segment "Regular" in group "Weight" is on
+
+click segment "Light" in group "Weight"
+refresh
+expect segment "Light" in group "Weight" is on
+expect library setting font_weight 300
+expect block tops 212 270 304 338
+expect selection drawn 228 230 126.82422 by 34, 228 270 37.223633 by 26, 256 304 51.459473 by 26, 228 350 48.759766 by 28
+
+click segment "Semilight" in group "Weight"
+refresh
+expect segment "Semilight" in group "Weight" is on
+expect library setting font_weight 350
+expect block tops 212 270 304 338
+expect selection drawn 228 230 127.52246 by 34, 228 270 37.572266 by 26, 256 304 51.85791 by 26, 228 350 49.091797 by 28
+
+click segment "Regular" in group "Weight"
+refresh
+expect segment "Regular" in group "Weight" is on
+expect library setting font_weight 400
+expect block tops 212 270 304 338
+expect selection drawn 228 230 128.28418 by 34, 228 270 37.9209 by 26, 256 304 52.27295 by 26, 228 350 49.42383 by 28
+wait 1000 ms
+refresh

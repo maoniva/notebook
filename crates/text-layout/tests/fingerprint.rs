@@ -27,3 +27,15 @@ fn the_layout_fingerprint_names_the_layout_library_in_the_lock_file() {
          which changes the layout fingerprint, then update this test and the fingerprint test"
     );
 }
+
+#[test]
+fn a_value_mixed_into_a_fingerprint_changes_it_by_the_value_and_its_place() {
+    let fingerprint = *b"measured";
+    let mixed =
+        [[1, 2], [2, 1], [1, 3]].map(|values| text_layout::fingerprint_with(fingerprint, &values));
+
+    assert_ne!(mixed[0], fingerprint);
+    assert_ne!(mixed[0], mixed[1]);
+    assert_ne!(mixed[0], mixed[2]);
+    assert_eq!(text_layout::fingerprint_with(fingerprint, &[]), fingerprint);
+}

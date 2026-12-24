@@ -93,7 +93,7 @@ fn keys_that_change_none_of_the_kept_values_leave_their_stamps_and_a_change_show
 }
 
 #[test]
-fn a_change_of_the_mode_changes_the_settings_in_effect_and_leaves_the_text_size_unchanged() {
+fn a_change_of_the_mode_changes_the_settings_in_effect_and_leaves_the_layout_settings_unchanged() {
     let (mut host, _library_folder) = open_small_library_with(WIDE_WINDOW, |app| app);
     host.refresh();
     type_key(&mut host, ",", Modifiers::NONE.with(ModifierKey::Control));
@@ -102,20 +102,20 @@ fn a_change_of_the_mode_changes_the_settings_in_effect_and_leaves_the_text_size_
     let changed_at = |host: &TestHost<NotebookApp>| {
         (
             host.app().kept_values_changed_at().settings_in_effect,
-            host.app().text_size_changed_at(),
+            host.app().layout_settings_changed_at(),
         )
     };
-    let (settings_before, text_size_before) = changed_at(&host);
+    let (settings_before, layout_settings_before) = changed_at(&host);
 
     let dark = described_control(&host, "settings pane mode dark").rect;
     for phase in [PointerPhase::Down, PointerPhase::Up] {
         let _ = host.send_pointer(mouse(phase, dark.origin.x + 5.0, dark.origin.y + 5.0));
     }
     host.refresh();
-    let (settings_after_dark, text_size_after_dark) = changed_at(&host);
+    let (settings_after_dark, layout_settings_after_dark) = changed_at(&host);
     assert!(settings_after_dark > settings_before);
-    assert_eq!(text_size_after_dark, text_size_before);
+    assert_eq!(layout_settings_after_dark, layout_settings_before);
 
     type_key(&mut host, "=", Modifiers::NONE.with(ModifierKey::Control));
-    assert!(changed_at(&host).1 > text_size_after_dark);
+    assert!(changed_at(&host).1 > layout_settings_after_dark);
 }

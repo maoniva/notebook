@@ -45,9 +45,9 @@ impl NotebookShell {
         else {
             return 0;
         };
-        let environment = self.text_layout_environment(state, self.text_size());
+        let environment = self.text_layout_environment(state);
         let loaded = self.library.loaded_blocks();
-        let numbers = self.library.loaded_list_numbers();
+        let list_places = self.library.loaded_list_places();
         let Some(place) = self.library.place_of(block) else {
             return 0;
         };
@@ -61,7 +61,7 @@ impl NotebookShell {
             let layout = lay_out_block(
                 &mut self.fonts,
                 &note_block.block,
-                numbers[index],
+                list_places[index],
                 environment,
             );
             let height = i64::from(layout.height());

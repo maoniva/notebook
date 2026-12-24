@@ -1,0 +1,42 @@
+# Note width is how wide the text column is at most, so a block wraps at it with the next frame, and a column wider than
+# the app area has room for is as wide as it has.
+note
+  body "Milk from the farm at the end of the lane, and bread from the baker on the corner by the station, before the rain"
+  body "Tea"
+host linux desktop
+app area 1400 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+expect text column 404 0 592 by 600
+expect block tops 242 302
+press keys for appearance
+wait 400 ms
+refresh
+expect slider "Note width" reads "544"
+
+press slider "Note width"
+refresh
+expect slider "Note width" reads "800"
+expect text column 276 0 848 by 600
+expect block tops 242 302
+
+move pointer to 1000 300
+refresh
+expect slider "Note width" reads "400"
+expect text column 476 0 448 by 600
+expect block tops 232 318
+
+move pointer to 1390 300
+refresh
+expect slider "Note width" reads "1200"
+expect text column 76 0 1248 by 600
+expect block tops 252 286
+release at 1390 300
+expect library setting text_width 1200
+wait 1000 ms
+refresh
+
+app area 900 by 600
+refresh
+expect text column 0 0 900 by 600

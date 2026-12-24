@@ -38,6 +38,14 @@ impl PanelsState {
         self.middle_left = centred.min(highest - self.middle_width).max(lowest);
     }
 
+    pub(super) fn set_middle_widest(&mut self, middle_widest: f32) {
+        if self.sizes.middle_widest.total_cmp(&middle_widest).is_ne() {
+            self.sizes.middle_widest = middle_widest;
+            self.awaited_room = None;
+            self.fit_middle();
+        }
+    }
+
     pub(super) fn make_room_for(&mut self, side: SidebarSide) {
         let growth = self.window_growth();
         if growth == WindowGrowth::Never {

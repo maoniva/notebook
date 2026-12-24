@@ -1,0 +1,26 @@
+# With the caret in view a change of the line height keeps the caret's block where it was on screen, rather than the block
+# at the viewport anchor: as many pixels below the viewport's top as before.
+library small
+host linux desktop
+app area 700 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+click at 100 400
+scroll 100 pixels up
+wait 1000 ms
+refresh
+expect caret at note 4 block 12 offset 59
+expect viewport offset 4633
+expect block tops 4605 4639 4833 4867 5031 5091
+press keys for appearance
+wait 400 ms
+refresh
+press slider "Line height"
+release on slider "Line height"
+refresh
+expect setting line_height 17500
+expect viewport offset 5129
+expect block tops 5071 5290 5329 5518 5587
+wait 1000 ms
+refresh

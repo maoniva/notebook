@@ -1,15 +1,23 @@
 use std::sync::Arc;
 
+use host_contract::PointerKind;
+use notebook_drawing::TypeSettings;
 use notebook_settings::SettingsInEffect;
 use notebook_settings_pane::{SettingsPaneProps, ShownSettings};
 use reactive_values::{Derived, Reactive, Readable, derived};
 
-use crate::shell::NotebookShell;
+use crate::shell::{NotebookShell, type_settings_in};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct LayoutSettings {
+    type_settings: TypeSettings,
+    text_width: u32,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct SettingsValues {
     pub(super) in_effect: Reactive<Option<SettingsInEffect>>,
-    pub(super) text_size: Derived<Option<u16>>,
+    pub(super) layout_settings: Derived<Option<LayoutSettings>>,
     in_settings_pane: Reactive<Option<Arc<ShownSettings>>>,
 }
 
@@ -18,8 +26,13 @@ impl SettingsValues {
         let in_effect = Reactive::new("settings in effect", shell.settings_in_effect().cloned());
         Self {
             in_effect,
-            text_size: derived("text size", move || {
-                in_effect.with(|settings| settings.as_ref().map(|settings| settings.text_size))
+            layout_settings: derived("layout settings", move || {
+                in_effect.with(|settings| {
+                    settings.as_ref().map(|settings| LayoutSettings {
+                        type_settings: type_settings_in(settings),
+                        text_width: settings.text_width,
+                    })
+                })
             }),
             in_settings_pane: Reactive::new(
                 "settings in the settings pane",
@@ -28,9 +41,13 @@ impl SettingsValues {
         }
     }
 
-    pub(super) const fn settings_pane_props(self) -> SettingsPaneProps {
+    pub(super) const fn settings_pane_props(
+        self,
+        primary_pointer: Derived<PointerKind>,
+    ) -> SettingsPaneProps {
         SettingsPaneProps {
             settings: self.in_settings_pane,
+            primary_pointer,
         }
     }
 

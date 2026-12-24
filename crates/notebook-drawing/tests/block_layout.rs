@@ -1,16 +1,24 @@
-use notebook_drawing::{BlockLayout, lay_out_block};
-use notebook_model::{Formats, Kind};
-use text_layout::{Fonts, TextLayoutEnvironment};
+use notebook_drawing::{BlockLayout, TextLayoutEnvironment, TypeSettings, lay_out_block};
+use notebook_model::{Formats, Kind, ListPlace};
+use text_layout::Fonts;
 
 use crate::blocks::{SAMPLE, block, block_with_spans};
 
 const NARROW: TextLayoutEnvironment = TextLayoutEnvironment {
     text_width: 360,
-    text_size: 17,
+    type_settings: TypeSettings::at_text_size(17),
 };
 
 fn laid_out(block: &notebook_model::Block, list_number: Option<u32>) -> BlockLayout {
-    lay_out_block(&mut Fonts::bundled(), block, list_number, NARROW)
+    lay_out_block(
+        &mut Fonts::bundled(),
+        block,
+        ListPlace {
+            number: list_number,
+            item_follows: false,
+        },
+        NARROW,
+    )
 }
 
 fn line_ranges(layout: &BlockLayout) -> Vec<std::ops::Range<usize>> {
@@ -180,4 +188,63 @@ fn a_checkbox_list_item_s_checkbox_sits_in_the_marker_step_and_other_blocks_have
         laid_out(&block(Kind::Bullet, 0, SAMPLE), None).checkbox_rect(),
         None
     );
+}
+
+const SPACED_APART: TextLayoutEnvironment = TextLayoutEnvironment {
+    type_settings: TypeSettings {
+        block_spacing: 10_000,
+        list_item_spacing: 0,
+        first_line_indent: 30_000,
+        ..NARROW.type_settings
+    },
+    ..NARROW
+};
+
+fn laid_out_apart(block: &notebook_model::Block, item_follows: bool) -> BlockLayout {
+    let list_place = ListPlace {
+        number: None,
+        item_follows,
+    };
+    lay_out_block(&mut Fonts::bundled(), block, list_place, SPACED_APART)
+}
+
+#[test]
+fn an_item_has_the_space_between_list_items_below_it_while_another_follows_it() {
+    let bullet = block(Kind::Bullet, 0, "Milk");
+    let mut layout = laid_out_apart(&bullet, true);
+    assert_eq!(layout.height(), 26);
+
+    layout.set_item_follows(false);
+    assert_eq!(layout.height(), 26 + 26);
+    assert_eq!(laid_out_apart(&bullet, false).height(), 26 + 26);
+}
+
+#[test]
+fn a_heading_in_a_list_keeps_its_own_space_below() {
+    let heading = block(Kind::LargeHeading, 1, "Milk");
+    let heights = [true, false].map(|follows| laid_out_apart(&heading, follows).height());
+    assert_eq!(heights, [58, 58]);
+}
+
+#[test]
+fn only_a_body_block_at_indent_0_starts_its_first_line_further_in() {
+    let first_line_starts = |block: &notebook_model::Block| {
+        laid_out_apart(block, false)
+            .paragraph()
+            .caret_place(text_layout::CaretOffset::after(0))
+            .x
+    };
+
+    assert_eq!(first_line_starts(&block(Kind::Body, 0, SAMPLE)), 32.0);
+    assert_eq!(first_line_starts(&block(Kind::Body, 0, "")), 32.0);
+    for without in [
+        block(Kind::Body, 1, SAMPLE),
+        block(Kind::Body, 0, "***"),
+        block(Kind::Bullet, 0, SAMPLE),
+        block(Kind::Checkbox { checked: false }, 0, SAMPLE),
+        block(Kind::LargeHeading, 0, SAMPLE),
+        block(Kind::SmallHeading, 0, SAMPLE),
+    ] {
+        assert_eq!(first_line_starts(&without), 0.0, "{:?}", without.kind());
+    }
 }

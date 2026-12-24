@@ -14,6 +14,7 @@ mod words;
 
 pub use caret::{CaretOffset, CaretPlace, LineAffinity};
 pub use emoji_sizing::EmojiSizing;
+pub use fingerprint::fingerprint_with;
 pub use fonts::Fonts;
-pub use paragraph::{LineLayout, ParagraphLayout, TextLayoutEnvironment};
+pub use paragraph::{LineLayout, ParagraphLayout};
 pub use style::{Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle};

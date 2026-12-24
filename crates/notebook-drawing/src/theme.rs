@@ -3,6 +3,8 @@ use geometry::whole_pixels_u16;
 use notebook_view::NoteViewMargins;
 use text_layout::{ParagraphStyle, TextColours};
 
+use crate::type_settings::{DEFAULT_LINE_HEIGHT, TypeSettings};
+
 /// The colours a notebook view is drawn in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Theme {
@@ -90,8 +92,8 @@ pub const FOUND_WORD_OVERHANG: u16 = 1;
 /// The text size the app lays out at before it holds the settings, in whole pixels.
 pub const DEFAULT_TEXT_SIZE: u16 = 13;
 
-/// The widest a block's text is laid out, in pixels, however wide the window.
-pub const LONGEST_TEXT_WIDTH: u16 = 544;
+/// The text width where the person's own is not read, in pixels: with a finger, and before the settings are held.
+pub const DEFAULT_TEXT_WIDTH: u16 = 544;
 
 /// The least room between the text and each side of the app area, in pixels.
 pub const SIDE_MARGIN: u16 = 24;
@@ -167,12 +169,14 @@ pub struct KindTypography {
     pub space_below: u16,
 }
 
-/// The sizes a notebook view's blocks are laid out and drawn at, for one text size: the design values that decide
+/// The sizes a notebook view's blocks are laid out and drawn at, for one set of type settings: the design values that decide
 /// where lines break and how tall blocks are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Typography {
     /// Body blocks, list items and section breaks.
     pub body: KindTypography,
+    /// The space between two list items that follow one another, in place of the space below body text, in pixels.
+    pub space_between_list_items: u16,
     /// Large headings.
     pub large_heading: KindTypography,
     /// Small headings.
@@ -197,6 +201,9 @@ pub struct Typography {
 }
 
 const BASE_TEXT_SIZE: u16 = 17;
+const WHOLE_LINE: u64 = 10_000;
+const LIGHTEST_WEIGHT: u16 = 100;
+const HEAVIEST_WEIGHT: u16 = 900;
 
 const BASE: Typography = Typography {
     body: KindTypography {
@@ -209,6 +216,7 @@ const BASE: Typography = Typography {
         space_above: 0,
         space_below: 8,
     },
+    space_between_list_items: 8,
     large_heading: KindTypography {
         paragraph: ParagraphStyle {
             font_size: 26,
@@ -239,22 +247,38 @@ const BASE: Typography = Typography {
 };
 
 impl Typography {
-    /// The typography for body text of `text_size` pixels: every size of the 17 px table scaled to it and rounded
-    /// to a whole pixel.
+    /// The typography of `settings`: every size of the 17 px table scaled by the text size, each line height by the
+    /// line height too, and the spaces below body text taken as shares of its line, each rounded once to a whole
+    /// pixel. The space above and below a heading follows the text size alone.
     #[must_use]
-    pub fn at_text_size(text_size: u16) -> Self {
-        let scale = |pixels: u16| scaled(pixels, text_size);
+    pub fn of(settings: TypeSettings) -> Self {
+        let scale = |pixels: u16| scaled(pixels, settings, Factor::ONE);
+        let line_height = Factor {
+            numerator: settings.line_height,
+            denominator: DEFAULT_LINE_HEIGHT,
+        };
+        let weight = |base: u16| {
+            (base + settings.weight)
+                .saturating_sub(BASE.body.paragraph.weight)
+                .clamp(LIGHTEST_WEIGHT, HEAVIEST_WEIGHT)
+        };
         let kind = |base: KindTypography| KindTypography {
             paragraph: ParagraphStyle {
                 font_size: scale(base.paragraph.font_size),
-                line_height: scale(base.paragraph.line_height),
-                ..base.paragraph
+                line_height: scaled(base.paragraph.line_height, settings, line_height),
+                weight: weight(base.paragraph.weight),
+                bold_weight: weight(base.paragraph.bold_weight),
             },
             space_above: scale(base.space_above),
             space_below: scale(base.space_below),
         };
+        let share_of_a_line = |share: u32| share_of_a_line(share, settings, line_height);
         Self {
-            body: kind(BASE.body),
+            body: KindTypography {
+                space_below: share_of_a_line(settings.block_spacing),
+                ..kind(BASE.body)
+            },
+            space_between_list_items: share_of_a_line(settings.list_item_spacing),
             large_heading: kind(BASE.large_heading),
             small_heading: kind(BASE.small_heading),
             indent_step: scale(BASE.indent_step),
@@ -276,8 +300,37 @@ impl Typography {
     }
 }
 
-fn scaled(pixels: u16, text_size: u16) -> u16 {
-    let twice = u32::from(pixels) * u32::from(text_size) * 2;
-    let rounded = (twice + u32::from(BASE_TEXT_SIZE)) / (u32::from(BASE_TEXT_SIZE) * 2);
-    whole_pixels_u16(rounded)
+#[derive(Clone, Copy)]
+struct Factor {
+    numerator: u32,
+    denominator: u32,
+}
+
+impl Factor {
+    const ONE: Self = Self {
+        numerator: 1,
+        denominator: 1,
+    };
+}
+
+fn scaled(pixels: u16, settings: TypeSettings, by: Factor) -> u16 {
+    rounded(
+        u64::from(pixels) * u64::from(settings.text_size) * u64::from(by.numerator),
+        u64::from(BASE_TEXT_SIZE) * u64::from(by.denominator),
+    )
+}
+
+fn share_of_a_line(share: u32, settings: TypeSettings, line_height: Factor) -> u16 {
+    let line = u64::from(BASE.body.paragraph.line_height)
+        * u64::from(settings.text_size)
+        * u64::from(line_height.numerator);
+    rounded(
+        line * u64::from(share),
+        u64::from(BASE_TEXT_SIZE) * u64::from(line_height.denominator) * WHOLE_LINE,
+    )
+}
+
+fn rounded(numerator: u64, denominator: u64) -> u16 {
+    let nearest = (numerator * 2 + denominator) / (denominator * 2);
+    whole_pixels_u16(u32::try_from(nearest).unwrap_or(u32::MAX))
 }

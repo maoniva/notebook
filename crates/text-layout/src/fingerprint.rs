@@ -42,3 +42,17 @@ pub fn layout_fingerprint(
         .map_or(hash, |identity| mix_bytes(hash, identity))
         .to_le_bytes()
 }
+
+/// A layout fingerprint with `values` mixed in, in their order.
+///
+/// The eight bytes differ whenever the fingerprint or any of the values does, for what changes a height beyond the
+/// fonts and the way lines break.
+#[must_use]
+pub fn fingerprint_with(layout_fingerprint: [u8; 8], values: &[u32]) -> [u8; 8] {
+    values
+        .iter()
+        .fold(u64::from_le_bytes(layout_fingerprint), |hash, value| {
+            mix(hash, u64::from(*value))
+        })
+        .to_le_bytes()
+}

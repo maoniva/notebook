@@ -13,6 +13,7 @@ mod date_words;
 mod fragment;
 mod id;
 mod list_numbering;
+mod list_places;
 mod note_order;
 mod note_preview;
 mod notebook_name;
@@ -32,6 +33,7 @@ pub use date_words::{
 pub use fragment::{Fragment, FragmentBlock, FragmentError};
 pub use id::{BlockId, Id, IdTextError, NoteId, NotebookId, Time};
 pub use list_numbering::{ListNumbering, ListNumberingAbove};
+pub use list_places::{ListPlace, list_places};
 pub use note_order::{NoteDates, NoteOrder};
 pub use note_preview::{NOTE_PREVIEW_CHARACTERS, note_preview};
 pub use notebook_name::{

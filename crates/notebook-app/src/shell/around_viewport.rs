@@ -6,7 +6,6 @@ use notebook_view::NotebookView;
 
 use super::NotebookShell;
 use crate::block_layouts::LayingOut;
-use crate::environment::body_line_height;
 use crate::settings::{MOST_SCREENS_READ_AHEAD, SCREENS_KEPT_AROUND_VIEWPORT};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,7 +28,7 @@ impl LaidOutStretch {
 impl NotebookShell {
     pub(super) fn blocks_per_screen(&self) -> u32 {
         self.viewport_height()
-            .div_ceil(u32::from(body_line_height(self.text_size()).max(1)))
+            .div_ceil(u32::from(self.body_line_height().max(1)))
             + 1
     }
 
@@ -80,9 +79,9 @@ impl NotebookShell {
             return 0;
         };
         let (mut above, mut below) = laid_out_reach(view);
-        let environment = self.text_layout_environment(state, self.text_size());
+        let environment = self.text_layout_environment(state);
         let loaded = self.library.loaded_blocks();
-        let numbers = self.library.loaded_list_numbers();
+        let list_places = self.library.loaded_list_places();
         let mut laid_out = 0;
         while laid_out < amount {
             let upward = match (stretch.blocks_left_above(), stretch.blocks_left_below()) {
@@ -102,7 +101,7 @@ impl NotebookShell {
             let layout = lay_out_block(
                 &mut self.fonts,
                 &note_block.block,
-                numbers[index],
+                list_places[index],
                 environment,
             );
             let height = i64::from(layout.height());

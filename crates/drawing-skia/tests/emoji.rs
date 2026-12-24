@@ -62,6 +62,7 @@ pub fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
                 text: SPREAD,
                 styled_ranges,
                 style: BODY,
+                first_line_indent: 0,
             },
             WIDTH,
         );

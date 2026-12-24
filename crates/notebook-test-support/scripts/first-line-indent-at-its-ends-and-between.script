@@ -1,0 +1,43 @@
+# First line indent moves the first line of a body block at indent 0, in widths of the digit 0, and leaves the lines after
+# it, headings, list items and an indented body block where they were.
+note
+  large heading "Groceries"
+  body "Milk from the farm at the end of the lane, and bread from the baker on the corner by the station"
+  bullet "Bread"
+  body indent 1 "Rye"
+  body "Tea"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for select all
+refresh
+expect block tops 200 258 318 352 386
+expect selection drawn 228 198 128.28418 by 34, 228 238 544 by 26, 228 264 226.83008 by 26, 256 298 52.27295 by 26, 256 332 35.07373 by 26, 228 366 29.268555 by 26
+press keys for appearance
+wait 400 ms
+refresh
+expect slider "First line indent" reads "0.0"
+
+press slider "First line indent"
+refresh
+expect slider "First line indent" reads "5.0"
+expect block tops 200 258 318 352 386
+expect selection drawn 228 198 128.28418 by 34, 282 238 490 by 26, 228 264 276.9917 by 26, 256 298 52.27295 by 26, 256 332 35.07373 by 26, 282 366 29.268555 by 26
+
+move pointer to 600 300
+refresh
+expect slider "First line indent" reads "0.0"
+expect block tops 200 258 318 352 386
+expect selection drawn 228 198 128.28418 by 34, 228 238 544 by 26, 228 264 226.83008 by 26, 256 298 52.27295 by 26, 256 332 35.07373 by 26, 228 366 29.268555 by 26
+
+move pointer to 990 300
+refresh
+expect slider "First line indent" reads "10.0"
+expect block tops 200 258 318 352 386
+expect selection drawn 228 198 128.28418 by 34, 335 238 437 by 26, 228 264 349.57373 by 26, 256 298 52.27295 by 26, 256 332 35.07373 by 26, 335 366 29.268555 by 26
+release at 990 300
+expect library setting first_line_indent 100000
+wait 1000 ms
+refresh
