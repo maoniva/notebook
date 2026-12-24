@@ -224,7 +224,6 @@ impl Animated {
         self.now.get().place
     }
 
-    /// Where it comes to rest: its goal's place, also while a gesture holds it elsewhere.
     pub(crate) fn rest_place(self) -> f64 {
         self.now.get().rest_place
     }
