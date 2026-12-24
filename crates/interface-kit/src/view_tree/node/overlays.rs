@@ -246,8 +246,17 @@ impl<A: Clone + 'static> Node<A> {
     /// Whether the overlay at `path` is open, rather than going or gone.
     pub fn has_open_overlay_at(&self, path: u64) -> bool {
         let mut is_open = false;
-        self.visit_open_overlays(&mut |open| is_open |= open.path == path);
+        self.visit_open_overlay_at(path, &mut |_| is_open = true);
         is_open
+    }
+
+    /// Visits the overlay at `path` while it is open.
+    pub fn visit_open_overlay_at(&self, path: u64, visit: &mut impl FnMut(&Self)) {
+        self.visit_open_overlays(&mut |open| {
+            if open.path == path {
+                visit(open);
+            }
+        });
     }
 
     /// Visits every open overlay, in tree order, the topmost last.

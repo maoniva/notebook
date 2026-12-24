@@ -306,7 +306,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn follow_text_input(&mut self) {
-        self.follow_focus_into_overlays();
+        self.note_focus_way_into_overlays();
         let input_leaf = self.text_input_leaf();
         let content_type = input_leaf
             .as_ref()

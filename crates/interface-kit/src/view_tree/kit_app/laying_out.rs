@@ -14,7 +14,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(overlay) = overlay_with_focus {
             self.give_focus_back_once_closed(overlay);
         }
-        self.follow_focus_into_overlays();
+        self.note_focus_way_into_overlays();
     }
 
     fn untimed_lay_out(&mut self, area: Size, scale: f32) {

@@ -32,4 +32,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         overlay.describe(None, self.keyboard_and_window_focus(), &mut descriptions);
         Some(descriptions)
     }
+
+    pub(super) fn describe_open_overlay_at(&self, path: u64) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
+        self.tree.visit_open_overlay_at(path, &mut |open| {
+            open.describe(None, self.keyboard_and_window_focus(), &mut descriptions);
+        });
+        descriptions
+    }
 }

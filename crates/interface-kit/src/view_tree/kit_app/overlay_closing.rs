@@ -8,9 +8,10 @@ use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::node::OverlayWithFocus;
 use crate::view_tree::sent::Sent;
 
-/// The way the focus went into the overlays of views it is in, kept while one is mounted: the overlays it went into, one
-/// from another, with the one it is in last, and the control last seen focused, which spares looking for it again until
-/// the focus moves.
+/// The way the focus went into the overlays of views it is in, kept while one is mounted: the overlays it went into,
+/// one from another, with the one it is in last, each with the control it came from and whether that had the text
+/// input, for the focus to go back to once the overlay closes. The control last seen focused spares looking for the
+/// overlay again until the focus moves.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FocusWayIntoOverlays {
     last_seen: Option<ControlId>,
@@ -20,7 +21,8 @@ pub struct FocusWayIntoOverlays {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct EnteredOverlay {
     path: u64,
-    had_text_input_before: Option<ControlId>,
+    came_from: Option<ControlId>,
+    had_text_input_before: bool,
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -73,52 +75,58 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.tree.overlay_of_views_with_focus(focused, None)
     }
 
-    pub(super) fn follow_focus_into_overlays(&mut self) {
+    pub(super) fn note_focus_way_into_overlays(&mut self) {
         if !self.overlays_mounted.has_overlay_of_views() {
-            self.way_into_overlays = FocusWayIntoOverlays::default();
+            self.focus_way_into_overlays = FocusWayIntoOverlays::default();
             return;
         }
         let focused = self.focus.focused();
-        let before = self.way_into_overlays.last_seen.replace(focused);
+        let before = self.focus_way_into_overlays.last_seen.replace(focused);
         if before == Some(focused) {
             return;
         }
         let Some(overlay) = self.overlay_with_focus() else {
-            self.way_into_overlays.entered.clear();
+            self.focus_way_into_overlays.entered.clear();
             return;
         };
-        let entered = &self.way_into_overlays.entered;
+        let entered = &self.focus_way_into_overlays.entered;
         if let Some(place) = entered.iter().position(|entry| entry.path == overlay.path) {
-            self.way_into_overlays.entered.truncate(place + 1);
+            self.focus_way_into_overlays.entered.truncate(place + 1);
             return;
         }
-        let had_text_input_before = before.filter(|control| self.has_text_input_from(*control));
-        self.way_into_overlays.entered.push(EnteredOverlay {
+        let had_text_input_before =
+            before.is_some_and(|control| self.would_have_text_input(control));
+        self.focus_way_into_overlays.entered.push(EnteredOverlay {
             path: overlay.path,
+            came_from: before,
             had_text_input_before,
         });
     }
 
-    fn has_text_input_from(&self, focused: ControlId) -> bool {
+    fn would_have_text_input(&self, control: ControlId) -> bool {
         let mut has_it = false;
         self.overlays_mounted
             .visit_tree_and_open(&self.tree, &mut |views| {
-                has_it = has_it || views.has_text_input_while_focus_on(focused);
+                has_it = has_it || views.has_text_input_while_focus_on(control);
             });
         has_it
-            || (focused == self.focus.main() && self.tree.leaf_holding_own_text_input().is_some())
+            || (control == self.focus.main() && self.tree.leaf_holding_own_text_input().is_some())
     }
 
-    fn control_with_text_input_before_closed_overlays(
-        &self,
-        described: &DescribedControls,
-    ) -> Option<ControlId> {
-        (self.way_into_overlays.entered.iter().rev())
-            .take_while(|entry| !self.tree.has_open_overlay_at(entry.path))
-            .filter_map(|entry| entry.had_text_input_before)
-            .find(|control| {
-                self.focus.may_focus(*control, described) && self.has_text_input_from(*control)
+    fn control_to_go_back_to(&self, described: &DescribedControls) -> Option<ControlId> {
+        let entered = &self.focus_way_into_overlays.entered;
+        (0..entered.len()).rev().find_map(|place| {
+            let overlay = entered[place];
+            let came_from_open_overlay = place
+                .checked_sub(1)
+                .is_some_and(|under| self.tree.has_open_overlay_at(entered[under].path));
+            KeyboardFocus::first_stop(&self.describe_open_overlay_at(overlay.path)).or_else(|| {
+                overlay
+                    .came_from
+                    .filter(|_| overlay.had_text_input_before || came_from_open_overlay)
+                    .filter(|control| self.focus.may_focus(*control, described))
             })
+        })
     }
 
     pub(super) fn give_focus_back_once_closed(&mut self, overlay: OverlayWithFocus) {
@@ -127,7 +135,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         let described = self.checked_descriptions();
         let in_reach = DescribedControls::of(&described);
-        if let Some(control) = self.control_with_text_input_before_closed_overlays(&in_reach) {
+        if let Some(control) = self.control_to_go_back_to(&in_reach) {
             self.focus.move_to(control, FocusCause::App);
             return;
         }
