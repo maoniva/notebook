@@ -1,0 +1,22 @@
+# A tap on a note date with a finger hides a showing toolbar, as a finger's press anywhere off the text does, and leaves
+# the selection.
+note written 2026-12-01
+  body "Milk"
+  body "Bread"
+host ios
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+keyboard shows 100 pixels tall
+refresh
+platform selects 5 to 10
+platform asks for edit menu
+refresh
+expect toolbar controls cut, copy, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
+expect drawn note dates "December 1, 2026" at 228 232
+tap at 300 244
+refresh
+expect no toolbar
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 5

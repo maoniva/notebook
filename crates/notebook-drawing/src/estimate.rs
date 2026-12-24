@@ -19,7 +19,7 @@ pub struct NoteContents {
 /// It counts a body line for each block and for each width of text, taking a character to be half the text size
 /// wide, and the space below each block; then for each heading, how much taller its one line and its spacing are
 /// than a body block's. Every block counts the paragraph spacing, list items among them, and the first line indent is
-/// left out.
+/// left out. A note date that shows adds its height exactly.
 #[must_use]
 pub fn estimated_note_height(contents: NoteContents, environment: TextLayoutEnvironment) -> u32 {
     let text_size = environment.type_settings.text_size;
@@ -28,7 +28,8 @@ pub fn estimated_note_height(contents: NoteContents, environment: TextLayoutEnvi
     let bytes_per_line =
         (u64::from(environment.text_width) * 2 / u64::from(text_size.max(1))).max(1);
     let lines = contents.block_count + contents.text_bytes / bytes_per_line;
-    let height = lines * u64::from(body.paragraph.line_height)
+    let height = u64::from(typography.note_date_height())
+        + lines * u64::from(body.paragraph.line_height)
         + contents.block_count * u64::from(body.space_below)
         + contents.large_heading_count * extra_height(typography.large_heading, body)
         + contents.small_heading_count * extra_height(typography.small_heading, body);

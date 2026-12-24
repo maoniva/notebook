@@ -572,8 +572,8 @@ The stepper, the switch and the swatch of the November note are not built; the p
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height and
   Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
-  spacing. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance
-  alone, with no way to change page.
+  spacing. #706 adds the group Note date, with Show, Opacity, Size and Space below. Phase 4.3's provider keys and
+  prompts become further pages of this panel; until then it shows Appearance alone, with no way to change page.
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on
   every host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter
   ("The platform's font"). Weight is a choice, shown while the
@@ -585,7 +585,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
   percentages.
 - **A slider's step** is 1 pixel for the text size and 10 for the note width, 0.01 for the line height, 0.1 of a line
-  for the spacings and half a width of 0 for the first line indent.
+  for the spacings, half a width of 0 for the first line indent, 0.1 for the note date's opacity and 1% for its size.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
 - **The appearance preview** (#710): with a finger, the sheet's foot, about a third of its height, holds a notebook
@@ -634,8 +634,9 @@ the interface for them, when it comes, adds its actions and nothing beneath them
 
 The note date (`GLOSSARY.md`) is drawn above a note's first block when `note_date_shown` is not `none` (#706).
 
-- **Its words** are the note's written day, or the day of its modified time, in the format in effect, in English,
-  counted in the person's time zone ("Dates"). The written day is a day already and is never moved by a zone.
+- **Its words** are the note's written day, or for a note with none the day it was made, or the day of
+  its modified time, in the format in effect, in English, counted in the person's time zone ("Dates"). The written day
+  is a day already and is never moved by a zone.
 - **Its layout.** One line, at the text column's leading edge, in the font, weight and ink of body text at
   `note_date_opacity` / 10000 of the ink's opacity. Its size and its line height are body text's at 0 and a large
   heading's at 10000, each moved evenly by `note_date_size` and rounded, so its line height moves with its size in a
@@ -647,7 +648,9 @@ The note date (`GLOSSARY.md`) is drawn above a note's first block when `note_dat
   exactly. Edited following an edit, or Written following a written day set in the info sidebar, draws only.
 - **It is not text.** It is laid out by `notebook-drawing` from the note's dates and the settings, as a margin is, and
   holds no text position: the caret never enters it, arrow keys pass it by, and no edit, Cut or Delete changes it. A
-  plain click on it does nothing, and a click beside it on its line goes to the note's first line.
+  plain click on its words, with either button or a finger, moves no caret, selects nothing and raises no keyboard; a
+  tap on them only hides a showing toolbar, as a finger's press anywhere off the text does. A click beside them on its
+  line, or on the space below, goes to the note's first line. The words are not bare paper.
 - **A new note** shows its date at once.
 
 ### The note date in a selection
@@ -686,7 +689,7 @@ Every date the app shows is the day and hour it was where the person is (#705). 
 `Preferences::time_zone` and gives it again when it changes ("What the host contract gains").
 
 - **Where.** The note list, the info sidebar's dates, Note Actions' Created and Edited, the calendar's today, and the
-  day shown for a note with no written day; the note date joins them when it is built. There is one way of writing a
+  day shown for a note with no written day, and the note date. There is one way of writing a
   date, in `notebook-model`, at layer 0, as pure functions of a time, the time of now and a time zone, and of a
   pattern once a custom one is built (#707), so that `notebook-drawing` and both sidebars reach it; how a sidebar
   chooses between relative and full dates stays in the sidebar. The zone the date functions take is a value of
