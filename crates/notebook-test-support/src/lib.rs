@@ -37,6 +37,7 @@ mod drawn_items;
 mod generate_command;
 mod generated_library;
 mod generated_runs_command;
+mod layout_settings_times;
 mod library_rows;
 mod no_receipt;
 mod note_list_times;
@@ -72,6 +73,7 @@ pub use generated_library::{
     GeneratedLibraryError, make_generated_library, make_library_file, refuse_protected_data_folder,
 };
 pub use generated_runs_command::run_generated_runs;
+pub use layout_settings_times::time_layout_settings;
 pub use library_rows::LibraryRows;
 pub use no_receipt::NoReceipt;
 pub use note_list_times::time_note_list;

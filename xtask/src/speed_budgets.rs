@@ -268,6 +268,14 @@ pub const SWITCHING_NOTEBOOKS: SpeedBudget<ShareWithin> = on_linux(
     within(95.0, 55.0),
 );
 
+/// 95 in 100 within 25 ms: the slowest of three runs took 20.54 ms (`docs/speed-measurements.md`).
+pub const CHANGING_A_LAYOUT_SETTING: SpeedBudget<ShareWithin> = on_linux(
+    "Changing a setting the notes are laid out at",
+    "each change of the weight, the line height, the note width, a spacing or the first line indent in the settings \
+     pane, with the frame that lays the notes out at it, the app's part on the test host",
+    within(95.0, 25.0),
+);
+
 /// 95 in 100 within 50 ms.
 pub const SEARCHING: SpeedBudget<ShareWithin> = on_linux(
     "Searching",

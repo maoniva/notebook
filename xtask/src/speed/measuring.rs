@@ -30,6 +30,8 @@ pub const SAVING_PROGRAM: &str = "target/release/measure-saving";
 pub const SLICE_WRITING_PROGRAM: &str = "target/release/measure-slice-writing";
 /// The program that times the note list on the test host.
 pub const NOTE_LIST_PROGRAM: &str = "target/release/measure-note-list";
+/// The program that times changing the settings the notes are laid out at on the test host.
+pub const LAYOUT_SETTINGS_PROGRAM: &str = "target/release/measure-layout-settings";
 /// The program that times switching notebooks on the test host.
 pub const NOTEBOOK_SWITCHING_PROGRAM: &str = "target/release/measure-notebook-switching";
 /// The program that times typing and saving on the test host while a pull is applied.
@@ -91,6 +93,8 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "measure-note-list",
                 "--bin",
                 "measure-notebook-switching",
+                "--bin",
+                "measure-layout-settings",
                 "--bin",
                 "measure-search",
                 "--bin",

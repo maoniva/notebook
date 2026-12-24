@@ -2,6 +2,7 @@ mod animation;
 mod cold_open;
 mod first_use;
 mod key_parts;
+mod layout_settings;
 mod logs;
 mod measuring;
 mod note_list;
@@ -52,6 +53,7 @@ pub const ALL: &[Measurement] = &[
     pulling::MEASUREMENT,
     note_list::MEASUREMENT,
     notebook_switching::MEASUREMENT,
+    layout_settings::MEASUREMENT,
     search::MEASUREMENT,
     sidebars::MEASUREMENT,
     animation::MEASUREMENT,

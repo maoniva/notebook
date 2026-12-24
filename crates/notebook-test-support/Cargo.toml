@@ -55,6 +55,10 @@ test = false
 doctest = false
 
 [[bin]]
+name = "measure-layout-settings"
+path = "src/bin/measure_layout_settings.rs"
+
+[[bin]]
 name = "measure-notebook-switching"
 path = "src/bin/measure_notebook_switching.rs"
 test = false
