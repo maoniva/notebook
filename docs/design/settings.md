@@ -648,9 +648,9 @@ The note date (`GLOSSARY.md`) is drawn above a note's first block when `note_dat
   exactly. Edited following an edit, or Written following a written day set in the info sidebar, draws only.
 - **It is not text.** It is laid out by `notebook-drawing` from the note's dates and the settings, as a margin is, and
   holds no text position: the caret never enters it, arrow keys pass it by, and no edit, Cut or Delete changes it. A
-  plain click on its words does nothing, with either button or a finger, and a click beside them on its line, or on the
-  space below, goes to the note's first line. The words are not bare paper. A tap on
-  them hides a showing toolbar, as a finger's press anywhere off the text does.
+  plain click on its words, with either button or a finger, moves no caret, selects nothing and raises no keyboard; a
+  tap on them only hides a showing toolbar, as a finger's press anywhere off the text does. A click beside them on its
+  line, or on the space below, goes to the note's first line. The words are not bare paper.
 - **A new note** shows its date at once.
 
 ### The note date in a selection

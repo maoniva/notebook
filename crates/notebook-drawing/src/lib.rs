@@ -23,7 +23,7 @@ pub use composing::{
 };
 pub use estimate::{NoteContents, estimated_note_height};
 pub use note_date::{
-    NoteDateLayout, a_drawn_note_date_holds, draw_note_dates, lay_out_note_date, note_date_label,
+    NoteDateLayout, draw_note_dates, drawn_note_date_lies_at, lay_out_note_date, note_date_label,
 };
 pub use theme::{
     COMPOSING_UNDERLINES, ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH,

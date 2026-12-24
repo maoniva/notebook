@@ -4,7 +4,7 @@ use drawing::DisplayList;
 use geometry::Point;
 use host_contract::PointerPhase;
 use notebook_drawing::{
-    ViewportPicture, a_drawn_note_date_holds, draw_note_dates, lay_out_note_date,
+    ViewportPicture, draw_note_dates, drawn_note_date_lies_at, lay_out_note_date,
 };
 use notebook_model::{NoteId, NoteSummary, note_date_words};
 use notebook_settings::NoteDateShown;
@@ -70,7 +70,7 @@ impl NotebookShell {
         let (Some(state), Some(view)) = (self.host_state.as_ref(), self.view.as_ref()) else {
             return false;
         };
-        a_drawn_note_date_holds(
+        drawn_note_date_lies_at(
             view,
             &self.notebook_view_drawing.note_dates,
             self.bounced_picture(state),

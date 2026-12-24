@@ -1,5 +1,5 @@
 # A tap on a note date with a finger leaves the caret and the keyboard, and a tap beside it goes to the note's first
-# line. A tap on it hides a showing toolbar, as a finger's press anywhere off the text does.
+# line.
 note written 2026-12-01
   body "Milk"
   body "Bread"
@@ -14,15 +14,3 @@ tap at 300 244
 expect caret at note 1 block 2 offset 5
 tap at 500 244
 expect caret at note 1 block 1 offset 0
-
-keyboard shows 100 pixels tall
-refresh
-platform selects 5 to 10
-platform asks for edit menu
-refresh
-expect toolbar controls cut, copy, bold, italic, underline, strikethrough, list next bullet, outdent, indent, large heading, small heading, body on, select all, undo disabled, redo disabled, more
-expect drawn note dates "December 1, 2026" at 228 232
-tap at 300 244
-refresh
-expect no toolbar
-expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 5

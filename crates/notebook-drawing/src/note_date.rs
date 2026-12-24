@@ -49,9 +49,15 @@ pub fn lay_out_note_date(
     })
 }
 
+struct PlacedNoteDate<'dates> {
+    note: NoteId,
+    layout: &'dates NoteDateLayout,
+    corner: Point,
+}
+
 /// Whether the words of a note date that [`draw_note_dates`] draws from the same arguments lie at `point`.
 #[must_use]
-pub fn a_drawn_note_date_holds<S: BuildHasher>(
+pub fn drawn_note_date_lies_at<S: BuildHasher>(
     view: &NotebookView,
     note_dates: &HashMap<NoteId, NoteDateLayout, S>,
     picture: ViewportPicture,
@@ -59,26 +65,29 @@ pub fn a_drawn_note_date_holds<S: BuildHasher>(
 ) -> bool {
     placed_note_dates(view, note_dates, picture)
         .iter()
-        .any(|(_, note_date, corner)| Rect::new(*corner, note_date.size()).contains(point))
+        .any(|placed| Rect::new(placed.corner, placed.layout.size()).contains(point))
 }
 
 fn placed_note_dates<'dates, S: BuildHasher>(
     view: &NotebookView,
     note_dates: &'dates HashMap<NoteId, NoteDateLayout, S>,
     picture: ViewportPicture,
-) -> Vec<(NoteId, &'dates NoteDateLayout, Point)> {
+) -> Vec<PlacedNoteDate<'dates>> {
     let left = pixels_from_whole(picture.text_left);
     view.note_dates_in_viewport()
         .into_iter()
         .filter_map(|(note, top)| {
-            let corner = Point::new(left, screen_y_anywhere(view, picture, top)?);
-            Some((note, note_dates.get(&note)?, corner))
+            Some(PlacedNoteDate {
+                note,
+                layout: note_dates.get(&note)?,
+                corner: Point::new(left, screen_y_anywhere(view, picture, top)?),
+            })
         })
         .collect()
 }
 
-/// Draws the note dates the viewport of `view` shows, each in the ink at `opacity`, in ten-thousandths of the ink's own. A note whose
-/// note date is not in `note_dates` draws none.
+/// Draws the note dates the viewport of `view` shows, each in the ink at `opacity`, in ten-thousandths of the ink's
+/// own. A note whose note date is not in `note_dates` draws none.
 pub fn draw_note_dates<S: BuildHasher>(
     view: &NotebookView,
     note_dates: &HashMap<NoteId, NoteDateLayout, S>,
@@ -94,13 +103,13 @@ pub fn draw_note_dates<S: BuildHasher>(
         ink,
         highlight: picture.theme.highlight,
     };
-    for (note, note_date, corner) in placed_note_dates(view, note_dates, picture) {
+    for placed in placed_note_dates(view, note_dates, picture) {
         let mut drawn = DisplayList::new();
-        note_date.line.draw(corner, colours, &mut drawn);
+        placed.layout.line.draw(placed.corner, colours, &mut drawn);
         for item in drawn.into_items() {
             display_list.push(match item {
                 DisplayItem::GlyphRun(run) => DisplayItem::GlyphRun(GlyphRun {
-                    label: Some(note_date_label(note)),
+                    label: Some(note_date_label(placed.note)),
                     ..run
                 }),
                 other => other,
