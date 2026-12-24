@@ -1,45 +1,22 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use notebook_model::{
-    SettingValue, SettingWrites, SettingsHolder, SyncedEntry, SyncedSettingRow, SyncedSettings,
-    Time,
+    SettingValue, SettingWrites, SettingsHolder, SyncedSettingRow, SyncedSettings,
 };
-use notebook_store::Save;
+use notebook_store::{Content, ContentId, Save};
+use notebook_sync::payload;
 use notebook_test_support::make_library_file;
 use notebook_test_support::sync_harness::{HarnessServer, sync_library_file};
 
-use crate::notes::{library_of_notes, notebook_id};
+use sync_protocol::Timestamp;
+
+use crate::another_device::{delete_from_the_server, save_as_another_device, signed_in_with_key};
+use crate::notes::{
+    NINETY_ONE_DAYS_AFTER_THE_HARNESS_START, library_of_notes, note_block, notebook_id,
+};
 use crate::opened_library::{opened, queued_records, rows_of};
+use crate::support::{font_of, row_of};
 use crate::two_devices::{TwoDevices, save_to};
-
-/// The font `font` set for `holder` on every device, `changed` milliseconds after 1970.
-pub fn font_of(holder: SettingsHolder, font: &str, changed: i64) -> SyncedSettingRow {
-    row_of(
-        holder,
-        "font",
-        "",
-        SettingValue::Text(font.to_owned()),
-        changed,
-    )
-}
-
-fn row_of(
-    holder: SettingsHolder,
-    setting: &str,
-    platform: &str,
-    value: SettingValue,
-    changed: i64,
-) -> SyncedSettingRow {
-    SyncedSettingRow {
-        holder,
-        entry: SyncedEntry {
-            setting: setting.to_owned(),
-            platform: platform.to_owned(),
-            value: Some(value),
-            changed: Time::from_unix_millis(changed),
-        },
-    }
-}
 
 fn save_rows(library_file: &Path, rows: &[SyncedSettingRow]) {
     let settings = SettingWrites {
@@ -57,6 +34,22 @@ fn save_rows(library_file: &Path, rows: &[SyncedSettingRow]) {
 
 fn settings_of(rows: &[SyncedSettingRow]) -> SyncedSettings {
     SyncedSettings::from_entries(rows.iter().map(|row| row.entry.clone()).collect())
+}
+
+fn empty_library_of_c(devices: &TwoDevices) -> PathBuf {
+    let c_library = devices.a_library.with_file_name("c.sqlite");
+    make_library_file(Save::default(), &c_library).expect("C's library");
+    c_library
+}
+
+fn settings_a_device_that_joins_is_given(
+    devices: &TwoDevices,
+    server: &mut HarnessServer,
+) -> SyncedSettings {
+    let c_library = empty_library_of_c(devices);
+    let mut c_keys = devices.a_keys.another_device();
+    sync_library_file(&c_library, &mut c_keys, server.contract(), 3).expect("C joins");
+    rows_of(&c_library).settings
 }
 
 fn assert_nothing_is_queued(devices: &TwoDevices) {
@@ -154,8 +147,7 @@ fn a_device_that_joins_a_library_merges_the_settings_it_held() {
     let library = SettingsHolder::Library;
     save_rows(&devices.a_library, &[font_of(library, "eb_garamond", 2)]);
     devices.a_syncs(&mut server);
-    let c_library = devices.a_library.with_file_name("c.sqlite");
-    make_library_file(Save::default(), &c_library).expect("C's library");
+    let c_library = empty_library_of_c(&devices);
     let weight = row_of(library, "font_weight", "ios", SettingValue::Number(300), 1);
     save_rows(&c_library, &[font_of(library, "system", 1), weight.clone()]);
     let mut c_keys = devices.a_keys.another_device();
@@ -166,4 +158,74 @@ fn a_device_that_joins_a_library_merges_the_settings_it_held() {
     let merged = settings_of(&[font_of(library, "eb_garamond", 2), weight]);
     assert_eq!(rows_of(&c_library).settings, merged);
     assert_eq!(rows_of(&devices.a_library).settings, merged);
+}
+
+#[test]
+fn the_librarys_settings_a_pull_from_the_start_finds_missing_stay_and_are_pushed_anew() {
+    let mut server = HarnessServer::default();
+    let mut devices = TwoDevices::synced(
+        &mut server,
+        "tests/settings-missing-from-the-server",
+        library_of_notes(&[1]),
+    );
+    let font = font_of(SettingsHolder::Library, "eb_garamond", 1);
+    save_rows(&devices.b_library, std::slice::from_ref(&font));
+    devices.b_syncs(&mut server);
+    let (signed, _key) = signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server);
+    delete_from_the_server(server.contract(), signed, ContentId::LibrarySettings);
+    server
+        .contract()
+        .set_clock(Timestamp::new(NINETY_ONE_DAYS_AFTER_THE_HARNESS_START).expect("a timestamp"));
+    let (signed, key) = signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server);
+    let edited = payload(&Content::Block(note_block(
+        0,
+        0,
+        "Edited, which forgets the deletion",
+    )));
+    let block = ContentId::Block(crate::notes::block_id(0, 0));
+    save_as_another_device(server.contract(), signed, &key, block, &edited);
+
+    devices.b_syncs(&mut server);
+
+    let held = settings_of(&[font]);
+    assert_eq!(rows_of(&devices.b_library).settings, held);
+    assert_eq!(
+        settings_a_device_that_joins_is_given(&devices, &mut server),
+        held
+    );
+}
+
+#[test]
+fn a_newer_value_the_server_lost_is_sent_again_by_a_device_that_changed_nothing() {
+    let mut server = HarnessServer::default();
+    let mut devices = TwoDevices::synced(
+        &mut server,
+        "tests/settings-older-on-the-server",
+        library_of_notes(&[1]),
+    );
+    let library = SettingsHolder::Library;
+    let newer = font_of(library, "eb_garamond", 2_000);
+    save_rows(&devices.a_library, std::slice::from_ref(&newer));
+    devices.a_syncs(&mut server);
+    devices.b_syncs(&mut server);
+    let (signed, key) = signed_in_with_key(&devices.a_library, &mut devices.a_keys, &mut server);
+    let older = payload(&Content::LibrarySettings(settings_of(&[font_of(
+        library, "system", 1_000,
+    )])));
+    save_as_another_device(
+        server.contract(),
+        signed,
+        &key,
+        ContentId::LibrarySettings,
+        &older,
+    );
+
+    devices.b_syncs(&mut server);
+
+    let held = settings_of(&[newer]);
+    assert_eq!(rows_of(&devices.b_library).settings, held);
+    assert_eq!(
+        settings_a_device_that_joins_is_given(&devices, &mut server),
+        held
+    );
 }

@@ -5,11 +5,11 @@ use notebook_test_support::sync_harness::{HarnessServer, sync_library_file};
 use notebook_test_support::{ScratchFolder, make_library_file};
 use sync_protocol::Timestamp;
 
-use crate::notes::{block_id, library_of_notes, note_block, note_id};
+use crate::notes::{
+    NINETY_ONE_DAYS_AFTER_THE_HARNESS_START, block_id, library_of_notes, note_block, note_id,
+};
 use crate::opened_library::rows_of;
 use crate::two_devices::{TwoDevices, save_to};
-
-const NINETY_ONE_DAYS_AFTER_THE_HARNESS_START: u64 = 1_807_862_400_000;
 
 fn note_ids(library_file: &std::path::Path) -> Vec<NoteId> {
     rows_of(library_file)

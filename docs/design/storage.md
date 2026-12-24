@@ -1793,8 +1793,8 @@ In one write transaction storage takes the items in order. Each whose change num
 written inside a savepoint: a note by the save's own put, a notebook by a put that, unlike the save's, also writes
 the time it was made, the merged one the change brings, a block by the save's upsert without freeing its place, the
 synced values of the library or of a notebook by the save's upsert, removing none, a
-removal by deleting its row. A write that breaks a rule of the tables, as a block whose place another
-block of its note holds, a block whose note is gone or a note whose notebook is, rolls back to the savepoint, and
+removal by deleting its row, except that one of the library's settings, which are never deleted, is passed over. A
+write that breaks a rule of the tables, as a block whose place another block of its note holds, a block whose note is gone or a note whose notebook is, rolls back to the savepoint, and
 the item is refused with those whose number moved. Any other failure of the database, such as a full disk, is
 answered with its message and rolls the whole change back, as is a broken rule whose rollback to the savepoint
 fails. A written item's queue row, which its own trigger raised,

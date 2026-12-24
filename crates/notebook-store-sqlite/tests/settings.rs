@@ -1,78 +1,22 @@
 use notebook_model::{
     DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, NotebookId, SettingValue,
-    SettingWrites, SettingsHolder, StoredSettings, SyncedEntry, SyncedSettingRow, SyncedSettings,
-    Time,
+    SettingWrites, SettingsHolder, StoredSettings, SyncedSettings,
 };
 use notebook_store::{
     ChangeNumber, Content, ContentId, Save, StorageAnswer, StorageRequest, SyncedNotebook,
 };
 
 use crate::support::{
-    Asker, CREATED, fixed_id, new_library, notebook_id, notebook_save, notebook_to_put,
-    read_settings,
+    Asker, fixed_id, library_with_a_notebook, notebook_id, notebook_to_put, queued, read_settings,
+    save_settings, synced, synced_writes,
 };
 
-pub fn save_settings(asker: &mut Asker, settings: SettingWrites) {
-    let save = Save {
-        settings,
-        ..Save::default()
-    };
-    assert_eq!(
-        asker.ask(StorageRequest::Save(Box::new(save))),
-        Ok(StorageAnswer::Saved)
-    );
-}
-
-pub fn synced(
-    holder: SettingsHolder,
-    setting: &str,
-    platform: &str,
-    value: Option<i64>,
-    changed: i64,
-) -> SyncedSettingRow {
-    SyncedSettingRow {
-        holder,
-        entry: SyncedEntry {
-            setting: setting.to_owned(),
-            platform: platform.to_owned(),
-            value: value.map(SettingValue::Number),
-            changed: Time::from_unix_millis(CREATED + changed),
-        },
-    }
-}
-
-pub fn device(holder: SettingsHolder, setting: &str, value: SettingValue) -> DeviceSettingRow {
+fn device(holder: SettingsHolder, setting: &str, value: SettingValue) -> DeviceSettingRow {
     DeviceSettingRow {
         holder,
         setting: setting.to_owned(),
         value,
     }
-}
-
-pub fn synced_writes(rows: Vec<SyncedSettingRow>) -> SettingWrites {
-    SettingWrites {
-        synced: rows,
-        ..SettingWrites::default()
-    }
-}
-
-pub fn queued(asker: &Asker) -> Vec<(ContentId, i64)> {
-    asker
-        .in_part_work(|transaction| transaction.read_change_queue(ChangeNumber(0), 100))
-        .expect("the change queue is read")
-        .into_iter()
-        .map(|change| (change.id, change.change_number.0))
-        .collect()
-}
-
-pub fn library_with_a_notebook() -> (crate::support::ScratchLibrary, Asker) {
-    let path = new_library();
-    let mut asker = Asker::open(&path);
-    assert_eq!(
-        asker.ask(StorageRequest::Save(Box::new(notebook_save(0, 0)))),
-        Ok(StorageAnswer::Saved)
-    );
-    (path, asker)
 }
 
 #[test]

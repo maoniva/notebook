@@ -251,23 +251,29 @@ pub fn confirm_records(
     Ok(())
 }
 
-/// Up to `count` records still unconfirmed, after `after` in their order: notes first, then blocks, then notebooks,
-/// then the library's settings, each kind by id, so that a note kept from its deletion is no longer agreed when its blocks are applied.
+/// Up to `count` records still unconfirmed, after `after` in their order: notes first, then blocks, then the
+/// library's settings, then notebooks, each kind by id.
+///
+/// A note kept from its deletion is then no longer agreed when its blocks are applied.
 pub fn read_unconfirmed(
     transaction: &mut PartTransaction<'_>,
     after: Option<ContentId>,
     count: u32,
 ) -> Result<Vec<ContentId>, StoreError> {
-    let (after_place, after_id) = after.map_or((-1, Value::Bytes(Vec::new())), |after| {
+    let (after_kind, after_id) = after.map_or((Value::Null, Value::Null), |after| {
         let (kind, id) = kind_and_id(after);
-        ((kind + 3) % 4, id)
+        (Value::Integer(kind), id)
     });
+    let place = place_among_unconfirmed("record_kind");
+    let after_place = place_among_unconfirmed(":kind");
     let rows = transaction.database().run(
-        "SELECT record_kind, id FROM sync_records WHERE unconfirmed = 1 \
-         AND ((record_kind + 3) % 4 > :place OR ((record_kind + 3) % 4 = :place AND id > :id)) \
-         ORDER BY (record_kind + 3) % 4, id LIMIT :count",
+        &format!(
+            "SELECT record_kind, id FROM sync_records WHERE unconfirmed = 1 \
+             AND (:kind IS NULL OR ({place}, id) > ({after_place}, :id)) \
+             ORDER BY {place}, id LIMIT :count"
+        ),
         &[
-            (":place", Value::Integer(after_place)),
+            (":kind", after_kind),
             (":id", after_id),
             (":count", Value::Integer(i64::from(count))),
         ],
@@ -275,6 +281,10 @@ pub fn read_unconfirmed(
     rows.iter()
         .map(|row| content_of_row(&row[0], &row[1]))
         .collect()
+}
+
+fn place_among_unconfirmed(record_kind: &str) -> String {
+    format!("({record_kind} + 3) % 4")
 }
 
 fn content_of_row(kind: &Value, id: &Value) -> Result<ContentId, StoreError> {
@@ -368,6 +378,11 @@ pub fn read_agreed_children(
     after: Option<ContentId>,
     count: u32,
 ) -> Result<Vec<(ContentId, Agreed)>, StoreError> {
+    let child: fn(notebook_model::Id) -> ContentId = match parent {
+        ContentId::Notebook(_) => |id| ContentId::Note(notebook_model::NoteId::new(id)),
+        ContentId::Note(_) => |id| ContentId::Block(notebook_model::BlockId::new(id)),
+        ContentId::Block(_) | ContentId::LibrarySettings => return Ok(Vec::new()),
+    };
     let (parent_kind, parent_id) = kind_and_id(parent);
     let after = after.map_or(Value::Null, |after| kind_and_id(after).1);
     let rows = transaction.database().run(
@@ -391,13 +406,7 @@ pub fn read_agreed_children(
                     .try_into()
                     .map_err(|_wrong_length| bad_row("a record's id is not 16 bytes"))?,
             );
-            let child = match parent {
-                ContentId::Notebook(_) => ContentId::Note(notebook_model::NoteId::new(id)),
-                ContentId::Note(_) | ContentId::Block(_) | ContentId::LibrarySettings => {
-                    ContentId::Block(notebook_model::BlockId::new(id))
-                }
-            };
-            Ok((child, agreed_from_row(&row[1], &row[2])?))
+            Ok((child(id), agreed_from_row(&row[1], &row[2])?))
         })
         .collect()
 }

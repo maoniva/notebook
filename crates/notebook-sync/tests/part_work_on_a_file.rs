@@ -12,8 +12,7 @@ use sync_protocol::{
 };
 
 use crate::notes::{CREATED, block_id, library_of_notes, note_block, note_id, notebook_id};
-use crate::settings_between_devices::font_of;
-use crate::support::{Asker, ScratchLibrary};
+use crate::support::{Asker, ScratchLibrary, font_of};
 
 #[derive(Debug, PartialEq, Eq)]
 struct RecordRow {
@@ -583,10 +582,19 @@ fn a_pull_from_the_start_after_an_expired_cursor_keeps_every_version_and_confirm
 }
 
 #[test]
-fn the_records_still_unconfirmed_are_read_notes_first_then_blocks_then_notebooks_a_page_at_a_time()
+fn the_records_still_unconfirmed_are_read_notes_then_blocks_then_settings_then_notebooks_in_pages()
 {
     let (asker, _library) = opened_with_a_note_of_two_blocks();
     agree_every_record(&asker);
+    run(
+        &asker,
+        SyncPartWork::RecordsPushed(vec![saved(
+            ContentId::LibrarySettings,
+            5,
+            8,
+            b"settings".to_vec(),
+        )]),
+    );
     run(
         &asker,
         SyncPartWork::StartPullFromStart {
@@ -609,6 +617,13 @@ fn the_records_still_unconfirmed_are_read_notes_first_then_blocks_then_notebooks
             count: 2,
         },
     );
+    let last = run(
+        &asker,
+        SyncPartWork::ReadUnconfirmed {
+            after: Some(ContentId::LibrarySettings),
+            count: 2,
+        },
+    );
 
     assert_eq!(
         first,
@@ -616,8 +631,9 @@ fn the_records_still_unconfirmed_are_read_notes_first_then_blocks_then_notebooks
     );
     assert_eq!(
         rest,
-        PartWorkAnswer::Unconfirmed(vec![block_1(), the_notebook()])
+        PartWorkAnswer::Unconfirmed(vec![block_1(), ContentId::LibrarySettings])
     );
+    assert_eq!(last, PartWorkAnswer::Unconfirmed(vec![the_notebook()]));
 }
 
 #[test]

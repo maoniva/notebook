@@ -626,8 +626,8 @@ equals the stored one.
   row `unconfirmed` (and, for a generation, forgets every version). Each page's records are then marked as held,
   by name and 64 rows to a piece of part work, before the page is applied, so a record skipped because its version
   equals the stored one, or one this client cannot read, still counts as held. Once the last page is applied, the
-  rows still unconfirmed are read 64 at a time, notes first, then blocks, then notebooks, and applied as pulled
-  deletions, so that a note kept for a block this device changed is no longer agreed by the time its other blocks
+  rows still unconfirmed are read 64 at a time, notes first, then blocks, then the library's settings, then notebooks,
+  and applied as pulled deletions, so that a note kept for a block this device changed is no longer agreed by the time its other blocks
   are applied, which keeps them as "kept so before" however many come between (#434); only then is the cursor
   stored. **Every pull that starts from 0 does this**, a first pull after joining
   too, where no row is unconfirmed, and keeps its cursor back until the end, so a device that crashes part way
@@ -1378,7 +1378,7 @@ It never writes a notebook, note or block: those go through the interface thread
 | `QueueBesideTombstone { record, version, after }` | `QueuedBeside`: the records queued beside a record answered `tombstone`, a piece at a time, and the tombstone's version once every one is |
 | `StartPullFromStart { generation, forget_versions }` | `Done`: the cursor at the start of `generation`, every record agreed unconfirmed, and every version forgotten if asked |
 | `ConfirmRecords(Vec<ContentId>)` | `Done`: the records seen by a pull from the start confirmed |
-| `ReadUnconfirmed { after, count }` | `Unconfirmed`: up to `count` records still unconfirmed, notes first, then blocks, then notebooks |
+| `ReadUnconfirmed { after, count }` | `Unconfirmed`: up to `count` records still unconfirmed, notes first, then blocks, then the library's settings, then notebooks |
 | `Hold { … }`, `ReadHeld`, `Release { names }` | Not built: `sync_held` is in `docs/not-yet.md` (#276) |
 
 The key store is reached through the host, which answers on the interface thread, so its requests pass through the

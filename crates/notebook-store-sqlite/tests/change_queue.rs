@@ -10,7 +10,7 @@ use notebook_store::{
 
 use crate::support::{
     Asker, CREATED, ENVIRONMENT, block_id, fixed_id, note_blocks, note_id, note_to_put,
-    notebook_id, notebook_save, notebook_to_put, without_settings,
+    notebook_id, notebook_save, notebook_to_put, queued, without_settings,
 };
 
 fn saved(asker: &mut Asker, save: Save) {
@@ -24,13 +24,6 @@ fn whole_queue(asker: &Asker) -> Vec<QueuedChange> {
     asker
         .in_part_work(|transaction| transaction.read_change_queue(ChangeNumber(0), 1000))
         .expect("the change queue is read")
-}
-
-fn queued(asker: &Asker) -> Vec<(ContentId, i64)> {
-    whole_queue(asker)
-        .into_iter()
-        .map(|change| (change.id, change.change_number.0))
-        .collect()
 }
 
 fn settle_everything(asker: &Asker) {

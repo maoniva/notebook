@@ -3,6 +3,7 @@ use notebook_model::{
 };
 use notebook_store::{NoteToPut, NotebookToPut, Save};
 
+pub const NINETY_ONE_DAYS_AFTER_THE_HARNESS_START: u64 = 1_807_862_400_000;
 pub const CREATED: i64 = 1_763_500_000_000;
 
 pub fn id(bytes: [u8; 10]) -> Id {

@@ -2,7 +2,7 @@ use notebook_merge::merge_synced_settings;
 use notebook_model::{SettingValue, SyncedEntry, SyncedSettings, Time};
 use proptest::prelude::*;
 
-use crate::generated::check;
+use crate::support::check;
 
 fn entry(setting: &str, platform: &str, value: Option<i64>, changed: i64) -> SyncedEntry {
     SyncedEntry {

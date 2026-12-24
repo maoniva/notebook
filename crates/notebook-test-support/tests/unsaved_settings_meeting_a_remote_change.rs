@@ -1,27 +1,14 @@
 use notebook_library::OpenLibrary;
 use notebook_model::{Id, NotebookId, SettingValue, SyncedEntry, SyncedSettings, Time};
 use notebook_settings::{
-    FONT, Font, SettingChange, SettingsDeviceFacts, SettingsHolder, SettingsPlatform,
+    FONT, Font, SettingChange, SettingsDeviceFacts, SettingsHolder, SettingsPlatform, TEXT_SIZE,
 };
 use notebook_store::{
     ChangeNumber, Content, ContentId, FingerprintedTextLayoutEnvironment, LaunchRequest,
-    NotebookToPut, PartTransaction, RemoteChange, RemoteChangeReceipt, RemoteItem, Save,
-    StoreError, SyncedNotebook,
+    NotebookToPut, RemoteChange, RemoteItem, Save, SyncedNotebook,
 };
 use notebook_store_sqlite::start_storage_thread;
-use notebook_test_support::{ScratchFolder, make_library_file};
-
-struct NoReceipt;
-
-impl RemoteChangeReceipt for NoReceipt {
-    fn run(
-        &mut self,
-        _transaction: &mut PartTransaction<'_>,
-        _written: &[ContentId],
-    ) -> Result<(), StoreError> {
-        Ok(())
-    }
-}
+use notebook_test_support::{NoReceipt, ScratchFolder, make_library_file};
 
 fn journal() -> NotebookToPut {
     NotebookToPut {
@@ -31,13 +18,26 @@ fn journal() -> NotebookToPut {
     }
 }
 
-fn opened(folder: &ScratchFolder) -> OpenLibrary {
+fn work() -> NotebookToPut {
+    NotebookToPut {
+        id: NotebookId::new(Id::from_bytes([2; 16])),
+        name: "Work".to_owned(),
+        created: Time::from_unix_millis(2),
+    }
+}
+
+fn opened(folder: &ScratchFolder, notebooks: Vec<NotebookToPut>) -> OpenLibrary {
     let path = folder.path().join("library.sqlite");
     let library_content = Save {
-        notebooks: vec![journal()],
+        notebooks,
         ..Save::default()
     };
     make_library_file(library_content, &path).expect("the library file");
+    launched(folder)
+}
+
+fn launched(folder: &ScratchFolder) -> OpenLibrary {
+    let path = folder.path().join("library.sqlite");
     let mut library = OpenLibrary::open(start_storage_thread().expect("storage"), path);
     library.read_at_launch(LaunchRequest {
         notebook: None,
@@ -95,7 +95,7 @@ fn assert_an_unsaved_font_is_saved_before(
     content_with: impl Fn(SyncedSettings) -> Content,
 ) {
     let folder = ScratchFolder::new(folder).expect("a folder");
-    let mut library = opened(&folder);
+    let mut library = opened(&folder, vec![journal()]);
     let set_here = SettingChange::Set {
         holder,
         setting: &FONT,
@@ -144,4 +144,56 @@ fn an_unsaved_setting_of_a_notebook_is_saved_before_a_change_naming_it_which_is_
             })
         },
     );
+}
+
+#[test]
+fn a_notebook_deleted_elsewhere_and_brought_back_holds_no_value_of_this_device_until_set_again() {
+    let folder = ScratchFolder::new("tests/settings-of-a-notebook-brought-back").expect("a folder");
+    let mut library = opened(&folder, vec![journal(), work()]);
+    let holder = SettingsHolder::Notebook(work().id);
+    let set_text_size = SettingChange::Set {
+        holder,
+        setting: &TEXT_SIZE,
+        value: SettingValue::Number(24),
+        settled: true,
+    };
+    let text_size_in_effect = |library: &OpenLibrary| {
+        let settings = library.settings().expect("the settings are held");
+        settings.in_effect(work().id).text_size
+    };
+    let now = Time::from_unix_millis(11);
+    library.change_setting(set_text_size.clone(), now);
+    library.save(None, now);
+    library.wait_for_replies();
+    assert_eq!(text_size_in_effect(&library), 24);
+    let change_of_work = |value| RemoteChange {
+        items: vec![RemoteItem::alone(
+            ContentId::Notebook(work().id),
+            value,
+            Some(ChangeNumber(2)),
+            false,
+        )],
+        receipt: Box::new(NoReceipt),
+    };
+
+    let deleted = library.write_remote_change(change_of_work(None), None, now);
+    library.apply_remote(&deleted, None);
+    let mut coming_back = change_of_work(Some(Content::Notebook(SyncedNotebook {
+        notebook: work(),
+        settings: SyncedSettings::default(),
+    })));
+    coming_back.items[0].read_change_number = None;
+    let brought_back = library.write_remote_change(coming_back, None, now);
+    library.apply_remote(&brought_back, None);
+
+    assert_eq!(deleted.refused, []);
+    assert_eq!(brought_back.refused, []);
+    assert_eq!(text_size_in_effect(&library), 17);
+
+    library.change_setting(set_text_size, now);
+    library.save(None, now);
+    library.wait_for_replies();
+    drop(library);
+    let reopened = launched(&folder);
+    assert_eq!(text_size_in_effect(&reopened), 24);
 }

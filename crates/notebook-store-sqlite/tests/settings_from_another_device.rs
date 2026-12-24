@@ -1,24 +1,14 @@
 use notebook_model::{SettingValue, SettingsHolder, StoredSettings, SyncedEntry, SyncedSettings};
 use notebook_store::{
-    ChangeNumber, Content, ContentId, NotebookToPut, PartTransaction, RemoteChange,
-    RemoteChangeReceipt, RemoteChangeWritten, RemoteItem, StorageAnswer, StorageRequest,
-    StoreError, StoredContent, SyncedNotebook,
+    ChangeNumber, Content, ContentId, NotebookToPut, RemoteChange, RemoteChangeWritten, RemoteItem,
+    StorageAnswer, StorageRequest, StoredContent, SyncedNotebook,
 };
+use notebook_test_support::NoReceipt;
 
-use crate::settings::{library_with_a_notebook, queued, save_settings, synced, synced_writes};
-use crate::support::{Asker, notebook_id, notebook_to_put, read_settings};
-
-struct NoReceipt;
-
-impl RemoteChangeReceipt for NoReceipt {
-    fn run(
-        &mut self,
-        _transaction: &mut PartTransaction<'_>,
-        _written: &[ContentId],
-    ) -> Result<(), StoreError> {
-        Ok(())
-    }
-}
+use crate::support::{
+    Asker, library_with_a_notebook, notebook_id, notebook_to_put, queued, read_settings,
+    save_settings, synced, synced_writes,
+};
 
 fn apply(asker: &mut Asker, item: RemoteItem) -> RemoteChangeWritten {
     let change = RemoteChange {
@@ -100,6 +90,26 @@ fn the_librarys_settings_are_refused_once_a_value_was_saved_after_they_were_read
 
     assert_eq!(written.refused, [ContentId::LibrarySettings]);
     assert_eq!(read_settings(&mut asker).synced, [saved_since]);
+}
+
+#[test]
+fn a_removal_of_the_librarys_settings_is_passed_over_and_its_values_stay() {
+    let (_path, mut asker) = library_with_a_notebook();
+    let held = synced(SettingsHolder::Library, "line_height", "", Some(16_000), 5);
+    save_settings(&mut asker, synced_writes(vec![held.clone()]));
+
+    let written = apply(
+        &mut asker,
+        RemoteItem::alone(
+            ContentId::LibrarySettings,
+            None,
+            Some(ChangeNumber(2)),
+            false,
+        ),
+    );
+
+    assert_eq!(written.refused, []);
+    assert_eq!(read_settings(&mut asker).synced, [held]);
 }
 
 #[test]

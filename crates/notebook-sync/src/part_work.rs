@@ -86,7 +86,7 @@ pub enum SyncPartWork {
         after: Option<ContentId>,
     },
     /// Read up to `count` records still unconfirmed after `after`, notes first, then blocks, then
-    /// notebooks, then the library's settings.
+    /// the library's settings, then notebooks.
     ReadUnconfirmed {
         /// The record to read after, or `None` for the first.
         after: Option<ContentId>,

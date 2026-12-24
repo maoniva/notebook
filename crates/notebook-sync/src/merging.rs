@@ -1,6 +1,6 @@
 use notebook_merge::{
     BlockMerge, NamedNotebook, block_kept_beside, merge_block, merge_note, merge_notebook,
-    merge_synced_settings, order_key_clash, unique_notebook_names,
+    order_key_clash, unique_notebook_names,
 };
 use notebook_model::{BlockId, Id, NoteBlock, NoteId, OrderKey};
 use notebook_store::{ChangeNumber, Content, ContentId, NotebookToPut, RemoteItem, SyncedNotebook};
@@ -425,6 +425,7 @@ fn changed_here(read: &ReadRecord) -> bool {
 }
 
 fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merged {
+    let remote = &with_settings_merged(local, remote);
     let base = read
         .agreed
         .as_ref()
@@ -446,7 +447,7 @@ fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merge
                     name: merged.name,
                     created: merged.created,
                 },
-                settings: merge_synced_settings(&local.settings, &remote.settings),
+                settings: remote.settings.clone(),
             })))
         }
         (Content::Note(local), Content::Note(remote)) => {
@@ -467,6 +468,6 @@ fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merge
                 BlockMerge::KeptBoth { server, local } => Merged::KeptBoth { server, local },
             }
         }
-        _ => Merged::Value(Some(with_settings_merged(local, remote))),
+        _ => Merged::Value(Some(remote.clone())),
     }
 }

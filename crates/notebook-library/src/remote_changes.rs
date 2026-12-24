@@ -1,9 +1,7 @@
 use std::cmp::Ordering;
 
 use notebook_editing::{NotePlace, NotesGoneOrCome, Patch, PutNote, WrittenBlock};
-use notebook_model::{
-    BlockId, NoteBlock, NoteId, Selection, SettingsHolder, SyncedSettings, TextPosition, Time,
-};
+use notebook_model::{BlockId, NoteBlock, NoteId, Selection, SettingsHolder, TextPosition, Time};
 use notebook_store::{
     Content, ContentId, DeletedNote, RemoteChange, RemoteChangeWritten, StorageAnswer,
     StorageRequest, StoreError, StoredNote,
@@ -241,10 +239,13 @@ impl OpenLibrary {
                 (ContentId::Notebook(notebook), Some(Content::Notebook(synced))) => {
                     (SettingsHolder::Notebook(*notebook), synced.settings.clone())
                 }
-                (ContentId::Notebook(notebook), None) => (
-                    SettingsHolder::Notebook(*notebook),
-                    SyncedSettings::default(),
-                ),
+                (ContentId::Notebook(notebook), None) => {
+                    self.saving.drop_settings_of(*notebook);
+                    if let Some(settings) = self.settings.as_mut() {
+                        settings.drop_values_of(*notebook);
+                    }
+                    continue;
+                }
                 _ => continue,
             };
             self.saving.take_in_remote_settings(holder, &stored);

@@ -9,34 +9,8 @@ use notebook_model::{
     TextOffset, Time, notebook_name_key, same_notebook_name,
 };
 use proptest::prelude::*;
-use proptest::test_runner::{Config, FileFailurePersistence, RngAlgorithm, TestRng, TestRunner};
 
-use crate::support::{block_id, key, note_id};
-
-const SEED: u64 = 154;
-
-pub fn check<S: Strategy>(strategy: &S, test: impl Fn(S::Value) -> Result<(), TestCaseError>)
-where
-    S::Value: std::fmt::Debug,
-{
-    let seed = std::env::var("NOTEBOOK_MERGE_SEED")
-        .ok()
-        .and_then(|seed| seed.parse().ok())
-        .unwrap_or(SEED);
-    let config = Config {
-        cases: 256,
-        failure_persistence: Some(Box::new(FileFailurePersistence::Direct(
-            "tests/generated-failures.txt",
-        ))),
-        ..Config::default()
-    };
-    let mut seed_bytes = [0; 32];
-    seed_bytes[..8].copy_from_slice(&seed.to_le_bytes());
-    let rng = TestRng::from_seed(RngAlgorithm::ChaCha, &seed_bytes);
-    if let Err(failure) = TestRunner::new_with_rng(config, rng).run(strategy, test) {
-        panic!("failed with NOTEBOOK_MERGE_SEED={seed}: {failure}");
-    }
-}
+use crate::support::{block_id, check, key, note_id};
 
 type Characters = Vec<(char, u8)>;
 

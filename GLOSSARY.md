@@ -471,8 +471,8 @@ _Avoid_: Password, seed, master key
 _Not in code_: master key
 
 **Record**:
-The encrypted copy of one notebook, note or block that the server stores. The server can read a record's name,
-kind, size, when it changed and which device wrote it, and nothing else.
+The encrypted copy of one notebook, note or block, or of the library's settings, that the server stores. The server can read a
+record's name, kind, size, when it changed and which device wrote it, and nothing else.
 _Avoid_: Document, row, object
 
 **Device**:
@@ -485,8 +485,8 @@ _Avoid_: Sync cycle, tick, pass
 _Not in code_: sync cycle
 
 **Remote change**:
-What another device changed, as it reaches this device's library: whole notebooks, notes and blocks, written between
-saves and never an undo step.
+What another device changed, as it reaches this device's library: whole notebooks, notes and blocks, and the
+library's settings, written between saves and never an undo step.
 _Avoid_: Remote patch, incoming patch, server update
 _Not in code_: remote patch, incoming patch, server update
 

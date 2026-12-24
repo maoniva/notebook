@@ -145,11 +145,13 @@ impl Asker {
 }
 
 use notebook_model::{
-    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteId, NotebookId, OrderKey, Span,
-    StoredSettings, SyncedSettings, TextOffset, Time,
+    Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteId, NotebookId, OrderKey,
+    SettingValue, SettingWrites, SettingsHolder, Span, StoredSettings, SyncedEntry,
+    SyncedSettingRow, SyncedSettings, TextOffset, Time,
 };
 use notebook_store::{
-    FingerprintedTextLayoutEnvironment, NoteBlock, NoteToPut, NotebookToPut, Save, SyncedNotebook,
+    ChangeNumber, ContentId, FingerprintedTextLayoutEnvironment, NoteBlock, NoteToPut,
+    NotebookToPut, Save, SyncedNotebook,
 };
 
 pub const CREATED: i64 = 1_763_500_000_000;
@@ -308,4 +310,59 @@ pub fn read_settings(asker: &mut Asker) -> StoredSettings {
         Ok(StorageAnswer::Settings(stored)) => stored,
         other => panic!("reading the settings answers with them, not {other:?}"),
     }
+}
+
+pub fn save_settings(asker: &mut Asker, settings: SettingWrites) {
+    let save = Save {
+        settings,
+        ..Save::default()
+    };
+    assert_eq!(
+        asker.ask(StorageRequest::Save(Box::new(save))),
+        Ok(StorageAnswer::Saved)
+    );
+}
+
+pub fn synced(
+    holder: SettingsHolder,
+    setting: &str,
+    platform: &str,
+    value: Option<i64>,
+    changed: i64,
+) -> SyncedSettingRow {
+    SyncedSettingRow {
+        holder,
+        entry: SyncedEntry {
+            setting: setting.to_owned(),
+            platform: platform.to_owned(),
+            value: value.map(SettingValue::Number),
+            changed: Time::from_unix_millis(CREATED + changed),
+        },
+    }
+}
+
+pub fn synced_writes(rows: Vec<SyncedSettingRow>) -> SettingWrites {
+    SettingWrites {
+        synced: rows,
+        ..SettingWrites::default()
+    }
+}
+
+pub fn queued(asker: &Asker) -> Vec<(ContentId, i64)> {
+    asker
+        .in_part_work(|transaction| transaction.read_change_queue(ChangeNumber(0), 1000))
+        .expect("the change queue is read")
+        .into_iter()
+        .map(|change| (change.id, change.change_number.0))
+        .collect()
+}
+
+pub fn library_with_a_notebook() -> (ScratchLibrary, Asker) {
+    let path = new_library();
+    let mut asker = Asker::open(&path);
+    assert_eq!(
+        asker.ask(StorageRequest::Save(Box::new(notebook_save(0, 0)))),
+        Ok(StorageAnswer::Saved)
+    );
+    (path, asker)
 }
