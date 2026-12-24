@@ -1,8 +1,9 @@
 //! The values that make up what a person writes: ids, order keys, blocks, spans, text offsets, text positions,
-//! selections and fragments, the note preview that stands for a note, the note order, and what a notebook may be
-//! named; the summaries the sidebars show of a note, a notebook, a note in Recently Deleted and a search hit; the time
-//! zone a person is in, with the words a date is written in there; and the plain values of a setting that storage,
-//! the merge and a record share, with the rows of the settings' tables that storage reads and a save writes.
+//! selections and fragments, the list numbering and where a block stands in its list, the note preview that stands for a
+//! note, the note order, and what a notebook may be named; the summaries the sidebars show of a note, a notebook, a
+//! note in Recently Deleted and a search hit; the time zone a person is in, with the words a date is written in there;
+//! and the plain values of a setting that storage, the merge and a record share, with the rows of the settings' tables
+//! that storage reads and a save writes.
 //!
 //! Every value here is pure: nothing reads the clock, makes random numbers or does input or output. Ids and times
 //! are made from values passed in from outside, so a test with a fixed clock and fixed random bytes gets fixed
@@ -13,6 +14,7 @@ mod date_words;
 mod fragment;
 mod id;
 mod list_numbering;
+mod list_places;
 mod note_order;
 mod note_preview;
 mod notebook_name;
@@ -32,6 +34,7 @@ pub use date_words::{
 pub use fragment::{Fragment, FragmentBlock, FragmentError};
 pub use id::{BlockId, Id, IdTextError, NoteId, NotebookId, Time};
 pub use list_numbering::{ListNumbering, ListNumberingAbove};
+pub use list_places::{ListPlace, list_places};
 pub use note_order::{NoteDates, NoteOrder};
 pub use note_preview::{NOTE_PREVIEW_CHARACTERS, note_preview};
 pub use notebook_name::{

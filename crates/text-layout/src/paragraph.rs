@@ -10,16 +10,6 @@ use crate::emoji_sizing::SizedEmojiFont;
 use crate::style::TextColours;
 use crate::words::word_boundaries_of_line;
 
-/// Everything outside a paragraph's text that changes where its lines break and how tall it is, apart from the
-/// fonts, which [`crate::Fonts`] holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct TextLayoutEnvironment {
-    /// The width given to text, in whole pixels.
-    pub text_width: u16,
-    /// The text size, in whole pixels.
-    pub text_size: u16,
-}
-
 /// One line of a laid out paragraph.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineLayout {
@@ -93,7 +83,9 @@ impl ParagraphLayout {
                 height: line_height,
                 baseline: line.metrics().baseline,
             });
-            paragraph.width = paragraph.width.max(line.metrics().advance);
+            paragraph.width = paragraph
+                .width
+                .max(line.metrics().offset + line.metrics().advance);
             paragraph.caret_stops.push(caret_stops_of_line(&line));
             paragraph
                 .word_boundaries

@@ -101,12 +101,13 @@ impl NotebookShell {
             return;
         };
         let id = block.id();
-        let list_number = self
+        let list_place = self
             .layouts
             .get(&id)
-            .and_then(notebook_drawing::BlockLayout::list_number);
-        let environment = self.text_layout_environment(state, self.text_size());
-        let layout = lay_out_block(&mut self.fonts, block, list_number, environment);
+            .map(notebook_drawing::BlockLayout::list_place)
+            .unwrap_or_default();
+        let environment = self.text_layout_environment(state);
+        let layout = lay_out_block(&mut self.fonts, block, list_place, environment);
         let height = i64::from(layout.height());
         let height_before = self
             .layouts

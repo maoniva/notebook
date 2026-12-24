@@ -10,11 +10,9 @@ impl NotebookShell {
             return;
         };
         self.save(self.last_event_time);
-        let settings = self.settings_in_effect_in(Some(notebook));
-        let text_size = settings
-            .as_ref()
-            .map_or_else(|| self.text_size(), |settings| settings.text_size);
-        let environment = self.text_layout_environment(&state, text_size);
+        let settings_before = self.settings_in_effect().cloned();
+        self.hold_settings_in_effect(self.settings_in_effect_in(Some(notebook)));
+        let environment = self.text_layout_environment(&state);
         let blocks_per_screen = self.blocks_per_screen();
         let request = LaunchRequest {
             notebook: Some(notebook),
@@ -25,9 +23,10 @@ impl NotebookShell {
             now: self.wall_time(self.last_event_time),
         };
         if !self.library.open_other_notebook(request) {
+            self.hold_settings_in_effect(settings_before);
             return;
         }
-        self.hold_settings_in_effect(settings);
+        self.note_text_column_laid_out(&state);
         self.launch_environment = Some(environment);
         self.view = None;
         self.layouts.clear();

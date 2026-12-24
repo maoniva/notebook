@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use host_contract::{Appearance, AppearanceAsked, HostRequest, HostState, HostTime};
-use notebook_drawing::DEFAULT_TEXT_SIZE;
+use host_contract::{Appearance, AppearanceAsked, HostRequest, HostState, HostTime, PointerKind};
+use notebook_drawing::{DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, TypeSettings, Typography};
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
 use notebook_settings::{
@@ -33,6 +33,29 @@ impl NotebookShell {
             .in_effect
             .as_ref()
             .map_or(DEFAULT_TEXT_SIZE, |in_effect| in_effect.text_size)
+    }
+
+    pub(super) fn type_settings(&self) -> TypeSettings {
+        self.settings.in_effect.as_ref().map_or(
+            TypeSettings::at_text_size(DEFAULT_TEXT_SIZE),
+            type_settings_in,
+        )
+    }
+
+    pub(super) fn body_line_height(&self) -> u16 {
+        Typography::of(self.type_settings())
+            .body
+            .paragraph
+            .line_height
+    }
+
+    pub(super) fn widest_text(&self, state: &HostState) -> u16 {
+        self.settings
+            .in_effect
+            .as_ref()
+            .filter(|_| state.abilities.primary_pointer != PointerKind::Finger)
+            .and_then(|in_effect| u16::try_from(in_effect.text_width).ok())
+            .unwrap_or(DEFAULT_TEXT_WIDTH)
     }
 
     pub(crate) const fn settings_in_effect(&self) -> Option<&SettingsInEffect> {
@@ -160,15 +183,17 @@ impl NotebookShell {
 
     pub(super) fn hold_settings_in_effect(&mut self, in_effect: Option<SettingsInEffect>) {
         self.settings.in_effect = in_effect;
+        self.let_side_panels_follow_the_text_width();
         self.ask_host_for_the_appearance_chosen();
     }
 
     pub(super) fn follow_changed_settings(&mut self, kept: Option<ViewportAnchor>) {
         self.settings.followed_with_the_next_frame = false;
         self.hold_settings_in_settings_pane();
-        let text_size_before = self.text_size();
+        let environment_before = self.text_layout_environment_now();
         self.hold_settings_in_effect(self.settings_in_effect_in(self.model.current_notebook()));
-        if self.text_size() != text_size_before {
+        if self.text_layout_environment_now() != environment_before {
+            self.note_text_column_laid_out_now();
             self.lay_out_anew(kept);
             self.report_own_change(false);
         }
@@ -211,5 +236,17 @@ impl NotebookShell {
             .current_notebook()
             .or_else(|| self.library.notebook().map(|notebook| notebook.id));
         self.hold_settings_in_effect(self.settings_in_effect_in(shown));
+    }
+}
+
+/// The settings in effect that a block's type and spacing are made from.
+pub const fn type_settings_in(in_effect: &SettingsInEffect) -> TypeSettings {
+    TypeSettings {
+        text_size: in_effect.text_size,
+        line_height: in_effect.line_height,
+        weight: in_effect.font_weight,
+        block_spacing: in_effect.block_spacing,
+        list_item_spacing: in_effect.list_item_spacing,
+        first_line_indent: in_effect.first_line_indent,
     }
 }

@@ -3,7 +3,7 @@ use geometry::{Point, whole_pixels_at_most};
 use super::{ScriptRun, joined};
 use host_contract::Frame;
 
-use notebook_drawing::Typography;
+use notebook_drawing::{TypeSettings, Typography};
 
 use crate::drawn_items::{drawn_items, placed_glyph_runs};
 use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
@@ -49,8 +49,9 @@ impl ScriptRun {
         };
         let appearance = self.appearance_drawn_in();
         let ink = themes(appearance).0.ink;
-        let caret_width =
-            f32::from(Typography::at_text_size(self.host.app().text_size()).caret_width);
+        let caret_width = f32::from(
+            Typography::of(TypeSettings::at_text_size(self.host.app().text_size())).caret_width,
+        );
         let carets: Vec<Point> = carets_of(&drawn_items(frame), ink, caret_width)
             .into_iter()
             .map(|rect| rect.origin)

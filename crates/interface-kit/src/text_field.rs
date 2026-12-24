@@ -270,6 +270,7 @@ impl TextField {
                     text: &self.text,
                     styled_ranges: &underlined,
                     style: sizes.text_field,
+                    first_line_indent: 0,
                 },
                 u16::MAX,
             );

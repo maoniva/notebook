@@ -125,8 +125,7 @@ impl NotebookShell {
     pub(super) fn view_to_save(&self) -> Option<ViewToSave> {
         let state = self.host_state.as_ref()?;
         let view = self.view.as_ref()?;
-        let environment =
-            self.storage_environment(self.text_layout_environment(state, self.text_size()));
+        let environment = self.storage_environment(self.text_layout_environment(state));
         let note_heights = view
             .notes()
             .iter()

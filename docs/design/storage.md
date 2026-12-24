@@ -350,7 +350,7 @@ saved note height is only true in the environment it was laid out in, so each on
 | `environment_row` | The small key that saved heights refer to. |
 | `text_width` | The width given to text, in whole pixels. |
 | `text_size` | The text size, in whole pixels, as the text layout environment defines it. |
-| `layout_fingerprint` | 8 bytes from `text-layout` that change whenever the bundled fonts or the way it breaks lines change. A font upgrade or a layout library upgrade then makes old heights unused instead of wrong. `text-layout` owns how it is made; storage only compares it. |
+| `layout_fingerprint` | 8 bytes from `text-layout` that change whenever the bundled fonts or the way it breaks lines change. A font upgrade or a layout library upgrade then makes old heights unused instead of wrong. The settings that change a note's layout are mixed in too, and leave the bytes as they are at their defaults (`docs/design/settings.md`, "What a saved note height is keyed by"). `text-layout` and `notebook-drawing` own how it is made; storage only compares it. |
 | `last_used` | When a launch last used this environment, so the oldest can be dropped. |
 
 Every column is **rebuildable** in the sense that matters: the table holds no content, and an environment that is

@@ -1,6 +1,5 @@
-use text_layout::TextLayoutEnvironment;
-
 use crate::theme::{KindTypography, Typography};
+use crate::type_settings::TextLayoutEnvironment;
 
 /// What a note holds, counted without reading its blocks: enough to estimate its height.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -19,13 +18,15 @@ pub struct NoteContents {
 ///
 /// It counts a body line for each block and for each width of text, taking a character to be half the text size
 /// wide, and the space below each block; then for each heading, how much taller its one line and its spacing are
-/// than a body block's.
+/// than a body block's. Every block counts the paragraph spacing, list items among them, and the first line indent is
+/// left out.
 #[must_use]
 pub fn estimated_note_height(contents: NoteContents, environment: TextLayoutEnvironment) -> u32 {
-    let typography = Typography::at_text_size(environment.text_size);
+    let text_size = environment.type_settings.text_size;
+    let typography = Typography::of(environment.type_settings);
     let body = typography.body;
     let bytes_per_line =
-        (u64::from(environment.text_width) * 2 / u64::from(environment.text_size.max(1))).max(1);
+        (u64::from(environment.text_width) * 2 / u64::from(text_size.max(1))).max(1);
     let lines = contents.block_count + contents.text_bytes / bytes_per_line;
     let height = lines * u64::from(body.paragraph.line_height)
         + contents.block_count * u64::from(body.space_below)

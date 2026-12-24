@@ -1,7 +1,8 @@
-use notebook_drawing::{NOTE_VIEW_MARGINS, NoteContents, estimated_note_height};
+use notebook_drawing::{
+    NOTE_VIEW_MARGINS, NoteContents, TextLayoutEnvironment, estimated_note_height,
+};
 use notebook_store::{FingerprintedTextLayoutEnvironment, NoteSummary};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, ViewportAnchor};
-use text_layout::TextLayoutEnvironment;
 
 use super::NotebookShell;
 
@@ -63,8 +64,10 @@ impl NotebookShell {
     ) -> FingerprintedTextLayoutEnvironment {
         FingerprintedTextLayoutEnvironment {
             text_width: u32::from(environment.text_width),
-            text_size: u32::from(environment.text_size),
-            layout_fingerprint: self.layout_fingerprint,
+            text_size: u32::from(environment.type_settings.text_size),
+            layout_fingerprint: environment
+                .type_settings
+                .fingerprint(self.layout_fingerprint),
         }
     }
 

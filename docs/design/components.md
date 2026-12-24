@@ -1158,7 +1158,8 @@ by the ticket that builds it.
   kind `Pane`. Since #606 `place` is a `SidePanelsPlace`, a handle made in a set-up with `side_panels_place(sizes)`,
   which holds each panel's width, progress and spring, the swipe, an edge's drag and what is asked of the host's
   window; the app starts it, tells it the room, the time, which panels are open and the swipe, and reads the places
-  through it. The view lays each panel's inner edge over the parts, drags the panel's width itself, and sends `on_edge`
+  through it. The app also tells it how wide the middle part is at most when the settings change it, with
+  `set_middle_widest` (#201). The view lays each panel's inner edge over the parts, drags the panel's width itself, and sends `on_edge`
   of each pointer event an edge was given, once it has done its part, so the app saves the width and shapes the
   pointer. It knows nothing of what the panels hold.
 - **The list** (#332): `list(name, rows, ListRows { key_of, props, set_up, on_press, on_menu }, ListLook { scroller,

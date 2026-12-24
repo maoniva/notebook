@@ -21,7 +21,7 @@ expect device pixels at 2 590 0 0 0, 0 0 0
 appearance changes to dark
 refresh
 expect appearance asked dark
-click segment "Light"
+click segment "Light" in group "Mode"
 refresh
 expect appearance asked light
 expect device pixels at 2 590 255 254 252, 255 254 252

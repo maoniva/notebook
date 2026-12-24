@@ -50,6 +50,7 @@ fn lay_out(fonts: &mut Fonts, text: &str, line_type: LineType) -> ParagraphLayou
             &[]
         },
         style: line_type.style,
+        first_line_indent: 0,
     };
     fonts.lay_out_paragraph(paragraph, ONE_LINE_WIDTH)
 }

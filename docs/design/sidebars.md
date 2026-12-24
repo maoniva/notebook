@@ -19,8 +19,8 @@ Every length is in pixels of the app area, which do not depend on the screen's d
 ## Words this note uses
 
 - **Text column**: the part of the app area the notebook view lays its text in, with the side margin on each side.
-  Today it is the whole app area's width up to 592: the longest text width, 544, and a side margin of 24 twice
-  (`notebook-drawing`'s `LONGEST_TEXT_WIDTH` and `SIDE_MARGIN`).
+  It is the whole app area's width up to the text width in effect, 544 by default, and a side margin of 24 twice
+  (`docs/design/settings.md`, "How an amount becomes pixels", and `notebook-drawing`'s `SIDE_MARGIN`).
 - **Progress**: how far a sidebar is open, from 0, closed, to 1, open.
 - **Chrome**: the sidebars, with their headers, the two buttons that open them, and the window chrome. The
   toolbar is not chrome: its own rules are in `docs/design/toolbar.md`.

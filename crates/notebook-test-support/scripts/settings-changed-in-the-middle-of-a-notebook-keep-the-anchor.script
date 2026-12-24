@@ -1,0 +1,63 @@
+# Each setting of the text and of paragraphs and lists, changed in the middle of a notebook, lays the notes out anew with
+# the next frame and leaves the block at the viewport anchor where it was on screen.
+library small
+host linux desktop
+app area 1000 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+click at 350 300
+refresh
+scroll 1500 pixels up
+wait 1000 ms
+refresh
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3096 3286 3372 3458 3622 3682
+press keys for appearance
+wait 400 ms
+refresh
+
+press slider "First line indent"
+move pointer to 990 300
+release at 990 300
+refresh
+expect slider "First line indent" reads "10.0"
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3060 3250 3336 3422 3586 3646
+
+click segment "Light" in group "Weight"
+refresh
+expect setting font_weight 300
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3034 3224 3310 3396 3560 3620
+
+press slider "Line height"
+release on slider "Line height"
+refresh
+expect slider "Line height" reads "1.75"
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3330 3549 3648 3747 3936 4005
+
+press slider "Note width"
+move pointer to 600 300
+release at 600 300
+refresh
+expect slider "Note width" reads "400"
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3900 4179 4308 4437 4686 4755
+
+press slider "Paragraph spacing"
+release on slider "Paragraph spacing"
+refresh
+expect slider "Paragraph spacing" reads "0.5"
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3972 4251 4380 4509 4764 4839
+
+press slider "List item spacing"
+release on slider "List item spacing"
+refresh
+expect slider "List item spacing" reads "0.5"
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3984 4269 4404 4539 4794 4869
+wait 1000 ms
+refresh

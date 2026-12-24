@@ -1,0 +1,77 @@
+use text_layout::fingerprint_with;
+
+/// The line height at which each kind keeps its line height of the 17 px table, in ten-thousandths of the text size.
+pub const DEFAULT_LINE_HEIGHT: u32 = 15294;
+const DEFAULT_WEIGHT: u16 = 400;
+const DEFAULT_SPACING: u32 = 3077;
+
+/// The settings the type and spacing of a notebook view's blocks are made from: the part of the text layout environment
+/// the person chooses, but for the text width.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TypeSettings {
+    /// The text size, in whole pixels.
+    pub text_size: u16,
+    /// The line height of body text, in ten-thousandths of the text size. Headings follow in proportion.
+    pub line_height: u32,
+    /// The weight of body text that is not bold. Every other weight keeps its distance from it.
+    pub weight: u16,
+    /// The space below a body block, and below the last list item of a list, in ten-thousandths of a line.
+    pub block_spacing: u32,
+    /// The space between two list items that follow one another, in ten-thousandths of a line.
+    pub list_item_spacing: u32,
+    /// How far in the first line of a body block at indent 0 starts, in ten-thousandths of the width of the digit 0.
+    pub first_line_indent: u32,
+}
+
+impl TypeSettings {
+    /// The text size given, with every other setting at its default.
+    #[must_use]
+    pub const fn at_text_size(text_size: u16) -> Self {
+        Self {
+            text_size,
+            line_height: DEFAULT_LINE_HEIGHT,
+            weight: DEFAULT_WEIGHT,
+            block_spacing: DEFAULT_SPACING,
+            list_item_spacing: DEFAULT_SPACING,
+            first_line_indent: 0,
+        }
+    }
+
+    /// `layout_fingerprint` with every setting but the text size mixed in, so that a note height saved at one look is
+    /// never taken for a height at another. At their defaults it is `layout_fingerprint` itself, which keeps the
+    /// heights a library saved before there were such settings.
+    #[must_use]
+    pub fn fingerprint(self, layout_fingerprint: [u8; 8]) -> [u8; 8] {
+        let Self {
+            text_size,
+            line_height,
+            weight,
+            block_spacing,
+            list_item_spacing,
+            first_line_indent,
+        } = self;
+        if self == Self::at_text_size(text_size) {
+            return layout_fingerprint;
+        }
+        fingerprint_with(
+            layout_fingerprint,
+            &[
+                line_height,
+                u32::from(weight),
+                block_spacing,
+                list_item_spacing,
+                first_line_indent,
+            ],
+        )
+    }
+}
+
+/// Everything outside a notebook's content that changes where lines break and how tall blocks are, apart from the
+/// fonts, which [`text_layout::Fonts`] holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TextLayoutEnvironment {
+    /// The width given to text, in whole pixels.
+    pub text_width: u16,
+    /// The settings of its type and spacing.
+    pub type_settings: TypeSettings,
+}

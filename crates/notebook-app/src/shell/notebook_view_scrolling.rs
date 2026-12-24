@@ -9,7 +9,6 @@ use notebook_view::NotebookView;
 
 use super::NotebookShell;
 use crate::block_layouts::LayingOut;
-use crate::environment::body_line_height;
 use crate::settings::SCROLL_LINE_IN_TEXT_LINES;
 
 pub(super) const NOTEBOOK_SCROLLER: ScrollerName = ScrollerName("notebook");
@@ -247,7 +246,7 @@ impl NotebookShell {
     }
 
     pub(super) fn notebook_scroll_line_length(&self) -> f32 {
-        f32::from(body_line_height(self.text_size())) * f32::from(SCROLL_LINE_IN_TEXT_LINES)
+        f32::from(self.body_line_height()) * f32::from(SCROLL_LINE_IN_TEXT_LINES)
     }
 
     pub(super) fn advance_notebook_view_scrolling(&mut self, time: HostTime) {

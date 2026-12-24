@@ -1,9 +1,8 @@
-use notebook_drawing::{NoteContents, estimated_note_height};
-use text_layout::TextLayoutEnvironment;
+use notebook_drawing::{NoteContents, TextLayoutEnvironment, TypeSettings, estimated_note_height};
 
 const NARROW: TextLayoutEnvironment = TextLayoutEnvironment {
     text_width: 360,
-    text_size: 17,
+    type_settings: TypeSettings::at_text_size(17),
 };
 
 #[test]

@@ -1,0 +1,49 @@
+# List item spacing is the space between two list items that follow one another, a share of a line. The last item of a
+# list keeps the paragraph spacing below it, as body blocks do, and a heading keeps its own space.
+note
+  large heading "Groceries"
+  body "Milk"
+  bullet "Bread"
+  bullet "Eggs"
+  bullet indent 1 "Brown"
+  body "Butter"
+  body "Tea"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for select all
+refresh
+expect text column 204 0 592 by 600
+expect block tops 200 258 292 326 360 394 428
+expect selection drawn 228 156 128.28418 by 34, 228 196 37.9209 by 26, 256 230 52.27295 by 26, 256 264 45.04297 by 26, 284 298 56.083008 by 26, 228 332 53.44336 by 26, 228 366 29.268555 by 26
+press keys for appearance
+wait 400 ms
+refresh
+expect slider "List item spacing" reads "0.3"
+
+press slider "List item spacing"
+refresh
+expect slider "List item spacing" reads "0.5"
+expect text column 204 0 592 by 600
+expect block tops 200 258 292 331 370 404 438
+expect selection drawn 228 146 128.28418 by 34, 228 186 37.9209 by 26, 256 220 52.27295 by 26, 256 259 45.04297 by 26, 284 298 56.083008 by 26, 228 332 53.44336 by 26, 228 366 29.268555 by 26
+
+move pointer to 600 300
+refresh
+expect slider "List item spacing" reads "0.0"
+expect text column 204 0 592 by 600
+expect block tops 200 258 292 318 344 378 412
+expect selection drawn 228 172 128.28418 by 34, 228 212 37.9209 by 26, 256 246 52.27295 by 26, 256 272 45.04297 by 26, 284 298 56.083008 by 26, 228 332 53.44336 by 26, 228 366 29.268555 by 26
+
+move pointer to 990 300
+refresh
+expect slider "List item spacing" reads "1.0"
+expect text column 204 0 592 by 600
+expect block tops 200 258 292 344 396 430 464
+expect selection drawn 228 120 128.28418 by 34, 228 160 37.9209 by 26, 256 194 52.27295 by 26, 256 246 45.04297 by 26, 284 298 56.083008 by 26, 228 332 53.44336 by 26, 228 366 29.268555 by 26
+release at 990 300
+expect library setting list_item_spacing 10000
+wait 1000 ms
+refresh

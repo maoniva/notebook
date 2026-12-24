@@ -1,0 +1,28 @@
+# The last item of a list has the paragraph spacing below it. An item made a body block leaves the item before it the
+# last, so that item takes the paragraph spacing with the next frame, and Undo gives it the list item spacing back.
+note
+  body "Milk"
+  bullet "Bread"
+  bullet "Eggs"
+  body "Tea"
+host linux desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+setting block_spacing 10000
+setting list_item_spacing 0
+
+refresh
+expect block tops 207 259 285 337
+expect caret at note 1 block 4 offset 3
+press key up
+expect caret at note 1 block 3 offset 0
+press keys for body
+expect note 1 blocks body "Milk", bullet "Bread", body "Eggs", body "Tea"
+refresh
+expect block tops 200 252 304 356
+press keys for undo
+expect note 1 blocks body "Milk", bullet "Bread", bullet "Eggs", body "Tea"
+refresh
+expect block tops 207 259 285 337
+wait 1000 ms
+refresh

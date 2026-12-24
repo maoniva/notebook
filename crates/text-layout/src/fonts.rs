@@ -4,7 +4,7 @@ use parley::fontique::{
 };
 use parley::{
     Alignment, AlignmentOptions, FontContext, FontFamily, FontFamilyName, FontStyle, FontWeight,
-    LayoutContext, LineHeight, OverflowWrap, PositionedLayoutItem, StyleProperty,
+    IndentOptions, LayoutContext, LineHeight, OverflowWrap, PositionedLayoutItem, StyleProperty,
 };
 
 use std::collections::HashMap;
@@ -18,7 +18,7 @@ use crate::emoji_sizing::{EmojiSizing, SizedEmojiFont};
 
 use crate::moving::{lines_broken_inside_a_word, words_of};
 use crate::paragraph::{Highlighted, ParagraphLayout};
-use crate::style::{Paragraph, TextStyle};
+use crate::style::{Paragraph, ParagraphStyle, TextStyle};
 
 const BUNDLED_FAMILY: &str = "Inter";
 
@@ -50,6 +50,7 @@ pub struct Fonts {
     layout_context: LayoutContext<Highlighted>,
     font_data_by_blob: HashMap<(u64, u32), FontData>,
     emoji_font: Option<EmojiFont>,
+    last_digit_zero_width: Option<(ParagraphStyle, f32)>,
 }
 
 struct EmojiFont {
@@ -100,6 +101,7 @@ impl Fonts {
             layout_context: LayoutContext::new(),
             font_data_by_blob,
             emoji_font: None,
+            last_digit_zero_width: None,
         }
     }
 
@@ -195,6 +197,21 @@ impl Fonts {
         laid_out
     }
 
+    /// How wide the digit 0 is in text of `style` that is not bold, in pixels: the measure a first line's indent is
+    /// counted in.
+    pub fn digit_zero_width(&mut self, style: ParagraphStyle) -> f32 {
+        if let Some((last_style, width)) = self.last_digit_zero_width
+            && last_style == style
+        {
+            return width;
+        }
+        let width = self
+            .lay_out_paragraph(Paragraph::plain("0", style), u16::MAX)
+            .width();
+        self.last_digit_zero_width = Some((style, width));
+        width
+    }
+
     fn core_text_emoji_spacings(&self, layout: &parley::Layout<Highlighted>) -> Vec<EmojiSpacing> {
         let Some(emoji) = self.emoji_font.as_ref() else {
             return Vec::new();
@@ -283,6 +300,10 @@ impl Fonts {
         }
         let mut layout = builder.build(paragraph.text);
         layout.set_alignment(Alignment::Start, AlignmentOptions::default());
+        layout.set_text_indent(
+            f32::from(paragraph.first_line_indent),
+            IndentOptions::default(),
+        );
         layout.break_all_lines(Some(f32::from(text_width)));
         layout
     }

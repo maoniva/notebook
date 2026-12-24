@@ -57,7 +57,7 @@ pub struct StyledRange {
     pub style: TextStyle,
 }
 
-/// A paragraph to lay out: its text, the styles of stretches of it, and its style.
+/// A paragraph to lay out: its text, the styles of stretches of it, its style, and its first line's indent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Paragraph<'a> {
     /// The text.
@@ -66,6 +66,8 @@ pub struct Paragraph<'a> {
     pub styled_ranges: &'a [StyledRange],
     /// The style of the whole paragraph.
     pub style: ParagraphStyle,
+    /// How far right of the lines after it the first line starts, in pixels.
+    pub first_line_indent: u16,
 }
 
 impl<'a> Paragraph<'a> {
@@ -76,6 +78,7 @@ impl<'a> Paragraph<'a> {
             text,
             styled_ranges: &[],
             style,
+            first_line_indent: 0,
         }
     }
 }

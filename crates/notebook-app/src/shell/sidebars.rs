@@ -8,8 +8,8 @@ use interface_kit::{
     SidePanelsSizes, SidePanelsStart, SidebarSide, SidebarWidthRange, SidebarWidths,
 };
 use notebook_drawing::{
-    INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, LONGEST_TEXT_WIDTH,
-    NOTES_SIDEBAR_WIDTHS, SIDE_MARGIN,
+    DEFAULT_TEXT_WIDTH, INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT,
+    NOTES_SIDEBAR_WIDTHS, SIDE_MARGIN, TextLayoutEnvironment,
 };
 use notebook_editor::{Action, NamedAction, OpenSidebars, Sidebar};
 use notebook_store::{SavedSidebar, SavedSidebars};
@@ -113,13 +113,15 @@ impl NotebookShell {
     }
 
     pub(super) fn text_column(&self, state: &HostState) -> TextColumn {
+        let widest_text = self.widest_text(state);
         self.sidebar_places().map_or_else(
-            || TextColumn::whole_area(state),
+            || TextColumn::whole_area(state, widest_text),
             |places| {
                 let middle = places.middle;
                 TextColumn {
                     left: middle.origin.x,
                     width: u16::try_from(whole_pixels_at_most(middle.size.width)).unwrap_or(0),
+                    widest_text,
                 }
             },
         )
@@ -129,12 +131,30 @@ impl NotebookShell {
         crate::environment::picture(state, self.text_column(state))
     }
 
-    pub(super) fn text_layout_environment(
-        &self,
-        state: &HostState,
-        text_size: u16,
-    ) -> text_layout::TextLayoutEnvironment {
-        crate::environment::text_layout_environment(self.text_column(state), text_size)
+    pub(super) fn text_layout_environment(&self, state: &HostState) -> TextLayoutEnvironment {
+        TextLayoutEnvironment {
+            text_width: self.text_column(state).text_width(),
+            type_settings: self.type_settings(),
+        }
+    }
+
+    pub(super) fn text_layout_environment_now(&self) -> Option<TextLayoutEnvironment> {
+        Some(self.text_layout_environment(self.host_state.as_ref()?))
+    }
+
+    pub(super) fn note_text_column_laid_out_now(&mut self) {
+        if let Some(state) = self.host_state.clone() {
+            self.note_text_column_laid_out(&state);
+        }
+    }
+
+    pub(super) fn let_side_panels_follow_the_text_width(&self) {
+        if let (Some(panels), Some(state)) = (
+            self.sidebars.started_side_panels(),
+            self.host_state.as_ref(),
+        ) {
+            panels.set_middle_widest(middle_width_for(self.widest_text(state)));
+        }
     }
 
     pub(super) fn note_text_column_laid_out(&mut self, state: &HostState) {
@@ -202,6 +222,7 @@ impl NotebookShell {
         };
         place.start(&start, time);
         self.sidebars.side_panels_started = true;
+        self.let_side_panels_follow_the_text_width();
         self.advance_chrome(time);
         self.note_text_column_laid_out(state);
         self.make_notebook_switcher();
@@ -396,10 +417,14 @@ pub fn side_panels_sizes() -> SidePanelsSizes {
     SidePanelsSizes {
         left: range_of(NOTES_SIDEBAR_WIDTHS),
         right: range_of(INFO_SIDEBAR_WIDTHS),
-        middle_widest: f32::from(LONGEST_TEXT_WIDTH + SIDE_MARGIN * 2),
+        middle_widest: middle_width_for(DEFAULT_TEXT_WIDTH),
         middle_least: f32::from(LEAST_TEXT_COLUMN_WIDTH),
         least_height: f32::from(LEAST_WINDOW_HEIGHT),
     }
+}
+
+fn middle_width_for(widest_text: u16) -> f32 {
+    f32::from(widest_text + SIDE_MARGIN * 2)
 }
 
 fn range_of(widths: notebook_drawing::SidebarWidths) -> SidebarWidthRange {

@@ -2,11 +2,14 @@
 //! [`SettingsPaneAction`]s.
 //!
 //! `docs/design/settings.md`, "The settings pane", holds the design. The pane shows and changes the library's own values
-//! ([`ShownSettings`]), and keeps none itself. Its page holds a group Text, with the mode and the font size, and Reset
-//! Appearance, which asks first. Whether it is open is the interface model's, and where it lies the kit's panel's.
+//! ([`ShownSettings`]), and keeps none itself. Its page holds a group Text, with the mode, the weight, the font
+//! size, the line height and the note width, which a finger is not shown; a group Paragraphs and lists, with the
+//! spacings and the first line indent; and Reset Appearance, which asks first. Whether it is open is the interface model's, and where it lies the kit's panel's.
 
 mod appearance_page;
+mod library_value;
 mod reset_appearance;
+mod setting_sliders;
 mod settings_pane;
 
 pub use settings_pane::{

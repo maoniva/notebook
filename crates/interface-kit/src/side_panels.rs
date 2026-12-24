@@ -76,6 +76,12 @@ impl SidePanelsPlace {
         self.change(|state| state.lay_out(room, time));
     }
 
+    /// Gives the middle part `middle_widest` as its widest from now on. When that differs from what it was, the middle
+    /// part is placed afresh, as a change of the area's width places it.
+    pub fn set_middle_widest(self, middle_widest: f32) {
+        self.change(|state| state.set_middle_widest(middle_widest));
+    }
+
     /// Draws the panels' buttons in `theme` from now on, as when the platform's appearance changes.
     pub fn set_theme(self, theme: Theme) {
         self.change(|state| state.theme = theme);

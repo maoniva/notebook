@@ -7,6 +7,7 @@ mod focus_ring_drawn;
 mod generate_library;
 mod generated_runs;
 mod generated_undo_runs;
+mod layout_settings;
 mod measuring_refusals;
 mod notebook_switching;
 mod other_hosts;

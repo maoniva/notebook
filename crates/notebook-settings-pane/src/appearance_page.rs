@@ -1,15 +1,24 @@
+use host_contract::PointerKind;
 use interface_kit::{
-    ChoiceSegment, SliderAmounts, SliderChange, SliderEvents, View, choice, form, form_group,
-    form_row, form_row_across, slider,
+    ChoiceSegment, View, choice, form, form_group, form_row, form_row_across, shown_when,
 };
 use notebook_model::SettingValue;
-use notebook_settings::{
-    APPEARANCE_MODE, APPEARANCE_MODE_CHOICES, AppearanceMode, Setting, SettingsInEffect, TEXT_SIZE,
-};
-use reactive_values::{Derived, Readable, ValueData, derived};
+use notebook_settings::{APPEARANCE_MODE, APPEARANCE_MODE_CHOICES, AppearanceMode, FONT_WEIGHT};
+use reactive_values::{Readable, derived};
 
+use crate::library_value::library_value;
 use crate::reset_appearance::reset_appearance;
+use crate::setting_sliders::{
+    block_spacing_slider, first_line_indent_slider, line_height_slider, list_item_spacing_slider,
+    text_size_slider, text_width_slider,
+};
 use crate::settings_pane::{SettingsPaneAction, SettingsPaneProps};
+
+const WEIGHTS: [(u16, &str, &str); 3] = [
+    (300, "settings pane weight light", "Light"),
+    (350, "settings pane weight semilight", "Semilight"),
+    (400, "settings pane weight regular", "Regular"),
+];
 
 pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
@@ -19,27 +28,22 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
             "Text",
             (
                 form_row("Mode", mode_choice(props)),
+                form_row("Weight", weight_choice(props)),
                 form_row_across(text_size_slider(props)),
+                form_row_across(line_height_slider(props)),
+                text_width_row(props),
+            ),
+        ),
+        form_group(
+            "Paragraphs and lists",
+            (
+                form_row_across(block_spacing_slider(props)),
+                form_row_across(first_line_indent_slider(props)),
+                form_row_across(list_item_spacing_slider(props)),
             ),
         ),
         form_row_across(reset_appearance(props)),
     ))
-}
-
-fn library_value<T: Copy + PartialEq + ValueData + 'static>(
-    props: SettingsPaneProps,
-    name: &'static str,
-    before_they_are_read: T,
-    value: fn(&SettingsInEffect) -> T,
-) -> Derived<T> {
-    let settings = props.settings;
-    derived(name, move || {
-        settings.with(|settings| {
-            settings
-                .as_ref()
-                .map_or(before_they_are_read, |settings| value(&settings.library))
-        })
-    })
 }
 
 fn mode_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
@@ -69,47 +73,38 @@ fn mode_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPan
     choice("settings pane mode", "Mode", chosen, segments.into())
 }
 
-fn text_size_slider<A: From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
-    let text_size = library_value(props, "settings pane text size", 0, |library| {
-        i64::from(library.text_size)
+fn weight_choice<A: Clone + From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
+    let chosen = library_value(props, "settings pane weight", 0, |library| {
+        WEIGHTS
+            .iter()
+            .position(|(weight, _, _)| *weight == library.font_weight)
+            .unwrap_or(0)
     });
-    let default = props.settings.with(|settings| {
-        settings
-            .as_ref()
-            .map_or(0, |settings| i64::from(settings.defaults.text_size))
+    let segments = WEIGHTS.map(|(weight, name, words)| ChoiceSegment {
+        name,
+        words,
+        action: SettingsPaneAction::Set {
+            setting: &FONT_WEIGHT,
+            value: SettingValue::Number(weight.into()),
+            settled: true,
+        }
+        .into(),
     });
-    slider(
-        "settings pane text size",
-        "Font size",
-        text_size,
-        whole_numbers_of(&TEXT_SIZE, default),
-        SliderEvents {
-            words: |text_size| text_size.to_string(),
-            changed: |change| set_by_slider(&TEXT_SIZE, change),
-        },
+    choice("settings pane weight", "Weight", chosen, segments.into())
+}
+
+fn text_width_row<A: From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
+    let pointer_is_no_finger = derived("settings pane shows the text width", move || {
+        props
+            .primary_pointer
+            .with(|pointer| *pointer != PointerKind::Finger)
+    });
+    shown_when(
+        pointer_is_no_finger,
+        "settings pane text width row",
+        props,
+        |props| form_row_across(text_width_slider(props)),
     )
-}
-
-fn whole_numbers_of(setting: &Setting, default: i64) -> SliderAmounts {
-    let range = setting
-        .number_range()
-        .expect("a slider's setting is a number in a range");
-    SliderAmounts {
-        least: *range.start(),
-        most: *range.end(),
-        step: 1,
-        default: default.clamp(*range.start(), *range.end()),
-    }
-}
-
-fn set_by_slider<A: From<SettingsPaneAction>>(
-    setting: &'static Setting,
-    change: SliderChange,
-) -> A {
-    SettingsPaneAction::Set {
-        setting,
-        value: SettingValue::Number(change.value),
-        settled: change.settled,
-    }
-    .into()
 }

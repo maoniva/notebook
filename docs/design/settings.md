@@ -151,17 +151,17 @@ and rounded once, at the end:
   list's last item.
 - **The first line indent** moves in the first line of a body block at indent 0 by `first_line_indent` / 10000 of the
   advance of the digit 0 in the font and weight in effect at the text size, rounded to a whole pixel. Headings, list
-  items, a body block under a list item and a section break have none. `text-layout`'s paragraph style gains a first
-  line indent, which parley 0.13.0's line breaker has.
+  items, a body block under a list item and a section break have none. `text-layout`'s `Paragraph` gains a first line
+  indent, beside its text and style, since two blocks of one style can differ in it; parley
+  0.13.0's line breaker has it.
 - **The weight.** Body text is at `font_weight`. Every other weight keeps today's distance from body text's 400: bold
   300 above, a large heading 250 and a small heading 200, and their bold 450 and 400, each kept within what the font
   has. A font without all three weights, EB Garamond, whose weights start at 400, is laid out at 400, and the stored
   weight is left as it is.
 - **The text width** replaces `LONGEST_TEXT_WIDTH`: the text column is `text_width` wide, or the room less a side
-  margin on each side where that is narrower, on every host. Where the primary pointer is a finger the row is not
-  shown, but the width in effect still caps the column, so an iPhone in landscape or a wide touch screen keeps
-  today's column of 544 at the default, and a width chosen on the Mac reaches it as every other setting of its reach
-  does.
+  margin on each side where that is narrower. Where the primary pointer is a finger the row is not shown and the
+  setting is not read (#201): the column is at most its default, 544, so an iPhone in landscape or a wide touch screen
+  keeps today's column, and a width chosen on the Mac travels to the iPhone without changing its look.
 - **Note spacing.** Each margin of a note view is one line of body text at 0, what it is today at 10000, and evenly
   in between: `line + note_spacing / 10000 × (today's margin − line)`, rounded. Today's margin still depends on the
   viewport's height and the note's (`notebook-view`, `NoteViewMargins`). The new note control, the margins' clicks and
@@ -570,8 +570,10 @@ The stepper, the switch and the swatch of the November note are not built; the p
 `notebook-app` sets it up in the root's scope, hands it the settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
-  Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. Phase 4.3's provider keys
-  and prompts become further pages of this panel; until then it shows Appearance alone, with no way to change page.
+  Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height and
+  Note width to Text, and the group Paragraphs and lists, with Paragraph spacing, First line indent and List item
+  spacing. Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance
+  alone, with no way to change page.
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on
   every host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter
   ("The platform's font"). Weight is a choice, shown while the
@@ -582,6 +584,8 @@ The stepper, the switch and the swatch of the November note are not built; the p
   factor, such as "1.53"; the spacings in lines, such as "0.3"; the first line indent in widths of 0, such as "1.5";
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
   percentages.
+- **A slider's step** is 1 pixel for the text size and 10 for the note width, 0.01 for the line height, 0.1 of a line
+  for the spacings and half a width of 0 for the first line indent.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
 - **The appearance preview** (#710): with a finger, the sheet's foot, about a third of its height, holds a notebook
@@ -867,7 +871,7 @@ each carry a comment pointing here, and this table wins over their criteria:
 | #196: a kept setting on B, A's value arriving, and lifting the flag | The harness for the arrival; lifting, as above, in `notebook-settings`' tests |
 | #196: a weight, whose reach is each platform | The harness, with the weight stored on one iOS device by a scene line, reaching a second iOS device and leaving a macOS device's alone |
 | #196: a record holding a name this build does not know, kept and pushed back whole | Storage's and `notebook-merge`'s tests and the payload's round trip, since no scene line can name a setting this build does not declare |
-| #196: B laid out anew at a text size A's change brought to the notebook | Not by a script: the text size's reach is this device, also a notebook's, so none ever arrives. The app takes the settings in effect again after each remote change and lays out anew when the text size differs, as after an action; scripts show a remote value in effect with no relaunch, and #201, whose settings travel and change the layout, shows the layout (`docs/not-yet.md`) |
+| #196: B laid out anew at a value A's change brought to it | `a-setting-from-another-device-lays-out-anew-and-keeps-the-anchor` (#201), with the line height, the first settings that travel and change the layout being #201's. The text size's reach is this device, also a notebook's, so none ever arrives |
 
 ## What `docs/architecture.md` gains
 

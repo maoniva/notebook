@@ -379,6 +379,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          and applies another device's library of 20,152 records\n  \
          note-list  scrolls the note list of the large generated library and goes to notes from it\n  \
          notebooks  switches between the large generated library's notebook and a second one\n  \
+         layout-settings changes each setting the notes are laid out at in the settings pane over the large generated \
+         library\n  \
          search     types searches into the notes sidebar's search field over the large generated library\n  \
          sidebars   opens and closes the info sidebar and the notes sidebar over the large generated library\n  \
          animation  moves a box on a spring on the kit's animation page of the test app, 40 times\n  \
@@ -562,6 +564,56 @@ fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
         "Switching notebooks: 95 in 100 within 30.00 ms, within 95 in 100 within 55 ms\n"
     ));
     assert!(outcome.succeeded);
+}
+
+fn layout_settings_log(slow_line_height_ms: f64) -> String {
+    [
+        "weight",
+        "text width",
+        "paragraph spacing",
+        "first line indent",
+        "list item spacing",
+    ]
+    .iter()
+    .map(|setting| format!("change layout setting {setting}: ms=4.000\n").repeat(20))
+    .collect::<String>()
+        + &format!(
+            "change layout setting line height: ms=5.000\nchange layout setting line height: \
+             ms={slow_line_height_ms:.3}\n"
+        )
+        .repeat(10)
+}
+
+#[test]
+fn the_layout_settings_report_holds_each_setting_to_the_budget() {
+    let outcome = Fixture::new("speed_layout_settings")
+        .file(
+            "logs/layout-settings/layout-settings.log",
+            &layout_settings_log(7.0),
+        )
+        .speed(&["layout-settings", "--logs", "logs"]);
+
+    assert!(
+        outcome
+            .output
+            .contains("| line height | 20 | 6.00 | 7.00 | 7.00 |\n")
+    );
+    assert!(outcome.output.contains(
+        "Changing a setting the notes are laid out at: line height 95 in 100 within 7.00 ms, within 95 in 100 within"
+    ));
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn one_layout_setting_over_the_budget_fails() {
+    let outcome = Fixture::new("speed_layout_settings_over")
+        .file(
+            "logs/layout-settings/layout-settings.log",
+            &layout_settings_log(2000.0),
+        )
+        .speed(&["layout-settings", "--logs", "logs"]);
+
+    assert!(!outcome.succeeded);
 }
 
 #[test]

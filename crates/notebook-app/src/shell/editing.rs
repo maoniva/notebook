@@ -58,6 +58,7 @@ impl NotebookShell {
         change: &ChangeToLayOut<'_>,
         apply: impl FnOnce(&mut OpenLibrary, Time),
     ) {
+        self.lay_out_blocks_loaded_since_last_run();
         let mut height_changes: HashMap<NoteId, i64> =
             change.changed_notes.iter().map(|note| (*note, 0)).collect();
         let mut changed_blocks = change.remove.to_vec();
@@ -77,10 +78,13 @@ impl NotebookShell {
         apply(&mut self.library, edit_time);
         self.ask_for_the_save_wake();
         if let Some(state) = &self.host_state {
-            self.lay_out_loaded_blocks(
-                self.text_layout_environment(state, self.text_size()),
+            let kept_layouts_height_changes = self.lay_out_loaded_blocks(
+                self.text_layout_environment(state),
                 LayingOut::EveryLoadedBlock,
             );
+            for (note, height_change) in kept_layouts_height_changes {
+                *height_changes.entry(note).or_default() += height_change;
+            }
         }
         for put in change.put {
             if let Some(layout) = self.layouts.get(&put.block.id()) {

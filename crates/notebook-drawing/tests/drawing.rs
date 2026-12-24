@@ -3,20 +3,21 @@ use std::collections::HashMap;
 use drawing::{Colour, DisplayItem};
 use geometry::{Point, Rect, Size};
 use notebook_drawing::{
-    BlockLayout, FoundWordDrawn, Theme, ViewportContents, ViewportPicture, ViewportSelection,
-    draw_viewport, draw_viewport_with_moved_blocks, lay_out_block,
+    BlockLayout, FoundWordDrawn, TextLayoutEnvironment, Theme, TypeSettings, ViewportContents,
+    ViewportPicture, ViewportSelection, draw_viewport, draw_viewport_with_moved_blocks,
+    lay_out_block,
 };
 use notebook_model::{
-    Block, BlockId, Formats, Id, Kind, NoteId, Selection, TextOffset, TextPosition, Time,
+    Block, BlockId, Formats, Id, Kind, ListPlace, NoteId, Selection, TextOffset, TextPosition, Time,
 };
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView};
-use text_layout::{Fonts, TextLayoutEnvironment};
+use text_layout::Fonts;
 
 use crate::blocks::{block, block_with_spans};
 
 const ENVIRONMENT: TextLayoutEnvironment = TextLayoutEnvironment {
     text_width: 360,
-    text_size: 17,
+    type_settings: TypeSettings::at_text_size(17),
 };
 
 const PICTURE: ViewportPicture = ViewportPicture {
@@ -63,7 +64,15 @@ fn laid_out_alone(
     list_number: Option<u32>,
 ) -> (NotebookView, HashMap<BlockId, BlockLayout>) {
     let note = NoteId::new(Id::new(Time::from_unix_millis(1_700_000_000_000), [1; 10]));
-    let layout = lay_out_block(&mut Fonts::bundled(), block, list_number, ENVIRONMENT);
+    let layout = lay_out_block(
+        &mut Fonts::bundled(),
+        block,
+        ListPlace {
+            number: list_number,
+            item_follows: false,
+        },
+        ENVIRONMENT,
+    );
     let mut view = NotebookView::new(
         vec![NoteEntry {
             id: note,
