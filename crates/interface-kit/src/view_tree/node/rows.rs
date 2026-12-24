@@ -183,6 +183,15 @@ impl<A> NodeList<A> {
         true
     }
 
+    pub fn rect_between_rooms(&self, rect: Rect) -> Rect {
+        let sizes = self.parts.sizes.sizes();
+        let height = rect.size.height - sizes.room_above - sizes.room_below;
+        Rect::new(
+            Point::new(rect.origin.x, rect.origin.y + sizes.room_above),
+            Size::new(rect.size.width, height.max(0.0)),
+        )
+    }
+
     fn offset_revealing(&self, index: usize, scroller: &NodeScroller, region: Size) -> Option<f64> {
         let sizes = self.parts.sizes.sizes();
         let top = sizes.row_top(index);

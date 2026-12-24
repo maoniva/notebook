@@ -67,7 +67,7 @@ pub struct KeyboardFocus {
     focused_at_start: Option<ControlId>,
     focused: ControlId,
     shows: bool,
-    moved_with_no_press: bool,
+    scroll_to_focus_wanted: bool,
 }
 
 impl KeyboardFocus {
@@ -79,7 +79,7 @@ impl KeyboardFocus {
             focused_at_start: None,
             focused: main,
             shows: false,
-            moved_with_no_press: false,
+            scroll_to_focus_wanted: false,
         }
     }
 
@@ -177,7 +177,7 @@ impl KeyboardFocus {
     /// A press of the pointer gave `control` the focus, or the app or a key did.
     pub fn move_to(&mut self, control: ControlId, by: FocusCause) {
         if control != self.focused || by == FocusCause::Pointer {
-            self.moved_with_no_press = by != FocusCause::Pointer;
+            self.scroll_to_focus_wanted = by != FocusCause::Pointer;
         }
         self.focused = control;
         match by {
@@ -187,12 +187,12 @@ impl KeyboardFocus {
         }
     }
 
-    pub(crate) const fn moved_with_no_press(&self) -> bool {
-        self.moved_with_no_press
+    pub(crate) const fn scroll_to_focus_wanted(&self) -> bool {
+        self.scroll_to_focus_wanted
     }
 
-    pub(crate) const fn take_move_with_no_press(&mut self) -> bool {
-        std::mem::replace(&mut self.moved_with_no_press, false)
+    pub(crate) const fn take_scroll_wanted(&mut self) -> bool {
+        std::mem::replace(&mut self.scroll_to_focus_wanted, false)
     }
 
     /// A key used the focused control, such as pressing a button, so that the focus is drawn.
@@ -277,7 +277,7 @@ impl KeyboardFocus {
         if holds_segments_alone(group, all) {
             return false;
         }
-        let parts: Vec<ControlId> = (controls.within_reach())
+        let parts: Vec<ControlId> = (controls.shown_or_scrolled_to())
             .filter(|description| description.parent == Some(group) && is_stop(description))
             .map(|description| description.id)
             .collect();
@@ -299,7 +299,7 @@ impl KeyboardFocus {
     const fn move_by_key_to(&mut self, control: ControlId) {
         self.focused = control;
         self.shows = true;
-        self.moved_with_no_press = true;
+        self.scroll_to_focus_wanted = true;
     }
 
     pub(crate) fn first_stop(controls: &ControlDescriptions) -> Option<ControlId> {
@@ -318,7 +318,7 @@ impl KeyboardFocus {
             .filter(|description| description.role == Role::TextField)
             .map(|description| description.id)
             .collect();
-        (controls.within_reach())
+        (controls.shown_or_scrolled_to())
             .filter(|description| {
                 description.parent.is_none_or(|parent| {
                     !group_stops.contains(&parent) && !text_fields.contains(&parent)

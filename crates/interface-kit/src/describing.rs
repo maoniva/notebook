@@ -1,6 +1,8 @@
 use geometry::{Point, Rect, Size};
 use host_contract::ScrollAxis;
 
+use crate::kit_scroller::axis::AlongAxis;
+
 /// One control, or one part of one, as a person would name it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ControlDescription {
@@ -254,10 +256,12 @@ impl ControlDescriptions {
         }
     }
 
-    pub(crate) fn within_reach(&self) -> impl Iterator<Item = &ControlDescription> {
+    pub(crate) fn shown_or_scrolled_to(&self) -> impl Iterator<Item = &ControlDescription> {
         (self.descriptions.iter())
             .zip(&self.rects_once_scrolled_to)
-            .filter(|(_, rect)| rect.size.width > 0.0 && rect.size.height > 0.0)
+            .filter(|(description, once_scrolled_to)| {
+                has_area(description.rect) || has_area(**once_scrolled_to)
+            })
             .map(|(description, _)| description)
     }
 
@@ -362,10 +366,17 @@ pub fn clipped_to(rect: Rect, region: Rect) -> Rect {
     Rect::new(start, Size::new(end.x - start.x, end.y - start.y))
 }
 
-const fn brought_into(rect: Rect, region: Rect, axis: ScrollAxis) -> Rect {
-    let origin = match axis {
-        ScrollAxis::Horizontal => Point::new(region.origin.x, rect.origin.y),
-        ScrollAxis::Vertical => Point::new(rect.origin.x, region.origin.y),
+fn has_area(rect: Rect) -> bool {
+    rect.size.width > 0.0 && rect.size.height > 0.0
+}
+
+fn brought_into(rect: Rect, region: Rect, axis: ScrollAxis) -> Rect {
+    let before = axis.of_point(region.origin) - axis.of_point(rect.origin);
+    let spare = axis.of_size(region.size) - axis.of_size(rect.size);
+    let least_move = if before > 0.0 || spare < 0.0 {
+        before
+    } else {
+        (before + spare).min(0.0)
     };
-    Rect::new(origin, rect.size)
+    rect.moved_by(axis.move_along(least_move))
 }

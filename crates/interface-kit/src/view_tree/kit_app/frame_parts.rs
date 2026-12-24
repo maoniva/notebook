@@ -28,6 +28,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return time_part(HAND_OUT_KEPT_FRAME, || last.clone());
         }
         self.lay_out_and_start_focus(area);
+        self.scroll_to_moved_focus(area);
         time_part(FOLLOW_TEXT_INPUT, || self.follow_text_input());
         time_part(TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, || {
             self.tell_views_followers_and_end_stale_focus_wait();

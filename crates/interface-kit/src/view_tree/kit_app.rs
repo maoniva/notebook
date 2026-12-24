@@ -410,10 +410,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             && time_step(CHECK_READS_CHANGED, || {
                 self.tree.reads_changed_after(before.revision)
             });
-        if reads_changed || self.focus.moved_with_no_press() || is_about_the_host(event) {
+        if reads_changed || self.focus.scroll_to_focus_wanted() || is_about_the_host(event) {
             self.want_frame();
             if let Some(area) = self.host_state.area() {
-                self.lay_out_and_start_focus(area);
+                self.lay_out_and_follow_focus_after(event, area);
                 self.let_go_of_drag_whose_handle_is_gone();
                 self.follow_text_input();
                 self.tell_followers_of_views();

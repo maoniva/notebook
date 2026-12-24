@@ -1,5 +1,6 @@
 # In a room lower than its content the panel's body scrolls by the least that shows the control Tab or Shift+Tab reaches
-# whole, also one cut away wholly, and back to its top for the first. One already in view scrolls nothing.
+# whole, also one cut away wholly, and back to its top for the first. One already in view scrolls nothing. The body is
+# scrolled by 174 less where "Line 3" lies: 0 at "First", 52 at "Word" and 162 at "Last", which ends where the body does.
 controls panel
 host linux desktop
 app area 700 by 300

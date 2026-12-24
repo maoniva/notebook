@@ -15,7 +15,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn lay_out_and_start_focus(&mut self, area: AppArea) {
         self.lay_out(area.size, area.scale.0);
         time_part(START_FOCUS, || self.start_focus_when_first_described());
-        self.scroll_to_moved_focus(area);
     }
 
     pub(super) fn focus_overlays_just_opened(&mut self) {

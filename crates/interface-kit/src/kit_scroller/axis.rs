@@ -7,6 +7,8 @@ pub trait AlongAxis {
     fn of_point(self, point: Point) -> f32;
     /// How long the size is along the axis.
     fn of_size(self, size: Size) -> f32;
+    /// The move of `distance` along the axis and none across it.
+    fn move_along(self, distance: f32) -> Vector;
     /// The move along the axis and across it.
     fn along_and_across(self, delta: Vector) -> (f32, f32);
 }
@@ -23,6 +25,13 @@ impl AlongAxis for ScrollAxis {
         match self {
             Self::Horizontal => size.width,
             Self::Vertical => size.height,
+        }
+    }
+
+    fn move_along(self, distance: f32) -> Vector {
+        match self {
+            Self::Horizontal => Vector::new(distance, 0.0),
+            Self::Vertical => Vector::new(0.0, distance),
         }
     }
 

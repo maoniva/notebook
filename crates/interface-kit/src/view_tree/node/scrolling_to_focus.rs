@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Vector, pixels_from_f64};
+use geometry::{Rect, pixels_from_f64};
 use host_contract::ScrollAxis;
 
 use crate::describing::{ControlId, clipped_to, moved_to_place};
@@ -6,7 +6,7 @@ use crate::kit_scroller::axis::AlongAxis;
 use crate::view_tree::node::Node;
 use crate::view_tree::node::scrolling::NodeScroller;
 
-const LAYOUT_ROUNDING: f64 = 0.01;
+const LAYOUT_TOLERANCE: f64 = 0.01;
 
 /// Where a control is once the scroll views inside a view have scrolled to it, in the app area, and whether one of them
 /// moved.
@@ -17,7 +17,7 @@ pub struct ScrolledTo {
 }
 
 struct ControlInRegion {
-    offset: f64,
+    scroller_offset: f64,
     before_region: f64,
     past_region: f64,
     length: f64,
@@ -25,13 +25,13 @@ struct ControlInRegion {
 }
 
 impl ControlInRegion {
-    fn new(control: Rect, region: Rect, axis: ScrollAxis, offset: f64) -> Self {
+    fn new(control: Rect, region: Rect, axis: ScrollAxis, scroller_offset: f64) -> Self {
         let start = f64::from(axis.of_point(control.origin));
         let region_start = f64::from(axis.of_point(region.origin));
         let length = f64::from(axis.of_size(control.size));
         let region_length = f64::from(axis.of_size(region.size));
         Self {
-            offset,
+            scroller_offset,
             before_region: region_start - start,
             past_region: start + length - region_start - region_length,
             length,
@@ -40,23 +40,24 @@ impl ControlInRegion {
     }
 
     fn shows_whole_from_the_content_s_start(&self) -> bool {
-        self.offset - self.before_region + self.length <= self.region_length + LAYOUT_ROUNDING
+        self.scroller_offset - self.before_region + self.length
+            <= self.region_length + LAYOUT_TOLERANCE
     }
 
     fn least_offset_that_shows_it(&self, is_first_stop: impl FnOnce() -> bool) -> f64 {
-        let starts_before = self.before_region > LAYOUT_ROUNDING;
-        let ends_past = self.past_region > LAYOUT_ROUNDING;
+        let starts_before = self.before_region > LAYOUT_TOLERANCE;
+        let ends_past = self.past_region > LAYOUT_TOLERANCE;
         if !starts_before && !ends_past {
-            return self.offset;
+            return self.scroller_offset;
         }
         if starts_before && self.shows_whole_from_the_content_s_start() && is_first_stop() {
             return 0.0;
         }
         let no_whole_pixel_to_spare = self.length + 1.0 > self.region_length;
         if starts_before || no_whole_pixel_to_spare {
-            (self.offset - self.before_region + LAYOUT_ROUNDING).floor()
+            (self.scroller_offset - self.before_region + LAYOUT_TOLERANCE).floor()
         } else {
-            (self.offset + self.past_region - LAYOUT_ROUNDING).ceil()
+            (self.scroller_offset + self.past_region - LAYOUT_TOLERANCE).ceil()
         }
     }
 }
@@ -79,13 +80,8 @@ impl NodeScroller {
             (wanted, false)
         };
         let back = pixels_from_f64(before - after);
-        let by = match self.axis() {
-            ScrollAxis::Horizontal => Vector::new(back, 0.0),
-            ScrollAxis::Vertical => Vector::new(0.0, back),
-        };
-        let origin = Point::new(control.origin.x + by.x, control.origin.y + by.y);
         ScrolledTo {
-            rect: clipped_to(Rect::new(origin, control.size), region),
+            rect: clipped_to(control.moved_by(self.axis().move_along(back)), region),
             moved,
         }
     }
@@ -121,7 +117,9 @@ impl<A: Clone + 'static> Node<A> {
                 .find(|stop| (self.children.iter()).any(|child| child.holds_control_inside(*stop)))
                 .is_some_and(|first| first == control)
         };
-        let scrolled_here = scroller.scroll_to(inside.rect, self.rect, is_first_stop);
+        let region =
+            (self.list.as_ref()).map_or(self.rect, |list| list.rect_between_rooms(self.rect));
+        let scrolled_here = scroller.scroll_to(inside.rect, region, is_first_stop);
         if scrolled_here.moved
             && let Some(list) = &self.list
         {

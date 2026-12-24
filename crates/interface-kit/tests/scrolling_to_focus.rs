@@ -1,16 +1,20 @@
-use geometry::Rect;
+use geometry::{Point, Rect};
 use host_contract::{App, Haptics, Key, NamedKey, ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
-    ControlId, DescribesControls, Direction, KitApp, Length, Role, ScrollViewOptions, Style,
-    TextFieldEvents, TextFieldLook, TextFieldShape, View, column, row, scroll_view, text_field,
+    ControlId, ControlSizes, DescribesControls, Direction, FocusCause, FocusRequest, KitApp,
+    Length, ListLook, ListRows, OverlayOfViews, Placing, Role, ScrollViewOptions, Style,
+    TextFieldEvents, TextFieldLook, TextFieldShape, View, column, leaf, list, row, scroll_view,
+    text_field,
 };
+use reactive_values::Reactive;
 
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::click;
+use crate::support::{NoProps, WHOLE_AREA, click};
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, described_button, focused, press_key, started, tab,
 };
 use crate::view_tree::{at, frame_at, rect, sized};
+use crate::views_follower::{ViewsFollower, ask_for_focus};
 
 type TestApp = KitApp<Model, Values, Logged>;
 
@@ -275,4 +279,210 @@ fn a_control_no_scroll_brings_into_sight_is_no_stop() {
     let visited = [10, 20].map(|millis| press_and_find(&mut app, millis, tab()).0);
 
     assert_eq!(visited, ["in sight", "in sight"]);
+}
+
+fn overlay_with_the_focus(_: NoProps) -> View<Logged> {
+    column((button_named("shut")
+        .style(Style {
+            placing: Placing::At(Point::new(200.0, 200.0)),
+            ..BUTTON
+        })
+        .focused_at_start(),))
+    .style(WHOLE_AREA)
+}
+
+fn opener_cut_in_part(values: &Values) -> View<Logged> {
+    column((scrolled_down(
+        "outer",
+        100.0,
+        column((
+            room(90.0),
+            button_named("open").overlay_of_views(
+                values.log.map(|log| log.len() % 2 == 1),
+                "overlay",
+                NoProps,
+                OverlayOfViews {
+                    set_up: overlay_with_the_focus,
+                    close: Logged::Pressed("shut"),
+                },
+            ),
+            room(100.0),
+        )),
+    ),))
+}
+
+fn place_of_opener_once_shut(shut: impl FnOnce(&mut TestApp)) -> Rect {
+    let mut app = started(opener_cut_in_part, Haptics::NotPlayed);
+    click(&mut app, 10, 30.0, 95.0);
+    app.draw_frame(frame_at(20));
+    assert_eq!(focused(&app), [ControlId::new("shut", 0)]);
+    shut(&mut app);
+    app.draw_frame(frame_at(40));
+    press_key(&mut app, 50, Key::Named(NamedKey::ArrowDown));
+    app.draw_frame(frame_at(60));
+    assert_eq!(focused(&app), [ControlId::new("open", 0)]);
+    place_of(&app, "open")
+}
+
+#[test]
+fn a_press_that_shuts_an_overlay_scrolls_nothing_to_its_opener_and_escape_shows_it_whole() {
+    let by_a_press_outside = place_of_opener_once_shut(|app| click(app, 30, 300.0, 50.0));
+    let by_a_press_inside = place_of_opener_once_shut(|app| click(app, 30, 210.0, 210.0));
+    let by_escape = place_of_opener_once_shut(|app| {
+        press_key(app, 30, Key::Named(NamedKey::Escape));
+    });
+
+    assert_eq!(by_a_press_outside, rect(0.0, 90.0, 60.0, 10.0));
+    assert_eq!(by_a_press_inside, rect(0.0, 90.0, 60.0, 10.0));
+    assert_eq!(by_escape, rect(0.0, 80.0, 60.0, 20.0));
+}
+
+fn scroll_view_whose_start_is_cut_off(_: &Values) -> View<Logged> {
+    column((column((scrolled_down(
+        "outer",
+        100.0,
+        column((
+            room(50.0),
+            button_named("in sight"),
+            room(100.0),
+            button_named("below"),
+        )),
+    )
+    .style(Style {
+        placing: Placing::At(Point::new(0.0, -30.0)),
+        ..sized(100.0, 100.0)
+    }),))
+    .style(sized(100.0, 80.0))
+    .clips(),))
+}
+
+#[test]
+fn a_control_in_a_scroll_view_whose_start_another_view_cuts_off_is_a_stop() {
+    let mut app = started(scroll_view_whose_start_is_cut_off, Haptics::NotPlayed);
+
+    let visited = [10, 20].map(|millis| press_and_find(&mut app, millis, tab()));
+
+    assert_eq!(
+        visited,
+        [
+            ("in sight", rect(0.0, 20.0, 60.0, 20.0)),
+            ("below", rect(0.0, 50.0, 60.0, 20.0)),
+        ]
+    );
+}
+
+fn a_button_below_focused_at_start(_: &Values) -> View<Logged> {
+    column((scrolled_down(
+        "outer",
+        100.0,
+        column((room(150.0), button_named("only").focused_at_start())),
+    ),))
+}
+
+#[test]
+fn a_control_focused_at_start_is_scrolled_to() {
+    let app = started(a_button_below_focused_at_start, Haptics::NotPlayed);
+
+    assert_eq!(place_of(&app, "only"), rect(0.0, 80.0, 60.0, 20.0));
+}
+
+fn two_buttons_beside_follower(_: &Values) -> View<Logged> {
+    column((
+        scrolled_down(
+            "outer",
+            100.0,
+            column((
+                room(5.0),
+                button_named("first"),
+                room(150.0),
+                button_named("last"),
+            )),
+        ),
+        leaf("views follower", ViewsFollower),
+    ))
+}
+
+#[test]
+fn a_control_the_app_moves_the_focus_to_is_scrolled_to() {
+    let mut app = started(two_buttons_beside_follower, Haptics::NotPlayed);
+
+    ask_for_focus(
+        &mut app,
+        10,
+        FocusRequest::MoveTo {
+            control: ControlId::new("last", 0),
+            cause: FocusCause::App,
+        },
+    );
+    app.draw_frame(frame_at(20));
+
+    assert_eq!(place_of(&app, "last"), rect(0.0, 80.0, 60.0, 20.0));
+}
+
+#[test]
+fn a_first_stop_cut_in_part_is_shown_with_the_room_above_it() {
+    let mut app = started(two_buttons_beside_follower, Haptics::NotPlayed);
+    app.handle_event(at(10, wheel_lines_at(1.0, 50.0, 50.0)));
+    app.draw_frame(frame_at(20));
+    assert_eq!(place_of(&app, "first"), rect(0.0, 0.0, 60.0, 15.0));
+
+    assert_eq!(
+        press_and_find(&mut app, 30, tab()),
+        ("first", rect(0.0, 5.0, 60.0, 20.0))
+    );
+}
+
+fn row_with_a_button_at_its_foot(_: u64, _: Reactive<u64>, _: NoProps) -> View<Logged> {
+    column((
+        room(30.0),
+        described_button("in row", "in row", sized(60.0, 10.0)),
+    ))
+}
+
+fn list_of_rows_with_buttons(values: &Values) -> View<Logged> {
+    column((list(
+        "rows",
+        values.log.map(|_| vec![1_u64, 2, 3, 4]),
+        ListRows {
+            key_of: |key| *key,
+            props: NoProps,
+            set_up: row_with_a_button_at_its_foot,
+            on_press: None,
+            on_menu: None,
+        },
+        ListLook {
+            scroller: ScrollerName("rows"),
+            room_above: 8.0,
+            room_below: 8.0,
+            sizes: ControlSizes::MOUSE,
+        },
+    )
+    .style(sized(100.0, 80.0)),))
+}
+
+fn place_of_button_tab_reaches_in_a_row(app: &mut TestApp, millis: u64) -> (u64, Rect) {
+    press_key(app, millis, tab());
+    app.draw_frame(frame_at(millis + 1));
+    let part = focused(app)[0].part;
+    let descriptions = app.control_descriptions();
+    let button = (descriptions.as_slice().iter())
+        .find(|description| description.id == ControlId::new("in row", part))
+        .expect("the button in the row is described");
+    (part, button.rect)
+}
+
+#[test]
+fn the_buttons_of_the_rows_a_list_mounts_are_stops_shown_clear_of_the_list_s_rooms() {
+    let mut app = started(list_of_rows_with_buttons, Haptics::NotPlayed);
+
+    let visited = [10, 20, 30].map(|millis| place_of_button_tab_reaches_in_a_row(&mut app, millis));
+
+    assert_eq!(
+        visited,
+        [
+            (1, rect(8.0, 38.0, 60.0, 10.0)),
+            (2, rect(8.0, 62.0, 60.0, 10.0)),
+            (1, rect(8.0, 38.0, 60.0, 10.0)),
+        ]
+    );
 }
