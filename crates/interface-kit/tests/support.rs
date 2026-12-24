@@ -79,6 +79,25 @@ pub fn key(app: &mut impl App, millis: u64, named: NamedKey) {
     ));
 }
 
+pub fn press_key_with_text(
+    app: &mut impl App,
+    millis: u64,
+    key: Key,
+    text: &str,
+    modifiers: Modifiers,
+) -> EventOutcome {
+    app.handle_event(crate::view_tree::at(
+        millis,
+        HostEventKind::Key(KeyEvent {
+            key,
+            state: KeyState::Pressed,
+            repeat: false,
+            modifiers,
+            text: Some(text.to_owned()),
+        }),
+    ))
+}
+
 pub fn kit_app_offered_its_thread_s_working_time<
     M,
     V: Copy,

@@ -4,8 +4,7 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, Capitalize, EventOutcome, HostEvent, HostEventKind, InputContentType, InputRange, Key,
-    KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, ReturnKey, TextCommand,
-    TextInputDocument,
+    ModifierKey, Modifiers, NamedKey, ReturnKey, TextCommand, TextInputDocument,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlStates, DrawContext, KitApp, Leaf,
@@ -14,7 +13,7 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::own_text_input::OneWord;
-use crate::support::{NoProps, WHOLE_AREA, click};
+use crate::support::{NoProps, WHOLE_AREA, click, press_key_with_text};
 use crate::view_tree::at;
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, focused, letter, log_view, logged, press_key,
@@ -270,16 +269,7 @@ fn page_under_an_overlay_that_keeps_keys(values: &Values) -> View<Logged> {
 fn press_with_text(key: Key, text: &str, modifiers: Modifiers) -> EventOutcome {
     let mut app = started_with_window_focus(page_under_an_overlay_that_keeps_keys);
     assert_eq!(focused(&app), vec![ControlId::new("overlay field", 0)]);
-    app.handle_event(at(
-        10,
-        HostEventKind::Key(KeyEvent {
-            key,
-            state: KeyState::Pressed,
-            repeat: false,
-            modifiers,
-            text: Some(text.to_owned()),
-        }),
-    ))
+    press_key_with_text(&mut app, 10, key, text, modifiers)
 }
 
 #[test]

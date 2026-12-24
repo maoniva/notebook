@@ -1594,7 +1594,8 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   up, or one that finds the body scrolled, scrolls the body and leaves the sheet in its place, and a slider in the body
   dragged sideways keeps the finger: on a host that owns its scrollers the scroller's pan does not begin for a drag
   across its axis (`docs/design/host-contract.md`, "What no scroller takes reaches the app"), so the scroller does not
-  move, and the kit keeps no guard of its own. A floating panel's body only scrolls.
+  move, and the kit keeps no guard of its own. A floating panel's body only scrolls, and stays at its start
+  when a drag catches its scroller still on its way back from a pull of the sheet it was.
 - **Keys.** Its view is `focused_at_start`, so it has the focus as it opens and keeps every key ("Views and
   components"). It is no stop, so Tab goes to the first of its views and round those that show; a control its body has
   scrolled wholly out of sight is no stop yet, and nothing scrolls the body to it (`docs/not-yet.md`). No ring is drawn
@@ -1928,9 +1929,11 @@ a running animation declares a layer.
     either way.
   - **What takes a pointer's drag takes the pull.** No pull begins under an open modal overlay, such as a dialog, nor
     while another drag is held or waits for its pointer to move, such as another finger's on the header; the content
-    then bounces as any scroll view's does, but where the drag caught the scroller on its way back from a pull it stays
-    at its start, so that it does not jump. A pull under way as a modal overlay opens is let go still at the scroller's
-    next move, sending nothing, and the rest of that drag moves nothing back, also once the overlay has closed.
+    then bounces as any scroll view's does, but where the drag caught the scroller on its way back from a pull it
+    stays at its start, so that it does not jump. It stays there too where the scroll view hands on no pull any more,
+    as when the panel started to float while the scroller bounced. A pull under way as a modal overlay opens is let go
+    still at the scroller's next move, sending nothing, and the rest of that drag moves nothing back, also once the
+    overlay has closed.
   - The offset is the platform's, which resists a pull past an end, so the value goes less far, and less fast, than the
     finger (`docs/not-yet.md`).
 - **The animation view**, `animation(value, numbers, content)`, holds its content and moves, scales, turns or fades

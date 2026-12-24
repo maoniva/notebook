@@ -106,7 +106,7 @@ fn fill_button(context: &DrawContext, display_list: &mut DisplayList) {
     });
 }
 
-/// The style of a view `size` large around words inset from its top left, as a page's button or handle is.
+/// The style of a view `size` large around words inset from its top left, as a page's button is.
 pub const fn style_around_words(size: Size) -> Style {
     Style {
         width: Length::Fixed(size.width),

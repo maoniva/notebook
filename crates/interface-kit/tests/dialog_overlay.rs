@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, HostEvent, HostEventKind, Key, KeyEvent, KeyState, ModifierKey, Modifiers,
+    NamedKey,
 };
 use interface_kit::{
     ControlId, DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent,
@@ -11,6 +12,7 @@ use interface_kit::{
 use reactive_values::{Reactive, derived, set_time_limit_clock};
 
 use crate::leaf_platform_events::{PlatformTaker, TAKEN};
+use crate::support::press_key_with_text;
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -268,6 +270,32 @@ fn a_dialog_behind_a_boundary_is_modal() {
 #[test]
 fn a_key_with_a_dialog_s_field_focused_reaches_nothing_under_it_not_even_the_app_s_other_events() {
     assert_a_key_reaches_nothing_under_the_dialog(root_with_field_dialog);
+}
+
+#[test]
+fn a_dialog_lets_past_its_field_only_a_key_whose_text_can_be_typed() {
+    let alt = Modifiers::NONE.with(ModifierKey::Alt);
+
+    assert_eq!(
+        press_with_text_in_the_field(Key::Character("a".to_owned()), "å", alt),
+        EventOutcome::Ignored
+    );
+    for (key, control_character) in [
+        (NamedKey::Backspace, "\u{8}"),
+        (NamedKey::Enter, "\r"),
+        (NamedKey::Delete, "\u{7f}"),
+    ] {
+        assert_eq!(
+            press_with_text_in_the_field(Key::Named(key), control_character, alt),
+            EventOutcome::Handled,
+            "{key:?} held with Alt"
+        );
+    }
+}
+
+fn press_with_text_in_the_field(key: Key, text: &str, modifiers: Modifiers) -> EventOutcome {
+    let mut app = started_with(root_with_field_dialog);
+    press_key_with_text(&mut app, 10, key, text, modifiers)
 }
 
 fn assert_a_key_reaches_nothing_under_the_dialog(root: fn(&Values) -> View<Action>) {

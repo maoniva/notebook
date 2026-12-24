@@ -113,8 +113,15 @@ pub struct KeyEvent {
     pub repeat: bool,
     /// The modifier keys held down.
     pub modifiers: Modifiers,
-    /// What the key would type, if it types.
+    /// What the key would type, if it types: text that [`can_be_typed`].
     pub text: Option<String>,
+}
+
+/// Whether `text`, which a platform reports for a key, can be typed: it holds something, and no control character,
+/// as a platform may report for Backspace, Return, Tab or Escape.
+#[must_use]
+pub fn can_be_typed(text: &str) -> bool {
+    !text.is_empty() && !text.chars().any(char::is_control)
 }
 
 /// A key, as the keyboard layout names it.

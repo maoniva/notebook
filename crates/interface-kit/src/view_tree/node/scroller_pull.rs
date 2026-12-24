@@ -28,7 +28,8 @@ pub struct ScrollerPlaceAndMotion {
 
 impl ScrollerPull {
     /// The pull after the scroller moved from `before` to `now`, for a scroll view that hands a pull on when
-    /// `hands_on` says so.
+    /// `hands_on` says so. A drag that catches the scroller on its way back from a pull begins one whatever `hands_on`
+    /// says, so that the content stays at its start.
     pub fn after_move(
         self,
         before: ScrollerPlaceAndMotion,
@@ -49,7 +50,7 @@ impl ScrollerPull {
         let under_way = if before.motion == ScrollerMotion::Dragging {
             self
         } else if self.content_lies_at_start(before.scroller_offset)
-            && (hands_on || before.scroller_offset < 0.0)
+            && (hands_on || was_caught_on_its_way_back(before.scroller_offset))
         {
             Self::NotYetMoved {
                 from: before.scroller_offset,
@@ -59,8 +60,7 @@ impl ScrollerPull {
         };
         match under_way {
             Self::NotYetMoved { from } => {
-                let caught_on_its_way_back = from < 0.0;
-                if now.scroller_offset < from || caught_on_its_way_back {
+                if now.scroller_offset < from || was_caught_on_its_way_back(from) {
                     Self::Began {
                         from,
                         distance: from - now.scroller_offset,
@@ -82,9 +82,9 @@ impl ScrollerPull {
     /// What becomes of a pull that just began and that no drag can take: the content scrolls with the scroller, but
     /// where the scroller was caught on its way back it stays at its start, where it was drawn, so that it does not
     /// jump.
-    pub fn after_no_drag_took_it(self) -> Self {
+    pub const fn after_no_drag_took_it(self) -> Self {
         match self {
-            Self::Began { from, .. } if from >= 0.0 => Self::Scrolls,
+            Self::Began { from, .. } if !was_caught_on_its_way_back(from) => Self::Scrolls,
             _ => self,
         }
     }
@@ -102,4 +102,8 @@ impl ScrollerPull {
             }
         }
     }
+}
+
+const fn was_caught_on_its_way_back(drag_began_at: f64) -> bool {
+    drag_began_at < 0.0
 }

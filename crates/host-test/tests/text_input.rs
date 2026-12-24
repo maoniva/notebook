@@ -1,8 +1,8 @@
 use geometry::Size;
 use host_contract::{
     Capitalize, Composition, EventOutcome, HostEventKind, HostRequest, InputChanges,
-    InputContentType, InputOffset, InputSelection, Key, KeyEvent, KeyState, Modifiers, ReturnKey,
-    TextDirection, TextInputRequest, TextUnit,
+    InputContentType, InputOffset, InputSelection, Key, KeyEvent, KeyState, Modifiers, NamedKey,
+    ReturnKey, TextDirection, TextInputRequest, TextUnit,
 };
 use host_test::{TestHost, linux_desktop_state};
 
@@ -95,6 +95,26 @@ fn an_app_may_report_a_change_of_its_own_with_changed() {
     host.commit_text("x");
 
     assert_eq!(host.app().document().text, "xcafé");
+}
+
+#[test]
+fn a_key_whose_text_is_a_control_character_reaches_the_app_with_no_text_and_types_nothing() {
+    let mut host = TestHost::new(editing_app("café", caret(0)), linux_desktop_state(WINDOW));
+    let return_key = KeyEvent {
+        key: Key::Named(NamedKey::Enter),
+        ..typing_key("\r")
+    };
+
+    host.send_key(return_key.clone());
+
+    assert_eq!(
+        host.app().event_kinds().last(),
+        Some(&HostEventKind::Key(KeyEvent {
+            text: None,
+            ..return_key
+        }))
+    );
+    assert_eq!(host.app().document().text, "café");
 }
 
 #[test]

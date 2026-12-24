@@ -63,8 +63,10 @@ impl NodeScroller {
         self.kit_scroller.borrow().is_at_start_of_app_scrolling()
     }
 
-    /// Notes that no drag can take the pull that just began.
-    pub fn leave_pull_to_no_drag(&self) {
+    /// Goes on with the pull that just began and that no drag can take, as [`ScrollerPull::after_no_drag_took_it`]
+    /// says: the content scrolls with the scroller, or stays at its start where the scroller was caught on its way
+    /// back.
+    pub fn go_on_with_no_drag(&self) {
         self.pull.set(self.pull.get().after_no_drag_took_it());
         self.write_offset();
     }
