@@ -186,7 +186,7 @@ const fn state_bit(state: ControlState) -> u8 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ControlDescriptions {
     descriptions: Vec<ControlDescription>,
-    rects_at_any_offset: Vec<Rect>,
+    first_rects_at_any_offset: Vec<Rect>,
     unlabelled: Vec<ControlId>,
 }
 
@@ -204,7 +204,6 @@ impl ControlDescriptions {
         if description.label.is_empty() {
             self.unlabelled.push(description.id);
         } else {
-            self.rects_at_any_offset.push(description.rect);
             self.descriptions.push(description);
         }
     }
@@ -232,22 +231,31 @@ impl ControlDescriptions {
 
     /// Changes each description kept, in place, such as to mark the one with the keyboard's focus.
     pub fn edit(&mut self, mut change: impl FnMut(&mut ControlDescription)) {
-        for (description, at_any_offset) in
-            (self.descriptions.iter_mut()).zip(&mut self.rects_at_any_offset)
-        {
+        for (place, description) in self.descriptions.iter_mut().enumerate() {
             let before = description.rect;
             change(description);
-            if description.rect != before {
+            if description.rect != before
+                && let Some(at_any_offset) = self.first_rects_at_any_offset.get_mut(place)
+            {
                 *at_any_offset = description.rect;
             }
         }
     }
 
+    fn note_every_rect_at_any_offset(&mut self) {
+        let noted = self.first_rects_at_any_offset.len();
+        let as_described = self.descriptions[noted..].iter().map(|own| own.rect);
+        self.first_rects_at_any_offset.extend(as_described);
+    }
+
     pub(crate) fn clip_to(&mut self, region: Rect, scrolled: Option<ScrolledRange>) {
-        for (description, at_any_offset) in
-            (self.descriptions.iter_mut()).zip(&mut self.rects_at_any_offset)
-        {
+        if scrolled.is_some() {
+            self.note_every_rect_at_any_offset();
+        }
+        for description in &mut self.descriptions {
             description.rect = clipped_to(description.rect, region);
+        }
+        for at_any_offset in &mut self.first_rects_at_any_offset {
             if let Some(range) = scrolled.filter(|_| has_area(*at_any_offset)) {
                 *at_any_offset = range.sweep(*at_any_offset);
             }
@@ -256,18 +264,22 @@ impl ControlDescriptions {
     }
 
     pub(crate) fn shown_at_some_offset(&self) -> impl Iterator<Item = &ControlDescription> {
-        (self.descriptions.iter())
-            .zip(&self.rects_at_any_offset)
-            .filter(|(description, at_any_offset)| {
-                has_area(description.rect) || has_area(**at_any_offset)
+        (self.descriptions.iter().enumerate())
+            .filter(|(place, description)| {
+                has_area(description.rect)
+                    || (self.first_rects_at_any_offset.get(*place))
+                        .is_some_and(|rect| has_area(*rect))
             })
-            .map(|(description, _)| description)
+            .map(|(_, description)| description)
     }
 
     /// Adds `other`'s descriptions after these, with the ids of the controls it refused.
     pub fn append(&mut self, other: Self) {
+        if !other.first_rects_at_any_offset.is_empty() {
+            self.note_every_rect_at_any_offset();
+            (self.first_rects_at_any_offset).extend(other.first_rects_at_any_offset);
+        }
         self.descriptions.extend(other.descriptions);
-        (self.rects_at_any_offset).extend(other.rects_at_any_offset);
         self.unlabelled.extend(other.unlabelled);
     }
 

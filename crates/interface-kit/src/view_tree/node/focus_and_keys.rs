@@ -126,6 +126,7 @@ impl<A: Clone + 'static> Node<A> {
         if self.control_id() == Some(control) {
             return None;
         }
+        self.leaf.as_ref()?;
         self.leaf_descriptions()
             .as_slice()
             .iter()
@@ -140,6 +141,7 @@ impl<A: Clone + 'static> Node<A> {
                 .as_ref()
                 .map(|description| (description.role)());
         }
+        self.leaf.as_ref()?;
         self.leaf_descriptions()
             .as_slice()
             .iter()
