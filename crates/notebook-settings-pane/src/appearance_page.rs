@@ -7,6 +7,7 @@ use notebook_settings::{APPEARANCE_MODE, APPEARANCE_MODE_CHOICES, AppearanceMode
 use reactive_values::{Readable, derived};
 
 use crate::library_value::library_value;
+use crate::note_date_rows::{note_date_rows_while_one_shows, note_date_shown_choice};
 use crate::reset_appearance::reset_appearance;
 use crate::setting_sliders::{
     block_spacing_slider, first_line_indent_slider, line_height_slider, list_item_spacing_slider,
@@ -40,6 +41,13 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
                 form_row_across(block_spacing_slider(props)),
                 form_row_across(first_line_indent_slider(props)),
                 form_row_across(list_item_spacing_slider(props)),
+            ),
+        ),
+        form_group(
+            "Note date",
+            (
+                form_row("Show", note_date_shown_choice(props)),
+                note_date_rows_while_one_shows(props),
             ),
         ),
         form_row_across(reset_appearance(props)),

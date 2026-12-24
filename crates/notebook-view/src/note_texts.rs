@@ -14,20 +14,20 @@ pub struct NoteText {
 }
 
 impl NotebookView {
-    /// Where the text of each note lies, its blocks without its margins, for the notes whose text overlaps the
-    /// stretch from `top` to `bottom` of the notebook view, in notebook order. A note whose blocks are not all laid
-    /// out is given by its estimated note height.
+    /// Where the text of each note lies, its blocks without its margins and its note date, for the notes whose text overlaps the
+    /// stretch from `top` to `bottom` of the notebook view, in notebook order. A
+    /// note whose blocks are not all laid out is given by its estimated note height.
     #[must_use]
     pub fn note_texts_overlapping(&self, top: u64, bottom: u64) -> Vec<NoteText> {
         let contents = &self.placed.note_contents;
-        let first = contents.partition_point(|content| content.top + content.note_height <= top);
+        let first = contents.partition_point(|content| content.bottom() <= top);
         contents[first..]
             .iter()
             .take_while(|content| content.top < bottom)
             .map(|content| NoteText {
                 note: content.note,
                 top: content.top,
-                bottom: content.top + content.note_height,
+                bottom: content.bottom(),
             })
             .filter(|text| text.bottom > top)
             .collect()

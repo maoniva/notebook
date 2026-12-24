@@ -1,0 +1,33 @@
+# A note date chosen in A's settings pane reaches B with a sync and shows above B's note, whose blocks move for it, with
+# no relaunch.
+devices A B
+note written 2026-12-01
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+
+on A: refresh
+on B: refresh
+sync all
+on A: refresh
+on B: refresh
+on B: expect no drawn note dates
+on B: expect block tops 266
+
+on A: press keys for appearance
+on A: wait 400 ms
+on A: refresh
+on A: click segment "Written" in group "Show"
+on A: refresh
+on A: expect drawn note dates "December 1, 2026" at 228 245
+on A: wait 1000 ms
+on A: refresh
+sync A
+sync B
+on B: refresh
+on B: expect setting note_date_shown "written"
+on B: expect drawn note dates "December 1, 2026" at 228 245
+on B: expect block tops 297
+sync all
+expect every library holds the same rows

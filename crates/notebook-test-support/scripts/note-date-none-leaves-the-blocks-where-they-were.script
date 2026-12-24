@@ -1,0 +1,16 @@
+# With None no note date shows and the blocks lie where they did before there were note dates, whatever the look a
+# note date would have.
+note written 2025-12-20
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "none"
+setting note_date_size 10000
+setting note_date_space_below 3
+setting note_date_opacity 10000
+
+refresh
+expect no drawn note dates
+expect block tops 266
+expect notebook height 600

@@ -77,6 +77,7 @@ pub struct LaidOutRun {
 pub struct NotebookView {
     pub(crate) notes: Vec<NoteEntry>,
     margins: NoteViewMargins,
+    pub(crate) note_date_height: u32,
     viewport_height: u32,
     room_below_last_note: u32,
     pub(crate) run: LaidOutRun,
@@ -101,6 +102,7 @@ impl NotebookView {
         let mut view = Self {
             notes,
             margins,
+            note_date_height: 0,
             viewport_height,
             room_below_last_note: 0,
             run: LaidOutRun::default(),
@@ -172,7 +174,7 @@ impl NotebookView {
             id: note,
             block_count: 0,
             exact_height: None,
-            estimated_height: 0,
+            estimated_height: self.note_date_height,
         };
         self.notes.insert(index.min(self.notes.len()), entry);
         self.place_again(Anchoring::KeepWhatIsOnScreen);
@@ -368,6 +370,7 @@ impl NotebookView {
             run_place: self.run_place,
             held: &self.held_margins,
             margins: self.margins,
+            note_date_height: self.note_date_height,
             viewport_height: self.viewport_height,
             room_below_last_note: self.room_below_last_note,
         }

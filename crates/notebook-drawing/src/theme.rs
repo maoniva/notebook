@@ -3,7 +3,7 @@ use geometry::whole_pixels_u16;
 use notebook_view::NoteViewMargins;
 use text_layout::{ParagraphStyle, TextColours};
 
-use crate::type_settings::{DEFAULT_LINE_HEIGHT, TypeSettings};
+use crate::type_settings::{DEFAULT_LINE_HEIGHT, NoteDateTypeSettings, TypeSettings};
 
 /// The colours a notebook view is drawn in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -158,7 +158,7 @@ pub const NEW_NOTE_PULL: NewNotePull = NewNotePull {
     on_when_armed: true,
 };
 
-/// How one kind of block is set: its type, and the space above and below its text, which are part of its height.
+/// How one kind of block, or the note date, is set: its type, and the space above and below its text, which are part of its height.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct KindTypography {
     /// The type of its text.
@@ -181,6 +181,8 @@ pub struct Typography {
     pub large_heading: KindTypography,
     /// Small headings.
     pub small_heading: KindTypography,
+    /// The note date above a note's first block, or `None` when none shows.
+    pub note_date: Option<KindTypography>,
     /// How far each step of indent moves a block right, in pixels. A list item's text sits one more step right,
     /// with its list marker in that step, so a child block's text lines up with its parent block's.
     pub indent_step: u16,
@@ -202,6 +204,7 @@ pub struct Typography {
 
 const BASE_TEXT_SIZE: u16 = 17;
 const WHOLE_LINE: u64 = 10_000;
+const WHOLE_WAY: u64 = 10_000;
 const LIGHTEST_WEIGHT: u16 = 100;
 const HEAVIEST_WEIGHT: u16 = 900;
 
@@ -237,6 +240,7 @@ const BASE: Typography = Typography {
         space_above: 12,
         space_below: 4,
     },
+    note_date: None,
     indent_step: 28,
     marker_gap: 8,
     checkbox_size: 15,
@@ -273,14 +277,19 @@ impl Typography {
             space_below: scale(base.space_below),
         };
         let share_of_a_line = |share: u32| share_of_a_line(share, settings, line_height);
+        let body = KindTypography {
+            space_below: share_of_a_line(settings.block_spacing),
+            ..kind(BASE.body)
+        };
+        let large_heading = kind(BASE.large_heading);
         Self {
-            body: KindTypography {
-                space_below: share_of_a_line(settings.block_spacing),
-                ..kind(BASE.body)
-            },
+            body,
             space_between_list_items: share_of_a_line(settings.list_item_spacing),
-            large_heading: kind(BASE.large_heading),
+            large_heading,
             small_heading: kind(BASE.small_heading),
+            note_date: settings.note_date.map(|note_date| {
+                note_date_typography(note_date, body.paragraph, large_heading.paragraph)
+            }),
             indent_step: scale(BASE.indent_step),
             marker_gap: scale(BASE.marker_gap),
             checkbox_size: scale(BASE.checkbox_size),
@@ -293,10 +302,43 @@ impl Typography {
 }
 
 impl Typography {
+    /// How far a note's first block lies below the top of its note date, or 0 when no note date shows.
+    #[must_use]
+    pub fn note_date_height(&self) -> u32 {
+        self.note_date.map_or(0, |note_date| {
+            u32::from(note_date.paragraph.line_height) + u32::from(note_date.space_below)
+        })
+    }
+
     /// How thick an unchecked checkbox's border is: a tenth of the checkbox, and at least a pixel.
     #[must_use]
     pub fn checkbox_border(&self) -> f32 {
         (f32::from(self.checkbox_size) / 10.0).max(1.0)
+    }
+}
+
+fn note_date_typography(
+    note_date: NoteDateTypeSettings,
+    body: ParagraphStyle,
+    large_heading: ParagraphStyle,
+) -> KindTypography {
+    let way = u64::from(note_date.size).min(WHOLE_WAY);
+    let part_way = |from: u16, to: u16| {
+        rounded(
+            u64::from(from) * (WHOLE_WAY - way) + u64::from(to) * way,
+            WHOLE_WAY,
+        )
+    };
+    KindTypography {
+        paragraph: ParagraphStyle {
+            font_size: part_way(body.font_size, large_heading.font_size),
+            line_height: part_way(body.line_height, large_heading.line_height),
+            ..body
+        },
+        space_above: 0,
+        space_below: body
+            .line_height
+            .saturating_mul(u16::from(note_date.space_below)),
     }
 }
 

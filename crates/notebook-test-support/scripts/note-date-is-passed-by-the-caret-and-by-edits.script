@@ -1,0 +1,30 @@
+# No key takes the caret into a note date: Up from a note's first line goes to the last line of the note above, and Down
+# comes back. Typing, Backspace and Delete at the note's start change its text and leave its date.
+note written 2026-12-01
+  body "Milk"
+note written 2026-12-02
+  body "Bread"
+host linux desktop
+app area 1000 by 300
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+expect drawn note dates "December 2, 2026" at 228 14
+expect caret at note 2 block 1 offset 5
+press keys for move up
+expect caret at note 1 block 1 offset 4
+press keys for move down
+expect caret at note 2 block 1 offset 5
+press keys for move to line start
+expect caret at note 2 block 1 offset 0
+type "x"
+expect note 2 blocks body "xBread"
+press key backspace
+expect note 2 blocks body "Bread"
+press key backspace
+expect note 2 blocks body "Bread"
+press key delete
+expect note 2 blocks body "read"
+refresh
+expect drawn note dates "December 2, 2026" at 228 222

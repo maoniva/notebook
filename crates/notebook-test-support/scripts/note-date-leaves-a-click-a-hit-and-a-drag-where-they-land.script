@@ -1,0 +1,41 @@
+# With a note date above them a note's blocks take the pointer where they are drawn: a checkbox's click checks its item, a
+# list item is dropped where it is let go, and a search hit's match is marked and selected in its block.
+#
+# Beside the notes sidebar the text starts at 328, so a checkbox is the 15 pixel square from 333, 5 pixels below its
+# block's top.
+note written 2026-12-01
+  checkbox unchecked "Eggs"
+  checkbox unchecked "Milk"
+  checkbox unchecked "Bread"
+note written 2026-12-02
+  body "Dentist"
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+setting note_date_shown "written"
+
+refresh
+window gains focus
+click text field "Search"
+type "milk"
+refresh
+click list row "Eggs"
+refresh
+expect drawn note dates "December 1, 2026" at 328 180
+expect note 1 block 2 drawn at 266
+expect selection from note 1 block 2 offset 0 to note 1 block 2 offset 4
+expect selection drawn 356 266 32.9209 by 26
+wait 400 ms
+refresh
+expect block tops 350 384 418
+
+click at 340 244
+expect note 1 blocks checkbox checked "Eggs", checkbox unchecked "Milk", checkbox unchecked "Bread"
+
+press at 340 312
+move pointer to 340 240
+release at 340 220
+expect note 1 blocks checkbox unchecked "Bread", checkbox checked "Eggs", checkbox unchecked "Milk"
+repeat until no frame, wait 100 ms, refresh
+expect drawn note dates "December 1, 2026" at 328 180

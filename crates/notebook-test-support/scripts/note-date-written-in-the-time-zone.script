@@ -1,0 +1,26 @@
+# Written is a day already, so a note's written day reads the same in every time zone. A note with none reads the day it
+# was made where the person is: one made at midnight in UTC on January 1 was made on December 31 in New York, where the
+# app is launched, and on January 1 in Tokyo.
+note
+  body "Milk"
+note written 2026-12-20
+  body "Tea"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+time zone America/New_York
+setting note_date_shown "written"
+
+refresh
+expect drawn note dates "December 20, 2026" at 228 245
+time zone Asia/Tokyo
+refresh
+expect drawn note dates "December 20, 2026" at 228 245
+
+scroll 601 pixels up
+wait 1000 ms
+refresh
+expect drawn note dates "January 1, 2026" at 228 245
+time zone America/New_York
+refresh
+expect drawn note dates "December 31, 2025" at 228 245

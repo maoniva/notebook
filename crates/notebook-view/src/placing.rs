@@ -13,19 +13,28 @@ pub struct Placed {
     pub exact_heights: Vec<(usize, u32)>,
 }
 
-/// Where a note view's blocks start in the notebook view, how tall they are together, its note height, and how
-/// tall its top margin is above them.
+/// Where a note view's blocks start in the notebook view, how tall they are together, how tall the note date and the
+/// space below it are above them, and how tall the top margin is above that.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoteContent {
     pub note: NoteId,
     pub top: u64,
-    pub note_height: u64,
+    pub blocks_height: u64,
+    pub note_date_height: u64,
     pub top_margin: u64,
 }
 
 impl NoteContent {
+    pub const fn note_date_top(&self) -> u64 {
+        self.top - self.note_date_height
+    }
+
     pub const fn note_view_top(&self) -> u64 {
-        self.top - self.top_margin
+        self.note_date_top() - self.top_margin
+    }
+
+    pub const fn bottom(&self) -> u64 {
+        self.top + self.blocks_height
     }
 }
 
@@ -94,7 +103,7 @@ struct NoteGroup<'run> {
 
 struct NoteViewHeights {
     top_margin: u64,
-    note_height: u64,
+    blocks_height: u64,
     bottom_margin: u64,
     above_laid_out_blocks: u64,
     found_exact: bool,
@@ -121,6 +130,7 @@ pub struct Placing<'view> {
     pub run_place: Option<RunPlace>,
     pub held: &'view [HeldMargins],
     pub margins: NoteViewMargins,
+    pub note_date_height: u32,
     pub viewport_height: u32,
     pub room_below_last_note: u32,
 }
@@ -131,6 +141,7 @@ impl Placing<'_> {
         let mut placed = Placed::default();
         let mut note_view_top = 0;
         let mut last_bottom_margin = 0;
+        let note_date_height = u64::from(self.note_date_height);
         for (index, note) in self.notes.iter().enumerate() {
             if index > 0 {
                 placed.separator_tops.push(note_view_top);
@@ -139,14 +150,16 @@ impl Placing<'_> {
             let group = groups.next_if(|group| group.blocks[0].note == note.id);
             let heights = self.note_view_heights(index, group.as_ref());
             if heights.found_exact {
-                let height = u32::try_from(heights.note_height).unwrap_or(u32::MAX);
+                let height =
+                    u32::try_from(note_date_height + heights.blocks_height).unwrap_or(u32::MAX);
                 placed.exact_heights.push((index, height));
             }
-            let content_top = note_view_top + heights.top_margin;
+            let content_top = note_view_top + heights.top_margin + note_date_height;
             placed.note_contents.push(NoteContent {
                 note: note.id,
                 top: content_top,
-                note_height: heights.note_height,
+                blocks_height: heights.blocks_height,
+                note_date_height,
                 top_margin: heights.top_margin,
             });
             let mut top_in_note = heights.above_laid_out_blocks;
@@ -159,7 +172,7 @@ impl Placing<'_> {
                 placed.tops_in_note.push((note.id, top_in_note));
                 top_in_note += u64::from(laid_out.height);
             }
-            note_view_top += heights.top_margin + heights.note_height + heights.bottom_margin;
+            note_view_top = content_top + heights.blocks_height + heights.bottom_margin;
             last_bottom_margin = heights.bottom_margin;
         }
         let room_added = u64::from(self.room_below_last_note).saturating_sub(last_bottom_margin);
@@ -182,19 +195,21 @@ impl Placing<'_> {
 
     fn note_view_heights(&self, index: usize, group: Option<&NoteGroup<'_>>) -> NoteViewHeights {
         let note = &self.notes[index];
-        let known_height = u64::from(note.exact_height.unwrap_or(note.estimated_height));
+        let note_date_height = u64::from(self.note_date_height);
+        let known_height = u64::from(note.exact_height.unwrap_or(note.estimated_height))
+            .saturating_sub(note_date_height);
         let run_place = self
             .run_place
             .filter(|place| place.note == note.id)
             .map(|place| place.height_above_run);
-        let (note_height, above_laid_out_blocks, found_exact) = group
+        let (blocks_height, above_laid_out_blocks, found_exact) = group
             .map_or((known_height, 0, false), |group| {
                 heights_around(note, group, known_height, run_place)
             });
         if let Some(held) = self.held.iter().find(|held| held.note == note.id) {
             return NoteViewHeights {
                 top_margin: held.top_margin,
-                note_height,
+                blocks_height,
                 bottom_margin: held.bottom_margin,
                 above_laid_out_blocks,
                 found_exact,
@@ -203,11 +218,11 @@ impl Placing<'_> {
         let top_margin = u64::from(self.margins.top_margin);
         let bottom_margin = u64::from(self.margins.bottom_margin);
         let room_left = u64::from(self.viewport_height)
-            .saturating_sub(top_margin + note_height + bottom_margin);
+            .saturating_sub(top_margin + note_date_height + blocks_height + bottom_margin);
         let more_above = room_left * u64::from(self.margins.room_above_short_note_percent) / 100;
         NoteViewHeights {
             top_margin: top_margin + more_above,
-            note_height,
+            blocks_height,
             bottom_margin: bottom_margin + room_left - more_above,
             above_laid_out_blocks,
             found_exact,
@@ -249,12 +264,12 @@ fn heights_around(
         return (laid_out_height, 0, true);
     }
     if let Some(above) = run_place.filter(|_| !group.at_note_start) {
-        let note_height = if group.at_note_end {
+        let blocks_height = if group.at_note_end {
             above + laid_out_height
         } else {
             known_height.max(above + laid_out_height)
         };
-        return (note_height, above, false);
+        return (blocks_height, above, false);
     }
     let rest = known_height.saturating_sub(laid_out_height);
     let above = match (group.at_note_start, group.at_note_end) {
