@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Insets, Point, Rect, Scaling, Size};
-use host_contract::{ClippedPlace, InputOffset, InputSelection};
+use host_contract::{AppArea, ClippedPlace, InputOffset, InputSelection};
 
 use crate::script::steps::{ReadStep, Step};
 use crate::script::window_steps::app_area_size;
@@ -29,11 +29,25 @@ pub enum ToolbarStep {
     PressPlatformPasteControl,
 }
 
-/// Where an on-screen keyboard `height` tall lies in an app area of the size `area`: along its bottom, as wide as it.
-pub fn keyboard_place(area: Size, height: f32) -> Rect {
+impl ToolbarStep {
+    /// The covered insets and the on-screen keyboard after the step in an app area that is `area` now, for a step that
+    /// changes either. A keyboard lies along the bottom of the area, as wide as it.
+    pub fn covered_and_keyboard_after(&self, area: &AppArea) -> Option<(Insets, Option<Rect>)> {
+        match *self {
+            Self::Covered(covered) => Some((covered, area.keyboard)),
+            Self::Keyboard(height) => Some((
+                area.covered,
+                height.map(|height| keyboard_place(area.size, height)),
+            )),
+            _ => None,
+        }
+    }
+}
+
+fn keyboard_place(app_area_size: Size, height: f32) -> Rect {
     Rect::new(
-        Point::new(0.0, area.height - height),
-        Size::new(area.width, height),
+        Point::new(0.0, app_area_size.height - height),
+        Size::new(app_area_size.width, height),
     )
 }
 

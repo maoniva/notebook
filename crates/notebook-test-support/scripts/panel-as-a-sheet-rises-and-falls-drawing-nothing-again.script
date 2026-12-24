@@ -1,0 +1,47 @@
+# The sheet rises from below the app area as it opens and falls back below it as it closes, on the kit's spring, moved
+# by its group's offset alone: each of its views is drawn once, as it first comes into sight, and nothing is drawn again
+# on the way up or down. It never rises past its place, and once it has come or gone the frames stop.
+controls panel
+host ios
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+finger down at 80 30
+finger up at 80 30
+refresh
+expect dialog "Panel" at 0 600, 390 by 550
+wait 200 ms
+refresh
+expect dialog "Panel" at 0 68, 390 by 550
+wait 25 ms
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 56, 390 by 550
+wait 75 ms
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 50, 390 by 550
+wait 2000 ms
+refresh
+expect nothing drawn again
+expect dialog "Panel" at 0 50, 390 by 550
+refresh
+expect no frame
+press key escape
+refresh
+expect no dialog "Panel"
+expect nothing drawn again
+wait 100 ms
+refresh
+expect nothing drawn again
+expect drawn in 200 410 1 by 1 rounded rect panel fill 0 403 390 by 197 radius 24
+wait 100 ms
+refresh
+expect nothing drawn again
+expect drawn in 200 410 1 by 1 fill paper 0 0 390 by 600 and no others
+wait 2000 ms
+refresh
+wait 1000 ms
+refresh
+expect no frame

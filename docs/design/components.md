@@ -1553,11 +1553,17 @@ pub struct PanelContent<A> {
     pub title: &'static str,      // its label
     pub scroller: ScrollerName,   // the scroller its body scrolls in
     pub line_length: f32,         // one line of a wheel
+    pub close: A,                 // what a sheet's Done sends: the overlay's closing action
     pub body: View<A>,
+    pub foot: Option<PanelFoot<A>>, // what a sheet shows under its body
 }
 ```
 
-- **Where it floats** (#197). At the top right: `sidebar_button_inset`, 12, from the right edge, and
+It has two arrangements, chosen by the host's `primary_pointer` where `PanelHost` works out its place
+(`panel/placing.rs`): it floats under a mouse or a pen, and is a sheet with a finger. What is said below of floating is
+the first's alone, "The sheet" is the second's, and the rest is both's.
+
+- **Where it floats** (#197). At the top right: `panel_edge_room`, 12, from the right edge, and
   `sidebar_button_gap`, 8, below the button that opens the right sidebar, or below what the platform covers at the top
   where that reaches lower, as a Mac window's title bar does. It is `panel_width`, 320, wide, or as wide as the room
   where that is narrower, as tall as its body, and at most as tall as the room, which ends 12 above the bottom edge or
@@ -1565,8 +1571,16 @@ pub struct PanelContent<A> {
   which the side panels place it by too.
 - **Its surface** is a dialog's: the fill, the hairline, the corners and the shadow (`draw_panel_surface`). There is no
   scrim, and the views behind it take the wheel and the trackpad beside it and are drawn as they change.
-- **Closing.** Escape that nothing inside took and a primary press outside send the overlay's closing action, and the
-  press reaches nothing else. Escape in a text field of it is the field's own, as in any overlay of views, so the panel
+- **The sheet** (#810) lies over the whole app area below what the platform covers at the top, its top corners a dialog's
+  and its other edges past the area's. Its header, `panel_header_height`, 44 / 52, tall, holds the title in its middle
+  and Done at its trailing end, `panel_header_side_room`, 6 / 10, from it, over a hairline. Its body scrolls in the room
+  left, and its foot, under a hairline, stays in place. All three keep clear of what the platform covers at the sides
+  and the bottom and of an on-screen keyboard. The foot is a `PanelFoot`, a set-up function and its props, since only a
+  sheet sets it up: a floating panel has neither header nor foot, and no view of either.
+- **Closing.** Escape that nothing inside took sends the overlay's closing action. So does a sheet's Done, as it is let
+  go, and a primary press outside a floating panel, which reaches nothing else. A sheet has no outside: a view behind it
+  spans the app area, so a press above it, where the platform covers the area, does nothing and reaches nothing.
+  Escape in a text field of it is the field's own, as in any overlay of views, so the panel
   stays open until Escape is pressed with the focus on another of its views. A secondary press outside leaves it open,
   as it leaves every overlay of views, and goes to what lies there.
 - **Keys.** Its view is `focused_at_start`, so it has the focus as it opens and keeps every key ("Views and
@@ -1574,15 +1588,20 @@ pub struct PanelContent<A> {
   scrolled wholly out of sight is no stop yet, and nothing scrolls the body to it (`docs/not-yet.md`). No ring is drawn
   around the panel, as none is around any control described as a `Dialog`. The focus goes back as from any overlay of
   views.
-- **How it comes and goes.** Its animation view fades it on a `BarComing`, by `Theme::control_fade`, as a dialog fades.
-  A leaf with no size inside it follows the host's state for its place and its theme, and starts the fade out as the
-  overlay closes, so nothing is drawn again while it fades. It declares no layer of its own.
+- **How it comes and goes** (`panel/motion.rs`). Floating, its animation view fades it on a `BarComing`, by
+  `Theme::control_fade`, as a dialog fades. A sheet rises from below the app area and falls back on `Theme::panel_spring`:
+  a second animation view around the first moves it by its group's offset, on an animated value of how many pixels it is
+  below its place, so that a drag can hold it. The spring swings a little past its goal, and the offset stops at 0, so
+  the sheet never shows above its place. A leaf with no size follows the host's state for its place and its theme,
+  starts it coming once it knows the host, and starts it going as the overlay closes. Nothing is drawn again on the
+  way; as a sheet rises, each view of it is drawn once, in the frame it first comes into sight in. It declares no layer
+  of its own.
 - **Described** as a `Dialog` labelled by its title, not `Modal`, since the views behind it can be scrolled.
 
-With a finger it floats too for now; the sheet is in `docs/not-yet.md`. On a host that owns its scrollers the panel's
-scroller must lie wholly inside a scroller behind it or clear of it, as the host contract asks, so a page that opens it
-there has a scroller spanning where it floats, as the notebook view's spans the app area, or none under it. The
-`ControlsApp` page `panel` shows it over a list, and the scripts named `panel-` check it.
+No drag closes the sheet yet (`docs/not-yet.md`). On a host that owns its scrollers the panel's scroller must lie wholly
+inside a scroller behind it or clear of it, as the host contract asks, so a page that opens it there has a scroller
+spanning where its body lies, as the notebook view's spans the app area, or none under it. The `ControlsApp` page `panel`
+shows it over a list, and the scripts named `panel-` check it.
 
 ## The form
 

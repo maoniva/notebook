@@ -1,0 +1,18 @@
+# The floating panel keeps clear of what the platform covers at each edge and of an on-screen keyboard, and is as wide
+# as the room between the covered sides where that is narrower.
+controls panel
+host linux desktop
+app area 390 by 800
+
+refresh
+click button "Open Panel"
+wait 200 ms
+refresh
+expect dialog "Panel" at 58 46, 320 by 420
+keyboard shows 400 pixels tall
+refresh
+expect dialog "Panel" at 58 46, 320 by 342
+keyboard hides
+covered insets 50 40 500 30
+refresh
+expect dialog "Panel" at 42 50, 296 by 238

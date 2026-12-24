@@ -196,6 +196,9 @@ impl ControlSizes {
         slider_words_gap: 8,
         slider_catch_distance: 4,
         panel_width: 320,
+        panel_edge_room: 12,
+        panel_header_height: 44,
+        panel_header_side_room: 6,
     };
 
     /// The sizes for a finger.
@@ -390,6 +393,9 @@ impl ControlSizes {
         slider_words_gap: 8,
         slider_catch_distance: 4,
         panel_width: 320,
+        panel_edge_room: 12,
+        panel_header_height: 52,
+        panel_header_side_room: 10,
     };
 
     /// The sizes for `pointer`.

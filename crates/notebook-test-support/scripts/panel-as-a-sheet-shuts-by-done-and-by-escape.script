@@ -1,0 +1,45 @@
+# Done shuts the sheet as it is let go, and so does Escape, and the keyboard's focus is back on the button that opened
+# it. A press where the platform covers the app area above the sheet neither shuts it nor reaches the page.
+controls panel
+host ios
+app area 390 by 600
+
+covered insets 50 0 34 0
+refresh
+press key shift tab
+refresh
+expect focus on button "Open Panel"
+press key space
+wait 2000 ms
+refresh
+expect focus on dialog "Panel"
+finger down at 80 30
+finger up at 80 30
+refresh
+expect dialog "Panel" at 0 50, 390 by 550
+finger down at 350 76
+finger up at 350 76
+refresh
+expect no dialog "Panel"
+expect focus on button "Open Panel"
+
+press key space
+wait 2000 ms
+refresh
+expect focus on dialog "Panel"
+press key tab
+expect focus on button "Done"
+press key space
+refresh
+expect no dialog "Panel"
+expect focus on button "Open Panel"
+
+press key space
+wait 2000 ms
+refresh
+expect focus on dialog "Panel"
+press key escape
+expect handled
+refresh
+expect no dialog "Panel"
+expect focus on button "Open Panel"

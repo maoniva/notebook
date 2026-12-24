@@ -146,8 +146,7 @@ pub struct ControlSizes {
     /// How tall the button that opens a sidebar is.
     pub sidebar_button_height: u16,
     /// How far in from the top of the area and from its side the button that opens a sidebar sits, where the platform
-    /// draws no window buttons over the area, and the least room between a floating panel and the sides, the bottom and
-    /// an on-screen keyboard.
+    /// draws no window buttons over the area.
     pub sidebar_button_inset: u16,
     /// The room between the window's own buttons and the button that opens the left sidebar, where the platform
     /// draws its buttons over the area, and between the right sidebar's button and a floating panel below it.
@@ -328,6 +327,12 @@ pub struct ControlSizes {
     pub slider_catch_distance: u16,
     /// How wide a panel is, where the room is no narrower.
     pub panel_width: u16,
+    /// The least room between a floating panel and the sides, the bottom and an on-screen keyboard.
+    pub panel_edge_room: u16,
+    /// The height of the header of a panel that is a sheet, which holds its title and Done.
+    pub panel_header_height: u16,
+    /// The room between the end of a sheet's header and Done, whose word has the room of a worded control beside it.
+    pub panel_header_side_room: u16,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {

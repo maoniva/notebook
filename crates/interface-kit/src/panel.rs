@@ -1,175 +1,160 @@
 use drawing::DisplayList;
-use geometry::{Insets, Point, Rect, Size};
-use host_contract::{HitKind, HostState, HostTime, ScrollAxis, ScrollBar, ScrollerName};
-use reactive_values::Reactive;
+use geometry::{Point, Rect, Size};
+use host_contract::{HitKind, ScrollAxis, ScrollBar, ScrollerName};
+use reactive_values::{Reactive, Readable, derived_for_kit};
 
-use crate::bar_coming::{BarComing, bar_coming};
-use crate::bar_motion::BarMotion;
 use crate::describing::Role;
 use crate::dialog::draw_panel_surface;
-use crate::room::insets_with_keyboard;
-use crate::side_panels::{SidebarSide, sidebar_button_place};
-use crate::theme::Theme;
 use crate::view_tree::{
-    Alignment, DrawContext, GroupNumbers, Leaf, Length, Placing, ScrollViewOptions, Style, View,
-    animation, column, leaf, scroll_view,
+    DrawContext, Length, Placing, ScrollViewOptions, Style, View, animation, column, component,
+    component_set_up_by, leaf, scroll_view, shown_when_set_up_by,
 };
+
+mod motion;
+mod placing;
+mod sheet_parts;
+
+use motion::{PanelHostFollower, PanelMotion, faded, moved_down};
+use placing::{
+    PanelHost, behind_sheet_style, moved_style, panel_parts_style, room_style, scrolled_body_style,
+};
+use sheet_parts::{sheet_foot, sheet_header};
 
 /// What a [`panel`] holds and is called.
 #[derive(Debug)]
 pub struct PanelContent<A> {
     /// The name of its view, and so of the control it is described as.
     pub name: &'static str,
-    /// Its title, which labels it.
+    /// Its title, which labels it, and which a sheet shows in its header.
     pub title: &'static str,
     /// The scroller its body scrolls in, on a host with scrollers.
     pub scroller: ScrollerName,
     /// How far one line of a wheel that clicks scrolls its body, in pixels.
     pub line_length: f32,
+    /// The action a sheet's Done sends: the one its user gives [`crate::OverlayOfViews`] as `close`.
+    pub close: A,
     /// What it holds, laid out at the panel's width.
     pub body: View<A>,
+    /// What a sheet shows under its body, in place while the body scrolls. A floating panel never sets it up.
+    pub foot: Option<PanelFoot<A>>,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-struct PanelHost {
-    theme: Theme,
-    room: Insets,
-    width: f32,
+/// The foot of a [`panel`] that is a sheet: a component set up while the panel is one.
+pub struct PanelFoot<A> {
+    set_up: Box<dyn Fn() -> View<A>>,
 }
 
-impl PanelHost {
-    const BEFORE_THE_HOST_IS_KNOWN: Self = Self {
-        theme: Theme::LIGHT,
-        room: Insets::ZERO,
-        width: 0.0,
-    };
+impl<A> std::fmt::Debug for PanelFoot<A> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PanelFoot").finish_non_exhaustive()
+    }
+}
 
-    fn of(state: &HostState) -> Self {
-        let theme = Theme::for_host(state);
-        let sizes = &theme.sizes;
-        let area = &state.area;
-        let covered = insets_with_keyboard(area);
-        let edge_room = f32::from(sizes.sidebar_button_inset);
-        let button =
-            sidebar_button_place(SidebarSide::Right, area.size, area.window_buttons, sizes);
-        let below_button =
-            button.origin.y + button.size.height + f32::from(sizes.sidebar_button_gap);
-        let room = Insets::new(
-            below_button.max(covered.top),
-            covered.right + edge_room,
-            covered.bottom + edge_room,
-            covered.left + edge_room,
-        );
+impl<A: 'static> PanelFoot<A> {
+    /// The foot that `set_up` sets up, given `props`, as [`component`] does.
+    #[must_use]
+    pub fn new<P: Copy + 'static>(name: &'static str, props: P, set_up: fn(P) -> View<A>) -> Self {
         Self {
-            theme,
-            room,
-            width: f32::from(sizes.panel_width)
-                .min(area.size.width - room.left - room.right)
-                .max(0.0),
+            set_up: Box::new(move || component(name, props, set_up)),
         }
     }
 }
 
-struct PanelHostFollower {
-    host: Reactive<PanelHost>,
-    coming: BarComing,
-}
-
-impl PanelHostFollower {
-    fn show(&self, shown: bool) {
-        let fade = self.host.get_untracked_for_kit().theme.control_fade;
-        self.coming.show(shown, BarMotion::Fade(fade));
-    }
-}
-
-impl<A> Leaf<A> for PanelHostFollower {
-    fn measure(&self) -> Size {
-        Size::new(0.0, 0.0)
-    }
-
-    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
-
-    fn follow_host(&self, state: &HostState) {
-        self.host.set(PanelHost::of(state));
-    }
-
-    fn close(&self, _: HostTime) {
-        self.show(false);
-    }
-}
-
-const fn room_style(host: &PanelHost) -> Style {
-    Style {
-        padding: host.room,
-        align_children: Alignment::End,
-        ..Style::COLUMN
-    }
-}
-
-const fn floating_style(host: &PanelHost) -> Style {
-    Style {
-        width: Length::Fixed(host.width),
-        shrinks_past_content: true,
-        ..Style::COLUMN
-    }
-}
-
-fn faded(come: f64) -> GroupNumbers {
-    GroupNumbers {
-        opacity: geometry::opacity_nearest(come * 255.0),
-        ..GroupNumbers::NONE
-    }
-}
+const FILLING_ITS_ROOM: Style = Style {
+    grow: 1.0,
+    shrinks_past_content: true,
+    ..Style::COLUMN
+};
 
 fn draw_panel(host: &PanelHost, context: &DrawContext, display_list: &mut DisplayList) {
-    let whole = Rect::new(Point::new(0.0, 0.0), context.size());
-    draw_panel_surface(whole, &host.theme, display_list);
+    let size = context.size();
+    let surface = if host.is_sheet() {
+        let past_sides = f32::from(host.theme.sizes.row_edge_width);
+        let past_bottom = f32::from(host.theme.sizes.dialog_corner_radius);
+        Rect::new(
+            Point::new(-past_sides, 0.0),
+            Size::new(
+                past_sides.mul_add(2.0, size.width),
+                size.height + past_bottom,
+            ),
+        )
+    } else {
+        Rect::new(Point::new(0.0, 0.0), size)
+    };
+    draw_panel_surface(surface, &host.theme, display_list);
 }
 
-/// A panel floating over the app area that holds what its user lays on it, for the set-up of an
-/// [`crate::OverlayOfViews`], whose action closes it.
+/// A panel over the app area that holds what its user lays on it, for the set-up of an [`crate::OverlayOfViews`],
+/// whose action closes it.
 ///
-/// It lies at the top right, clear of the window's edges, of what the platform covers and of the button that opens
-/// the right sidebar, [`crate::ControlSizes::panel_width`] wide or as wide as the room, as tall as its body and at
-/// most the room, where its body scrolls inside it. Nothing dims behind it, and the views behind it go on scrolling.
-/// It fades in and out as a dialog does. It is described as a dialog labelled by its title, and has the keyboard's
-/// focus as it opens, so it keeps every key (`docs/design/components.md`, "The panel").
+/// Under a mouse it floats at the top right, clear of the window's edges, of what the platform covers and of the
+/// button that opens the right sidebar, [`crate::ControlSizes::panel_width`] wide or as wide as the room, as tall as
+/// its body and at most the room, where its body scrolls inside it. Nothing dims behind it, and the views behind it go
+/// on scrolling. It fades in and out as a dialog does.
+///
+/// With a finger it is a sheet over the whole app area below what the platform covers at the top, with a header that
+/// holds its title and Done, its body, which scrolls, and its foot, all clear of what the platform and an on-screen
+/// keyboard cover. It rises as it opens and falls as it closes on the theme's spring.
+///
+/// Either way it is described as a dialog labelled by its title, and has the keyboard's focus as it opens, so it keeps
+/// every key (`docs/design/components.md`, "The panel").
 #[must_use]
-pub fn panel<A: 'static>(content: PanelContent<A>) -> View<A> {
+pub fn panel<A: Clone + 'static>(content: PanelContent<A>) -> View<A> {
     let PanelContent {
         name,
         title,
         scroller,
         line_length,
+        close,
         body,
+        foot,
     } = content;
     let host = Reactive::new_for_kit("panel host", PanelHost::BEFORE_THE_HOST_IS_KNOWN);
-    let coming = bar_coming("panel come");
-    let follower = PanelHostFollower { host, coming };
-    coming.start_afresh();
-    follower.show(true);
+    let theme = derived_for_kit("panel theme", move || host.with(|host| host.theme));
+    let is_sheet = derived_for_kit("panel is a sheet", move || host.with(PanelHost::is_sheet));
+    let motion = PanelMotion::not_yet_shown();
     let options = ScrollViewOptions {
         scroller,
         axis: ScrollAxis::Vertical,
         scroll_bar: ScrollBar::Shown,
         line_length,
     };
-    let scrolled_body = scroll_view(options, body).style(Style {
-        shrinks_past_content: true,
-        ..Style::COLUMN
+    let header = shown_when_set_up_by(is_sheet, move || {
+        component_set_up_by("panel header", || sheet_header(title, close.clone(), theme))
     });
-    let floating = animation(coming.come(), |come| faded(*come), scrolled_body)
-        .named(name)
-        .style_from(host, floating_style)
-        .draw_from(host, draw_panel)
-        .hit_kind(HitKind::Control)
-        .describe(Role::Dialog, title)
-        .focused_at_start();
-    let follower = leaf("panel host follower", follower).style(Style {
+    let mut parts = vec![
+        header,
+        scroll_view(options, body).style_from(host, scrolled_body_style),
+    ];
+    parts.extend(
+        foot.map(|foot| shown_when_set_up_by(is_sheet, move || sheet_foot((foot.set_up)(), theme))),
+    );
+    let shown_panel = animation(
+        motion.come(),
+        |come| faded(*come),
+        column(parts).style_from(host, panel_parts_style),
+    )
+    .named(name)
+    .style(FILLING_ITS_ROOM)
+    .draw_from(host, draw_panel)
+    .hit_kind(HitKind::Control)
+    .describe(Role::Dialog, title)
+    .focused_at_start();
+    let follower = leaf("panel host follower", PanelHostFollower::new(host, motion)).style(Style {
         placing: Placing::At(Point::new(0.0, 0.0)),
         width: Length::Fixed(0.0),
         height: Length::Fixed(0.0),
         ..Style::COLUMN
     });
-    column((follower, floating)).style_from(host, room_style)
+    let behind_sheet = column(())
+        .named("behind the sheet")
+        .style_from(host, behind_sheet_style)
+        .hit_kind(HitKind::Control);
+    let moved_panel = animation(
+        motion.lowered(),
+        |lowered| moved_down(*lowered),
+        shown_panel,
+    )
+    .style_from(host, moved_style);
+    column((follower, behind_sheet, moved_panel)).style_from(host, room_style)
 }
