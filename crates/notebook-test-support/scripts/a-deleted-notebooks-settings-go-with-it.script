@@ -1,0 +1,41 @@
+# The values a notebook holds of the settings are deleted with it, and the library's and another notebook's stay. Each
+# is read from the library file, where a cleared value keeps its row.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+setting line_height 16000 changed at 2025-12-30 08:00:00
+setting line_height of notebook "Journal" 18000 changed at 2025-12-30 09:00:00
+setting line_height of notebook "Work" 20000 changed at 2025-12-30 10:00:00.250
+setting font of notebook "Work" "system"
+setting font of notebook "Work" cleared
+
+refresh
+expect setting line_height 18000
+expect library setting line_height 16000
+click menu button "Journal"
+click menu item "Work"
+refresh
+expect setting line_height 20000
+expect synced settings library: line_height 16000 at 2025-12-30 08:00:00.000
+expect synced settings notebook "Work": font cleared at 2026-01-01 12:00:00.001, line_height 20000 at 2025-12-30 10:00:00.250
+
+click menu button "Work"
+click menu item "Delete Notebook…"
+refresh
+click button "Delete"
+refresh
+expect menu button "Journal" reads "1 note"
+expect library notebooks "Journal" with 1 note
+expect setting line_height 18000
+expect no synced settings notebook "Work"
+expect synced settings notebook "Journal": line_height 18000 at 2025-12-30 09:00:00.000
+expect synced settings library: line_height 16000 at 2025-12-30 08:00:00.000
+wait 1000 ms
+refresh

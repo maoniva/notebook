@@ -31,7 +31,7 @@ pub(in crate::script) use instruction_counting::counted_step;
 use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
-use sync_checks::prepared_library;
+use sync_checks::made_library;
 
 mod block_checks;
 mod clipboard_checks;
@@ -43,6 +43,7 @@ mod frame_record_checks;
 mod input_method_checks;
 mod instruction_counting;
 mod launching;
+mod library_file;
 mod list_drag_checks;
 mod loading_checks;
 mod menu_bar_checks;
@@ -51,6 +52,7 @@ pub(in crate::script) mod repeating;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
+mod setting_checks;
 mod sidebar_checks;
 mod sync_checks;
 mod taking;
@@ -127,9 +129,7 @@ impl ScriptRun {
             .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
         let path = library_folder.path().join("library.sqlite");
         let names = LibraryNames::of(&save);
-        let file_to_copy = scene.library.file_to_copy();
-        let mut sync =
-            prepared_library(save, file_to_copy.as_deref(), &path, device).map_err(failure)?;
+        let mut sync = made_library(scene, save, &path, host, device)?;
         let storage = RecordedStorage::default();
         let app_settings = AppSettings::of(scene);
         let mut scripted_sync = None;
@@ -345,9 +345,7 @@ impl ScriptRun {
             Expectation::CaretRectAnswered { offset, rect } => {
                 self.check_caret_rect_answered(*offset, *rect)
             }
-            Expectation::SelectionRectsAnswered(expected) => {
-                self.check_selection_rects_answered(expected)
-            }
+            Expectation::SelectionRectsAnswered(rects) => self.check_selection_rects(rects),
             Expectation::FillsDrawn(fill, expected) => self.check_fills_drawn(*fill, expected),
             Expectation::NoFillDrawn(fill) => check_no_fill_drawn(
                 self.host.last_frame(),
@@ -370,6 +368,7 @@ impl ScriptRun {
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
+            Expectation::Setting(setting) => self.check_setting(setting),
             Expectation::Saving(saving) => self.check_saving(saving),
             Expectation::NoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Expectation::Window(window) => self.check_window(window),

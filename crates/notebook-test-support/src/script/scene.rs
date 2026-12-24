@@ -15,6 +15,7 @@ mod devices;
 mod hosts;
 mod launch_conditions;
 mod library;
+mod settings;
 mod steps_ahead;
 
 use devices::read_devices;
@@ -23,6 +24,8 @@ use hosts::read_hosts;
 use launch_conditions::LaunchCondition;
 pub use library::SceneLibrary;
 use library::{named_or_written_library, read_library, read_page};
+pub use settings::{SettingLine, StoredBySettingLine, read_device_before_colon};
+use settings::{check_setting_lines, is_setting_line_on_a_device};
 
 /// Everything a script sets before its first step.
 #[derive(Clone, Debug, PartialEq)]
@@ -55,6 +58,8 @@ pub struct Scene {
     /// Where a script of `instruction-counts` starts counting: at the launch, as the scene line
     /// `instructions counted from launch` says, or at its step `count instructions from here`, if it has either.
     pub counting_start: CountingStart,
+    /// What the scene stores of the settings before launch, in the order of its lines.
+    pub settings: Vec<SettingLine>,
 }
 
 /// Which hosts run a script.
@@ -116,6 +121,7 @@ enum SceneWord {
     ReducedMotion,
     TestHostOnly,
     InstructionsCountedFromLaunch,
+    Setting,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -150,11 +156,14 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
         "instructions counted from launch",
         SceneWord::InstructionsCountedFromLaunch,
     ),
+    ("setting", SceneWord::Setting),
 ];
 
 /// Whether `words` set the scene rather than take a step.
 pub fn is_scene_line(words: &[Word]) -> bool {
-    match_phrase(SCENE_LINES, words).is_some() || read_block_line(words).is_some()
+    match_phrase(SCENE_LINES, words).is_some()
+        || read_block_line(words).is_some()
+        || is_setting_line_on_a_device(words)
 }
 
 /// The scene as its lines are read, until the first step completes it.
@@ -175,12 +184,16 @@ pub struct SceneLines {
     time_zone: Option<TimeZoneOffsets>,
     test_host_only: Option<()>,
     instructions_counted_from_launch: Option<()>,
+    settings: Vec<SettingLine>,
 }
 
 impl SceneLines {
     pub fn read(&mut self, line: usize, words: &[Word]) -> Result<(), String> {
         if let Some(block_line) = read_block_line(words) {
             return self.read_block(line, block_line?);
+        }
+        if is_setting_line_on_a_device(words) {
+            return self.read_setting_on_a_device(line, words);
         }
         let (scene_word, rest) =
             match_phrase(SCENE_LINES, words).expect("a scene line spells a scene word");
@@ -206,6 +219,7 @@ impl SceneLines {
             SceneWord::Launch(condition) => {
                 self.read_launch_condition(condition, &mut values)?;
             }
+            SceneWord::Setting => self.read_setting(line, None, &mut values)?,
             SceneWord::Devices => {
                 set_once(&mut self.devices, read_devices(&mut values)?, "its devices")?;
             }
@@ -296,6 +310,9 @@ impl SceneLines {
             None if controls => Time::from_unix_millis(0),
             None => return Err(missing("launch time")),
         };
+        let devices_apart = self.devices.as_ref().is_some_and(|(_, apart)| *apart);
+        let devices = self.devices.map(|(devices, _)| devices).unwrap_or_default();
+        check_setting_lines(&self.settings, &devices, &library)?;
         Ok(Scene {
             library,
             hosts: self.hosts.ok_or_else(|| missing("host"))?,
@@ -312,8 +329,9 @@ impl SceneLines {
                 .sidebars_at_first_launch
                 .unwrap_or(SidebarsAtFirstLaunch::Closed),
             first_step_line: line,
-            devices_apart: self.devices.as_ref().is_some_and(|(_, apart)| *apart),
-            devices: self.devices.map(|(devices, _)| devices).unwrap_or_default(),
+            devices_apart,
+            devices,
+            settings: self.settings,
             test_host_step: None,
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
             reduced_motion: self.reduced_motion.is_some(),

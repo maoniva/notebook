@@ -1,0 +1,28 @@
+# A setting kept on this device takes its device value, which starts as the synced value stored before, and a change
+# after that changes the device value alone. The synced value stays in the library file as it was, for other devices.
+# A setting that is not kept reads its synced value. All hold across a relaunch.
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-01-01 12:00:00
+setting font "eb_garamond" changed at 2025-12-30 08:00:00
+setting line_height 16000 changed at 2025-12-30 09:00:00
+setting text_width 700 changed at 2025-12-30 10:00:00
+setting font kept on this device
+setting line_height kept on this device
+setting line_height 20000
+
+refresh
+expect setting font "eb_garamond"
+expect setting line_height 20000
+expect library setting line_height 20000
+expect setting text_width 700
+expect library setting text_size cleared
+expect synced settings library: font "eb_garamond" at 2025-12-30 08:00:00.000, line_height 16000 at 2025-12-30 09:00:00.000, text_width 700 at 2025-12-30 10:00:00.000
+
+launch again
+refresh
+expect setting font "eb_garamond"
+expect setting line_height 20000
+expect setting text_width 700

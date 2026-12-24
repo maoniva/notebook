@@ -2,6 +2,7 @@ use notebook_app::sync_status_name;
 use notebook_sync_contract::SyncStatus;
 
 use crate::script::recorded_storage::LibraryWrite;
+use crate::script::scene::read_device_before_colon;
 use crate::script::steps::{BlockName, InputStep, ReadStep, Step, block_name, read_step};
 use crate::script::words::Values;
 use crate::sync_harness::RoundEnd;
@@ -235,18 +236,7 @@ fn read_sync(values: &mut Values) -> Result<Step, String> {
 }
 
 fn read_on(values: &mut Values) -> Result<Step, String> {
-    let named = values.word("a device's name and a colon, such as A:")?;
-    let device = named
-        .text
-        .strip_suffix(':')
-        .filter(|name| !name.is_empty() && !named.quoted)
-        .ok_or_else(|| {
-            format!(
-                "expected a device's name and a colon, but found \"{}\"",
-                named.text
-            )
-        })?
-        .to_owned();
+    let device = read_device_before_colon(values)?;
     let rest = values.rest();
     let step = read_step(rest)
         .unwrap_or_else(|| Err("the words after the device are not a step".to_owned()))?;

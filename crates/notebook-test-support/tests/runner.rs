@@ -6,29 +6,13 @@ use notebook_test_support::{
 };
 use reactive_values::{CheckSwitch, check_switch};
 
-use crate::support::{new_test_folder, remove_kept_library};
+use crate::support::{failure_of, new_test_folder, remove_kept_library, script_path};
 
 const SCENE: &str = "library small
 host linux desktop
 app area 480 by 360
 launched at 2026-09-21 14:13:20
 ";
-
-fn script_path(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("scripts/{name}.script"))
-}
-
-fn failure_of(name: &str, text: &str) -> String {
-    let path = script_path(name);
-    let failure = run_script(&path, text).expect_err("the script fails");
-    remove_kept_library(&failure);
-    let message = failure.to_string();
-    let prefix = format!("{}:", path.display());
-    message
-        .strip_prefix(&prefix)
-        .unwrap_or_else(|| panic!("the failure {message:?} names the file"))
-        .to_owned()
-}
 
 #[test]
 fn a_script_whose_expectations_hold_passes() {

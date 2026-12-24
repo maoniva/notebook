@@ -127,6 +127,7 @@ notebook-editor = { path = "../notebook-editor" }
 notebook-library = { path = "../notebook-library" }
 notebook-drawing = { path = "../notebook-drawing" }
 notebook-model = { path = "../notebook-model" }
+notebook-settings = { path = "../notebook-settings" }
 notebook-store = { path = "../notebook-store" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
 notebook-sync = { path = "../notebook-sync" }

@@ -1,3 +1,12 @@
+use notebook_model::SettingValue;
+
+use crate::declared::{
+    APPEARANCE_MODE, BLOCK_SPACING, FIRST_LINE_INDENT, FONT, FONT_WEIGHT, LINE_HEIGHT,
+    LIST_ITEM_SPACING, NOTE_DATE_FORMAT, NOTE_DATE_OPACITY, NOTE_DATE_SHOWN, NOTE_DATE_SIZE,
+    NOTE_DATE_SPACE_BELOW, NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Setting,
+    TEXT_SIZE, TEXT_WIDTH,
+};
+
 /// Whether the app follows the system's look or is always light or dark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AppearanceMode {
@@ -71,6 +80,44 @@ pub struct SettingsInEffect {
     pub note_date_space_below: u8,
 }
 
+impl SettingsInEffect {
+    /// The value of one setting as it would be stored, a choice by its stored name, or `None` for a setting that is
+    /// none of the Appearance panel's.
+    #[must_use]
+    pub fn value(&self, setting: &Setting) -> Option<SettingValue> {
+        let number = |value: u32| SettingValue::Number(i64::from(value));
+        let text = |value: &str| SettingValue::Text(value.to_owned());
+        let mode = stored_name(&APPEARANCE_MODE_CHOICES, self.appearance_mode);
+        let font = stored_name(&FONT_CHOICES, self.font);
+        let note_date_shown = stored_name(&NOTE_DATE_SHOWN_CHOICES, self.note_date_shown);
+        [
+            (&APPEARANCE_MODE, text(mode)),
+            (&FONT, text(font)),
+            (&FONT_WEIGHT, number(self.font_weight.into())),
+            (&TEXT_SIZE, number(self.text_size.into())),
+            (&LINE_HEIGHT, number(self.line_height)),
+            (&TEXT_WIDTH, number(self.text_width)),
+            (&BLOCK_SPACING, number(self.block_spacing)),
+            (&FIRST_LINE_INDENT, number(self.first_line_indent)),
+            (&LIST_ITEM_SPACING, number(self.list_item_spacing)),
+            (&NOTE_SPACING, number(self.note_spacing)),
+            (&NOTE_SEPARATOR_OPACITY, number(self.note_separator_opacity)),
+            (&NOTE_SEPARATOR_WIDTH, number(self.note_separator_width)),
+            (&NOTE_DATE_SHOWN, text(note_date_shown)),
+            (&NOTE_DATE_FORMAT, text(&self.note_date_format)),
+            (&NOTE_DATE_OPACITY, number(self.note_date_opacity)),
+            (&NOTE_DATE_SIZE, number(self.note_date_size)),
+            (
+                &NOTE_DATE_SPACE_BELOW,
+                number(self.note_date_space_below.into()),
+            ),
+        ]
+        .into_iter()
+        .find(|(named, _)| named.name() == setting.name())
+        .map(|(_, value)| value)
+    }
+}
+
 /// The appearance mode's choices by their stored names, the first its default.
 pub const APPEARANCE_MODE_CHOICES: [(&str, AppearanceMode); 3] = [
     ("system", AppearanceMode::System),
@@ -111,4 +158,14 @@ pub fn choice_named<T: Copy, const N: usize>(choices: &[(&str, T); N], stored_na
         .iter()
         .find(|(name, _)| *name == stored_name)
         .map_or(choices[0].1, |&(_, choice)| choice)
+}
+
+fn stored_name<T: Copy + PartialEq, const N: usize>(
+    choices: &[(&'static str, T); N],
+    choice: T,
+) -> &'static str {
+    choices
+        .iter()
+        .find(|(_, named)| *named == choice)
+        .map_or(choices[0].0, |(name, _)| *name)
 }
