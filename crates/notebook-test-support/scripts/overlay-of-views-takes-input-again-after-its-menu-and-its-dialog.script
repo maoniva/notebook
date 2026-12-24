@@ -1,7 +1,7 @@
-# One opening of an overlay of several views takes every input in turn: a press and the mouse over its buttons, a scroll,
-# typing in its field, Tab to each of its views, and its menu and its dialog, each opened by a press and shut by Escape
-# alone. After the menu and after the dialog the overlay takes presses, scrolls and typing as it did before, and closed,
-# it gives the text input back to the page's field, which had it before the overlay opened.
+# One opening of an overlay of several views takes the mouse over its buttons, a press, a scroll, typing in its field and
+# Tab to each of its views. Its menu and its dialog are each opened by a press and shut by Escape alone, and after each
+# the overlay takes the mouse, presses, scrolls and typing as it did before. Closed, it gives the text input back to the
+# page's field, which had it before the overlay opened.
 controls overlay
 host linux desktop
 app area 400 by 480
@@ -17,6 +17,9 @@ expect focus on text field "Page Word"
 move pointer to button "First"
 refresh
 expect text "Over First" is plain
+move pointer to text field "Word"
+refresh
+expect text "Over Nothing" is plain
 click button "Second"
 expect handled
 refresh
@@ -52,6 +55,12 @@ expect no menu "Fruit"
 expect focus on text field "Word"
 wait 300 ms
 refresh
+move pointer to button "First"
+refresh
+expect text "Over First" is plain
+move pointer to text field "Word"
+refresh
+expect text "Over Nothing" is plain
 click button "First"
 expect handled
 refresh
@@ -74,6 +83,12 @@ expect no dialog "Rename Fruit"
 expect focus on text field "Word"
 wait 300 ms
 refresh
+move pointer to button "Second"
+refresh
+expect text "Over Second" is plain
+move pointer to text field "Word"
+refresh
+expect text "Over Nothing" is plain
 click button "Second"
 expect handled
 refresh
