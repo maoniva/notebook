@@ -83,20 +83,16 @@ impl NotebookShell {
         self.loaded_blocks_revision_of_laid_out_run == Some(self.library.loaded_blocks_revision())
     }
 
-    fn every_loaded_block_is_laid_out(&self) -> bool {
-        self.library
-            .loaded_blocks()
-            .iter()
-            .all(|note_block| self.layouts.contains_key(&note_block.block.id()))
-    }
-
     pub(super) fn lay_out_loaded_blocks_missing_from_the_laid_out_run(&mut self) {
         let Some(state) = &self.host_state else {
             return;
         };
-        if self.view.is_none()
-            || (self.view_holds_the_loaded_blocks() && self.every_loaded_block_is_laid_out())
-        {
+        let Some(view) = &self.view else {
+            return;
+        };
+        let laid_out_run_holds_every_loaded_block = self.view_holds_the_loaded_blocks()
+            && view.laid_out_blocks().len() == self.library.loaded_blocks().len();
+        if laid_out_run_holds_every_loaded_block {
             return;
         }
         self.lay_out_run_of_every_loaded_block(self.text_layout_environment(state));
