@@ -51,16 +51,20 @@ pub fn press_with_control(host: &mut TestHost<NotebookApp>, key: &str) {
     }
 }
 
+pub fn send_mouse(host: &mut TestHost<NotebookApp>, phase: PointerPhase, position: Point) {
+    host.send_pointer(PointerEvent {
+        pointer: PointerId(0),
+        kind: PointerKind::Mouse,
+        phase,
+        position,
+        button: (phase != PointerPhase::Move).then_some(PointerButton::Primary),
+        modifiers: Modifiers::NONE,
+    });
+}
+
 pub fn click_at(host: &mut TestHost<NotebookApp>, position: Point) {
     for phase in [PointerPhase::Down, PointerPhase::Up] {
-        host.send_pointer(PointerEvent {
-            pointer: PointerId(0),
-            kind: PointerKind::Mouse,
-            phase,
-            position,
-            button: Some(PointerButton::Primary),
-            modifiers: Modifiers::NONE,
-        });
+        send_mouse(host, phase, position);
     }
 }
 

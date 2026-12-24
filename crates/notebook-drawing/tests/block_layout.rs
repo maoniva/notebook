@@ -215,8 +215,8 @@ fn an_item_has_the_space_between_list_items_below_it_while_another_follows_it() 
     assert_eq!(layout.height(), 26);
 
     layout.set_item_follows(false);
-    assert_eq!(layout.height(), 26 + 26);
-    assert_eq!(laid_out_apart(&bullet, false).height(), 26 + 26);
+    assert_eq!(layout.height(), 52);
+    assert_eq!(laid_out_apart(&bullet, false).height(), 52);
 }
 
 #[test]

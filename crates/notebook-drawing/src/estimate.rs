@@ -18,7 +18,8 @@ pub struct NoteContents {
 ///
 /// It counts a body line for each block and for each width of text, taking a character to be half the text size
 /// wide, and the space below each block; then for each heading, how much taller its one line and its spacing are
-/// than a body block's.
+/// than a body block's. Every block counts the paragraph spacing, list items among them, and the first line indent is
+/// left out.
 #[must_use]
 pub fn estimated_note_height(contents: NoteContents, environment: TextLayoutEnvironment) -> u32 {
     let text_size = environment.type_settings.text_size;

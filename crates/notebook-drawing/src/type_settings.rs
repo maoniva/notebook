@@ -42,17 +42,25 @@ impl TypeSettings {
     /// heights a library saved before there were such settings.
     #[must_use]
     pub fn fingerprint(self, layout_fingerprint: [u8; 8]) -> [u8; 8] {
-        if self == Self::at_text_size(self.text_size) {
+        let Self {
+            text_size,
+            line_height,
+            weight,
+            block_spacing,
+            list_item_spacing,
+            first_line_indent,
+        } = self;
+        if self == Self::at_text_size(text_size) {
             return layout_fingerprint;
         }
         fingerprint_with(
             layout_fingerprint,
             &[
-                self.line_height,
-                u32::from(self.weight),
-                self.block_spacing,
-                self.list_item_spacing,
-                self.first_line_indent,
+                line_height,
+                u32::from(weight),
+                block_spacing,
+                list_item_spacing,
+                first_line_indent,
             ],
         )
     }

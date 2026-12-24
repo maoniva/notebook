@@ -1,4 +1,5 @@
-//! Turns blocks into display lists, with the notebook view's theme and typography, and estimated note heights.
+//! Turns blocks into display lists, with the notebook view's theme and typography, and estimated note heights. It
+//! owns the text layout environment, with the type settings a typography is made from.
 //!
 //! [`lay_out_block`] lays a block out in a text layout environment, and [`draw_viewport`] draws what a
 //! [`NotebookView`](notebook_view::NotebookView)'s viewport shows: the blocks at their block tops and the note

@@ -3,11 +3,10 @@ use interface_kit::{
     ChoiceSegment, View, choice, form, form_group, form_row, form_row_across, shown_when,
 };
 use notebook_model::SettingValue;
-use notebook_settings::{
-    APPEARANCE_MODE, APPEARANCE_MODE_CHOICES, AppearanceMode, FONT_WEIGHT, SettingsInEffect,
-};
-use reactive_values::{Derived, Readable, ValueData, derived};
+use notebook_settings::{APPEARANCE_MODE, APPEARANCE_MODE_CHOICES, AppearanceMode, FONT_WEIGHT};
+use reactive_values::{Readable, derived};
 
+use crate::library_value::library_value;
 use crate::reset_appearance::reset_appearance;
 use crate::setting_sliders::{
     block_spacing_slider, first_line_indent_slider, line_height_slider, list_item_spacing_slider,
@@ -45,22 +44,6 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
         ),
         form_row_across(reset_appearance(props)),
     ))
-}
-
-pub fn library_value<T: Copy + PartialEq + ValueData + 'static>(
-    props: SettingsPaneProps,
-    name: &'static str,
-    before_they_are_read: T,
-    value: fn(&SettingsInEffect) -> T,
-) -> Derived<T> {
-    let settings = props.settings;
-    derived(name, move || {
-        settings.with(|settings| {
-            settings
-                .as_ref()
-                .map_or(before_they_are_read, |settings| value(&settings.library))
-        })
-    })
 }
 
 fn mode_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {

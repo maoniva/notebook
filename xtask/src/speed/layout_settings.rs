@@ -19,7 +19,7 @@ pub const MEASUREMENT: Measurement = Measurement {
 const SETTINGS: [&str; 6] = [
     "weight",
     "line height",
-    "note width",
+    "text width",
     "paragraph spacing",
     "first line indent",
     "list item spacing",

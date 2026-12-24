@@ -279,7 +279,7 @@ impl OpenLibrary {
         (has_before || note_starts_loaded) && (has_after || note_ends_loaded)
     }
 
-    fn note_is_loaded_whole(&self, note: NoteId, loaded_of_note: usize) -> bool {
+    pub(crate) fn note_is_loaded_whole(&self, note: NoteId, loaded_of_note: usize) -> bool {
         self.notebook()
             .and_then(|notebook| notebook.notes.iter().find(|summary| summary.id == note))
             .is_some_and(|summary| {

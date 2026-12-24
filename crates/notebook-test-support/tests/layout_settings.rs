@@ -21,7 +21,7 @@ fn each_layout_setting_is_changed_20_times() {
     };
     assert_eq!(changes_of("weight"), 20);
     assert_eq!(changes_of("line height"), 20);
-    assert_eq!(changes_of("note width"), 20);
+    assert_eq!(changes_of("text width"), 20);
     assert_eq!(changes_of("paragraph spacing"), 20);
     assert_eq!(changes_of("first line indent"), 20);
     assert_eq!(changes_of("list item spacing"), 20);

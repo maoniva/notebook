@@ -1,5 +1,6 @@
 //! The values that make up what a person writes: ids, order keys, blocks, spans, text offsets, text positions,
-//! selections and fragments, the note preview that stands for a note, the note order, and what a notebook may be
+//! selections and fragments, the list numbering and where a block stands in its list, the note
+//! preview that stands for a note, the note order, and what a notebook may be
 //! named; the summaries the sidebars show of a note, a notebook, a note in Recently Deleted and a search hit; the time
 //! zone a person is in, with the words a date is written in there; and the plain values of a setting that storage,
 //! the merge and a record share, with the rows of the settings' tables that storage reads and a save writes.

@@ -7,6 +7,7 @@
 //! spacings and the first line indent; and Reset Appearance, which asks first. Whether it is open is the interface model's, and where it lies the kit's panel's.
 
 mod appearance_page;
+mod library_value;
 mod reset_appearance;
 mod setting_sliders;
 mod settings_pane;

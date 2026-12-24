@@ -8,8 +8,11 @@ app area 1400 by 600
 launched at 2026-12-24 09:00:00
 
 refresh
+press keys for select all
+refresh
 expect text column 404 0 592 by 600
 expect block tops 242 302
+expect selection drawn 428 242 544 by 26, 428 268 354.03955 by 26, 428 302 29.268555 by 26
 press keys for appearance
 wait 400 ms
 refresh
@@ -20,18 +23,21 @@ refresh
 expect slider "Note width" reads "800"
 expect text column 276 0 848 by 600
 expect block tops 242 302
+expect selection drawn 300 242 800 by 26, 300 268 122.53076 by 26, 300 302 29.268555 by 26
 
 move pointer to 1000 300
 refresh
 expect slider "Note width" reads "400"
 expect text column 476 0 448 by 600
 expect block tops 232 318
+expect selection drawn 500 232 400 by 26, 500 258 400 by 26, 500 284 186.28906 by 26, 500 318 29.268555 by 26
 
 move pointer to 1390 300
 refresh
 expect slider "Note width" reads "1200"
 expect text column 76 0 1248 by 600
 expect block tops 252 286
+expect selection drawn 100 252 895.3086 by 26, 100 286 29.268555 by 26
 release at 1390 300
 expect library setting text_width 1200
 wait 1000 ms

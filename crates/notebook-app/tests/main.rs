@@ -15,6 +15,7 @@ mod menu_bar;
 mod part_timing;
 mod program_words;
 mod selection;
+mod setting_defaults;
 mod sidebar_edges;
 mod stamping;
 mod starter_library;

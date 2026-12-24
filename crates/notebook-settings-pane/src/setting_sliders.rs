@@ -6,7 +6,7 @@ use notebook_settings::{
 };
 use reactive_values::Readable;
 
-use crate::appearance_page::library_value;
+use crate::library_value::library_value;
 use crate::settings_pane::{SettingsPaneAction, SettingsPaneProps};
 
 struct SettingSlider<A> {

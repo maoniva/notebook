@@ -1,7 +1,7 @@
 //! Times a change of each setting the notes are laid out at, in a library file as the desktop program shows it in a
 //! 1200 by 900 window with the settings pane open: `measure-layout-settings <library-file>`.
 //!
-//! It changes the weight, the line height, the note width, the spacings and the first line indent 20 times each through
+//! It changes the weight, the line height, the text width, the spacings and the first line indent 20 times each through
 //! the settings pane, and writes `change layout setting <setting>: ms=..` to standard output for each change: the
 //! app's part on the test host, from the pointer's event to the end of the frame that lays the notes out at the value.
 

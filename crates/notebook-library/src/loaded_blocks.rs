@@ -39,8 +39,19 @@ impl OpenLibrary {
         list_places(
             &self.loaded_blocks,
             self.list_numbering_before_loaded.clone(),
-            !self.reaches_start(),
+            !self.reaches_start() && !self.first_loaded_note_is_whole(),
         )
+    }
+
+    fn first_loaded_note_is_whole(&self) -> bool {
+        self.loaded_blocks.first().is_some_and(|first| {
+            let loaded_of_note = self
+                .loaded_blocks
+                .iter()
+                .take_while(|note_block| note_block.note == first.note)
+                .count();
+            self.note_is_loaded_whole(first.note, loaded_of_note)
+        })
     }
 
     /// The loaded blocks, next to each other in notebook order.

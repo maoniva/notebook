@@ -17,6 +17,14 @@ press keys for appearance
 wait 400 ms
 refresh
 
+press slider "First line indent"
+move pointer to 990 300
+release at 990 300
+refresh
+expect slider "First line indent" reads "10.0"
+expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
+expect block tops 3060 3250 3336 3422 3586 3646
+
 click segment "Light" in group "Weight"
 refresh
 expect setting font_weight 300
@@ -42,13 +50,6 @@ press slider "Paragraph spacing"
 release on slider "Paragraph spacing"
 refresh
 expect slider "Paragraph spacing" reads "0.5"
-expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
-expect block tops 3972 4251 4380 4509 4764 4839
-
-press slider "First line indent"
-release on slider "First line indent"
-refresh
-expect slider "First line indent" reads "5.0"
 expect viewport anchor at note 3 block 3, -137 pixels below the viewport top
 expect block tops 3972 4251 4380 4509 4764 4839
 

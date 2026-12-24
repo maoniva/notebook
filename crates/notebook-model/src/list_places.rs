@@ -30,6 +30,7 @@ pub fn list_places(
             item_follows: false,
         })
         .collect();
+    let mut in_list = Vec::with_capacity(blocks.len());
     let mut items_open_at = [starts_inside_note; INDENT_COUNT];
     for (index, note_block) in blocks.iter().enumerate() {
         if index > 0 && blocks[index - 1].note != note_block.note {
@@ -39,17 +40,15 @@ pub fn list_places(
         let is_item = note_block.block.kind().is_list_item();
         items_open_at[indent..].fill(false);
         items_open_at[indent] = is_item;
-        places[index].item_follows = is_item || items_open_at[..indent].contains(&true);
+        in_list.push(is_item || items_open_at[..indent].contains(&true));
     }
     let mut item_ahead = false;
     for index in (0..blocks.len()).rev() {
         let is_last_of_note = blocks
             .get(index + 1)
             .is_none_or(|next| next.note != blocks[index].note);
-        let in_list = places[index].item_follows;
-        places[index].item_follows = in_list && item_ahead && !is_last_of_note;
-        item_ahead =
-            blocks[index].block.kind().is_list_item() || (in_list && places[index].item_follows);
+        places[index].item_follows = in_list[index] && item_ahead && !is_last_of_note;
+        item_ahead = blocks[index].block.kind().is_list_item() || places[index].item_follows;
     }
     places
 }

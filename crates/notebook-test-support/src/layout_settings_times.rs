@@ -3,14 +3,14 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use geometry::{Point, Rect};
-use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
+use host_contract::PointerPhase;
 use host_test::TestHost;
 use interface_kit::Role;
 use notebook_app::NotebookApp;
 
 use crate::generated_library::refuse_protected_data_folder;
 use crate::timing_host::{
-    FRAME_INTERVAL, click_at, control_rect, open_app, press_with_control, settle,
+    FRAME_INTERVAL, click_at, control_rect, open_app, press_with_control, send_mouse, settle,
 };
 
 const CHANGES_OF_EACH_SETTING: u32 = 20;
@@ -18,7 +18,7 @@ const SETTINGS_PANE_KEY: &str = ",";
 const RANDOM_SEED: u64 = 201;
 const SLIDERS: [(&str, &str); 5] = [
     ("line height", "Line height"),
-    ("note width", "Note width"),
+    ("text width", "Note width"),
     ("paragraph spacing", "Paragraph spacing"),
     ("first line indent", "First line indent"),
     ("list item spacing", "List item spacing"),
@@ -101,15 +101,4 @@ const fn along(rect: Rect, share: f32) -> Point {
         rect.size.width.mul_add(share, rect.origin.x),
         rect.size.height.mul_add(0.5, rect.origin.y),
     )
-}
-
-fn send_mouse(host: &mut TestHost<NotebookApp>, phase: PointerPhase, position: Point) {
-    host.send_pointer(PointerEvent {
-        pointer: PointerId(0),
-        kind: PointerKind::Mouse,
-        phase,
-        position,
-        button: (phase != PointerPhase::Move).then_some(PointerButton::Primary),
-        modifiers: Modifiers::NONE,
-    });
 }

@@ -121,12 +121,18 @@ impl NotebookShell {
                 }
                 Entry::Vacant(_) if laying_out == LayingOut::OnlyBlocksLaidOut => {}
                 entry => {
-                    entry.insert_entry(lay_out_block(
-                        &mut self.fonts,
-                        block,
-                        list_place,
-                        environment,
-                    ));
+                    let height_before = match &entry {
+                        Entry::Occupied(laid_out) => Some(i64::from(laid_out.get().height())),
+                        Entry::Vacant(_) => None,
+                    };
+                    let layout = lay_out_block(&mut self.fonts, block, list_place, environment);
+                    let height = i64::from(layout.height());
+                    entry.insert_entry(layout);
+                    if let Some(height_before) = height_before
+                        && height != height_before
+                    {
+                        height_changes.push((note_block.note, height - height_before));
+                    }
                 }
             }
         }
