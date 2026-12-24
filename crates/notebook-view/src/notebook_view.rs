@@ -63,6 +63,7 @@ pub struct LaidOutRun {
 pub struct NotebookView {
     pub(crate) notes: Vec<NoteEntry>,
     margins: NoteViewMargins,
+    pub(crate) note_date_height: u32,
     viewport_height: u32,
     room_below_last_note: u32,
     pub(crate) run: LaidOutRun,
@@ -87,6 +88,7 @@ impl NotebookView {
         let mut view = Self {
             notes,
             margins,
+            note_date_height: 0,
             viewport_height,
             room_below_last_note: 0,
             run: LaidOutRun::default(),
@@ -158,7 +160,7 @@ impl NotebookView {
             id: note,
             block_count: 0,
             exact_height: None,
-            estimated_height: 0,
+            estimated_height: self.note_date_height,
         };
         self.notes.insert(index.min(self.notes.len()), entry);
         self.place_again(Anchoring::KeepWhatIsOnScreen);
@@ -272,7 +274,7 @@ impl NotebookView {
             .placed
             .last_note_view_bottom
             .saturating_sub(u64::from(height));
-        Some(at_the_end.max(last.top + last.note_height))
+        Some(at_the_end.max(last.bottom()))
     }
 
     /// The notes, in notebook order, with every exact note height known so far.
@@ -297,11 +299,14 @@ impl NotebookView {
     }
 
     /// The viewport offset that goes to `note`: its note view's top, or less where its top margin is shorter than the
-    /// `covered_top` pixels at the top of the viewport, so that its first block lies just below them. `None` when the view
-    /// holds no such note.
+    /// `covered_top` pixels at the top of the viewport, so that its note date, or its first block when no note date shows,
+    /// lies just below them. `None` when the view holds no such note.
     #[must_use]
     pub fn viewport_offset_at_note(&self, note: NoteId, covered_top: u32) -> Option<u64> {
-        let clear = (self.placed.note_content(note)?.top).saturating_sub(u64::from(covered_top));
+        let content = self.placed.note_content(note)?;
+        let clear = content
+            .note_date_top()
+            .saturating_sub(u64::from(covered_top));
         Some(self.note_view_top(note)?.min(clear))
     }
 
@@ -377,6 +382,7 @@ impl NotebookView {
             run_place: self.run_place,
             held: &self.held_margins,
             margins: self.margins,
+            note_date_height: self.note_date_height,
             viewport_height: self.viewport_height,
             room_below_last_note: self.room_below_last_note,
         }

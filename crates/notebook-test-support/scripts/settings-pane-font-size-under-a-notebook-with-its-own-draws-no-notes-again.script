@@ -4,7 +4,7 @@ notebook "Journal"
 note
   body ""
 host linux desktop
-app area 700 by 600
+app area 700 by 800
 launched at 2026-12-24 09:00:00
 setting text_size of notebook "Journal" 24
 

@@ -1,14 +1,15 @@
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    DrawnViewport, ViewportContents, draw_caret, draw_composing_underlines,
+    DrawnViewport, NoteDateLayout, ViewportContents, draw_caret, draw_composing_underlines,
     draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
-use notebook_model::BlockId;
+use notebook_model::{BlockId, NoteId};
 use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
@@ -24,6 +25,7 @@ pub(super) struct NotebookViewDrawing {
     items: DisplayList,
     number: u64,
     due: bool,
+    pub(super) note_dates: HashMap<NoteId, NoteDateLayout>,
 }
 
 impl NotebookViewDrawing {
@@ -132,6 +134,7 @@ impl NotebookShell {
         let Some(state) = self.host_state.clone() else {
             return;
         };
+        self.lay_out_note_dates();
         let mut drawn = DisplayList::new();
         self.draw_notebook_view(&state, &mut drawn);
         if self.notebook_view_out_of_sight(&state) {
@@ -194,6 +197,7 @@ impl NotebookShell {
     fn draw_notebook_view(&mut self, state: &HostState, display_list: &mut DisplayList) {
         let time = self.frame_time;
         let picture = self.bounced_picture(state);
+        self.draw_note_dates(picture, display_list);
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
         let contents = self.viewport_contents(&moved);

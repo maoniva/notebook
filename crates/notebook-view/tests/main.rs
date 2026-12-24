@@ -2,6 +2,7 @@
 
 mod block_tops;
 mod far_places;
+mod note_dates;
 mod note_order;
 mod note_spacing;
 mod note_view_margins;

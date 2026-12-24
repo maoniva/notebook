@@ -8,6 +8,7 @@ mod emoji_sizing;
 mod fingerprint;
 mod fonts;
 mod moving;
+mod one_line;
 mod paragraph;
 mod selection;
 mod style;

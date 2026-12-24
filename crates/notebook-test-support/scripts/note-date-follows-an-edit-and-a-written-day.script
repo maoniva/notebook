@@ -1,0 +1,40 @@
+# Edited reads the day of the last edit, so an edit today of a note edited yesterday changes it with the next frame.
+# Written reads the written day, or the day the note was made, and follows a written day set from the info sidebar.
+note modified at 2026-01-05 12:00:00
+  body "Milk"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch closed
+setting note_date_shown "modified"
+
+refresh
+expect drawn note dates "January 5, 2026" at 328 325
+type "y"
+refresh
+expect drawn note dates "January 6, 2026" at 328 325
+
+press keys for appearance
+wait 400 ms
+refresh
+click segment "Written" in group "Show"
+press key escape
+wait 400 ms
+refresh
+expect drawn note dates "January 1, 2026" at 328 325
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+move pointer to menu button "Note Actions" in group "Note Dates"
+click menu button "Note Actions" in group "Note Dates"
+refresh
+click menu item "Set Written Date"
+refresh
+click day "3 January 2026"
+click button "Set"
+refresh
+expect drawn note dates "January 3, 2026" at 328 325
+expect saves saved, saved
+wait 1000 ms
+refresh

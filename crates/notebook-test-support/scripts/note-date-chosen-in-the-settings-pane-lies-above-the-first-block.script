@@ -1,0 +1,108 @@
+# The settings pane's group Note date: Show chooses which date lies above a note's first block, Written its written day
+# and Edited the day it was last changed, and the rows for its look show only while a date does. The date is a line of
+# body text in the ink at 0.6 at first, 26 pixels tall, with one line below it. Its size goes on to a large heading's, 26
+# pixels on a line of 34, and Space below goes from 0 to 3 lines. Its height is part of the note's, whose margins share
+# the room the note leaves.
+note written 2025-12-20 modified at 2026-12-23 08:00:00
+  body "Milk"
+host linux desktop
+app area 1000 by 900
+launched at 2026-12-24 09:00:00
+
+refresh
+expect no drawn note dates
+expect block tops 386
+press keys for appearance
+wait 400 ms
+refresh
+expect segment "None" in group "Show" is on
+expect no slider "Opacity"
+expect no slider "Size"
+expect no group "Space below"
+
+click segment "Written" in group "Show"
+refresh
+expect library setting note_date_shown "written"
+expect drawn note dates "December 20, 2025" at 228 365
+expect drawn in 228 365 150 by 26 text #37342c99 229.49 371.47 157.57 by 15.51 "Inter Regular" size 17 baseline 384
+expect block tops 417
+expect slider "Opacity" reads "0.6"
+expect slider "Size" reads "0%"
+expect segment "1" in group "Space below" is on
+
+click segment "0" in group "Space below"
+refresh
+expect drawn note dates "December 20, 2025" at 228 376
+expect drawn in 228 376 150 by 26 text #37342c99 229.49 382.47 157.57 by 15.51 "Inter Regular" size 17 baseline 395
+expect block tops 402
+click segment "2" in group "Space below"
+refresh
+expect drawn note dates "December 20, 2025" at 228 355
+expect drawn in 228 355 150 by 26 text #37342c99 229.49 361.47 157.57 by 15.51 "Inter Regular" size 17 baseline 374
+expect block tops 433
+click segment "3" in group "Space below"
+refresh
+expect drawn note dates "December 20, 2025" at 228 344
+expect drawn in 228 344 150 by 26 text #37342c99 229.49 350.47 157.57 by 15.51 "Inter Regular" size 17 baseline 363
+expect block tops 448
+click segment "1" in group "Space below"
+refresh
+expect block tops 417
+
+click segment "Edited" in group "Show"
+refresh
+expect library setting note_date_shown "modified"
+expect drawn note dates "December 23, 2026" at 228 365
+expect drawn in 228 365 150 by 26 text #37342c99 229.49 371.47 157.86 by 15.51 "Inter Regular" size 17 baseline 384
+expect block tops 417
+
+click segment "0" in group "Space below"
+refresh
+expect library setting note_date_space_below 0
+expect drawn note dates "December 23, 2026" at 228 376
+expect drawn in 228 376 150 by 26 text #37342c99 229.49 382.47 157.86 by 15.51 "Inter Regular" size 17 baseline 395
+expect block tops 402
+click segment "2" in group "Space below"
+refresh
+expect drawn note dates "December 23, 2026" at 228 355
+expect drawn in 228 355 150 by 26 text #37342c99 229.49 361.47 157.86 by 15.51 "Inter Regular" size 17 baseline 374
+expect block tops 433
+click segment "3" in group "Space below"
+refresh
+expect drawn note dates "December 23, 2026" at 228 344
+expect drawn in 228 344 150 by 26 text #37342c99 229.49 350.47 157.86 by 15.51 "Inter Regular" size 17 baseline 363
+expect block tops 448
+
+press slider "Size"
+release on slider "Size"
+refresh
+expect slider "Size" reads "50%"
+expect drawn note dates "December 23, 2026" at 228 343
+expect drawn in 228 343 150 by 30 text #37342c99 229.93 349.78 204.28 by 20.08 "Inter Regular" size 22 baseline 366
+expect block tops 451
+wait 1000 ms
+refresh
+press slider "Size"
+move pointer to 990 300
+release at 990 300
+refresh
+expect slider "Size" reads "100%"
+expect drawn note dates "December 23, 2026" at 228 341
+expect block tops 453
+
+press slider "Opacity"
+move pointer to 990 300
+release at 990 300
+refresh
+expect slider "Opacity" reads "1.0"
+expect drawn note dates "December 23, 2026" at 228 341
+expect drawn in 228 341 150 by 34 text ink 230.29 347.83 241.43 by 23.73 "Inter Regular" size 26 baseline 367
+expect block tops 453
+
+click segment "None" in group "Show"
+refresh
+expect no drawn note dates
+expect block tops 386
+expect no slider "Opacity"
+wait 1000 ms
+refresh

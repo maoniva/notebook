@@ -1,0 +1,36 @@
+# A note height saved with a note date holds it. Launched again, the notebook is as high as it was from the first frame,
+# and
+# launched after the note date was hidden it uses none of those heights.
+library small
+host linux desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+expect notebook height 5705
+repeat 60 times, scroll 300 pixels up, refresh
+expect notebook height 5743
+scroll 99000 pixels down
+wait 1000 ms
+refresh
+close window
+expect window closes
+launch again
+refresh
+expect notebook height 5743
+
+press keys for appearance
+wait 400 ms
+refresh
+scroll 300 pixels down at 500 400
+refresh
+click segment "None" in group "Show"
+wait 1000 ms
+refresh
+expect notebook height 5523
+close window
+expect window closes
+launch again
+refresh
+expect notebook height 5533

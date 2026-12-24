@@ -223,6 +223,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect library setting <name> <value>` | The library's own value of the setting, whatever the current notebook holds; `cleared` when it holds none |
 | `expect synced settings library: <name> <value> at <time>, ...`, `expect synced settings notebook "<name>": ...` | Every synced value the library file holds now of the library or that notebook, read through storage, by the settings' names and then platforms: each its name, `on <platform>` when it is a platform's, its value or `cleared`, and when it changed, always with milliseconds. What is not saved yet is not in the file |
 | `expect no synced settings library`, `expect no synced settings notebook "<name>"` | The library file holds no synced value of it; the notebook may be one the scene made and a step deleted since |
+| `expect drawn note dates "<words>" at <x> <y>, ...` | The note dates the last frame drew, top to bottom: the characters of each and the top left corner of its line in the app area, cut words ending in `…` as drawn; `expect no drawn note dates` when it drew none |
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels at scale 1, one image pixel per pixel, is the stored image `<name>` by the rule under "Stored images"; it fails at a scene's other scale, where the device pixel expectations are the check |
 | `expect drawing again gives the same frame` | The app draws a frame again, as `force frame` does, and it is the same as the frame drawn before it, pixel for pixel: with nothing changed between them, drawing only reads (#97). It compares the two frames' images, on the test host and on the script driver, so a change in the display list that draws the same pixels passes it. |
@@ -293,8 +294,8 @@ A step the app panics on is reported the same way, with the panic's message.
 The expectations of what the last frame drew read the frame the app gave the host (`ScriptHost::last_frame`), not
 the records the app keeps of what it meant to draw. These read the display list, as below: `expect drawn in`,
 `expect block tops`, `expect blocks drawn at`, `expect note … drawn at`, `expect lifted item drawn at`, `expect no
-drift`, `expect list numbers`, `expect caret drawn at`, `expect no caret drawn`, `expect selection drawn` and `expect
-no selection drawn`, `expect found word drawn` and `expect no found word drawn`, `expect focus on <control> drawn`
+drift`, `expect drawn note dates`, `expect list numbers`, `expect caret drawn at`, `expect no caret drawn`, `expect
+selection drawn` and `expect no selection drawn`, `expect found word drawn` and `expect no found word drawn`, `expect focus on <control> drawn`
 and `expect focus on <control> not drawn`, and `expect toolbar at`. `expect frame like`, `expect over the selection
 like` and the device pixel expectations draw it into pixels. `expect blocks drawn` passes when the frame drew a glyph
 run labelled with a block.
@@ -323,6 +324,8 @@ break), whose place is the app's record.
   scrolling and the bounce moved the notes between them, as the app counts the scroll
   (`NotebookApp::drawn_scrolled_distance`); a move of a pixel or more beside them is drift. The viewport offset alone
   would not do, since keeping the viewport anchor changes it without moving what is on screen.
+- `expect drawn note dates` reads the characters of the runs labelled with each note's id, through the font's `cmap`
+  table, and the point they are placed from.
 - `expect list numbers` reads, for each block, the characters of its run left of its text, through the font's `cmap`
   table, and takes the number before a full stop.
 

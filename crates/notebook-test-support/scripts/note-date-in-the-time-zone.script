@@ -1,0 +1,34 @@
+# Edited is the day a note was last changed where the person is: of two notes edited three hours either side of
+# midnight in UTC, both were edited on the 23rd in Tokyo, where the app is launched, and both on the 22nd in New York. The
+# note dates follow the platform's time zone as it changes, with the blocks where they were.
+note modified at 2026-12-22 21:00:00
+  body "Milk"
+note modified at 2026-12-23 03:00:00
+  body "Tea"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+time zone Asia/Tokyo
+setting note_date_shown "modified"
+
+refresh
+expect drawn note dates "December 23, 2026" at 228 245
+expect block tops 898
+time zone America/New_York
+refresh
+expect drawn note dates "December 22, 2026" at 228 245
+expect block tops 898
+time zone UTC
+refresh
+expect drawn note dates "December 23, 2026" at 228 245
+
+scroll 601 pixels up
+wait 1000 ms
+refresh
+expect drawn note dates "December 22, 2026" at 228 245
+time zone Asia/Tokyo
+refresh
+expect drawn note dates "December 23, 2026" at 228 245
+time zone America/New_York
+refresh
+expect drawn note dates "December 22, 2026" at 228 245

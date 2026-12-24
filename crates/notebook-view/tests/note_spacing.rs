@@ -134,3 +134,12 @@ fn going_to_a_note_clears_the_covered_top_where_its_top_margin_is_shorter() {
     assert_eq!(view.viewport_offset_at_note(note(2), 30), Some(109));
     assert_eq!(view.viewport_offset_at_note(note(2), 0), Some(119));
 }
+
+#[test]
+fn going_to_a_note_clears_the_covered_top_for_its_note_date() {
+    let mut view = a_short_note_then_a_tall_one();
+    view.set_note_date_height(52);
+    view.set_note_spacing(spaced(0));
+
+    assert_eq!(view.viewport_offset_at_note(note(2), 30), Some(161));
+}

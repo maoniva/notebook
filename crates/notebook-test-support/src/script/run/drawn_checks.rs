@@ -3,12 +3,13 @@ use geometry::{Point, whole_pixels_at_most};
 use super::{ScriptRun, joined};
 use host_contract::Frame;
 
-use notebook_drawing::{TypeSettings, Typography};
+use notebook_drawing::{TypeSettings, Typography, note_date_label};
 
 use crate::drawn_items::{drawn_items, placed_glyph_runs};
 use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::carets_of;
 use crate::script::drawn_in_steps::themes;
+use crate::script::expectations::ExpectedNoteDate;
 use crate::script::frame_checks::{
     check_actions_applied, check_layer_groups_covering, said_drawn_again,
 };
@@ -188,6 +189,38 @@ impl ScriptRun {
         ))
     }
 
+    pub(super) fn check_note_dates(&self, expected: &[ExpectedNoteDate]) -> Result<(), String> {
+        let Some(frame) = self.host.last_frame() else {
+            return Err(format!(
+                "expected {}, but no frame has been drawn",
+                said_note_dates(expected)
+            ));
+        };
+        let runs = placed_glyph_runs(frame);
+        let drawn: Vec<ExpectedNoteDate> = self
+            .host
+            .app()
+            .notes()
+            .iter()
+            .filter_map(|note| {
+                let label = Some(note_date_label(note.id));
+                let own: Vec<_> = runs.iter().filter(|run| run.label == label).collect();
+                Some(ExpectedNoteDate {
+                    words: own.iter().map(|run| run.characters()).collect(),
+                    at: own.first()?.origin,
+                })
+            })
+            .collect();
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected {}, but the last frame's are {}",
+            said_note_dates(expected),
+            said_note_dates(&drawn)
+        ))
+    }
+
     pub(super) fn check_list_numbers(&self, expected: &[u32]) -> Result<(), String> {
         let shown = |numbers: &[u32]| {
             if numbers.is_empty() {
@@ -212,6 +245,17 @@ impl ScriptRun {
             shown(&drawn)
         ))
     }
+}
+
+fn said_note_dates(note_dates: &[ExpectedNoteDate]) -> String {
+    if note_dates.is_empty() {
+        return "no drawn note dates".to_owned();
+    }
+    let each = note_dates.iter().map(|note_date| {
+        let ExpectedNoteDate { words, at } = note_date;
+        format!("\"{words}\" at {} {}", at.x, at.y)
+    });
+    format!("drawn note dates {}", each.collect::<Vec<_>>().join(", "))
 }
 
 pub(super) fn block_top_of(screen_y: f32, viewport_offset: u64, bounce: i32) -> u64 {

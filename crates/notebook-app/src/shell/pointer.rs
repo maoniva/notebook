@@ -31,6 +31,9 @@ impl NotebookShell {
         if let Some(outcome) = self.list_drag_takes_pointer(&pointer, time) {
             return outcome;
         }
+        if self.presses_a_note_date(pointer.phase, pointer.position) {
+            return EventOutcome::Handled;
+        }
         if let Some(outcome) =
             self.tap_in_margin_takes_pointer(&pointer, toolbar_shown_at_down, time)
         {
@@ -270,7 +273,7 @@ impl NotebookShell {
 
     pub(crate) fn notebook_view_is_bare_at(&self, point: Point) -> bool {
         match self.kind_of_hit_on_notebook_view(point) {
-            HitKind::Background => true,
+            HitKind::Background => !self.a_note_date_lies_at(point),
             HitKind::Text => !self.text_column_spans(point.x),
             HitKind::Control | HitKind::Toolbar => false,
         }

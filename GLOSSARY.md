@@ -264,7 +264,8 @@ The height of a note's blocks as laid out, and of its note date and the space be
 margins.
 
 **Estimated note height**:
-A note height worked out from the note's block count and text bytes, used until the note is laid out.
+A note height worked out from the note's block count and text bytes, and from its note date when one shows, used
+until the note is laid out.
 _Avoid_: Guess
 
 **Notebook height**:

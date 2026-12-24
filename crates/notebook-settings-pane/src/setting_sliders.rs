@@ -1,8 +1,9 @@
 use interface_kit::{SliderAmounts, SliderChange, SliderEvents, View, slider};
 use notebook_model::SettingValue;
 use notebook_settings::{
-    BLOCK_SPACING, FIRST_LINE_INDENT, LINE_HEIGHT, LIST_ITEM_SPACING, NOTE_SEPARATOR_OPACITY,
-    NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Setting, SettingsInEffect, TEXT_SIZE, TEXT_WIDTH,
+    BLOCK_SPACING, FIRST_LINE_INDENT, LINE_HEIGHT, LIST_ITEM_SPACING, NOTE_DATE_OPACITY,
+    NOTE_DATE_SIZE, NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Setting,
+    SettingsInEffect, TEXT_SIZE, TEXT_WIDTH,
 };
 use reactive_values::Readable;
 
@@ -186,6 +187,40 @@ pub fn note_separator_width_slider<A: From<SettingsPaneAction> + 'static>(
             amount: |settings| i64::from(settings.note_separator_width),
             words: percent,
             changed: |change| set_by_slider(&NOTE_SEPARATOR_WIDTH, change),
+        },
+    )
+}
+
+pub fn note_date_opacity_slider<A: From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
+    setting_slider(
+        props,
+        &SettingSlider {
+            setting: &NOTE_DATE_OPACITY,
+            name: "settings pane note date opacity",
+            label: "Opacity",
+            step: 1000,
+            amount: |settings| i64::from(settings.note_date_opacity),
+            words: tenths,
+            changed: |change| set_by_slider(&NOTE_DATE_OPACITY, change),
+        },
+    )
+}
+
+pub fn note_date_size_slider<A: From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
+    setting_slider(
+        props,
+        &SettingSlider {
+            setting: &NOTE_DATE_SIZE,
+            name: "settings pane note date size",
+            label: "Size",
+            step: 100,
+            amount: |settings| i64::from(settings.note_date_size),
+            words: percent,
+            changed: |change| set_by_slider(&NOTE_DATE_SIZE, change),
         },
     )
 }

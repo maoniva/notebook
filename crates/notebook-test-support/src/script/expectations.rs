@@ -21,6 +21,13 @@ pub struct DevicePixelRect {
     pub height: u32,
 }
 
+/// A note date as a script expects it drawn: its words and the top left corner of its line in the app area.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExpectedNoteDate {
+    pub words: String,
+    pub at: Point,
+}
+
 /// An expectation of what the app did.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expectation {
@@ -31,6 +38,7 @@ pub enum Expectation {
     TextSize(u16),
     BlockTops(Vec<u64>),
     ListNumbers(Vec<u32>),
+    NoteDates(Vec<ExpectedNoteDate>),
     FrameLike(String),
     SameFrameDrawnAgain,
     OverSelectionLike(String),
