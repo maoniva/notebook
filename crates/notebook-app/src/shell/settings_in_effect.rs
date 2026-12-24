@@ -240,13 +240,19 @@ impl NotebookShell {
     }
 }
 
-/// The settings in effect that a block's type and spacing are made from.
+/// The settings in effect that a block's type and spacing are made from. A font without every weight is laid out at its
+/// lightest.
 pub const fn type_settings_in(in_effect: &SettingsInEffect) -> TypeSettings {
+    let family = family_of(in_effect.font);
     TypeSettings {
-        family: family_of(in_effect.font),
+        family,
         text_size: in_effect.text_size,
         line_height: in_effect.line_height,
-        weight: in_effect.weight_laid_out(),
+        weight: if in_effect.font.has_every_weight() {
+            in_effect.font_weight
+        } else {
+            *family.weights().start()
+        },
         block_spacing: in_effect.block_spacing,
         list_item_spacing: in_effect.list_item_spacing,
         first_line_indent: in_effect.first_line_indent,

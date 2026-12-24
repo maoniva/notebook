@@ -190,7 +190,6 @@ fn scaled_style(style: ParagraphStyle, scale: f64) -> ParagraphStyle {
         u16::try_from(geometry::whole_pixels_nearest(f64::from(size) * scale)).unwrap_or(size)
     };
     ParagraphStyle {
-        family: style.family,
         font_size: scaled(style.font_size),
         line_height: scaled(style.line_height),
         ..style

@@ -50,11 +50,10 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
 }
 
 fn mode_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
-    let chosen = library_value(props, "settings pane mode", 0, |library| {
+    let chosen = library_value(props, "settings pane mode", Some(0), |library| {
         APPEARANCE_MODE_CHOICES
             .iter()
             .position(|(_, mode)| *mode == library.appearance_mode)
-            .unwrap_or(0)
     });
     let segments = APPEARANCE_MODE_CHOICES.map(|(stored_name, mode)| {
         let (name, words) = match mode {
@@ -100,10 +99,8 @@ fn offered_fonts() -> impl Iterator<Item = OfferedFont> {
 }
 
 fn font_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
-    let chosen = library_value(props, "settings pane font", 0, |library| {
-        offered_fonts()
-            .position(|offered| offered.font == library.font)
-            .unwrap_or_else(|| offered_fonts().count())
+    let chosen = library_value(props, "settings pane font", Some(0), |library| {
+        offered_fonts().position(|offered| offered.font == library.font)
     });
     let segments = offered_fonts()
         .map(|offered| ChoiceSegment {
@@ -136,11 +133,10 @@ fn weight_row<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPane
 fn weight_choice<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
 ) -> View<A> {
-    let chosen = library_value(props, "settings pane weight", 0, |library| {
+    let chosen = library_value(props, "settings pane weight", Some(0), |library| {
         WEIGHTS
             .iter()
             .position(|(weight, _, _)| *weight == library.font_weight)
-            .unwrap_or(0)
     });
     let segments = WEIGHTS.map(|(weight, name, words)| ChoiceSegment {
         name,

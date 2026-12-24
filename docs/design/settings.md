@@ -577,7 +577,8 @@ The stepper, the switch and the swatch of the November note are not built; the p
 - **Which row is which control.** Mode and Show are choices. Font is a choice of Inter, System and EB Garamond on
   every host, as the spec reads: where the host names no font of its own, System is offered and drawn as Inter
   ("The platform's font"). Until #709 the row offers Inter and EB Garamond, and a library whose font is System shows
-  neither chosen. Weight is a choice, shown while the
+  neither chosen. #709 must fit a third segment: "EB Garamond" makes every segment 97 pixels wide under a mouse, so
+  three do not fit beside the label in the panel's 320, and the row would wrap them below it. Weight is a choice, shown while the
   chosen font has all three weights. Format is a menu row, whose Custom shows a text field, a live example and a key
   to the codes (#707). Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where
   the primary pointer is a finger. Opacity, Size, Format and Space below show only while Show is not None.

@@ -303,7 +303,8 @@ impl NotebookApp {
     }
 
     /// Every font the app draws text with, for a host to draw a glyph run of each in a frame it draws before the
-    /// first, so that the graphics card's pipelines for text are ready by then.
+    /// first, so that the graphics card's pipelines for text are ready by then. EB Garamond is among them
+    /// only once a paragraph was laid out in it.
     #[must_use]
     pub fn font_data(&self) -> Vec<::drawing::FontData> {
         self.shell().font_data()

@@ -1719,8 +1719,8 @@ also label it, and the action that chooses it.
   Right send the action of the segment before or after the chosen one. The focus's own keys leave Left and Right to a
   group of segments alone (`KeyboardFocus::handle_key`), and the choice takes them through `on_key_for_kit`, which
   reads the chosen index; at an end it does not take the key that points past it, which goes on up. A press on a
-  segment leaves the focus where it was, as on the bar's segmented control, and an index past the last segment
-  chooses none.
+  segment leaves the focus where it was, as on the bar's segmented control, and with none
+  chosen, which `chosen` says as `None`, Left and Right send nothing.
 - **Described** as a `Group` labelled by the row's label and named by the choice's name, holding its segments as
   `Segment`, the chosen one `On`.
 

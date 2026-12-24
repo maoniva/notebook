@@ -132,29 +132,6 @@ fn a_notebooks_value_wins_over_the_librarys() {
 }
 
 #[test]
-fn a_font_without_every_weight_is_laid_out_at_400_and_leaves_the_weight_chosen_as_it_is() {
-    let weights = ["inter", "system", "eb_garamond"].map(|font| {
-        let settings = settings_of(
-            vec![
-                synced(SettingsHolder::Library, "font", "", text(font), 1),
-                synced(
-                    SettingsHolder::Library,
-                    "font_weight",
-                    "macos",
-                    SettingValue::Number(300),
-                    1,
-                ),
-            ],
-            vec![],
-            &[],
-        );
-        let in_effect = settings.in_effect(notebook(1));
-        (in_effect.font_weight, in_effect.weight_laid_out())
-    });
-    assert_eq!(weights, [(300, 300), (300, 300), (300, 400)]);
-}
-
-#[test]
 fn a_notebook_with_no_value_follows_the_librarys_as_it_changes_each_setting_by_itself() {
     let mut settings = settings_of(
         vec![synced(

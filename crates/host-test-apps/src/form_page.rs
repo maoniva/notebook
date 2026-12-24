@@ -93,6 +93,7 @@ fn nickname_row(field_width: f32) -> View<ControlsAction> {
 const SIZE_WORDS: [&str; 3] = ["Small", "Medium", "Large"];
 
 fn size_choice(size_chosen: Reactive<usize>) -> View<ControlsAction> {
+    let size_chosen = derived("size chosen in the choice", move || Some(size_chosen.get()));
     form_row(
         "Size",
         choice(

@@ -40,6 +40,13 @@ static EB_GARAMOND_STACKS: FontStacks = FontStacks {
     emoji_first: &[EMOJI, EB_GARAMOND, INTER],
 };
 
+const fn font_files(family: FontFamily) -> &'static [&'static [u8]] {
+    match family {
+        FontFamily::Inter => &INTER_FONT_FILES,
+        FontFamily::EbGaramond => &EB_GARAMOND_FONT_FILES,
+    }
+}
+
 const fn font_stacks(family: FontFamily) -> &'static FontStacks {
     match family {
         FontFamily::Inter => &INTER_STACKS,
@@ -71,7 +78,7 @@ pub struct Fonts {
     layout_context: LayoutContext<Highlighted>,
     font_data_by_blob: HashMap<(u64, u32), FontData>,
     emoji_font: Option<EmojiFont>,
-    eb_garamond_is_registered: bool,
+    families_registered: Vec<FontFamily>,
     last_digit_zero_width: Option<(ParagraphStyle, f32)>,
 }
 
@@ -107,10 +114,10 @@ impl Fonts {
             layout_context: LayoutContext::new(),
             font_data_by_blob: HashMap::new(),
             emoji_font: None,
-            eb_garamond_is_registered: false,
+            families_registered: Vec::new(),
             last_digit_zero_width: None,
         };
-        fonts.register(&INTER_FONT_FILES);
+        fonts.register_when_first_asked_for(FontFamily::Inter);
         fonts
     }
 
@@ -132,14 +139,14 @@ impl Fonts {
     }
 
     fn register_when_first_asked_for(&mut self, family: FontFamily) {
-        if family == FontFamily::EbGaramond && !self.eb_garamond_is_registered {
-            self.register(&EB_GARAMOND_FONT_FILES);
-            self.eb_garamond_is_registered = true;
+        if !self.families_registered.contains(&family) {
+            self.register(font_files(family));
+            self.families_registered.push(family);
         }
     }
 
-    /// Every font text is laid out and drawn with, in the order they were added: Inter's, the emoji font when one was
-    /// added, and EB Garamond's once a paragraph asked for them.
+    /// Every font text was laid out with or can be without another being added, in the order they were added: Inter's,
+    /// the emoji font once one is added, and EB Garamond's once a paragraph asks for them.
     #[must_use]
     pub fn font_data(&self) -> Vec<FontData> {
         let mut fonts: Vec<(&(u64, u32), &FontData)> = self.font_data_by_blob.iter().collect();
