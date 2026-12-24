@@ -1,0 +1,18 @@
+# A library whose font another device set to System is drawn in Inter, at the weight chosen, and the settings pane, which
+# does not offer System, shows neither font chosen.
+note
+  body "Milk"
+host linux desktop
+app area 1000 by 600
+launched at 2026-12-24 09:00:00
+setting font "system"
+setting font_weight 300
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect segment "Inter" in group "Font" is plain
+expect segment "EB Garamond" in group "Font" is plain
+expect segment "Light" in group "Weight" is on
+expect drawn in 220 200 200 by 100 fill paper 0 0 1000 by 600, text ink 229.49 272.23 30.85 by 12.77 "Inter Regular" opsz 14 wght 300 size 17 baseline 285 and no others

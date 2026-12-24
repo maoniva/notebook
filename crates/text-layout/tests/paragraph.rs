@@ -1,4 +1,4 @@
-use text_layout::{CaretOffset, Fonts, LineLayout, Paragraph, ParagraphStyle};
+use text_layout::{CaretOffset, FontFamily, Fonts, LineLayout, Paragraph, ParagraphStyle};
 
 const SAMPLE: &str = "Notebook keeps every note in one continuous scroll, so a person can read a whole notebook \
                       from top to bottom without opening anything.";
@@ -6,6 +6,7 @@ const SAMPLE: &str = "Notebook keeps every note in one continuous scroll, so a p
 const NARROW: u16 = 360;
 
 pub const BODY: ParagraphStyle = ParagraphStyle {
+    family: FontFamily::Inter,
     font_size: 17,
     line_height: 26,
     weight: 400,

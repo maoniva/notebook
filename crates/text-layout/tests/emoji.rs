@@ -105,7 +105,7 @@ fn an_emoji_keeps_the_line_height_and_baseline_of_text_without_one() {
 fn an_emoji_font_changes_the_layout_fingerprint() {
     assert_eq!(
         with_emoji_font().layout_fingerprint(),
-        [82, 55, 225, 188, 178, 49, 255, 110]
+        [179, 98, 29, 145, 196, 138, 204, 85]
     );
 }
 

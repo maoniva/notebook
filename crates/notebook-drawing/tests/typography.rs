@@ -1,5 +1,5 @@
 use notebook_drawing::{KindTypography, TypeSettings, Typography};
-use text_layout::ParagraphStyle;
+use text_layout::{FontFamily, ParagraphStyle};
 
 #[test]
 fn the_skeletons_text_size_sets_body_text_at_17_px_on_26_px_lines() {
@@ -9,6 +9,7 @@ fn the_skeletons_text_size_sets_body_text_at_17_px_on_26_px_lines() {
         typography.body,
         KindTypography {
             paragraph: ParagraphStyle {
+                family: FontFamily::Inter,
                 font_size: 17,
                 line_height: 26,
                 weight: 400,
@@ -22,6 +23,7 @@ fn the_skeletons_text_size_sets_body_text_at_17_px_on_26_px_lines() {
         typography.large_heading,
         KindTypography {
             paragraph: ParagraphStyle {
+                family: FontFamily::Inter,
                 font_size: 26,
                 line_height: 34,
                 weight: 650,
@@ -35,6 +37,7 @@ fn the_skeletons_text_size_sets_body_text_at_17_px_on_26_px_lines() {
         typography.small_heading,
         KindTypography {
             paragraph: ParagraphStyle {
+                family: FontFamily::Inter,
                 font_size: 20,
                 line_height: 28,
                 weight: 600,
@@ -249,6 +252,35 @@ fn every_weight_keeps_its_distance_from_body_texts() {
 }
 
 #[test]
+fn every_kind_is_set_in_the_family_chosen_at_weights_it_has() {
+    let typography = Typography::of(TypeSettings {
+        family: FontFamily::EbGaramond,
+        ..TypeSettings::at_text_size(17)
+    });
+    let families_and_weights = [
+        typography.body,
+        typography.large_heading,
+        typography.small_heading,
+    ]
+    .map(|kind| {
+        (
+            kind.paragraph.family,
+            kind.paragraph.weight,
+            kind.paragraph.bold_weight,
+        )
+    });
+
+    assert_eq!(
+        families_and_weights,
+        [
+            (FontFamily::EbGaramond, 400, 700),
+            (FontFamily::EbGaramond, 650, 800),
+            (FontFamily::EbGaramond, 600, 800),
+        ]
+    );
+}
+
+#[test]
 fn a_fingerprint_is_left_as_it_is_at_the_defaults_and_differs_for_each_setting_changed() {
     let fonts = *b"measured";
     let defaults = TypeSettings::at_text_size(17);
@@ -256,6 +288,10 @@ fn a_fingerprint_is_left_as_it_is_at_the_defaults_and_differs_for_each_setting_c
     assert_eq!(TypeSettings::at_text_size(32).fingerprint(fonts), fonts);
 
     let changed = [
+        TypeSettings {
+            family: FontFamily::EbGaramond,
+            ..defaults
+        },
         TypeSettings {
             line_height: 10_000,
             ..defaults
@@ -284,5 +320,5 @@ fn a_fingerprint_is_left_as_it_is_at_the_defaults_and_differs_for_each_setting_c
     fingerprints.push(fonts);
     fingerprints.sort_unstable();
     fingerprints.dedup();
-    assert_eq!(fingerprints.len(), 6);
+    assert_eq!(fingerprints.len(), 7);
 }

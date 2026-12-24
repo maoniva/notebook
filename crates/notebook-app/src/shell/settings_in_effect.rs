@@ -5,11 +5,12 @@ use notebook_drawing::{DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, TypeSettings, Typo
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
 use notebook_settings::{
-    AppearanceMode, Setting, SettingChange, SettingsDeviceFacts, SettingsHolder, SettingsInEffect,
-    SettingsPlatform,
+    AppearanceMode, Font, Setting, SettingChange, SettingsDeviceFacts, SettingsHolder,
+    SettingsInEffect, SettingsPlatform,
 };
 use notebook_settings_pane::{SettingsPaneAction, ShownSettings};
 use notebook_view::ViewportAnchor;
+use text_layout::FontFamily;
 
 use super::NotebookShell;
 
@@ -242,11 +243,19 @@ impl NotebookShell {
 /// The settings in effect that a block's type and spacing are made from.
 pub const fn type_settings_in(in_effect: &SettingsInEffect) -> TypeSettings {
     TypeSettings {
+        family: family_of(in_effect.font),
         text_size: in_effect.text_size,
         line_height: in_effect.line_height,
-        weight: in_effect.font_weight,
+        weight: in_effect.weight_laid_out(),
         block_spacing: in_effect.block_spacing,
         list_item_spacing: in_effect.list_item_spacing,
         first_line_indent: in_effect.first_line_indent,
+    }
+}
+
+const fn family_of(font: Font) -> FontFamily {
+    match font {
+        Font::Inter | Font::System => FontFamily::Inter,
+        Font::EbGaramond => FontFamily::EbGaramond,
     }
 }

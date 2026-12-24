@@ -1,4 +1,4 @@
-use text_layout::fingerprint_with;
+use text_layout::{FontFamily, fingerprint_with};
 
 /// The line height at which each kind keeps its line height of the 17 px table, in ten-thousandths of the text size.
 pub const DEFAULT_LINE_HEIGHT: u32 = 15294;
@@ -9,6 +9,8 @@ const DEFAULT_SPACING: u32 = 3077;
 /// the person chooses, but for the text width.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TypeSettings {
+    /// The family of the text's fonts.
+    pub family: FontFamily,
     /// The text size, in whole pixels.
     pub text_size: u16,
     /// The line height of body text, in ten-thousandths of the text size. Headings follow in proportion.
@@ -28,6 +30,7 @@ impl TypeSettings {
     #[must_use]
     pub const fn at_text_size(text_size: u16) -> Self {
         Self {
+            family: FontFamily::Inter,
             text_size,
             line_height: DEFAULT_LINE_HEIGHT,
             weight: DEFAULT_WEIGHT,
@@ -38,11 +41,12 @@ impl TypeSettings {
     }
 
     /// `layout_fingerprint` with every setting but the text size mixed in, so that a note height saved at one look is
-    /// never taken for a height at another. At their defaults it is `layout_fingerprint` itself, which keeps the
-    /// heights a library saved before there were such settings.
+    /// never taken for a height at another. At their defaults it is `layout_fingerprint` itself, so that they
+    /// alone take no saved height from a library that stores none of them.
     #[must_use]
     pub fn fingerprint(self, layout_fingerprint: [u8; 8]) -> [u8; 8] {
         let Self {
+            family,
             text_size,
             line_height,
             weight,
@@ -61,8 +65,16 @@ impl TypeSettings {
                 block_spacing,
                 list_item_spacing,
                 first_line_indent,
+                family_number(family),
             ],
         )
+    }
+}
+
+const fn family_number(family: FontFamily) -> u32 {
+    match family {
+        FontFamily::Inter => 0,
+        FontFamily::EbGaramond => 1,
     }
 }
 

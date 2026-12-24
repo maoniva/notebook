@@ -7,6 +7,8 @@ use crate::declared::{
     TEXT_SIZE, TEXT_WIDTH,
 };
 
+const WEIGHT_OF_A_FONT_WITHOUT_EVERY_WEIGHT: u16 = 400;
+
 /// Whether the app follows the system's look or is always light or dark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AppearanceMode {
@@ -27,6 +29,17 @@ pub enum Font {
     System,
     /// EB Garamond, which the app carries.
     EbGaramond,
+}
+
+impl Font {
+    /// Whether the font has every weight `font_weight` offers.
+    #[must_use]
+    pub const fn has_every_weight(self) -> bool {
+        match self {
+            Self::Inter | Self::System => true,
+            Self::EbGaramond => false,
+        }
+    }
 }
 
 /// Which of a note's dates the note date shows, if any.
@@ -81,6 +94,16 @@ pub struct SettingsInEffect {
 }
 
 impl SettingsInEffect {
+    /// The weight body text is laid out at: the one chosen, or 400 in a font without every weight.
+    #[must_use]
+    pub const fn weight_laid_out(&self) -> u16 {
+        if self.font.has_every_weight() {
+            self.font_weight
+        } else {
+            WEIGHT_OF_A_FONT_WITHOUT_EVERY_WEIGHT
+        }
+    }
+
     /// The value of one setting as it would be stored, a choice by its stored name, or `None` for a setting that is
     /// none of the Appearance panel's.
     #[must_use]

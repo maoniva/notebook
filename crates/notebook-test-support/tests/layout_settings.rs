@@ -19,11 +19,12 @@ fn each_layout_setting_is_changed_20_times() {
             .filter(|line| line.starts_with(&start))
             .count()
     };
+    assert_eq!(changes_of("font"), 20);
     assert_eq!(changes_of("weight"), 20);
     assert_eq!(changes_of("line height"), 20);
     assert_eq!(changes_of("text width"), 20);
     assert_eq!(changes_of("paragraph spacing"), 20);
     assert_eq!(changes_of("first line indent"), 20);
     assert_eq!(changes_of("list item spacing"), 20);
-    assert_eq!(written.lines().count(), 120);
+    assert_eq!(written.lines().count(), 140);
 }

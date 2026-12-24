@@ -16,6 +16,10 @@ use crate::timing_host::{
 const CHANGES_OF_EACH_SETTING: u32 = 20;
 const SETTINGS_PANE_KEY: &str = ",";
 const RANDOM_SEED: u64 = 201;
+const CHOICES: [(&str, [&str; 2]); 2] = [
+    ("font", ["EB Garamond", "Inter"]),
+    ("weight", ["Semilight", "Regular"]),
+];
 const SLIDERS: [(&str, &str); 5] = [
     ("line height", "Line height"),
     ("text width", "Note width"),
@@ -27,7 +31,7 @@ const SLIDERS: [(&str, &str); 5] = [
 /// Times a change of each setting the notes are laid out at but the text size, as `measure-layout-settings` does.
 ///
 /// It opens the library file at `library_file` in a 1200 by 900 window of the test host with the settings pane open.
-/// It presses Semilight and Regular in turn, then drags each slider back and forth between a quarter and three quarters
+/// It presses EB Garamond and Inter in turn, and Semilight and Regular, then drags each slider back and forth between a quarter and three quarters
 /// of its way, 20 changes of each setting, writing `change layout setting <setting>: ms=..` for each: the app's part
 /// of the pointer's event and the frame after it, in milliseconds.
 ///
@@ -41,16 +45,14 @@ pub fn time_layout_settings(library_file: PathBuf, out: &mut dyn Write) -> Resul
     settle(&mut host);
     press_with_control(&mut host, SETTINGS_PANE_KEY);
     settle(&mut host);
-    let weights = [
-        control_centre(&host, Role::Segment, "Semilight")?,
-        control_centre(&host, Role::Segment, "Regular")?,
-    ];
-    for weight in weights
-        .iter()
-        .cycle()
-        .take(CHANGES_OF_EACH_SETTING as usize)
-    {
-        time_change(&mut host, "weight", out, |host| click_at(host, *weight))?;
+    for (setting, segments) in CHOICES {
+        let places = [
+            control_centre(&host, Role::Segment, segments[0])?,
+            control_centre(&host, Role::Segment, segments[1])?,
+        ];
+        for place in places.iter().cycle().take(CHANGES_OF_EACH_SETTING as usize) {
+            time_change(&mut host, setting, out, |host| click_at(host, *place))?;
+        }
     }
     for (setting, label) in SLIDERS {
         let slider = control_rect(&host, label, |description| {

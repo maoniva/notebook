@@ -1,7 +1,7 @@
 use drawing::Colour;
 use geometry::whole_pixels_u16;
 use notebook_view::NoteViewMargins;
-use text_layout::{ParagraphStyle, TextColours};
+use text_layout::{FontFamily, ParagraphStyle, TextColours};
 
 use crate::type_settings::{DEFAULT_LINE_HEIGHT, TypeSettings};
 
@@ -202,12 +202,11 @@ pub struct Typography {
 
 const BASE_TEXT_SIZE: u16 = 17;
 const WHOLE_LINE: u64 = 10_000;
-const LIGHTEST_WEIGHT: u16 = 100;
-const HEAVIEST_WEIGHT: u16 = 900;
 
 const BASE: Typography = Typography {
     body: KindTypography {
         paragraph: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 17,
             line_height: 26,
             weight: 400,
@@ -219,6 +218,7 @@ const BASE: Typography = Typography {
     space_between_list_items: 8,
     large_heading: KindTypography {
         paragraph: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 26,
             line_height: 34,
             weight: 650,
@@ -229,6 +229,7 @@ const BASE: Typography = Typography {
     },
     small_heading: KindTypography {
         paragraph: ParagraphStyle {
+            family: FontFamily::Inter,
             font_size: 20,
             line_height: 28,
             weight: 600,
@@ -249,7 +250,8 @@ const BASE: Typography = Typography {
 impl Typography {
     /// The typography of `settings`: every size of the 17 px table scaled by the text size, each line height by the
     /// line height too, and the spaces below body text taken as shares of its line, each rounded once to a whole
-    /// pixel. The space above and below a heading follows the text size alone.
+    /// pixel. The space above and below a heading follows the text size alone. A weight past what the family has is its
+    /// nearest.
     #[must_use]
     pub fn of(settings: TypeSettings) -> Self {
         let scale = |pixels: u16| scaled(pixels, settings, Factor::ONE);
@@ -257,13 +259,15 @@ impl Typography {
             numerator: settings.line_height,
             denominator: DEFAULT_LINE_HEIGHT,
         };
+        let weights = settings.family.weights();
         let weight = |base: u16| {
             (base + settings.weight)
                 .saturating_sub(BASE.body.paragraph.weight)
-                .clamp(LIGHTEST_WEIGHT, HEAVIEST_WEIGHT)
+                .clamp(*weights.start(), *weights.end())
         };
         let kind = |base: KindTypography| KindTypography {
             paragraph: ParagraphStyle {
+                family: settings.family,
                 font_size: scale(base.paragraph.font_size),
                 line_height: scaled(base.paragraph.line_height, settings, line_height),
                 weight: weight(base.paragraph.weight),

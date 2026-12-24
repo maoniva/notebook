@@ -18,4 +18,4 @@ pub use emoji_sizing::EmojiSizing;
 pub use fingerprint::fingerprint_with;
 pub use fonts::Fonts;
 pub use paragraph::{LineLayout, ParagraphLayout};
-pub use style::{Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle};
+pub use style::{FontFamily, Paragraph, ParagraphStyle, StyledRange, TextColours, TextStyle};
