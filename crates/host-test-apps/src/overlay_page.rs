@@ -304,11 +304,11 @@ fn page_words(values: OverlayPageValues) -> [View<ControlsAction>; 5] {
     .map(|(name, words, origin)| page_line(name, words, origin, LINE_WIDTH))
 }
 
-/// The overlay page: a text field of its own, a button "Open Overlay" whose overlay holds a panel of views, a button "Open With Field" whose
-/// overlay holds the same panel with a text field in it, five lines of words, the button of the overlay pressed last,
-/// the one under the mouse, how far the overlay's scroll view has scrolled, where its handle rests and what its text
-/// field holds or how that was finished, and a list of `rows`, marked as `marked` says, under where the overlay's
-/// panel lies.
+/// The overlay page: a text field of its own, a button "Open Overlay" whose overlay holds a panel of views, a button
+/// "Open With Field" whose overlay holds the same panel with a text field in it, five lines of words, the button of the
+/// overlay pressed last, the one under the mouse, how far the overlay's scroll view has scrolled, where its handle
+/// rests and what its text field holds or how that was finished, and a list of `rows`, marked as `marked` says, under
+/// where the overlay's panel lies.
 pub fn overlay_page(
     values: OverlayPageValues,
     rows: Derived<Vec<ListPageRow>>,

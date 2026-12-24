@@ -3,7 +3,7 @@ use std::cell::{RefCell, RefMut};
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, Capitalize, EventOutcome, Haptics, HostEvent, HostEventKind, InputContentType, InputRange,
+    App, Capitalize, EventOutcome, HostEvent, HostEventKind, InputContentType, InputRange,
     ReturnKey, TextCommand, TextInputDocument,
 };
 use interface_kit::{
@@ -16,7 +16,8 @@ use crate::own_text_input::OneWord;
 use crate::support::{NoProps, WHOLE_AREA, click};
 use crate::view_tree::at;
 use crate::view_tree::logged_app::{
-    BUTTON, Logged, Model, Values, focused, log_view, logged, press_key, started, tab,
+    BUTTON, Logged, Model, Values, focused, log_view, logged, press_key, started_with_window_focus,
+    tab,
 };
 
 const FIELD_SIZE: Size = Size::new(100.0, 20.0);
@@ -160,9 +161,7 @@ fn page_with_text_input_under_the_overlay(values: &Values) -> View<Logged> {
 }
 
 fn started_page() -> KitApp<Model, Values, Logged> {
-    let mut app = started(page_with_text_input_under_the_overlay, Haptics::NotPlayed);
-    app.handle_event(at(1, HostEventKind::WindowFocus(true)));
-    app
+    started_with_window_focus(page_with_text_input_under_the_overlay)
 }
 
 fn type_through_the_text_input(app: &mut KitApp<Model, Values, Logged>, text: &str) -> String {
@@ -238,11 +237,7 @@ fn page_under_a_leaf_inside_a_described_view(values: &Values) -> View<Logged> {
 
 #[test]
 fn a_text_command_on_a_focused_view_of_an_overlay_reaches_the_leaf_inside_it() {
-    let mut app = started(
-        page_under_a_leaf_inside_a_described_view,
-        Haptics::NotPlayed,
-    );
-    app.handle_event(at(1, HostEventKind::WindowFocus(true)));
+    let mut app = started_with_window_focus(page_under_a_leaf_inside_a_described_view);
     press_key(&mut app, 10, tab());
 
     let outcome = app.handle_event(at(20, HostEventKind::TextCommand(TextCommand::SelectAll)));

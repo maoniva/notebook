@@ -40,6 +40,7 @@ press at 300 270
 release at 300 270
 refresh
 expect focus on text field "Page Word"
+expect caret rect at 0 answered at 29 235 2 by 18
 type "d"
 refresh
 expect text field "Page Word" reads "acd"
@@ -52,6 +53,7 @@ press key escape
 refresh
 expect no button "First"
 expect focus on text field "Page Word"
+expect caret rect at 0 answered at 29 235 2 by 18
 type "e"
 refresh
 expect text field "Page Word" reads "acde"

@@ -114,10 +114,9 @@ pub struct KitParts<M, V, A> {
 /// main control, and up through the views around it, then to the app's `other_events`; Escape goes to the
 /// focus's own keys only once the views did not take it. An open overlay of views that names its closing action is
 /// closed by the Escape none of its views took, before the views under it are offered it, and an overlay of views that
-/// closes with the focus on one of its views gives the focus back to the control that had the text input before, else to
-/// its opener. Any other Escape, and a focused view
-/// that is gone or disabled, give the focus back to the view marked to have it at the start while that may have it,
-/// else to the main control.
+/// closes with the focus on one of its views gives the focus back to the control that had the text input before, else
+/// to its opener. Any other Escape, and a focused view that is gone or disabled, give the focus back to the view marked
+/// to have it at the start while that may have it, else to the main control.
 ///
 /// While a leaf that holds a text input document has the focus, the kit starts the host's text input with it and
 /// lends the host that document, and stops the text input when the focus leaves it.
@@ -149,7 +148,7 @@ pub struct KitApp<M, V, A> {
     leaf_hold: Option<LeafHold<A>>,
     hovered_leaf: Option<leaf_hover::HoveredLeaf<A>>,
     overlays_mounted: OverlaysMounted,
-    focus_under_overlay: overlay_closing::FocusUnderOverlay,
+    way_into_overlays: overlay_closing::FocusWayIntoOverlays,
     overlay_may_show_focus: Cell<bool>,
     held_press: Option<held_presses::HeldPress>,
     release_press: Option<held_presses::ReleasePress<A>>,
@@ -228,7 +227,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             leaf_hold: None,
             hovered_leaf: None,
             overlays_mounted: OverlaysMounted::default(),
-            focus_under_overlay: overlay_closing::FocusUnderOverlay::default(),
+            way_into_overlays: overlay_closing::FocusWayIntoOverlays::default(),
             overlay_may_show_focus: Cell::new(false),
             held_press: None,
             release_press: None,

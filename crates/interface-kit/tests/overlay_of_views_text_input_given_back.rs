@@ -7,7 +7,7 @@ use interface_kit::{
 use crate::leaf_platform_events::PlatformTaker;
 use crate::support::{NoProps, WHOLE_AREA, click, text_input_requests};
 use crate::view_tree::logged_app::{
-    Log, Logged, Model, Values, focused, log_view, press_key, started_with_window_focus,
+    Log, Logged, Model, Values, focused, log_view, press_key, started_with_window_focus, tab,
 };
 use crate::view_tree::sized;
 
@@ -168,4 +168,121 @@ fn a_view_around_a_leaf_with_text_input_of_its_own_has_the_focus_again_once_the_
     assert_eq!(before, vec![ControlId::new("text area", 0)]);
     assert_eq!(in_the_overlay, vec![ControlId::new("overlay field", 0)]);
     assert_eq!(focused(&app), before);
+}
+
+fn is_open(log: &Log, opened: &'static str, closed: &'static str) -> bool {
+    log.holds(&Logged::Pressed(opened))
+        && !log.holds(&Logged::Pressed(closed))
+        && !log.holds(&Logged::Pressed("shut both"))
+}
+
+fn lower_is_open(log: &Log) -> bool {
+    is_open(log, "open lower", "shut lower")
+}
+
+fn upper_is_open(log: &Log) -> bool {
+    is_open(log, "open upper", "shut upper")
+}
+
+fn field_over_button(
+    field_name: &'static str,
+    button_name: &'static str,
+    pressed: &'static str,
+) -> View<Logged> {
+    column((
+        field(field_name),
+        button(button_name)
+            .named(button_name)
+            .style(FIELD)
+            .describe(Role::Button, button_name)
+            .on_press(Logged::Pressed(pressed)),
+    ))
+}
+
+fn lower_overlay(_: NoProps) -> View<Logged> {
+    field_over_button("lower field", "to upper", "open upper").style(WHOLE_AREA)
+}
+
+fn upper_overlay(_: NoProps) -> View<Logged> {
+    field_over_button("upper field", "both", "shut both").style(WHOLE_AREA)
+}
+
+fn page_whose_overlays_lie_over_each_other(values: &Values) -> View<Logged> {
+    column((
+        field_over_button("page field", "to lower", "open lower")
+            .named("lower opener")
+            .overlay_of_views(
+                values.log.map(lower_is_open),
+                "lower overlay",
+                NoProps,
+                OverlayOfViews {
+                    set_up: lower_overlay,
+                    close: Logged::Pressed("shut lower"),
+                },
+            ),
+        column(()).named("upper opener").overlay_of_views(
+            values.log.map(upper_is_open),
+            "upper overlay",
+            NoProps,
+            OverlayOfViews {
+                set_up: upper_overlay,
+                close: Logged::Pressed("shut upper"),
+            },
+        ),
+        log_view(values),
+    ))
+    .named("root")
+}
+
+const FIELD_Y: f32 = 10.0;
+const BUTTON_Y: f32 = 40.0;
+const OUTSIDE_Y: f32 = 200.0;
+
+fn started_with_the_focus_in_the_upper_overlay() -> KitApp<Model, Values, Logged> {
+    let mut app = started_with_window_focus(page_whose_overlays_lie_over_each_other);
+    for (millis, y) in [
+        (10, FIELD_Y),
+        (20, BUTTON_Y),
+        (30, FIELD_Y),
+        (40, BUTTON_Y),
+        (50, FIELD_Y),
+    ] {
+        click(&mut app, millis, 10.0, y);
+    }
+    assert_eq!(focused(&app), vec![ControlId::new("upper field", 0)]);
+    app
+}
+
+#[test]
+fn overlays_closed_one_by_one_each_give_the_text_input_back_to_the_field_that_had_it_before() {
+    let mut app = started_with_the_focus_in_the_upper_overlay();
+    click(&mut app, 60, 10.0, OUTSIDE_Y);
+    let once_the_upper_closed = focused(&app);
+    click(&mut app, 70, 10.0, OUTSIDE_Y);
+
+    assert_eq!(
+        once_the_upper_closed,
+        vec![ControlId::new("lower field", 0)]
+    );
+    assert_eq!(focused(&app), vec![ControlId::new("page field", 0)]);
+}
+
+#[test]
+fn overlays_closed_together_give_the_text_input_back_to_the_page_s_field() {
+    let mut app = started_with_the_focus_in_the_upper_overlay();
+    click(&mut app, 60, 10.0, BUTTON_Y);
+
+    assert_eq!(focused(&app), vec![ControlId::new("page field", 0)]);
+}
+
+#[test]
+fn the_text_input_stops_on_a_button_of_the_overlay_and_starts_on_the_field_before_once_it_closes() {
+    let mut app = started_with_the_focus_in_the_upper_overlay();
+    drained_text_input_requests(&mut app);
+    press_key(&mut app, 60, tab());
+    let on_the_button = drained_text_input_requests(&mut app);
+    click(&mut app, 70, 10.0, OUTSIDE_Y);
+
+    assert_eq!(on_the_button, ["stop"]);
+    assert_eq!(drained_text_input_requests(&mut app), ["start"]);
 }

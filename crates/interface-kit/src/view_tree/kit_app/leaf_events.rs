@@ -306,7 +306,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn follow_text_input(&mut self) {
-        self.remember_text_input_control_under_overlay();
+        self.follow_focus_into_overlays();
         let input_leaf = self.text_input_leaf();
         let content_type = input_leaf
             .as_ref()
@@ -437,8 +437,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn tree_leaf_for_text_input(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         self.tree
-            .focused_leaf(self.focus.focused())
-            .filter(|(leaf, _)| leaf.text_input_content_type().is_some())
+            .focused_text_input_leaf(self.focus.focused())
             .or_else(|| self.tree.leaf_holding_own_text_input())
     }
 
