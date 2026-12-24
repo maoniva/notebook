@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect};
 use host_contract::{EventOutcome, KeyEvent, ScrollEvent};
 
 use crate::describing::{ControlDescription, ControlDescriptions, ControlId, ControlState, Role};
@@ -6,6 +6,7 @@ use crate::keyboard_focus::presses_button;
 use crate::theme::Theme;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
+use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::view::DescribedFocus;
 
 /// Where a key offered along the path to the focused view ended.
@@ -121,10 +122,11 @@ impl<A: Clone + 'static> Node<A> {
         self.control_id().or(self.described_place.group).or(around)
     }
 
-    fn described_rect_of(&self, control: ControlId) -> Option<Rect> {
+    pub(super) fn described_rect_of(&self, control: ControlId) -> Option<Rect> {
         if self.control_id() == Some(control) {
             return None;
         }
+        self.leaf.as_ref()?;
         self.leaf_descriptions()
             .as_slice()
             .iter()
@@ -139,6 +141,7 @@ impl<A: Clone + 'static> Node<A> {
                 .as_ref()
                 .map(|description| (description.role)());
         }
+        self.leaf.as_ref()?;
         self.leaf_descriptions()
             .as_slice()
             .iter()
@@ -359,7 +362,10 @@ impl<A: Clone + 'static> Node<A> {
             child.describe(parent_inside, focused, &mut inside);
         }
         let region = Rect::new(place, self.rect.size);
-        inside.edit(|description| description.rect = clipped_to(description.rect, region));
+        inside.clip_to(
+            region,
+            (self.scroller.as_ref()).map(NodeScroller::scrolled_range),
+        );
         if let Some(list) = &self.list {
             list.describe_rows(own_id == Some(focused.control), &mut inside);
             if let Some(scroller) = &self.scroller {
@@ -372,20 +378,4 @@ impl<A: Clone + 'static> Node<A> {
         }
         descriptions.append(inside);
     }
-}
-
-pub(super) fn clipped_to(rect: Rect, region: Rect) -> Rect {
-    let left = region.origin.x;
-    let right = left + region.size.width;
-    let top = region.origin.y;
-    let bottom = top + region.size.height;
-    let start = Point::new(
-        rect.origin.x.clamp(left, right),
-        rect.origin.y.clamp(top, bottom),
-    );
-    let end = Point::new(
-        (rect.origin.x + rect.size.width).clamp(left, right),
-        (rect.origin.y + rect.size.height).clamp(top, bottom),
-    );
-    Rect::new(start, Size::new(end.x - start.x, end.y - start.y))
 }

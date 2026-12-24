@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use geometry::{Point, Size};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
+    App, AppArea, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
     HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerId, TextInputDocument,
     ThreadWaker,
 };
@@ -52,12 +52,15 @@ mod readers;
 mod routing;
 mod row_holds;
 mod scroller_pulls;
+mod scrolling_to_focus;
 mod timed_parts;
 mod views_followers;
 mod warming_up;
 mod window_focus;
 
-use event_kinds::{is_about_the_host, is_key_press, is_platform_editing_or_menu_bar_choice};
+use event_kinds::{
+    is_about_the_host, is_key_press, is_platform_editing_or_menu_bar_choice, is_pointer_or_scroll,
+};
 use timed_parts::{
     APPLY_KEY, CHECK_READS_CHANGED, DRAIN_REQUESTS, ROUTE_EVENT, SHOW_FOCUS,
     TELL_FOLLOWERS_OF_VIEWS,
@@ -396,7 +399,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             time_step(TELL_FOLLOWERS_OF_VIEWS, || self.tell_followers_of_views());
         }
         self.apply_sent_actions();
-        self.take_focus_requests_made_by_actions();
+        self.take_focus_requests_to_apply_later();
         if take_in_answers() {
             self.want_frame();
         }
@@ -409,19 +412,25 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             && time_step(CHECK_READS_CHANGED, || {
                 self.tree.reads_changed_after(before.revision)
             });
-        if reads_changed || is_about_the_host(event) {
+        if reads_changed || self.focus.scroll_to_focus_wanted() || is_about_the_host(event) {
             self.want_frame();
             if let Some(area) = self.host_state.area() {
-                self.lay_out_and_start_focus(area);
-                self.let_go_of_drag_whose_handle_is_gone();
-                self.follow_text_input();
-                self.tell_followers_of_views();
+                self.lay_out_after_event(area);
             }
         }
         if self.tree.take_reveals(event.time) {
             self.want_frame();
         }
         outcome
+    }
+
+    fn lay_out_after_event(&mut self, area: AppArea) {
+        self.lay_out_and_start_focus(area);
+        self.scroll_to_moved_focus(area);
+        self.let_go_of_drag_whose_handle_is_gone();
+        self.follow_text_input();
+        self.tell_followers_of_views();
+        self.scroll_to_focus_moved_by_followers(area);
     }
 
     fn changed_a_value_or_the_focus_since(&self, before: &BeforeEvent) -> bool {
@@ -435,6 +444,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, V, A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        (self.focus).set_event_scrolls_to_focus(!is_pointer_or_scroll(&event));
         if is_key_press(&event) {
             return time_part_and_its_steps(APPLY_KEY, || self.untimed_handle_event(&event));
         }

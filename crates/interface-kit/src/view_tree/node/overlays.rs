@@ -276,7 +276,7 @@ impl<A: Clone + 'static> Node<A> {
             })
     }
 
-    fn holds_control_inside(&self, control: ControlId) -> bool {
+    pub(super) fn holds_control_inside(&self, control: ControlId) -> bool {
         self.holds_control(control)
             || self
                 .children
@@ -423,6 +423,7 @@ impl<A: Clone + 'static> Node<A> {
         place.in_layer = origin;
         place.layer_drawn = origin;
         place.shown = Rect::new(origin, area);
+        place.in_sight = place.shown;
         self.read_layout(layouts, &place);
     }
 

@@ -27,11 +27,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.drawn_again.clear();
             return time_part(HAND_OUT_KEPT_FRAME, || last.clone());
         }
+        self.focus.set_event_scrolls_to_focus(true);
         self.lay_out_and_start_focus(area);
+        self.scroll_to_moved_focus(area);
         time_part(FOLLOW_TEXT_INPUT, || self.follow_text_input());
         time_part(TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, || {
             self.tell_views_followers_and_end_stale_focus_wait();
         });
+        self.scroll_to_focus_moved_by_followers(area);
         self.frame.device_scale.set(area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {

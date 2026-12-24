@@ -64,6 +64,21 @@ pub fn live_scroller(
         .ok_or_else(|| format!("no scroller named {name:?} lives on the host"))
 }
 
+/// Checks that `scroller` is at `scroller_offset` of `extent`.
+pub fn check_scroller_at(
+    scroller: &Scroller,
+    scroller_offset: f64,
+    extent: f64,
+) -> Result<(), String> {
+    if (scroller.scroller_offset, scroller.extent) == (scroller_offset, extent) {
+        return Ok(());
+    }
+    Err(format!(
+        "expected the scroller {:?} at {scroller_offset} of {extent}, but it is at {} of {}",
+        scroller.name.0, scroller.scroller_offset, scroller.extent
+    ))
+}
+
 /// Refuses a move of a scroller on a host that owns none.
 pub fn check_host_owns_scrollers(scrolling: Scrolling) -> Result<(), String> {
     if scrolling == Scrolling::HostScroller {

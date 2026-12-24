@@ -943,12 +943,33 @@ keyboard's focus, beside whether the window has it, and the app applies an actio
   inside it;
 - the `TextArea`.
 
-A list row, a menu item, a day, a button inside a row and a text field's clear button are not stops of their own: the
-pointer alone reaches the clear button, as on the platforms.
+A list row, a menu item, a day and a text field's clear button are not stops of their own: the pointer alone reaches the
+clear button, as on the platforms. A button or a field inside a list's row is a stop while the list has the row mounted,
+which it has while any of the row shows: the arrow keys, which move the list from row to row, bring in the others.
 
-A control described with no width or no height is no stop, nor a part the arrow keys move to inside its group (#565). A
-view marked `described_where_shown` that a clipping view cuts away wholly is not described at all, so it is no stop
-either.
+A control described with no width or no height is no stop, nor a part the arrow keys move to inside its group (#565),
+unless a scroll view cut it away and would show some of it at one of the offsets it can take (#813): the descriptions
+keep, beside each control's rectangle, where it can show over all of those offsets. So every control in a scroll view's
+content is a stop wherever the content is scrolled to, also in a scroll view that another clipping view cuts off in part,
+while one that another clipping view cuts away at every offset, or that lies beside the region across the scroll view's
+axis, is none. A view marked `described_where_shown` that a clipping view cuts away wholly is not
+described at all, so it is no stop either.
+
+**The focus scrolls to its control** (#813). When a key or the app moves the focus to a control, each scroll view around
+it, a list and a bar too, scrolls by the least that shows the whole control, or its start where it is longer than the
+scroll view, by whole pixels and at once, as a `Jump` of the host's scroller where the host owns it. For the first stop
+of its content a scroll view goes back to its start where that shows the control whole, so the room and the words above
+it show too. Of two scroll views, one inside the other, each scrolls as far as it needs. One that another clipping view
+or the app area's edge cuts off in part shows the control in the part left in sight, which the layout works out as if
+every scroll view around it could scroll without end, so what is a stop and where it scrolls to depend on no offset. One
+cut off wholly stays as it is, and a list keeps the control clear of its rooms, as it does a row it reveals. A control already wholly in view there scrolls nothing.
+
+Neither does any event of the pointer or of a scroll, the host's scroller's included, whatever it focuses, such as the
+opener of an overlay a press shut or the control an overlay a press opened starts on. The event in which the app asked
+for the move decides, so a leaf's focus request made in a press scrolls nothing when it is carried out in a later event
+or frame, and one made in a key's event scrolls though the pointer moved since. The kit scrolls once the views are laid
+out (`view_tree/node/scrolling_to_focus.rs`), and lays them out again where one scrolled, all within the event that moved
+the focus, or within the frame when the focus moves in the frame's own layout.
 
 **Which keys move it.**
 
@@ -1599,10 +1620,9 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   move, and the kit keeps no guard of its own. A floating panel's body only scrolls, and stays at its start
   when a drag catches its scroller still on its way back from a pull of the sheet it was.
 - **Keys.** Its view is `focused_at_start`, so it has the focus as it opens and keeps every key ("Views and
-  components"). It is no stop, so Tab goes to the first of its views and round those that show; a control its body has
-  scrolled wholly out of sight is no stop yet, and nothing scrolls the body to it (`docs/not-yet.md`). No ring is drawn
-  around the panel, as none is around any control described as a `Dialog`. The focus goes back as from any overlay of
-  views.
+  components"). It is no stop, so Tab goes to the first of its views and round them all, its body scrolling to each it
+  cuts away ("The focus scrolls to its control", #813). No ring is drawn around the panel, as none is around any control
+  described as a `Dialog`. The focus goes back as from any overlay of views.
 - **How it comes and goes** (`panel/motion.rs`). Floating, its animation view fades it on a `BarComing`, by
   `Theme::control_fade`, as a dialog fades. A sheet rises from below the app area and falls back on `Theme::panel_spring`:
   a second animation view around the first moves it by its group's offset, on an animated value of how many pixels it is

@@ -1,6 +1,6 @@
 use std::cell::{Cell, RefCell};
 
-use geometry::{Rect, Size};
+use geometry::{Point, Rect, Size};
 use host_contract::{
     HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis, ScrollerMotion,
     ScrollerName,
@@ -8,7 +8,7 @@ use host_contract::{
 use reactive_values::{Derived, GatheredReads, Reactive, Readable};
 
 use crate::kit_scroller::axis::AlongAxis;
-use crate::kit_scroller::{KitScroller, KitScrollerPlace};
+use crate::kit_scroller::{KitScroller, KitScrollerPlace, ScrolledRange};
 use crate::view_tree::node::Node;
 use crate::view_tree::node::NodeOverlay;
 use crate::view_tree::node::scroller_pull::{ScrollerPlaceAndMotion, ScrollerPull};
@@ -27,6 +27,8 @@ pub struct NodeScroller {
     start_jump_count: Option<Derived<u32>>,
     start_jumps_made: Cell<Option<u32>>,
     pull: Cell<ScrollerPull>,
+    in_sight: Cell<Rect>,
+    content_length: Cell<f64>,
 }
 
 impl NodeScroller {
@@ -46,6 +48,8 @@ impl NodeScroller {
             start_jump_count: parts.start_jump_count,
             start_jumps_made: Cell::new(None),
             pull: Cell::new(ScrollerPull::Scrolls),
+            in_sight: Cell::new(Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0))),
+            content_length: Cell::new(0.0),
         }
     }
 
@@ -85,6 +89,25 @@ impl NodeScroller {
 
     pub fn region_length(&self, size: Size) -> f32 {
         self.axis.of_size(size)
+    }
+
+    pub const fn axis(&self) -> ScrollAxis {
+        self.axis
+    }
+
+    pub fn is_placed(&self) -> bool {
+        self.kit_scroller.borrow().is_placed()
+    }
+
+    /// The part of the scroll view that no clipping view around it cuts off, wherever the scroll views around it are
+    /// scrolled to.
+    pub const fn in_sight(&self) -> Rect {
+        self.in_sight.get()
+    }
+
+    pub fn scrolled_range(&self) -> ScrolledRange {
+        (self.kit_scroller.borrow())
+            .scrolled_range(self.in_sight.get().size, self.content_length.get())
     }
 
     pub fn jump_to(&self, offset: f64) {
@@ -157,10 +180,10 @@ impl NodeScroller {
         kit_scroller.drain_requests(requests);
     }
 
-    fn place(&self, region: Rect, content_size: Size) {
+    fn place(&self, region: Rect) {
         self.kit_scroller.borrow_mut().place(KitScrollerPlace {
             region,
-            content_length: f64::from(self.axis.of_size(content_size)),
+            content_length: self.content_length.get(),
             line_length: self
                 .line_length_from
                 .map_or(self.line_length, |length| length.get()),
@@ -230,14 +253,17 @@ impl<A: Clone + 'static> Node<A> {
         content_size: Size,
         host_state: Option<&HostState>,
         shown: Rect,
+        in_sight: Rect,
     ) {
         if let Some(scroller) = &self.scroller {
+            scroller.in_sight.set(in_sight);
+            (scroller.content_length).set(f64::from(scroller.axis.of_size(content_size)));
             if let Some(state) = host_state {
                 (scroller.kit_scroller.borrow_mut()).set_scrolling(state.abilities.scrolling);
             }
             scroller.jump_to_start_if_asked();
             match self.rect.overlap(shown) {
-                Some(region) => scroller.place(region, content_size),
+                Some(region) => scroller.place(region),
                 None => scroller.kit_scroller.borrow_mut().hide(),
             }
         }

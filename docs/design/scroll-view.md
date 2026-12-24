@@ -165,6 +165,8 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A>;
   replaces the one before.
 - **Descriptions.** The views inside a scroll view are described where they are drawn, their rectangles clipped to
   its rectangle; a view moved wholly out of it keeps a rectangle of no height at the edge it left by.
+  A control there is still a stop of Tab, and every scroll view moves its offset itself to show the control the focus
+  moves to (`docs/design/components.md`, "The focus scrolls to its control").
 - **A list** (`docs/design/components.md`, "The kit's views") is a scroll view whose content sets up only the rows
   in view, and which moves its offset itself to reveal a row and to follow its keys.
 
