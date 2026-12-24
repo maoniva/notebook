@@ -133,9 +133,12 @@ impl NodeScroller {
     }
 
     fn take_event(&self, event: &HostEvent, hands_on_a_pull: impl FnOnce() -> bool) -> bool {
-        let before = self.place_and_motion();
+        let before_scroller_moved = matches!(event.kind, HostEventKind::ScrollerMoved { .. })
+            .then(|| self.place_and_motion());
         let response = self.kit_scroller.borrow_mut().handle_event(event);
-        if response.taken && matches!(event.kind, HostEventKind::ScrollerMoved { .. }) {
+        if response.taken
+            && let Some(before) = before_scroller_moved
+        {
             let pull = self.pull.get();
             self.pull
                 .set(pull.after_move(before, self.place_and_motion(), hands_on_a_pull()));
@@ -165,13 +168,16 @@ impl NodeScroller {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// Offers `event` to the scroll views, the topmost first: an event about the app to every one, and input until one
-    /// takes it. Says whether one took it.
+    /// Offers `event` to the scroll views, the topmost first: an event about the app to every one, a pointer, a scroll
+    /// or a move of the host's scroller until one takes it, and any other to none. Says whether one took it.
     pub fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
         if self.holds.only_plain_views {
             return false;
         }
         let reach = event_reach(event);
+        if reach == EventReach::NoScrollView {
+            return false;
+        }
         let mut taken = false;
         for child in self.children.iter().rev() {
             if child.offer_to_scrollers(event) {
@@ -275,6 +281,7 @@ pub const fn reaches_every_scroll_view(event: &HostEvent) -> bool {
 enum EventReach {
     EveryScrollView,
     FirstTaker,
+    NoScrollView,
 }
 
 const fn event_reach(event: &HostEvent) -> EventReach {
@@ -287,9 +294,9 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::WokenByThread
         | HostEventKind::WindowPlaced(_) => EventReach::EveryScrollView,
         HostEventKind::Pointer(_)
-        | HostEventKind::Key(_)
         | HostEventKind::Scroll(_)
-        | HostEventKind::ScrollerMoved { .. }
+        | HostEventKind::ScrollerMoved { .. } => EventReach::FirstTaker,
+        HostEventKind::Key(_)
         | HostEventKind::TextCommand(_)
         | HostEventKind::EditMenuWanted { .. }
         | HostEventKind::PlatformSelectionDragStarted
@@ -298,6 +305,6 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::KeyboardCaretFloatEnded
         | HostEventKind::PlatformPasteControlPressed
         | HostEventKind::ServiceReply { .. }
-        | HostEventKind::MenuBarItemChosen { .. } => EventReach::FirstTaker,
+        | HostEventKind::MenuBarItemChosen { .. } => EventReach::NoScrollView,
     }
 }
