@@ -9,7 +9,7 @@ pub struct OverlaysMounted {
 
 impl OverlaysMounted {
     /// Notes that `overlay` is mounted.
-    pub fn note<A: Clone + 'static>(&mut self, overlay: &Node<A>) {
+    pub const fn note<A: Clone + 'static>(&mut self, overlay: &Node<A>) {
         self.any = true;
         self.any_of_views |= !overlay.is_one_leaf();
     }

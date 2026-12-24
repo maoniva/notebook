@@ -222,9 +222,9 @@ own result. It holds exactly what its view shows.
   action, before the tree is offered either, so the press reaches nothing under it; one opened by `overlay` names no
   such action, and both go to the tree. However an overlay of views closes, by those, by the app's own value or with its
   opener, the focus goes from its view back to the opener's control, its own or that of its leaf that takes the focus,
-  as a text field's is (#759), or the nearest described view's around the opener,
-  with the ring drawn there if it was drawn, and to the control focused at start, or the main one, when Tab does not
-  stop on that control, such as a group's. Escape held down closes one overlay alone: its repeats close no other and
+  as a text field's is (#759), or the nearest described view's around the opener, with the ring drawn there if it was
+  drawn, and to the control focused at start, or the main one, when Tab does not stop on that control, such as a
+  group's. Escape held down closes one overlay alone: its repeats close no other and
   leave the focus on the opener. A focus that was never moved into the overlay stays where it is. The ring leaves the
   closing overlay's views at once, while they still go away; it stays on a view of an overlay that another overlay
   opened over, where the focus still is, as on a view of the page. A menu or a calendar passes on what it does not take,
