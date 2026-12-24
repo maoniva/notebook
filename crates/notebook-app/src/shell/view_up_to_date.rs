@@ -39,20 +39,19 @@ impl NotebookShell {
             laying_out
         };
         let environment = self.text_layout_environment(state);
-        if self.far_read_has_come() {
-            match (laying_out, self.layout_amount_left_in_frame) {
-                (LayingOut::EveryLoadedBlock, _) => {
-                    self.place_far_read(None);
-                }
-                (LayingOut::OnlyBlocksLaidOut, Some(amount)) => {
-                    let laid_out = self.place_far_read(Some(amount));
-                    self.layout_amount_left_in_frame = Some(amount.saturating_sub(laid_out));
-                }
-                (LayingOut::OnlyBlocksLaidOut, None) => return brought_blocks,
+        if laying_out == LayingOut::EveryLoadedBlock {
+            self.lay_out_run_of_every_loaded_block(environment);
+        } else {
+            if self.far_read_has_come() {
+                let Some(amount) = self.layout_amount_left_in_frame else {
+                    return brought_blocks;
+                };
+                let laid_out = self.place_far_read(Some(amount));
+                self.layout_amount_left_in_frame = Some(amount.saturating_sub(laid_out));
             }
-        }
-        if laying_out == LayingOut::EveryLoadedBlock || !self.view_holds_the_loaded_blocks() {
-            part_timing::time_step(LAY_OUT_RUN, || self.lay_out_run(environment, laying_out));
+            if !self.view_holds_the_loaded_blocks() {
+                self.lay_out_run(environment, LayingOut::OnlyBlocksLaidOut);
+            }
         }
         if self.model.selection().is_none() {
             let caret = self
@@ -84,14 +83,26 @@ impl NotebookShell {
         self.loaded_blocks_revision_of_laid_out_run == Some(self.library.loaded_blocks_revision())
     }
 
-    pub(super) fn lay_out_blocks_loaded_since_last_run(&mut self) {
+    fn every_loaded_block_is_laid_out(&self) -> bool {
+        self.library
+            .loaded_blocks()
+            .iter()
+            .all(|note_block| self.layouts.contains_key(&note_block.block.id()))
+    }
+
+    pub(super) fn lay_out_blocks_loaded_since_the_laid_out_run(&mut self) {
         let Some(state) = &self.host_state else {
             return;
         };
-        if self.view.is_none() || self.view_holds_the_loaded_blocks() {
+        if self.view.is_none()
+            || (self.view_holds_the_loaded_blocks() && self.every_loaded_block_is_laid_out())
+        {
             return;
         }
-        let environment = self.text_layout_environment(state);
+        self.lay_out_run_of_every_loaded_block(self.text_layout_environment(state));
+    }
+
+    fn lay_out_run_of_every_loaded_block(&mut self, environment: TextLayoutEnvironment) {
         if self.far_read_has_come() {
             self.place_far_read(None);
         }
@@ -99,15 +110,18 @@ impl NotebookShell {
     }
 
     fn lay_out_run(&mut self, environment: TextLayoutEnvironment, laying_out: LayingOut) {
-        self.lay_out_loaded_blocks(environment, laying_out);
-        let run = self.laid_out_run();
-        if let Some(view) = self.view.as_mut() {
-            view.set_laid_out_run(run);
-        } else {
-            self.view = self.open_view(environment, run);
-            self.note_current_notebook();
-        }
-        self.loaded_blocks_revision_of_laid_out_run = Some(self.library.loaded_blocks_revision());
+        part_timing::time_step(LAY_OUT_RUN, || {
+            self.lay_out_loaded_blocks(environment, laying_out);
+            let run = self.laid_out_run();
+            if let Some(view) = self.view.as_mut() {
+                view.set_laid_out_run(run);
+            } else {
+                self.view = self.open_view(environment, run);
+                self.note_current_notebook();
+            }
+            self.loaded_blocks_revision_of_laid_out_run =
+                Some(self.library.loaded_blocks_revision());
+        });
     }
 
     pub(super) fn lay_out_loaded_blocks(

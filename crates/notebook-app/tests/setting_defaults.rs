@@ -3,7 +3,7 @@ use notebook_model::StoredSettings;
 use notebook_settings::{Settings, SettingsDeviceFacts, SettingsPlatform};
 
 #[test]
-fn the_drawings_defaults_are_the_settings_defaults() {
+fn the_drawings_defaults_and_the_settings_defaults_are_the_values_saved_heights_rest_on() {
     let settings = Settings::from_stored(
         StoredSettings::default(),
         SettingsDeviceFacts {

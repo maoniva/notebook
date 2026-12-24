@@ -58,7 +58,7 @@ impl NotebookShell {
         change: &ChangeToLayOut<'_>,
         apply: impl FnOnce(&mut OpenLibrary, Time),
     ) {
-        self.lay_out_blocks_loaded_since_last_run();
+        self.lay_out_blocks_loaded_since_the_laid_out_run();
         let mut height_changes: HashMap<NoteId, i64> =
             change.changed_notes.iter().map(|note| (*note, 0)).collect();
         let mut changed_blocks = change.remove.to_vec();

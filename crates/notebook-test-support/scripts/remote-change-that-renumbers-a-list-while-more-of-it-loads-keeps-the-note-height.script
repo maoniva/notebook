@@ -1,6 +1,8 @@
 # A remote change is taken in after every reply storage still owes, so more of a list can load with it. The last item loaded
 # before is then followed by another, which changes the space below it, but only as the note's height counted it already:
 # the note grows by the item the change added and by nothing else, also when the app is launched again.
+# B is first launched with an app area 6000 high, so that all of the note is laid out and its exact height is saved: the
+# note is only partly loaded after that, and its height is the saved one and not an estimate.
 devices A B
 note
   numbered "Item 1"
