@@ -1583,16 +1583,17 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   Escape in a text field of it is the field's own, as in any overlay of views, so the panel
   stays open until Escape is pressed with the focus on another of its views. A secondary press outside leaves it open,
   as it leaves every overlay of views, and goes to what lies there.
-- **The sheet's drag** (#811, #812). Its header is a handle that waits for the pointer to move ("Animation", "A gesture drives
-  it"), so a press let go on Done presses it, and one that first goes 10 pixels up or down holds the sheet and presses
-  nothing. The sheet then lies as far below its place as the finger went down from where it touched, and never above its
+- **The sheet's drag** (#811, #812). Its header is a handle that waits for the pointer to move ("Animation", "A gesture
+  drives it"), so a press let go on Done presses it, and one that first goes 10 pixels up or down holds the sheet and
+  presses nothing. The sheet then lies as far below its place as the finger went down from where it touched, and never above its
   place. Let go past a third of its height, or moving down faster than 600 pixels a second, it sends the closing action
   and falls from there at the finger's speed; let go otherwise, it sends nothing and springs back up, as it does,
   still, when the platform takes the finger away. A sheet closed another way while a finger holds it falls from where
   it was held. Its body's scroll view hands a pull on to the same drag ("A scroll view that hands a pull on"), so a
   finger's drag down that finds the body at its top moves the sheet and closes it by the same rule. A drag up, or one
   that finds the body scrolled, scrolls the body and leaves the sheet in its place, and a slider in the body dragged
-  sideways keeps the finger. A floating panel's body only scrolls.
+  sideways keeps the finger: on a host that owns its scrollers the platform begins no pan for a sideways drag, so the
+  scroller does not move. A floating panel's body only scrolls.
 - **Keys.** Its view is `focused_at_start`, so it has the focus as it opens and keeps every key ("Views and
   components"). It is no stop, so Tab goes to the first of its views and round those that show; a control its body has
   scrolled wholly out of sight is no stop yet, and nothing scrolls the body to it (`docs/not-yet.md`). No ring is drawn
@@ -1916,13 +1917,19 @@ a running animation declares a layer.
   - **Where the app makes the scrolling** it waits as `drag_once_moved` does, and holds the value only for a finger that
     went back along the axis. Holding it cancels what the finger began, the kit scroller's own drag included.
   - **On a host that owns its scrollers** the platform's pan takes the finger, whose touch reaches the app as
-    `Cancel`, so the value follows the scroller instead (`node/scroller_pull.rs`): a drag whose first move takes the
-    offset below 0 holds the value, moved on by how far the offset went back, each `Dragging` move carries it on, and
-    the first move in another motion lets it go, as the pull for a new note is read. The content is drawn at its start
-    while the pull lasts and while the scroller bounces back after it, and the app sends no `SetScroller` for it. A
-    drag that catches the scroller on its way back from a pull carries on from there, either way. The offset is the
-    platform's, which resists a pull past an end, so the value goes less far, and less fast, than the finger
-    (`docs/not-yet.md`).
+    `Cancel`, so the value follows the scroller instead (`node/scroller_pull.rs`). A drag that finds the offset at 0
+    and whose first move away from there takes it below 0 holds the value, moved on by how far the offset went back.
+    Each `Dragging` move carries it on, and the first move in another motion lets it go, as the pull for a new note is
+    read. The content is drawn no further back than its start while the pull lasts and while the scroller bounces back
+    after it, and the app sends no `SetScroller` for it. A pull that turns and takes the offset past 0 scrolls the
+    content, with the value at 0, since the platform's scroller moves on there; where the app makes the scrolling the
+    content stays at its start. A drag that catches the scroller on its way back from a pull carries on from there,
+    either way.
+  - **What takes a pointer's drag takes the pull.** No pull begins under an open modal overlay, such as a dialog, nor
+    while another drag is held, such as a second finger's on the header; the content then bounces as any scroll view's
+    does. A pull under way as a modal overlay opens is let go still at the scroller's next move, sending nothing.
+  - The offset is the platform's, which resists a pull past an end, so the value goes less far, and less fast, than the
+    finger (`docs/not-yet.md`).
 - **The animation view**, `animation(value, numbers, content)`, holds its content and moves, scales, turns or fades
   its group by the numbers a plain function gives of the value. While the value is held or moving it declares a layer
   of the kind `Animation`, through the one function that declares a layer, given a derived value of whether it runs,

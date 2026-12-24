@@ -11,7 +11,7 @@ use crate::kit_scroller::axis::AlongAxis;
 use crate::kit_scroller::{KitScroller, KitScrollerPlace};
 use crate::view_tree::node::Node;
 use crate::view_tree::node::NodeOverlay;
-use crate::view_tree::node::scroller_pull::{ScrollerPlaceNow, ScrollerPull};
+use crate::view_tree::node::scroller_pull::{ScrollerMoveSeen, ScrollerPull};
 use crate::view_tree::scrolled::ScrollerParts;
 
 /// What a scroll view's node keeps: the kit scroller that follows the host's scroller or makes its own momentum, and
@@ -51,7 +51,7 @@ impl NodeScroller {
 
     /// How far its content is moved from its start: not back past it by a pull handed on.
     pub fn offset(&self) -> f64 {
-        (self.pull.get()).shown_offset(self.kit_scroller.borrow().offset())
+        (self.pull.get()).content_offset(self.kit_scroller.borrow().offset())
     }
 
     /// What the last move of the host's scroller made of a pull.
@@ -63,10 +63,16 @@ impl NodeScroller {
         self.kit_scroller.borrow().is_at_start_of_app_scrolling()
     }
 
-    fn place_now(&self) -> ScrollerPlaceNow {
+    /// Has its content follow the host's scroller until the next drag, as no drag can take the pull that began.
+    pub fn scroll_in_place_of_pull(&self) {
+        self.pull.set(ScrollerPull::Scrolls);
+        self.write_offset();
+    }
+
+    fn last_move(&self) -> ScrollerMoveSeen {
         let kit_scroller = self.kit_scroller.borrow();
-        ScrollerPlaceNow {
-            offset: kit_scroller.offset(),
+        ScrollerMoveSeen {
+            scroller_offset: kit_scroller.offset(),
             motion: kit_scroller.motion(),
         }
     }
@@ -127,12 +133,12 @@ impl NodeScroller {
     }
 
     fn take_event(&self, event: &HostEvent, hands_on_a_pull: impl FnOnce() -> bool) -> bool {
-        let before = self.place_now();
+        let before = self.last_move();
         let response = self.kit_scroller.borrow_mut().handle_event(event);
         if response.taken && matches!(event.kind, HostEventKind::ScrollerMoved { .. }) {
             let pull = self.pull.get();
             self.pull
-                .set(pull.after_move(before, self.place_now(), hands_on_a_pull()));
+                .set(pull.after_move(before, self.last_move(), hands_on_a_pull()));
         }
         if response.moved {
             self.write_offset();

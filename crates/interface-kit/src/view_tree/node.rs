@@ -46,7 +46,7 @@ mod rows;
 mod scroller_pull;
 pub use scroller_pull::ScrollerPull;
 mod scrolling;
-pub use scrolling::reaches_every_scroll_view;
+pub use scrolling::{NodeScroller, reaches_every_scroll_view};
 mod still_looks;
 mod views_followers;
 mod views_held;
@@ -62,7 +62,6 @@ pub use overlays::OverlayWithFocus;
 use reach::NodeReach;
 pub use rows::NodeList;
 use rows::NodeRows;
-use scrolling::NodeScroller;
 use views_held::ViewsHeld;
 
 pub type Layouts = TaffyTree<Size>;

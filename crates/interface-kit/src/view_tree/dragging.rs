@@ -37,7 +37,7 @@ impl<A> BegunDrag<A> {
         let waiting = WaitingDrag {
             press,
             pressed_at: point,
-            only_forward: drag.start == DragStart::OncePulledFromStart,
+            is_pull: drag.start.is_pull(),
         };
         match drag.start {
             DragStart::OnPress => Self::Holding(waiting.hold()),
@@ -186,7 +186,7 @@ pub enum WaitingDragMove {
 pub struct WaitingDrag<A> {
     press: DragPress<A>,
     pressed_at: Point,
-    only_forward: bool,
+    is_pull: bool,
 }
 
 impl<A> WaitingDrag<A> {
@@ -197,7 +197,7 @@ impl<A> WaitingDrag<A> {
         self.press.follow(distance, time);
         match pressed_move(axis, self.pressed_at, point) {
             PressedMove::TooShort => WaitingDragMove::WaitsOn,
-            PressedMove::Along if self.only_forward && distance < 0.0 => WaitingDragMove::IsGivenUp,
+            PressedMove::Along if self.is_pull && distance < 0.0 => WaitingDragMove::IsGivenUp,
             PressedMove::Along => WaitingDragMove::Holds,
             PressedMove::Across => WaitingDragMove::IsGivenUp,
         }
@@ -247,8 +247,8 @@ impl<A> HoldingDrag<A> {
         self.follow_distance(distance.max(self.press.travels.last().distance), time);
     }
 
-    /// Lets the value go where it is held, at the pointer's or the scroller's speed as [`DragRelease::speed`] says, and gives the action
-    /// the release sends, if any.
+    /// Lets the value go where it is held, at the pointer's or the scroller's speed as [`DragRelease::speed`] says,
+    /// and gives the action the release sends, if any.
     pub fn release(self) -> Option<Sent<A>> {
         let (last, from) = (
             self.press.travels.last(),

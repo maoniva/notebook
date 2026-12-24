@@ -4,7 +4,7 @@ use host_contract::{
 };
 
 use super::{ControlsRun, not_on_a_page};
-use crate::script::scroller_steps::ScrollerStep;
+use crate::script::scroller_steps::{ScrollerStep, check_host_owns_scrollers, live_scroller};
 use crate::script::toolbar_steps::ToolbarStep;
 
 impl ControlsRun {
@@ -41,13 +41,8 @@ impl ControlsRun {
         let ScrollerStep::Move { name, to, motion } = step else {
             return Err(not_on_a_page());
         };
-        if self.host.state().abilities.scrolling != Scrolling::HostScroller {
-            return Err("only a host that owns its scrollers has one to move".to_owned());
-        }
-        let scroller = (self.host.scrollers().iter())
-            .find(|scroller| scroller.name.0 == name)
-            .copied()
-            .ok_or_else(|| format!("no scroller named {name:?} lives on the host"))?;
+        check_host_owns_scrollers(self.host.state().abilities.scrolling)?;
+        let scroller = live_scroller(self.host.scrollers().iter().copied(), name)?;
         let offset = to.offset_moved_from(scroller.scroller_offset);
         self.last_outcome = Some(self.host.move_scroller(scroller.name, offset, *motion));
         Ok(())

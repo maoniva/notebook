@@ -23,6 +23,13 @@ pub enum DragStart {
     OncePulledFromStart,
 }
 
+impl DragStart {
+    /// Whether the drag is a pull of a scroll view from its start.
+    pub const fn is_pull(self) -> bool {
+        matches!(self, Self::OncePulledFromStart)
+    }
+}
+
 /// What a view that is a handle for a drag keeps: the value it holds, along which line, when a press begins to hold
 /// it, the least place it takes the value to, the action its release sends, if any, and whether it can be dragged now,
 /// as it always can when that is not given.

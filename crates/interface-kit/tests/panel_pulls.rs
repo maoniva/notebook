@@ -4,12 +4,13 @@ use host_contract::{
     ScrollerName, Scrolling,
 };
 use interface_kit::{
-    DescribesControls, KitApp, KitParts, Length, OverlayOfViews, PanelContent, SliderAmounts,
-    SliderChange, SliderEvents, Style, View, column, panel, slider,
+    ControlId, DescribesControls, DialogBody, DialogButton, DialogButtonKind, DialogContent,
+    DialogEvents, KitApp, KitParts, Length, OverlayOfViews, PanelContent, SliderAmounts,
+    SliderChange, SliderEvents, Style, View, column, dialog, panel, slider,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
-use crate::support::{finger_event_of, kit_app_offered_its_thread_s_working_time, mouse};
+use crate::support::{NoProps, finger_event_of, kit_app_offered_its_thread_s_working_time, mouse};
 use crate::view_tree::{at, frame_at, never_kept, sized, state};
 
 const AMOUNTS: SliderAmounts = SliderAmounts {
@@ -24,18 +25,21 @@ const PANEL_SCROLLER: ScrollerName = ScrollerName("panel");
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
     Close,
+    AskFirst,
     Slid(i64),
 }
 
 #[derive(Clone, Copy)]
 struct Model {
     open: bool,
+    asking: bool,
     amount: i64,
 }
 
 #[derive(Clone, Copy)]
 struct Values {
     open: Reactive<bool>,
+    asking: Reactive<bool>,
     amount: Reactive<i64>,
 }
 
@@ -45,8 +49,34 @@ const fn apply(model: Model, action: Action) -> Model {
             open: false,
             ..model
         },
+        Action::AskFirst => Model {
+            asking: true,
+            ..model
+        },
         Action::Slid(amount) => Model { amount, ..model },
     }
+}
+
+fn question(_: NoProps) -> View<Action> {
+    dialog(
+        Reactive::new(
+            "question",
+            DialogContent {
+                id: ControlId::new("question", 0),
+                title: "Sure?".to_owned(),
+                message: None,
+                body: DialogBody::Nothing,
+                buttons: vec![DialogButton {
+                    key: 0,
+                    label: "Yes".to_owned(),
+                    kind: DialogButtonKind::Default,
+                }],
+            },
+        ),
+        DialogEvents {
+            answered: |_| Action::Close,
+        },
+    )
 }
 
 fn panel_with_a_slider(values: Values) -> View<Action> {
@@ -66,10 +96,12 @@ fn panel_with_a_slider(values: Values) -> View<Action> {
         scroller: PANEL_SCROLLER,
         line_length: 20.0,
         close: Action::Close,
-        body: column((slider, column(()).style(sized(100.0, 900.0)))).style(Style {
-            width: Length::Fill,
-            ..Style::COLUMN
-        }),
+        body: column((slider, column(()).style(sized(100.0, 900.0))))
+            .style(Style {
+                width: Length::Fill,
+                ..Style::COLUMN
+            })
+            .overlay(values.asking, "question", NoProps, question),
         foot: None,
     })
 }
@@ -86,8 +118,8 @@ fn root(values: &Values) -> View<Action> {
     )
 }
 
-const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
-    None
+fn asks_first_when_woken(_: &Model, event: &HostEvent) -> Option<Action> {
+    (event.kind == HostEventKind::WokenByThread).then_some(Action::AskFirst)
 }
 
 struct Run {
@@ -100,19 +132,22 @@ impl Run {
         let mut app = kit_app_offered_its_thread_s_working_time(KitParts {
             model: Model {
                 open: true,
+                asking: false,
                 amount: 50,
             },
             make_values: |model: &Model| Values {
                 open: Reactive::new("panel open", model.open),
+                asking: Reactive::new("asking", model.asking),
                 amount: Reactive::new("amount", model.amount),
             },
             stamp_values: |model: &Model, values: &Values| {
                 values.open.set(model.open);
+                values.asking.set(model.asking);
                 values.amount.set(model.amount);
             },
             root,
             apply,
-            other_events: no_other_events,
+            other_events: asks_first_when_woken,
             keeps_last_frame: never_kept,
         });
         app.keep_actions_applied();
@@ -121,6 +156,12 @@ impl Run {
         app.draw_frame(frame_at(3_000));
         app.drain_requests(&mut Vec::new());
         Self { app }
+    }
+
+    fn ask_first(&mut self, millis: u64) {
+        self.app
+            .handle_event(at(millis, HostEventKind::WokenByThread));
+        self.app.draw_frame(frame_at(millis));
     }
 
     fn finger(&mut self, millis: u64, phase: PointerPhase, x: f32, y: f32) {
@@ -164,10 +205,9 @@ fn host_with(primary_pointer: PointerKind, scrolling: Scrolling) -> HostState {
 fn a_slider_dragged_sideways_moves_neither_the_sheet_nor_its_body() {
     let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::AppMomentum));
     let before = run.tops_after_a_frame(3_010);
-    let (_, slider_top) = before;
-    run.finger(3_020, PointerPhase::Down, 100.0, slider_top + 10.0);
-    run.finger(3_040, PointerPhase::Move, 140.0, slider_top + 12.0);
-    run.finger(3_060, PointerPhase::Move, 140.0, slider_top + 300.0);
+    run.finger(3_020, PointerPhase::Down, 100.0, 62.0);
+    run.finger(3_040, PointerPhase::Move, 140.0, 64.0);
+    run.finger(3_060, PointerPhase::Move, 140.0, 352.0);
 
     assert_eq!(run.tops_after_a_frame(3_070), before);
     assert_eq!(run.app.actions_applied(), ["app: Slid(60)"]);
@@ -176,15 +216,11 @@ fn a_slider_dragged_sideways_moves_neither_the_sheet_nor_its_body() {
 #[test]
 fn a_finger_that_goes_down_from_a_slider_moves_the_sheet_and_not_the_slider() {
     let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::AppMomentum));
-    let (panel_top, slider_top) = run.tops_after_a_frame(3_010);
-    run.finger(3_020, PointerPhase::Down, 100.0, slider_top + 10.0);
-    run.finger(3_040, PointerPhase::Move, 102.0, slider_top + 50.0);
-    run.finger(3_060, PointerPhase::Move, 200.0, slider_top + 70.0);
+    run.finger(3_020, PointerPhase::Down, 100.0, 62.0);
+    run.finger(3_040, PointerPhase::Move, 102.0, 102.0);
+    run.finger(3_060, PointerPhase::Move, 200.0, 122.0);
 
-    assert_eq!(
-        run.tops_after_a_frame(3_070),
-        (panel_top + 60.0, slider_top + 60.0)
-    );
+    assert_eq!(run.tops_after_a_frame(3_070), (60.0, 112.0));
     assert_eq!(run.app.actions_applied(), Vec::<String>::new());
 }
 
@@ -197,12 +233,8 @@ fn a_floating_panel_follows_neither_a_finger_nor_a_pull_of_its_scroller() {
     assert_eq!(run.tops_after_a_frame(3_050), before);
 
     let mut run = Run::with_the_panel_open(host_with(PointerKind::Mouse, Scrolling::HostScroller));
-    let (panel_top, slider_top) = run.tops_after_a_frame(3_010);
     run.scroller_moves(3_020, -40.0, ScrollerMotion::Dragging);
-    assert_eq!(
-        run.tops_after_a_frame(3_030),
-        (panel_top, slider_top + 40.0)
-    );
+    assert_eq!(run.tops_after_a_frame(3_030), (46.0, 86.0));
 }
 
 #[test]
@@ -236,4 +268,56 @@ fn a_sheet_that_turns_into_a_floating_panel_lets_go_of_a_finger_s_drag() {
 
     assert_eq!(run.tops_after_a_frame(6_030).0, floating_top);
     assert_eq!(run.app.actions_applied(), Vec::<String>::new());
+}
+
+#[test]
+fn a_pull_under_an_open_dialog_moves_no_sheet_and_closes_nothing() {
+    let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::HostScroller));
+    run.ask_first(3_010);
+    run.scroller_moves(3_020, -20.0, ScrollerMotion::Dragging);
+    run.scroller_moves(3_220, -250.0, ScrollerMotion::Dragging);
+    assert_eq!(run.tops_after_a_frame(3_230), (0.0, 302.0));
+    run.scroller_moves(3_520, -250.0, ScrollerMotion::Decelerating);
+    run.app.draw_frame(frame_at(3_530));
+
+    assert_eq!(run.app.actions_applied(), Vec::<String>::new());
+    assert_eq!(run.tops_after_a_frame(3_540).0, 0.0);
+}
+
+#[test]
+fn a_sheet_pulled_down_as_a_dialog_opens_springs_back_and_closes_nothing() {
+    let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::HostScroller));
+    run.scroller_moves(3_020, -20.0, ScrollerMotion::Dragging);
+    run.scroller_moves(3_220, -250.0, ScrollerMotion::Dragging);
+    assert_eq!(run.tops_after_a_frame(3_230), (250.0, 302.0));
+    run.ask_first(3_240);
+    run.scroller_moves(3_260, -300.0, ScrollerMotion::Dragging);
+    run.app.draw_frame(frame_at(3_270));
+    run.scroller_moves(3_520, -300.0, ScrollerMotion::Decelerating);
+    run.app.draw_frame(frame_at(3_530));
+    assert_eq!(run.app.actions_applied(), Vec::<String>::new());
+
+    assert_eq!(run.tops_after_a_frame(6_000), (0.0, 52.0));
+}
+
+#[test]
+fn a_pull_that_finds_a_finger_dragging_the_sheet_by_its_header_scrolls_the_body() {
+    let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::HostScroller));
+    run.finger(3_020, PointerPhase::Down, 100.0, 20.0);
+    run.finger(3_040, PointerPhase::Move, 100.0, 50.0);
+    run.scroller_moves(3_050, -40.0, ScrollerMotion::Dragging);
+
+    assert_eq!(run.tops_after_a_frame(3_060), (30.0, 122.0));
+}
+
+#[test]
+fn a_slider_dragged_sideways_on_a_host_that_owns_its_scrollers_moves_neither_the_sheet_nor_its_body()
+ {
+    let mut run = Run::with_the_panel_open(host_with(PointerKind::Finger, Scrolling::HostScroller));
+    run.finger(3_020, PointerPhase::Down, 100.0, 62.0);
+    run.finger(3_040, PointerPhase::Move, 140.0, 64.0);
+    run.finger(3_060, PointerPhase::Move, 140.0, 352.0);
+
+    assert_eq!(run.tops_after_a_frame(3_070), (0.0, 52.0));
+    assert_eq!(run.app.actions_applied(), ["app: Slid(60)"]);
 }

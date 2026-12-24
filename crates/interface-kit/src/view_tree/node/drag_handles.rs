@@ -3,9 +3,8 @@ use host_contract::ScrollerName;
 
 use crate::animation::Animated;
 use crate::view_tree::node::Node;
-use crate::view_tree::node::scroller_pull::ScrollerPull;
 use crate::view_tree::node::scrolling::NodeScroller;
-use crate::view_tree::view::{Drag, DragStart};
+use crate::view_tree::view::Drag;
 
 impl<A: Clone + 'static> Node<A> {
     /// Whether a view of the tree is a handle for a drag of `value` now.
@@ -31,21 +30,18 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn lets_a_pointer_begin(&self, drag: &Drag<A>) -> bool {
-        let is_pulled = drag.start == DragStart::OncePulledFromStart;
         let lies_ready =
             (self.scroller.as_ref()).is_some_and(NodeScroller::is_at_start_of_app_scrolling);
-        (!is_pulled || lies_ready) && drag.can_be_dragged_now()
+        (!drag.start.is_pull() || lies_ready) && drag.can_be_dragged_now()
     }
 
     pub(super) fn hands_on_a_pull(&self) -> bool {
-        (self.motion.drag.as_ref()).is_some_and(|drag| {
-            drag.start == DragStart::OncePulledFromStart && drag.can_be_dragged_now()
-        })
+        (self.motion.drag.as_ref())
+            .is_some_and(|drag| drag.start.is_pull() && drag.can_be_dragged_now())
     }
 
-    /// The drag that the scroll view of the host's scroller `name` hands a pull on to, and what the scroller's last move
-    /// made of the pull.
-    pub fn pull_of_scroller(&self, name: ScrollerName) -> Option<(&Drag<A>, ScrollerPull)> {
+    /// The drag that the scroll view of the host's scroller `name` hands a pull on to, and the scroll view's scroller.
+    pub fn pull_of_scroller(&self, name: ScrollerName) -> Option<(&Drag<A>, &NodeScroller)> {
         if self.holds.only_plain_views {
             return None;
         }
@@ -53,7 +49,7 @@ impl<A: Clone + 'static> Node<A> {
             && scroller.is_named(name)
             && self.hands_on_a_pull()
         {
-            return Some((drag, scroller.pull()));
+            return Some((drag, scroller));
         }
         (self.children.iter()).find_map(|child| child.pull_of_scroller(name))
     }

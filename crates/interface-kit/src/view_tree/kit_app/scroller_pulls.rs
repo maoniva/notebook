@@ -2,7 +2,7 @@ use host_contract::{HostEvent, HostEventKind, ScrollerName};
 
 use crate::view_tree::dragging::{BegunDrag, HoldingDrag};
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::node::ScrollerPull;
+use crate::view_tree::node::{NodeScroller, ScrollerPull};
 use crate::view_tree::view::Drag;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -11,13 +11,20 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return;
         };
         self.let_go_of_drag_whose_handle_is_gone();
-        let Some((drag, pull)) = self.pull_of_scroller(scroller) else {
+        if self.a_modal_overlay_is_open()
+            && let Some(drag) = self.take_drag_of_pull(scroller)
+        {
+            drag.cancel();
+        }
+        let Some((drag, node_scroller)) = self.pull_of_scroller(scroller) else {
             return;
         };
-        match pull {
+        match node_scroller.pull() {
             ScrollerPull::Scrolls | ScrollerPull::NotYetMoved { .. } => {}
             ScrollerPull::Began { distance, .. } => {
-                if self.dragging.is_none() {
+                if self.dragging.is_some() || self.a_modal_overlay_is_open() {
+                    node_scroller.scroll_in_place_of_pull();
+                } else {
                     let begun = HoldingDrag::of_pull(drag, scroller, distance, event.time);
                     self.dragging = Some(BegunDrag::Holding(begun));
                 }
@@ -37,6 +44,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
+    fn a_modal_overlay_is_open(&self) -> bool {
+        (self.tree.open_overlay_leaf()).is_some_and(|(leaf, _)| leaf.is_modal())
+    }
+
     fn take_drag_of_pull(&mut self, scroller: ScrollerName) -> Option<HoldingDrag<A>> {
         match (self.dragging).take_if(|dragging| dragging.is_pull_of(scroller))? {
             BegunDrag::Holding(drag) => Some(drag),
@@ -44,7 +55,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    fn pull_of_scroller(&self, scroller: ScrollerName) -> Option<(&Drag<A>, ScrollerPull)> {
+    fn pull_of_scroller(&self, scroller: ScrollerName) -> Option<(&Drag<A>, &NodeScroller)> {
         self.open_overlays_of_views()
             .into_iter()
             .find_map(|overlay| overlay.pull_of_scroller(scroller))

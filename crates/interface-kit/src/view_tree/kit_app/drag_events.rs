@@ -24,7 +24,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         let drag = self.drag_at(pointer.position)?;
         let start = drag.start;
-        if start == DragStart::OncePulledFromStart && pointer.kind != PointerKind::Finger {
+        if start.is_pull() && pointer.kind != PointerKind::Finger {
             return None;
         }
         self.dragging = Some(BegunDrag::start(
