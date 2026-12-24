@@ -28,3 +28,7 @@ press key delete
 expect note 2 blocks body "read"
 refresh
 expect drawn note dates "December 2, 2026" at 228 222
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
