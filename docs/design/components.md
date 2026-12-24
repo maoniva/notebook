@@ -598,7 +598,8 @@ shrinks, and a child alone on a line that is still too long shrinks as its `shri
   to the leaves inside the focused view, then to the focused view, then up through its parents, then to the app's
   actions that apply wherever the focus is. An open menu or dialog is offered everything first: the topmost open
   overlay's leaf takes each pointer, key, text command and scroll before any view, and one it takes
-  lets go of what held the pointer under it.
+  lets go of what held the pointer under it. The topmost open overlay of several views is offered them first too, by the
+  rules the views of the tree follow, and what it does not take goes on under it ("Views and components", #720).
 - The focus follows the rules of "The keyboard's focus", with the focus order read
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
