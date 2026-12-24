@@ -47,7 +47,7 @@ impl NotebookShell {
     pub(super) fn hold_settings_at_start(&mut self, state: &HostState) {
         self.library.wait_for_replies();
         self.library.hold_settings(SettingsDeviceFacts {
-            settings_platform: SETTINGS_PLATFORM_OF_EVERY_HOST,
+            settings_platform: SettingsPlatform::new(state.abilities.settings_platform),
             body_text_size: self
                 .settings
                 .chosen_body_text_size
@@ -102,6 +102,3 @@ impl NotebookShell {
         self.hold_settings_in_effect(self.settings_in_effect_in(shown));
     }
 }
-
-/// The settings platform every host's settings are read and stored under.
-pub const SETTINGS_PLATFORM_OF_EVERY_HOST: SettingsPlatform = SettingsPlatform::new("any");

@@ -146,10 +146,10 @@ impl Asker {
 
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteId, NotebookId, OrderKey, Span,
-    StoredSettings, TextOffset, Time,
+    StoredSettings, SyncedSettings, TextOffset, Time,
 };
 use notebook_store::{
-    FingerprintedTextLayoutEnvironment, NoteBlock, NoteToPut, NotebookToPut, Save,
+    FingerprintedTextLayoutEnvironment, NoteBlock, NoteToPut, NotebookToPut, Save, SyncedNotebook,
 };
 
 pub const CREATED: i64 = 1_763_500_000_000;
@@ -203,6 +203,14 @@ pub fn note_blocks(note: u32, texts: &[&str], first_block: u32) -> Vec<NoteBlock
             }
         })
         .collect()
+}
+
+/// A notebook as the reader gives it while it holds no synced value.
+pub fn without_settings(notebook: NotebookToPut) -> SyncedNotebook {
+    SyncedNotebook {
+        notebook,
+        settings: SyncedSettings::default(),
+    }
 }
 
 pub fn notebook_to_put() -> NotebookToPut {

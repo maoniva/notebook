@@ -1,6 +1,6 @@
 use notebook_model::{
     DeviceSettingRow, DeviceSettingWrite, KeptOnDeviceWrite, NotebookId, SettingValue,
-    SettingWrites, SettingsHolder, StoredSettings, SyncedEntry, SyncedSettingRow,
+    SettingWrites, SettingsHolder, StoredSettings, SyncedEntry, SyncedSettingRow, SyncedSettings,
 };
 
 use crate::database::{Database, Row, Value};
@@ -21,12 +21,7 @@ pub fn read_settings(database: &mut impl Database) -> Result<StoredSettings, Sto
         .map(|row| {
             Ok(SyncedSettingRow {
                 holder: holder(row, 0)?,
-                entry: SyncedEntry {
-                    setting: text(row, 1)?.to_owned(),
-                    platform: text(row, 2)?.to_owned(),
-                    value: optional_setting_value(row, 3)?,
-                    changed: time(row, 4)?,
-                },
+                entry: synced_entry(row, 1)?,
             })
         })
         .collect::<Result<_, StoreError>>()?;
@@ -63,13 +58,46 @@ pub fn read_settings(database: &mut impl Database) -> Result<StoredSettings, Sto
     })
 }
 
+/// Every synced value `holder` holds, none for a notebook the file does not hold.
+pub fn read_synced_settings(
+    database: &mut impl Database,
+    holder: SettingsHolder,
+) -> Result<SyncedSettings, StoreError> {
+    let (source, values) = holder_source(holder);
+    let entries = database
+        .run(
+            &format!(
+                "SELECT setting, platform, value, changed FROM ({source}) AS holder \
+                 JOIN synced_settings \
+                 ON ifnull(synced_settings.notebook_row, 0) = ifnull(holder.notebook_row, 0)"
+            ),
+            &values,
+        )?
+        .iter()
+        .map(|row| synced_entry(row, 0))
+        .collect::<Result<_, StoreError>>()?;
+    Ok(SyncedSettings::from_entries(entries))
+}
+
+/// Writes the synced values of `holder` that `settings` holds, and leaves those it does not hold as they are.
+pub fn write_synced_settings(
+    database: &mut impl Database,
+    holder: SettingsHolder,
+    settings: &SyncedSettings,
+) -> Result<(), StoreError> {
+    for entry in settings.entries() {
+        put_synced(database, holder, entry)?;
+    }
+    Ok(())
+}
+
 /// Writes the rows a settled change wrote. A value of a notebook the file does not hold is not written.
 pub fn write_settings(
     database: &mut impl Database,
     settings: &SettingWrites,
 ) -> Result<(), StoreError> {
     for row in &settings.synced {
-        put_synced(database, row)?;
+        put_synced(database, row.holder, &row.entry)?;
     }
     for write in &settings.device {
         match write {
@@ -95,16 +123,20 @@ fn holder_source(holder: SettingsHolder) -> (&'static str, Vec<(&'static str, Va
     }
 }
 
-fn put_synced(database: &mut impl Database, row: &SyncedSettingRow) -> Result<(), StoreError> {
-    let (source, mut values) = holder_source(row.holder);
+fn put_synced(
+    database: &mut impl Database,
+    holder: SettingsHolder,
+    entry: &SyncedEntry,
+) -> Result<(), StoreError> {
+    let (source, mut values) = holder_source(holder);
     values.extend([
-        (":setting", Value::Text(row.entry.setting.clone())),
-        (":platform", Value::Text(row.entry.platform.clone())),
+        (":setting", Value::Text(entry.setting.clone())),
+        (":platform", Value::Text(entry.platform.clone())),
         (
             ":value",
-            stored_optional_setting_value(row.entry.value.as_ref()),
+            stored_optional_setting_value(entry.value.as_ref()),
         ),
-        (":changed", time_value(row.entry.changed)),
+        (":changed", time_value(entry.changed)),
     ]);
     database.run(
         &format!(
@@ -177,6 +209,15 @@ fn holder(row: &Row, column: usize) -> Result<SettingsHolder, StoreError> {
             SettingsHolder::Notebook(NotebookId::new(id))
         }),
     )
+}
+
+fn synced_entry(row: &Row, first_column: usize) -> Result<SyncedEntry, StoreError> {
+    Ok(SyncedEntry {
+        setting: text(row, first_column)?.to_owned(),
+        platform: text(row, first_column + 1)?.to_owned(),
+        value: optional_setting_value(row, first_column + 2)?,
+        changed: time(row, first_column + 3)?,
+    })
 }
 
 fn optional_setting_value(row: &Row, column: usize) -> Result<Option<SettingValue>, StoreError> {

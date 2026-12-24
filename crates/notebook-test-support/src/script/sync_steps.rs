@@ -46,7 +46,7 @@ pub enum SyncStep {
     ServerLosesTheNextPullReply,
     /// A round on every device in turn, twice over, changes nothing.
     ExpectSyncsTwiceWithNothingNew,
-    /// Every device's library file holds the same notebooks, notes and blocks.
+    /// Every device's library file holds the same notebooks, notes, blocks and synced values of settings.
     ExpectSameRows,
     /// Every note outside Recently Deleted holds a block, in every device's library file.
     ExpectLiveNotesHoldBlocks,

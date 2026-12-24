@@ -5,12 +5,12 @@ use notebook_model::{
 use notebook_store::{
     ChangeNumber, Content, ContentId, MeasuredEnvironment, NoteHeight, NotebookToPut,
     PartTransaction, QueuedChange, Save, StorageAnswer, StorageRequest, StoreError, StoredContent,
-    ViewportAnchorToSave,
+    SyncedNotebook, ViewportAnchorToSave,
 };
 
 use crate::support::{
     Asker, CREATED, ENVIRONMENT, block_id, fixed_id, note_blocks, note_id, note_to_put,
-    notebook_id, notebook_save, notebook_to_put,
+    notebook_id, notebook_save, notebook_to_put, without_settings,
 };
 
 fn saved(asker: &mut Asker, save: Save) {
@@ -85,7 +85,7 @@ fn a_save_queues_each_notebook_note_and_block_it_puts_with_what_is_stored() {
             QueuedChange {
                 id: notebook(0),
                 change_number: ChangeNumber(1),
-                content: Some(Content::Notebook(notebook_to_put())),
+                content: Some(Content::Notebook(without_settings(notebook_to_put()))),
             },
             QueuedChange {
                 id: note(0),
@@ -319,7 +319,7 @@ fn a_row_changed_after_it_was_read_stays_queued_when_the_read_number_is_settled(
         [QueuedChange {
             id: notebook(0),
             change_number: ChangeNumber(9),
-            content: Some(Content::Notebook(renamed)),
+            content: Some(Content::Notebook(without_settings(renamed))),
         }]
     );
     let settled = asker
@@ -425,7 +425,7 @@ fn content_is_read_by_id_with_its_change_number_while_queued() {
     assert_eq!(
         read(notebook(0)),
         StoredContent {
-            content: Some(Content::Notebook(notebook_to_put())),
+            content: Some(Content::Notebook(without_settings(notebook_to_put()))),
             change_number: None,
         }
     );
@@ -487,10 +487,12 @@ fn the_order_key_after_a_key_and_every_notebook_are_read_in_part_work() {
         .expect("read");
     assert_eq!(after, None);
     let notebooks = asker.in_part_work(every_notebook).expect("read");
-    assert_eq!(notebooks, vec![notebook_to_put()]);
+    assert_eq!(notebooks, vec![without_settings(notebook_to_put())]);
 }
 
-fn every_notebook(transaction: &mut PartTransaction<'_>) -> Result<Vec<NotebookToPut>, StoreError> {
+fn every_notebook(
+    transaction: &mut PartTransaction<'_>,
+) -> Result<Vec<SyncedNotebook>, StoreError> {
     transaction.read_notebooks()
 }
 

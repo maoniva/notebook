@@ -1,7 +1,9 @@
 use std::cmp::Ordering;
 
 use notebook_editing::{NotePlace, NotesGoneOrCome, Patch, PutNote, WrittenBlock};
-use notebook_model::{BlockId, NoteBlock, NoteId, Selection, TextPosition, Time};
+use notebook_model::{
+    BlockId, NoteBlock, NoteId, Selection, SettingsHolder, SyncedSettings, TextPosition, Time,
+};
 use notebook_store::{
     Content, ContentId, DeletedNote, RemoteChange, RemoteChangeWritten, StorageAnswer,
     StorageRequest, StoreError, StoredNote,
@@ -44,12 +46,12 @@ pub enum RemoteChangeAnswer {
 }
 
 impl OpenLibrary {
-    /// Takes in a change from another device: when it meets an unsaved edit, to a note or block the change names, or
-    /// any unsaved notebook change, since storage answers a change it writes with every notebook as stored and names
-    /// are unique across notebooks, it first saves every unsaved edit, as an ordinary save with what `view` holds, so
-    /// that the two never meet; a change that meets none saves nothing. It then sends storage the change and waits
-    /// for its answer; and gives what storage wrote and refused, with the patch [`OpenLibrary::apply_remote`]
-    /// applies.
+    /// Takes in a change from another device: when it meets an unsaved edit, to a note or block the change names, an
+    /// unsaved synced setting of the library or of a notebook the change names, or any unsaved notebook change, since
+    /// storage answers a change it writes with every notebook as stored and names are unique across notebooks, it
+    /// first saves every unsaved edit, as an ordinary save with what `view` holds, so that the two never meet; a
+    /// change that meets none saves nothing. It then sends storage the change and waits for its answer; and gives
+    /// what storage wrote and refused, with the patch [`OpenLibrary::apply_remote`] applies.
     ///
     /// When storage refuses that save, the change still meets an unsaved edit: it is not sent, and every item is
     /// refused, for the engine to read and merge again once the edit is saved. A failure of storage refuses every
@@ -101,7 +103,12 @@ impl OpenLibrary {
                 .items
                 .iter()
                 .any(|item| match (&item.id, &item.value) {
-                    (ContentId::Notebook(_), _) => false,
+                    (ContentId::Notebook(notebook), _) => self
+                        .saving
+                        .holds_synced_setting_of(SettingsHolder::Notebook(*notebook)),
+                    (ContentId::LibrarySettings, _) => {
+                        self.saving.holds_synced_setting_of(SettingsHolder::Library)
+                    }
                     (ContentId::Note(note), _) => self.saving.holds_note(*note),
                     (ContentId::Block(block), value) => {
                         let note_now = self.loaded_note_block(*block).map(|loaded| loaded.note);
@@ -178,12 +185,13 @@ impl OpenLibrary {
     }
 
     /// Applies to the open library what storage wrote of a remote change, as [`OpenLibrary::write_remote_change`]
-    /// gave it: the notebooks, the summaries of its notes, and the blocks it puts and removes among the loaded
-    /// blocks, where the loaded blocks reach. A loaded block the change puts is always replaced or removed: replaced
-    /// where it is when it keeps its note and its order key, and removed when its new place is not one the loaded
-    /// blocks reach, so no loaded block holds what storage no longer holds. Nothing it applies is unsaved, and it is no undo step: it cuts the undo
-    /// history at the steps that name a block it changed, and lets go of the steps that can no longer be made since a
-    /// note left or came, or that would leave a note with no block, as [`UndoSteps::cut_at_remote_change`] does.
+    /// gave it: the synced settings of the library and of each notebook it names, the notebooks, the summaries of its
+    /// notes, and the blocks it puts and removes among the loaded blocks, where the loaded blocks reach. A loaded
+    /// block the change puts is always replaced or removed: replaced where it is when it keeps its note and its order
+    /// key, and removed when its new place is not one the loaded blocks reach, so no loaded block holds what storage
+    /// no longer holds. Nothing it applies is unsaved, and it is no undo step: it cuts the undo history at the steps
+    /// that name a block it changed, and lets go of the steps that can no longer be made since a note left or came,
+    /// or that would leave a note with no block, as [`UndoSteps::cut_at_remote_change`] does; settings cut none.
     ///
     /// A note the change brings into the open notebook breaks the loaded blocks where its own are not loaded, so the
     /// loaded blocks then keep only the run in the note order beside `kept`, as for a note restored on this device.
@@ -193,13 +201,14 @@ impl OpenLibrary {
         let Some(written) = taken.written.as_ref() else {
             return;
         };
+        self.follow_remote_settings(written);
         let written_blocks: Vec<WrittenBlock<'_>> = (written.written.iter())
             .filter_map(|item| match item.id {
                 ContentId::Block(block) => Some(match &item.value {
                     Some(Content::Block(note_block)) => WrittenBlock::Put(note_block),
                     _ => WrittenBlock::Removed(block),
                 }),
-                ContentId::Notebook(_) | ContentId::Note(_) => None,
+                ContentId::Notebook(_) | ContentId::Note(_) | ContentId::LibrarySettings => None,
             })
             .collect();
         let mut gone = taken.remove_notes.clone();
@@ -220,6 +229,28 @@ impl OpenLibrary {
         self.apply_remote_blocks(taken, &notes);
         if !taken.put_notes.is_empty() {
             self.keep_run_after_notes_moved(kept);
+        }
+    }
+
+    fn follow_remote_settings(&mut self, written: &RemoteChangeWritten) {
+        for item in &written.written {
+            let (holder, stored) = match (&item.id, &item.value) {
+                (ContentId::LibrarySettings, Some(Content::LibrarySettings(settings))) => {
+                    (SettingsHolder::Library, settings.clone())
+                }
+                (ContentId::Notebook(notebook), Some(Content::Notebook(synced))) => {
+                    (SettingsHolder::Notebook(*notebook), synced.settings.clone())
+                }
+                (ContentId::Notebook(notebook), None) => (
+                    SettingsHolder::Notebook(*notebook),
+                    SyncedSettings::default(),
+                ),
+                _ => continue,
+            };
+            self.saving.take_in_remote_settings(holder, &stored);
+            if let Some(settings) = self.settings.as_mut() {
+                settings.take_remote(holder, stored);
+            }
         }
     }
 

@@ -117,8 +117,8 @@ impl PushBatch {
         self.saves.push((save, sent));
     }
 
-    /// The push request, with notebooks saved before notes and notes before blocks, so the other device meets each
-    /// before what names it.
+    /// The push request, with the library's settings saved first, then notebooks before notes and notes before blocks,
+    /// so the other device meets each before what names it.
     pub fn request(&mut self, generation: Generation) -> PushRequest {
         self.saves.sort_by_key(|(_, sent)| kind_rank(sent.id));
         let saves = self.saves.iter().map(|(save, _)| save.clone()).collect();
@@ -197,8 +197,9 @@ pub struct PushResults {
 
 const fn kind_rank(id: ContentId) -> u8 {
     match id {
-        ContentId::Notebook(_) => 0,
-        ContentId::Note(_) => 1,
-        ContentId::Block(_) => 2,
+        ContentId::LibrarySettings => 0,
+        ContentId::Notebook(_) => 1,
+        ContentId::Note(_) => 2,
+        ContentId::Block(_) => 3,
     }
 }

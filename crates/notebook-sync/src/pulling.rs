@@ -9,7 +9,7 @@ use crate::rounds::SLICE_RECORDS;
 /// A record pulled from the server and opened: its payload and what it holds, or that it was deleted there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PulledRecord {
-    /// The notebook, note or block it is the record of.
+    /// What it is the record of.
     pub id: ContentId,
     /// The server's copy, or `None` when the record was deleted there.
     pub copy: Option<ServerCopy>,
@@ -58,6 +58,7 @@ const fn deletion_rank(id: ContentId) -> u8 {
         ContentId::Block(_) => 0,
         ContentId::Note(_) => 1,
         ContentId::Notebook(_) => 2,
+        ContentId::LibrarySettings => 3,
     }
 }
 

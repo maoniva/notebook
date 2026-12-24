@@ -57,4 +57,4 @@ pub use program::{
     ProgramPlaces, fixed_launch_time, random_seed, wall_clock,
 };
 pub use program_words::{UnknownOption, program_words, program_words_or_usage};
-pub use shell::{DrawnToolbarControl, SETTINGS_PLATFORM_OF_EVERY_HOST};
+pub use shell::DrawnToolbarControl;

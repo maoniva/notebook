@@ -14,7 +14,6 @@ use crate::library_file::{
     NOTEBOOK_RUST_APPLICATION_ID, header_numbers, open, schema_text, sqlite_file,
 };
 use crate::saved_heights::saved_heights;
-use crate::settings::queue_rows_by_kind_id_and_number;
 use crate::support::{
     Asker, ScratchLibrary, block_id, new_library, note_blocks, note_id, notebook_id,
     notebook_to_put, read_settings,
@@ -442,10 +441,15 @@ fn the_upgrade_from_version_15_without_a_saved_text_size_holds_no_settings() {
 }
 
 fn queued_kinds_and_numbers(path: &Path) -> Vec<(i64, i64)> {
-    queue_rows_by_kind_id_and_number(path)
-        .into_iter()
-        .map(|(kind, _, number)| (kind, number))
-        .collect()
+    let connection = Connection::open(path).expect("the file opens");
+    let mut statement = connection
+        .prepare("SELECT content_kind, change_number FROM unsynced_changes ORDER BY change_number")
+        .expect("prepared");
+    statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .expect("read")
+        .collect::<Result<_, _>>()
+        .expect("rows")
 }
 
 #[test]

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use notebook_model::{
     DeviceSettingWrite, KeptOnDeviceWrite, SettingWrites, SettingsHolder, StoredSettings,
-    SyncedSettingRow, Time,
+    SyncedSettingRow, SyncedSettings, Time,
 };
 
 use super::Saving;
@@ -111,6 +111,30 @@ impl SettingRows {
         }
     }
 
+    /// Whether it holds a write to a synced value of `holder`.
+    pub fn holds_synced_of(&self, holder: SettingsHolder) -> bool {
+        self.writes
+            .keys()
+            .any(|key| matches!(key, SettingRowKey::Synced { holder: held, .. } if *held == holder))
+    }
+
+    fn put_every_synced_of(&mut self, holder: SettingsHolder, stored: &SyncedSettings) {
+        self.writes.retain(
+            |key, _| !matches!(key, SettingRowKey::Synced { holder: held, .. } if *held == holder),
+        );
+        self.add(SettingWrites {
+            synced: stored
+                .entries()
+                .iter()
+                .map(|entry| SyncedSettingRow {
+                    holder,
+                    entry: entry.clone(),
+                })
+                .collect(),
+            ..SettingWrites::default()
+        });
+    }
+
     pub fn is_empty(&self) -> bool {
         self.writes.is_empty()
     }
@@ -154,6 +178,17 @@ impl Saving {
     /// Takes in the rows of the settings' tables the library file holds, as read when it opened.
     pub fn take_in_saved_settings(&mut self, stored: &StoredSettings) {
         self.saved_settings = SettingRows::stored(stored);
+    }
+
+    /// Takes in every synced value of `holder` the library file holds, as a remote change wrote them.
+    pub fn take_in_remote_settings(&mut self, holder: SettingsHolder, stored: &SyncedSettings) {
+        self.saved_settings.put_every_synced_of(holder, stored);
+    }
+
+    /// Whether a synced value of `holder` is unsaved, or sent and not answered yet.
+    pub fn holds_synced_setting_of(&self, holder: SettingsHolder) -> bool {
+        self.unsaved_settings.holds_synced_of(holder)
+            || (self.sent.iter()).any(|(_, sent)| sent.settings.holds_synced_of(holder))
     }
 
     /// Marks the rows a settled change of the settings wrote at `time` unsaved, to be saved a short delay after, as

@@ -82,3 +82,33 @@ fn a_setting_line_among_several_devices_names_one_of_them() {
         "8: the scene names no device C"
     );
 }
+
+#[test]
+fn a_device_given_a_host_or_an_app_area_is_one_the_scene_names_and_is_given_each_once() {
+    let failure_with = |lines: &str| {
+        let text = format!("devices A B\n{ONE_NOTEBOOK}{lines}\non A: refresh\n");
+        failure_of("place-of-a-device", &text)
+    };
+
+    assert_eq!(
+        failure_with("host of C ios"),
+        "8: the scene names no device C"
+    );
+    assert_eq!(
+        failure_with("app area of C 390 by 844"),
+        "8: the scene names no device C"
+    );
+    assert_eq!(
+        failure_with("host of B ios\nhost of B linux desktop"),
+        "9: the scene names the device's host already"
+    );
+    assert_eq!(
+        failure_with("app area of B 390 by 844\napp area of B 800 by 600"),
+        "9: the scene names the device's app area already"
+    );
+    let of_one_device = format!("{ONE_NOTEBOOK}host of A ios\nrefresh\n");
+    assert_eq!(
+        failure_of("place-of-a-device", &of_one_device),
+        "7: the scene names no device A"
+    );
+}

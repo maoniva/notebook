@@ -47,7 +47,8 @@ the same one, which the merge must use.
 |---|---|
 | Notebooks: name, created | The chosen note order, the current notebook |
 | Notes: notebook, created, modified, written, deleted | The sidebars' widths and whether each is open, relative dates |
-| Blocks: note, order key, kind, checked, indent, text, formats | The text size, the viewport anchor, the window's place |
+| Blocks: note, order key, kind, checked, indent, text, formats | The text size and the appearance mode, the viewport anchor, the window's place |
+| The library's values of the settings that go to every device or to each platform, and a notebook's own (#196; `docs/design/settings.md`, "Records") | What a setting kept on this device is set to, and which settings are kept |
 | | Saved note heights, layout environments and every other rebuildable value |
 
 What stays is the person's own state on one device, or worked out from blocks. Sending it would make one device's
@@ -57,13 +58,14 @@ window or scroll fight another's.
 
 ### Names
 
-Each notebook, note and block is one record, named after its kind and its id:
+Each notebook, note and block is one record, named after its kind and its id, and so are the library's settings:
 
 | Kind | Record name | Server's `kind` |
 |---|---|---|
 | Notebook | `notebook.<id>` | `notebook` |
 | Note | `note.<id>` | `note` |
 | Block | `block.<id>` | `block` |
+| The library's settings (#196) | `settings.00000000-0000-0000-0000-000000000000` | `settings` |
 
 `<id>` is the 16-byte id (`docs/design/storage.md`, "Ids and row numbers") written as a UUID in lowercase
 hexadecimal with hyphens, 8-4-4-4-12, such as `block.0190a4b2-6c00-7000-8000-000000000001`. The Worker allows names of
@@ -73,7 +75,9 @@ first is a letter; the longest name here is 45.
 - **Glossary words, not abbreviations.** `nb.` and `blk.` save five bytes a record; the name is in every request and
   log, and a reader should not need a key to it.
 - **The id's usual text form**, so a record name and an id in a test or a log read alike.
-- **One record per notebook, note and block, and no other kind.** A block names its note and a note its notebook, in
+- **One record per notebook, note and block, and one for the library's settings.** A notebook's own settings ride on
+  its record. The id of the library's settings is the same in every library, so two libraries that join merge theirs;
+  `settings.` before any other id names nothing. A block names its note and a note its notebook, in
   the payload. Nothing else links them, so a record changes only when its own content does.
 - **No parent.** The Worker carries an optional sealed `parent`; the client always sends `null`. The payload already
   names the note or notebook, and a second copy would be a second thing to keep equal.
@@ -89,12 +93,13 @@ has nothing to send, and comparing bytes needs no decoding.
 
 The rules for every payload:
 
-- **Byte 0 is the payload format**: `0x02` for a block whose kind is dash, and `0x01` for every other payload (#696).
-  The fields are laid out alike in both. A build from before the dash reads format 1 alone, so it passes over the dashes
+- **Byte 0 is the payload format**: `0x03` for the library's settings and for a notebook that holds a synced value of a
+  setting (#196), `0x02` for a block whose kind is dash (#696), and `0x01` for every other payload.
+  A block's fields are laid out alike in formats 1 and 2. A build from before the dash reads format 1 alone, so it passes over the dashes
   and goes on with everything else; it drops them until #276 holds them (`docs/not-yet.md`), so both of a person's
-  devices are updated together. Each content has one format, so a dash in format 1, or anything but a dash in
-  format 2, is unreadable. The next change to a payload takes format 3, which this build's tests use for what a build
-  from before the dash sees of format 2.
+  devices are updated together. Each content has one format, so a dash in format 1, anything but a dash in
+  format 2, or a notebook with no entry in format 3, is unreadable. The next change to a payload takes format 4, which
+  this build's tests use for what a build from before the settings sees of format 3.
 - **A reader that finds a higher number than it knows** holds the record as written in a newer format ("Records that
   cannot be read"); one that finds `0x00` or a payload that breaks any rule below holds it as unreadable.
 - **Numbers are little-endian**, as the spans in storage are. Times are signed 64-bit whole milliseconds since the
@@ -118,6 +123,10 @@ kind from 0 to 6, an indent from 0 to 8, text with no NUL, and spans in their ca
 
 The notebook "Journal", created at 1,795,392,000,000 (23 November 2026, 00:00 UTC), is 20 bytes:
 `01 00d0b305a2010000 07000000 4a6f75726e616c`.
+
+A notebook that holds a synced value of a setting, set or cleared, is written in format `03`: the same fields, then how
+many entries it holds in 16 bits, then the entries. The library's settings are format `03`, the count and the entries.
+`docs/design/settings.md`, "Records", lays an entry out and gives a literal of 68 bytes.
 
 **Note**:
 
@@ -376,7 +385,7 @@ transaction as the notebooks, notes and blocks it is about. The tables have two 
 
 | Tables | Owner | What they hold |
 |---|---|---|
-| `unsynced_changes`, `unsynced_change_numbers`, and the triggers that fill them | `notebook-store` | The **change queue**: which notebooks, notes and blocks changed on this device and have not been settled |
+| `unsynced_changes`, `unsynced_change_numbers`, and the triggers that fill them | `notebook-store` | The **change queue**: which notebooks, notes and blocks changed on this device and have not been settled, and whether the library's settings did |
 | `sync_library`, `sync_records`, `sync_held` | the sync engine, `notebook-sync` | This engine's own state: its library, what it and the server agreed on, and what it could not read |
 
 Storage knows that content changed. It knows no record name, payload, version, base, cursor, library or server,
@@ -402,7 +411,8 @@ CREATE TABLE unsynced_change_numbers (
 INSERT INTO unsynced_change_numbers (only_row) VALUES (1);
 ```
 
-`content_kind` is 0 for a notebook, 1 for a note and 2 for a block, fixed forever as storage's kinds are. One row
+`content_kind` is 0 for a notebook, 1 for a note, 2 for a block and 3 for the library's settings, whose id is 16 zero
+bytes, fixed forever as storage's kinds are. A synced value of a notebook's queues the notebook. One row
 for each notebook, note or block changed on this device since it was last settled. It holds no value: whoever reads
 the queue reads the row as it is then, so a queue row never goes stale.
 
@@ -479,7 +489,7 @@ CREATE TABLE sync_library (
 INSERT INTO sync_library (only_row) VALUES (1);
 
 CREATE TABLE sync_records (
-    record_kind INTEGER NOT NULL CHECK (record_kind BETWEEN 0 AND 2),
+    record_kind INTEGER NOT NULL CHECK (record_kind BETWEEN 0 AND 3),
     id BLOB NOT NULL CHECK (length(id) = 16),
     version INTEGER,
     base BLOB NOT NULL,
@@ -498,7 +508,8 @@ CREATE TABLE sync_held (
 ) STRICT;
 ```
 
-`record_kind` has the numbers of the queue's `content_kind`.
+`record_kind` has the numbers of the queue's `content_kind`. Version 3 of the part (#196) made `sync_records` again to
+allow 3, the library's settings, with every row as it was.
 
 | Table, column | Why |
 |---|---|
@@ -542,12 +553,12 @@ requests and in the order it arrived. Storage does not know what it does. It is 
 | `PartTransaction` gives | For |
 |---|---|
 | The `Database` interface | The part's own statements, on its own tables |
-| Reading notebooks, notes and blocks by id, as `notebook-model` values, each with its change number when queued | Rebuilding payloads, and the local copy of a merge |
+| Reading notebooks, notes and blocks by id, and the library's settings, as `notebook-model` values, each with its change number when queued | Rebuilding payloads, and the local copy of a merge |
 | The blocks of a note, and the block holding an order key in a note | Order keys, and deleting a note's records |
 | Whether a notebook holds any note | A notebook's deletion that would take an edited note with it ("Deleting") |
 | Reading the change queue: up to a count of rows after a change number, oldest first, with what each names | Pushing |
 | Settling a queue row, by the queue rule | A record the server saved |
-| Queuing every notebook, note and block | Joining |
+| Queuing every notebook, note and block, and the library's settings when it holds a synced value | Joining |
 
 Everything in the lower five rows is storage's own code and statements; the part's statements are only the first.
 `docs/design/storage.md`, "File parts and part work", gives the Rust shape: a `Box<dyn PartWork>` sent through a
@@ -643,13 +654,14 @@ not taken in.
 
    | Part of a remote change | What it is |
    |---|---|
-   | Its items | For each notebook, note or block: its id; the whole value to store, or that it is removed; the change number step 1 read for it, or that it was not queued; and whether it stays queued |
+   | Its items | For each notebook, note or block, or the library's settings: its id; the whole value to store, or that it is removed; the change number step 1 read for it, or that it was not queued; and whether it stays queued |
    | Its receipt | Part work of the engine's, which storage runs in the transaction that writes the items, after them, told which were written. This engine's receipt writes each written record's base and version, and the cursor |
 
 4. **The interface thread takes it in**, at the next `WokenByThread`, one remote change a turn. `notebook-app`
    hands it to `notebook-library`, which:
    - **saves first.** When the open library holds an unsaved edit in a note the change names, the note itself or
-     any block of it, or any unsaved notebook change, it saves now, as an ordinary save, and waits for it as for any
+     any block of it, any unsaved notebook change, or an unsaved synced value of the library's settings or of a notebook
+     the change names, it saves now, as an ordinary save, and waits for it as for any
      save. That save carries every unsaved edit, those in other notes too, as the save due 800 ms after the last
      edit would; a change that meets no unsaved edit saves nothing (the script
      `a-remote-change-to-another-note-forces-no-save`). When storage refuses that save, the change still meets an unsaved edit, so the library sends
@@ -668,6 +680,10 @@ not taken in.
      it (#269; the scripts `remote-change-to-the-first-loaded-block-is-taken-in`,
      `remote-change-to-the-last-loaded-block-is-taken-in` and
      `remote-change-moving-the-first-loaded-block-out-of-reach-removes-it`).
+
+   The settings an item brings replace those the library holds for that holder, and `notebook-app` takes the settings in
+   effect again, laying out anew when the text size differs (`follow_changed_settings`). A change of settings alone cuts
+   nothing out of the undo history.
 
    `notebook-app` then moves the selection by an action when the change moved its
    text; lays out the changed blocks that are loaded; updates the note heights it estimates; and tells the sync
@@ -763,7 +779,7 @@ instead, so the moved block keeps its text; two devices that both give it then g
    version.
 2. **Rebuild each payload** from its row. A payload equal to its base has nothing to send: its queue row is settled
    by the queue rule. A record with no row and no base never reached the server: settled the same way.
-3. **Build a batch** of at most 400 records and 2,000,000 sealed bytes: saves of notebooks, then notes, then blocks,
+3. **Build a batch** of at most 400 records and 2,000,000 sealed bytes: saves of the library's settings, then notebooks, then notes, then blocks,
    so the other device meets each before what names it; then deletions, in the order of "Deleting". A record held
    as a newer format is left out, and so is one sealed past 1,048,576 bytes, which stays queued. A record that would
    take a batch past 2,000,000 sealed bytes closes it and goes in the next pass.
@@ -967,6 +983,14 @@ queued, so it is pushed like an edit.
   So neither a save nor a remote change meets `blocks_in_order`'s uniqueness, and the rule runs in one place.
 - Generated: after any arrivals, keys in a note are unique, the smaller id of each collision keeps its key, and the
   new key lies between its neighbours.
+
+### Settings: the later change wins
+
+Each entry of the library's settings, and of a notebook's, merges apart: the one whose `changed` is later wins, and the
+server's when the times are equal (`merge_synced_settings`; `docs/design/settings.md`, "The merge rule"). It needs no
+base, so the merge runs whenever both sides hold the record, also when this device changed nothing since they agreed.
+What this device holds later than the server then stays queued and is sent again. The library's settings are never
+removed: when a pull from the start finds the server without them, they stay and are pushed as a new record.
 
 ### How a slice uses the rules
 
@@ -1342,13 +1366,13 @@ It never writes a notebook, note or block: those go through the interface thread
 | Part work (`SyncPartWork`) | Answer |
 |---|---|
 | `ReadSyncLibrary` | `SyncLibrary`: the row of `sync_library`, the library, device, session and library left |
-| `JoinLibrary(JoinedLibrary)` | `Joined { starter }`: the file pointed at the library with a cursor at its start, every version forgotten, every base kept and every notebook, note and block queued; the device's untouched starter notebook, if it had one |
+| `JoinLibrary(JoinedLibrary)` | `Joined { starter }`: the file pointed at the library with a cursor at its start, every version forgotten, every base kept and every notebook, note and block and the library's settings queued; the device's untouched starter notebook, if it had one, which holds no synced value of its own |
 | `WriteSession(StoredSession)` | `Done`: the session kept |
 | `ForgetLeftLibrary` | `Done`: the younger library left forgotten |
 | `ReadStarterToDrop(NotebookId)` | `StarterToDrop`: what dropping the starter notebook removes, blocks first, each with its change number |
 | `ReadCursor` | `Cursor`: the pull cursor, or none before the first page |
 | `WriteCursor(Cursor)` | `Done` |
-| `ReadForMerge(Vec<RecordToRead>)` | `ForMerge`: each record's notebook, note or block, its base and version, its change number, and any block holding its order key |
+| `ReadForMerge(Vec<RecordToRead>)` | `ForMerge`: each record's notebook, note or block, or the library's settings, its base and version, its change number, and any block holding its order key |
 | `ReadChangeQueue { after, count }` | `ChangeQueue`: up to `count` queue rows after `after`, oldest first, each with what it names, its base and version, and whether its deletion is held back behind its parent's |
 | `RecordsPushed(Vec<PushedRecord>)` | `Done`: per record, a base and version written and the queue row settled, the queue row settled and what was agreed forgotten if asked, a version moved, or a tombstone's version with an empty base |
 | `QueueBesideTombstone { record, version, after }` | `QueuedBeside`: the records queued beside a record answered `tombstone`, a piece at a time, and the tombstone's version once every one is |
@@ -1699,6 +1723,7 @@ from a seeded source.
 | 38 a socket opened with a token that is no session is told `unauthorized` and closed with 4401; 39 once a ready socket's session has expired, the next push by another device closes it the same way, in place of `changesAvailable` | new: the two places the Worker's `Sockets` refuses a socket |
 | 40 a cursor ahead of the library's last change is `cursorExpired`; 41 a pull from 0 whose first page ends below the tombstone floor keeps going while its cursor carries the current floor, and is `cursorExpired` once the floor moves again; 42 three records of 700,000 bytes come in two pages; 43 a fetch of three such records answers the first two; 44 once a tombstone is pruned, a save against its version is `notFound` and a create is `saved` | new: the Worker's rules on cursors, pages and fetches that the in-memory server keeps too |
 | 45 a deletion with no expected version deletes the live record whatever its version | new: the rule of a deletion with null under "Talking to the server" |
+| 46 a record of the kind `settings`, under the name of a library's settings, is saved, updated and pulled back | new: the record of the library's settings under "Names" (#196) |
 | 15 and 27 (attachments), 22 (a revoked device), 23 (a missing blob) | dropped with what they test |
 
 How the contract runs (#152):
@@ -1781,7 +1806,7 @@ How the contract runs (#152):
   interleavings. Each device's clock starts 7 ms after the one before and 50 ms pass before each edit, since devices
   that edit in the same millisecond hide an edit from "A note's deleted state". The end: every device waits to save,
   `sync all`, then the script steps `expect every device syncs twice with nothing new`, `expect every library holds
-  the same rows` (every notebook, note and block, read through storage's part work), `expect every live note holds a
+  the same rows` (every notebook, note, block and synced value of a setting, read through storage's part work), `expect every live note holds a
   block`, `expect unique order keys and notebook names`, and `expect every library holds text "<piece>" in a live
   note` for each piece still owed. A piece is owed from when its device shows it until a device that showed it
   removes it, by an edit or by deleting or moving its note, so a piece in a note deleted on a device that never

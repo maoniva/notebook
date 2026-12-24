@@ -58,6 +58,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 covered_top: host_contract::CoveredTop::Backed,
                 secrets: host_contract::Secrets::DeviceOnly,
                 window_growth: host_contract::WindowGrowth::EitherSide,
+                settings_platform: "linux",
             },
             preferences: Preferences {
                 appearance: Appearance::Light,

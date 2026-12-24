@@ -11,6 +11,7 @@ use crate::script::written_library::{
     DEFAULT_NOTEBOOK_NAME, WrittenBlock, WrittenNote, WrittenNoteDates, WrittenNotebooks,
 };
 
+mod device_places;
 mod devices;
 mod hosts;
 mod launch_conditions;
@@ -18,6 +19,7 @@ mod library;
 mod settings;
 mod steps_ahead;
 
+use device_places::{DevicePlace, check_device_places};
 use devices::read_devices;
 pub use hosts::HostKind;
 use hosts::read_hosts;
@@ -44,6 +46,8 @@ pub struct Scene {
     /// Whether the devices start apart: each with the scene's library and a key store of its own, syncing nothing
     /// before its app launches, until `library keys reach every device`.
     pub devices_apart: bool,
+    /// The host and the app area of each device that has its own.
+    pub device_places: Vec<DevicePlace>,
     /// The script's first step that only the test host can take, in the script's words.
     pub test_host_step: Option<String>,
     /// Whether the app of a script of one device syncs through an engine the script plays, which sends what its
@@ -179,6 +183,7 @@ pub struct SceneLines {
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
     sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
     devices: Option<(Vec<String>, bool)>,
+    device_places: Vec<DevicePlace>,
     scripted_sync_engine: Option<()>,
     reduced_motion: Option<()>,
     time_zone: Option<TimeZoneOffsets>,
@@ -215,6 +220,12 @@ impl SceneLines {
                 .notebooks
                 .push(values.word("the notebook's name")?.text.clone()),
             SceneWord::Note => self.start_note(line, read_note_dates(&mut values)?),
+            SceneWord::Host if values.next_is("of") => {
+                self.read_host_of_a_device(line, &mut values)?;
+            }
+            SceneWord::Launch(LaunchCondition::AppArea) if values.next_is("of") => {
+                self.read_app_area_of_a_device(line, &mut values)?;
+            }
             SceneWord::Host => set_once(&mut self.hosts, read_hosts(&mut values)?, "its hosts")?,
             SceneWord::Launch(condition) => {
                 self.read_launch_condition(condition, &mut values)?;
@@ -310,8 +321,8 @@ impl SceneLines {
             None if controls => Time::from_unix_millis(0),
             None => return Err(missing("launch time")),
         };
-        let devices_apart = self.devices.as_ref().is_some_and(|(_, apart)| *apart);
-        let devices = self.devices.map(|(devices, _)| devices).unwrap_or_default();
+        let (devices, devices_apart) = self.devices.unwrap_or_default();
+        check_device_places(&self.device_places, &devices)?;
         check_setting_lines(&self.settings, &devices, &library)?;
         Ok(Scene {
             library,
@@ -330,6 +341,7 @@ impl SceneLines {
                 .unwrap_or(SidebarsAtFirstLaunch::Closed),
             first_step_line: line,
             devices_apart,
+            device_places: self.device_places,
             devices,
             settings: self.settings,
             test_host_step: None,

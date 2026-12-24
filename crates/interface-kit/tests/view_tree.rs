@@ -40,6 +40,7 @@ pub fn state(size: Size, scale: f32) -> HostState {
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
+            settings_platform: "linux",
         },
         preferences: Preferences {
             appearance: Appearance::Light,

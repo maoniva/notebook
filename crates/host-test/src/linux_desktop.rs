@@ -31,6 +31,7 @@ pub fn linux_desktop_state(size: Size) -> HostState {
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::DeviceOnly,
             window_growth: host_contract::WindowGrowth::EitherSide,
+            settings_platform: "linux",
         },
         preferences: Preferences {
             appearance: Appearance::Light,

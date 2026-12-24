@@ -1,9 +1,8 @@
 use std::path::Path;
 
-use notebook_app::SETTINGS_PLATFORM_OF_EVERY_HOST;
 use notebook_model::{NotebookId, NotebookSummary, SyncedEntry, Time};
 use notebook_settings::{
-    SettingChange, SettingWrites, Settings, SettingsDeviceFacts, SettingsHolder,
+    SettingChange, SettingWrites, Settings, SettingsDeviceFacts, SettingsHolder, SettingsPlatform,
 };
 use notebook_store::Save;
 
@@ -38,9 +37,10 @@ pub fn store_setting_lines(
         message,
     };
     let content = read_library_file(path).map_err(failure)?;
+    let state = scene.host_state(host);
     let facts = SettingsDeviceFacts {
-        settings_platform: SETTINGS_PLATFORM_OF_EVERY_HOST,
-        body_text_size: scene.host_state(host).preferences.body_text_size,
+        settings_platform: SettingsPlatform::new(state.abilities.settings_platform),
+        body_text_size: state.preferences.body_text_size,
     };
     let mut settings = Settings::from_stored(content.settings, facts);
     let mut writes = SettingWrites::default();

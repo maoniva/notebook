@@ -11,7 +11,11 @@ use crate::support::{Asker, ScratchLibrary};
 const VERSION_11: &[u8] =
     include_bytes!("../../notebook-store-sqlite/tests/library-files/version-11.sqlite");
 
-const SYNC_PART_HASHES: [(i64, &str); 2] = [(1, "a6b6eff114bc4598"), (2, "bcfe66d1ecc01cc8")];
+const SYNC_PART_HASHES: [(i64, &str); 3] = [
+    (1, "a6b6eff114bc4598"),
+    (2, "bcfe66d1ecc01cc8"),
+    (3, "9c7aa51c605f4ce9"),
+];
 
 fn note_id(number: u32) -> NoteId {
     let [a, b, c, d] = number.to_be_bytes();
@@ -116,6 +120,7 @@ fn a_file_whose_sync_part_has_a_newer_number_is_refused() {
         steps: &[
             SYNC_FILE_PART.steps[0],
             SYNC_FILE_PART.steps[1],
+            SYNC_FILE_PART.steps[2],
             "CREATE TABLE sync_later (number INTEGER) STRICT;",
         ],
     };
@@ -128,11 +133,73 @@ fn a_file_whose_sync_part_has_a_newer_number_is_refused() {
         asker.open(&library.path()),
         Err(StoreError::NewerFilePart {
             name: "sync".to_owned(),
-            part_version: 3,
-            known_version: 2,
+            part_version: 4,
+            known_version: 3,
         })
     );
     asker.close();
+}
+
+#[test]
+fn a_file_of_the_sync_parts_version_2_keeps_what_was_agreed_and_takes_the_librarys_settings() {
+    const VERSION_2_SYNC_PART: FilePart = FilePart {
+        name: "sync",
+        steps: &[SYNC_FILE_PART.steps[0], SYNC_FILE_PART.steps[1]],
+    };
+    let agreed_note = [
+        Value::Integer(1),
+        Value::Bytes(vec![7; 16]),
+        Value::Integer(41),
+        Value::Bytes(vec![1, 2, 3]),
+        Value::Integer(1),
+        Value::Bytes(vec![8; 16]),
+    ];
+    let agreed_settings = [
+        Value::Integer(3),
+        Value::Bytes(vec![0; 16]),
+        Value::Null,
+        Value::Bytes(Vec::new()),
+        Value::Integer(0),
+        Value::Null,
+    ];
+    let library = ScratchLibrary::new();
+    let mut asker = Asker::start(vec![VERSION_2_SYNC_PART]);
+    assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
+    agree(&asker, &agreed_note).expect("version 2 takes a note");
+    assert!(agree(&asker, &agreed_settings).is_err());
+    asker.close();
+
+    let mut asker = Asker::start(vec![SYNC_FILE_PART]);
+    assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
+    agree(&asker, &agreed_settings).expect("version 3 takes the library's settings");
+    let rows = asker.in_part_work(|transaction| {
+        Ok(transaction.database().run(
+            "SELECT record_kind, id, version, base, unconfirmed, parent_id FROM sync_records \
+             ORDER BY record_kind",
+            &[],
+        )?)
+    });
+    assert_eq!(rows.expect("read"), [agreed_note, agreed_settings]);
+    asker.close();
+}
+
+fn agree(asker: &Asker, row: &[Value; 6]) -> Result<(), StoreError> {
+    let [kind, id, version, base, unconfirmed, parent] = row.clone();
+    asker.in_part_work(move |transaction| {
+        transaction.database().run(
+            "INSERT INTO sync_records (record_kind, id, version, base, unconfirmed, parent_id) \
+             VALUES (:kind, :id, :version, :base, :unconfirmed, :parent)",
+            &[
+                (":kind", kind),
+                (":id", id),
+                (":version", version),
+                (":base", base),
+                (":unconfirmed", unconfirmed),
+                (":parent", parent),
+            ],
+        )?;
+        Ok(())
+    })
 }
 
 fn fnv1a_64(text: &str) -> u64 {

@@ -553,8 +553,8 @@ fields' since #784 (`docs/design/settings.md`, "How the settings reach the views
 
 - `settings in effect` is the `SettingsInEffect` the shell last took, `None` until the library's settings are held.
   The shell takes it at start, when the notebook at launch is known, at a switch of notebooks and after a change of
-  the settings (`NotebookShell::follow_changed_settings`, which a remote change will call with #196), so an event
-  that does none of these reads no setting. The value compares before it takes a new one.
+  the settings or a remote change (`NotebookShell::follow_changed_settings`), so an event that does none of these
+  reads no setting. The value compares before it takes a new one.
 - `text size` is derived from it. The notebook view's leaf reads it as it draws, which
   only marks the leaf to be drawn again: the shell lays the blocks out at the settings it holds itself, which every
   stamp copies here, so the two agree in each frame. So a change of another setting, or
@@ -773,7 +773,6 @@ Built in Phase 4.1 (#783), after `docs/design/settings.md`, "How a change flows"
   a change of the text size did before.
 - **The text size the app lays out at** is the shell's, the one in effect in the current notebook: taken when the
   settings are held at start, again before the first layout once the read at launch names the notebook, and for the
-  notebook switched to before its read. A remote change of a setting will take the same path once sync carries
-  settings (#196).
+  notebook switched to before its read. A remote change takes the same path.
 - **The host default.** The settings read the platform's size of body text, `SettingsDeviceFacts::body_text_size`,
   from the host's preferences, or from the script's `default text size` line in its place.

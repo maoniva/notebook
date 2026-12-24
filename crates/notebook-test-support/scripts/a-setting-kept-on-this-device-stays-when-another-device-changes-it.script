@@ -1,0 +1,22 @@
+# B keeps the line height on this device. A's later value arrives and is stored, for other devices and for the day B
+# stops keeping it, while B's own stays in effect, across a relaunch too.
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-01-01 12:00:00
+on B: setting line_height 14000 changed at 2025-12-30 08:00:00
+on B: setting line_height kept on this device
+on A: setting line_height 20000 changed at 2025-12-30 09:00:00
+
+on A: refresh
+on B: refresh
+on B: expect setting line_height 14000
+sync all
+on A: expect setting line_height 20000
+on B: expect setting line_height 14000
+on B: expect synced settings library: line_height 20000 at 2025-12-30 09:00:00.000
+on B: launch again
+on B: refresh
+on B: expect setting line_height 14000

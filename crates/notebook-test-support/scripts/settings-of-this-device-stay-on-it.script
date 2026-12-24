@@ -1,0 +1,30 @@
+# The text size and the appearance mode go to no other device: B's stay as they were, and its library file holds no
+# row of them.
+devices A B
+notebook "Journal"
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-01-01 12:00:00
+on A: setting appearance_mode "dark"
+on A: setting text_size of notebook "Journal" 24
+on B: setting text_size 15
+
+on A: refresh
+on B: refresh
+on A: expect setting text_size 24
+on A: press keys for larger text size
+on A: refresh
+on A: expect setting text_size 25
+on A: wait 800 ms
+sync all
+on A: expect setting appearance_mode "dark"
+on B: expect setting appearance_mode "system"
+on B: expect setting text_size 15
+on B: expect no synced settings library
+on B: expect no synced settings notebook "Journal"
+on B: launch again
+on B: refresh
+on B: expect setting appearance_mode "system"
+on B: expect setting text_size 15

@@ -5,8 +5,10 @@ use sync_protocol::{
 
 use crate::payloads::content_from_payload;
 
+mod library_row;
 mod stored_values;
 
+pub use library_row::{JoinedLibrary, StoredSession, SyncLibraryRow};
 use stored_values::{bad_row, integer, kind_and_id, number, stored_number};
 
 /// The engine's file part, `sync`: its library, what it and the server agreed on, and what it could not read.
@@ -15,7 +17,7 @@ use stored_values::{bad_row, integer, kind_and_id, number, stored_number};
 /// reaches notebooks, notes, blocks and the change queue through storage's own reads in part work.
 pub const SYNC_FILE_PART: FilePart = FilePart {
     name: "sync",
-    steps: &[VERSION_1, VERSION_2],
+    steps: &[VERSION_1, VERSION_2, VERSION_3],
 };
 
 const VERSION_1: &str = "
@@ -56,6 +58,27 @@ ALTER TABLE sync_records ADD COLUMN parent_id BLOB CHECK (parent_id IS NULL OR l
 CREATE INDEX sync_records_by_parent ON sync_records (record_kind, parent_id) WHERE parent_id IS NOT NULL;
 ";
 
+const VERSION_3: &str = "
+ALTER TABLE sync_records RENAME TO sync_records_of_version_2;
+
+CREATE TABLE sync_records (
+    record_kind INTEGER NOT NULL CHECK (record_kind BETWEEN 0 AND 3),
+    id BLOB NOT NULL CHECK (length(id) = 16),
+    version INTEGER,
+    base BLOB NOT NULL,
+    unconfirmed INTEGER NOT NULL DEFAULT 0 CHECK (unconfirmed IN (0, 1)),
+    parent_id BLOB CHECK (parent_id IS NULL OR length(parent_id) = 16),
+    PRIMARY KEY (record_kind, id)
+) STRICT, WITHOUT ROWID;
+
+INSERT INTO sync_records (record_kind, id, version, base, unconfirmed, parent_id)
+SELECT record_kind, id, version, base, unconfirmed, parent_id FROM sync_records_of_version_2;
+
+DROP TABLE sync_records_of_version_2;
+
+CREATE INDEX sync_records_by_parent ON sync_records (record_kind, parent_id) WHERE parent_id IS NOT NULL;
+";
+
 /// What this device and the server last agreed on for one record: the server's version, and the payload as the
 /// base of the next merge.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,44 +87,6 @@ pub struct Agreed {
     pub version: Option<Version>,
     /// The payload last agreed.
     pub base: Vec<u8>,
-}
-
-/// The row of `sync_library`: which library the file syncs with, as which device, its session, and a younger library
-/// it left and has not finished leaving.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SyncLibraryRow {
-    /// The library the file belongs to, or `None` before the device has one.
-    pub library: Option<LibraryId>,
-    /// The device the file last synced as.
-    pub device: Option<DeviceId>,
-    /// The session kept from the last sign-in.
-    pub session: Option<StoredSession>,
-    /// A younger library the device left while joining the oldest, until the server deleted it and its key is gone.
-    pub left_library: Option<LibraryId>,
-}
-
-/// A session's token and when it expires, as the file keeps it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StoredSession {
-    /// The token.
-    pub token: SessionToken,
-    /// When it expires.
-    pub expires: Timestamp,
-}
-
-/// The library a file is pointed at when its device joins one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct JoinedLibrary {
-    /// The library.
-    pub library: LibraryId,
-    /// The device that joined it.
-    pub device: DeviceId,
-    /// The library's generation.
-    pub generation: Generation,
-    /// The session the device signed in with.
-    pub session: StoredSession,
-    /// The younger library the device leaves, if it was on one.
-    pub left_library: Option<LibraryId>,
 }
 
 /// The row of `sync_library`.
@@ -267,7 +252,7 @@ pub fn confirm_records(
 }
 
 /// Up to `count` records still unconfirmed, after `after` in their order: notes first, then blocks, then notebooks,
-/// each kind by id, so that a note kept from its deletion is no longer agreed when its blocks are applied.
+/// then the library's settings, each kind by id, so that a note kept from its deletion is no longer agreed when its blocks are applied.
 pub fn read_unconfirmed(
     transaction: &mut PartTransaction<'_>,
     after: Option<ContentId>,
@@ -275,12 +260,12 @@ pub fn read_unconfirmed(
 ) -> Result<Vec<ContentId>, StoreError> {
     let (after_place, after_id) = after.map_or((-1, Value::Bytes(Vec::new())), |after| {
         let (kind, id) = kind_and_id(after);
-        ((kind + 2) % 3, id)
+        ((kind + 3) % 4, id)
     });
     let rows = transaction.database().run(
         "SELECT record_kind, id FROM sync_records WHERE unconfirmed = 1 \
-         AND ((record_kind + 2) % 3 > :place OR ((record_kind + 2) % 3 = :place AND id > :id)) \
-         ORDER BY (record_kind + 2) % 3, id LIMIT :count",
+         AND ((record_kind + 3) % 4 > :place OR ((record_kind + 3) % 4 = :place AND id > :id)) \
+         ORDER BY (record_kind + 3) % 4, id LIMIT :count",
         &[
             (":place", Value::Integer(after_place)),
             (":id", after_id),
@@ -305,7 +290,8 @@ fn content_of_row(kind: &Value, id: &Value) -> Result<ContentId, StoreError> {
         Value::Integer(0) => Ok(ContentId::Notebook(notebook_model::NotebookId::new(id))),
         Value::Integer(1) => Ok(ContentId::Note(notebook_model::NoteId::new(id))),
         Value::Integer(2) => Ok(ContentId::Block(notebook_model::BlockId::new(id))),
-        _ => Err(bad_row("a record's kind is not 0, 1 or 2")),
+        Value::Integer(3) => Ok(ContentId::LibrarySettings),
+        _ => Err(bad_row("a record's kind is not 0 to 3")),
     }
 }
 
@@ -368,7 +354,7 @@ pub fn write_agreed(
 /// The note a block belongs to, or the notebook a note does.
 pub const fn parent_of(content: &Content) -> Option<ContentId> {
     match content {
-        Content::Notebook(_) => None,
+        Content::Notebook(_) | Content::LibrarySettings(_) => None,
         Content::Note(note) => Some(ContentId::Notebook(note.notebook)),
         Content::Block(note_block) => Some(ContentId::Note(note_block.note)),
     }
@@ -407,7 +393,7 @@ pub fn read_agreed_children(
             );
             let child = match parent {
                 ContentId::Notebook(_) => ContentId::Note(notebook_model::NoteId::new(id)),
-                ContentId::Note(_) | ContentId::Block(_) => {
+                ContentId::Note(_) | ContentId::Block(_) | ContentId::LibrarySettings => {
                     ContentId::Block(notebook_model::BlockId::new(id))
                 }
             };

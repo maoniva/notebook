@@ -1,5 +1,5 @@
-use notebook_merge::{NamedNotebook, NoteFields, NotebookFields};
-use notebook_store::{NoteToPut, NotebookToPut};
+use notebook_merge::{NamedNotebook, NoteFields, NotebookFields, merge_synced_settings};
+use notebook_store::{Content, NoteToPut, NotebookToPut, SyncedNotebook};
 
 pub fn named_notebook(notebook: &NotebookToPut) -> NamedNotebook {
     NamedNotebook {
@@ -34,5 +34,22 @@ pub const fn note_to_put(remote: &NoteToPut, merged: &NoteFields) -> NoteToPut {
         modified: merged.modified,
         written: merged.written,
         deleted: merged.deleted,
+    }
+}
+
+/// The server's copy `remote`, whose synced settings, if it holds any, are merged with those of `local`, this
+/// device's.
+pub fn with_settings_merged(local: &Content, remote: &Content) -> Content {
+    match (local, remote) {
+        (Content::Notebook(local), Content::Notebook(remote)) => {
+            Content::Notebook(SyncedNotebook {
+                notebook: remote.notebook.clone(),
+                settings: merge_synced_settings(&local.settings, &remote.settings),
+            })
+        }
+        (Content::LibrarySettings(local), Content::LibrarySettings(remote)) => {
+            Content::LibrarySettings(merge_synced_settings(local, remote))
+        }
+        _ => remote.clone(),
     }
 }

@@ -17,6 +17,7 @@ mod pushing_against_a_copy_that_cannot_be_read;
 mod pushing_records_past_the_size_limits;
 mod record_names;
 mod rules_of_the_rounds;
+mod settings_between_devices;
 mod support;
 mod sync_file_part;
 mod two_devices;

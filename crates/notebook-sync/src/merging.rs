@@ -1,9 +1,9 @@
 use notebook_merge::{
     BlockMerge, NamedNotebook, block_kept_beside, merge_block, merge_note, merge_notebook,
-    order_key_clash, unique_notebook_names,
+    merge_synced_settings, order_key_clash, unique_notebook_names,
 };
 use notebook_model::{BlockId, Id, NoteBlock, NoteId, OrderKey};
-use notebook_store::{ChangeNumber, Content, ContentId, NotebookToPut, RemoteItem};
+use notebook_store::{ChangeNumber, Content, ContentId, NotebookToPut, RemoteItem, SyncedNotebook};
 
 mod bringing_back;
 mod fields;
@@ -11,7 +11,7 @@ mod given_blocks;
 mod recently_deleted;
 
 use bringing_back::notes_deleted_for_good_here;
-use fields::{named_notebook, note_fields, note_to_put, notebook_fields};
+use fields::{named_notebook, note_fields, note_to_put, notebook_fields, with_settings_merged};
 use given_blocks::give_empty_blocks;
 use recently_deleted::{
     brought_back_from_recently_deleted, kept_from_recently_deleted, not_deleted,
@@ -46,6 +46,10 @@ use crate::sync_tables::{Agreed, parent_of as sync_parent};
 /// A note not in Recently Deleted that the slice leaves with no block is given one empty body block, whose id is the
 /// note's, written together with a block that leaves it, so that the note is never stored without a block. When the
 /// slice moves the block of the note's id into another note, the given block takes a new id instead.
+///
+/// Synced settings, the library's and a notebook's, merge entry by entry with no base even where this device changed
+/// none since, so that a server that lost the newer value is sent it again. The library's settings are never deleted:
+/// a deletion the server sends of them leaves them queued.
 /// `deleted_in_page` names what the server deleted in the page the slice is of.
 pub fn merged_slice(
     slice: &[PulledRecord],
@@ -77,7 +81,7 @@ pub fn merged_slice(
         notebooks: reading
             .notebooks
             .iter()
-            .map(|(notebook, _)| named_notebook(notebook))
+            .map(|(synced, _)| named_notebook(&synced.notebook))
             .collect(),
         random,
     };
@@ -144,15 +148,19 @@ impl SliceMerge<'_> {
             && (base != Some(&copy.payload) || self.of_a_note_deleted_for_good(read.id, copy));
         let merged = match local {
             Some(local) if changed_here => merged_content(read, local, &copy.content),
+            Some(local) => Merged::Value(Some(with_settings_merged(local, &copy.content))),
             None if changed_here && !brought_back => Merged::Value(None),
-            _ => Merged::Value(Some(copy.content.clone())),
+            None => Merged::Value(Some(copy.content.clone())),
         };
         if brought_back {
             self.bring_back_parent(&copy.content);
         }
         let value = match merged {
-            Merged::Value(Some(Content::Notebook(notebook))) => {
-                Some(Content::Notebook(self.named(notebook)))
+            Merged::Value(Some(Content::Notebook(synced))) => {
+                Some(Content::Notebook(SyncedNotebook {
+                    notebook: self.named(synced.notebook),
+                    ..synced
+                }))
             }
             Merged::Value(Some(Content::Block(block))) => {
                 Some(Content::Block(self.placed(block).0))
@@ -238,9 +246,10 @@ impl SliceMerge<'_> {
                 })
             }
             Content::Note(note) => self.holds_a_block_changed_here(note.id),
-            Content::Notebook(notebook) => {
-                self.reading.notebooks_holding_notes.contains(&notebook.id)
+            Content::Notebook(synced) => {
+                (self.reading.notebooks_holding_notes).contains(&synced.notebook.id)
             }
+            Content::LibrarySettings(_) => true,
         }
     }
 
@@ -284,15 +293,18 @@ impl SliceMerge<'_> {
             .reading
             .notebooks
             .iter()
-            .find(|(stored, _)| stored.id == id)
+            .find(|(stored, _)| stored.notebook.id == id)
         else {
             return;
         };
         self.push_beside(
             ContentId::Notebook(id),
-            Content::Notebook(NotebookToPut {
-                name,
-                ..stored.clone()
+            Content::Notebook(SyncedNotebook {
+                notebook: NotebookToPut {
+                    name,
+                    ..stored.notebook.clone()
+                },
+                settings: stored.settings.clone(),
             }),
             *change_number,
         );
@@ -420,18 +432,21 @@ fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merge
     match (local, remote) {
         (Content::Notebook(local), Content::Notebook(remote)) => {
             let base = match &base {
-                Some(Content::Notebook(base)) => Some(notebook_fields(base)),
+                Some(Content::Notebook(base)) => Some(notebook_fields(&base.notebook)),
                 _ => None,
             };
             let merged = merge_notebook(
                 base.as_ref(),
-                &notebook_fields(local),
-                &notebook_fields(remote),
+                &notebook_fields(&local.notebook),
+                &notebook_fields(&remote.notebook),
             );
-            Merged::Value(Some(Content::Notebook(NotebookToPut {
-                id: remote.id,
-                name: merged.name,
-                created: merged.created,
+            Merged::Value(Some(Content::Notebook(SyncedNotebook {
+                notebook: NotebookToPut {
+                    id: remote.notebook.id,
+                    name: merged.name,
+                    created: merged.created,
+                },
+                settings: merge_synced_settings(&local.settings, &remote.settings),
             })))
         }
         (Content::Note(local), Content::Note(remote)) => {
@@ -452,6 +467,6 @@ fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merge
                 BlockMerge::KeptBoth { server, local } => Merged::KeptBoth { server, local },
             }
         }
-        _ => Merged::Value(Some(remote.clone())),
+        _ => Merged::Value(Some(with_settings_merged(local, remote))),
     }
 }

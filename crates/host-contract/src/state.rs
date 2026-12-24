@@ -66,6 +66,10 @@ pub struct HostAbilities {
     /// Whether the host can widen its window when the app asks, with
     /// [`HostRequest::GrowWindow`](crate::HostRequest::GrowWindow), and on which side.
     pub window_growth: WindowGrowth,
+    /// The name of the platform that a setting's value travels under when it goes only to the devices of one platform,
+    /// such as `macos`: at most 16 characters of `a-z0-9`, never empty, and the same on every device of the platform.
+    /// Shared code stores it and compares it with stored names, and never with a name of its own.
+    pub settings_platform: &'static str,
 }
 
 /// Whether a host keeps secrets, which it is asked for through

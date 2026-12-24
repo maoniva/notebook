@@ -23,6 +23,7 @@ mod remote_change;
 mod saved_heights;
 mod search;
 mod settings;
+mod settings_from_another_device;
 mod sidebars;
 mod support;
 mod upgrading;
